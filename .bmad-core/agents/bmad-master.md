@@ -67,7 +67,7 @@ dependencies:
     - index-docs
     - shard-doc
   templates:
-    - agent-tmplv2
+    - agent-tmpl
     - architecture-tmpl
     - brownfield-architecture-tmpl
     - brownfield-prd-tmpl
