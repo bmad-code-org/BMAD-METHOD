@@ -40,9 +40,9 @@ These references map directly to bundle sections:
 
 ==================== START: agent-teams#team-game-dev ====================
 bundle:
-  name: Game Development Team
+  name: Phaser 2D NodeJS Game Team
   icon: 🎮
-  description: Comprehensive game development team specialized in 2D games using Phaser 3 and TypeScript. This team handles the complete game development lifecycle from initial concept brainstorming through detailed design documentation to technical implementation and quality assurance. Specializes in indie games, mobile games, web games, educational games, prototyping, and game feature development with focus on player experience and performance optimization.
+  description: Game Development team specialized in 2D games using Phaser 3 and TypeScript.
 agents:
   - bmad-orchestrator
   - game-designer
