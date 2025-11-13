@@ -9,34 +9,6 @@
 
 <workflow>
   <step n="1" goal="Collect inputs and discover next epic" tag="sprint-status">
-    Document Discovery - Selective Epic Loading
-
-    **Strategy**: This workflow needs only ONE specific epic and its stories, not all epics. This provides huge efficiency gains when epics are sharded.
-
-    **Epic Discovery Process (SELECTIVE OPTIMIZATION):**
-
-    1. **Determine which epic** you need (epic_num from {sprint_status} or user input)
-    2. **Check for sharded version**: Look for `epics/index.md`
-    3. **If sharded version found**:
-      - Read `index.md` to understand structure
-      - **Load ONLY `epic-{epic_num}.md`** (e.g., `epics/epic-3.md` for Epic 3)
-      - DO NOT load all epic files - only the one needed!
-      - This is the key efficiency optimization for large multi-epic projects
-    4. **If whole document found**: Load the complete `epics.md` file and extract the relevant epic
-
-    **Other Documents (prd, gdd, architecture, ux-design) - Full Load:**
-
-    1. **Search for whole document first** - Use fuzzy file matching
-    2. **Check for sharded version** - If whole document not found, look for `{doc-name}/*.*`
-    3. **If sharded version found**:
-      - Read `index.md` to understand structure
-      - Read ALL section files listed in the index
-      - Treat combined content as single document
-    4. **Brownfield projects**: The `document-project` workflow creates `{output_folder}/docs/index.md`
-
-    **Priority**: If both whole and sharded versions exist, use the whole document.
-
-    **UX-Heavy Projects**: Always check for ux-design documentation as it provides critical context for UI-focused epics and stories.
     <action>Identify PRD and Architecture documents from recommended_inputs. Attempt to auto-discover at default paths.</action>
     <ask if="inputs are missing">ask the user for file paths. HALT and wait for docs to proceed</ask>
 
@@ -79,8 +51,13 @@ No epics with status "backlog" found in sprint-status.yaml.
       </check>
     </check>
 
-    <action>Extract {{epic_title}} from PRD based on {{epic_id}}.</action>
     <action>Resolve output file path using workflow variables and initialize by writing the template.</action>
+  </step>
+
+  <step n="1.5" goal="Discover and load project documents">
+    <invoke-protocol name="discover_inputs" />
+    <note>After discovery, these content variables are available: {prd_content}, {gdd_content}, {architecture_content}, {ux_design_content}, {epics_content} (will load only epic-{{epic_id}}.md if sharded), {document_project_content}</note>
+    <action>Extract {{epic_title}} from {prd_content} or {epics_content} based on {{epic_id}}.</action>
   </step>
 
   <step n="2" goal="Validate epic exists in sprint status" tag="sprint-status">
