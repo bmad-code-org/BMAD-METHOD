@@ -25,8 +25,8 @@ npx bmad-method agent-install --source ./my-agent.agent.yaml --destination ./my-
 
 ## Batch Install
 
-1. Copy agent YAML to `.bmad/custom/src/agents/`
-2. Run installer and select "Compile Agents"
+1. Copy agent YAML to `{bmad folder}/custom/src/agents/` OR `custom/src/agents` at your project folder root
+2. Run `npx bmad-method install` and select `Compile Agents` or `Quick Update`
 
 ## What Happens
 
