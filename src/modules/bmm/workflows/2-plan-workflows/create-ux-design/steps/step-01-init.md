@@ -52,24 +52,34 @@ If no document exists or no `stepsCompleted` in frontmatter:
 
 Discover and load context documents using smart discovery:
 
-**PRD (Priority: Sharded → Whole):**
+**PRD (Priority: Analysis → Main → Sharded → Whole):**
 
-1. Check for sharded PRD folder: `{output_folder}/*prd*/**/*.md`
-2. If folder exists: Load EVERY file in that folder completely for UX context
-3. If no folder exists: Try whole file: `{output_folder}/*prd*.md`
-4. Add discovered files to `inputDocuments` frontmatter
+1. Check analysis folder: `{output_folder}/analysis/*prd*.md`
+2. If no analysis files: Try main folder: `{output_folder}/*prd*.md`
+3. If no main files: Check for sharded PRD folder: `{output_folder}/*prd*/**/*.md`
+4. If sharded folder exists: Load EVERY file in that folder completely for UX context
+5. Add discovered files to `inputDocuments` frontmatter
 
-**Product Brief (Priority: Sharded → Whole):**
+**Product Brief (Priority: Analysis → Main → Sharded → Whole):**
 
-1. Check for sharded brief folder: `{output_folder}/*brief*/**/*.md`
-2. If folder exists: Load EVERY file in that folder completely
-3. If no folder exists: Try whole file: `{output_folder}/*brief*.md`
-4. Add discovered files to `inputDocuments` frontmatter
+1. Check analysis folder: `{output_folder}/analysis/*brief*.md`
+2. If no analysis files: Try main folder: `{output_folder}/*brief*.md`
+3. If no main files: Check for sharded brief folder: `{output_folder}/*brief*/**/*.md`
+4. If sharded folder exists: Load EVERY file in that folder completely
+5. Add discovered files to `inputDocuments` frontmatter
 
-**Other Context (Priority: Sharded → Whole):**
+**Research Documents (Priority: Analysis → Main → Sharded → Whole):**
 
-- Epics: `{output_folder}/*epic*/**/*.md` or `{output_folder}/*epic*.md`
-- Brainstorming: `{output_folder}/*brainstorm*/**/*.md` or `{output_folder}/*brainstorm*.md`
+1. Check analysis folder: `{output_folder}/analysis/research/*research*.md`
+2. If no analysis files: Try main folder: `{output_folder}/*research*.md`
+3. If no main files: Check for sharded research folder: `{output_folder}/*research*/**/*.md`
+4. Load useful research files completely
+5. Add discovered files to `inputDocuments` frontmatter
+
+**Other Context (Priority: Analysis → Main → Sharded):**
+
+- Epics: `{output_folder}/analysis/*epic*.md` or `{output_folder}/*epic*.md` or `{output_folder}/*epic*/**/*.md`
+- Brainstorming: `{output_folder}/analysis/brainstorming/*brainstorming*.md` or `{output_folder}/*brainstorming*.md`
 
 **Loading Rules:**
 
