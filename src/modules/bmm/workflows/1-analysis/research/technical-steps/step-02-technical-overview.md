@@ -31,6 +31,8 @@ Conduct comprehensive technical overview using current {{current_year}} web data
 
 ### 1. Begin Technical Overview
 
+**UTILIZE SUBPROCESSES AND SUBAGENTS**: Use research subagents, subprocesses or parallel processing if available to thoroughly analyze different technical areas simultaneously and thoroughly
+
 Start with technical research approach:
 "Now I'll conduct **technical overview analysis** using current {{current_year}} web data to understand the technical landscape for [technology/domain].
 
@@ -42,45 +44,43 @@ Start with technical research approach:
 - Integration patterns and interoperability
 - Performance and scalability considerations
 
-**Let me search for current technical landscape information.**"
+**Let me search for current technical landscape information using parallel web searches for comprehensive coverage.**"
 
-### 2. Web Search for Technical Architecture
+### 2. Parallel Technical Research Execution
 
-Search for current architecture patterns:
+**Execute multiple web searches simultaneously:**
+
 `WebSearch: "[technology/domain] architecture patterns frameworks {{current_year}}"`
-
-**Architecture focus:**
-
-- Current architectural patterns and design principles
-- Frameworks and platforms commonly used
-- Microservices, monolith, and hybrid approaches
-- Cloud-native and edge computing patterns
-
-### 3. Web Search for Implementation Approaches
-
-Search for current implementation practices:
 `WebSearch: "[technology/domain] implementation best practices {{current_year}}"`
-
-**Implementation focus:**
-
-- Development methodologies and approaches
-- Code organization and structure patterns
-- Testing and quality assurance practices
-- Deployment and operations strategies
-
-### 4. Web Search for Technology Stack Trends
-
-Search for current technology trends:
 `WebSearch: "[technology/domain] technology stack trends {{current_year}}"`
 
-**Stack focus:**
+**Analysis approach:**
 
-- Programming languages and frameworks popularity
-- Database and storage technologies
-- APIs and communication protocols
-- Development tools and platforms
+- Look for recent technical documentation and architecture guides
+- Search for technical publications and conference proceedings
+- Research open-source projects and their architectures
+- Note technology adoption patterns and migration trends
+- Research performance benchmarking and optimization techniques
 
-### 5. Generate Technical Overview Content
+### 3. Analyze and Aggregate Results
+
+**Collect and analyze findings from all parallel searches:**
+
+"After executing comprehensive parallel web searches, let me analyze and aggregate the technical findings:
+
+**Research Coverage:**
+
+- Architecture patterns and design principles
+- Implementation approaches and methodologies
+- Technology stack evolution and current trends
+
+**Technical Integration Analysis:**
+[Identify how architecture patterns influence implementation approaches and technology choices]
+
+**Quality Assessment:**
+[Overall confidence levels and research gaps identified]"
+
+### 4. Generate Technical Overview Content
 
 Prepare technical analysis with web search citations:
 
@@ -122,7 +122,7 @@ _Source: [URL with {{current_year}} performance data]_
 _Source: [URL with {{current_year}} DevOps data]_
 ```
 
-### 6. Present Analysis and Continue Option
+### 5. Present Analysis and Continue Option
 
 Show the generated technical overview and present continue option:
 "I've completed the **technical overview analysis** using current {{current_year}} data to understand the technical landscape.
@@ -138,7 +138,7 @@ Show the generated technical overview and present continue option:
 **Ready to proceed to architectural patterns?**
 [C] Continue - Save this to the document and move to architectural patterns
 
-### 7. Handle Continue Selection
+### 6. Handle Continue Selection
 
 #### If 'C' (Continue):
 
@@ -148,7 +148,7 @@ Show the generated technical overview and present continue option:
 
 ## APPEND TO DOCUMENT:
 
-When user selects 'C', append the content directly to the research document using the structure from step 5.
+When user selects 'C', append the content directly to the research document using the structure from step 4.
 
 ## SUCCESS METRICS:
 
