@@ -63,17 +63,21 @@ agent:
         Another reusable prompt template
 
   menu:
-    - trigger: action1
-      action: '#main-action'
-      description: 'Execute the main action'
-
-    - trigger: action2
-      action: '#another-action'
-      description: 'Execute another action'
-
     - trigger: inline
-      action: 'Direct inline instruction text'
+      action: 'Direct inline prompt text'
       description: 'Execute inline action'
+
+    - multi: "[DF] Do Foo or start [CH] Chat with expert"
+      triggers:
+        - do-foo
+            - input: [DF] or fuzzy match on do foo
+            - action: '#main-action'
+            - data: what is being discussed or suggested with the command, along with custom party custom agents if specified
+            - type: action
+        - expert-chat:
+            - input: [CH] or fuzzy match validate agent
+            - action: agent responds as expert based on its persona to converse
+            - type: action
 
   install_config:
     compile_time_only: true
@@ -202,7 +206,7 @@ The `tools/cli/lib/agent/compiler.js` automatically adds:
 
 ## Reference Example
 
-See: `src/modules/bmb/reference/agents/simple-examples/commit-poet.agent.yaml`
+See: `../../reference/agents/simple-examples/commit-poet.agent.yaml`
 
 Features demonstrated:
 
@@ -243,50 +247,11 @@ The installer:
 5. **Use semantic XML tags** in prompt content for clarity
 6. **Test all conditional paths** before distribution
 
-## Common Patterns
-
-### Style Variants
-
-```yaml
-communication_style: |
-  {{#if enthusiasm == "high"}}
-  Enthusiastic and energetic approach!
-  {{/if}}
-  {{#if enthusiasm == "moderate"}}
-  Balanced and professional demeanor.
-  {{/if}}
-```
-
-### Feature Toggles
-
-```yaml
-prompts:
-  - id: main-action
-    content: |
-      {{#if advanced_mode}}
-      Include advanced analysis steps...
-      {{/if}}
-      {{#unless advanced_mode}}
-      Basic analysis only...
-      {{/unless}}
-```
-
-### User Personalization
-
-```yaml
-identity: |
-  {{#if custom_name}}
-  Known as {{custom_name}} to you.
-  {{/if}}
-```
-
 ## Validation Checklist
 
 - [ ] Valid YAML syntax
 - [ ] All metadata fields present (id, name, title, icon, type)
 - [ ] Persona complete (role, identity, communication_style, principles)
 - [ ] Prompts have unique IDs
-- [ ] Menu triggers don't start with `*` (auto-added)
 - [ ] Install config questions have defaults
-- [ ] Handlebars syntax is correct
 - [ ] File named `{agent-name}.agent.yaml`
