@@ -37,7 +37,7 @@ Production-ready examples in [bmb/reference/agents/](https://github.com/bmad-cod
 
 For installing standalone simple and expert agents, see:
 
-- [Custom Agent Installation](/docs/custom-content-installation.md)
+- [Custom Agent Installation](/docs/modules/bmb-bmad-builder/custom-content-installation.md)
 
 ## Key Concepts
 
