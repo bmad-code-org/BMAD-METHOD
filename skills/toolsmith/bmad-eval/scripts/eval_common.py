@@ -324,6 +324,20 @@ def account_transcript(transcript_text: str) -> dict:
                 if isinstance(item, dict) and item.get("type") == "tool_use":
                     name = item.get("name", "?")
                     tool_calls[name] = tool_calls.get(name, 0) + 1
+        elif evt.get("event") == "step_update" and isinstance(evt.get("step_update"), dict):
+            su = evt["step_update"]
+            step_type, state = su.get("step_type"), su.get("state")
+            if step_type == "agent_response" and state == "DONE":
+                total_steps += 1
+                usage = su.get("usage")
+                if isinstance(usage, dict):
+                    found_usage = True
+                    input_tokens += int(usage.get("input_tokens", 0) or 0)
+                    output_tokens += int(usage.get("output_tokens", 0) or 0)
+            elif step_type == "tool" and state == "DONE":
+                info = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
+                name = su.get("tool_name") or info.get("name") or "?"
+                tool_calls[str(name)] = tool_calls.get(str(name), 0) + 1
         elif isinstance(evt.get("usage"), dict):
             # A turn-level usage block is authoritative over the running sum.
             usage = evt["usage"]

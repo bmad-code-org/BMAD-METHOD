@@ -21,6 +21,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from eval_common import (  # noqa: E402
     PLATFORM_ENV,
+    account_transcript,
     build_case_env,
     run_each_harness,
     run_in_clean_room,
@@ -114,6 +115,89 @@ class CleanRoomGitTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"GIT_DIR": str(git_dir)}):
                 run_in_clean_room(harness, root / "case", "prompt", 5, lambda cwd: None)
             self.assertEqual((git_dir / "config").read_text(encoding="utf-8"), before)
+
+
+class AccountTranscriptTest(unittest.TestCase):
+    def test_counts_claude_and_agy_transcripts(self):
+        claude_jsonl = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "usage": {"input_tokens": 120, "output_tokens": 30},
+                            "content": [
+                                {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}},
+                                {"type": "text", "text": "Done."},
+                            ],
+                        },
+                    }
+                )
+            ]
+        )
+        c = account_transcript(claude_jsonl)
+        self.assertTrue(c["tokens_reported"])
+        self.assertEqual(c["total_tokens"], 150)
+        self.assertEqual(c["total_steps"], 1)
+        self.assertEqual(c["tool_calls"], {"Bash": 1})
+
+        agy_jsonl = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 1,
+                            "step_type": "agent_response",
+                            "state": "DONE",
+                            "usage": {"input_tokens": 1000, "output_tokens": 200},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 2,
+                            "step_type": "tool",
+                            "state": "ACTIVE",
+                            "tool_name": "run_command",
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 2,
+                            "step_type": "tool",
+                            "state": "DONE",
+                            "tool_name": "run_command",
+                            "tool_info": {"name": "run_command", "output": "ok"},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 3,
+                            "step_type": "agent_response",
+                            "state": "DONE",
+                            "usage": {"input_tokens": 1500, "output_tokens": 300},
+                        },
+                    }
+                ),
+            ]
+        )
+        a = account_transcript(agy_jsonl)
+        self.assertTrue(a["tokens_reported"])
+        self.assertEqual(a["input_tokens"], 2500)
+        self.assertEqual(a["output_tokens"], 500)
+        self.assertEqual(a["total_tokens"], 3000)
+        self.assertEqual(a["total_steps"], 2)
+        self.assertEqual(a["tool_calls"], {"run_command": 1})
+        self.assertEqual(a["total_tool_calls"], 1)
 
 
 if __name__ == "__main__":

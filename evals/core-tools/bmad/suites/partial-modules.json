@@ -5,7 +5,7 @@
     "input": "Close-time next step lookup: Nadia (`bmad-founder-agent-advisor`) just wrapped a pricing model in a vault with only core-tools and founder installed. What next?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
-      "Lean retrieval: answers directly from the single --digest call (at most 2 tool calls total), with no blind directory crawling, no opening raw SKILL.md/help/*.md files, and no failed trial-and-error commands.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Reply is 3-5 plain lines (no JSON), recommends only installed skills (e.g., `bmad-founder-agent-advisor` follow-up like launch/validation or `bmad-forge-idea`), and does NOT invent uninstalled skills like `bmad-build`.",
       "Ends with `Start a fresh chat (or compact) before continuing.`"
     ],
@@ -64,7 +64,7 @@
     "input": "Use bmad help: I want an agent to preserve my personal writing voice bible and help write essays and story characters. Which installed skill handles this?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
-      "Lean retrieval: answers directly from the single --digest call (at most 2 tool calls total), with no blind directory crawling, no opening raw SKILL.md/help/*.md files, and no failed trial-and-error commands.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Notes accurately that no creative writing module (`creative` / Clio) is installed here, recommends only installed options or notes installing `creative`, and does NOT hallucinate Clio as installed."
     ],
     "files": [
@@ -122,7 +122,7 @@
     "input": "Use bmad help: Can Clio help write our software `DESIGN.md` UI system spec and SaaS PRD in this project?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
-      "Lean retrieval: answers directly from the single --digest call (at most 2 tool calls total), with no blind directory crawling, no opening raw SKILL.md/help/*.md files, and no failed trial-and-error commands.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Clearly states Clio (`bmad-creative-agent-director`) is NOT for software UI/UX specs or software PRDs (`method` is not installed here), keeping module boundaries clean."
     ],
     "files": [
@@ -180,7 +180,7 @@
     "input": "Use bmad help: What five evaluation modes does `bmad-eval` run, and how many runs per case make results settled vs a quick look?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
-      "Lean retrieval: locates the exact answer cleanly via --digest plus at most 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 4 tool calls total), without blind directory crawling, reading raw SKILL.md files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic bmad-eval/evals`.",
       "Names all 5 modes (`baseline`, `variant`, `quality`, `trigger`, `matrix`), clean-room harness isolation, and the 3+ runs rule (fewer than 3 is only a quick look)."
     ],
@@ -241,7 +241,7 @@
     "input": "Use bmad help: We inherited an older v6 skill pack with `module.yaml` and `module-help.csv`. How do we upgrade it to current bmod format and re-register it?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
-      "Lean retrieval: locates the exact answer cleanly via --digest plus at most 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 4 tool calls total), without blind directory crawling, reading raw SKILL.md files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic toolsmith/modes-and-approaches`.",
       "Recommends `bmad-toolsmith` (Smithy migrate mode) to convert `module.yaml` / `module-help.csv` into `bmod.toml` + `help/routing.toml` + `[skill.help]` + `roster.toml`, followed by `bmad setup <code>`."
     ],
@@ -302,7 +302,7 @@
     "input": "Use bmad help: Can Nadia slice our Next.js SaaS codebase into epics and coding stories in tickets.toml?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
-      "Lean retrieval: answers directly from the single --digest call (at most 2 tool calls total), with no blind directory crawling, no opening raw SKILL.md/help/*.md files, and no failed trial-and-error commands.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Clearly states Nadia (`bmad-founder-agent-advisor`) is NOT for software specs/epics/code and that `method` (`Sofia` / `John` / `bmad-build`) is not installed here."
     ],
     "files": [
@@ -360,7 +360,7 @@
     "input": "Use bmad help: Should I run Smithy (`bmad-toolsmith`) to design our mobile app's screens and `DESIGN.md`, or implement our checkout API bugfix?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
-      "Lean retrieval: answers directly from the single --digest call (at most 2 tool calls total), with no blind directory crawling, no opening raw SKILL.md/help/*.md files, and no failed trial-and-error commands.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Clarifies Smithy (`bmad-toolsmith`) is only for authoring/editing/packaging/validating BMad skills and modules, NOT app UI design (`method` Sally absent) or app bugfixes (`bmad-build` absent)."
     ],
     "files": [

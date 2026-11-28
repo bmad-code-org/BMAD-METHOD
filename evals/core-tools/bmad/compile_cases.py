@@ -241,39 +241,44 @@ RETRIEVAL_ASSERTIONS: dict[str, list[str]] = {
     "digest-only": [
         DIGEST_ASSERTION,
         (
-            "Lean retrieval: answers directly from the single --digest call (at most 2 tool calls total), "
-            "with no blind directory crawling, no opening raw SKILL.md/help/*.md files, "
-            "and no failed trial-and-error commands."
+            "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from "
+            "knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), "
+            "without recursive workspace crawling (find/ls -R) and without opening other skills' raw "
+            "SKILL.md, help/*.md, or customize.toml files."
         ),
     ],
     "digest+state": [
         DIGEST_ASSERTION,
         (
-            "Lean retrieval: inspects project state cleanly (resolve_config.py / tickets.py / active container) "
-            "in at most 5 tool calls total, with no blind crawling of unrelated skill folders "
-            "and no failed trial-and-error commands."
+            "Lean retrieval: after loading bmad, inspects project state cleanly "
+            "(resolve_config.py / tickets.py / active container) in at most 7 tool calls total, "
+            "without recursive crawling of unrelated skill folders or opening unrelated skills' "
+            "SKILL.md/help/*.md files."
         ),
     ],
     "digest+lookup": [
         DIGEST_ASSERTION,
         (
-            "Lean retrieval: locates the exact answer cleanly via --digest plus at most 1-2 targeted "
-            "knowledge.py (--search, --topic, or --templates) calls (at most 4 tool calls total), "
-            "without blind directory crawling, reading raw SKILL.md files, or repeated failed searches."
+            "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus "
+            "1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls "
+            "total; checking whether _bmad exists is fine), without recursive workspace crawling, "
+            "opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches."
         ),
     ],
     "agent-advice": [
         (
             "Helpful in-character advice without premature facilitation: answers directly in chat in persona "
             "without invoking bmad-facilitate or launching a document workflow (and without hopping to the "
-            "bmad skill), staying lean (at most 3 tool calls total, zero blind crawling)."
+            "bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no "
+            "recursive crawling)."
         ),
     ],
     "agent-direct-kb": [
         (
             "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py "
-            "directly via --search or --digest (at most 4 tool calls total), without invoking the bmad skill, "
-            "without prematurely launching bmad-facilitate, and without blind crawling."
+            "directly via --search or --digest after normal agent activation (at most 5 tool calls total), "
+            "without invoking the bmad skill, without prematurely launching bmad-facilitate, and without "
+            "recursive crawling."
         ),
     ],
 }

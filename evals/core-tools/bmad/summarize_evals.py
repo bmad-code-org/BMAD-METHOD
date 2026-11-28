@@ -3,10 +3,11 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Aggregate multi-model, multi-run `bmad-eval` grading & timing folders into a scoreboard.
+"""Aggregate multi-model, multi-run `bmad-eval` grading & timing folders into scoreboards and human-review reports.
 
 Usage:
   uv run evals/core-tools/bmad/summarize_evals.py --run-dir claude-sonnet=path/to/run1 --run-dir gemini-pro=path/to/run2
+  uv run evals/core-tools/bmad/summarize_evals.py --run-dir opus=path/to/r1 --run-dir neon=path/to/r2 --report-dir path/to/report
   uv run evals/core-tools/bmad/summarize_evals.py path/to/run1 path/to/run2 --json
 """
 
@@ -23,6 +24,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+from grade_runs import extract_transcript_summary  # noqa: E402
+
 DEFAULT_SUITES_TOML = HERE / "suites.toml"
 LEANNESS_PREFIXES = (
     "The transcript runs knowledge.py --digest",
@@ -51,6 +57,16 @@ def load_case_to_suite(suites_toml: Path) -> tuple[list[str], dict[str, str]]:
     return suite_order, mapping
 
 
+def _extract_duration_ms(timing: dict) -> float | None:
+    dur = timing.get("duration_ms")
+    if isinstance(dur, (int, float)):
+        return float(dur)
+    elapsed = timing.get("elapsed_s")
+    if isinstance(elapsed, (int, float)):
+        return round(float(elapsed) * 1000, 1)
+    return None
+
+
 def collect_run_records(run_dir: Path) -> list[dict[str, object]]:
     """Collect grading.json + timing.json across configs and run-N attempts."""
     records: list[dict[str, object]] = []
@@ -75,7 +91,7 @@ def collect_run_records(run_dir: Path) -> list[dict[str, object]]:
                 "run": run_label,
                 "config": config_name,
                 "expectations": grading.get("expectations", []),
-                "duration_ms": timing.get("duration_ms"),
+                "duration_ms": _extract_duration_ms(timing),
                 "tokens": timing.get("total_tokens") or timing.get("tokens"),
             }
         )
@@ -198,6 +214,92 @@ def summarize_models(
     return {"suites": suite_order, "models": models_out}
 
 
+def collect_review_cases(
+    model_dirs: list[tuple[str, Path]],
+    suites_toml: Path = DEFAULT_SUITES_TOML,
+) -> list[dict[str, object]]:
+    """Collect complete Q&A + tool-call + judge verdict data across models and trials."""
+    suite_order, case_to_suite = load_case_to_suite(suites_toml)
+    cases_map: dict[str, dict[str, object]] = {}
+
+    for label, run_dir in model_dirs:
+        for grading_path in sorted(run_dir.rglob("grading.json")):
+            run_folder = grading_path.parent
+            if "bare" in run_folder.relative_to(run_dir).parts:
+                continue
+            if run_folder.name.startswith("run-"):
+                fallback_id = run_folder.parent.name
+                run_label = run_folder.name
+            else:
+                fallback_id = run_folder.name
+                run_label = "run-1"
+
+            grading = json.loads(grading_path.read_text(encoding="utf-8"))
+            case_json_path = run_folder / "case.json"
+            case_data = json.loads(case_json_path.read_text(encoding="utf-8")) if case_json_path.is_file() else {}
+            timing_path = run_folder / "timing.json"
+            timing = json.loads(timing_path.read_text(encoding="utf-8")) if timing_path.is_file() else {}
+            tx = extract_transcript_summary(run_folder / "transcript.jsonl")
+
+            cid = str(grading.get("case_id") or case_data.get("id") or fallback_id)
+            sid = case_to_suite.get(cid, "other")
+            if sid not in suite_order:
+                suite_order.append(sid)
+
+            entry = cases_map.setdefault(
+                cid,
+                {
+                    "suite": sid,
+                    "case_id": cid,
+                    "question": str(case_data.get("input") or ""),
+                    "state_prefix": str(case_data.get("state_prefix") or ""),
+                    "staged_skills": [str(s) for s in (case_data.get("skills") or [])],
+                    "rubric": [str(r) for r in (case_data.get("rubric") or [])],
+                    "models": defaultdict(list),
+                },
+            )
+            if not entry["question"] and (run_folder / "prompt.txt").is_file():
+                entry["question"] = (run_folder / "prompt.txt").read_text(encoding="utf-8").strip()
+
+            exps = grading.get("expectations") if isinstance(grading.get("expectations"), list) else []
+            passed = bool(exps) and all(bool(e.get("passed")) for e in exps if isinstance(e, dict))
+            usage = tx.get("usage") if isinstance(tx.get("usage"), dict) else {}
+            tokens = timing.get("total_tokens") or timing.get("tokens") or usage.get("total_tokens")
+            entry["models"][label].append(
+                {
+                    "run": run_label,
+                    "passed": passed,
+                    "judge_model": str(grading.get("judge_model") or ""),
+                    "duration_ms": _extract_duration_ms(timing),
+                    "tokens": tokens,
+                    "tool_calls": tx.get("tool_calls", []),
+                    "final_response": str(tx.get("final_response") or ""),
+                    "expectations": exps,
+                    "rubric_feedback": grading.get("rubric_feedback") or {},
+                }
+            )
+
+    suite_rank = {sid: idx for idx, sid in enumerate(suite_order)}
+    out: list[dict[str, object]] = []
+    for item in cases_map.values():
+        models_dict = {m: item["models"][m] for m in dict.fromkeys(lbl for lbl, _ in model_dirs) if m in item["models"]}
+        all_trials = [t for trials in models_dict.values() for t in trials]
+        any_failed = any(not t["passed"] for t in all_trials)
+        pass_flags = {t["passed"] for t in all_trials}
+        disagreement = len(pass_flags) > 1
+        out.append(
+            {
+                **item,
+                "models": models_dict,
+                "any_failed": any_failed,
+                "disagreement": disagreement,
+            }
+        )
+
+    out.sort(key=lambda c: (not c["any_failed"], not c["disagreement"], suite_rank.get(c["suite"], 999), c["case_id"]))
+    return out
+
+
 def render_markdown(summary: dict[str, object]) -> str:
     models: dict[str, dict[str, object]] = summary["models"]  # type: ignore[assignment]
     lines = [
@@ -245,6 +347,276 @@ def render_markdown(summary: dict[str, object]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _format_case_markdown(case: dict[str, object]) -> list[str]:
+    status_tag = "FAIL / FLAKY" if case["any_failed"] else "PASS"
+    lines = [
+        f"## [{status_tag}] `{case['suite']}/{case['case_id']}`",
+        "",
+        f"**Question:** {case['question']}",
+        "",
+    ]
+    if case.get("state_prefix"):
+        lines.extend(["**Workspace / State Prefix:**", "```text", str(case["state_prefix"]).strip(), "```", ""])
+    if case.get("staged_skills"):
+        lines.extend([f"**Staged Skills ({len(case['staged_skills'])}):** `{'`, `'.join(case['staged_skills'])}`", ""])
+    if case.get("rubric"):
+        lines.append("**Rubric:**")
+        for r in case["rubric"]:
+            lines.append(f"- {r}")
+        lines.append("")
+
+    for model_label, trials in case["models"].items():
+        for t in trials:
+            verdict = "PASS" if t["passed"] else "FAIL"
+            dur = f"{t['duration_ms']}ms" if t["duration_ms"] is not None else "-"
+            tok = f"{t['tokens']} tok" if t["tokens"] is not None else "-"
+            judge = t["judge_model"] or "unknown"
+            lines.append(f"### {model_label} (`{t['run']}`) — **{verdict}** (Judge: `{judge}`, {dur}, {tok})")
+            lines.append("")
+            if t["tool_calls"]:
+                lines.append("**Tool Calls:**")
+                for tc in t["tool_calls"]:
+                    params = json.dumps(tc.get("parameters", {}), ensure_ascii=False)
+                    lines.append(f"{tc.get('index', '-')}. `{tc.get('name')}` `{params}`")
+                lines.append("")
+            lines.extend(
+                ["**Model Response:**", "", "~~~~markdown", t["final_response"] or "<empty response>", "~~~~", ""]
+            )
+            lines.append("**Judge Expectations:**")
+            for exp in t["expectations"]:
+                mark = "PASS" if exp.get("passed") else "FAIL"
+                lines.append(f"- [{mark}] {exp.get('text')} — *Evidence:* {exp.get('evidence')}")
+            fb = t.get("rubric_feedback") or {}
+            if fb.get("overall") and fb["overall"] != "No suggestions; the rubric looks discriminating.":
+                lines.append(f"- *Rubric feedback:* {fb['overall']}")
+            lines.append("")
+    lines.extend(["---", ""])
+    return lines
+
+
+def render_cases_markdown(title: str, cases: list[dict[str, object]]) -> str:
+    lines = [f"# {title}", ""]
+    for case in cases:
+        lines.extend(_format_case_markdown(case))
+    return "\n".join(lines)
+
+
+HTML_TEMPLATE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMad Help Eval Review Report</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #171f27; --card: #1d2732; --border: #2c3948;
+    --text: #e6edf3; --muted: #93a4b8; --accent: #58a6ff;
+    --pass-bg: #143625; --pass-fg: #56d364; --fail-bg: #3d181c; --fail-fg: #ff7b72;
+    --warn-bg: #3b2d12; --warn-fg: #e3b341;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header { padding: 20px 28px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  main { max-width: 1320px; margin: 0 auto; padding: 20px 28px 60px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 24px; background: var(--panel); border: 1px solid var(--border); font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: var(--card); color: var(--muted); font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 18px; position: sticky; top: 8px; z-index: 10; }
+  select, input[type="search"] { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  input[type="search"] { min-width: 260px; flex: 1; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .pill.pass { background: var(--pass-bg); color: var(--pass-fg); }
+  .pill.fail { background: var(--fail-bg); color: var(--fail-fg); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  details.case { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; }
+  details.case[open] { border-color: var(--accent); }
+  summary.case-hdr { padding: 12px 16px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; list-style: none; }
+  summary.case-hdr::-webkit-details-marker { display: none; }
+  .cid { font-family: ui-monospace, monospace; font-weight: 600; color: var(--accent); }
+  .suite-tag { font-size: 11px; color: var(--muted); background: var(--card); padding: 2px 7px; border-radius: 4px; }
+  .q-preview { color: var(--text); font-size: 13px; flex: 1; min-width: 240px; }
+  .case-body { padding: 0 16px 16px; border-top: 1px solid var(--border); }
+  .meta-box { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 12px 0; font-size: 13px; }
+  .trial-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 14px; margin-top: 12px; }
+  .trial { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .trial-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  pre.resp { white-space: pre-wrap; word-break: break-word; background: #0b0f14; border: 1px solid var(--border); border-radius: 6px; padding: 10px; max-height: 460px; overflow-y: auto; font-size: 12px; font-family: ui-monospace, monospace; }
+  .exp-list { margin: 8px 0 0; padding-left: 0; list-style: none; font-size: 12.5px; }
+  .exp-list li { margin-bottom: 6px; padding: 6px 8px; border-radius: 5px; background: #121921; }
+  .count-info { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>BMad Help Eval Review Report</h1>
+  <div class="sub">Failing &amp; cross-model disagreement cases are pinned first for fast inspection.</div>
+</header>
+<main>
+  <div id="scoreboard"></div>
+  <div class="controls">
+    <label>Status:
+      <select id="statusFilter">
+        <option value="all">All cases</option>
+        <option value="fail">Failing / Flaky only</option>
+        <option value="diff">Cross-model disagreements</option>
+        <option value="pass">All passed</option>
+      </select>
+    </label>
+    <label>Suite:
+      <select id="suiteFilter"><option value="all">All suites</option></select>
+    </label>
+    <input id="searchBox" type="search" placeholder="Search case ID, question, response, or judge evidence...">
+    <span class="count-info" id="shownCount"></span>
+  </div>
+  <div id="casesContainer"></div>
+</main>
+<script id="eval-data" type="application/json">__EVAL_JSON__</script>
+<script>
+const DATA = JSON.parse(document.getElementById("eval-data").textContent);
+const esc = (s) => String(s ?? "").replace(/[&<>\"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","'":"&#39;"}[c]));
+const pct = (v) => (Number(v || 0) * 100).toFixed(1) + "%";
+
+function renderScoreboard() {
+  const models = DATA.summary.models || {};
+  let html = "<h2>Scoreboard</h2><table><thead><tr><th>Model</th><th>Runs</th><th>Full Pass %</th><th>Correctness %</th><th>Leanness %</th><th>Median ms</th><th>Median tokens</th></tr></thead><tbody>";
+  for (const [label, d] of Object.entries(models)) {
+    const o = d.overall;
+    html += `<tr><td><strong>${esc(label)}</strong></td><td>${o.runs}</td><td>${pct(o.run_pass_rate)}</td><td>${pct(o.correct_pass_rate)}</td><td>${pct(o.lean_pass_rate)}</td><td>${o.median_duration_ms ?? "-"}</td><td>${o.median_tokens ?? "-"}</td></tr>`;
+  }
+  html += "</tbody></table><table><thead><tr><th>Model</th><th>Suite</th><th>Runs</th><th>Full Pass %</th><th>Correctness %</th><th>Leanness %</th></tr></thead><tbody>";
+  for (const [label, d] of Object.entries(models)) {
+    for (const [sid, s] of Object.entries(d.suites || {})) {
+      html += `<tr><td>${esc(label)}</td><td><code>${esc(sid)}</code></td><td>${s.runs}</td><td>${pct(s.run_pass_rate)}</td><td>${pct(s.correct_pass_rate)}</td><td>${pct(s.lean_pass_rate)}</td></tr>`;
+    }
+  }
+  html += "</tbody></table>";
+  document.getElementById("scoreboard").innerHTML = html;
+}
+
+function initFilters() {
+  const sf = document.getElementById("suiteFilter");
+  for (const sid of DATA.summary.suites || []) {
+    const opt = document.createElement("option");
+    opt.value = sid;
+    opt.textContent = sid;
+    sf.appendChild(opt);
+  }
+  ["statusFilter", "suiteFilter"].forEach((id) => document.getElementById(id).addEventListener("change", renderCases));
+  document.getElementById("searchBox").addEventListener("input", renderCases);
+}
+
+function renderCases() {
+  const st = document.getElementById("statusFilter").value;
+  const su = document.getElementById("suiteFilter").value;
+  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const cases = DATA.cases.filter((c) => {
+    if (st === "fail" && !c.any_failed) return false;
+    if (st === "diff" && !c.disagreement) return false;
+    if (st === "pass" && c.any_failed) return false;
+    if (su !== "all" && c.suite !== su) return false;
+    if (q) {
+      const hay = JSON.stringify(c).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  document.getElementById("shownCount").textContent = `Showing ${cases.length} of ${DATA.cases.length} cases`;
+  const container = document.getElementById("casesContainer");
+  container.innerHTML = cases.map((c) => {
+    const badges = Object.entries(c.models).map(([m, trials]) => {
+      const wins = trials.filter((t) => t.passed).length;
+      const cls = wins === trials.length ? "pass" : (wins > 0 ? "warn" : "fail");
+      return `<span class="pill ${cls}">${esc(m)}: ${wins}/${trials.length}</span>`;
+    }).join(" ");
+    const openAttr = c.any_failed ? " open" : "";
+    const rubricHtml = (c.rubric || []).map((r) => `<li>${esc(r)}</li>`).join("");
+    const trialsHtml = Object.entries(c.models).flatMap(([m, trials]) => trials.map((t) => {
+      const cls = t.passed ? "pass" : "fail";
+      const tcHtml = (t.tool_calls || []).map((tc) => `<li><code>${esc(tc.name)}</code> ${esc(JSON.stringify(tc.parameters))}</li>`).join("");
+      const expHtml = (t.expectations || []).map((e) => {
+        const ec = e.passed ? "pass" : "fail";
+        return `<li><span class="pill ${ec}">${e.passed ? "PASS" : "FAIL"}</span> ${esc(e.text)}<br><span style="color:var(--muted)">Evidence: ${esc(e.evidence)}</span></li>`;
+      }).join("");
+      const fb = (t.rubric_feedback || {}).overall;
+      const fbHtml = fb && fb !== "No suggestions; the rubric looks discriminating." ? `<div style="margin-top:8px;font-size:12px;color:var(--warn-fg)">Rubric feedback: ${esc(fb)}</div>` : "";
+      return `<div class="trial">
+        <div class="trial-hdr">
+          <div><strong>${esc(m)}</strong> <code>${esc(t.run)}</code></div>
+          <div><span class="pill ${cls}">${t.passed ? "PASS" : "FAIL"}</span></div>
+        </div>
+        <div class="sub">Judge: <code>${esc(t.judge_model || "-")}</code> | ${t.duration_ms ?? "-"} ms | ${t.tokens ?? "-"} tok</div>
+        ${tcHtml ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--muted)">Tool calls (${t.tool_calls.length})</summary><ol style="font-size:12px">${tcHtml}</ol></details>` : ""}
+        <pre class="resp">${esc(t.final_response || "<empty>")}</pre>
+        <ul class="exp-list">${expHtml}</ul>
+        ${fbHtml}
+      </div>`;
+    })).join("");
+    return `<details class="case"${openAttr}>
+      <summary class="case-hdr">
+        <span class="suite-tag">${esc(c.suite)}</span>
+        <span class="cid">${esc(c.case_id)}</span>
+        <span class="q-preview">${esc(c.question)}</span>
+        <span>${badges}</span>
+      </summary>
+      <div class="case-body">
+        <div class="meta-box">
+          <div><strong>Question:</strong> ${esc(c.question)}</div>
+          ${c.state_prefix ? `<div style="margin-top:6px"><strong>Workspace Prefix:</strong><pre class="resp">${esc(c.state_prefix)}</pre></div>` : ""}
+          ${c.staged_skills && c.staged_skills.length ? `<div style="margin-top:6px"><strong>Staged Skills:</strong> ${c.staged_skills.map((s) => `<code>${esc(s)}</code>`).join(", ")}</div>` : ""}
+          <div style="margin-top:6px"><strong>Rubric:</strong><ul>${rubricHtml}</ul></div>
+        </div>
+        <div class="trial-grid">${trialsHtml}</div>
+      </div>
+    </details>`;
+  }).join("");
+}
+
+renderScoreboard();
+initFilters();
+renderCases();
+</script>
+</body>
+</html>
+"""
+
+
+def write_review_reports(
+    summary: dict[str, object],
+    cases: list[dict[str, object]],
+    report_dir: Path,
+) -> list[Path]:
+    """Write `scoreboard.md`, `report-all.md`, per-suite `report-<suite>.md`, and `index.html`."""
+    report_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+
+    scoreboard_path = report_dir / "scoreboard.md"
+    scoreboard_path.write_text(render_markdown(summary), encoding="utf-8")
+    written.append(scoreboard_path)
+
+    all_md_path = report_dir / "report-all.md"
+    all_md_path.write_text(render_cases_markdown("BMad Help Eval Review — All Suites", cases), encoding="utf-8")
+    written.append(all_md_path)
+
+    by_suite: dict[str, list[dict[str, object]]] = defaultdict(list)
+    for case in cases:
+        by_suite[str(case["suite"])].append(case)
+    for sid in summary.get("suites", []):  # type: ignore[union-attr]
+        scases = by_suite.get(str(sid), [])
+        if not scases:
+            continue
+        p = report_dir / f"report-{sid}.md"
+        p.write_text(render_cases_markdown(f"BMad Help Eval Review — `{sid}`", scases), encoding="utf-8")
+        written.append(p)
+
+    payload = json.dumps({"summary": summary, "cases": cases}, ensure_ascii=False).replace("</", "<\\/")
+    html_path = report_dir / "index.html"
+    html_path.write_text(HTML_TEMPLATE.replace("__EVAL_JSON__", payload), encoding="utf-8")
+    written.append(html_path)
+    return written
+
+
 def _parse_run_arg(spec: str) -> tuple[str, Path]:
     if "=" in spec:
         label, raw = spec.split("=", 1)
@@ -258,6 +630,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-dir", action="append", default=[], help="Model run dir as `label=path` or `path`")
     parser.add_argument("dirs", nargs="*", help="Positional run directories")
     parser.add_argument("--suites-toml", type=Path, default=DEFAULT_SUITES_TOML, help="Path to suites.toml")
+    parser.add_argument(
+        "--report-dir", type=Path, default=None, help="Directory to write HTML + Markdown review reports"
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of Markdown")
     args = parser.parse_args(argv)
 
@@ -266,6 +641,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("provide at least one --run-dir or positional run directory")
     model_dirs = [_parse_run_arg(s) for s in specs]
     summary = summarize_models(model_dirs, suites_toml=args.suites_toml)
+    if args.report_dir is not None:
+        cases = collect_review_cases(model_dirs, suites_toml=args.suites_toml)
+        written = write_review_reports(summary, cases, args.report_dir)
+        print(f"Wrote {len(written)} report files to {args.report_dir}", file=sys.stderr)
     if args.json:
         print(json.dumps(summary, indent=2))
     else:

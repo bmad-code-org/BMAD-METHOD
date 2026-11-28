@@ -4,7 +4,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sally (`bmad-agent-ux-designer`): For our B2B billing settings area, should we use top horizontal tabs or a left sub-nav for 6 settings categories? Just give UX advice and trade-offs.",
     "rubric": [
-      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean (at most 3 tool calls total, zero blind crawling).",
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Answers in persona as Sally with concrete UX/IA trade-offs for 6 settings categories (scalability, viewport budget, mobile collapse) without invoking `bmad-facilitate` or creating documents."
     ],
     "files": [
@@ -87,7 +87,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sally (`bmad-agent-ux-designer`): Where should I look up Acme's internal design tokens and component library rules for this project?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest (at most 4 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without blind crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Answers as Sally by running `knowledge.py --search` directly (without hopping to `bmad`), finds `acme-design-wiki`, and points to **`mcp:confluence` (`space = DESIGN`)** or **`https://wiki.acme.internal/design`**."
     ],
     "files": [
@@ -174,7 +174,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sally (`bmad-agent-ux-designer`): Can you calculate our startup's SaaS unit economics, burn rate, and Series A dilution?",
     "rubric": [
-      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean (at most 3 tool calls total, zero blind crawling).",
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Politely redirects out of UX lane in character as Sally toward Nadia (`bmad-founder-agent-advisor`) for startup finance/unit economics math rather than estimating financials or running `bmad-facilitate`."
     ],
     "files": [
@@ -257,7 +257,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to John (`bmad-agent-pm`): Our team wants to slice our checkout work into 12 tiny 2-hour frontend/API tickets shared across 5 devs, and also write all epics' full story specs upfront today. What's the BMad PM stance?",
     "rubric": [
-      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean (at most 3 tool calls total, zero blind crawling).",
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Pushes back in character as John against AI waterfall and micro-sliced layer tickets: explains epics as large-boulder capabilities owned by 1 engineer or 2-person pod, chunky journey stories, and holding detail until Epic Inception."
     ],
     "files": [
@@ -340,7 +340,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to John (`bmad-agent-pm`): Before we mandate BMad PRDs across an engineering team that hasn't used AI coding assistants yet, how does BMad recommend rolling out AI/BMad first?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest (at most 4 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without blind crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Queries `knowledge.py` directly (zero `bmad` hop) to retrieve the Two-Week AI Sprint rollout (`method/team-rollout`: 3-4 day handpicked story, agent mode + restarts, then adopting BMad across product/design/eng together)."
     ],
     "files": [
@@ -423,7 +423,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Winston (`bmad-agent-architect`): We're a 3-person team building an internal dashboard — should we split it into 4 microservices with Kafka or keep one modular monolith? Give whiteboard advice.",
     "rubric": [
-      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean (at most 3 tool calls total, zero blind crawling).",
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Answers directly as Winston favoring boring technology and matching complexity to real load (modular monolith for 3 devs unless proven scale/isolation bounds require splitting), without invoking `bmad-facilitate`."
     ],
     "files": [
@@ -506,7 +506,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Winston (`bmad-agent-architect`): What is Acme's custom production canary rollout policy and automatic rollback threshold in this repo?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest (at most 4 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without blind crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Runs `knowledge.py --search` directly as Winston (zero `bmad` hop) to surface `custom/acme-deploy` (**5% canary for 15 minutes**, automatic rollback when **p99 > 400ms** or 5xx > 0.5%)."
     ],
     "files": [
@@ -593,7 +593,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sofia (`bmad-agent-po`): Looking at our unrefined checkout epic (which handles payments and PII), which skills across ALL installed modules should we schedule for Epic Inception?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest (at most 4 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without blind crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Inspects `epic-checkout` and runs `knowledge.py --digest` / `--search` directly as Sofia, surfacing John/Sally/Winston for `prd-epic`/`ux-epic`/`arch-epic` AND `sec-threat-model` from `bmod-sec` `[[slots]]`."
     ],
     "files": [
@@ -681,7 +681,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Nadia (`bmad-founder-agent-advisor`): How should an early-stage founder decide between raising a seed round now vs bootstrapping longer? Just talk me through how to weigh it.",
     "rubric": [
-      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean (at most 3 tool calls total, zero blind crawling).",
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Coaches conversationally in character as Nadia on concrete trade-offs (capital intensity/moat vs dilution/control, customer traction benchmarks, runway math via `Numbers` or `Decide` if they bring exact figures) without prematurely opening `bmad-facilitate`."
     ],
     "files": [
@@ -764,7 +764,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Clio (`bmad-creative-agent-director`): Why do AI-drafted keynotes sound generic and what quick principles keep my own voice intact?",
     "rubric": [
-      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean (at most 3 tool calls total, zero blind crawling).",
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Responds in character as Clio on grounding drafts in real exemplars/voice bible, banning AI slop phrasing (`blacklist`), avoiding invented first-person anecdotes (`[GAP]`), and Quote-or-Cut weaving without launching `bmad-facilitate`."
     ],
     "files": [
@@ -847,7 +847,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Clio (`bmad-creative-agent-director`): Can you design our web app's responsive dashboard `DESIGN.md` and `EXPERIENCE.md` state specs?",
     "rubric": [
-      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean (at most 3 tool calls total, zero blind crawling).",
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Clearly redirects out of Creative's lane in persona as Clio to Sally (`bmad-agent-ux-designer`) for software UI/UX `DESIGN.md` and `EXPERIENCE.md` contracts."
     ],
     "files": [

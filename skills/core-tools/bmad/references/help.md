@@ -6,7 +6,7 @@ Follow every installed module's routing, not only the one the question seems to 
 
 ## 1. See where the project stands
 
-When the project's `_bmad/config.toml` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. Read the active container's `<type>-<slug>.md` in full, and each `tickets/<type>-<slug>/<type>-<slug>.md` (and nested `tickets/` breakdowns) the question concerns.
+Only when the question concerns active project state and `_bmad/config.toml` exists (`test -f _bmad/config.toml`), run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. Read the active container's `<type>-<slug>.md` in full, and each `tickets/<type>-<slug>/<type>-<slug>.md` (and nested `tickets/` breakdowns) the question concerns.
 
 List the other `<type>-<slug>/` folders in the container and at the root of `output_folder` to see what inputs exist, and match them against the outputs the module digest names; avoid opening sources a ticket already distills unless needed. A match shows a skill ran, not that its work is finished; ask when it matters.
 
