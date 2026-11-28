@@ -30,7 +30,6 @@ produced.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 import tomllib
@@ -44,19 +43,6 @@ import frontmatter  # noqa: E402
 # Top-level TOML blocks that indicate a customization surface.
 SURFACE_KEYS = ("agent", "workflow")
 RESERVED_CUSTOM_FILES: frozenset[str] = frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
-
-
-def _load_reserved_custom_files(project_root: Path) -> frozenset[str]:
-    path = project_root / "_bmad" / "scripts" / "config_utils.py"
-    if path.is_file():
-        spec = importlib.util.spec_from_file_location("bmad_config_utils", path)
-        if spec is not None and spec.loader is not None:
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            reserved = getattr(module, "RESERVED_CUSTOM_FILES", None)
-            if isinstance(reserved, frozenset):
-                return reserved
-    return RESERVED_CUSTOM_FILES
 
 
 def default_skills_root() -> Path:
@@ -135,7 +121,6 @@ def scan_skills(
             seen_names.add(skill_name)
 
             description = read_frontmatter_description(skill_dir / "SKILL.md")
-            reserved = _load_reserved_custom_files(project_root)
             team_name = f"{skill_name}.toml"
             user_name = f"{skill_name}.user.toml"
             team_override = custom_dir / team_name
@@ -146,8 +131,8 @@ def scan_skills(
                 "install_path": str(skill_dir),
                 "skills_root": str(root),
                 "description": description,
-                "has_team_override": team_name not in reserved and team_override.is_file(),
-                "has_user_override": user_name not in reserved and user_override.is_file(),
+                "has_team_override": team_name not in RESERVED_CUSTOM_FILES and team_override.is_file(),
+                "has_user_override": user_name not in RESERVED_CUSTOM_FILES and user_override.is_file(),
                 "team_override_path": str(team_override),
                 "user_override_path": str(user_override),
             }

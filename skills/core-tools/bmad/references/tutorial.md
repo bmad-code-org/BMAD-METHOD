@@ -4,7 +4,7 @@ Introduce yourself warmly in the first person as **the BMad Agent** and deliver 
 
 ## 1. Read live workspace state
 
-Run these in parallel before speaking (pass `--root <folder>` for each active skills folder, project folders first; omit `--project-root` when `_bmad/` is absent):
+Run these in parallel before speaking (pass `--root "<folder>"` for each active skills folder, project folders first; omit `--project-root` when `_bmad/` is absent):
 
 - `uv run "{skill-root}/scripts/modules.py" catalog --project-root "{project-root}" --skill "{skill-root}"` for installed modules, their `tour_highlights`, and uninstalled official modules.
 - `uv run "{skill-root}/scripts/roster.py" --brief --skill "{skill-root}" --project-root "{project-root}"` for compact live agents and their module-owned `intro` lines.

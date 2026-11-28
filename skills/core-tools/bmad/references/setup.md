@@ -8,7 +8,7 @@ Setup, status, update, repair and doctor are one flow: check, report, then fix w
 
 Every call is `uv run --no-cache "{skill-root}/scripts/setup.py" --project-root "{project-root}" --skill "{skill-root}"`, plus:
 
-- `--root <folder>` for each skills folder the host has active, project folders first, as for `knowledge.py` in help;
+- `--root "<folder>"` for each skills folder the host has active, project folders first, as for `knowledge.py` in help;
 - `--module <name>` when the user named a module, by code (`method`) or folder (`bmod-method`);
 - the mode flag of the step.
 
@@ -68,7 +68,7 @@ If `not_removed` is non-empty, `--clean` exits 1 with the JSON report: show the 
 
 ## 3. Add or remove modules
 
-Use `uv run --no-cache "{skill-root}/scripts/modules.py"` (passing `--project-root "{project-root}" --skill "{skill-root}"` and each `--root <folder>`, project folders first) rather than inventing install commands from memory.
+Use `uv run --no-cache "{skill-root}/scripts/modules.py"` (passing `--project-root "{project-root}" --skill "{skill-root}"` and each `--root "<folder>"`, project folders first) rather than inventing install commands from memory.
 
 **List and add (`catalog`).** Run `modules.py catalog`. Report **Installed** and **Available** modules with summaries, docs links, and any `scope_warning`. When the user chooses a module to add:
 

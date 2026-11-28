@@ -76,7 +76,18 @@ skills = ["bmad"]
         self.assertTrue(state_file.is_file())
         self.assertFalse(stray_file.exists())
         self.assertEqual(cleaned["removed_customizations"], ["_bmad/custom/bmad-nonexistent.toml"])
-        self.assertEqual(list_customizable._load_reserved_custom_files(project), config_utils.RESERVED_CUSTOM_FILES)
+        self.assertEqual(list_customizable.RESERVED_CUSTOM_FILES, config_utils.RESERVED_CUSTOM_FILES)
+
+        # Listing customizable skills must never execute project _bmad/scripts/config_utils.py.
+        (skills / "sample-custom").mkdir()
+        (skills / "sample-custom" / "customize.toml").write_text("[workflow]\n", encoding="utf-8")
+        (project / "_bmad" / "scripts" / "config_utils.py").write_text(
+            'raise RuntimeError("untrusted project code executed")\n',
+            encoding="utf-8",
+        )
+        scan = list_customizable.scan_skills([skills], project)
+        self.assertEqual(scan["errors"], [])
+        self.assertEqual([w["name"] for w in scan["workflows"]], ["sample-custom"])
 
     def test_full_setup_includes_core_answers_and_respects_custom_layers(self):
         project = self.root / "my-app"
@@ -189,6 +200,17 @@ tier = "core"
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["rule"], "CATALOG-01")
         self.assertIn("extra", findings[0]["detail"])
+
+        # Duplicate bundled module codes must report both the duplicate and any earlier record mismatch.
+        _write_bmod(
+            fake_src / "aaa-dup" / "bmod-wrong",
+            '[bmod]\ncode = "core-tools"\nversion = "1.0.0"\nupdate_source = "github:example/wrong"\n',
+        )
+        dup_findings = validate_skills.validate_module_catalog(str(fake_bmad), str(fake_src))
+        dup_titles = {f["title"] for f in dup_findings}
+        self.assertIn("Duplicate Bundled Module Code", dup_titles)
+        self.assertIn("Bundled Module Catalog Source Mismatch", dup_titles)
+        self.assertIn("Bundled Module Catalog Record Folder Mismatch", dup_titles)
 
     def test_pycache_and_pyc_never_copied_or_flagged_stale(self):
         project = self.root / "pycache-app"

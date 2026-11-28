@@ -20,8 +20,8 @@ import hashlib
 import importlib.util
 import json
 import os
+import stat
 import sys
-import tempfile
 import time
 import tomllib
 from pathlib import Path
@@ -29,6 +29,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 STATE_FILENAME = "bmad-state.user.toml"
+GITIGNORE_COVERS_STATE = frozenset({"*.user.toml", STATE_FILENAME, "*.toml", "*"})
 DEFAULT_CACHE_TTL = 24 * 60 * 60
 DEFAULT_TIMEOUT = 2.5
 
@@ -52,7 +53,69 @@ def cache_dir() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
     if xdg:
         return Path(xdg) / "bmad"
-    return Path(tempfile.gettempdir()) / "bmad-cache"
+    if sys.platform == "win32":
+        local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+        if local_app_data:
+            return Path(local_app_data) / "bmad" / "cache"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "bmad"
+    return Path.home() / ".cache" / "bmad"
+
+
+def _is_safe_cache_dir(directory: Path) -> bool:
+    """Reject missing, symlinked, or foreign-owned cache directories."""
+    if _setup.is_link(directory):
+        return False
+    try:
+        st = os.lstat(directory)
+    except OSError:
+        return False
+    if not stat.S_ISDIR(st.st_mode):
+        return False
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+        return False
+    return True
+
+
+def _ensure_private_cache_dir(directory: Path) -> bool:
+    """Create a private per-user cache directory and verify it is a plain directory owned by the current user."""
+    if _setup.is_link(directory):
+        return False
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return False
+    if not _is_safe_cache_dir(directory):
+        return False
+    if hasattr(os, "getuid"):
+        try:
+            os.chmod(directory, 0o700)
+        except OSError:
+            return False
+    return True
+
+
+def _safe_write_cache_file(target: Path, content: str) -> None:
+    """Atomically write `content` inside a private cache directory, refusing symlink targets."""
+    if not _ensure_private_cache_dir(target.parent):
+        raise OSError(f"unsafe cache directory: {target.parent}")
+    if _setup.is_link(target):
+        raise OSError(f"refusing to write symlinked cache file: {target}")
+    tmp = target.with_name(f".{target.name}.{os.urandom(6).hex()}.tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(tmp, flags, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        if _setup.is_link(target):
+            raise OSError(f"refusing to replace symlinked cache file: {target}")
+        os.replace(tmp, target)
+    except OSError:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def updates_cache_path(project_root: Path) -> Path:
@@ -67,8 +130,20 @@ def project_state_path(project_root: Path) -> Path:
     return project_root / "_bmad" / "custom" / STATE_FILENAME
 
 
+def gitignore_covers_state(project_root: Path) -> bool:
+    """True only when `_bmad/custom/.gitignore` specifically ignores `STATE_FILENAME`."""
+    gitignore = project_root / "_bmad" / "custom" / ".gitignore"
+    if _setup.is_link(gitignore) or not gitignore.is_file():
+        return False
+    try:
+        lines = {line.strip() for line in gitignore.read_text(encoding="utf-8-sig").splitlines()}
+    except (OSError, UnicodeError):
+        return False
+    return bool(lines & GITIGNORE_COVERS_STATE)
+
+
 def can_write_project_state(project_root: Path) -> bool:
-    """True only when `_bmad/custom/` is a plain directory whose `.gitignore` protects `*.user.toml`."""
+    """True only when `_bmad/custom/` is a plain directory whose `.gitignore` protects `STATE_FILENAME`."""
     bmad = project_root / "_bmad"
     custom = bmad / "custom"
     state_file = custom / STATE_FILENAME
@@ -78,10 +153,12 @@ def can_write_project_state(project_root: Path) -> bool:
         return False
     if _setup.is_link(state_file) or (state_file.exists() and not state_file.is_file()):
         return False
-    return _setup.custom_gitignore_state(project_root) == "current"
+    return gitignore_covers_state(project_root)
 
 
-def _read_state_file(path: Path) -> dict[str, object]:
+def _read_state_file(path: Path, *, require_private_dir: bool = False) -> dict[str, object]:
+    if require_private_dir and not _is_safe_cache_dir(path.parent):
+        return {}
     if not path.is_file() or _setup.is_link(path):
         return {}
     try:
@@ -91,12 +168,24 @@ def _read_state_file(path: Path) -> dict[str, object]:
     return parsed if isinstance(parsed, dict) else {}
 
 
+def _merge_dismissed_version(existing: str | None, candidate: str) -> str:
+    if existing is None:
+        return candidate
+    cmp = _setup.compare_semver(candidate, existing)
+    if cmp is not None:
+        return candidate if cmp > 0 else existing
+    return candidate
+
+
 def load_state(project_root: Path) -> dict[str, object]:
     """Read personal onboarding and dismissed-version state from cache fallback + project state."""
     merged_dismissed: dict[str, str] = {}
     first_run_offered = False
-    for path in (fallback_state_path(project_root), project_state_path(project_root)):
-        data = _read_state_file(path)
+    fallback = (fallback_state_path(project_root), True)
+    project = (project_state_path(project_root), False)
+    ordered = (fallback, project) if can_write_project_state(project_root) else (project, fallback)
+    for path, require_private_dir in ordered:
+        data = _read_state_file(path, require_private_dir=require_private_dir)
         if not data:
             continue
         if isinstance(data.get("first_run_offered"), bool) and data["first_run_offered"]:
@@ -105,12 +194,12 @@ def load_state(project_root: Path) -> dict[str, object]:
         if isinstance(dismissed, dict):
             for key, value in dismissed.items():
                 if isinstance(key, str) and isinstance(value, str) and key and value:
-                    merged_dismissed[key] = value
+                    merged_dismissed[key] = _merge_dismissed_version(merged_dismissed.get(key), value)
     return {"first_run_offered": first_run_offered, "dismissed_versions": merged_dismissed}
 
 
 def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | None, str]:
-    """Persist personal state to `_bmad/custom/bmad-state.user.toml` when gitignored, else OS cache."""
+    """Persist personal state to `_bmad/custom/bmad-state.user.toml` when gitignored, else private OS cache."""
     payload: dict[str, object] = {}
     if state.get("first_run_offered"):
         payload["first_run_offered"] = True
@@ -127,8 +216,7 @@ def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | Non
             pass
     fallback = fallback_state_path(project_root)
     try:
-        fallback.parent.mkdir(parents=True, exist_ok=True)
-        fallback.write_text(rendered, encoding="utf-8")
+        _safe_write_cache_file(fallback, rendered)
         return fallback, "cache"
     except OSError:
         return None, "unwritable"
@@ -136,7 +224,9 @@ def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | Non
 
 def _read_updates_cache(project_root: Path) -> dict[str, object] | None:
     path = updates_cache_path(project_root)
-    if not path.is_file():
+    if not _is_safe_cache_dir(path.parent):
+        return None
+    if not path.is_file() or _setup.is_link(path):
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -163,6 +253,7 @@ def _write_updates_cache(
             installed.module: {
                 "installed_version": installed.parsed.version,
                 "update_source": installed.parsed.update_source,
+                "pinned_ref": _setup.pinned_ref(project_root, installed),
                 "report": reports[installed.module],
             }
             for installed in modules
@@ -170,10 +261,7 @@ def _write_updates_cache(
         },
     }
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f".{path.name}.{os.urandom(4).hex()}.tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(path)
+        _safe_write_cache_file(path, json.dumps(payload, ensure_ascii=False))
     except OSError:
         pass
 
@@ -232,8 +320,10 @@ def fetch_or_cached_updates(
             entry = cached_mods.get(installed.module)
             if (
                 isinstance(entry, dict)
+                and "pinned_ref" in entry
                 and entry.get("installed_version") == installed.parsed.version
                 and entry.get("update_source") == installed.parsed.update_source
+                and entry.get("pinned_ref") == _setup.pinned_ref(project_root, installed)
                 and isinstance(entry.get("report"), dict)
             ):
                 usable[installed.module] = entry["report"]
@@ -426,15 +516,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--dismiss and --dismiss-all cannot be combined")
 
     if args.mark_onboarded and not args.dismiss and not args.dismiss_all:
-        _setup.print_json(mark_onboarded(project_root))
-        return 0
+        result = mark_onboarded(project_root)
+        _setup.print_json(result)
+        return 1 if result.get("storage") == "unwritable" else 0
 
     if args.dismiss:
         result = dismiss_versions(project_root, parse_dismiss_pairs(args.dismiss))
         if args.mark_onboarded:
             result["onboarded"] = mark_onboarded(project_root)
         _setup.print_json(result)
-        return 0
+        onboarded = result.get("onboarded")
+        failed = result.get("storage") == "unwritable" or (
+            isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable"
+        )
+        return 1 if failed else 0
 
     if args.dismiss_all:
         check = run_check(
@@ -452,7 +547,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.mark_onboarded:
             result["onboarded"] = mark_onboarded(project_root)
         _setup.print_json(result)
-        return 0
+        onboarded = result.get("onboarded")
+        failed = result.get("storage") == "unwritable" or (
+            isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable"
+        )
+        return 1 if failed else 0
 
     _setup.print_json(
         run_check(

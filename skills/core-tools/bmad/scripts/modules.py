@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -23,6 +24,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 REQUIRED_CATALOG_FIELDS = ("code", "name", "summary", "best_for", "source", "record_folder", "docs_url", "tier")
+_SKILL_TOKEN_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 
 
 def _load_setup():
@@ -85,8 +87,49 @@ def module_install_command(source: str, *, global_install: bool = False) -> str 
     return f"npx skills add {spec} --skill '*'" + (" -g" if global_install else "")
 
 
-def _module_tour_highlights(bmod_file: Path) -> list[str]:
-    """Read optional module-owned `[bmod] tour_highlights` strings for onboarding tours."""
+def _filter_tour_highlight(
+    raw_item: object,
+    installed_skills: set[str],
+    declared_skills: set[str],
+) -> str | None:
+    """Filter a single tour highlight against installed skills so partial installs never advertise absent tools."""
+    if isinstance(raw_item, dict):
+        text = raw_item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return None
+        req = raw_item.get("skills")
+        if isinstance(req, list):
+            req_names = [s.strip() for s in req if isinstance(s, str) and s.strip()]
+            if req_names and not any(name in installed_skills for name in req_names):
+                return None
+        return text.strip()
+    if not isinstance(raw_item, str) or not raw_item.strip():
+        return None
+    item = raw_item.strip()
+    sep = " — " if " — " in item else (" - " if " - " in item else None)
+    if sep is None:
+        return item
+    head, desc = item.split(sep, 1)
+    tokens = [part.strip() for part in head.split("/") if part.strip()]
+    if not tokens:
+        return item
+    if all(token in declared_skills or bool(_SKILL_TOKEN_RE.match(token)) for token in tokens):
+        kept = [token for token in tokens if token in installed_skills]
+        if not kept:
+            return None
+        if len(kept) == len(tokens):
+            return item
+        return f"{' / '.join(kept)}{sep}{desc}"
+    return item
+
+
+def _module_tour_highlights(
+    bmod_file: Path,
+    *,
+    installed_skills: tuple[str, ...] = (),
+    declared_skills: tuple[str, ...] = (),
+) -> list[str]:
+    """Read optional module-owned `[bmod] tour_highlights` filtered to actually installed skills."""
     try:
         data = tomllib.loads(bmod_file.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, tomllib.TOMLDecodeError):
@@ -97,7 +140,14 @@ def _module_tour_highlights(bmod_file: Path) -> list[str]:
     raw = bmod.get("tour_highlights")
     if not isinstance(raw, list):
         return []
-    return [item.strip() for item in raw if isinstance(item, str) and item.strip()]
+    installed_set = set(installed_skills)
+    declared_set = set(declared_skills) | installed_set
+    highlights: list[str] = []
+    for item in raw:
+        filtered = _filter_tour_highlight(item, installed_set, declared_set)
+        if filtered:
+            highlights.append(filtered)
+    return highlights
 
 
 def catalog_report(
@@ -118,7 +168,11 @@ def catalog_report(
     installed_list: list[dict[str, object]] = []
     for mod in installation.modules:
         meta = by_code.get(mod.module, {})
-        highlights = _module_tour_highlights(mod.file)
+        highlights = _module_tour_highlights(
+            mod.file,
+            installed_skills=mod.skills,
+            declared_skills=(*mod.skills, *mod.absent_skills, *(mod.parsed.skills or ())),
+        )
         installed_list.append(
             {
                 "code": mod.module,
@@ -247,6 +301,49 @@ def preview_lock_changes(
     return changes
 
 
+def _bmod_plugin_source(bmod_file: Path) -> str | None:
+    """Return the plugin name if `bmod_file` declares a `plugin:` update source or skill source."""
+    if not bmod_file.is_file():
+        return None
+    try:
+        data = tomllib.loads(bmod_file.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        return None
+    bmod = data.get("bmod")
+    if isinstance(bmod, dict):
+        src = bmod.get("update_source")
+        if isinstance(src, str) and src.startswith("plugin:"):
+            return src.removeprefix("plugin:")
+    skill = data.get("skill")
+    if isinstance(skill, dict):
+        src = skill.get("source")
+        if isinstance(src, str) and src.startswith("plugin:"):
+            return src.removeprefix("plugin:")
+    return None
+
+
+def _target_plugin_source(folder: Path, skill_name: str, record_folder: str) -> str | None:
+    """Detect whether a skill copy in `folder` belongs to a plugin-managed installation."""
+    own_plugin = _bmod_plugin_source(folder / skill_name / "bmod.toml")
+    if own_plugin is not None:
+        return own_plugin
+    if skill_name != record_folder:
+        return _bmod_plugin_source(folder / record_folder / "bmod.toml")
+    return None
+
+
+def _merge_lock_reports(reports: list[list[dict[str, object]]]) -> list[dict[str, object]]:
+    merged: dict[str, list[str]] = {}
+    for report in reports:
+        for entry in report:
+            file_key = str(entry["file"])
+            names = merged.setdefault(file_key, [])
+            for name in entry.get("entries_removed", []):
+                if isinstance(name, str) and name not in names:
+                    names.append(name)
+    return [{"file": file_key, "entries_removed": names} for file_key, names in merged.items() if names]
+
+
 def remove_module(
     project_root: Path,
     skill_root: Path,
@@ -283,12 +380,43 @@ def remove_module(
     skill_names = tuple(dict.fromkeys((selected.folder, *selected.skills, *(selected.parsed.skills or ()))))
     skill_name_set = set(skill_names)
     folders = _setup.skill_folders(project_root, installation)
-    targets = [(name, folder / name) for folder in folders for name in skill_names if _setup.present(folder / name)]
+
+    targets: list[tuple[str, Path]] = []
+    skipped_plugin: list[tuple[str, Path, str]] = []
+    for folder in folders:
+        for name in skill_names:
+            candidate = folder / name
+            if not _setup.present(candidate):
+                continue
+            plugin = _target_plugin_source(folder, name, selected.folder)
+            if plugin is not None:
+                skipped_plugin.append((name, candidate, plugin))
+            else:
+                targets.append((name, candidate))
+
+    if skipped_plugin and not targets:
+        plugin = skipped_plugin[0][2]
+        return (
+            {
+                "mode": "remove",
+                "dry_run": not confirm,
+                "status": "refused",
+                "reason": "plugin-managed",
+                "module": selected.module,
+                "plugin": plugin,
+                "instruction": (
+                    f"Module `{selected.module}` ships inside the {plugin} plugin — remove or disable "
+                    "the plugin through its marketplace instead of deleting these files."
+                ),
+            },
+            1 if confirm else 0,
+        )
 
     bmad = project_root / "_bmad"
     runtime_dir: Path | None = None
     if (
-        selected.module not in _setup.RESERVED_MODULE_DIRS
+        not skipped_plugin
+        and selected.module not in _setup.RESERVED_MODULE_DIRS
         and bmad.is_dir()
         and not _setup.is_link(bmad)
         and (bmad / selected.module).exists()
@@ -298,6 +426,7 @@ def remove_module(
 
     dependents = reverse_dependents(installation, selected, skill_name_set)
     preserved_custom = preserved_custom_overrides(project_root, skill_names)
+    skipped_plugin_paths = [_setup.shown_path(path, project_root) for _name, path, _plugin in skipped_plugin]
     has_global = any(_setup.is_global(path, project_root) for _name, path in targets)
 
     warnings: list[str] = []
@@ -305,7 +434,13 @@ def remove_module(
         warnings.append(
             "Removing `core-tools` removes the BMad Agent (`bmad`) itself and breaks every other installed BMad module."
         )
-    if dependents:
+    if skipped_plugin:
+        plugins = ", ".join(dict.fromkeys(plugin for _name, _path, plugin in skipped_plugin))
+        warnings.append(
+            f"Plugin-managed copy/copies ({plugins}) will not be deleted and _bmad/{selected.module}/ is kept; "
+            f"remove the plugin through its marketplace instead: {', '.join(skipped_plugin_paths)}."
+        )
+    if dependents and not skipped_plugin:
         dep_summary = ", ".join(f"{d['skill']} ({d['module']}) requires {d['requires']}" for d in dependents)
         warnings.append(f"Other installed skills require this module: {dep_summary}.")
     if has_global:
@@ -328,6 +463,7 @@ def remove_module(
                 "scope": scope,
                 "global": has_global,
                 "skill_paths": [_setup.shown_path(path, project_root) for _name, path in targets],
+                **({"skipped_plugin_copies": skipped_plugin_paths} if skipped_plugin_paths else {}),
                 "runtime_dir": _setup.shown_path(runtime_dir, project_root) if runtime_dir is not None else None,
                 "locks": locks,
                 "preserved_custom_files": preserved_custom,
@@ -337,11 +473,35 @@ def remove_module(
             0,
         )
 
-    removed_result = _setup.remove_skill_paths(project_root, folders, targets)
+    # Validate every affected skills lock before deleting anything so a corrupt lock stops first.
+    seen_locks: set[Path] = set()
+    for _name, path in targets:
+        lock_file = _setup.lock_path(project_root, path)
+        if lock_file not in seen_locks:
+            seen_locks.add(lock_file)
+            _setup.read_skills_lock(lock_file)
+
+    # Delete member skills and the runtime directory before the bmod.toml record so any failure stays retryable.
+    member_targets = [(name, path) for name, path in targets if name != selected.folder]
+    record_targets = [(name, path) for name, path in targets if name == selected.folder]
+
+    removed_skills: list[str] = []
+    lock_reports: list[list[dict[str, object]]] = []
+    if member_targets:
+        member_res = _setup.remove_skill_paths(project_root, folders, member_targets)
+        removed_skills.extend(member_res["removed"])
+        lock_reports.append(member_res["locks"])
+
     removed_runtime: str | None = None
     if runtime_dir is not None and runtime_dir.exists():
         _setup.rmtree_force(runtime_dir)
         removed_runtime = _setup.shown_path(runtime_dir, project_root)
+
+    if record_targets:
+        record_res = _setup.remove_skill_paths(project_root, folders, record_targets)
+        removed_skills.extend(record_res["removed"])
+        lock_reports.append(record_res["locks"])
+
     return (
         {
             "mode": "remove",
@@ -350,9 +510,10 @@ def remove_module(
             "module": selected.module,
             "version": selected.parsed.version,
             "scope": scope,
-            "removed_skills": removed_result["removed"],
+            "removed_skills": removed_skills,
+            **({"skipped_plugin_copies": skipped_plugin_paths} if skipped_plugin_paths else {}),
             "removed_runtime_dir": removed_runtime,
-            "locks": removed_result["locks"],
+            "locks": _merge_lock_reports(lock_reports),
             "preserved_custom_files": preserved_custom,
             "reverse_dependents": dependents,
             "warnings": warnings,

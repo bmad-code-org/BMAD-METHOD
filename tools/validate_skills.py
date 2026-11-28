@@ -834,7 +834,7 @@ def validate_module_catalog(bmad_skill_dir: str, src_dir: str) -> list[dict]:
             )
         catalog_by_code[code] = entry
 
-    bundled: dict[str, tuple[str, str]] = {}
+    bundled: dict[str, list[tuple[str, str, str]]] = {}
     if os.path.isdir(src_dir):
         for root_dir, dirs, files in os.walk(src_dir):
             dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
@@ -852,44 +852,59 @@ def validate_module_catalog(bmad_skill_dir: str, src_dir: str) -> list[dict]:
             code = bmod_table.get("code")
             update_source = bmod_table.get("update_source")
             if isinstance(code, str) and isinstance(update_source, str):
-                bundled[code] = (update_source, os.path.basename(root_dir))
+                rel_bmod = os.path.relpath(bmod_path, src_dir).replace("\\", "/")
+                bundled.setdefault(code, []).append((update_source, os.path.basename(root_dir), rel_bmod))
 
-    for code, (update_source, record_folder) in sorted(bundled.items()):
+    for code, records in sorted(bundled.items()):
+        if len(records) > 1:
+            paths = ", ".join(rel_bmod for _src, _folder, rel_bmod in records)
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Duplicate Bundled Module Code",
+                    "HIGH",
+                    rel_file,
+                    f"Bundled module code {code!r} is declared by multiple bmod.toml files: {paths}.",
+                    "Give each bundled module a unique [bmod].code.",
+                )
+            )
         entry = catalog_by_code.get(code)
         if entry is None:
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Bundled Module Missing From Catalog",
-                    "HIGH",
-                    rel_file,
-                    f"Bundled module {code!r} ({record_folder}) is missing from modules.toml.",
-                    f"Add a [[modules]] entry for {code!r} in skills/core-tools/bmad/assets/modules.toml.",
+            for _update_source, record_folder, _rel_bmod in records:
+                findings.append(
+                    _finding(
+                        "CATALOG-01",
+                        "Bundled Module Missing From Catalog",
+                        "HIGH",
+                        rel_file,
+                        f"Bundled module {code!r} ({record_folder}) is missing from modules.toml.",
+                        f"Add a [[modules]] entry for {code!r} in skills/core-tools/bmad/assets/modules.toml.",
+                    )
                 )
-            )
             continue
-        if entry["source"].strip() != update_source:
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Bundled Module Catalog Source Mismatch",
-                    "HIGH",
-                    rel_file,
-                    f"Module {code!r} source {entry['source']!r} does not match bmod.toml update_source {update_source!r}.",
-                    "Align modules.toml source with the module's bmod.toml update_source.",
+        for update_source, record_folder, _rel_bmod in records:
+            if entry["source"].strip() != update_source:
+                findings.append(
+                    _finding(
+                        "CATALOG-01",
+                        "Bundled Module Catalog Source Mismatch",
+                        "HIGH",
+                        rel_file,
+                        f"Module {code!r} source {entry['source']!r} does not match bmod.toml update_source {update_source!r}.",
+                        "Align modules.toml source with the module's bmod.toml update_source.",
+                    )
                 )
-            )
-        if entry["record_folder"].strip() != record_folder:
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Bundled Module Catalog Record Folder Mismatch",
-                    "HIGH",
-                    rel_file,
-                    f"Module {code!r} record_folder {entry['record_folder']!r} does not match folder {record_folder!r}.",
-                    "Align modules.toml record_folder with the module record directory name.",
+            if entry["record_folder"].strip() != record_folder:
+                findings.append(
+                    _finding(
+                        "CATALOG-01",
+                        "Bundled Module Catalog Record Folder Mismatch",
+                        "HIGH",
+                        rel_file,
+                        f"Module {code!r} record_folder {entry['record_folder']!r} does not match folder {record_folder!r}.",
+                        "Align modules.toml record_folder with the module record directory name.",
+                    )
                 )
-            )
 
     for code, entry in sorted(catalog_by_code.items()):
         if entry["source"].strip().startswith(BUNDLED_SOURCE_PREFIX) and code not in bundled:

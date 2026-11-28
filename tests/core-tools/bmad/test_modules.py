@@ -4,6 +4,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BMAD_SKILL_SRC = REPO_ROOT / "skills/core-tools/bmad"
@@ -220,8 +221,10 @@ required_skills = [{ skill = "bmad-eval", source = "github:bmad-code-org/BMAD-ME
         self.assertTrue(any("core-tools" in w for w in core_preview["warnings"]))
         self.assertTrue(any("every project" in w.lower() for w in core_preview["warnings"]))
 
-    def test_catalog_surfaces_module_tour_highlights(self):
+    def test_catalog_surfaces_module_tour_highlights_filtered_to_installed_skills(self):
         project, project_skills, _global_skills, bmad_skill = self._base_project()
+        (project_skills / "bmad-customize").mkdir(parents=True, exist_ok=True)
+        (project_skills / "bmad-brainstorming").mkdir(parents=True, exist_ok=True)
         _write_bmod(
             project_skills / "bmod-core-tools",
             """
@@ -229,13 +232,124 @@ required_skills = [{ skill = "bmad-eval", source = "github:bmad-code-org/BMAD-ME
 code = "core-tools"
 version = "6.13.0"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
-skills = ["bmad"]
-tour_highlights = ["bmad-customize — tailor any agent or template"]
+skills = ["bmad", "bmad-customize", "bmad-review", "bmad-brainstorming", "bmad-forge-idea"]
+tour_highlights = [
+  "bmad-customize — tailor any agent or template",
+  "bmad-review — run independent review lenses",
+  "bmad-brainstorming / bmad-forge-idea — diverge on ideas or pressure-test a concept",
+]
 """,
         )
         report = modules.catalog_report(project, bmad_skill, roots=(project_skills,))
         core = next(m for m in report["installed"] if m["code"] == "core-tools")
-        self.assertEqual(core["tour_highlights"], ["bmad-customize — tailor any agent or template"])
+        self.assertEqual(
+            core["tour_highlights"],
+            [
+                "bmad-customize — tailor any agent or template",
+                "bmad-brainstorming — diverge on ideas or pressure-test a concept",
+            ],
+        )
+
+    def test_remove_skips_shadowed_plugin_copy_and_keeps_runtime(self):
+        project, project_skills, global_skills, bmad_skill = self._base_project(global_core=False)
+        # Non-plugin project copy shadows a plugin-managed global copy.
+        _write_bmod(
+            project_skills / "bmod-alpha",
+            """
+[bmod]
+code = "alpha"
+version = "1.0.0"
+update_source = "github:example/alpha"
+skills = ["alpha-one"]
+""",
+        )
+        _write_bmod(
+            project_skills / "alpha-one",
+            '[skill]\nbmod = "bmod-alpha"\nsource = "github:example/alpha"\nscripts = ["scripts/run.py"]\n',
+        )
+        (project_skills / "alpha-one" / "scripts").mkdir(parents=True, exist_ok=True)
+        (project_skills / "alpha-one" / "scripts" / "run.py").write_text("# run\n", encoding="utf-8")
+
+        _write_bmod(
+            global_skills / "bmod-alpha",
+            """
+[bmod]
+code = "alpha"
+version = "1.0.0"
+update_source = "plugin:acme-hub"
+skills = ["alpha-one"]
+""",
+        )
+        _write_bmod(
+            global_skills / "alpha-one",
+            '[skill]\nbmod = "bmod-alpha"\nsource = "plugin:acme-hub"\n',
+        )
+        setup.setup(project, bmad_skill, roots=(project_skills, global_skills))
+        self.assertTrue((project / "_bmad" / "alpha").is_dir())
+
+        preview, rc_preview = modules.remove_module(
+            project, bmad_skill, "alpha", confirm=False, roots=(project_skills, global_skills)
+        )
+        self.assertEqual(rc_preview, 0)
+        self.assertEqual(preview["status"], "preview")
+        self.assertIsNone(preview["runtime_dir"])
+        self.assertEqual(len(preview["skipped_plugin_copies"]), 2)
+        self.assertTrue(all(not p.startswith("~/") and "global-skills" not in p for p in preview["skill_paths"]))
+        self.assertTrue(any("plugin-managed" in w.lower() for w in preview["warnings"]))
+
+        removed, rc_confirm = modules.remove_module(
+            project, bmad_skill, "alpha", confirm=True, roots=(project_skills, global_skills)
+        )
+        self.assertEqual(rc_confirm, 0)
+        self.assertEqual(removed["status"], "removed")
+        self.assertIsNone(removed["removed_runtime_dir"])
+        self.assertFalse((project_skills / "bmod-alpha").exists())
+        self.assertFalse((project_skills / "alpha-one").exists())
+        # Global plugin copy and _bmad/alpha/ survive untouched.
+        self.assertTrue((global_skills / "bmod-alpha").is_dir())
+        self.assertTrue((global_skills / "alpha-one").is_dir())
+        self.assertTrue((project / "_bmad" / "alpha").is_dir())
+
+    def test_remove_deletes_module_record_last_so_partial_failure_stays_retryable(self):
+        project, project_skills, _global_skills, bmad_skill = self._base_project()
+        _write_bmod(
+            project_skills / "bmod-toolsmith",
+            """
+[bmod]
+code = "toolsmith"
+version = "6.13.0"
+update_source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
+skills = ["bmad-toolsmith"]
+""",
+        )
+        _write_bmod(
+            project_skills / "bmad-toolsmith",
+            '[skill]\nbmod = "bmod-toolsmith"\nsource = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"\nscripts = ["scripts/helper.py"]\n',
+        )
+        (project_skills / "bmad-toolsmith" / "scripts").mkdir(parents=True, exist_ok=True)
+        (project_skills / "bmad-toolsmith" / "scripts" / "helper.py").write_text("# helper\n", encoding="utf-8")
+        setup.setup(project, bmad_skill, roots=(project_skills,))
+
+        real_rmtree = modules._setup.rmtree_force
+
+        def fail_on_runtime(path: Path) -> None:
+            if path == project / "_bmad" / "toolsmith":
+                raise OSError("locked runtime dir")
+            real_rmtree(path)
+
+        with mock.patch.object(modules._setup, "rmtree_force", side_effect=fail_on_runtime):
+            with self.assertRaises(OSError):
+                modules.remove_module(project, bmad_skill, "toolsmith", confirm=True, roots=(project_skills,))
+
+        # Record folder must still exist so the module remains discoverable for retry.
+        self.assertTrue((project_skills / "bmod-toolsmith" / "bmod.toml").is_file())
+        self.assertTrue((project / "_bmad" / "toolsmith").is_dir())
+
+        retry, rc = modules.remove_module(project, bmad_skill, "toolsmith", confirm=True, roots=(project_skills,))
+        self.assertEqual(rc, 0)
+        self.assertEqual(retry["status"], "removed")
+        self.assertFalse((project_skills / "bmod-toolsmith").exists())
+        self.assertFalse((project / "_bmad" / "toolsmith").exists())
 
 
 if __name__ == "__main__":

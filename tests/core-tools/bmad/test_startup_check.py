@@ -360,6 +360,108 @@ changelog_url = "https://example.com/alpha/changelog"
         data = tomllib.loads((project / "_bmad" / "custom" / "bmad-state.user.toml").read_text(encoding="utf-8"))
         self.assertEqual(data["dismissed_versions"], {"alpha": "1.1.0", "beta": "2.3.4"})
 
+    def test_gitignore_with_only_config_user_toml_uses_cache_fallback(self):
+        project, _skills, _bmad_skill, _remote = _make_workspace(self.root, gitignore="config.user.toml\n")
+        self.assertFalse(startup_check.can_write_project_state(project))
+        res = startup_check.dismiss_versions(project, {"alpha": "1.1.0"})
+        self.assertEqual(res["storage"], "cache")
+        self.assertFalse((project / "_bmad" / "custom" / "bmad-state.user.toml").exists())
+
+    def test_fallback_cache_is_per_user_and_rejects_symlink_targets(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("XDG_CACHE_HOME", None)
+            default_dir = startup_check.cache_dir()
+            self.assertNotEqual(default_dir.parent, Path(tempfile.gettempdir()))
+
+        project, _skills, _bmad_skill, _remote = _make_workspace(self.root, gitignore="# empty\n")
+        victim = self.root / "victim.txt"
+        victim.write_text("untouched", encoding="utf-8")
+        state_path = startup_check.fallback_state_path(project)
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            state_path.symlink_to(victim)
+        except OSError:
+            self.skipTest("symlinks unavailable on this platform")
+
+        saved_path, storage = startup_check.save_state(project, {"first_run_offered": True})
+        self.assertIsNone(saved_path)
+        self.assertEqual(storage, "unwritable")
+        self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
+
+    def test_newer_fallback_dismissal_survives_older_project_state(self):
+        project, skills, bmad_skill, remote = _make_workspace(self.root)
+        startup_check.mark_onboarded(project)
+        startup_check.dismiss_versions(project, {"alpha": "1.1.0"})
+        self.assertTrue((project / "_bmad" / "custom" / "bmad-state.user.toml").is_file())
+
+        # Drop .gitignore protection so the next dismissal goes to fallback cache.
+        (project / "_bmad" / "custom" / ".gitignore").write_text("# empty\n", encoding="utf-8")
+        res = startup_check.dismiss_versions(project, {"alpha": "1.2.0"})
+        self.assertEqual(res["storage"], "cache")
+        self.assertEqual(startup_check.load_state(project)["dismissed_versions"], {"alpha": "1.2.0"})
+
+        _write_bmod(
+            remote / "alpha" / "bmod-alpha",
+            '[bmod]\ncode = "alpha"\nversion = "1.2.0"\nupdate_source = "github:example/alpha"\n',
+        )
+        self.assertEqual(startup_check.run_check(project, bmad_skill, roots=(skills,)), {"action_needed": False})
+
+    def test_update_cache_invalidates_when_lock_pin_changes(self):
+        project, skills, bmad_skill, remote = _make_workspace(self.root)
+        startup_check.mark_onboarded(project)
+        _write_bmod(
+            remote / "alpha" / "bmod-alpha",
+            '[bmod]\ncode = "alpha"\nversion = "1.2.0"\nupdate_source = "github:example/alpha"\n',
+        )
+        unpinned = startup_check.run_check(project, bmad_skill, roots=(skills,), now=1000.0)
+        self.assertEqual(unpinned["updates"][0]["state"], "newer-available")
+        self.assertNotIn("instruction", unpinned["updates"][0])
+
+        # Pin in skills-lock.json -> must NOT reuse stale unpinned cache entry within TTL.
+        (project / "skills-lock.json").write_text(
+            json.dumps({"skills": {"bmod-alpha": {"source": "example/alpha", "ref": "v1.0.0"}}}),
+            encoding="utf-8",
+        )
+        offline = startup_check.run_check(project, bmad_skill, roots=(skills,), now=1010.0, no_network=True)
+        self.assertEqual(offline, {"action_needed": False})
+
+        pinned = startup_check.run_check(project, bmad_skill, roots=(skills,), now=1010.0)
+        self.assertFalse(pinned["cache_hit"])
+        self.assertEqual(pinned["updates"][0]["state"], "pinned")
+        self.assertIn("instruction", pinned["updates"][0])
+
+    def test_cli_returns_nonzero_when_state_is_unwritable(self):
+        project, skills, bmad_skill, remote = _make_workspace(self.root, gitignore="# empty\n")
+        _write_bmod(
+            remote / "alpha" / "bmod-alpha",
+            '[bmod]\ncode = "alpha"\nversion = "1.2.0"\nupdate_source = "github:example/alpha"\n',
+        )
+        with mock.patch.object(startup_check, "save_state", return_value=(None, "unwritable")):
+            self.assertEqual(
+                startup_check.main(["--project-root", str(project), "--skill", str(bmad_skill), "--mark-onboarded"]),
+                1,
+            )
+            self.assertEqual(
+                startup_check.main(
+                    ["--project-root", str(project), "--skill", str(bmad_skill), "--dismiss", "alpha=1.2.0"]
+                ),
+                1,
+            )
+            self.assertEqual(
+                startup_check.main(
+                    [
+                        "--project-root",
+                        str(project),
+                        "--skill",
+                        str(bmad_skill),
+                        "--root",
+                        str(skills),
+                        "--dismiss-all",
+                    ]
+                ),
+                1,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

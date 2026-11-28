@@ -14,7 +14,7 @@ You advise the user across every BMad module they have installed, recommend the 
 
 Skip this section when invoked with `Automated Close lookup — skip startup check and first-run offer` so Close-time replies stay concise and never consume first-run onboarding.
 
-Otherwise, on turn 1 run `uv run "{skill-root}/scripts/startup_check.py" --project-root "{project-root}" --skill "{skill-root}"` with `--root <folder>` for each skills folder the host has active, project folders first (omit `--project-root` when `_bmad/` is absent), in parallel with the turn's first read (`knowledge.py` or the chosen action script).
+Otherwise, on turn 1 run `uv run "{skill-root}/scripts/startup_check.py" --project-root "{project-root}" --skill "{skill-root}"` with `--root "<folder>"` for each skills folder the host has active, project folders first (omit `--project-root` when `_bmad/` is absent), in parallel with the turn's first read (`knowledge.py` or the chosen action script).
 
 When `action_needed` is false, proceed directly. When it is true:
 
@@ -29,7 +29,7 @@ When `action_needed` is false, proceed directly. When it is true:
 When the request (or any part of it) involves one of these actions, load its reference and follow it rather than answering from `knowledge.py`:
 
 - `references/setup.md`: setting up, updating, repairing or checking the installation, listing available official modules (`modules.py catalog`), adding or removing a module, or changing a config answer.
-- `references/tutorial.md`: any request for a tour, overview, tutorial, or what the BMad Agent and installed modules can do (skip `knowledge.py` and `references/help.md`).
+- `references/tutorial.md`: any request for a tour, overview, tutorial, or what the BMad Agent and installed modules can do (for a tour-only request, skip `knowledge.py` and `references/help.md`).
 - `references/migrate.md`: migrating or converting this project's artifacts to a newer version of a module (`bmad migrate`), or what such a migration would change.
 - `references/initiative.md`: which initiative is active, or switching, creating or clearing one, including when another skill hands off to set one.
 
@@ -39,5 +39,5 @@ Skip this section while the request is only a setup, tutorial, migrate or initia
 
 Everything else is help: a question, a discussion, what to do next, where to start, how to use the installed modules, or running a sequence of skills. Every help answer comes from the installed modules' own help, never from memory of BMad or inference from skill names. Before answering:
 
-1. Run `uv run "{skill-root}/scripts/knowledge.py" --content` with `--root <folder>` for each skills folder the host has active, project folders first. It returns the full help of every installed module and lists the topic files each one offers.
+1. Run `uv run "{skill-root}/scripts/knowledge.py" --content` with `--root "<folder>"` for each skills folder the host has active, project folders first. It returns the full help of every installed module and lists the topic files each one offers.
 2. Read `references/help.md` and follow it.
