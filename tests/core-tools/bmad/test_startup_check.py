@@ -367,6 +367,18 @@ changelog_url = "https://example.com/alpha/changelog"
         self.assertEqual(res["storage"], "cache")
         self.assertFalse((project / "_bmad" / "custom" / "bmad-state.user.toml").exists())
 
+        # A later negation like !bmad-state.user.toml must also prevent project-state writes.
+        (project / "_bmad" / "custom" / ".gitignore").write_text(
+            "*.user.toml\n!bmad-state.user.toml\n", encoding="utf-8"
+        )
+        self.assertFalse(startup_check.can_write_project_state(project))
+
+    def test_dismiss_versions_does_not_downgrade_higher_stored_version(self):
+        project, _skills, _bmad_skill, _remote = _make_workspace(self.root)
+        startup_check.dismiss_versions(project, {"alpha": "2.0.0"})
+        startup_check.dismiss_versions(project, {"alpha": "1.5.0"})
+        self.assertEqual(startup_check.load_state(project)["dismissed_versions"], {"alpha": "2.0.0"})
+
     def test_fallback_cache_is_per_user_and_rejects_symlink_targets(self):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("XDG_CACHE_HOME", None)

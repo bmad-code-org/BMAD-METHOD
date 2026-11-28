@@ -95,20 +95,18 @@ def _ensure_private_cache_dir(directory: Path) -> bool:
     return True
 
 
-def _safe_write_cache_file(target: Path, content: str) -> None:
-    """Atomically write `content` inside a private cache directory, refusing symlink targets."""
-    if not _ensure_private_cache_dir(target.parent):
-        raise OSError(f"unsafe cache directory: {target.parent}")
+def _atomic_write_file(target: Path, content: str, *, mode: int = 0o600) -> None:
+    """Atomically replace `target` via a temp file in the same directory, refusing symlink targets."""
     if _setup.is_link(target):
-        raise OSError(f"refusing to write symlinked cache file: {target}")
+        raise OSError(f"refusing to write symlinked file: {target}")
     tmp = target.with_name(f".{target.name}.{os.urandom(6).hex()}.tmp")
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     try:
-        fd = os.open(tmp, flags, 0o600)
+        fd = os.open(tmp, flags, mode)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(content)
         if _setup.is_link(target):
-            raise OSError(f"refusing to replace symlinked cache file: {target}")
+            raise OSError(f"refusing to replace symlinked file: {target}")
         os.replace(tmp, target)
     except OSError:
         try:
@@ -116,6 +114,13 @@ def _safe_write_cache_file(target: Path, content: str) -> None:
         except OSError:
             pass
         raise
+
+
+def _safe_write_cache_file(target: Path, content: str) -> None:
+    """Atomically write `content` inside a private cache directory, refusing symlink targets."""
+    if not _ensure_private_cache_dir(target.parent):
+        raise OSError(f"unsafe cache directory: {target.parent}")
+    _atomic_write_file(target, content, mode=0o600)
 
 
 def updates_cache_path(project_root: Path) -> Path:
@@ -131,15 +136,25 @@ def project_state_path(project_root: Path) -> Path:
 
 
 def gitignore_covers_state(project_root: Path) -> bool:
-    """True only when `_bmad/custom/.gitignore` specifically ignores `STATE_FILENAME`."""
+    """True only when `_bmad/custom/.gitignore` specifically ignores `STATE_FILENAME` without a later negation."""
     gitignore = project_root / "_bmad" / "custom" / ".gitignore"
     if _setup.is_link(gitignore) or not gitignore.is_file():
         return False
     try:
-        lines = {line.strip() for line in gitignore.read_text(encoding="utf-8-sig").splitlines()}
+        raw_lines = gitignore.read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeError):
         return False
-    return bool(lines & GITIGNORE_COVERS_STATE)
+    covered = False
+    for raw in raw_lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("!"):
+            if line[1:].strip() in GITIGNORE_COVERS_STATE:
+                covered = False
+        elif line in GITIGNORE_COVERS_STATE:
+            covered = True
+    return covered
 
 
 def can_write_project_state(project_root: Path) -> bool:
@@ -210,7 +225,7 @@ def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | Non
     if can_write_project_state(project_root):
         target = project_state_path(project_root)
         try:
-            _setup.write_force(target, rendered)
+            _atomic_write_file(target, rendered, mode=0o600)
             return target, "project"
         except OSError:
             pass
@@ -465,7 +480,8 @@ def parse_dismiss_pairs(items: list[str]) -> dict[str, str]:
 def dismiss_versions(project_root: Path, pairs: dict[str, str]) -> dict[str, object]:
     state = load_state(project_root)
     dismissed = dict(state["dismissed_versions"])  # type: ignore[arg-type]
-    dismissed.update(pairs)
+    for key, value in pairs.items():
+        dismissed[key] = _merge_dismissed_version(dismissed.get(key), value)
     state["dismissed_versions"] = dismissed
     _path, storage = save_state(project_root, state)
     return {"mode": "dismiss", "dismissed": pairs, "storage": storage}

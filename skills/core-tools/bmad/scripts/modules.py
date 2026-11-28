@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import re
 import sys
 import tomllib
 from pathlib import Path
@@ -24,7 +23,6 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 REQUIRED_CATALOG_FIELDS = ("code", "name", "summary", "best_for", "source", "record_folder", "docs_url", "tier")
-_SKILL_TOKEN_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 
 
 def _load_setup():
@@ -113,7 +111,7 @@ def _filter_tour_highlight(
     tokens = [part.strip() for part in head.split("/") if part.strip()]
     if not tokens:
         return item
-    if all(token in declared_skills or bool(_SKILL_TOKEN_RE.match(token)) for token in tokens):
+    if all(token in declared_skills or token.startswith("bmad-") for token in tokens):
         kept = [token for token in tokens if token in installed_skills]
         if not kept:
             return None
@@ -378,7 +376,6 @@ def remove_module(
         )
 
     skill_names = tuple(dict.fromkeys((selected.folder, *selected.skills, *(selected.parsed.skills or ()))))
-    skill_name_set = set(skill_names)
     folders = _setup.skill_folders(project_root, installation)
 
     targets: list[tuple[str, Path]] = []
@@ -424,13 +421,15 @@ def remove_module(
     ):
         runtime_dir = bmad / selected.module
 
-    dependents = reverse_dependents(installation, selected, skill_name_set)
+    surviving_plugin_skills = {name for name, _path, _plugin in skipped_plugin}
+    removed_skill_names = {name for name, _path in targets} - surviving_plugin_skills
+    dependents = reverse_dependents(installation, selected, removed_skill_names)
     preserved_custom = preserved_custom_overrides(project_root, skill_names)
     skipped_plugin_paths = [_setup.shown_path(path, project_root) for _name, path, _plugin in skipped_plugin]
     has_global = any(_setup.is_global(path, project_root) for _name, path in targets)
 
     warnings: list[str] = []
-    if selected.module == "core-tools" or "bmad" in skill_name_set:
+    if selected.module == "core-tools" or "bmad" in removed_skill_names:
         warnings.append(
             "Removing `core-tools` removes the BMad Agent (`bmad`) itself and breaks every other installed BMad module."
         )
@@ -440,7 +439,7 @@ def remove_module(
             f"Plugin-managed copy/copies ({plugins}) will not be deleted and _bmad/{selected.module}/ is kept; "
             f"remove the plugin through its marketplace instead: {', '.join(skipped_plugin_paths)}."
         )
-    if dependents and not skipped_plugin:
+    if dependents:
         dep_summary = ", ".join(f"{d['skill']} ({d['module']}) requires {d['requires']}" for d in dependents)
         warnings.append(f"Other installed skills require this module: {dep_summary}.")
     if has_global:

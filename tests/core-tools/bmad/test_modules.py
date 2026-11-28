@@ -250,6 +250,22 @@ tour_highlights = [
             ],
         )
 
+        # Free-form hyphenated prose headings (not a skill name) must NOT be dropped.
+        _write_bmod(
+            project_skills / "bmod-core-tools",
+            """
+[bmod]
+code = "core-tools"
+version = "6.13.0"
+update_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+skills = ["bmad"]
+tour_highlights = ["end-to-end — general capability note"]
+""",
+        )
+        report2 = modules.catalog_report(project, bmad_skill, roots=(project_skills,))
+        core2 = next(m for m in report2["installed"] if m["code"] == "core-tools")
+        self.assertEqual(core2["tour_highlights"], ["end-to-end — general capability note"])
+
     def test_remove_skips_shadowed_plugin_copy_and_keeps_runtime(self):
         project, project_skills, global_skills, bmad_skill = self._base_project(global_core=False)
         # Non-plugin project copy shadows a plugin-managed global copy.
@@ -309,6 +325,55 @@ skills = ["alpha-one"]
         self.assertTrue((global_skills / "bmod-alpha").is_dir())
         self.assertTrue((global_skills / "alpha-one").is_dir())
         self.assertTrue((project / "_bmad" / "alpha").is_dir())
+
+    def test_remove_keeps_dependency_warning_when_plugin_lacks_required_skill(self):
+        project, project_skills, global_skills, bmad_skill = self._base_project(global_core=False)
+        # Project copy has alpha-one AND alpha-two; older plugin copy only has alpha-one.
+        _write_bmod(
+            project_skills / "bmod-alpha",
+            '[bmod]\ncode = "alpha"\nversion = "2.0.0"\nupdate_source = "github:example/alpha"\nskills = ["alpha-one", "alpha-two"]\n',
+        )
+        _write_bmod(
+            project_skills / "alpha-one",
+            '[skill]\nbmod = "bmod-alpha"\nsource = "github:example/alpha"\n',
+        )
+        _write_bmod(
+            project_skills / "alpha-two",
+            '[skill]\nbmod = "bmod-alpha"\nsource = "github:example/alpha"\n',
+        )
+        _write_bmod(
+            global_skills / "bmod-alpha",
+            '[bmod]\ncode = "alpha"\nversion = "1.0.0"\nupdate_source = "plugin:acme-hub"\nskills = ["alpha-one"]\n',
+        )
+        _write_bmod(
+            global_skills / "alpha-one",
+            '[skill]\nbmod = "bmod-alpha"\nsource = "plugin:acme-hub"\n',
+        )
+        # Dependent requires alpha-two (only in project copy) and another requires alpha-one (survives in plugin).
+        _write_bmod(
+            project_skills / "bmod-dep",
+            """
+[bmod]
+code = "dep"
+version = "1.0.0"
+update_source = "github:example/dep"
+skills = ["dep-skill"]
+required_skills = [
+  { skill = "alpha-one", source = "github:example/alpha" },
+  { skill = "alpha-two", source = "github:example/alpha" },
+]
+""",
+        )
+        _write_bmod(
+            project_skills / "dep-skill",
+            '[skill]\nbmod = "bmod-dep"\nsource = "github:example/dep"\n',
+        )
+        preview, rc = modules.remove_module(
+            project, bmad_skill, "alpha", confirm=False, roots=(project_skills, global_skills)
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual([d["requires"] for d in preview["reverse_dependents"]], ["alpha-two"])
+        self.assertTrue(any("alpha-two" in w for w in preview["warnings"]))
 
     def test_remove_deletes_module_record_last_so_partial_failure_stays_retryable(self):
         project, project_skills, _global_skills, bmad_skill = self._base_project()
