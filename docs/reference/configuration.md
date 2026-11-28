@@ -35,8 +35,9 @@ Running `bmad setup` writes team-scope answers to `_bmad/config.toml` and person
 
 | Setting | Scope | What it controls |
 | --- | --- | --- |
-| `core.output_folder` | Team | Root folder holding initiatives, standalone epics, `backlog/`, and run folders (defaults to `_bmad-output`) |
+| `core.output_folder` | Team | Root folder holding initiatives, standalone epics, `backlog/`, and run folders (defaults to `_bmad-output`; for a multi-repo workspace, setup recommends a shared folder such as `../_bmad-output`) |
 | `core.active_initiative` | Personal | Active initiative, standalone epic, or child initiative under a program |
+| `modules.method.repo_topology` | Team | `monorepo` (default) for a single repository, or `polyrepo` when this repository is one of several sibling repositories; setup detects clues and asks you to confirm |
 | `modules.core-tools.design_system` | Team | Optional path to your brand guide, `DESIGN.md`, CSS tokens, or design-system folder used when rendering facilitated HTML pages |
 | `modules.founder.record_folder` | Team | Folder holding Nadia's business record (defaults to `company/`) |
 | `modules.creative.record_folder` | Team | Folder holding Clio's creative record (defaults to `creative/`) |
