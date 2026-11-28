@@ -804,6 +804,17 @@ class RenderSkillTests(unittest.TestCase):
                 workflow = rs.render(ws.project, skill)
                 self._assert_rendered(workflow, ws.project, name)
 
+    def test_eval_results_markdown_is_never_a_render_source(self):
+        name = RENDERED_SKILLS[0]
+        ws = self._workspace()
+        skill = self._skill(ws, name)
+        report = skill / ".eval-results" / "run" / "transcript.md"
+        report.parent.mkdir(parents=True)
+        report.write_text("{{ undefined_token }}\n", encoding="utf-8")
+        workflow = rs.render(ws.project, skill)
+        self._assert_rendered(workflow, ws.project, name)
+        self.assertNotIn(".eval-results", json.dumps(json.loads((workflow.parent / "manifest.json").read_text())))
+
     def test_build_skills_render_the_active_initiative_branch(self):
         for name in ("bmad-build", "bmad-build-auto"):
             with self.subTest(name):

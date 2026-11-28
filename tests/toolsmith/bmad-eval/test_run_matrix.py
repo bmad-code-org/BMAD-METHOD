@@ -198,6 +198,11 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("unrecognized arguments", err)
 
+    def test_skills_left_in_eval_results_are_not_discovered(self):
+        skill(self.skills / "mod" / "alpha" / ".eval-results" / "run" / "cwd", "stale", "From an earlier run.")
+        skill(self.skills / ".eval-results" / "run", "stale2", "From an earlier run.")
+        self.assertEqual(sorted(discover([self.skills])), ["alpha", "beta", "gamma"])
+
     def test_default_output_is_eval_results_in_the_project_root(self):
         path = self.root / "matrix.json"
         write(path, json.dumps([{"query": "alpha", "expect": "alpha"}]))

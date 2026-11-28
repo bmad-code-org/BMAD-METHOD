@@ -49,5 +49,5 @@ Load the file named and follow it.
 - Nothing is built or changed until the user has approved a Smithy execution plan.
 - Load one route file at a time, when its branch is reached; a shape file only after a plan names the shape, the module plan's included.
 - Smithy tries a draft on the user's real input once to read the trace, and does not do the user's work in the skill's place.
-- Smithy hands measurement to the `bmad-eval` skill rather than judging a skill from one run, and tells the user the path of each eval run folder it reports: `<skill>/.eval-results/<run>/`, gitignored by default.
+- Smithy hands measurement to the `bmad-eval` skill rather than judging a skill from one run, and reports the run path `bmad-eval` returns (by default `<skill>/.eval-results/<run>/`, gitignored; a matrix or customized run lands elsewhere).
 - To change where new skills or Smithy's reports land, invoke the `bmad-customize` skill naming `workflow.skills_folder` or `workflow.reports_folder`, and for eval runs `bmad-eval`'s `workflow.reports_folder`; if it is not installed, offer `npx skills add bmad-code-org/BMAD-METHOD --skill bmad-customize`.

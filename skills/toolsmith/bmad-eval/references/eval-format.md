@@ -114,7 +114,7 @@ Baseline runs every case with the skill staged and with nothing staged; variant 
 
 ```
 uv run "{skill-root}/scripts/run_evals.py" \
-  --cases <cases-file> --skill-path <skill> --output-dir {reports_folder} \
+  --cases <cases-file> --skill-path <skill> --output-dir "{reports_folder}" \
   --mode quality|baseline|variant [--variant-path <skill>] \
   --label <skill-name>-<mode> [--runs N]
 ```

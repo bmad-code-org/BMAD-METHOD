@@ -78,6 +78,8 @@ def skill_folders(root: Path) -> list[Path]:
             dirs[:] = []
             continue
         seen.add(real)
+        if RESULTS_DIR in dirs:
+            dirs.remove(RESULTS_DIR)  # synthetic skills from earlier runs
         if "SKILL.md" in files:
             found.append(Path(folder))
     return sorted(found)
