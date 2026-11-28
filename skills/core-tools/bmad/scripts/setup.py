@@ -1418,22 +1418,27 @@ def member_names(record_file: InstalledFile) -> tuple[str, ...]:
 
 
 def read_module_scripts(installed: InstalledModule) -> tuple[tuple[PurePosixPath, bytes], ...]:
-    """The scripts a module's installed skills place in `_bmad/<code>/scripts/`."""
+    """The scripts a module's record and installed skills place in `_bmad/<code>/scripts/`."""
     placed: dict[PurePosixPath, tuple[bytes, Path]] = {}
     scripts: list[tuple[PurePosixPath, bytes]] = []
+    sources: list[tuple[Path, Path, tuple[PurePosixPath, ...]]] = [
+        (installed.source, installed.file, installed.parsed.scripts)
+    ]
     for member in installed.members:
         assert member.parsed.skill is not None
-        for relative in member.parsed.skill.scripts:
-            content = read_declared_script(member.source, relative, member.file)
+        sources.append((member.source, member.file, member.parsed.skill.scripts))
+    for source_root, manifest_file, declared in sources:
+        for relative in declared:
+            content = read_declared_script(source_root, relative, manifest_file)
             destination = PurePosixPath(*relative.parts[1:])
             previous = placed.get(destination)
             if previous is None:
-                placed[destination] = (content, member.file)
+                placed[destination] = (content, manifest_file)
                 scripts.append((relative, content))
             elif previous[0] != content:
                 raise Exception(
                     f"module {installed.module!r} has two different scripts for "
-                    f"{destination.as_posix()!r}: {previous[1]} and {member.file}"
+                    f"{destination.as_posix()!r}: {previous[1]} and {manifest_file}"
                 )
     return tuple(scripts)
 

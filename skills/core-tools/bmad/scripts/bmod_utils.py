@@ -68,6 +68,7 @@ class ParsedBmod(NamedTuple):
     recommended_skills: tuple[Requirement, ...]
     pre_install_message: str = ""
     post_install_message: str = ""
+    scripts: tuple[PurePosixPath, ...] = ()
 
 
 class ParsedSkill(NamedTuple):
@@ -156,6 +157,7 @@ def parse_bmod_table(table: dict, path: Path) -> ParsedBmod:
         parse_requirements(table.get("recommended_skills"), "bmod.recommended_skills", path),
         optional_string(table, "bmod", "pre_install_message", path),
         optional_string(table, "bmod", "post_install_message", path),
+        parse_scripts(table.get("scripts"), path, "bmod.scripts"),
     )
 
 
@@ -353,15 +355,15 @@ def conflicting_question_key(keys: list[str], candidate: str) -> str | None:
     return None
 
 
-def parse_scripts(value: object, path: Path) -> tuple[PurePosixPath, ...]:
+def parse_scripts(value: object, path: Path, field: str = "skill.scripts") -> tuple[PurePosixPath, ...]:
     if value is None:
         return ()
     if not isinstance(value, list):
-        raise Exception(f"bmod file {path} field 'skill.scripts' must be a list")
+        raise Exception(f"bmod file {path} field '{field}' must be a list")
     scripts: list[PurePosixPath] = []
     for entry in value:
         if not isinstance(entry, str) or not entry:
-            raise Exception(f"bmod file {path} field 'skill.scripts' has invalid value {entry!r}")
+            raise Exception(f"bmod file {path} field '{field}' has invalid value {entry!r}")
         relative = PurePosixPath(entry)
         if (
             relative.is_absolute()
@@ -371,7 +373,7 @@ def parse_scripts(value: object, path: Path) -> tuple[PurePosixPath, ...]:
             or ".." in relative.parts
             or "." in relative.parts
         ):
-            raise Exception(f"bmod file {path} field 'skill.scripts' has unsafe value {entry!r}")
+            raise Exception(f"bmod file {path} field '{field}' has unsafe value {entry!r}")
         scripts.append(relative)
     return tuple(scripts)
 
