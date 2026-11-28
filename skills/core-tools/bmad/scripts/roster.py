@@ -36,8 +36,50 @@ if _SCRIPTS_DIR not in sys.path:
 from bmod_utils import ROSTER_NAME, Module, install_command, read_document, scan  # noqa: E402
 from config_utils import ConfigError, load_central_config, load_customization  # noqa: E402
 
-MEMBER_FIELDS = ("name", "icon", "title", "persona", "capabilities", "model")
+MEMBER_FIELDS = ("name", "icon", "title", "intro", "persona", "capabilities", "model")
 AGENT_FIELDS = ("name", "icon", "title")
+
+
+def _brief_intro(entry: dict[str, object]) -> str:
+    for key in ("intro", "capabilities"):
+        val = entry.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    persona = entry.get("persona")
+    if isinstance(persona, str) and persona.strip():
+        first = persona.strip().split(". ", 1)[0].rstrip(".")
+        return f"{first}."
+    return ""
+
+
+def brief_report(report: dict[str, object]) -> dict[str, object]:
+    """Compact roster summary for quick tours and overviews without full persona/scene text."""
+    agents_map = report.get("agents", {})
+    agents: list[dict[str, object]] = []
+    if isinstance(agents_map, dict):
+        for code, entry in agents_map.items():
+            if not isinstance(entry, dict):
+                continue
+            item: dict[str, object] = {
+                "code": code,
+                "name": entry.get("name", code),
+                "icon": entry.get("icon", ""),
+                "title": entry.get("title", ""),
+                "module": entry.get("module", ""),
+            }
+            if isinstance(entry.get("skill"), str):
+                item["skill"] = entry["skill"]
+            intro = _brief_intro(entry)
+            if intro:
+                item["intro"] = intro
+            agents.append(item)
+    groups_raw = report.get("groups", [])
+    groups = [
+        {"id": g.get("id", ""), "name": g.get("name", ""), "module": g.get("module", "")}
+        for g in groups_raw
+        if isinstance(g, dict)
+    ]
+    return {"agents": agents, "groups": groups, "problems": report.get("problems", [])}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -45,11 +87,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skill", type=Path, help="an installed skill; the skills beside it are scanned")
     parser.add_argument("--root", type=Path, action="append", default=[], help="a further skills root to scan")
     parser.add_argument("--project-root", type=Path, help="project root holding _bmad/, for customization")
+    parser.add_argument("--brief", action="store_true", help="emit a compact summary of live agents and groups")
     args = parser.parse_args(argv)
     roots = ([args.skill.resolve().parent] if args.skill else []) + args.root
     if not roots:
         parser.error("give --skill or --root")
     report = collect(roots, args.project_root.resolve() if args.project_root else None)
+    if args.brief:
+        report = brief_report(report)
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")

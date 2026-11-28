@@ -22,6 +22,7 @@ What it checks:
 - PATH-07: {project-root} and {skill-root} arguments in uv run calls are double-quoted
 - SEQ-02: no time estimates
 - TPL-01: template files must not contain render-time {{ config.* }} / {{ workflow.* }} / {{ agent.* }} expressions
+- CATALOG-01: bundled modules under skills/ match skills/core-tools/bmad/assets/modules.toml
 
 Usage:
   uv run --python 3.11 tools/validate_skills.py                    # All skills, human-readable
@@ -699,6 +700,228 @@ def validate_skill(skill_dir: str) -> list[dict]:
     return findings
 
 
+CATALOG_REQUIRED_FIELDS = ("code", "name", "summary", "best_for", "source", "record_folder", "docs_url", "tier")
+BUNDLED_SOURCE_PREFIX = "github:bmad-code-org/BMAD-METHOD/skills/"
+
+
+def validate_module_catalog(bmad_skill_dir: str, src_dir: str) -> list[dict]:
+    """Validate `skills/core-tools/bmad/assets/modules.toml` schema and bundled-module parity."""
+    findings: list[dict] = []
+    rel_file = "assets/modules.toml"
+    catalog_path = os.path.join(bmad_skill_dir, "assets", "modules.toml")
+    if not os.path.isfile(catalog_path):
+        findings.append(
+            _finding(
+                "CATALOG-01",
+                "Module Catalog Missing or Invalid",
+                "HIGH",
+                rel_file,
+                "Expected official module catalog at skills/core-tools/bmad/assets/modules.toml.",
+                "Create skills/core-tools/bmad/assets/modules.toml listing all bundled and partner modules.",
+            )
+        )
+        return findings
+
+    try:
+        with open(catalog_path, encoding="utf-8-sig") as fh:
+            data = tomllib.loads(fh.read())
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+        findings.append(
+            _finding(
+                "CATALOG-01",
+                "Module Catalog Missing or Invalid",
+                "HIGH",
+                rel_file,
+                f"Cannot parse modules.toml: {error}",
+                "Fix the TOML syntax in skills/core-tools/bmad/assets/modules.toml.",
+            )
+        )
+        return findings
+
+    raw_modules = data.get("modules")
+    if not isinstance(raw_modules, list) or not raw_modules:
+        findings.append(
+            _finding(
+                "CATALOG-01",
+                "Module Catalog Missing or Invalid",
+                "HIGH",
+                rel_file,
+                "modules.toml must define a non-empty [[modules]] list.",
+                "Add [[modules]] entries to skills/core-tools/bmad/assets/modules.toml.",
+            )
+        )
+        return findings
+
+    catalog_by_code: dict[str, dict] = {}
+    for index, entry in enumerate(raw_modules):
+        if not isinstance(entry, dict):
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Module Catalog Schema Error",
+                    "HIGH",
+                    rel_file,
+                    f"modules[{index}] must be a TOML table.",
+                    "Define each module entry with [[modules]].",
+                )
+            )
+            continue
+        missing = [
+            field
+            for field in CATALOG_REQUIRED_FIELDS
+            if not isinstance(entry.get(field), str) or not entry[field].strip()
+        ]
+        if missing:
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Module Catalog Schema Error",
+                    "HIGH",
+                    rel_file,
+                    f"modules[{index}] is missing required non-empty string field(s): {', '.join(missing)}.",
+                    "Populate all required fields on every [[modules]] entry.",
+                )
+            )
+            continue
+        code = entry["code"].strip()
+        if code in catalog_by_code:
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Duplicate Module Catalog Code",
+                    "HIGH",
+                    rel_file,
+                    f"Module code {code!r} appears more than once in modules.toml.",
+                    "Keep one [[modules]] entry per module code.",
+                )
+            )
+            continue
+        if not entry["source"].strip().startswith("github:"):
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Invalid Module Catalog Source",
+                    "HIGH",
+                    rel_file,
+                    f"Module {code!r} source {entry['source']!r} must start with 'github:'.",
+                    "Use a canonical github:<owner>/<repo>[/<path>] source.",
+                )
+            )
+        if not entry["docs_url"].strip().startswith("https://"):
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Invalid Module Catalog Docs URL",
+                    "HIGH",
+                    rel_file,
+                    f"Module {code!r} docs_url {entry['docs_url']!r} must start with 'https://'.",
+                    "Set docs_url to an HTTPS documentation or repository URL.",
+                )
+            )
+        replaces = entry.get("replaces")
+        if replaces is not None and (
+            not isinstance(replaces, list) or not all(isinstance(item, str) and item.strip() for item in replaces)
+        ):
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Invalid Module Catalog Replaces Field",
+                    "HIGH",
+                    rel_file,
+                    f"Module {code!r} replaces must be a list of non-empty strings.",
+                    'Use an array of replaced module codes such as replaces = ["cis"].',
+                )
+            )
+        catalog_by_code[code] = entry
+
+    bundled: dict[str, list[tuple[str, str, str]]] = {}
+    if os.path.isdir(src_dir):
+        for root_dir, dirs, files in os.walk(src_dir):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+            if "bmod.toml" not in files:
+                continue
+            bmod_path = os.path.join(root_dir, "bmod.toml")
+            try:
+                with open(bmod_path, encoding="utf-8-sig") as fh:
+                    bmod_data = tomllib.loads(fh.read())
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+                continue
+            bmod_table = bmod_data.get("bmod")
+            if not isinstance(bmod_table, dict):
+                continue
+            code = bmod_table.get("code")
+            update_source = bmod_table.get("update_source")
+            if isinstance(code, str) and isinstance(update_source, str):
+                rel_bmod = os.path.relpath(bmod_path, src_dir).replace("\\", "/")
+                bundled.setdefault(code, []).append((update_source, os.path.basename(root_dir), rel_bmod))
+
+    for code, records in sorted(bundled.items()):
+        if len(records) > 1:
+            paths = ", ".join(rel_bmod for _src, _folder, rel_bmod in records)
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Duplicate Bundled Module Code",
+                    "HIGH",
+                    rel_file,
+                    f"Bundled module code {code!r} is declared by multiple bmod.toml files: {paths}.",
+                    "Give each bundled module a unique [bmod].code.",
+                )
+            )
+        entry = catalog_by_code.get(code)
+        if entry is None:
+            for _update_source, record_folder, _rel_bmod in records:
+                findings.append(
+                    _finding(
+                        "CATALOG-01",
+                        "Bundled Module Missing From Catalog",
+                        "HIGH",
+                        rel_file,
+                        f"Bundled module {code!r} ({record_folder}) is missing from modules.toml.",
+                        f"Add a [[modules]] entry for {code!r} in skills/core-tools/bmad/assets/modules.toml.",
+                    )
+                )
+            continue
+        for update_source, record_folder, _rel_bmod in records:
+            if entry["source"].strip() != update_source:
+                findings.append(
+                    _finding(
+                        "CATALOG-01",
+                        "Bundled Module Catalog Source Mismatch",
+                        "HIGH",
+                        rel_file,
+                        f"Module {code!r} source {entry['source']!r} does not match bmod.toml update_source {update_source!r}.",
+                        "Align modules.toml source with the module's bmod.toml update_source.",
+                    )
+                )
+            if entry["record_folder"].strip() != record_folder:
+                findings.append(
+                    _finding(
+                        "CATALOG-01",
+                        "Bundled Module Catalog Record Folder Mismatch",
+                        "HIGH",
+                        rel_file,
+                        f"Module {code!r} record_folder {entry['record_folder']!r} does not match folder {record_folder!r}.",
+                        "Align modules.toml record_folder with the module record directory name.",
+                    )
+                )
+
+    for code, entry in sorted(catalog_by_code.items()):
+        if entry["source"].strip().startswith(BUNDLED_SOURCE_PREFIX) and code not in bundled:
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Stale Bundled Module Catalog Entry",
+                    "HIGH",
+                    rel_file,
+                    f"Module {code!r} points to {entry['source']!r}, but no matching bundled module exists under skills/.",
+                    "Remove the stale entry or point source to its external repository.",
+                )
+            )
+
+    return findings
+
+
 # --- Output Formatting ---
 
 
@@ -856,6 +1079,10 @@ def run(
         return 2
 
     results = [{"skillDir": d, "findings": validate_skill(d)} for d in skill_dirs]
+    bmad_skill_dir = os.path.abspath(os.path.join(src_dir, "core-tools", "bmad"))
+    for result in results:
+        if os.path.abspath(result["skillDir"]) == bmad_skill_dir:
+            result["findings"].extend(validate_module_catalog(bmad_skill_dir, src_dir))
 
     if json_output:
         output, has_high_plus = format_json(results, project_root)

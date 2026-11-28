@@ -13,6 +13,7 @@ class ConfigError(ValueError):
 
 
 _KEYED_MERGE_FIELDS = ("code", "id")
+RESERVED_CUSTOM_FILES = frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
 
 
 def load_toml(path: Path, *, required: bool = False) -> dict[str, Any]:

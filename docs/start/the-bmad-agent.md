@@ -49,14 +49,15 @@ That includes customization: instead of hunting for configuration files or remem
 
 Setup, status checks, updates, repairs, and upgrades all run through the BMad Agent:
 
-- Run first-time setup in a project and answer module configuration questions once.
-- Check installation health (`bmad status`) to see installed module versions, available updates, missing requirements, duplicate copies, or retired skills.
+- Run first-time setup in a project, answer module configuration questions once, and take an optional quick tour of your installed agents and tools (you can ask for the tour again anytime).
+- Surface missing or stale `_bmad/` scripts and newer module releases on startup (cached for 24 hours), with changelog links and per-version dismissal if you prefer to skip a release until a newer version ships.
+- Check live installation health (`bmad status`) to see installed module versions, available updates, missing requirements, duplicate copies, or retired skills.
 - Update installed modules when newer versions ship and clean up retired or duplicate skill copies after asking for your confirmation.
 - Detect and run module migrations when a project upgrades across versions, showing you the migration plan and checklist before changing any files.
 
 ### Add and Remove Modules
 
-As your needs grow beyond software delivery, ask the BMad Agent to add optional modules such as [Founder](../founder/founder.md), [Creative](../creative/creative.md), [Toolsmith](../toolsmith/toolsmith.md), [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/), or custom team modules. You can also ask it to remove retired or unwanted skills, clean up legacy v6 leftovers after taking an automatic backup, or review and update your saved setup answers. See [Add Modules](../customize/add-modules.md).
+As your needs grow beyond software delivery, ask the BMad Agent what official modules are available or ask it to add [Founder](../founder/founder.md), [Creative](../creative/creative.md), [Toolsmith](../toolsmith/toolsmith.md), [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/), [BMAD Loop](https://github.com/bmad-code-org/bmad-loop), or custom team modules. You can also ask it to remove an installed module (it always previews every affected path, lock entry, and warning before confirming, preserves `_bmad/custom/` overrides, and never deletes plugin-managed copies), clean up legacy v6 leftovers after taking an automatic backup, or review and update your saved setup answers. See [Add Modules](../customize/add-modules.md).
 
 ### Track and Switch Your Active Work
 
