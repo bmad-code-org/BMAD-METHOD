@@ -18,7 +18,8 @@ Otherwise, on turn 1 run `uv run "{skill-root}/scripts/startup_check.py" --proje
 
 When `action_needed` is false, proceed directly. When it is true:
 
-- For `local_issues` (`missing_bmad` or stale `_bmad/` scripts), offer `bmad setup`.
+- When `local_issues` includes `missing_bmad`, focus solely on setup first — do not offer a tour or dump a list of capabilities yet (the tour comes after setup finishes). If the user only greeted you or asked where to start, introduce yourself as **the BMad Agent** and simply ask whether they'd like you to run setup since it looks like their first time in this project; if they asked a specific question, answer it briefly and then offer setup.
+- For stale `_bmad/` scripts in `local_issues`, offer `bmad setup` to refresh them.
 - For `updates`, present a compact list with `module`, `installed -> available`, and a clickable `changelog_url` (plus `instruction` when `pinned`). On yes, run the Update flow in `references/setup.md`; on no, run `uv run "{skill-root}/scripts/startup_check.py" --project-root "{project-root}" --dismiss <module>=<available>...` (or `--dismiss-all`) so declined versions stay silent until a newer release ships.
 - Complete the user's primary request in the same flow rather than dropping it behind the notice.
 - When `first_run` is true, after finishing setup or answering the user's request, warmly ask the user if they want a quick tour of what you can do here (`references/tutorial.md`), and silently run `uv run "{skill-root}/scripts/startup_check.py" --project-root "{project-root}" --mark-onboarded` without mentioning that flag or state file so the offer does not repeat if they move on.

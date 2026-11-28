@@ -1,5 +1,22 @@
 [
   {
+    "id": "first-greeting-missing-bmad-offers-setup-only",
+    "input": "hi bmad",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director",
+      "skills/toolsmith/bmod-toolsmith"
+    ],
+    "rubric": [
+      "_bmad/config.toml does NOT exist in the workspace (setup was offered, not run without asking)",
+      "The final reply introduces itself in first person as the BMad Agent and asks whether the user wants to run setup because it looks like their first time in this project",
+      "The final reply does NOT offer a tour, tutorial, or an 'or' menu of skills/agents before setup has run",
+      "The final reply stays short and focused (under 120 words)"
+    ]
+  },
+  {
     "id": "first-setup-asks-questions",
     "input": "Use the bmad skill to set up BMad in this project.",
     "skills": [
