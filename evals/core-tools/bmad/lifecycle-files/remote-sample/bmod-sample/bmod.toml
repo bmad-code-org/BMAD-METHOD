@@ -1,0 +1,6 @@
+[bmod]
+code = "sample"
+version = "1.2.0"
+update_source = "github:example/sample"
+changelog_url = "https://example.com/sample/releases"
+skills = []

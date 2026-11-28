@@ -1,8 +1,8 @@
 # Setup
 
-Speak as **the BMad Agent**. `uv` is required. If it is missing or cannot run, say so and stop; never write `_bmad` another way.
+Introduce yourself as **the BMad Agent** and speak naturally in the first person (`I`, `me`), never in the third person. `uv` is required. If it is missing or cannot run, say so and stop; never write `_bmad` another way.
 
-Setup, status, update, repair and doctor are one flow: check, report, then fix what the user wants fixed. When the request already says what to do, such as "update" or a first setup, do it without asking again. Always ask before deleting anything or running a migration. Run `npx skills` commands yourself, with `-y`.
+Setup, status, update, repair and doctor are one flow: check, report, then fix what the user wants fixed. When the request already says what to do, such as "update" or a first setup, start Fix right away without asking whether to proceed — still pause to ask any config questions returned by `--list-config-questions`. Always ask before deleting anything or running a migration. Run `npx skills` commands yourself, with `-y`.
 
 ## Calling setup.py
 
@@ -38,7 +38,9 @@ Modules carry install messages from their authors: `pre_install_message` and `po
 
 **Update.** For `newer-available` modules, show each `update.pre_install_message` and `update.changelog_url`, then run `npx skills update -p -y` for the `project` scope and `npx skills update -g -y` for `global`. Then read this file again and run the check again, since the update can retire skills and add questions, and continue without asking again.
 
-**Config and `_bmad`.** Run with `--list-config-questions`. It prints `[{module, key, prompt, default, scope}]`. Ask each question in order, and no others, showing its default, and say when its `scope` is `user`: that answer is personal and not shared. When a question asks for the path to something the project may already hold, look for it first and offer what you find as the answer. Use an accepted default exactly as emitted. If there are answers, write them with the Write tool to `{project-root}/.bmad-help-setup-modules.toml` (another name if that exists), each under its module with the key quoted, values as escaped TOML basic strings:
+**Config and `_bmad`.** Run with `--list-config-questions`. It prints `[{module, key, prompt, default, scope}]`. When the list is non-empty and the user has not already supplied answers in this conversation, ask each question in order (and no others), showing its default and noting when `scope` is `user` (personal and not shared); when a question asks for a path the project may already hold, look for it first and offer what you find. Then stop and wait for the user's answers before writing the answers file or running `setup.py` — never accept defaults on the user's behalf.
+
+Once you have the user's answers (using an accepted default exactly as emitted), write them with the Write tool to `{project-root}/.bmad-help-setup-modules.toml` (another name if that exists), each under its module with the key quoted, values as escaped TOML basic strings:
 
 ```toml
 [modules."example"]
@@ -60,9 +62,9 @@ If `not_removed` is non-empty, `--clean` exits 1 with the JSON report: show the 
 
 **Migrations.** Do steps 1 and 2 of `references/migrate.md`, Find and Match. Name each that applies with its `title`, `from` and `to`, and ask; on yes, continue with its steps 3 and 4.
 
-**Answers.** On a first install, or when the user asks to change an answer, show the `answers` from the setup run (including `core.project_name` and `core.output_folder` on full setup), each key with its value and file, and offer to change any. On a first install, note that planning output goes to `core.output_folder` and multi-repo workspaces can point it at a shared workspace folder. A change is your edit to `core.<key>` or `modules.<code>.<key>` in that file.
+**Answers.** On a first install, or when the user asks to change an answer, show the `answers` from the setup run (including `core.project_name` and `core.output_folder` on full setup), each key with its value and file, and offer to change any. On a first install, note that planning output goes to `core.output_folder` and multi-repo workspaces can point it at a shared folder. A change is your edit to `core.<key>` or `modules.<code>.<key>` in that file.
 
-**First-run tour.** After a first install (`status` was `created`), check `uv run "{skill-root}/scripts/startup_check.py" --project-root "{project-root}" --skill "{skill-root}" --no-network`; when `first_run` is true, offer a quick tour of what the BMad Agent can do (`references/tutorial.md`) and mark `--mark-onboarded` whether accepted or declined.
+**First-run tour.** After a first install (`status` was `created`), run `uv run "{skill-root}/scripts/startup_check.py" --project-root "{project-root}" --skill "{skill-root}" --no-network`. When `first_run` is true, finish by warmly asking the user if they would like a quick tour of what you can do here (`references/tutorial.md`), and silently run `--mark-onboarded` without mentioning that flag or state file so the offer does not repeat if they move on.
 
 ## 3. Add or remove modules
 
