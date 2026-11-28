@@ -36,7 +36,7 @@ Check:
 
   Rules: skill-md-missing, frontmatter-missing, frontmatter-keys, name-missing, name-folder-mismatch,
   name-format, description-missing, description-length, description-trigger, body-empty, todo-left,
-  bmod-invalid, bmod-tables, customize-invalid, memory-script-stale.
+  bmod-invalid, bmod-tables, customize-invalid, memory-script-missing, memory-script-stale.
 
 Output: one JSON object on stdout. Create: {"ok", "skill", "dir", "shape", "created": [...]}.
 Check: {"ok", "skill", "bmod", "findings": [{"path", "line", "rule", "text", "fix"}, ...]}.
@@ -278,7 +278,19 @@ def check_memory_scripts(skill_dir: Path, findings: list[dict]) -> None:
         return
     for name, template in MEMORY_SCRIPTS.items():
         copy, source = skill_dir / "scripts" / name, SHAPE_ASSETS / template
-        if copy.is_file() and source.is_file() and lf_bytes(copy) != lf_bytes(source):
+        if not source.is_file():
+            continue
+        if not copy.is_file():
+            findings.append(
+                finding(
+                    f"scripts/{name}",
+                    1,
+                    "memory-script-missing",
+                    f"missing shapes/memory-agent/assets/{template}",
+                    f"copy shapes/memory-agent/assets/{template} to scripts/{name} unchanged",
+                )
+            )
+        elif lf_bytes(copy) != lf_bytes(source):
             findings.append(
                 finding(
                     f"scripts/{name}",

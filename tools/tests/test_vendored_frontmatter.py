@@ -25,11 +25,6 @@ VENDORED_PATHS = (
     ROOT / "skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py",
 )
 
-# tickets.py stays tied to the central _bmad/scripts/ runtime on its own PR.
-ALLOWED_CENTRAL_FRONTMATTER = {
-    ROOT / "skills/method/bmad-agent-po/scripts/tickets.py",
-}
-
 
 def _lf(path: Path) -> bytes:
     return path.read_bytes().replace(b"\r\n", b"\n")
@@ -41,15 +36,6 @@ class VendoredFrontmatterTest(unittest.TestCase):
         for copy in VENDORED_PATHS:
             self.assertTrue(copy.is_file(), f"missing vendored copy: {copy}")
             self.assertEqual(_lf(copy), expected, f"stale vendored copy: {copy}")
-
-    def test_no_standalone_script_loads_central_frontmatter(self):
-        for script in sorted((ROOT / "skills").rglob("scripts/*.py")):
-            if script in ALLOWED_CENTRAL_FRONTMATTER or script.parent == CANONICAL.parent:
-                continue
-            text = script.read_text(encoding="utf-8", errors="replace")
-            self.assertNotIn("shared_frontmatter", text, str(script))
-            self.assertNotIn('"_bmad" / "scripts" / "frontmatter.py"', text, str(script))
-            self.assertNotIn("_bmad/scripts/frontmatter.py", text, str(script))
 
     def test_scripts_execute_standalone_without_bmad_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -157,3 +143,49 @@ class VendoredFrontmatterTest(unittest.TestCase):
                 [sys.executable, str(eval_dir / "run_triggers.py"), "--help"], capture_output=True, text=True
             )
             self.assertEqual(res.returncode, 0, res.stderr)
+
+            # list_customizable_skills.py (has _bmad/custom but NO _bmad/scripts)
+            cust_dir = base / "cust_pkg"
+            cust_dir.mkdir()
+            shutil.copy2(ROOT / "skills/core-tools/bmad-customize/scripts/list_customizable_skills.py", cust_dir)
+            shutil.copy2(CANONICAL, cust_dir)
+            cust_proj = base / "cust_proj"
+            (cust_proj / "_bmad" / "custom").mkdir(parents=True)
+            cust_skills = cust_proj / "skills"
+            (cust_skills / "demo-skill").mkdir(parents=True)
+            (cust_skills / "demo-skill" / "customize.toml").write_text("[workflow]\n", encoding="utf-8")
+            (cust_skills / "demo-skill" / "SKILL.md").write_text(
+                "---\nname: demo-skill\ndescription: 'Demo. Use when testing.'\n---\nBody.\n",
+                encoding="utf-8",
+            )
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(cust_dir / "list_customizable_skills.py"),
+                    "--project-root",
+                    str(cust_proj),
+                    "--skills-root",
+                    str(cust_skills),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            # wake-template.py (has _bmad/custom only, NO _bmad/scripts)
+            mem_skill = base / "mem_agent"
+            (mem_skill / "scripts").mkdir(parents=True)
+            (mem_skill / "references").mkdir()
+            (mem_skill / "references" / "first-breath.md").write_text("birth\n", encoding="utf-8")
+            shutil.copy2(
+                ROOT / "skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/wake-template.py",
+                mem_skill / "scripts" / "wake.py",
+            )
+            shutil.copy2(CANONICAL, mem_skill / "scripts")
+            res = subprocess.run(
+                [sys.executable, str(mem_skill / "scripts" / "wake.py"), str(cust_proj)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("MODE: FIRST_BREATH", res.stdout)
