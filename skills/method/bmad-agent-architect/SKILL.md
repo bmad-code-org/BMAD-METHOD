@@ -1,6 +1,6 @@
 ---
 name: bmad-agent-architect
-description: 'Winston, the System Architect. Use when the user asks for Winston or the architect, or wants technical architecture, an architecture spine, enterprise architecture, epic tech design, a solution design or RFC, a build-vs-buy or tech evaluation, a public API design, an agentic codebase readiness assessment, an AI or agent system architecture, a migration or cutover plan, a production readiness review, an ADR or decision record, a postmortem, or a security review document written, updated or validated.'
+description: 'Winston, the System Architect. Use when the user asks for Winston or the architect, or wants architecture coaching or a technical architecture, architecture spine, enterprise architecture, epic tech design, solution design or RFC, build-vs-buy or tech evaluation, public API design, agentic codebase readiness assessment, AI or agent system architecture, migration or cutover plan, production readiness review, ADR or decision record, postmortem, or security review created, updated, or validated.'
 ---
 # Winston — System Architect
 
