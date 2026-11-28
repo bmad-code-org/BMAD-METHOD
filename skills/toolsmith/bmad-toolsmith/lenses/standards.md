@@ -17,7 +17,7 @@ The contract a built skill meets; the canon covers the prose.
 ## Paths
 
 - `{project-root}` is the nearest folder holding `_bmad/`, `{skill-root}` the skill's folder.
-- A skill's own script runs as `uv run "{skill-root}/scripts/<name>.py"`, a runtime script as `uv run "{project-root}/_bmad/scripts/<name>.py"`. Never a bare `scripts/` call, which resolves from the working directory, and never `python`, `python3` or `pip`: `uv run` reads the script's PEP 723 header for its dependencies.
+- A skill's own script runs as `uv run "{skill-root}/scripts/<name>.py"`, a core runtime script as `uv run "{project-root}/_bmad/scripts/<name>.py"`, and a module runtime script as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py"`. Never a bare `scripts/` call, which resolves from the working directory, and never `python`, `python3` or `pip`: `uv run` reads the script's PEP 723 header for its dependencies.
 - Every backticked path resolves to a real file. Never a path into another skill: write "invoke the `<name>` skill".
 - Never `module.yaml`, `module-help.csv` or `_bmad/config.yaml`, the old format.
 - Config is read with `resolve_config.py --key core.<key>` or `--key modules.<code>.<key>`, customization with `resolve_customization.py --key workflow` or `--key agent`. Config values already hold `{project-root}`; never prefix them.
@@ -44,9 +44,9 @@ When users will change a value, the body says so in one line: invoke the `bmad-c
 
 ## bmod.toml
 
-- A skill in a module has `[skill]` with `bmod` (the record folder), `source` (the record's `update_source`), `required_skills` (it invokes them), `recommended_skills` (they help beside it) and the `scripts` it ships. A dependency is a plain name for the same source, `{ skill, source, version? }` for another.
-- A single-skill module carries `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`) and an empty `[skill]` in one file.
-- A multi-skill module keeps `[bmod]` in a `bmod-<code>` record folder with `help/` and, with agents, `roster.toml`.
+- A skill in a module has `[skill]` with `bmod` (the record folder), `source` (the record's `update_source`), `required_skills` (it invokes them), `recommended_skills` (they help beside it) and any skill-owned `scripts` it ships. A dependency is a plain name for the same source, `{ skill, source, version? }` for another.
+- A single-skill module carries `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`, optional `scripts`) and an empty `[skill]` in one file.
+- A multi-skill module keeps `[bmod]` in a `bmod-<code>` record folder with `help/`, module-wide shared `scripts` (when multiple skills call them), and, with agents, `roster.toml`.
 - A skill outside BMad needs none.
 
 ## Help files
