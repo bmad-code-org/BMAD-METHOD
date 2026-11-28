@@ -1433,6 +1433,12 @@ def read_module_scripts(installed: InstalledModule) -> tuple[tuple[PurePosixPath
             destination = PurePosixPath(*relative.parts[1:])
             previous = placed.get(destination)
             if previous is None:
+                for other, (_, other_file) in placed.items():
+                    if destination in other.parents or other in destination.parents:
+                        raise Exception(
+                            f"module {installed.module!r} has conflicting script paths "
+                            f"{other.as_posix()!r} and {destination.as_posix()!r}: {other_file} and {manifest_file}"
+                        )
                 placed[destination] = (content, manifest_file)
                 scripts.append((relative, content))
             elif previous[0] != content:
