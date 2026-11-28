@@ -69,6 +69,7 @@ class ParsedBmod(NamedTuple):
     pre_install_message: str = ""
     post_install_message: str = ""
     scripts: tuple[PurePosixPath, ...] = ()
+    changelog_url: str = ""
 
 
 class ParsedSkill(NamedTuple):
@@ -158,6 +159,7 @@ def parse_bmod_table(table: dict, path: Path) -> ParsedBmod:
         optional_string(table, "bmod", "pre_install_message", path),
         optional_string(table, "bmod", "post_install_message", path),
         parse_scripts(table.get("scripts"), path, "bmod.scripts"),
+        optional_string(table, "bmod", "changelog_url", path),
     )
 
 

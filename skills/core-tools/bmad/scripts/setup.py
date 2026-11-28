@@ -7,8 +7,10 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import copy
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -179,7 +181,24 @@ CUSTOM_GITIGNORE = "*.user.toml\n"
 RENDER_GITIGNORE = "*\n!.gitignore\n"
 GITIGNORE_COVERS_USER_CONFIG = frozenset({"*.user.toml", "config.user.toml", "*.toml", "*"})
 SOURCE_READ_LIMIT = 1024 * 1024
+PARALLEL_UPDATE_TIMEOUT = 3.0
 _MISSING = object()
+
+
+def _load_reserved_custom_files() -> frozenset[str]:
+    config_utils_path = Path(__file__).resolve().with_name("config_utils.py")
+    if config_utils_path.is_file():
+        spec = importlib.util.spec_from_file_location("bmad_config_utils", config_utils_path)
+        if spec is not None and spec.loader is not None:
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            reserved = getattr(module, "RESERVED_CUSTOM_FILES", None)
+            if isinstance(reserved, frozenset):
+                return reserved
+    return frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
+
+
+RESERVED_CUSTOM_FILES = _load_reserved_custom_files()
 
 
 class Rename(NamedTuple):
@@ -457,7 +476,13 @@ def setup(
             }
             for question in pending
         ],
-        "answers": current_answers(scoped, merged, user_merged),
+        "answers": current_answers(
+            scoped,
+            merged,
+            user_merged,
+            project_root=project_root,
+            include_core=selected is None,
+        ),
         "pending_questions": [question_json(question) for question in remaining],
         "unmet_requirements": unmet,
         "unmet_recommendations": recommended,
@@ -643,12 +668,54 @@ def scope_file(scope: str) -> str:
     return USER_CONFIG if scope == "user" else TEAM_CONFIG
 
 
+CORE_ANSWER_KEYS = ("project_name", "output_folder")
+
+
+def core_answers(project_root: Path | None, team: dict, user: dict) -> list[dict[str, object]]:
+    """Effective core answers (project_name, output_folder) and the config file holding each."""
+    layers: list[tuple[str, str, dict]] = [("team", TEAM_CONFIG, team)]
+    if project_root is not None:
+        custom_team_path = project_root / "_bmad" / "custom" / "config.toml"
+        if custom_team_path.is_file():
+            try:
+                layers.append(
+                    (
+                        "team",
+                        "_bmad/custom/config.toml",
+                        parse_toml(custom_team_path.read_text(encoding="utf-8-sig"), custom_team_path),
+                    )
+                )
+            except Exception:
+                pass
+    if user:
+        layers.append(("user", USER_CONFIG, user))
+    entries: list[dict[str, object]] = []
+    for key in CORE_ANSWER_KEYS:
+        found_scope: str | None = None
+        found_file: str | None = None
+        found_value: object = _MISSING
+        for scope, file_label, layer in layers:
+            value = lookup(layer, ("core", key))
+            if value is not _MISSING:
+                found_scope, found_file, found_value = scope, file_label, value
+        if found_value is not _MISSING and found_scope is not None and found_file is not None:
+            entries.append({"key": key, "scope": found_scope, "file": found_file, "value": found_value})
+    return entries
+
+
 def current_answers(
     modules: tuple[InstalledModule, ...],
     team: dict,
     user: dict,
+    *,
+    project_root: Path | None = None,
+    include_core: bool = False,
 ) -> dict[str, list[dict[str, object]]]:
     answers: dict[str, list[dict[str, object]]] = {}
+    if include_core:
+        core_entries = core_answers(project_root, team, user)
+        if core_entries:
+            answers["core"] = core_entries
     for installed in modules:
         entries: list[dict[str, object]] = []
         for question in installed.questions:
@@ -870,13 +937,15 @@ def retirement_report(
             continue
         for suffix in (".toml", ".user.toml"):
             old = f"{skill.name}{suffix}"
-            if not present(custom / old):
+            if old in RESERVED_CUSTOM_FILES or not present(custom / old):
                 continue
             used.add(skill.name)
             if skill.renamed_to is None:
                 unused.append((skill.name, old))
                 continue
             new = f"{skill.renamed_to}{suffix}"
+            if new in RESERVED_CUSTOM_FILES:
+                continue
             taken = present(custom / new) or any(target == new for _old, target in renames)
             (unmoved if taken else renames).append((old, new))
     offers: dict[str, dict[str, object]] = {}
@@ -1506,6 +1575,74 @@ def read_declared_script(skill_root: Path, relative: PurePosixPath, file: Path) 
         raise Exception(f"cannot read script {resolved} declared by {file}: {error}") from error
 
 
+def scope_report(modules: tuple[InstalledModule, ...], project_root: Path) -> dict[str, object]:
+    """Summarize project vs. global install scopes across installed modules."""
+    project_mods = [m.module for m in modules if not is_global(m.source, project_root)]
+    global_mods = [m.module for m in modules if is_global(m.source, project_root)]
+    mixed = bool(project_mods and global_mods)
+    default_scope = "global" if (global_mods and not project_mods) else "project"
+    warning = (
+        f"Mixed install scopes detected: project ({', '.join(project_mods)}) and global ({', '.join(global_mods)}). "
+        "Mixing project and global BMad modules can cause partial updates and shadowing; "
+        "install all modules in one scope when possible."
+        if mixed
+        else None
+    )
+    return {
+        "mixed": mixed,
+        "project": project_mods,
+        "global": global_mods,
+        "default_scope": default_scope,
+        "warning": warning,
+    }
+
+
+def parallel_update_reports(
+    project_root: Path,
+    modules: tuple[InstalledModule, ...],
+    *,
+    timeout: float = PARALLEL_UPDATE_TIMEOUT,
+) -> dict[str, dict[str, object]]:
+    """Run module_update_report concurrently across modules with bounded timeout per source."""
+    if not modules:
+        return {}
+    if len(modules) == 1:
+        only = modules[0]
+        return {only.module: module_update_report(project_root, only, timeout=timeout)}
+    results: dict[str, dict[str, object]] = {}
+    max_workers = min(8, len(modules))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(module_update_report, project_root, installed, timeout=timeout): installed
+            for installed in modules
+        }
+        for future in concurrent.futures.as_completed(futures):
+            installed = futures[future]
+            try:
+                results[installed.module] = future.result()
+            except Exception as error:
+                results[installed.module] = {
+                    "state": "could-not-check",
+                    "source": installed.parsed.update_source,
+                    "reason": str(error),
+                }
+    return results
+
+
+def module_changelog_url(update_source: str, explicit_url: str = "") -> str | None:
+    """Release or changelog URL for a module update, from explicit [bmod].changelog_url or github: source."""
+    cleaned = explicit_url.strip()
+    if cleaned.startswith("https://") and not any(ch.isspace() for ch in cleaned):
+        return cleaned
+    if update_source.startswith("github:"):
+        parts = update_source.removeprefix("github:").split("/")
+        if len(parts) >= 2 and parts[0] and parts[1]:
+            owner = urllib.parse.quote(parts[0], safe="")
+            repository = urllib.parse.quote(parts[1], safe="")
+            return f"https://github.com/{owner}/{repository}/releases"
+    return None
+
+
 def status_report(
     project_root: Path, skill_root: Path, *, module: str | None = None, roots: tuple[Path, ...] = ()
 ) -> dict[str, object]:
@@ -1520,10 +1657,11 @@ def status_report(
     code = None if selected is None else selected.module
     problems = list(installation.problems)
 
+    updates_by_module = parallel_update_reports(project_root, scoped, timeout=PARALLEL_UPDATE_TIMEOUT)
     modules: list[dict[str, object]] = []
     update_states: list[str] = []
     for installed in scoped:
-        update = module_update_report(project_root, installed)
+        update = updates_by_module[installed.module]
         update_states.append(str(update["state"]))
         try:
             reject_unusable_module_root(bmad / installed.module)
@@ -1541,6 +1679,7 @@ def status_report(
             }
         )
 
+    scopes = scope_report(installation.modules, project_root)
     scripts_src, config_src = payload(skill_root)
     shared_state = tree_state(bmad / "scripts", shared_scripts_tree(scripts_src))
     existing_text, _merged, base_text = team_config_plan(project_root, config_src)
@@ -1578,6 +1717,8 @@ def status_report(
         "bmad": bmad_report(installation, skill_root),
         "shared_scripts": shared_state,
         "custom_gitignore": gitignore_state,
+        "scopes": scopes,
+        **({"scope_warning": scopes["warning"]} if scopes["warning"] else {}),
         "modules": modules,
         "missing_module_records": list(installation.missing_records),
         "duplicate_skills": duplicates_json(installation.duplicates, project_root),
@@ -1597,7 +1738,7 @@ def status_report(
     }
 
 
-def module_update_report(project_root: Path, installed: InstalledModule) -> dict[str, object]:
+def module_update_report(project_root: Path, installed: InstalledModule, *, timeout: float = 10) -> dict[str, object]:
     """How the installed module compares with the `[bmod] version` at its source."""
     update_source = installed.parsed.update_source
     if update_source.startswith("plugin:"):
@@ -1613,15 +1754,23 @@ def module_update_report(project_root: Path, installed: InstalledModule) -> dict
     source = update_source
     try:
         source = source_file_location(project_root, update_source, installed.folder)
-        source_version, pre_message = parse_source_record(source, read_source_file(source, update_source))
+        source_version, pre_message, source_changelog = parse_source_record_details(
+            source, read_source_file(source, update_source, timeout=timeout)
+        )
     except Exception as error:
         return {"state": "could-not-check", "source": source, "reason": str(error)}
     state = version_state(installed.parsed.version, source_version)
+    changelog = (
+        module_changelog_url(update_source, source_changelog or installed.parsed.changelog_url)
+        if state == "newer-available"
+        else None
+    )
     report: dict[str, object] = {
         "state": state,
         "source": source,
         "source_version": source_version,
         **(message_json("pre_install_message", pre_message) if state == "newer-available" else {}),
+        **({"changelog_url": changelog} if changelog is not None else {}),
     }
     pinned = pinned_ref(project_root, installed) if state == "newer-available" else None
     if pinned is not None:
@@ -1740,7 +1889,7 @@ def source_file_location(project_root: Path, update_source: str, folder: str) ->
     )
 
 
-def read_source_file(source: str, update_source: str) -> bytes:
+def read_source_file(source: str, update_source: str, *, timeout: float = 10) -> bytes:
     if update_source.startswith("file:"):
         path = Path(source)
         try:
@@ -1753,7 +1902,7 @@ def read_source_file(source: str, update_source: str) -> bytes:
             headers={"Accept": "text/plain", "User-Agent": "bmad-status"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 raw = response.read(SOURCE_READ_LIMIT + 1)
         except (OSError, urllib.error.URLError) as error:
             raise Exception(f"cannot read source bmod file {source}: {error}") from error
@@ -1762,8 +1911,8 @@ def read_source_file(source: str, update_source: str) -> bytes:
     return raw
 
 
-def parse_source_record(source: str, raw: bytes) -> tuple[str, str]:
-    """The `[bmod]` version and pre-install message of a source record, from the one fetch status makes."""
+def parse_source_record_details(source: str, raw: bytes) -> tuple[str, str, str]:
+    """The `[bmod]` version, pre-install message, and optional changelog URL of a source record."""
     try:
         text = raw.decode("utf-8")
     except UnicodeError as error:
@@ -1772,9 +1921,20 @@ def parse_source_record(source: str, raw: bytes) -> tuple[str, str]:
     version = table.get("version") if isinstance(table, dict) else None
     if not isinstance(version, str) or not version.strip():
         raise Exception(f"source bmod file {source} field 'bmod.version' must be a non-empty string")
-    # Lenient: a bad message at the source must not hide a newer version.
+    # Lenient: bad optional metadata at the source must not hide a newer version.
     message = table.get("pre_install_message", "")
-    return version, message if isinstance(message, str) else ""
+    changelog = table.get("changelog_url", "")
+    return (
+        version,
+        message if isinstance(message, str) else "",
+        changelog if isinstance(changelog, str) else "",
+    )
+
+
+def parse_source_record(source: str, raw: bytes) -> tuple[str, str]:
+    """The `[bmod]` version and pre-install message of a source record, from the one fetch status makes."""
+    version, message, _changelog = parse_source_record_details(source, raw)
+    return version, message
 
 
 def version_state(installed: str, source: str) -> str:

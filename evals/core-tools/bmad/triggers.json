@@ -1,0 +1,58 @@
+[
+  {
+    "query": "what should I do next in this BMad project?",
+    "should_trigger": true
+  },
+  {
+    "query": "give me a quick tour of what the BMad Agent can do here",
+    "should_trigger": true
+  },
+  {
+    "query": "what other BMad modules exist that I can add?",
+    "should_trigger": true
+  },
+  {
+    "query": "add the Founder module to my BMad installation",
+    "should_trigger": true
+  },
+  {
+    "query": "remove the toolsmith module from this project",
+    "should_trigger": true
+  },
+  {
+    "query": "check if any of my BMad modules have updates available",
+    "should_trigger": true
+  },
+  {
+    "query": "run bmad setup and check the installation status",
+    "should_trigger": true
+  },
+  {
+    "query": "switch my active BMad initiative to payments-v2",
+    "should_trigger": true
+  },
+  {
+    "query": "write a unit test for the retry loop in http_client.py",
+    "should_trigger": false
+  },
+  {
+    "query": "help me brainstorm names for my new coffee subscription",
+    "should_trigger": false
+  },
+  {
+    "query": "summarize the changes in the last three git commits",
+    "should_trigger": false
+  },
+  {
+    "query": "rename this helper function to snake_case",
+    "should_trigger": false
+  },
+  {
+    "query": "process this meeting transcript into structured notes",
+    "should_trigger": false
+  },
+  {
+    "query": "fix the bug where login redirects to a blank page",
+    "should_trigger": false
+  }
+]

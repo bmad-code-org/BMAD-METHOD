@@ -1,0 +1,195 @@
+import importlib.util
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+BMAD_SKILL_SRC = REPO_ROOT / "skills/core-tools/bmad"
+SCRIPTS_SRC = BMAD_SKILL_SRC / "scripts"
+CUSTOMIZE_SCRIPT = REPO_ROOT / "skills/core-tools/bmad-customize/scripts/list_customizable_skills.py"
+VALIDATE_SKILLS = REPO_ROOT / "tools/validate_skills.py"
+
+
+def _load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+config_utils = _load_module("bmad_config_utils_lifecycle", SCRIPTS_SRC / "config_utils.py")
+setup = _load_module("bmad_setup_lifecycle", SCRIPTS_SRC / "setup.py")
+migrate_v6 = _load_module("bmad_migrate_v6_lifecycle", SCRIPTS_SRC / "migrate_v6.py")
+list_customizable = _load_module("bmad_list_customizable_lifecycle", CUSTOMIZE_SCRIPT)
+validate_skills = _load_module("bmad_validate_skills_lifecycle", VALIDATE_SKILLS)
+
+
+def _write_bmod(folder: Path, text: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "bmod.toml").write_text(text, encoding="utf-8")
+
+
+class SetupLifecycleEnhancementTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+
+    def test_reserved_custom_files_shared_and_preserved_by_migrate_v6(self):
+        self.assertEqual(
+            config_utils.RESERVED_CUSTOM_FILES,
+            frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"}),
+        )
+        self.assertEqual(setup.RESERVED_CUSTOM_FILES, config_utils.RESERVED_CUSTOM_FILES)
+        self.assertEqual(migrate_v6.RESERVED_CUSTOM_FILES, config_utils.RESERVED_CUSTOM_FILES)
+
+        project = self.root / "project"
+        skills = project / ".claude" / "skills"
+        bmad_skill = skills / "bmad"
+        shutil.copytree(BMAD_SKILL_SRC, bmad_skill)
+        _write_bmod(
+            skills / "bmod-core-tools",
+            """
+[bmod]
+code = "core-tools"
+version = "1.0.0"
+update_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+skills = ["bmad"]
+""",
+        )
+        setup.setup(project, bmad_skill, roots=(skills,))
+        custom = project / "_bmad" / "custom"
+        state_file = custom / "bmad-state.user.toml"
+        state_file.write_text("first_run_offered = true\n", encoding="utf-8")
+        stray_file = custom / "bmad-nonexistent.toml"
+        stray_file.write_text('[workflow]\na = "b"\n', encoding="utf-8")
+
+        installation = setup.discover_installation(bmad_skill, (skills,))
+        retirement = setup.retirement_report(project, bmad_skill, installation, ())
+        unused = migrate_v6.unused_customizations(project, installation, retirement)
+        self.assertNotIn("bmad-state.user.toml", unused)
+        self.assertIn("bmad-nonexistent.toml", unused)
+
+        cleaned = migrate_v6.clean(project, bmad_skill, roots=(skills,))
+        self.assertTrue(state_file.is_file())
+        self.assertFalse(stray_file.exists())
+        self.assertEqual(cleaned["removed_customizations"], ["_bmad/custom/bmad-nonexistent.toml"])
+        self.assertEqual(list_customizable._load_reserved_custom_files(project), config_utils.RESERVED_CUSTOM_FILES)
+
+    def test_full_setup_includes_core_answers_and_respects_custom_layers(self):
+        project = self.root / "my-app"
+        skills = project / ".claude" / "skills"
+        bmad_skill = skills / "bmad"
+        shutil.copytree(BMAD_SKILL_SRC, bmad_skill)
+        _write_bmod(
+            skills / "bmod-core-tools",
+            """
+[bmod]
+code = "core-tools"
+version = "1.0.0"
+update_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+skills = ["bmad"]
+""",
+        )
+
+        report = setup.setup(project, bmad_skill, roots=(skills,))
+        self.assertIn("core", report["answers"])
+        core_by_key = {item["key"]: item for item in report["answers"]["core"]}
+        self.assertEqual(core_by_key["project_name"]["value"], "my-app")
+        self.assertEqual(core_by_key["output_folder"]["value"], "{project-root}/_bmad-output")
+        self.assertEqual(core_by_key["output_folder"]["file"], "_bmad/config.toml")
+
+        # Custom layer override surfaces the winning file.
+        (project / "_bmad" / "custom" / "config.toml").write_text(
+            '[core]\noutput_folder = "../shared-output"\n', encoding="utf-8"
+        )
+        report2 = setup.setup(project, bmad_skill, roots=(skills,))
+        core_by_key2 = {item["key"]: item for item in report2["answers"]["core"]}
+        self.assertEqual(core_by_key2["output_folder"]["value"], "../shared-output")
+        self.assertEqual(core_by_key2["output_folder"]["file"], "_bmad/custom/config.toml")
+
+        # Module-scoped setup does not inject core answers.
+        scoped = setup.setup(project, bmad_skill, module="core-tools", roots=(skills,))
+        self.assertNotIn("core", scoped["answers"])
+
+    def test_status_reports_changelog_url_and_mixed_scope_warning(self):
+        project = self.root / "project"
+        project_skills = project / ".claude" / "skills"
+        global_skills = self.root / "global-skills"
+        remote = self.root / "remote"
+        bmad_skill = project_skills / "bmad"
+        shutil.copytree(BMAD_SKILL_SRC, bmad_skill)
+
+        _write_bmod(
+            project_skills / "bmod-core-tools",
+            f'[bmod]\ncode = "core-tools"\nversion = "1.0.0"\nupdate_source = "file:{(remote / "core").as_posix()}"\nskills = ["bmad"]\n',
+        )
+        _write_bmod(
+            remote / "core" / "bmod-core-tools",
+            '[bmod]\ncode = "core-tools"\nversion = "1.1.0"\nupdate_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"\nchangelog_url = "https://github.com/bmad-code-org/BMAD-METHOD/releases"\n',
+        )
+        _write_bmod(
+            global_skills / "bmod-ext",
+            f'[bmod]\ncode = "ext"\nversion = "1.0.0"\nupdate_source = "file:{(remote / "ext").as_posix()}"\nskills = []\n',
+        )
+        _write_bmod(
+            remote / "ext" / "bmod-ext",
+            '[bmod]\ncode = "ext"\nversion = "1.0.0"\nupdate_source = "github:example/ext"\n',
+        )
+
+        status = setup.status_report(project, bmad_skill, roots=(project_skills, global_skills))
+        self.assertTrue(status["scopes"]["mixed"])
+        self.assertIn("scope_warning", status)
+        core = next(m for m in status["modules"] if m["module"] == "core-tools")
+        self.assertEqual(core["update"]["state"], "newer-available")
+        self.assertEqual(
+            core["update"]["changelog_url"],
+            "https://github.com/bmad-code-org/BMAD-METHOD/releases",
+        )
+        # Derived github releases URL when no explicit changelog_url is set.
+        self.assertEqual(
+            setup.module_changelog_url("github:bmad-code-org/BMAD-METHOD/skills/method"),
+            "https://github.com/bmad-code-org/BMAD-METHOD/releases",
+        )
+
+    def test_validate_skills_catalog_parity(self):
+        bmad_dir = str(REPO_ROOT / "skills/core-tools/bmad")
+        src_dir = str(REPO_ROOT / "skills")
+        self.assertEqual(validate_skills.validate_module_catalog(bmad_dir, src_dir), [])
+
+        # Missing bundled module must fail CATALOG-01.
+        fake_src = self.root / "fake-skills"
+        fake_bmad = fake_src / "core-tools" / "bmad"
+        (fake_bmad / "assets").mkdir(parents=True)
+        (fake_bmad / "assets" / "modules.toml").write_text(
+            """
+[[modules]]
+code = "core-tools"
+name = "Core Tools"
+summary = "Core"
+best_for = "Everyone"
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+record_folder = "bmod-core-tools"
+docs_url = "https://docs.bmad-method.org/"
+tier = "core"
+""",
+            encoding="utf-8",
+        )
+        _write_bmod(
+            fake_src / "core-tools" / "bmod-core-tools",
+            '[bmod]\ncode = "core-tools"\nversion = "1.0.0"\nupdate_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"\n',
+        )
+        _write_bmod(
+            fake_src / "extra" / "bmod-extra",
+            '[bmod]\ncode = "extra"\nversion = "1.0.0"\nupdate_source = "github:bmad-code-org/BMAD-METHOD/skills/extra"\n',
+        )
+        findings = validate_skills.validate_module_catalog(str(fake_bmad), str(fake_src))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["rule"], "CATALOG-01")
+        self.assertIn("extra", findings[0]["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()

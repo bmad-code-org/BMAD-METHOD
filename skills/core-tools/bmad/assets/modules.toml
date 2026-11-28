@@ -1,0 +1,73 @@
+# Official and partner BMad modules catalog read by `modules.py catalog`.
+# Bundled modules under `skills/` are checked for parity by `tools/validate_skills.py`.
+
+[[modules]]
+code = "core-tools"
+name = "Core Tools"
+summary = "The BMad Agent, document facilitation, customization, multi-agent discussions, reviews, brainstorming, and deep research."
+best_for = "Every BMad project — provides the BMad Agent and shared facilitation tools."
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+record_folder = "bmod-core-tools"
+docs_url = "https://docs.bmad-method.org/customize/add-modules/"
+tier = "core"
+
+[[modules]]
+code = "method"
+name = "BMad Method"
+summary = "Software delivery agents (analyst, PM, UX designer, architect, PO, developer) plus build, autonomous loop, code review, QA, and retrospective workflows."
+best_for = "Software engineering teams planning and building products or changes."
+source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+record_folder = "bmod-method"
+docs_url = "https://docs.bmad-method.org/start/how-bmad-works/"
+tier = "official"
+
+[[modules]]
+code = "founder"
+name = "Founder"
+summary = "Nadia, the Founder Advisor: business documents from startup diagnostic to board pack, financial modeling, customer evidence, investor tracking, and pitch rooms."
+best_for = "Founders, product leaders, and operators working on strategy, fundraising, or GTM."
+source = "github:bmad-code-org/BMAD-METHOD/skills/founder"
+record_folder = "bmad-founder-agent-advisor"
+docs_url = "https://docs.bmad-method.org/founder/founder/"
+tier = "official"
+
+[[modules]]
+code = "creative"
+name = "Creative"
+summary = "Clio, the Creative Director: voice-grounded talks, essays, scripts, stories, characters, worlds, presentations, and studio rooms."
+best_for = "Writers, speakers, and creators crafting talks, narratives, scripts, or creative worlds."
+source = "github:bmad-code-org/BMAD-METHOD/skills/creative"
+record_folder = "bmad-creative-agent-director"
+docs_url = "https://docs.bmad-method.org/creative/creative/"
+tier = "official"
+replaces = ["cis"]
+
+[[modules]]
+code = "toolsmith"
+name = "Toolsmith"
+summary = "Smithy, the Toolsmith, plus bmad-eval for authoring, validating, evaluating, and packaging BMad skills, agents, and modules."
+best_for = "Contributors and teams building custom BMad skills, agents, or modules."
+source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
+record_folder = "bmod-toolsmith"
+docs_url = "https://docs.bmad-method.org/toolsmith/toolsmith/"
+tier = "official"
+
+[[modules]]
+code = "tea"
+name = "Test Architect (TEA)"
+summary = "Test strategy, automation, test review, traceability, and release-gate decisions through a dedicated test architect agent and workflows."
+best_for = "Teams needing comprehensive test architecture, automation frameworks, and release gates."
+source = "github:bmad-code-org/bmad-method-test-architecture-enterprise"
+record_folder = "bmod-tea"
+docs_url = "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise"
+tier = "partner"
+
+[[modules]]
+code = "gds"
+name = "Game Dev Studio"
+summary = "Game design documents and game-aware planning workflows for Unity, Unreal, Godot, and custom engines."
+best_for = "Game studios and indie developers planning game systems and production."
+source = "github:bmad-code-org/bmad-module-game-dev-studio"
+record_folder = "bmod-gds"
+docs_url = "https://github.com/bmad-code-org/bmad-module-game-dev-studio"
+tier = "partner"
