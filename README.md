@@ -89,7 +89,7 @@ To pick single skills instead of whole modules, run `npx skills add bmad-code-or
 
 Open your coding tool in the project and ask the `bmad` agent to run `bmad setup`. From there, invoke `bmad-build` with what you want to change, or ask `bmad` anytime for help, what to run next, or which optional modules fit your work.
 
-Ask for `bmad status` to check installed modules and versions, or run `bmad setup` again to install updates (`npx skills update`, project refresh, and cleanup of renamed or removed skills).
+Ask for `bmad status` to check installed modules and versions, or run `bmad setup` again to install released updates and refresh the project. For `#dev` installs, run `npx skills update` directly to pull the latest commits from `dev`, then run `bmad setup` to refresh the project and clean up renamed or removed skills.
 
 ## Documentation
 

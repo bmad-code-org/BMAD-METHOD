@@ -41,7 +41,7 @@ Any repository following the BMad module layout installs the same way, including
 
 `bmad setup` checks each installed module's version against its source and offers to run `npx skills update` when a newer version is available. If you update skills yourself, run `bmad setup` afterward so scripts and configuration stay in sync.
 
-To track the latest fixes and new modules between tagged releases on `BMAD-METHOD`, append `#dev` to the module path (for example, `npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools#dev --skill '*'`). When a module was installed from a pinned tag and a newer release exists, `bmad status` reports it as `pinned` (because `npx skills update` stays on that tag) and gives the exact `npx skills add owner/repo#<tag> --skill '*'` command to move to the new release.
+To track the latest fixes and new modules between tagged releases on `BMAD-METHOD`, append `#dev` to the module path (for example, `npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools#dev --skill '*'`). Because `bmad setup` compares against released versions on `main`, update `#dev` installs by running `npx skills update` directly and then `bmad setup` to refresh `_bmad/` and clean up renamed or removed skills. When a module was installed from a pinned tag and a newer release exists, `bmad status` reports it as `pinned` (because `npx skills update` stays on that tag) and gives the exact `npx skills add owner/repo#<tag> --skill '*'` command to move to the new release.
 
 ## Create Your Own Module
 
