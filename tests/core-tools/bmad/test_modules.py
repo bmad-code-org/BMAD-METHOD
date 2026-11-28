@@ -117,8 +117,10 @@ skills = ["bmad-toolsmith", "bmad-eval"]
             )
             _write_bmod(
                 folder / "bmad-toolsmith",
-                '[skill]\nbmod = "bmod-toolsmith"\nsource = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"\n',
+                '[skill]\nbmod = "bmod-toolsmith"\nsource = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"\nscripts = ["scripts/helper.py"]\n',
             )
+            (folder / "bmad-toolsmith" / "scripts").mkdir(parents=True, exist_ok=True)
+            (folder / "bmad-toolsmith" / "scripts" / "helper.py").write_text("# helper\n", encoding="utf-8")
             _write_bmod(
                 folder / "bmad-eval",
                 '[skill]\nbmod = "bmod-toolsmith"\nsource = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"\n',
