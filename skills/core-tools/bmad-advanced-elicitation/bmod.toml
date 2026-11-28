@@ -2,3 +2,9 @@
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
 scripts = ["scripts/pick_methods.py"]
+
+[skill.help]
+phase = "anytime"
+when = "Named explicitly to critique and revise a draft"
+not_when = "Diff review (bmad-review); quick small choice"
+writes = "{output_folder}/{active_initiative}/elicitation-<topic>/"

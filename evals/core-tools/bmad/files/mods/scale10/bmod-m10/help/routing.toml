@@ -1,0 +1,9 @@
+[module]
+role = "Domain telemetry and compliance checks for m10."
+rules = ["Route m10 compliance checks to m10-audit."]
+
+[[routes]]
+kind = "intent"
+when = "Run m10 audit"
+recommend = "m10-audit"
+why = "Runs m10 checks."

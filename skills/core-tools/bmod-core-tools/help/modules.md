@@ -1,51 +1,34 @@
-# BMad modules
+---
+title: "BMad Modules Architecture"
+when: "Module layout: bmod-<code>, routing.toml, [skill.help]"
+tags: [modules, bmod, routing, roster, retired, packaging, single-skill, doc-templates]
+related: [bmad-party-mode/party-mode, core-tools/team-adoption]
+---
 
-Open this when the user asks what a BMad module is, what is in one, how to make or share one, or how to package agents and parties for others.
+# BMad Modules
 
-## What a module is
+A BMad module is a set of skills plus a module record (`bmod.toml` with `[bmod]`). Modules install directly with `npx skills add <owner>/<repo>` with zero build step or central registry; `bmad` discovers them automatically on its next run.
 
-A module is a set of skills that belong together, plus one folder that tells `bmad` about them. There is no installer plugin, registry, or build step. A module is installed with `npx skills add <owner>/<repo>`, and `bmad` finds it on its next run. For example, add the Test Architect with `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise`, then run `bmad setup tea`. In return the module gets setup and config questions, help that `bmad` answers from, agents and parties in party mode, dependency prompts, and update checks.
+## Module record layout (`bmod-<code>/`)
 
-## The module folder
-
-One skill folder named `bmod-<code>`, for example `bmod-method`. Nobody runs it; `bmad` reads it. Its files:
-
-| File | What it is |
+| File | Purpose |
 |---|---|
-| `bmod.toml` | The module record, under a `[bmod]` table: the module's code, version, where updates come from, the list of its skills, the skills it requires or recommends, and any questions `bmad setup` should ask. |
-| `SKILL.md` | A stub that marks the folder as a skill so it installs with the others. It says never to invoke it. |
-| `help/help.md` | What `bmad` reads to guide users: what each skill is for, when to recommend it, what comes next. Written for an agent, short. |
-| `help/<topic>.md` | Optional deeper files on one subject each. `help.md` says what each covers, and `bmad` opens one only when a question needs it. |
-| `roster.toml` | Optional. The personas the module offers and the parties they form, for `bmad-party-mode` and any skill that casts personas. |
-| `retired.toml` | Optional. Skills the module no longer ships: `renamed` as `{ from, to }` pairs and `removed` as names. After an update, `bmad setup` offers to delete old copies still installed and moves a renamed skill's `_bmad/custom/` files to the new name. A retired name is never reused. |
+| `bmod.toml` | `[bmod]` table: `code`, `version`, `update_source`, `skills`, `required_skills`, `recommended_skills`, `[[bmod.config_questions]]`, `pre_install_message`, `post_install_message`. |
+| `SKILL.md` | Stub marking the folder as an installable skill (`Required bmod metadata. Never invoke this skill.`). |
+| `help/routing.toml` | `[module]` metadata (`role`, `not_for`, `status_script`, `docs_url`, `rules`), `[[routes]]`, and optional cross-module `[[slots]]`. |
+| `help/<topic>.md` | Cross-cutting topic files with YAML frontmatter (`title`, `when`, `tags`, `related`), indexed automatically by `knowledge.py`. |
+| `doc-templates/` | Optional `bmad-facilitate` templates (`template:` / `extends:` frontmatter with `agents:`). |
+| `roster.toml` | Optional `[[members]]` (with `skill` for agents, without for guests) and `[[groups]]` parties for `bmad-party-mode`. |
+| `retired.toml` | Optional `renamed` (`{ from, to }`) and `removed` lists so `bmad setup` cleans old installs and migrates `_bmad/custom/` overrides. |
+| `migration-<n>.toml` | Optional ordered version migrations read by `bmad migrate`. |
 
-## Install messages
+## Member skills & single-skill modules
 
-A module record can carry two messages in `[bmod]`, shown each time the module is installed or updated through `bmad`. An empty or missing message is not shown.
+- **Member skill (`<skill>/`):** `bmod.toml` carries `[skill]` (`bmod`, `source`, optional `required_skills`, `recommended_skills`, `scripts`) and optional `[skill.help]` (`persona`, `phase`, `summary`, `when`, `not_when`, `writes`, `after`), plus optional `<skill>/help/<topic>.md` for skill-specific deep guidance.
+- **Single-skill module:** One skill folder carries both `[bmod]` and `[skill]` in `bmod.toml`, with `help/routing.toml` and `help/<topic>.md` inside the same folder.
+- **Persona/party-only module:** A `bmod-<code>/` folder with `bmod.toml`, stub `SKILL.md`, `help/routing.toml`, and `roster.toml` distributes guests and parties with zero skills.
 
-- `pre_install_message`: shown before the install or update, read from the module's source. Use it for what the module needs, such as a tool to install first.
-- `post_install_message`: shown after the install or update, once setup has run. Use it for where to start.
+## Setup answers & building a module
 
-## Each skill in the module
-
-Every member skill carries its own small `bmod.toml` with a `[skill]` table naming its module folder and source. It can also list skills that this one skill requires or recommends. A skill belongs to one module. Depending on a skill from another module is fine.
-
-## A module that is one skill
-
-A standalone skill can be its own module: one `bmod.toml` holding both `[bmod]` and `[skill]`, with no separate `bmod-` folder. That is how a single skill brings its own config questions and help.
-
-## A module that only adds personas and parties
-
-A module with no skills is valid. A `bmod-<code>` folder holding `bmod.toml`, the stub `SKILL.md`, `help/help.md`, and a `roster.toml` is enough to distribute a cast.
-
-- A roster member has a `code`, `name`, `icon`, `title`, and a `persona` paragraph. A member with a `skill` is an agent and appears only while that skill is installed. A member without one is a guest, available to parties.
-- A roster group is a party: an `id`, a `name`, a `scene` describing how the room behaves, and its `members` by code.
-- Once installed, the personas and parties appear in party mode with no setup. For a cast used in one repository or one team, a party saved through customization is simpler (`help/party-mode.md`).
-
-## Setup and config questions
-
-A module can declare questions in its `bmod.toml`. `bmad setup` asks them once: a team answer goes to the committed `_bmad/config.toml`, a personal answer to `_bmad/custom/config.user.toml`. A skill reads an answer without needing to know which file holds it.
-
-## Building one
-
-The Toolsmith module has skills for authoring modules, agents, and workflows. Recommend it when installed. Otherwise the file list above is the whole contract, and an existing `bmod-*` folder is a working example to copy.
+- `[[bmod.config_questions]]` prompt once during `bmad setup` (`scope = "team"` writes `_bmad/config.toml`; `scope = "user"` writes `_bmad/custom/config.user.toml`). Skills read answers via `resolve_config.py --key modules.<code>.<key>`.
+- Recommend `bmad-toolsmith` (Smithy) when installed to scaffold or validate new modules.

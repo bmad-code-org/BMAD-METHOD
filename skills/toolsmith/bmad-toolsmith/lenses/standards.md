@@ -44,16 +44,16 @@ When users will change a value, the body says so in one line: invoke the `bmad-c
 
 ## bmod.toml
 
-- A skill in a module has `[skill]` with `bmod` (the record folder), `source` (the record's `update_source`), `required_skills` (it invokes them), `recommended_skills` (they help beside it) and the `scripts` it ships. A dependency is a plain name for the same source, `{ skill, source, version? }` for another.
-- A single-skill module carries `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`) and an empty `[skill]` in one file.
-- A multi-skill module keeps `[bmod]` in a `bmod-<code>` record folder with `help/` and, with agents, `roster.toml`.
+- A skill in a module has `[skill]` with `bmod` (the record folder), `source` (the record's `update_source`), `required_skills` (it invokes them), `recommended_skills` (they help beside it), the `scripts` it ships, and `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`) for Turn-1 help routing. A dependency is a plain name for the same source, `{ skill, source, version? }` for another.
+- A single-skill module carries `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`), an empty `[skill]`, and `[skill.help]` in one file.
+- A multi-skill module keeps `[bmod]` in a `bmod-<code>` record folder with `help/routing.toml` and, with agents, `roster.toml`.
 - A skill outside BMad needs none.
 
 ## Help files
 
-A module record's `help/` has one reader, the `bmad` help agent. `help.md` loads on every help question for every installed module, so it stays a short routing index: what each skill gives, when to recommend it, what to offer next, and which topic file answers what.
+Help has three owners read by `bmad` via `knowledge.py`: `help/routing.toml` in the module record (or single-skill folder) holds module rules, `[[routes]]`, and `[[slots]]`; each skill's `[skill.help]` (plus optional `<skill>/help/<topic>.md`) holds its own routing summary and deep skill guide; `doc-templates/*.md` and `assets/template-*.md` hold template metadata.
 
-A `help/<topic>.md` topic loads only when `help.md` names it for the question at hand. Cross-references between help files use module-relative `help/<topic>.md` paths (checked by `validate_manifests.py`). No help file holds install mechanics or `bmod.toml` key detail; the help agent cannot act on them.
+Every `help/<topic>.md` file declares YAML frontmatter (`title`, crisp `when`, `tags`, optional `related`) so `--digest` indexes it automatically and `--search` / `--topic` retrieves it on demand. Cross-references between help topics use module-relative `<owner>/<topic>` IDs in `related:` (validated by `validate_manifests.py`). No help file holds install mechanics or `bmod.toml` key details; the help agent cannot act on them.
 
 ## Scripts
 

@@ -1,3 +1,9 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+
+[skill.help]
+phase = "anytime"
+when = "Create, adopt, refresh, record pitfalls into, or audit lean AGENTS.md"
+not_when = "Repo architecture overviews (bmad-walkthrough / bmad-deep-recon)"
+writes = "{project-root}/AGENTS.md"

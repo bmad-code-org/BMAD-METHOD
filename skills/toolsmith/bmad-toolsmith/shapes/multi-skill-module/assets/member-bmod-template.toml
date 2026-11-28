@@ -13,3 +13,11 @@ recommended_skills = [{recommended_skills}]
 # Files this skill ships into _bmad/scripts, as paths under its scripts/ folder.
 scripts = [{scripts}]
 {/if-scripts}
+
+# Optional compact Turn-1 help metadata read by bmad knowledge.py --digest.
+[skill.help]
+phase = "{phase}"
+when = "{when}"
+# not_when = "{not_when}"
+# writes = "{writes}"
+# after = [{after}]

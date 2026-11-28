@@ -23,3 +23,10 @@ recommended_skills = [
   { skill = "bmad-forge-idea", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
   { skill = "bmad-party-mode", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
 ]
+
+[skill.help]
+persona = "Nadia, Founder Advisor"
+phase = "anytime"
+when = "Ideas, pricing/runway math, fundraising, hiring, co-founders"
+not_when = "Software delivery specs (method) or creative writing (creative)"
+writes = "{output_folder}/<id>-<slug>/ + {modules.founder.record_folder}/"

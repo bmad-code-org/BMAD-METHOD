@@ -146,7 +146,7 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
                     "version": bmod.get("version"),
                     "update_source": bmod.get("update_source"),
                     "skills": [str(s) for s in skills],
-                    "has_help": (folder / "help" / "help.md").is_file(),
+                    "has_help": (folder / "help" / "routing.toml").is_file() or (folder / "help" / "help.md").is_file(),
                     "has_roster": (folder / "roster.toml").is_file(),
                     "single_skill": "skill" in data,
                 }

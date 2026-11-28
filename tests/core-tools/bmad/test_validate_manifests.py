@@ -595,5 +595,59 @@ class RosterContentTests(ValidatorCase):
         )
 
 
+class RoutingAndTopicContractTests(ValidatorCase):
+    def _migrate_to_routing(self) -> None:
+        for mod, role in (("bmod-method", "Method."), ("bmod-core-tools", "Core tools.")):
+            (self.skills / mod / "help" / "help.md").unlink()
+            write(
+                self.skills / mod / "help" / "routing.toml",
+                f'[module]\nrole = "{role}"\n[[routes]]\nkind = "entry"\nwhen = "Now"\nrecommend = "bmad"\nwhy = "Fit."\n',
+            )
+
+    def test_valid_routing_and_frontmatter_topics_pass(self):
+        self._migrate_to_routing()
+        write(
+            self.skills / "bmod-method" / "help" / "altitudes.md",
+            '---\ntitle: "Altitudes"\nwhen: "When sizing work"\ntags: [altitudes]\nrelated: [bmad-build/guide]\n---\n# Altitudes\n',
+        )
+        write(
+            self.skills / "bmad-build" / "help" / "guide.md",
+            '---\ntitle: "Build Guide"\nwhen: "When building"\ntags: [build]\nrelated: [method/altitudes]\n---\n# Guide\n',
+        )
+        self.assertEqual(self.problems(), "")
+
+    def test_rejects_shipping_both_routing_toml_and_help_md(self):
+        self._migrate_to_routing()
+        write(self.skills / "bmod-method" / "help" / "help.md", "# duplicate\n")
+        self.assertIn("cannot ship both help/routing.toml and help/help.md", self.problems())
+
+    def test_rejects_broken_related_topic_and_bad_skill_help(self):
+        self._migrate_to_routing()
+        write(
+            self.skills / "bmod-method" / "help" / "altitudes.md",
+            '---\ntitle: "Altitudes"\nwhen: "When sizing"\ntags: [altitudes]\nrelated: [method/missing]\n---\n# Altitudes\n',
+        )
+        write(
+            self.skills / "bmad-build" / "bmod.toml",
+            SKILL.format(bmod="bmod-method") + '\n[skill.help]\nphase = "bogus"\nafter = ["bmad-ghost"]\n',
+        )
+        problems = self.problems()
+        self.assertIn("related topic 'method/missing' (method/missing) does not exist", problems)
+        self.assertIn("[skill.help].phase 'bogus'", problems)
+        self.assertIn("[skill.help].after names 'bmad-ghost'", problems)
+
+    def test_rejects_malformed_routing_sources(self):
+        self._migrate_to_routing()
+        write(
+            self.skills / "bmod-method" / "help" / "routing.toml",
+            '[module]\nrole = "Method."\n'
+            '[[routes]]\nkind = "entry"\nwhen = "Now"\nrecommend = "bmad"\nwhy = "Fit."\n'
+            '[[sources]]\nid = "wiki"\nwhen = "Internal wiki"\nhow = ""\ntags = [1]\n',
+        )
+        problems = self.problems()
+        self.assertIn("sources[0].how must be a non-empty string", problems)
+        self.assertIn("sources[0].tags must be a list of non-empty strings", problems)
+
+
 if __name__ == "__main__":
     unittest.main()

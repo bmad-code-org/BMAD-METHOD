@@ -3,64 +3,52 @@
 # requires-python = ">=3.11"
 # dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
-"""Report the knowledge documents the installed modules offer.
+"""Report and query the knowledge offered by installed BMad modules and skills.
 
-A folder whose `bmod.toml` has a `[bmod]` table is a module record, whatever
-the folder is called. The record names the module's skills and holds each
-knowledge document once. `help/help.md` in the record's folder covers every
-skill of the module and needs no entry. A `[[bmod.knowledge]]` entry adds a further document
-and says which of the module's skills it covers: `"*"` or no `skills` key means
-all of them, a list means the named ones.
-
-Every other `help/*.md` is a topic: detail that `help/help.md` points to and a
-reader opens only when a question needs it. Topics are listed with their
-file path and never with their text.
-
-A `migration-<n>.toml` file in the record's folder is a migration the
-module ships: the rules for moving a project from one major version of the
-module to the next. `<n>` is a whole number that sets the order in which a
-module's migrations are listed, checked and run. One is listed only when its
-`[migration]` table names the record's `module` and has `from`, `to`,
-`title`, `summary`, `detect`, `guide`, and a `checklist`; the listing carries
-`from`, `to`, `title` and the file path, never the text. A `[migration]`
-table in a file with any other name, and two files of one module with the
-same number, are problems. `bmad migrate` reads the file.
-
-A module's document templates are the markdown files with a `template:` or
-`extends:` frontmatter key in the record's `doc-templates/` folder and in the
-`assets/` folder of each of its skills. Each is listed by id, version and
-short description, never its text, with `agents` when it has any: the skills
-that run it, from its `agents:` frontmatter list and the skill whose assets
-hold it. No agents means anyone reaches it through `bmad-facilitate`. Templates
-a project or user added outside a module are not listed; `list_templates.py`
-reads those.
-
-A file this script cannot use becomes an entry in `problems`, never an
-exception.
+Supports three layers of single-source-of-truth help:
+1. Module orchestration in `help/routing.toml` (falling back to legacy `help/help.md`).
+2. Skill self-help in `[skill.help]` inside `bmod.toml` + `SKILL.md` summary, plus
+   optional `<skill>/help/*.md` guides.
+3. Cross-cutting `help/*.md` topics with YAML frontmatter (`title`, `when`, `tags`,
+   `related`) and shipped templates (`doc-templates/` + `<skill>/assets/`).
 
 Usage:
   uv run knowledge.py --root .claude/skills [--root ...] [--content]
+  uv run knowledge.py --root .claude/skills [--project-root .] --digest
+  uv run knowledge.py --root .claude/skills --search "<query>" [--module M] [--limit 5]
+  uv run knowledge.py --root .claude/skills --topic <owner/slug>[,...]
+  uv run knowledge.py --root .claude/skills [--project-root .] --templates [--module M] [--agent A] [--query Q]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import stat
 import sys
 import tomllib
+from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 sys.dont_write_bytecode = True
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import frontmatter  # noqa: E402
+from config_utils import ConfigError, load_toml, merge_layers  # noqa: E402
 from list_templates import MODULE_FOLDER as TEMPLATES_DIR  # noqa: E402
 from list_templates import listed, read_fields, scalar  # noqa: E402
+from list_templates import scan as scan_templates  # noqa: E402
 
 MANIFEST_NAME = "bmod.toml"
 TOPICS_DIR = "help"
 HELP_NAME = f"{TOPICS_DIR}/help.md"
+ROUTING_NAME = f"{TOPICS_DIR}/routing.toml"
 ASSETS_DIR = "assets"
 ROSTER_NAME = "roster.toml"
 RETIRED_NAME = "retired.toml"
@@ -68,6 +56,22 @@ MIGRATION_TABLE = "migration"
 MIGRATION_FIELDS = ("module", "from", "to", "title", "summary", "detect", "guide")
 MIGRATION_NAME = re.compile(r"migration-([0-9]+)\.toml")
 READ_LIMIT = 1024 * 1024
+
+ROUTE_KINDS = ("entry", "state", "intent")
+SKILL_HELP_KEYS = frozenset({"persona", "phase", "summary", "when", "not_when", "writes", "after"})
+VALID_PHASES = frozenset({"analyze", "plan", "implement", "validate", "anytime"})
+
+_USE_TRIGGER_RE = re.compile(r"\buse\s+(?:when|if)\b", re.I)
+_HEADING_1_RE = re.compile(r"^#\s+(.+?)\s*$", re.M)
+_SECTION_2_RE = re.compile(r"^##[ \t]+(.+?)[ \t#]*$")
+_FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+_TOKEN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "but", "by", "do", "does", "for",
+    "from", "how", "i", "if", "in", "into", "is", "it", "my", "of", "on", "or",
+    "should", "so", "that", "the", "this", "to", "use", "we", "what", "when",
+    "where", "which", "who", "why", "with", "you", "your",
+})  # fmt: skip
 
 
 class Module(NamedTuple):
@@ -84,13 +88,106 @@ class Scan(NamedTuple):
     problems: list[dict[str, object]]
 
 
+DEFAULT_ROOT_CANDIDATES = (
+    ".agents/skills",
+    ".claude/skills",
+    ".codex/skills",
+    ".cursor/skills",
+    ".windsurf/skills",
+    "skills",
+)
+
+
+def discover_roots(project_root: Path | None) -> list[Path]:
+    """Find unique existing skills roots under `project_root`."""
+    if project_root is None:
+        return []
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for rel in DEFAULT_ROOT_CANDIDATES:
+        candidate = project_root / rel
+        if candidate.is_dir():
+            resolved = candidate.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                found.append(resolved)
+    return found
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Report the knowledge documents the installed modules offer.")
-    parser.add_argument("--root", type=Path, action="append", required=True, help="a skills root to scan")
-    parser.add_argument("--content", action="store_true", help="include each document's text")
+    parser = argparse.ArgumentParser(description="Report and query the knowledge offered by installed modules.")
+    parser.add_argument("--root", type=Path, action="append", default=[], help="a skills root to scan")
+    parser.add_argument("--skill", type=Path, default=None, help="an installed skill; the skills beside it are scanned")
+    parser.add_argument("--project-root", type=Path, default=None, help="project root for custom knowledge & templates")
+    parser.add_argument("--content", action="store_true", help="include each document's text in JSON output")
+    parser.add_argument(
+        "--json", action="store_true", dest="json_mode", help="emit JSON report (default when no query flag)"
+    )
+
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--digest", action="store_true", help="emit compact Markdown routing and skill digest")
+    mode.add_argument("--search", type=str, default=None, help="BM25 search across topics, skills, templates, sources")
+    mode.add_argument(
+        "--topic", action="append", default=None, help="read one or more topics by <owner>/<slug> or <slug>"
+    )
+    mode.add_argument("--templates", action="store_true", help="list templates with description and not_for")
+
+    parser.add_argument("--module", action="append", default=None, help="filter --search or --templates by module code")
+    parser.add_argument("--agent", type=str, default=None, help="boost/filter --search or --templates for an agent")
+    parser.add_argument("--query", type=str, default=None, help="filter --templates by keyword")
+    parser.add_argument("--limit", type=int, default=5, help="maximum --search results (default 5)")
+
     args = parser.parse_args(argv)
-    print(json.dumps(collect(args.root, include_content=args.content), ensure_ascii=False))
+    roots = list(args.root)
+    if args.skill is not None:
+        roots.append(args.skill.resolve().parent)
+    if not roots:
+        roots = discover_roots(args.project_root)
+    if not roots:
+        parser.error("give --root, --skill, or --project-root holding a skills folder")
+
+    if args.digest:
+        print(render_digest(roots, project_root=args.project_root))
+        return 0
+    if args.search is not None:
+        index = build_index(roots, project_root=args.project_root)
+        modules = _split_csv(args.module)
+        print(
+            search_index(
+                index,
+                args.search,
+                modules=modules or None,
+                agent=args.agent,
+                limit=max(1, args.limit),
+            )
+        )
+        return 0
+    if args.topic is not None:
+        index = build_index(roots, project_root=args.project_root)
+        text, code = render_topic(index, _split_csv(args.topic))
+        stream = sys.stdout if code == 0 else sys.stderr
+        print(text, file=stream)
+        return code
+    if args.templates:
+        index = build_index(roots, project_root=args.project_root)
+        modules = _split_csv(args.module)
+        print(render_templates(index, module=modules[0] if modules else None, agent=args.agent, query=args.query))
+        return 0
+
+    print(json.dumps(collect(roots, include_content=args.content), ensure_ascii=False))
     return 0
+
+
+def _split_csv(values: list[str] | None) -> list[str]:
+    if not values:
+        return []
+    out: list[str] = []
+    for item in values:
+        for part in item.split(","):
+            part = part.strip()
+            if part:
+                out.append(part)
+    return out
 
 
 def collect(roots: list[Path], *, include_content: bool = False) -> dict[str, object]:
@@ -221,12 +318,12 @@ def read_record(folder: Path, table: object, has_skill: bool, problems: list[dic
     if not isinstance(code, str) or not code:
         problems.append(manifest_problem(folder, f"{manifest}: [bmod] has no usable 'code'"))
         return None
-    listed = table.get("skills")
-    if listed is None:
+    listed_skills = table.get("skills")
+    if listed_skills is None:
         # A record that is also a skill, with no list, is its own one member.
         members = [folder.name] if has_skill else []
-    elif isinstance(listed, list) and all(isinstance(name, str) and name for name in listed):
-        members = list(dict.fromkeys(listed))
+    elif isinstance(listed_skills, list) and all(isinstance(name, str) and name for name in listed_skills):
+        members = list(dict.fromkeys(listed_skills))
     else:
         problems.append(manifest_problem(folder, f"{manifest}: [bmod] 'skills' is not a list of skill names"))
         members = []
@@ -385,7 +482,11 @@ def module_topics(module: Module, problems: list[dict[str, object]]) -> list[dic
 
 
 def module_templates(
-    module: Module, folders: dict[str, Path], problems: list[dict[str, object]]
+    module: Module,
+    folders: dict[str, Path],
+    problems: list[dict[str, object]],
+    *,
+    include_details: bool = False,
 ) -> list[dict[str, object]]:
     """The document templates a module ships, from its record and its skills' assets."""
     places = [(module.folder / TEMPLATES_DIR, module.folder, None)]
@@ -408,15 +509,19 @@ def module_templates(
             if not extends and not template:
                 continue
             agents = list(dict.fromkeys([*([skill] if skill else []), *listed(meta.get("agents"))]))
-            templates.append(
-                {
-                    "module": module.code,
-                    **({"extends": extends} if extends else {"id": template}),
-                    **({"version": scalar(meta, "version")} if scalar(meta, "version") else {}),
-                    "description": scalar(meta, "description"),
-                    **({"agents": agents} if agents else {}),
-                }
-            )
+            item: dict[str, object] = {
+                "module": module.code,
+                **({"extends": extends} if extends else {"id": template}),
+                **({"version": scalar(meta, "version")} if scalar(meta, "version") else {}),
+                "description": scalar(meta, "description"),
+                **({"agents": agents} if agents else {}),
+            }
+            if include_details:
+                if scalar(meta, "not_for"):
+                    item["not_for"] = scalar(meta, "not_for")
+                if scalar(meta, "category"):
+                    item["category"] = scalar(meta, "category")
+            templates.append(item)
     return sorted(templates, key=lambda item: str(item.get("id") or item.get("extends")))
 
 
@@ -464,8 +569,8 @@ def module_migrations(module: Module, problems: list[dict[str, object]]) -> list
         if migration_number(path.name) is None:
             problems.append(migration_problem(folder, path, "a migration file must be named migration-<n>.toml"))
             continue
-        listed = {name: fields[name] for name in ("from", "to", "title")}
-        migrations.append({"module": module.code, "path": path.name, "file": str(path), **listed})
+        listed_fields = {name: fields[name] for name in ("from", "to", "title")}
+        migrations.append({"module": module.code, "path": path.name, "file": str(path), **listed_fields})
     numbers = [migration_number(str(item["path"])) for item in migrations]
     duplicated = {number for number in numbers if numbers.count(number) > 1}
     for item in migrations:
@@ -517,6 +622,930 @@ def safe_skill_relative(entry: str) -> PurePosixPath | None:
     if relative.is_absolute() or ".." in relative.parts or not relative.name:
         return None
     return relative
+
+
+# ---------------------------------------------------------------------------
+# Hybrid 3-layer index, compact digest, BM25 search, topic & template queries
+# ---------------------------------------------------------------------------
+
+
+def first_summary_sentence(description: str) -> str:
+    """Extract the summary before `Use when` / `Use if`, or the first sentence."""
+    if not description:
+        return ""
+    text = " ".join(description.split())
+    match = _USE_TRIGGER_RE.search(text)
+    head = text[: match.start()].strip() if match else text
+    if not head:
+        head = text
+    return head.rstrip(" ,;:")
+
+
+def read_skill_description(folder: Path) -> str:
+    skill_md = folder / "SKILL.md"
+    if not skill_md.is_file():
+        return ""
+    try:
+        raw = read_document(skill_md, folder).decode("utf-8-sig")
+        meta = frontmatter.load(frontmatter.split(raw)[0], typed=True)
+    except (OSError, UnicodeError, ValueError):
+        return ""
+    desc = meta.get("description")
+    return desc.strip() if isinstance(desc, str) else ""
+
+
+def parse_routing(module: Module, problems: list[dict[str, object]]) -> dict[str, object] | None:
+    """Parse `help/routing.toml` for a module record, returning None if absent."""
+    routing_path = module.folder / ROUTING_NAME
+    if not routing_path.exists() and not routing_path.is_symlink():
+        return None
+    try:
+        raw = read_document(routing_path, module.folder).decode("utf-8")
+        data = tomllib.loads(raw)
+    except (OSError, UnicodeError, ValueError, tomllib.TOMLDecodeError) as error:
+        problems.append(
+            {
+                "kind": "routing",
+                "skill": module.folder.name,
+                "document": str(routing_path),
+                "problem": f"{routing_path}: {error}",
+            }
+        )
+        return None
+
+    mod_table = data.get("module")
+    if not isinstance(mod_table, dict):
+        problems.append(
+            {
+                "kind": "routing",
+                "skill": module.folder.name,
+                "document": str(routing_path),
+                "problem": f"{routing_path}: missing [module] table",
+            }
+        )
+        return None
+
+    role = mod_table.get("role")
+    if not isinstance(role, str) or not role.strip():
+        problems.append(
+            {
+                "kind": "routing",
+                "skill": module.folder.name,
+                "document": str(routing_path),
+                "problem": f"{routing_path}: [module] requires non-empty 'role'",
+            }
+        )
+        role = ""
+
+    rules = (
+        [r.strip() for r in mod_table.get("rules", []) if isinstance(r, str) and r.strip()]
+        if isinstance(mod_table.get("rules"), list)
+        else []
+    )
+    routes: list[dict[str, object]] = []
+    for entry in data.get("routes", []) if isinstance(data.get("routes"), list) else []:
+        if not isinstance(entry, dict):
+            continue
+        kind = str(entry.get("kind", "")).strip()
+        when = str(entry.get("when", "")).strip()
+        recommend = str(entry.get("recommend", "")).strip()
+        why = str(entry.get("why", "")).strip()
+        alt = (
+            [str(a).strip() for a in entry.get("alt", []) if isinstance(a, str) and a.strip()]
+            if isinstance(entry.get("alt"), list)
+            else []
+        )
+        topic = str(entry.get("topic", "")).strip()
+        routes.append({"kind": kind, "when": when, "recommend": recommend, "alt": alt, "why": why, "topic": topic})
+
+    slots: list[dict[str, str]] = []
+    for entry in data.get("slots", []) if isinstance(data.get("slots"), list) else []:
+        if not isinstance(entry, dict):
+            continue
+        slots.append(
+            {
+                "module": module.code,
+                "when": str(entry.get("when", "")).strip(),
+                "recommend": str(entry.get("recommend", "")).strip(),
+                "why": str(entry.get("why", "")).strip(),
+            }
+        )
+
+    sources: list[dict[str, object]] = []
+    for entry in data.get("sources", []) if isinstance(data.get("sources"), list) else []:
+        if not isinstance(entry, dict):
+            continue
+        sid = str(entry.get("id", "")).strip()
+        when = str(entry.get("when", "")).strip()
+        how = str(entry.get("how", "")).strip()
+        if not (sid and when and how):
+            continue
+        tags = (
+            [str(t).strip() for t in entry.get("tags", []) if isinstance(t, str) and t.strip()]
+            if isinstance(entry.get("tags"), list)
+            else []
+        )
+        agents = (
+            [str(a).strip() for a in entry.get("agents", []) if isinstance(a, str) and a.strip()]
+            if isinstance(entry.get("agents"), list)
+            else []
+        )
+        sources.append({"id": sid, "when": when, "how": how, "tags": tags, "agents": agents, "owner": module.code})
+
+    return {
+        "role": role.strip(),
+        "not_for": str(mod_table.get("not_for", "")).strip(),
+        "status_script": str(mod_table.get("status_script", "")).strip(),
+        "docs_url": str(mod_table.get("docs_url", "")).strip(),
+        "rules": rules,
+        "routes": routes,
+        "slots": slots,
+        "sources": sources,
+        "path": str(routing_path),
+    }
+
+
+def parse_skill_help(
+    folder: Path,
+    skill_entry: dict[str, object],
+    manifest_data: dict[str, object],
+    problems: list[dict[str, object]],
+) -> dict[str, object]:
+    """Read `[skill.help]` from `bmod.toml` and fall back to `SKILL.md` description."""
+    skill_table = manifest_data.get("skill")
+    help_table = skill_table.get("help") if isinstance(skill_table, dict) else None
+    if help_table is not None and not isinstance(help_table, dict):
+        problems.append(manifest_problem(folder, f"{folder / MANIFEST_NAME}: [skill.help] must be a table"))
+        help_table = {}
+    help_table = help_table if isinstance(help_table, dict) else {}
+
+    summary = help_table.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        summary = first_summary_sentence(read_skill_description(folder))
+    else:
+        summary = summary.strip()
+
+    after_raw = help_table.get("after", [])
+    after = [a.strip() for a in after_raw if isinstance(a, str) and a.strip()] if isinstance(after_raw, list) else []
+
+    return {
+        "skill": skill_entry["skill"],
+        "module": skill_entry["module"],
+        "bmod": skill_entry["bmod"],
+        "persona": str(help_table.get("persona", "")).strip(),
+        "phase": str(help_table.get("phase", "")).strip(),
+        "summary": summary,
+        "when": str(help_table.get("when", "")).strip(),
+        "not_when": str(help_table.get("not_when", "")).strip(),
+        "writes": str(help_table.get("writes", "")).strip(),
+        "after": after,
+    }
+
+
+def split_markdown_sections(body: str) -> list[tuple[str, str]]:
+    """Split markdown body into `(heading, text)` chunks at `##` headings outside fences."""
+    sections: list[tuple[str, list[str]]] = [("", [])]
+    fence: tuple[str, int] | None = None
+    for line in body.replace("\r\n", "\n").split("\n"):
+        fm = _FENCE_RE.match(line)
+        if fm:
+            marker = fm.group(1)
+            if fence is None:
+                fence = (marker[0], len(marker))
+            elif marker[0] == fence[0] and len(marker) >= fence[1] and line.strip() == marker:
+                fence = None
+        elif fence is None:
+            hm = _SECTION_2_RE.match(line)
+            if hm:
+                sections.append((hm.group(1).strip(), []))
+                continue
+        sections[-1][1].append(line)
+    out = [(heading, "\n".join(lines).strip()) for heading, lines in sections if heading or "\n".join(lines).strip()]
+    return out
+
+
+def resolve_topic_ref(ref: str, default_owner: str) -> str:
+    ref = ref.strip()
+    if "/" in ref:
+        return ref
+    return f"{default_owner}/{ref}"
+
+
+def read_topic_entry(
+    path: Path,
+    folder: Path,
+    owner: str,
+    module_code: str | None,
+    owner_kind: str,
+    problems: list[dict[str, object]],
+) -> dict[str, object] | None:
+    try:
+        text = read_document(path, folder).decode("utf-8-sig")
+    except (OSError, UnicodeError, ValueError) as error:
+        problems.append(
+            {"kind": "document", "skill": folder.name, "document": str(path), "problem": f"{path}: {error}"}
+        )
+        return None
+
+    meta: dict[str, object] = {}
+    body = text
+    has_frontmatter = False
+    try:
+        fm_raw, body = frontmatter.split(text)
+        loaded = frontmatter.load(fm_raw, typed=True)
+        meta = loaded if isinstance(loaded, dict) else {}
+        has_frontmatter = True
+    except ValueError as error:
+        if text.lstrip().startswith("---"):
+            problems.append(
+                {
+                    "kind": "topic",
+                    "skill": folder.name,
+                    "document": str(path),
+                    "problem": f"{path}: invalid topic frontmatter: {error}",
+                }
+            )
+
+    title = meta.get("title")
+    if not isinstance(title, str) or not title.strip():
+        h1 = _HEADING_1_RE.search(body)
+        title = h1.group(1).strip() if h1 else path.stem.replace("-", " ").title()
+    else:
+        title = title.strip()
+
+    when = meta.get("when")
+    if not isinstance(when, str) or not when.strip():
+        when = next(
+            (
+                line.strip()
+                for line in body.splitlines()
+                if line.strip() and not line.lstrip().startswith("#") and not line.lstrip().startswith("<!--")
+            ),
+            title,
+        )
+    else:
+        when = " ".join(when.split())
+
+    tags_raw = meta.get("tags", [])
+    tags = [str(t).strip() for t in tags_raw if isinstance(t, str) and t.strip()] if isinstance(tags_raw, list) else []
+
+    rel_raw = meta.get("related", [])
+    related = (
+        [resolve_topic_ref(str(r), owner) for r in rel_raw if isinstance(r, str) and r.strip()]
+        if isinstance(rel_raw, list)
+        else []
+    )
+
+    topic_id = f"{owner}/{path.stem}"
+    return {
+        "id": topic_id,
+        "owner": owner,
+        "owner_kind": owner_kind,
+        "module": module_code,
+        "topic": path.stem,
+        "path": f"{TOPICS_DIR}/{path.name}",
+        "file": str(path),
+        "title": title,
+        "when": when,
+        "tags": tags,
+        "related": related,
+        "has_frontmatter": has_frontmatter,
+        "body": body.strip(),
+        "sections": split_markdown_sections(body),
+    }
+
+
+def collect_custom_templates(project_root: Path | None) -> list[dict[str, object]]:
+    if project_root is None:
+        return []
+    candidates = [
+        ("project", project_root / "_bmad" / "custom" / "facilitate-templates"),
+        ("user", Path.home() / ".bmad" / "facilitate-templates"),
+    ]
+    existing = [(label, str(path)) for label, path in candidates if path.is_dir()]
+    if not existing:
+        return []
+    out: list[dict[str, object]] = []
+    seen: set[str] = set()
+    for label, source in existing:
+        res = scan_templates([source])
+        for tpl in res["templates"]:
+            tid = str(tpl.get("id", ""))
+            if not tid or tid in seen:
+                continue
+            seen.add(tid)
+            out.append(
+                {
+                    "module": f"custom:{label}",
+                    "id": tid,
+                    "description": str(tpl.get("description") or ""),
+                    **({"not_for": str(tpl["not_for"])} if tpl.get("not_for") else {}),
+                    **({"category": str(tpl["category"])} if tpl.get("category") else {}),
+                    **({"agents": list(tpl["agents"])} if tpl.get("agents") else {}),
+                }
+            )
+    return sorted(out, key=lambda item: str(item["id"]))
+
+
+def collect_custom_knowledge(
+    project_root: Path | None,
+    problems: list[dict[str, object]],
+    *,
+    user_home: Path | None = None,
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Load local `_bmad/custom/knowledge/*.md` / `~/.bmad/knowledge/*.md` topics and `[[knowledge.sources]]`."""
+    home = user_home or Path.home()
+    topic_by_slug: dict[str, dict[str, object]] = {}
+
+    user_dir = home / ".bmad" / "knowledge"
+    if user_dir.is_dir():
+        for path in sorted(user_dir.glob("*.md")):
+            entry = read_topic_entry(path, user_dir, "user", "user", "custom", problems)
+            if entry is not None:
+                topic_by_slug[path.stem] = entry
+
+    if project_root is not None:
+        proj_dir = project_root / "_bmad" / "custom" / "knowledge"
+        if proj_dir.is_dir():
+            for path in sorted(proj_dir.glob("*.md")):
+                entry = read_topic_entry(path, proj_dir, "custom", "custom", "custom", problems)
+                if entry is not None:
+                    topic_by_slug[path.stem] = entry
+
+    sources: list[dict[str, object]] = []
+    if project_root is not None:
+        bmad_dir = project_root / "_bmad"
+        if bmad_dir.is_dir():
+            try:
+                cfg = merge_layers(
+                    (
+                        load_toml(bmad_dir / "config.toml"),
+                        load_toml(bmad_dir / "custom" / "config.toml"),
+                        load_toml(bmad_dir / "custom" / "config.user.toml"),
+                    )
+                )
+            except ConfigError as error:
+                problems.append({"kind": "custom_knowledge", "skill": "custom", "problem": str(error)})
+                cfg = {}
+            k_table = cfg.get("knowledge")
+            raw_sources = k_table.get("sources", []) if isinstance(k_table, dict) else []
+            if isinstance(raw_sources, list):
+                for entry in raw_sources:
+                    if not isinstance(entry, dict):
+                        continue
+                    sid = str(entry.get("id", "")).strip()
+                    when = str(entry.get("when", "")).strip()
+                    how = str(entry.get("how", "")).strip()
+                    if not (sid and when and how):
+                        continue
+                    tags = (
+                        [str(t).strip() for t in entry.get("tags", []) if isinstance(t, str) and t.strip()]
+                        if isinstance(entry.get("tags"), list)
+                        else []
+                    )
+                    agents = (
+                        [str(a).strip() for a in entry.get("agents", []) if isinstance(a, str) and a.strip()]
+                        if isinstance(entry.get("agents"), list)
+                        else []
+                    )
+                    sources.append(
+                        {"id": sid, "when": when, "how": how, "tags": tags, "agents": agents, "owner": "custom"}
+                    )
+
+    return sorted(topic_by_slug.values(), key=lambda item: str(item["id"])), sources
+
+
+def build_index(
+    roots: list[Path],
+    *,
+    project_root: Path | None = None,
+    user_home: Path | None = None,
+) -> dict[str, object]:
+    """Build the unified 3-layer knowledge index across modules, skills, topics, and templates."""
+    found = scan(roots)
+    problems = list(found.problems)
+
+    manifests: dict[str, dict[str, object]] = {}
+    for name, folder in found.folders.items():
+        manifest = folder / MANIFEST_NAME
+        if manifest.is_file():
+            try:
+                manifests[name] = tomllib.loads(manifest.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+                manifests[name] = {}
+
+    record_folders = {module.folder.resolve(): module for module in found.modules}
+    modules_out: list[dict[str, object]] = []
+    topics: list[dict[str, object]] = []
+    seen_topic_files: set[Path] = set()
+
+    for module in found.modules:
+        routing = parse_routing(module, problems)
+        legacy_help = ""
+        legacy_docs: list[dict[str, object]] = []
+        if routing is None:
+            help_path = module.folder / HELP_NAME
+            if help_path.is_file():
+                try:
+                    legacy_help = read_document(help_path, module.folder).decode("utf-8").strip()
+                except (OSError, UnicodeError, ValueError) as error:
+                    problems.append(
+                        {
+                            "kind": "document",
+                            "skill": module.folder.name,
+                            "document": str(help_path),
+                            "problem": f"{help_path}: {error}",
+                        }
+                    )
+            entries = module.table.get("knowledge", [])
+            if isinstance(entries, list):
+                docs_map: dict[tuple[str, str], dict[str, object]] = {}
+                for entry in entries:
+                    record_document(docs_map, problems, found.folders, module, entry, include_content=True)
+                legacy_docs = list(docs_map.values())
+
+        modules_out.append(
+            {
+                "code": module.code,
+                "folder": module.folder.name,
+                "skills": list(module.skills),
+                "installed_skills": [s for s in module.skills if s in found.folders],
+                "routing": routing,
+                "legacy_help": legacy_help,
+                "legacy_docs": legacy_docs,
+            }
+        )
+
+        topics_dir = module.folder / TOPICS_DIR
+        if topics_dir.is_dir():
+            for path in sorted(topics_dir.glob("*.md")):
+                if path.name == "help.md":
+                    continue
+                seen_topic_files.add(path.resolve())
+                entry = read_topic_entry(path, module.folder, module.code, module.code, "module", problems)
+                if entry is not None:
+                    topics.append(entry)
+
+    # Scan member skill folders (and standalone skills) for `[skill.help]` and `<skill>/help/*.md`.
+    skills_out: list[dict[str, object]] = []
+    for skill_entry in sorted(found.skills, key=lambda item: str(item["skill"])):
+        skill_name = str(skill_entry["skill"])
+        folder = found.folders[skill_name]
+        manifest_data = manifests.get(skill_name, {})
+        skills_out.append(parse_skill_help(folder, skill_entry, manifest_data, problems))
+
+        if folder.resolve() not in record_folders:
+            topics_dir = folder / TOPICS_DIR
+            if topics_dir.is_dir():
+                for path in sorted(topics_dir.glob("*.md")):
+                    if path.name == "help.md" or path.resolve() in seen_topic_files:
+                        continue
+                    seen_topic_files.add(path.resolve())
+                    mod_code = str(skill_entry["module"]) if skill_entry["module"] else None
+                    entry = read_topic_entry(path, folder, skill_name, mod_code, "skill", problems)
+                    if entry is not None:
+                        topics.append(entry)
+
+    templates = [
+        template
+        for module in found.modules
+        for template in module_templates(module, found.folders, problems, include_details=True)
+    ]
+    custom_templates = collect_custom_templates(project_root)
+    custom_topics, config_sources = collect_custom_knowledge(project_root, problems, user_home=user_home)
+    topics.extend(custom_topics)
+
+    sources_by_id: dict[str, dict[str, object]] = {}
+    for mod in modules_out:
+        routing = mod.get("routing")
+        if isinstance(routing, dict):
+            for src in routing.get("sources", []):
+                sources_by_id[str(src["id"])] = dict(src)
+    for src in config_sources:
+        sources_by_id[str(src["id"])] = dict(src)
+
+    # Map agent -> template IDs.
+    agent_templates: dict[str, list[str]] = {}
+    for tpl in templates:
+        tid = str(tpl.get("id") or tpl.get("extends") or "")
+        if not tid:
+            continue
+        for agent in tpl.get("agents", []):
+            agent_templates.setdefault(str(agent), []).append(tid)
+    for skill_item in skills_out:
+        tids = agent_templates.get(str(skill_item["skill"]), [])
+        skill_item["templates"] = tids
+
+    # Compute reverse backlinks across all topics.
+    backlinks: dict[str, list[str]] = {}
+    for topic in topics:
+        src = str(topic["id"])
+        for target in topic["related"]:
+            backlinks.setdefault(target, []).append(src)
+    for topic in topics:
+        topic["backlinks"] = sorted(dict.fromkeys(backlinks.get(str(topic["id"]), [])))
+
+    migrations = [migration for module in found.modules for migration in module_migrations(module, problems)]
+    return {
+        "roots": [str(root) for root in roots],
+        "modules": sorted(modules_out, key=lambda item: str(item["code"])),
+        "skills": skills_out,
+        "topics": sorted(topics, key=lambda item: str(item["id"])),
+        "sources": sorted(sources_by_id.values(), key=lambda item: str(item["id"])),
+        "templates": templates,
+        "custom_templates": custom_templates,
+        "migrations": sorted(migrations, key=lambda item: (str(item["module"]), migration_number(str(item["path"])))),
+        "problems": problems,
+    }
+
+
+def render_module_section(mod: dict[str, object]) -> list[str]:
+    """Render one module's routing block for `--digest`."""
+    code = str(mod["code"])
+    routing = mod["routing"]
+    if isinstance(routing, dict):
+        lines = [f"### {code}", f"Role: {routing['role']}"]
+        if routing["not_for"]:
+            lines.append(f"Not for: {routing['not_for']}")
+        meta_parts = []
+        if routing["status_script"]:
+            meta_parts.append(f"Status: `{routing['status_script']}`")
+        if routing["docs_url"]:
+            meta_parts.append(f"Docs: {routing['docs_url']}")
+        if meta_parts:
+            lines.append(" | ".join(meta_parts))
+        if routing["rules"]:
+            lines.append("Rules:")
+            lines.extend(f"- {rule}" for rule in routing["rules"])
+        routes = routing["routes"]
+        if routes:
+            lines.append("Routes:")
+            for r in routes:
+                rec = str(r["recommend"])
+                if r["alt"]:
+                    rec = f"{rec} (alt: {', '.join(r['alt'])})"
+                topic_suffix = f" [{r['topic']}]" if r["topic"] else ""
+                lines.append(f"- [{r['kind']}] {r['when']} -> **{rec}** — {r['why']}{topic_suffix}")
+        return lines
+
+    lines = [f"### {code} (legacy)"]
+    if mod["legacy_help"]:
+        lines.append(str(mod["legacy_help"]))
+    for doc in mod["legacy_docs"]:
+        content = str(doc.get("content", "")).strip()
+        if content:
+            lines.append(content)
+    return lines
+
+
+def _cell(value: object) -> str:
+    return str(value).replace("|", "\\|").replace("\n", " ").strip()
+
+
+def render_digest(roots: list[Path], *, project_root: Path | None = None, user_home: Path | None = None) -> str:
+    """Render the compact Turn-1 Markdown digest for `bmad` Help and Close-time lookup."""
+    index = build_index(roots, project_root=project_root, user_home=user_home)
+    modules: list[dict[str, object]] = index["modules"]  # type: ignore[assignment]
+    skills: list[dict[str, object]] = index["skills"]  # type: ignore[assignment]
+    topics: list[dict[str, object]] = index["topics"]  # type: ignore[assignment]
+    sources: list[dict[str, object]] = index["sources"]  # type: ignore[assignment]
+    templates: list[dict[str, object]] = index["templates"]  # type: ignore[assignment]
+    custom_templates: list[dict[str, object]] = index["custom_templates"]  # type: ignore[assignment]
+    problems: list[dict[str, object]] = index["problems"]  # type: ignore[assignment]
+
+    lines = [
+        f"# BMad Knowledge Digest ({len(modules)} modules, {len(skills)} skills, {len(topics)} topics, {len(templates)} templates)",
+        "",
+        "## Modules & Routing",
+    ]
+    slots: list[dict[str, str]] = []
+    for mod in modules:
+        lines.append("")
+        lines.extend(render_module_section(mod))
+        routing = mod.get("routing")
+        if isinstance(routing, dict):
+            slots.extend(routing.get("slots", []))
+
+    if slots:
+        lines.extend(["", "## Cross-Module Slots", "| From | When | Recommend | Why |", "|---|---|---|---|"])
+        for slot in slots:
+            lines.append(
+                f"| {slot['module']} | {_cell(slot['when'])} | {_cell(slot['recommend'])} | {_cell(slot['why'])} |"
+            )
+
+    lines.extend(["", "## Installed Skills & Agents"])
+    by_module: dict[str, list[dict[str, object]]] = {}
+    for skill in skills:
+        key = str(skill["module"] or "(unattached)")
+        by_module.setdefault(key, []).append(skill)
+
+    for mod_key in sorted(by_module):
+        lines.append(f"### {mod_key}")
+        for skill in by_module[mod_key]:
+            header_meta = [p for p in (skill["persona"], skill["phase"]) if p]
+            tag = f" ({' | '.join(header_meta)})" if header_meta else ""
+            # Use concise [skill.help].when in Turn-1 digest, falling back to first sentence of SKILL.md description.
+            one_liner = str(skill["when"] or skill["summary"])
+            parts = [f"- `{skill['skill']}`{tag}: {one_liner}"]
+            if skill["not_when"]:
+                parts.append(f"not: {skill['not_when']}")
+            if skill["after"]:
+                parts.append(f"after: {', '.join(skill['after'])}")
+            if skill["templates"]:
+                parts.append(f"templates: {', '.join(skill['templates'])}")
+            lines.append(" | ".join(parts))
+
+    unassigned = sorted(
+        {
+            str(t.get("id") or t.get("extends"))
+            for t in templates
+            if not t.get("agents") and (t.get("id") or t.get("extends"))
+        }
+    )
+    if unassigned:
+        lines.extend(["", f"Shared `bmad-facilitate` templates (no fixed agent): {', '.join(unassigned)}"])
+
+    if custom_templates:
+        custom_str = ", ".join(f"{t['id']} ({t['module'].removeprefix('custom:')})" for t in custom_templates)
+        lines.extend(["", f"Custom project/user templates: {custom_str}"])
+
+    if sources:
+        lines.extend(["", "## External & Custom Knowledge"])
+        for src in sources:
+            ag = ", ".join(src.get("agents", [])) if src.get("agents") else "all"
+            lines.append(f"- `{src['id']}` ({ag}): {src['when']} -> {src['how']}")
+
+    if topics:
+        lines.extend(["", '## Topics (`--topic <id>` or `--search "<query>"`)'])
+        for topic in topics:
+            lines.append(f"- `{topic['id']}`: {topic['when']}")
+
+    if problems:
+        lines.extend(["", "## Problems"])
+        for problem in problems:
+            lines.append(f"- [{problem.get('kind', 'problem')}] {problem.get('problem', '')}")
+
+    return "\n".join(lines) + "\n"
+
+
+def _tokenize(text: str) -> list[str]:
+    tokens: list[str] = []
+    for tok in _TOKEN_RE.findall(text.lower()):
+        if tok in _STOPWORDS:
+            continue
+        tokens.append(tok)
+        if "-" in tok:
+            for part in tok.split("-"):
+                if part and part not in _STOPWORDS:
+                    tokens.append(part)
+        # Lightweight morphological folding so plural/gerund forms match base terms.
+        base = tok
+        if len(base) > 5 and base.endswith("ing"):
+            base = base[:-3]
+        elif len(base) > 4 and base.endswith("ies"):
+            base = base[:-3] + "y"
+        elif len(base) > 4 and base.endswith("es"):
+            base = base[:-2]
+        elif len(base) > 3 and base.endswith("s") and not base.endswith("ss"):
+            base = base[:-1]
+        if base != tok and base not in _STOPWORDS:
+            tokens.append(base)
+    return tokens
+
+
+def search_index(
+    index: dict[str, object],
+    query: str,
+    *,
+    modules: list[str] | None = None,
+    agent: str | None = None,
+    limit: int = 5,
+) -> str:
+    """Pure-stdlib BM25 + field-weighted search across topic sections, skills, and templates."""
+    q_tokens = list(dict.fromkeys(_tokenize(query)))
+    if not q_tokens:
+        return f'No searchable terms in query: "{query}".'
+
+    mod_filter = {m.casefold() for m in modules} if modules else None
+    docs: list[dict[str, object]] = []
+
+    for topic in index["topics"]:  # type: ignore[index]
+        mod_code = str(topic["module"] or "")
+        if mod_filter and mod_code.casefold() not in mod_filter:
+            continue
+        meta_text = f"{topic['id']} {topic['title']} {topic['when']} {' '.join(topic['tags'])}"
+        sections = topic["sections"] or [(topic["title"], topic["body"])]
+        for heading, sec_body in sections:
+            head_text = f"{meta_text} {heading}"
+            full_text = f"{head_text}\n{sec_body}"
+            docs.append(
+                {
+                    "kind": "topic",
+                    "id": topic["id"],
+                    "module": mod_code,
+                    "title": f"{topic['title']}" + (f" > {heading}" if heading else ""),
+                    "file": topic["file"],
+                    "meta_tokens": set(_tokenize(head_text)),
+                    "tokens": _tokenize(full_text),
+                    "body": sec_body or topic["when"],
+                    "related": topic["related"],
+                    "backlinks": topic["backlinks"],
+                }
+            )
+
+    for skill in index["skills"]:  # type: ignore[index]
+        mod_code = str(skill["module"] or "")
+        if mod_filter and mod_code.casefold() not in mod_filter:
+            continue
+        head_text = f"{skill['skill']} {skill['persona']} {skill['phase']} {skill['summary']} {skill['when']}"
+        full_text = f"{head_text} {skill['not_when']} {skill['writes']} {' '.join(skill['templates'])}"
+        docs.append(
+            {
+                "kind": "skill",
+                "id": skill["skill"],
+                "module": mod_code,
+                "title": f"{skill['skill']}" + (f" ({skill['persona']})" if skill["persona"] else ""),
+                "file": "",
+                "meta_tokens": set(_tokenize(head_text)),
+                "tokens": _tokenize(full_text),
+                "body": f"{skill['summary']} | when: {skill['when']}"
+                + (f" | not_when: {skill['not_when']}" if skill["not_when"] else ""),
+                "related": [],
+                "backlinks": [],
+            }
+        )
+
+    for tpl in list(index["templates"]) + list(index["custom_templates"]):  # type: ignore[index]
+        mod_code = str(tpl.get("module") or "")
+        if mod_filter and mod_code.casefold() not in mod_filter:
+            continue
+        tid = str(tpl.get("id") or tpl.get("extends") or "")
+        head_text = f"{tid} {tpl.get('category', '')} {' '.join(tpl.get('agents', []))}"
+        full_text = f"{head_text} {tpl.get('description', '')} {tpl.get('not_for', '')}"
+        docs.append(
+            {
+                "kind": "template",
+                "id": tid,
+                "module": mod_code,
+                "title": f"Template `{tid}` ({mod_code})",
+                "file": "",
+                "agents": [str(a) for a in tpl.get("agents", [])],
+                "meta_tokens": set(_tokenize(head_text)),
+                "tokens": _tokenize(full_text),
+                "body": f"{tpl.get('description', '')}"
+                + (f" | not_for: {tpl['not_for']}" if tpl.get("not_for") else ""),
+                "related": [],
+                "backlinks": [],
+            }
+        )
+
+    for src in index.get("sources", []):  # type: ignore[union-attr]
+        owner = str(src.get("owner") or "")
+        if mod_filter and owner.casefold() not in mod_filter:
+            continue
+        agents_list = [str(a) for a in src.get("agents", [])]
+        head_text = f"{src['id']} {src['when']} {' '.join(src.get('tags', []))} {' '.join(agents_list)}"
+        full_text = f"{head_text} {src['how']}"
+        body = f"{src['when']}\nHow: {src['how']}"
+        if agents_list:
+            body += f"\nAgents: {', '.join(agents_list)}"
+        docs.append(
+            {
+                "kind": "source",
+                "id": src["id"],
+                "module": owner,
+                "title": f"External source `{src['id']}` ({owner})",
+                "file": "",
+                "agents": agents_list,
+                "meta_tokens": set(_tokenize(head_text)),
+                "tokens": _tokenize(full_text),
+                "body": body,
+                "related": [],
+                "backlinks": [],
+            }
+        )
+
+    if not docs:
+        return f'No documents matched filter for "{query}".'
+
+    N = len(docs)
+    df: Counter[str] = Counter()
+    for d in docs:
+        for t in set(d["tokens"]):  # type: ignore[arg-type]
+            df[t] += 1
+    avgdl = sum(len(d["tokens"]) for d in docs) / max(1, N)  # type: ignore[arg-type]
+    k1, b = 1.5, 0.75
+
+    scored: list[tuple[float, dict[str, object]]] = []
+    for d in docs:
+        tf = Counter(d["tokens"])  # type: ignore[arg-type]
+        dl = len(d["tokens"])  # type: ignore[arg-type]
+        score = 0.0
+        meta_set: set[str] = d["meta_tokens"]  # type: ignore[assignment]
+        for qt in q_tokens:
+            if tf[qt] == 0:
+                continue
+            idf = math.log((N - df[qt] + 0.5) / (df[qt] + 0.5) + 1.0)
+            bm25 = idf * (tf[qt] * (k1 + 1)) / (tf[qt] + k1 * (1 - b + b * dl / avgdl))
+            if qt in meta_set:
+                bm25 *= 2.5
+            score += bm25
+        if score > 0:
+            if agent and (
+                (d["kind"] in {"source", "template"} and agent in d.get("agents", []))
+                or (d["kind"] == "skill" and d["id"] == agent)
+            ):
+                score *= 1.35
+            scored.append((score, d))
+
+    scored.sort(key=lambda pair: (-pair[0], str(pair[1]["id"])))
+    if not scored:
+        return f'No matches for "{query}". Try `--digest` or `--templates`.'
+
+    lines = [f'# Search: "{query}" ({len(scored)} hits, showing top {min(limit, len(scored))})']
+    for _, d in scored[:limit]:
+        lines.append("")
+        lines.append(f"## [{d['kind']}] `{d['id']}` — {d['title']}")
+        if d["file"]:
+            lines.append(f"File: {d['file']}")
+        body = str(d["body"]).strip()
+        if len(body) > 1500:
+            body = body[:1500].rstrip() + "\n... (use `--topic " + str(d["id"]) + "` for full topic)"
+        lines.append(body)
+        if d["related"]:
+            lines.append(f"Related: {', '.join(d['related'])}")
+        if d["backlinks"]:
+            lines.append(f"Backlinks: {', '.join(d['backlinks'])}")
+    return "\n".join(lines) + "\n"
+
+
+def render_topic(index: dict[str, object], refs: list[str]) -> tuple[str, int]:
+    topics: list[dict[str, object]] = index["topics"]  # type: ignore[assignment]
+    by_id = {str(t["id"]): t for t in topics}
+    by_slug: dict[str, list[dict[str, object]]] = {}
+    for t in topics:
+        by_slug.setdefault(str(t["topic"]), []).append(t)
+
+    blocks: list[str] = []
+    for ref in refs:
+        found = by_id.get(ref)
+        if found is None and "/" not in ref:
+            matches = by_slug.get(ref, [])
+            if len(matches) == 1:
+                found = matches[0]
+            elif len(matches) > 1:
+                names = ", ".join(str(m["id"]) for m in matches)
+                return f"error: topic {ref!r} is ambiguous; specify one of: {names}", 1
+        if found is None:
+            return f"error: unknown topic {ref!r}", 1
+        lines = [f"# {found['title']} (`{found['id']}`)", f"File: {found['file']}"]
+        if found["related"]:
+            lines.append(f"Related: {', '.join(found['related'])}")
+        if found["backlinks"]:
+            lines.append(f"Backlinks: {', '.join(found['backlinks'])}")
+        lines.extend(["", str(found["body"])])
+        blocks.append("\n".join(lines))
+    return "\n\n---\n\n".join(blocks) + "\n", 0
+
+
+def render_templates(
+    index: dict[str, object],
+    *,
+    module: str | None = None,
+    agent: str | None = None,
+    query: str | None = None,
+) -> str:
+    all_tpls = list(index["templates"]) + list(index["custom_templates"])  # type: ignore[index]
+    q_tokens = set(_tokenize(query)) if query else set()
+
+    filtered: list[dict[str, object]] = []
+    for tpl in all_tpls:
+        if module and str(tpl.get("module", "")).casefold() != module.casefold():
+            continue
+        agents = [str(a) for a in tpl.get("agents", [])]
+        if agent and agent not in agents:
+            continue
+        if q_tokens:
+            hay = set(
+                _tokenize(
+                    f"{tpl.get('id', '')} {tpl.get('extends', '')} {tpl.get('description', '')} {tpl.get('not_for', '')} {tpl.get('category', '')}"
+                )
+            )
+            if not (q_tokens & hay):
+                continue
+        filtered.append(tpl)
+
+    if not filtered:
+        return "No matching templates found."
+    lines = ["| ID | Module | Agents | Category | Description | Not for |", "|---|---|---|---|---|---|"]
+    for tpl in filtered:
+        tid = str(tpl.get("id") or f"extends:{tpl.get('extends')}")
+        agents_str = ", ".join(str(a) for a in tpl.get("agents", [])) or "bmad-facilitate"
+        lines.append(
+            f"| `{_cell(tid)}` | {_cell(tpl.get('module', ''))} | {_cell(agents_str)} | "
+            f"{_cell(tpl.get('category', ''))} | {_cell(tpl.get('description', ''))} | {_cell(tpl.get('not_for', ''))} |"
+        )
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+[skill]
+bmod = "bmod-m10"
+source = "github:example/m10"
+
+[skill.help]
+phase = "validate"
+when = "Audits m10 configs"

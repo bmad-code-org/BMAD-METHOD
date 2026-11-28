@@ -1,0 +1,6 @@
+[[knowledge.sources]]
+id = "acme-design-wiki"
+when = "Internal Acme design tokens, brand rules, or component library docs"
+how = "Query mcp:confluence (space = DESIGN) or read https://wiki.acme.internal/design"
+tags = ["design", "tokens", "brand", "components", "ux", "acme"]
+agents = ["bmad-agent-ux-designer"]

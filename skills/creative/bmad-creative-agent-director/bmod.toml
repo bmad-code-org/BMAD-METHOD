@@ -29,5 +29,11 @@ recommended_skills = [
   { skill = "bmad-deep-recon", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
   { skill = "bmad-party-mode", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
   { skill = "bmad-advanced-elicitation", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
-  { skill = "bmad-review", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
 ]
+
+[skill.help]
+persona = "Clio, Creative Director"
+phase = "anytime"
+when = "Author-voiced writing, stories/worlds, talks, decks, TRIZ/rooms"
+not_when = "Software UI/UX (Sally), investor finance (Nadia), Resolve timelines"
+writes = "{output_folder}/<id>-<slug>/ + {modules.creative.record_folder}/"

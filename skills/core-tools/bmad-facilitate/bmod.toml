@@ -1,3 +1,8 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+
+[skill.help]
+phase = "anytime"
+when = "Coaches, updates, or validates structured docs from unowned templates"
+writes = "{output_folder}/{active_initiative}/<id>-<slug>/<id>-<slug>.md"

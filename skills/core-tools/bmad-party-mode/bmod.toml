@@ -1,3 +1,9 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+
+[skill.help]
+phase = "anytime"
+when = "Multi-persona roundtable or focus-group debate"
+not_when = "Fact-checking or severity-ranked diff review (bmad-review)"
+writes = "{output_folder}/{active_initiative}/party-<slug>/party-<slug>.html"

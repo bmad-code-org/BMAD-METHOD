@@ -1,0 +1,17 @@
+schema = 1
+next_id = 3
+
+[meta]
+refined = true
+
+[[entry]]
+id = 1
+slug = "guest-cart"
+title = "Guest cart"
+status = "done"
+
+[[entry]]
+id = 2
+slug = "card-pay"
+title = "Card pay"
+status = "done"

@@ -43,13 +43,13 @@ def make_project(root: Path) -> Path:
     write(agents / "acme-release-notes" / "bmod.toml", '[skill]\nbmod = "bmod-acme"\nsource = "github:acme/skills"\n')
     write(agents / "acme-agent-scout" / "SKILL.md", "---\nname: acme-agent-scout\ndescription: x\n---\n")
     write(agents / "acme-agent-scout" / "bmod.toml", '[skill]\nbmod = "bmod-acme"\nsource = "github:acme/skills"\n')
-    # a single-skill module
+    # a single-skill module using routing.toml (canonical)
     write(agents / "doc-standards" / "SKILL.md", "---\nname: doc-standards\ndescription: x\n---\n")
     write(
         agents / "doc-standards" / "bmod.toml",
         '[bmod]\ncode = "docstd"\nversion = "0.1.0"\nupdate_source = "github:me/doc-standards"\n\n[skill]\n',
     )
-    write(agents / "doc-standards" / "help" / "help.md", "# Doc standards\n")
+    write(agents / "doc-standards" / "help" / "routing.toml", '[module]\nrole = "Doc standards."\n')
     # wired to BMad, registered nowhere
     write(agents / "random-generator" / "SKILL.md", "---\nname: random-generator\ndescription: x\n---\n")
     write(agents / "random-generator" / "customize.toml", "[workflow]\n")
@@ -94,6 +94,7 @@ class RegistryTest(unittest.TestCase):
             self.assertEqual(acme["scope"], "project")
             doc = by_code["docstd"]
             self.assertTrue(doc["single_skill"])
+            self.assertTrue(doc["has_help"])
             self.assertEqual(doc["skills"], [])
             self.assertEqual(doc["prefix"], "docstd-")
             self.assertEqual(by_code["core-tools"]["prefix"], "bmad-")

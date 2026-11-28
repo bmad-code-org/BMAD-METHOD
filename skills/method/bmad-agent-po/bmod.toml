@@ -2,3 +2,11 @@
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 scripts = ["scripts/tickets.py"]
+
+[skill.help]
+persona = "Sofia, PO"
+phase = "plan"
+when = "Minimal Altitude SOT, slicing, Epic Inception, board, REPLAN"
+not_when = "Open product/UX discovery (John or Sally in fresh chat)"
+writes = "<type>-<slug>.md, tickets/tickets.toml, story-<slug>.md, backlog/"
+after = ["bmad-build"]

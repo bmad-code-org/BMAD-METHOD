@@ -17,3 +17,9 @@ default = "{default}"
 
 # Empty on purpose: the record is in this file, so the module's one skill is this folder.
 [skill]
+
+# Compact Turn-1 help metadata read by bmad knowledge.py --digest.
+[skill.help]
+phase = "anytime"
+when = "{when}"
+# not_when = "{not_when}"

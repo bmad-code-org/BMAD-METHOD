@@ -2,3 +2,10 @@
 bmod = "bmod-toolsmith"
 source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
 required_skills = ["bmad-eval", { skill = "bmad-facilitate", version = "6.13.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+
+[skill.help]
+persona = "Smithy, Toolsmith"
+phase = "anytime"
+when = "Build, edit, cut, review, convert, package, validate, migrate skills"
+not_when = "App coding (bmad-build); config overrides (bmad-customize)"
+after = ["bmad-eval", "bmad"]

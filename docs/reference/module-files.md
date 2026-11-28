@@ -12,8 +12,9 @@ Use this page for the exact keys in a module's files. For what a module is and h
 | File | Multi-skill module | Single-skill module |
 | --- | --- | --- |
 | `bmod.toml` with `[bmod]` | In the `bmod-<code>` record folder | In the skill's folder |
-| `bmod.toml` with `[skill]` | In each member's folder | The same file, with `[skill]` empty (unless declaring `scripts`) |
-| `help/help.md` | In the record folder | In the skill's folder |
+| `bmod.toml` with `[skill]` + `[skill.help]` | In each member's folder | The same file (`[skill]` empty unless declaring `scripts`) |
+| `help/routing.toml` | In the record folder | In the skill's folder |
+| `help/<topic>.md` | Record folder (cross-cutting) or skill folder (skill-specific) | In the skill's folder |
 | `SKILL.md` | The record has a stub redirecting to `bmad setup <code>` | The skill's own |
 | `roster.toml`, `retired.toml`, `migration-<n>.toml` | In the record folder | Beside `bmod.toml` |
 
@@ -68,6 +69,19 @@ Optional. Lists extra help documents inside the record folder with `path` and `s
 | `scripts` | No | Relative paths such as `scripts/foo.py` installed by setup into `_bmad/<code>/scripts/` |
 
 In a single-skill module, leave `[skill]` empty unless declaring `scripts`, because `[bmod]` in the same file already identifies the skill.
+
+### `[skill.help]`
+
+Optional compact Turn-1 help metadata rendered by `knowledge.py --digest`:
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `phase` | No | Lifecycle stage such as `analyze`, `plan`, `implement`, `validate`, or `anytime` |
+| `when` | Recommended | Crisp 1-line summary of when to recommend the skill |
+| `not_when` | No | Boundary exclusions and where to route instead |
+| `writes` | No | Primary artifact or output location (indexed by `--search`) |
+| `after` | No | Recommended follow-up skills (`after = [...]`) |
+| `persona` | Agents | Display identity such as `"Sofia, PO"` |
 
 ### Dependencies
 
@@ -183,7 +197,10 @@ checklist = [
 
 ## Help Files
 
-`help/help.md` summarizes the module for the `bmad` skill. Additional `help/*.md` files are topic guides read only when `help/help.md` references them. See [Write the Help](../toolsmith/modules.md#write-the-help).
+Help has two structured pieces read by the `bmad` skill via `knowledge.py`:
+
+- **`help/routing.toml`**: Module `role`, `not_for`, `rules`, optional `status_script` / `docs_url`, `[[routes]]` (`kind`, `when`, `recommend`, `alt`, `why`, `topic`), optional cross-module `[[slots]]` (`module`, `when`, `recommend`, `why`), and optional `[[sources]]` (`id`, `when`, `how`, `tags`, `agents`) for external knowledge/tool pointers. Legacy modules shipping only `help/help.md` still fall back cleanly into `--digest` and `--search`.
+- **`help/<topic>.md`**: Deep topic guides (either in `bmod-<code>/help/` for cross-cutting guides or `<skill>/help/` for single-skill guides). Each file begins with YAML frontmatter containing `title`, crisp `when`, `tags`, and optional `related` (`<owner>/<topic>`). Teams and users can add their own frontmatter-indexed `.md` guides under `_bmad/custom/knowledge/` or `~/.bmad/knowledge/`, and `[[knowledge.sources]]` tables in `_bmad/custom/config.toml` / `config.user.toml`. See [Write the Help](../toolsmith/modules.md#write-the-help).
 
 ## Validate
 

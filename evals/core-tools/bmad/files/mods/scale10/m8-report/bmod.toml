@@ -1,0 +1,7 @@
+[skill]
+bmod = "bmod-m8"
+source = "github:example/m8"
+
+[skill.help]
+phase = "validate"
+when = "Exports m8 summary"

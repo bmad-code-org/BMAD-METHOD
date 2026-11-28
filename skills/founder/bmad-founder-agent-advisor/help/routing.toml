@@ -1,0 +1,15 @@
+[module]
+role = "Startup advisory (ideas, unit economics, fundraising, ops, hiring) via Nadia."
+not_for = "Software specs/code (method) or non-business creative work (creative)."
+rules = [
+  "Run in the business planning folder/vault, not inside a code repo.",
+  "Route founder questions to bmad-founder-agent-advisor so shared records and math scripts align.",
+]
+
+[[routes]]
+kind = "intent"
+when = "Ideas, ICP, pricing, runway/dilution math, fundraising, decks, investor updates, hiring, co-founders"
+recommend = "bmad-founder-agent-advisor"
+alt = ["bmad-forge-idea", "bmad-deep-recon"]
+why = "Maintains modules.founder.record_folder and computes financials via scripts."
+topic = "founder/business-record"

@@ -33,8 +33,8 @@ By default, Smithy registers a standalone skill as a single-skill module so `bma
 | File | What it is for |
 | --- | --- |
 | `SKILL.md` | The short trigger description your AI tool reads and the instructions the agent follows |
-| `bmod.toml` | The small module manifest file that tells `bmad` the module code, version, and source |
-| `help/help.md` | The short guide the `bmad` skill reads when explaining or recommending your skill to users |
+| `bmod.toml` | Module code, version, source, and `[skill.help]` routing summary |
+| `help/routing.toml` | Short module rules and route table the `bmad` skill reads in its Turn-1 digest |
 
 ## Step 1: Say What You Want
 
@@ -81,7 +81,7 @@ Use a prefix of your own rather than `bmad-`, which is reserved for official BMa
 
 After you approve, Smithy writes the skill and shows you the draft and trigger description before going further. When you have a real input, he runs the skill on it once, inspects how the run went, and fixes anything the trial exposed.
 
-Next, Smithy runs his built-in review pass over what he wrote. For a small plain skill like this example (whose only prompt files are `SKILL.md` and `help/help.md`, with no scripts and no customization file), he runs two focused review lenses, leanness and trigger accuracy, in one round. Larger skills with reference files, scripts, or customization go through all five review lenses. Smithy fixes clear defects, trims instructions a capable model already follows unasked, validates the files, and reports what changed. Before applying any finding that changes what the skill does or how it sounds, he lists it and asks you first.
+Next, Smithy runs his built-in review pass over what he wrote. For a small plain skill like this example (whose only prompt files are `SKILL.md` and optional `help/*.md`, with no scripts and no customization file), he runs two focused review lenses, leanness and trigger accuracy, in one round. Larger skills with reference files, scripts, or customization go through all five review lenses. Smithy fixes clear defects, trims instructions a capable model already follows unasked, validates the files, and reports what changed. Before applying any finding that changes what the skill does or how it sounds, he lists it and asks you first.
 
 ## Step 5: Set Up and Try the Skill
 
@@ -119,7 +119,7 @@ skills-folder/
 │   ├── SKILL.md                # directs users to run bmad setup acme
 │   ├── bmod.toml               # code, version, source, members, questions
 │   └── help/
-│       └── help.md             # what bmad tells users about the module
+│       └── routing.toml        # compact module rules and routes for bmad help
 ├── acme-release-notes/
 │   ├── SKILL.md
 │   └── bmod.toml               # points to the bmod-acme record

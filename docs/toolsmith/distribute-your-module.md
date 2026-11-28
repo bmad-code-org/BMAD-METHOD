@@ -43,7 +43,7 @@ your-repo/
 │   │   ├── SKILL.md
 │   │   ├── bmod.toml
 │   │   ├── help/
-│   │   │   └── help.md
+│   │   │   └── routing.toml
 │   │   └── roster.toml
 │   ├── acme-release-notes/
 │   │   ├── SKILL.md
@@ -85,7 +85,7 @@ You are not tied to GitHub: `npx skills add` accepts any Git URL. For non-GitHub
 ### 6. Ship Updates
 
 - Bump `version` in the record for every release, because `bmad setup` compares installed and remote versions to offer updates.
-- When adding skills, add each new skill to `skills` in `bmod.toml`, add an entry to `help/help.md`, and add an entry to `roster.toml` if it is an agent.
+- When adding skills, add each new skill to `skills` in `bmod.toml`, add `[skill.help]` in the member's `bmod.toml` (and a route in `help/routing.toml` when it adds a distinct workflow or disambiguation), and add an entry to `roster.toml` if it is an agent.
 - Track renames and removals in `retired.toml` so `bmad setup` offers to delete retired skills and migrates custom overrides to the new name automatically, and never reuse a retired skill name.
 - When user files must change on upgrade, place a `migration-<n>.toml` beside `bmod.toml` so `bmad migrate` handles the transition.
 

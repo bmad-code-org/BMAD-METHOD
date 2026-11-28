@@ -1,24 +1,28 @@
 # Help
 
-The output of `knowledge.py` is your source for every answer. Its `documents` hold each installed module's help: what its skills are for, how they fit together, and what comes next.
+The output of `knowledge.py` is your source for every answer. `--digest` gives every installed module's routing (`Routes`, `Slots`), active skills (`[skill.help]` + owned template IDs), custom templates, and the indexed `Topics` catalog in one call.
 
-Follow every module's document, not only the one the question seems to concern, since another module may change the answer. Its `templates` list every shipped template, and `agents` names the skills that run one; with none, the user reaches it through `bmad-facilitate`.
+Follow every installed module's routing, not only the one the question seems to concern, since cross-module `Slots` or another module may change the answer. Use `knowledge.py --templates` when the user asks which document template to pick; a template with no fixed agent is reached through `bmad-facilitate`.
 
 ## 1. See where the project stands
 
 When the project's `_bmad/config.toml` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. Read the active container's `<type>-<slug>.md` in full, and each `tickets/<type>-<slug>/<type>-<slug>.md` (and nested `tickets/` breakdowns) the question concerns.
 
-List the other `<type>-<slug>/` folders in the container and at the root of `output_folder` to see what inputs exist, and match them against the outputs the module help names; avoid opening sources a ticket already distills unless needed. A match shows a skill ran, not that its work is finished; ask when it matters.
+List the other `<type>-<slug>/` folders in the container and at the root of `output_folder` to see what inputs exist, and match them against the outputs the module digest names; avoid opening sources a ticket already distills unless needed. A match shows a skill ran, not that its work is finished; ask when it matters.
 
 ## 2. Answer
 
-Answer the question first. Recommend only installed skills, with the reason the module help gives; take routes and order only from the module help. When the user wants to think through an approach, discuss the trade-offs across everything they have.
+Answer the question first. Recommend only installed skills, with the reason the module routing gives; take routes and order only from the installed modules. When the user wants to think through an approach, discuss the trade-offs across everything they have.
 
 Pair any ID you cite with a short plain-English handle, and give named project files, folders, and documentation URLs as clickable links in the host's format.
 
-When the help does not settle the question, go deeper in this order and stop when it does: the file in `topics` for that subject, the skill's own files, then the remote documentation the module help names. If nothing answers it, say so rather than guess.
+When `--digest` does not settle a question, go deeper in this order and stop when it does:
 
-A skill whose `module` is null has no help installed: say so and relay the `install` command from `problems`. Mention `migrations` only when the user asks about upgrading.
+1. Run `uv run "{skill-root}/scripts/knowledge.py" --search "<query>"` (or `--topic <owner/slug>`) with the same `--root` and `--project-root` flags to load matching topic sections, custom local knowledge (`_bmad/custom/knowledge/`, `~/.bmad/knowledge/`), external source `how:` pointers (`External & Custom Knowledge`), and cross-links.
+2. Run `uv run "{skill-root}/scripts/knowledge.py" --templates` (adding `--project-root "{project-root}"` when `_bmad/` exists, plus `--module`, `--agent`, or `--query` as needed) for template descriptions and `not_for` boundaries, or `list_templates.py --brief` if resolving external libraries or URLs.
+3. Check the skill's own `SKILL.md` / `references/`, then the module's `Docs` URL. If nothing answers it, say so rather than guess.
+
+When `Problems` names a missing module record (`install` command), say that skill has no module help installed and relay its `install` command. Mention `migrations` (from `knowledge.py` without `--digest`) only when the user asks about upgrading.
 
 ## 3. Run skills
 
@@ -30,7 +34,6 @@ Change nothing on your own initiative; when the user asks for something, do it. 
 
 When asked what comes next or invoked at the Close of a facilitated document:
 
-1. Read `knowledge.py --content` across all installed modules (if not already run this turn).
-2. Use any container/project status payload the caller passed; otherwise run an installed module's status script named in its help (such as `tickets.py status`) when present, and inspect the active container per Section 1.
-3. List available templates including project custom templates: `uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" "{project-root}/_bmad/custom/facilitate-templates" "~/.bmad/facilitate-templates" --root "<skills folder>" --brief` (one `--root` per active skills folder).
-4. Reply in 3–5 plain lines (no JSON): give **1 clear primary recommendation (+ why)** grounded in the installed module help and container state, **0–2 genuinely relevant installed alternatives** only when a real fork exists, and end with `Start a fresh chat (or compact) before continuing.`
+1. Run `knowledge.py --digest` (with `--project-root "{project-root}"` when `_bmad/` exists) across all installed modules if not already run this turn.
+2. Use any container/project status payload the caller passed; otherwise run an installed module's `Status` script named in the digest when present, and inspect the active container per Section 1.
+3. Reply in 3–5 plain lines (no JSON): give **1 clear primary recommendation (+ why)** grounded in the installed module routing and container state, **0–2 genuinely relevant installed alternatives** only when a real fork exists, and end with `Start a fresh chat (or compact) before continuing.`

@@ -1,12 +1,20 @@
-# Writing, voice, and stories
+---
+title: "Creative Writing, Voice, and Stories"
+when: "BRAINDUMP/WEAVE/VOICE/DESLOP, story/world"
+tags: [creative, writing, voice, prose, ai-slop, llm, tone, style, writing-style, braindump, weave, deslop, story, character, world, intake]
+related: [creative/creative-record, creative/visuals-and-decks]
+---
 
-All guided through Clio (`bmad-creative-agent-director`).
+# Writing, Voice, and Stories
 
-- Capture unpolished thinking first -> `BRAINDUMP` (one question at a time, fragments and slang preserved in `braindumps/`).
-- Turn a braindump into a finished talk script, essay, or draft -> `WEAVE`: first an approved outline gate (3 Target-Transformation-Stakes hooks + cited beats + `GAP` flags), then Quote-or-Cut drafting (`[INVENTED]` tags capped at 25%, hook written last, checked by linter and craft checklist).
-- Lock down the user's real voice -> `VOICE` builds `voice-bible.md` (project-local or `~/.bmad/voice-bible.md` for cross-project personal use) from 3 to 5 real pieces in `exemplars/`, and can wire it into `bmad-facilitate` (`workflow.voice_guide` via `bmad-customize`) when other first-person docs should use it.
-- Strip AI tells and filler from any existing draft -> `DESLOP`.
-- Shape titles, hooks, blurbs, abstracts, and CTAs that the draft actually pays off -> `PACKAGE`.
-- Capture taste feedback so misses never recur -> `RETRO` writes surgical, ISO-dated rules into the voice bible (`voice-bible.md` or the configured `voice_guide`), `blacklist.md`, or `canon.md`.
-- Coached document templates in `bmad-facilitate` -> `story` (Beat Board HTML), `character` (printable 1-page Character Sheet HTML), `world` (World Almanac HTML), and `talk-script` (Teleprompter & Beat Timeline HTML).
-- Loose sparks, raw transcripts, or finished pieces -> `INTAKE`.
+All guided through Clio (`bmad-creative-agent-director`):
+
+| Goal | Clio capability / template |
+|---|---|
+| Capture raw unpolished thinking | `BRAINDUMP` (one question at a time → `braindumps/`) |
+| Weave braindump into authentic script/essay | `WEAVE` (approved outline gate → Quote-or-Cut drafting, hook written last, linted) |
+| Build personal voice ground truth | `VOICE` (derives `voice-bible.md` from `exemplars/`; links with `workflow.voice_guide`) |
+| Strip AI tells / package titles & hooks | `DESLOP` / `PACKAGE` |
+| Turn feedback into durable rules | `RETRO` (dated rules → `voice-bible.md`, `blacklist.md`, or `canon.md`) |
+| Fiction or spoken script templates | `story`, `character`, `world`, `talk-script` in `bmad-facilitate`; `INTAKE` for sparks/raw |
+| Authorship & anti-slop guardrails | Never invents first-person events/claims (uses `[GAP]` markers) and runs `creative_lint.py` before delivering woven prose/scripts; studio cameos pull voices from `roster.toml`. |

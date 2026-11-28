@@ -1,0 +1,7 @@
+[skill]
+bmod = "bmod-sec"
+source = "github:example/sec"
+
+[skill.help]
+phase = "plan"
+when = "Threat modeling and trust-boundary review for auth/payments/PII epics"

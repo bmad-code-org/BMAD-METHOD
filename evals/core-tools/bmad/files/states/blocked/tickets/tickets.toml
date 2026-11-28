@@ -1,0 +1,18 @@
+schema = 1
+next_id = 3
+
+[meta]
+refined = true
+
+[[entry]]
+id = 1
+slug = "apple-pay"
+title = "Apple Pay SDK integration"
+status = "blocked"
+notes = "Merchant cert contract changed"
+
+[[entry]]
+id = 2
+slug = "receipt"
+title = "Receipt email"
+status = "ready"
