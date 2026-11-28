@@ -1959,6 +1959,10 @@ def declared_scripts_tree(scripts: tuple[tuple[PurePosixPath, bytes], ...]) -> P
     return PlainTree(tuple(sorted(directories, key=str)), files)
 
 
+def _is_bytecode_artifact(relative: PurePosixPath) -> bool:
+    return "__pycache__" in relative.parts or relative.suffix in (".pyc", ".pyo")
+
+
 def read_plain_tree(root: Path) -> PlainTree:
     if not root.is_dir() or is_link(root):
         raise Exception(f"payload scripts are not a plain directory: {root}")
@@ -1970,6 +1974,8 @@ def read_plain_tree(root: Path) -> PlainTree:
         raise Exception(f"cannot inspect payload scripts {root}: {error}") from error
     for entry in entries:
         relative = PurePosixPath(entry.relative_to(root).as_posix())
+        if _is_bytecode_artifact(relative):
+            continue
         if is_link(entry):
             raise Exception(f"payload scripts contain a symlink: {entry}")
         if entry.is_dir():

@@ -28,7 +28,7 @@ When `action_needed` is false, proceed directly. When it is true:
 When the request (or any part of it) involves one of these actions, load its reference and follow it rather than answering from `knowledge.py`:
 
 - `references/setup.md`: setting up, updating, repairing or checking the installation, listing available official modules (`modules.py catalog`), adding or removing a module, or changing a config answer.
-- `references/tutorial.md`: walking through a first-run or on-demand overview of the BMad Agent's capabilities, installed modules, and starter prompts.
+- `references/tutorial.md`: any request for a tour, overview, tutorial, or what the BMad Agent and installed modules can do (skip `knowledge.py` and `references/help.md`).
 - `references/migrate.md`: migrating or converting this project's artifacts to a newer version of a module (`bmad migrate`), or what such a migration would change.
 - `references/initiative.md`: which initiative is active, or switching, creating or clearing one, including when another skill hands off to set one.
 

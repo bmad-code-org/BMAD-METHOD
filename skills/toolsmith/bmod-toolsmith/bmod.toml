@@ -8,3 +8,6 @@ pre_install_message = ""
 post_install_message = """Toolsmith is installed.
 Ask for Smithy to build a skill, optimize or convert a skill to bmad compliance, an agent persona with or without memory or a module; he starts by asking what it is for.
 bmad-eval measures whether a skill works: baseline, variant, quality and trigger runs."""
+tour_highlights = [
+  "bmad-eval — benchmark a skill's quality, baseline, variants, and trigger accuracy",
+]

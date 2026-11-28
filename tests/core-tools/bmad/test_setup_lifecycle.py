@@ -190,6 +190,47 @@ tier = "core"
         self.assertEqual(findings[0]["rule"], "CATALOG-01")
         self.assertIn("extra", findings[0]["detail"])
 
+    def test_pycache_and_pyc_never_copied_or_flagged_stale(self):
+        project = self.root / "pycache-app"
+        skills = project / ".claude" / "skills"
+        bmad_skill = skills / "bmad"
+        shutil.copytree(BMAD_SKILL_SRC, bmad_skill)
+        _write_bmod(
+            skills / "bmod-core-tools",
+            '[bmod]\ncode = "core-tools"\nversion = "1.0.0"\nupdate_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"\nskills = ["bmad"]\n',
+        )
+        # Plant __pycache__/*.pyc in the source skill scripts folder
+        src_cache = bmad_skill / "scripts" / "__pycache__"
+        src_cache.mkdir(exist_ok=True)
+        (src_cache / "frontmatter.cpython-311.pyc").write_bytes(b"pyc-bytes")
+
+        setup.setup(project, bmad_skill, roots=(skills,))
+        dest_scripts = project / "_bmad" / "scripts"
+        self.assertFalse((dest_scripts / "__pycache__").exists())
+
+        # Even if Python later drops a __pycache__ in _bmad/scripts/, tree_state stays current.
+        dest_cache = dest_scripts / "__pycache__"
+        dest_cache.mkdir()
+        (dest_cache / "frontmatter.cpython-311.pyc").write_bytes(b"pyc-bytes")
+        self.assertEqual(
+            setup.tree_state(dest_scripts, setup.shared_scripts_tree(bmad_skill / "scripts")),
+            "current",
+        )
+
+    def test_roster_brief_emits_compact_intros_and_groups(self):
+        roster = _load_module("bmad_roster_brief_test", SCRIPTS_SRC / "roster.py")
+        skills = self.root / "roster-skills"
+        shutil.copytree(REPO_ROOT / "skills/method/bmod-method", skills / "bmod-method")
+        shutil.copytree(REPO_ROOT / "skills/method/bmad-agent-pm", skills / "bmad-agent-pm")
+        full = roster.collect([skills])
+        brief = roster.brief_report(full)
+        self.assertEqual(len(brief["agents"]), 1)
+        john = brief["agents"][0]
+        self.assertEqual(john["name"], "John")
+        self.assertIn("Product Manager", john["intro"])
+        self.assertNotIn("persona", john)
+        self.assertEqual(brief["groups"], [{"id": "product-team", "name": "The Product Team", "module": "method"}])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -85,6 +85,21 @@ def module_install_command(source: str, *, global_install: bool = False) -> str 
     return f"npx skills add {spec} --skill '*'" + (" -g" if global_install else "")
 
 
+def _module_tour_highlights(bmod_file: Path) -> list[str]:
+    """Read optional module-owned `[bmod] tour_highlights` strings for onboarding tours."""
+    try:
+        data = tomllib.loads(bmod_file.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        return []
+    bmod = data.get("bmod")
+    if not isinstance(bmod, dict):
+        return []
+    raw = bmod.get("tour_highlights")
+    if not isinstance(raw, list):
+        return []
+    return [item.strip() for item in raw if isinstance(item, str) and item.strip()]
+
+
 def catalog_report(
     project_root: Path,
     skill_root: Path,
@@ -103,6 +118,7 @@ def catalog_report(
     installed_list: list[dict[str, object]] = []
     for mod in installation.modules:
         meta = by_code.get(mod.module, {})
+        highlights = _module_tour_highlights(mod.file)
         installed_list.append(
             {
                 "code": mod.module,
@@ -115,6 +131,7 @@ def catalog_report(
                 **({"summary": meta["summary"]} if "summary" in meta else {}),
                 **({"docs_url": meta["docs_url"]} if "docs_url" in meta else {}),
                 **({"tier": meta["tier"]} if "tier" in meta else {}),
+                **({"tour_highlights": highlights} if highlights else {}),
             }
         )
 

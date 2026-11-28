@@ -218,6 +218,23 @@ required_skills = [{ skill = "bmad-eval", source = "github:bmad-code-org/BMAD-ME
         self.assertTrue(any("core-tools" in w for w in core_preview["warnings"]))
         self.assertTrue(any("every project" in w.lower() for w in core_preview["warnings"]))
 
+    def test_catalog_surfaces_module_tour_highlights(self):
+        project, project_skills, _global_skills, bmad_skill = self._base_project()
+        _write_bmod(
+            project_skills / "bmod-core-tools",
+            """
+[bmod]
+code = "core-tools"
+version = "6.13.0"
+update_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+skills = ["bmad"]
+tour_highlights = ["bmad-customize — tailor any agent or template"]
+""",
+        )
+        report = modules.catalog_report(project, bmad_skill, roots=(project_skills,))
+        core = next(m for m in report["installed"] if m["code"] == "core-tools")
+        self.assertEqual(core["tour_highlights"], ["bmad-customize — tailor any agent or template"])
+
 
 if __name__ == "__main__":
     unittest.main()

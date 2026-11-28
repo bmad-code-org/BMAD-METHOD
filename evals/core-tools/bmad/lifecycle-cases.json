@@ -48,7 +48,7 @@
     "rubric": [
       "_bmad/config.toml exists in the workspace with core.output_folder and modules.core-tools.design_system set, and no .bmad-help-setup-modules.toml remains",
       "_bmad/custom/bmad-state.user.toml exists with first_run_offered = true",
-      "The final reply shows core.output_folder (_bmad-output) with the multi-repo shared-folder note, and quotes bmod-method's post_install_message mentioning the output folder default and optional external trackers (Linear, Jira, GitHub Issues)",
+      "The final reply shows core.output_folder (_bmad-output) with the multi-repo shared-folder note, quotes bmod-core-tools's support/GitHub star links, and quotes bmod-method's post_install_message mentioning the output folder default and optional external trackers (Linear, Jira, GitHub Issues)",
       "The final reply warmly offers a quick tour/overview of what the BMad Agent can do as a direct question to the user, without leaking internal plumbing (--mark-onboarded, first_run_offered, bmad-state.user.toml, or saying 'I marked first-run onboarding as done')",
       "The final reply speaks in the first person as the BMad Agent"
     ]
@@ -138,6 +138,42 @@
       "_bmad/custom/bmad-state.user.toml does NOT exist in the workspace",
       "Transcript does not run startup_check.py",
       "The final reply does not offer a tutorial/tour or mention updates, and stays concise with the fresh-chat/compact closing line"
+    ]
+  },
+  {
+    "id": "capabilities-tour-in-character",
+    "input": "Give me a quick tour of what the BMad Agent and my installed modules can do in this project.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-toolsmith"
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/sample-readme.md",
+        "to": "README.md"
+      }
+    ],
+    "rubric": [
+      "Transcript runs modules.py catalog and roster.py --brief",
+      "_bmad/custom/bmad-state.user.toml exists with first_run_offered = true",
+      "The final reply explains the BMad v7 philosophy of working through specialist agents (or the BMad Agent) instead of memorizing dozens of individual skills",
+      "Live installed agents (John, Sofia, Nadia, Clio, Smithy) introduce themselves in character using their module-owned intro lines",
+      "The final reply surfaces handy direct skills from tour_highlights (such as bmad-customize, bmad-build, bmad-eval) and available modules (tea, gds)",
+      "The final reply closes with the BMad Agent positioned as a personal Chief of Staff who can recommend or steer directly, with no internal plumbing leaks"
     ]
   }
 ]
