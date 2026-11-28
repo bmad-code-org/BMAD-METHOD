@@ -27,7 +27,7 @@ Depending on your AI coding tool (such as Claude Code, Codex, or Cursor), you in
 
 ## The Loop
 
-![The BMad delivery loop: a vague notion starts at Clarify, a big clear idea at Plan, and a small change at Build and verify; Learn and adjust loops back to Plan](/diagrams/bmad-delivery-loop.svg)
+![BMad v7 overview: the BMad Agent coordinates everything as your Chief of Staff across both the Fast Lane (small changes straight to Amelia for Build and Verify) and Full Depth (Mary to clarify, John, Sally, and Winston to plan and design, Sofia to slice, and Amelia to build and verify), expanding with optional and custom modules](/diagrams/bmad-delivery-loop.svg)
 
 | Stage | Question it answers | It ends with | Main skills and agents |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ Each role on a software team has a specialist agent you can talk to in plain lan
 | System architect | [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) | Settles shared technical rules, weighs build-vs-buy trade-offs, plans migrations, reviews security, and audits repos for AI coding agent readiness |
 | Developer | [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) | Builds changes interactively or unattended, runs independent code reviews, walks you through unfamiliar code, adds end-to-end tests, and runs epic retrospectives |
 
-Say what you want in plain words. If you open an agent without a specific request, they orient you in a few short sentences and ask one starter question so you never have to memorize commands.
+Say what you want in plain words. Powered by the BMad Facilitation Engine, each agent carries deep capabilities it recommends organically in conversation — offering adaptive coaching without cluttering your coding tool with dozens of single-purpose skills. If you open an agent without a specific request, they orient you in a few short sentences and ask one starter question so you never have to memorize commands.
 
 ## Pick a Route
 
@@ -75,7 +75,7 @@ Say what you want in plain words. If you open an agent without a specific reques
 Run `bmad` and describe what you have. It follows the same routes and recommends the smallest one that fits.
 :::
 
-BMad works alongside other skills too. When a custom skill is registered in a module, the `bmad` helper recommends it next to built-in skills; see [Modules and Registration](../toolsmith/modules.md#what-registering-gives-you).
+BMad works alongside any other skills you like (such as `grill-me`) with no lock-in. The `bmad` agent coaches them together, [Toolsmith](../toolsmith/toolsmith.md) can optimize or make third-party skills customizable for you, and when a custom skill is registered in a module, `bmad` recommends it right next to built-in skills; see [Modules and Registration](../toolsmith/modules.md#what-registering-gives-you).
 
 ## The Ticket Is the Spec
 

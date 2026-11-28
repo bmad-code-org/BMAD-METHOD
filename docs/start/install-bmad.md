@@ -24,15 +24,18 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'
 
 The first command installs the shared core tools, including the `bmad` setup and help skill that every installation needs. The second installs the BMad Method agents and delivery workflows. Passing `--skill '*'` selects everything in each bundle, and the Skills CLI still asks which AI coding tool you want to install to.
 
-You can add optional bundles the same way:
+You can add official optional modules from the BMad ecosystem at any time (every skills module requires `core-tools`; `method` is only needed for software delivery):
 
-| Bundle | What it adds | Install command |
+| Module | What it adds | Install command |
 | --- | --- | --- |
+| [Toolsmith](../toolsmith/toolsmith.md) | Building, evaluating, and packaging your own BMad skills, agents, and modules with Smithy | `npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'` |
 | [Founder](../founder/founder.md) | Startup discovery, modeling, and fundraising with Nadia | `npx skills add bmad-code-org/BMAD-METHOD/skills/founder --skill '*'` |
 | [Creative](../creative/creative.md) | Voice-grounded writing, talks, decks, and storytelling with Clio | `npx skills add bmad-code-org/BMAD-METHOD/skills/creative --skill '*'` |
-| [Toolsmith](../toolsmith/toolsmith.md) | Building and testing your own BMad skills with Smithy | `npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'` |
+| [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/) | Risk-based test strategy, automation, test review, traceability, and release gates with Murat | `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise --skill '*'` |
+| [BMad Loop](https://github.com/bmad-code-org/bmad-loop) | Deterministic CLI/TUI orchestrator for unattended epic builds, reviews, and commits | `uv tool install "bmad-loop[tui] @ git+https://github.com/bmad-code-org/bmad-loop.git"` |
+| [Game Dev Studio (GDS)](https://game-dev-studio-docs.bmad-method.org/) | Game design documents and game-aware planning for Unity, Unreal, Godot, and custom engines *(currently v6.12 — see its docs)* | See [GDS docs](https://game-dev-studio-docs.bmad-method.org/) |
 
-If you prefer to pick individual skills instead of installing full bundles, run `npx skills add bmad-code-org/BMAD-METHOD` interactively and choose your coding tool and skills (keeping `bmad` selected for setup and help). Keep project and global installation scopes consistent across your bundles. See [Add Modules](../customize/add-modules.md) for external modules such as Test Architect (TEA) and Game Dev Studio.
+If you prefer to pick individual skills instead of installing full bundles, run `npx skills add bmad-code-org/BMAD-METHOD` interactively and choose your coding tool and skills (keeping `bmad` selected for setup and help). Keep project and global installation scopes consistent across your bundles. See [Add Modules](../customize/add-modules.md) for setup details and building your own team or community modules with Toolsmith.
 
 ## Security Scan Warnings
 
@@ -71,9 +74,25 @@ If you are upgrading from an earlier BMad version, `/bmad setup` offers to clean
 
 Skills install into your coding tool's project folder by default, or into a per-user folder with `-g`; [Where Skills Live](../reference/skills-and-agents.md#where-skills-live) lists the paths. Because setup writes `_bmad/` inside the current project, run `/bmad setup` in every project that uses BMad.
 
+### Track Latest Updates with `#dev`
+
+The default commands above install from `main` (the latest tagged release). To stay up to date with the latest fixes, improvements, and newly added modules between releases, append `#dev` to the module path to install from the `dev` branch instead:
+
+```bash
+npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools#dev --skill '*'
+npx skills add bmad-code-org/BMAD-METHOD/skills/method#dev --skill '*'
+
+# Optional modules on #dev
+npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith#dev --skill '*'
+npx skills add bmad-code-org/BMAD-METHOD/skills/founder#dev --skill '*'
+npx skills add bmad-code-org/BMAD-METHOD/skills/creative#dev --skill '*'
+```
+
+The same `#dev` suffix works when picking single skills (`npx skills add bmad-code-org/BMAD-METHOD#dev`). Run `/bmad setup` after installing or updating so `_bmad/` stays in sync.
+
 ### Pin a Release
 
-To stay on a specific release tag, install from the repository at that tag (`npx skills add bmad-code-org/BMAD-METHOD#<tag>`), select the same skills as before, and run `/bmad setup`. Running `npx skills update` keeps a pinned install on its tag. When a newer release comes out, `/bmad status` reports `pinned` and prints the command to upgrade, as described in [Keep a Module Updated](../customize/add-modules.md#keep-a-module-updated).
+To stay on a specific release tag, install from the repository at that tag (`npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools#<tag> --skill '*'` or `npx skills add bmad-code-org/BMAD-METHOD#<tag>`), select the same skills as before, and run `/bmad setup`. Running `npx skills update` keeps a pinned install on its tag. When a newer release comes out, `/bmad status` reports `pinned` and prints the command to upgrade, as described in [Keep a Module Updated](../customize/add-modules.md#keep-a-module-updated).
 
 ## What You Get
 
