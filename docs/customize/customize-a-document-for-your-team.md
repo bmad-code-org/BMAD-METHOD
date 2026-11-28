@@ -1,11 +1,11 @@
 ---
-title: 'Customize a Document for Your Team'
-description: Make every PRD ask the questions your company cares about, then give one department a PRD of its own.
+title: 'Customize Facilitation for Your Team'
+description: Tailor how a specialist agent coaches a capability — using John's PRD as an example — without editing installed BMad skills.
 sidebar:
   order: 6
 ---
 
-In this hands-on walkthrough, you customize John's PRD so every PRD your team writes enforces your company's questions and metrics catalog without editing BMad's installed files, and then create a separate PRD template for one department whose needs outgrow the shared format. For background on how templates merge, see [How Document Templates Work](./how-document-templates-work.md); for the complete template file syntax, see [Write a Document Template](./write-a-document-template.md).
+In this hands-on walkthrough, you customize John's PRD facilitation template so every PRD coaching session incorporates your company's questions and metrics catalog without editing BMad's installed files, and then create a separate variant for one department whose needs outgrow the shared format. The same extension workflow applies to any facilitation template across BMad Method, Founder, and Creative — from UX systems and visual decks to startup models. For background on how templates merge, see [How Facilitation Templates Work](./how-document-templates-work.md); for the complete template file syntax, see [Write a Facilitation Template](./write-a-document-template.md).
 
 ## What You'll Learn
 

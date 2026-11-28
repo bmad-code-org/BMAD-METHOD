@@ -1,13 +1,13 @@
 ---
-title: Document Templates
-description: The templates that ship with bmad-facilitate across BMad Method, Founder, and Creative, and which template demonstrates each capability.
+title: Facilitation Templates
+description: The adaptive coaching and deliverable templates that ship with bmad-facilitate across BMad Method, Founder, and Creative, and which template demonstrates each capability.
 sidebar:
   order: 3
 ---
 
-Use this page to find a shipped template to extend or copy, or to see a working example of a specific template capability. Modules store templates in `doc-templates/` beside their `bmod.toml`: `bmod-method` (35 templates), `bmad-founder-agent-advisor` (17 templates), and `bmad-creative-agent-director` (8 templates).
+Use this page to find a shipped facilitation template to extend or copy, or to see a working example of a specific capability — spanning structured specs, brand kits, UX systems, interactive HTML decks, creative formats, and decision workouts. Modules store templates in `doc-templates/` beside their `bmod.toml`: `bmod-method` (35 templates), `bmad-founder-agent-advisor` (17 templates), and `bmad-creative-agent-director` (8 templates).
 
-To customize a shipped template for your team without losing future updates, extend it; see [Customize a Document for Your Team](../customize/customize-a-document-for-your-team.md). To write a new template or inspect every frontmatter field, see [Write a Document Template](../customize/write-a-document-template.md).
+To customize a shipped template for your team without losing future updates, extend it; see [Customize Facilitation for Your Team](../customize/customize-a-document-for-your-team.md). To write a new template or inspect every frontmatter field, see [Write a Facilitation Template](../customize/write-a-document-template.md).
 
 ## BMad Method Templates
 

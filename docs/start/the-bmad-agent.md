@@ -5,7 +5,7 @@ description: 'Meet the BMad Agent (bmad), your guide to learning BMad, choosing 
 
 The best way to learn BMad, discover what it can do, and decide what to use next is to talk directly to the BMad Agent (`bmad`) inside your AI coding tool. You do not need to read every documentation page or memorize skill names before getting started, because the BMad Agent inspects what is actually installed in your workspace and guides you from there.
 
-Installed with Core Tools in every BMad project, the BMad Agent acts as your coach and coordinator across every module you have added. It answers questions from your installed modules rather than generic documentation, keeps your installation current, adds or removes modules, manages your active work, and helps you combine BMad skills with any other non-BMad skills available in your AI coding tool so everything works together cohesively.
+Installed with Core Tools in every BMad project, the BMad Agent acts as your Chief of Staff across every module you have added. It answers questions from your installed modules rather than generic documentation, keeps your installation current, adds or removes modules, manages your active work, and helps you combine BMad skills with any other non-BMad skills available in your AI coding tool so everything works together cohesively.
 
 :::tip[Start by Asking]
 Once BMad is installed, open your AI coding tool chat and ask `bmad` what to do with the goal in front of you. Talking to the BMad Agent beats searching documentation every time because its answers match your exact setup and current project files.
@@ -37,13 +37,13 @@ Hey BMad, customize the build skill to always check our API compatibility rules 
 
 Ask the BMad Agent anything about how BMad works, which agent or skill fits your situation, or what order to run things in. It reads the help of every BMad module installed in your project and checks your current project folder and active initiative so it can tell you the clearest next step and explain why.
 
-Because it sees your whole working setup, it can also coach you on how to combine BMad skills with any non-BMad skills or tools you already use in your coding tool (such as framework skills, MCP integrations, or custom team prompts) so you get one cohesive workflow rather than competing instructions.
+Because it sees your whole working setup, it can also coach you on how to combine BMad skills with any non-BMad skills or tools you already use in your coding tool (such as `grill-me`, framework skills, MCP integrations, or custom team prompts) so you get one cohesive workflow rather than competing instructions — and [Toolsmith](../toolsmith/toolsmith.md) can even optimize, evaluate, or make third-party skills customizable for you.
 
 ### Run, Route, and Customize Skills for You
 
 When you already know your goal and do not want to remember individual skill names, ask the BMad Agent to handle it. If one skill is the clear next move, it tells you whether to start a fresh chat or runs it for you on request. If your task takes a short sequence of skills, it walks through them one at a time and checks each result with you before moving on.
 
-That includes customization: instead of hunting for configuration files or remembering `bmad-customize`, you can tell the BMad Agent in plain English how you want a skill, agent, or document template to behave, and it routes straight to `bmad-customize` to apply and verify the change. See [Customize BMad](../customize/customize-bmad.md).
+That includes customization: instead of hunting for configuration files or remembering `bmad-customize`, you can tell the BMad Agent in plain English how you want a skill, agent, or facilitation template to behave, and it routes straight to `bmad-customize` to apply and verify the change. See [Customize BMad](../customize/customize-bmad.md).
 
 ### Keep BMad Up to Date and Healthy
 
