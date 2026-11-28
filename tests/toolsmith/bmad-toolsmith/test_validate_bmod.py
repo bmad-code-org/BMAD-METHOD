@@ -1,11 +1,13 @@
 """Tests for bmad-toolsmith's validate_manifests.py wrapper."""
 
+import importlib.util
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WRAPPER = REPO_ROOT / "skills" / "toolsmith" / "bmad-toolsmith" / "scripts" / "validate_bmod.py"
@@ -83,16 +85,30 @@ class ToolsmithValidateManifestsTests(unittest.TestCase):
             repo.mkdir()
 
             empty_home = str(Path(tmp) / "empty-home")
-            for env in ({"HOME": empty_home, "USERPROFILE": empty_home, "PATH": ""}, {"PATH": ""}):
-                res = subprocess.run(
-                    [sys.executable, str(isolated_wrapper), "--project-root", str(repo)],
-                    text=True,
-                    capture_output=True,
-                    check=False,
-                    env=env,
-                )
-                self.assertEqual(res.returncode, 1)
-                self.assertIn("bmad skill not found", res.stderr)
+            res = subprocess.run(
+                [sys.executable, str(isolated_wrapper), "--project-root", str(repo)],
+                text=True,
+                capture_output=True,
+                check=False,
+                env={"HOME": empty_home, "USERPROFILE": empty_home, "PATH": ""},
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("bmad skill not found", res.stderr)
+
+    def test_candidate_bmad_dirs_handles_unavailable_home(self):
+        spec = importlib.util.spec_from_file_location("toolsmith_validate_bmod", WRAPPER)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with mock.patch("pathlib.Path.home", side_effect=RuntimeError("no home")):
+            dirs = module.candidate_bmad_dirs([])
+        self.assertEqual(
+            dirs,
+            [
+                module.SKILL_ROOT.parent / "bmad",
+                module.SKILL_ROOT.parents[1] / "core-tools" / "bmad",
+            ],
+        )
 
     def test_does_not_execute_validator_planted_in_target_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
