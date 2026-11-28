@@ -212,6 +212,8 @@ def _load_sources(skill_dir: Path) -> dict[str, str]:
         if candidate.name == "SKILL.md":
             continue
         name = candidate.relative_to(skill_dir).as_posix()
+        if name.startswith(".eval-results/"):
+            continue  # eval reports are output, not templates
         path = candidate.resolve(strict=True)
         if not path.is_relative_to(skill_dir):
             raise RenderError(f"render source escapes skill directory: {name}")

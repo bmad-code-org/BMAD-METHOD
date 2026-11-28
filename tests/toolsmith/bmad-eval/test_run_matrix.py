@@ -198,6 +198,24 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("unrecognized arguments", err)
 
+    def test_skills_left_in_eval_results_are_not_discovered(self):
+        skill(self.skills / "mod" / "alpha" / ".eval-results" / "run" / "cwd", "stale", "From an earlier run.")
+        skill(self.skills / ".eval-results" / "run", "stale2", "From an earlier run.")
+        self.assertEqual(sorted(discover([self.skills])), ["alpha", "beta", "gamma"])
+
+    def test_default_output_is_eval_results_in_the_project_root(self):
+        path = self.root / "matrix.json"
+        write(path, json.dumps([{"query": "alpha", "expect": "alpha"}]))
+        res = subprocess.run(
+            [sys.executable, str(RUNNER), "--skills", str(self.skills), "--queries", str(path),
+             "--project-root", str(self.root), "--harness", str(self.harness), "--quiet", "--runs-per-query", "1"],
+            capture_output=True, text=True,
+        )  # fmt: skip
+        self.assertIn(res.returncode, (0, 1), res.stderr)
+        results = self.root / ".eval-results"
+        self.assertEqual((results / ".gitignore").read_text(), "*\n")
+        self.assertEqual(len([d for d in results.iterdir() if d.is_dir()]), 1)
+
     def test_no_harness_exits_3(self):
         path = self.root / "matrix.json"
         write(path, json.dumps([{"query": "x", "expect": None}]))

@@ -24,7 +24,7 @@ timing.json and cwd/ (the workspace after the run, staged skill included) under
 <run-dir>/queries/qNNN-rN/. Harness and clean room are as in run_evals.py.
 
 Usage:
-  uv run run_triggers.py --skill-path SKILL_DIR --queries QUERIES.json --output-dir DIR
+  uv run run_triggers.py --skill-path SKILL_DIR --queries QUERIES.json [--output-dir DIR]
     [--project-root DIR] [--harness HARNESS.json | --harness-name NAME ...] [--runs-per-query N] [--threshold 0.5]
     [--timeout SECS] [--workers N] [--quiet]
 
@@ -55,6 +55,7 @@ from eval_common import (  # noqa: E402
     make_run_dir,
     read_json,
     resolve_harness,
+    results_dir_for,
     run_each_harness,
     run_in_clean_room,
     utc_now_iso,
@@ -143,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--skill-path", required=True, type=Path)
     p.add_argument("--queries", required=True, type=Path)
-    p.add_argument("--output-dir", required=True, type=Path)
+    p.add_argument("--output-dir", type=Path, default=None, help="default: <skill-path>/.eval-results")
     p.add_argument(
         "--project-root", type=Path, default=None, help="holds _bmad/; found from the skill path when omitted"
     )
@@ -184,7 +185,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     run_id, run_dir = make_run_dir(
-        args.output_dir, f"{skill_name}-triggers" + (f"-{harness_name}" if harness_name else "")
+        args.output_dir or results_dir_for(skill_path),
+        f"{skill_name}-triggers" + (f"-{harness_name}" if harness_name else ""),
     )
     (run_dir / "queries").mkdir(parents=True, exist_ok=True)
     write_json(

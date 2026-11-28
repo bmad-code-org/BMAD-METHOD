@@ -14,7 +14,7 @@
 skills_folder = ""
 
 # Where Smithy's review reports, build plans and before-copies land; eval runs land in
-# bmad-eval's own `workflow.reports_folder`. `{output_folder}` is `core.output_folder`.
+# bmad-eval's own `workflow.reports_folder` (`<skill>/.eval-results/` by default). `{output_folder}` is `core.output_folder`.
 reports_folder = "{output_folder}/eval-reports"
 
 [agent]

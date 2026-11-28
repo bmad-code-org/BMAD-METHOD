@@ -77,7 +77,7 @@ USE_WHEN_RE = re.compile(r"use\s+when\b", re.I)
 USE_IF_RE = re.compile(r"use\s+if\b", re.I)
 DEPRECATED_RE = re.compile(r"^\s*deprecated\b", re.I)
 
-SKIP_DIRS = {"node_modules", ".git"}
+SKIP_DIRS = {"node_modules", ".git", ".eval-results"}
 SCAN_EXTENSIONS = {".md", ".yaml", ".yml"}
 
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
