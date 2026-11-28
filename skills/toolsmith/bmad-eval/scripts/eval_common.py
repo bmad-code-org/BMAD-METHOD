@@ -28,6 +28,7 @@ import contextlib
 import io
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -293,6 +294,201 @@ def run_in_clean_room(
     }
 
 
+def _git_clean_env() -> dict[str, str]:
+    # Drop GIT_DIR and host global/system git config so hooks/gpgsign cannot leak into baseline commits.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    return env
+
+
+def _git_cmd(cwd: Path, *args: str) -> list[str]:
+    return ["git", "-C", str(cwd), "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args]
+
+
+def _run_git(args: list[str], *, env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
+    proc = subprocess.run(args, capture_output=True, env=env)
+    if proc.returncode != 0:
+        msg = (
+            proc.stderr.decode("utf-8", errors="replace").strip()
+            or proc.stdout.decode("utf-8", errors="replace").strip()
+        )
+        raise RuntimeError(f"git command failed ({' '.join(args)}): {msg or f'exit {proc.returncode}'}")
+    return proc
+
+
+def _parse_git_status_z(raw: bytes) -> list[tuple[str, str]]:
+    """Parse `git status --porcelain -z` into `(xy, path)` entries."""
+    chunks = raw.split(b"\0")
+    entries: list[tuple[str, str]] = []
+    idx = 0
+    while idx < len(chunks):
+        chunk = chunks[idx]
+        idx += 1
+        if len(chunk) < 4:
+            continue
+        xy = chunk[:2].decode("ascii", errors="replace")
+        path_str = chunk[3:].decode("utf-8", errors="replace")
+        if "R" in xy or "C" in xy:
+            idx += 1
+        entries.append((xy, path_str))
+    return entries
+
+
+class CleanRoomPool:
+    """Pooled clean rooms for read-only evals: one warm HOME + cached staged cwd per (worker, sandbox)."""
+
+    def __init__(self, harness: Mapping, workers: int) -> None:
+        self._harness = harness
+        self._workers = max(1, workers)
+        self._tmp: tempfile.TemporaryDirectory | None = None
+        self._slots: queue.Queue[int] = queue.Queue()
+        self._homes: dict[int, Path] = {}
+        self._workspaces: dict[tuple[int, str], tuple[Path, str, frozenset[str]]] = {}
+        self._uv_cache: Path | None = None
+
+    def __enter__(self) -> CleanRoomPool:
+        self._tmp = tempfile.TemporaryDirectory(prefix="bmad-eval-pool-", ignore_cleanup_errors=True)
+        root = Path(self._tmp.name)
+        self._uv_cache = root / ".uv-cache"
+        self._uv_cache.mkdir(parents=True, exist_ok=True)
+        for slot in range(self._workers):
+            slot_root = root / f"slot-{slot}"
+            slot_root.mkdir(parents=True, exist_ok=True)
+            self._homes[slot] = make_home(self._harness, slot_root)
+            self._slots.put(slot)
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        if self._tmp is not None:
+            self._tmp.cleanup()
+            self._tmp = None
+
+    def _get_workspace(
+        self, slot: int, fingerprint: str, stage: Callable[[Path], None]
+    ) -> tuple[Path, str, frozenset[str]]:
+        key = (slot, fingerprint)
+        if key in self._workspaces:
+            return self._workspaces[key]
+        assert self._tmp is not None
+        cwd = Path(self._tmp.name) / f"ws-{slot}-{fingerprint[:12]}"
+        if cwd.exists():
+            shutil.rmtree(cwd, ignore_errors=True)
+        cwd.mkdir(parents=True, exist_ok=True)
+        stage(cwd)
+        g_env = _git_clean_env()
+        try:
+            _run_git(["git", "init", "-q", str(cwd)], env=g_env)
+            _run_git(_git_cmd(cwd, "config", "user.email", "eval@local"), env=g_env)
+            _run_git(_git_cmd(cwd, "config", "user.name", "Eval"), env=g_env)
+            _run_git(_git_cmd(cwd, "add", "-A"), env=g_env)
+            _run_git(_git_cmd(cwd, "commit", "-qm", "baseline", "--allow-empty"), env=g_env)
+            sha = _run_git(_git_cmd(cwd, "rev-parse", "HEAD"), env=g_env).stdout.decode("utf-8").strip()
+            st = _run_git(_git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"), env=g_env)
+            ignored = frozenset(p for xy, p in _parse_git_status_z(st.stdout) if xy == "!!")
+        except Exception:
+            shutil.rmtree(cwd, ignore_errors=True)
+            raise
+        info = (cwd, sha, ignored)
+        self._workspaces[key] = info
+        return info
+
+    def run(
+        self,
+        fingerprint: str,
+        case_dir: Path,
+        prompt: str,
+        timeout: int,
+        stage: Callable[[Path], None],
+    ) -> dict:
+        """Run one prompt in a leased warm clean room, asserting read-only state via `git status` and `HEAD`."""
+        case_dir.mkdir(parents=True, exist_ok=True)
+        (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+        slot = self._slots.get()
+        try:
+            cwd, baseline_sha, baseline_ignored = self._get_workspace(slot, fingerprint, stage)
+            env = build_case_env(self._harness, self._homes[slot], os.environ)
+            if self._uv_cache is not None:
+                env.setdefault("UV_CACHE_DIR", str(self._uv_cache))
+            argv = build_argv(self._harness, prompt, str(cwd))
+            status, return_code, stdout, stderr = "ok", 0, b"", b""
+            start = time.time()
+            try:
+                proc = subprocess.run(
+                    argv, capture_output=True, stdin=subprocess.DEVNULL, cwd=str(cwd), env=env, timeout=timeout
+                )
+                stdout, stderr, return_code = proc.stdout or b"", proc.stderr or b"", proc.returncode
+                if return_code != 0:
+                    status = "error"
+            except FileNotFoundError as e:
+                status, return_code, stderr = "harness-missing", -1, f"command not found: {e}".encode()
+            except subprocess.TimeoutExpired as e:
+                status, return_code = "timeout", -1
+                stdout, stderr = e.stdout or b"", (e.stderr or b"") + f"\nTIMEOUT after {timeout}s".encode()
+            elapsed = time.time() - start
+
+            g_env = _git_clean_env()
+            st = subprocess.run(
+                _git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"),
+                capture_output=True,
+                env=g_env,
+            )
+            head_proc = subprocess.run(_git_cmd(cwd, "rev-parse", "HEAD"), capture_output=True, env=g_env)
+            mutations: list[str] = []
+            if st.returncode != 0 or head_proc.returncode != 0:
+                self._workspaces.pop((slot, fingerprint), None)
+                shutil.rmtree(cwd, ignore_errors=True)
+                mutations = ["<git-check-failed>"]
+            else:
+                mutations = [
+                    path_str
+                    for xy, path_str in _parse_git_status_z(st.stdout)
+                    if not (xy == "!!" and path_str in baseline_ignored)
+                ]
+                head_sha = head_proc.stdout.decode("utf-8", errors="replace").strip()
+                head_drifted = head_sha != baseline_sha
+                if mutations or head_drifted:
+                    if head_drifted and "<git-head-moved>" not in mutations:
+                        mutations.append("<git-head-moved>")
+                    try:
+                        dest_cwd = case_dir / "cwd"
+                        for rel in mutations:
+                            if rel.startswith("<"):
+                                continue
+                            src = cwd / rel
+                            if src.is_file():
+                                target = contained(dest_cwd, rel)
+                                target.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copy2(src, target)
+                    finally:
+                        if baseline_ignored:
+                            self._workspaces.pop((slot, fingerprint), None)
+                            shutil.rmtree(cwd, ignore_errors=True)
+                        else:
+                            r1 = subprocess.run(
+                                _git_cmd(cwd, "reset", "--hard", baseline_sha), capture_output=True, env=g_env
+                            )
+                            r2 = subprocess.run(_git_cmd(cwd, "clean", "-fdx"), capture_output=True, env=g_env)
+                            if r1.returncode != 0 or r2.returncode != 0:
+                                self._workspaces.pop((slot, fingerprint), None)
+                                shutil.rmtree(cwd, ignore_errors=True)
+        finally:
+            self._slots.put(slot)
+
+        stdout_text = stdout.decode("utf-8", errors="replace")
+        stderr_text = stderr.decode("utf-8", errors="replace")
+        (case_dir / "transcript.jsonl").write_text(stdout_text, encoding="utf-8")
+        (case_dir / "stderr.txt").write_text(stderr_text, encoding="utf-8")
+        return {
+            "status": status,
+            "return_code": return_code,
+            "elapsed_s": round(elapsed, 3),
+            "stdout": stdout_text,
+            "stderr": stderr_text,
+            "workspace_mutations": mutations,
+        }
+
+
 def account_transcript(transcript_text: str) -> dict:
     """Best-effort usage from what the harness printed.
 
@@ -328,6 +524,20 @@ def account_transcript(transcript_text: str) -> dict:
                 if isinstance(item, dict) and item.get("type") == "tool_use":
                     name = item.get("name", "?")
                     tool_calls[name] = tool_calls.get(name, 0) + 1
+        elif evt.get("event") == "step_update" and isinstance(evt.get("step_update"), dict):
+            su = evt["step_update"]
+            step_type, state = su.get("step_type"), su.get("state")
+            if step_type == "agent_response" and state == "DONE":
+                total_steps += 1
+                usage = su.get("usage")
+                if isinstance(usage, dict):
+                    found_usage = True
+                    input_tokens += int(usage.get("input_tokens", 0) or 0)
+                    output_tokens += int(usage.get("output_tokens", 0) or 0)
+            elif step_type == "tool" and state == "DONE":
+                info = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
+                name = su.get("tool_name") or info.get("name") or "?"
+                tool_calls[str(name)] = tool_calls.get(str(name), 0) + 1
         elif isinstance(evt.get("usage"), dict):
             # A turn-level usage block is authoritative over the running sum.
             usage = evt["usage"]

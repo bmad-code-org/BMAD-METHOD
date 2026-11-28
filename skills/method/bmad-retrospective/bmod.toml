@@ -1,3 +1,10 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+
+[skill.help]
+phase = "validate"
+when = "Whole-epic review against Done when before Sofia closes epic"
+not_when = "Single ticket/PR review (bmad-code-review)"
+writes = "epic-<slug>-retrospective.md, approved adr-*.md"
+after = ["bmad-agent-po"]

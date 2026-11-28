@@ -52,12 +52,14 @@ The BMad Agent is ready. Ask the BMad Agent for help, a quick tour, module addit
   X:         https://x.com/BMadCode
 '''
 tour_highlights = [
-  "bmad-customize — tailor any installed agent, workflow, or document template without editing skill files",
-  "bmad-party-mode — bring multiple specialist agents into one roundtable debate",
-  "bmad-brainstorming / bmad-forge-idea — diverge on ideas or pressure-test a rough concept",
-  "bmad-review — run independent review lenses over any diff or document",
-  "bmad-deep-recon — cited web, market, competitor, or codebase research",
-  "bmad-ingest / bmad-shard-pro — turn transcripts into cited notes or split huge docs for agents",
+  { skills = ["bmad-facilitate"], text = "**Adaptive Facilitation Engine** — coaches you interactively (freeform, step-by-step, or fast) through any structured document or custom template, sketching live visuals and HTML previews as decisions settle" },
+  { skills = ["bmad-customize"], text = "**Customize Anything** — tailor any agent's persona, workflow, or document template for your team or yourself without touching shipped files" },
+  { skills = ["bmad-party-mode"], text = "**Party Mode** — bring multiple specialist personas into one lively roundtable to debate tough calls from every angle" },
+  { skills = ["bmad-brainstorming", "bmad-forge-idea"], text = "**Brainstorming & Forge an Idea** — diverge freely on wild concepts or pressure-test a half-formed idea before committing" },
+  { skills = ["bmad-advanced-elicitation"], text = "**Deep Critique (Advanced Elicitation)** — push any draft or plan harder with named methods like Pre-Mortem, Red Team, First Principles, or Socratic questioning" },
+  { skills = ["bmad-review"], text = "**Multi-Lens Review** — run independent parallel reviewers over any diff, PR, or document to catch blind spots and edge cases" },
+  { skills = ["bmad-deep-recon"], text = "**Deep Recon** — cited web, market, competitor, and codebase research grounded in verifiable sources" },
+  { skills = ["bmad-ingest", "bmad-shard-pro"], text = "**Ingest & Shard** — distill messy transcripts and dumps into cited notes, or split oversized docs cleanly for AI agents" },
 ]
 
 # Asked by `bmad setup`. Skills read the answer as modules.core-tools.design_system.

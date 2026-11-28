@@ -1,0 +1,42 @@
+[module]
+role = "Standalone ideation, research, facilitation, critique, ingest, sharding, and customization tools."
+not_for = "Domain-specific workflows owned by other installed modules."
+docs_url = "https://docs.bmad-method.org/"
+rules = [
+  "No mandatory gates: offer core tools only when useful.",
+  "Recommend only skills in Installed Skills; never invent uninstalled domain skills or templates.",
+]
+
+[[routes]]
+kind = "intent"
+when = "Divergent ideation vs stress-testing an idea vs cited facts"
+recommend = "bmad-brainstorming | bmad-forge-idea | bmad-deep-recon"
+why = "Diverge, probe assumptions, or pull cited repo/web facts."
+topic = "bmad-deep-recon/research"
+
+[[routes]]
+kind = "intent"
+when = "Distill raw transcripts/memos vs split >50 KB markdown"
+recommend = "bmad-ingest | bmad-shard-pro"
+why = "Cited notes from raw inputs vs lossless shards + TOC."
+topic = "bmad-ingest/ingest"
+
+[[routes]]
+kind = "intent"
+when = "Structured doc without a domain owner vs _bmad/custom overrides"
+recommend = "bmad-facilitate | bmad-customize"
+why = "Coach templates (--templates first) or write custom overrides."
+topic = "bmad-facilitate/facilitate"
+
+[[routes]]
+kind = "intent"
+when = "Review diff/doc vs named critique push vs multi-persona debate"
+recommend = "bmad-review | bmad-advanced-elicitation | bmad-party-mode"
+why = "Defect lenses, named critique revision, or multi-persona debate."
+topic = "bmad-party-mode/party-mode"
+
+[[routes]]
+kind = "intent"
+when = "Setup, status, migration, updates, or active_initiative switch"
+recommend = "bmad"
+why = "Setup, status, migrations, and active_initiative config."

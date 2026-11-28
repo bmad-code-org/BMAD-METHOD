@@ -1,0 +1,7 @@
+schema = 1
+next_id = 2
+
+[[entry]]
+id = 1
+type = "story"
+title = "Guest cart persistence"

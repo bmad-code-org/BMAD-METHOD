@@ -25,7 +25,7 @@ For each thing the agent does:
 - A capability file otherwise, to the canon: outcome, consumer, bar, non-inferables, nothing more; the persona supplies voice and route.
 - One big enough for its own skill is a later build: note it in the execution plan and as a `recommended_skills` gap in `bmod.toml`.
 
-Never copy another skill's content in; name it.
+Never copy another skill's content in; name it. For BMad process, team knowledge, other modules, external sources, or cross-module next steps outside its own files, wire a one-line direct `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent <self>` lookup rather than hopping through `bmad`.
 
 Changing the persona or the menu is the `bmad-customize` skill's job, never a capability that writes `_bmad/custom/` (a memory agent's own dominion entries are the one exception, in its shape); put `skill = "bmad-customize"` on the menu when the user wants it offered.
 

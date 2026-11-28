@@ -1,0 +1,22 @@
+---
+title: "Party Mode, Rosters, and Memory"
+when: "Parties, custom casts, memory, subagents, rosters"
+tags: [party-mode, personas, roster, focus-group, memory, subagents, custom-parties]
+related: [core-tools/modules, bmad-advanced-elicitation/advanced-elicitation]
+---
+
+# Party Mode
+
+`bmad-party-mode` convenes multiple personas to argue trade-offs, stress-test a draft, or run a customer focus group. It debates options rather than verifying facts or ranking severity.
+
+## Room casts & custom parties
+
+- **Default cast:** Installed agents; falls back to shipped parties (`code-review-crew`, `anti-consensus-club`) or inline casts named in the prompt. Installed modules with `roster.toml` add guests and parties automatically.
+- **Custom parties:** Ask party mode to create a party or build a focus group from notes; it writes to `_bmad/custom/` (team-committed or personal `.user.toml`).
+- **Independent voices:** One model voicing all personas tends toward consensus; ask for `"party mode with subagents"` when genuine divergence matters (costs more tokens).
+
+## Memory
+
+- The default room remembers outcomes and key moments unless toggled off; shipped parties start fresh; saved custom parties remember only when `memory = true`.
+- Wipe memory by deleting the party's folder under `{output_folder}/party-mode/memories/`.
+- Distribute reusable casts across projects via a `roster.toml` module (`core-tools/modules`).

@@ -1,3 +1,9 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+
+[skill.help]
+phase = "anytime"
+when = "Distill transcripts, threads, voice memos into cited notes"
+not_when = "Splitting >50 KB markdown verbatim (bmad-shard-pro)"
+writes = "{output_folder}/raw/ and notes/"

@@ -20,7 +20,7 @@ Never write `module.yaml`, `module-help.csv` or a setup skill; those are the old
 
 Run this section for a skill Smithy wrote or rewrote this session (a build, a conversion). Skip it for a scaffold that still has `[TODO:` markers and for a skill the user owns (after edit, package or migrate); Handoff offers the review instead.
 
-A small skill, whose only prompt files are `SKILL.md` and `help/help.md` and which has no scripts and no `customize.toml`, gets only the leanness and trigger lenses, one round, and no Checker; `cut_check.py` and every other section still run.
+A small skill, whose only prompt files are `SKILL.md` and optional `help/*.md` and which has no scripts and no `customize.toml`, gets only the leanness and trigger lenses, one round, and no Checker; `cut_check.py` and every other section still run.
 
 Copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-before/`, unless convert already made that copy this session, then launch one subagent per lens in parallel: `lenses/lens-architecture.md`, `lenses/lens-determinism.md`, `lenses/lens-leanness.md`, `lenses/lens-customization.md`, `lenses/lens-trigger.md`. Give each the pre-pass JSON and the absolute paths of `{target}`, its lens file, `canon.md`, `lenses/lens-contract.md` and `lenses/standards.md`. Inline, one at a time, when subagents are unavailable; say so.
 
@@ -55,7 +55,7 @@ When the description is revised from failures, change its contexts and anchors, 
 See what is installed:
 
 - Agents: `uv run "{project-root}/_bmad/scripts/roster.py" --skill "{skill-root}" --project-root "{project-root}"`.
-- Modules and their help: `uv run "{skill-root}/scripts/registry.py" --project-root "{project-root}"`.
+- Modules and their help: `uv run "{project-root}/_bmad/scripts/knowledge.py" --root "<skills root>" --digest`.
 - Everything else: list the user's agent's skills folder; open a `SKILL.md` only when the name is unclear.
 
 From the discovery, decide for each installed skill: `required_skills` when the new skill invokes it, `recommended_skills` when it helps beside it, nothing otherwise.

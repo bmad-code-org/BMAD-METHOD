@@ -7,3 +7,11 @@ recommended_skills = [
   "bmad-deep-recon",
   "bmad-project-context",
 ]
+
+[skill.help]
+persona = "Mary, BA"
+phase = "analyze"
+when = "Pre-commitment discovery documents and experiments"
+not_when = "Product contract PRDs (John); ticket slicing (Sofia)"
+writes = "{output_folder}/{active_initiative}/<id>-<slug>/<id>-<slug>.md"
+after = ["bmad-agent-pm", "bmad-agent-po"]

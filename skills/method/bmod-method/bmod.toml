@@ -26,10 +26,13 @@ BMad Method is ready — the AI SDLC framework combining Spec-Driven Development
 Next step: run `bmad-project-context` to set up or optimize this repository's `AGENTS.md` (its agent context file).
 '''
 tour_highlights = [
-  "bmad-build — ship a bounded story, feature, or bug fix end-to-end with tests and review",
-  "bmad-build-auto — work through ready tickets unattended in an autonomous loop",
-  "bmad-code-review / bmad-walkthrough — deep code review or guided diff walkthrough",
-  "bmad-retrospective — capture lessons after an epic wraps up",
+  { skills = ["bmad-agent-pm", "bmad-agent-po", "bmad-build"], text = "**Greenfield, Brownfield & Quick Prototypes** — start from a blank repo, a massive legacy codebase, or a fast throwaway prototype first; every path is a first-class citizen with zero mandatory ceremony" },
+  { skills = ["bmad-agent-po", "bmad-agent-architect", "bmad-agent-pm"], text = "**Solo Devs, Teams & Enterprise** — scale smoothly from one bounded story to multi-team programs, parallel engineers and worktrees, Jira/Linear/GitHub ticket sync, and org-wide BMOD guardrails" },
+  { skills = ["bmad-build"], text = "**Right-Sized Builds** — ship a bounded story, feature, or bug fix end-to-end with planning, tests, and multi-lens review" },
+  { skills = ["bmad-project-context"], text = "**Repo Context & Agent Readiness** — craft, audit, and maintain a lean `AGENTS.md` so AI coding agents actually follow your repository's conventions" },
+  { skills = ["bmad-code-review"], text = "**Adversarial Code Review** — run parallel independent reviewer lenses with triaged findings on any diff, PR, or directory" },
+  { skills = ["bmad-walkthrough"], text = "**Guided Diff Walkthroughs** — walk step-by-step through a complex commit, PR, file, or folder with a knowledgeable guide" },
+  { skills = ["bmad-retrospective"], text = "**Epic Retrospectives** — verify the whole epic diff against its outcomes and fold hard-won lessons back into your workflow" },
 ]
 
 # Asked by `bmad setup`. Skills read the answer as modules.method.repo_topology.

@@ -1,0 +1,7 @@
+[bmod]
+code = "acme"
+version = "1.0.0"
+update_source = "github:example/acme"
+skills = ["acme-arch-review"]
+pre_install_message = ""
+post_install_message = ""

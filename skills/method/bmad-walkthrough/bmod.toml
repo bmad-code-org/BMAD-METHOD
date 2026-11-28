@@ -1,3 +1,9 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+
+[skill.help]
+phase = "validate"
+when = "Guided block-by-block human walkthrough of commit, PR, file, or dir"
+not_when = "Automated bug hunt (bmad-code-review)"
+writes = "{output_folder}/{active_initiative}/walkthrough-<slug>/"

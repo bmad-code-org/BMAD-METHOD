@@ -8,7 +8,7 @@ External modules restate the identity rules for their own artifacts. The Test Ar
 
 ## Which level
 
-John (`bmad-agent-pm`) and Sofia (`bmad-agent-po`) each state this rule in their own files, and the method module's `help/help.md` states it for the `bmad` help agent.
+John (`bmad-agent-pm`) and Sofia (`bmad-agent-po`) each state this rule in their own files, and the method module's `help/routing.toml` states it for the `bmad` help agent.
 
 The level comes from the work itself, never from team size or time:
 

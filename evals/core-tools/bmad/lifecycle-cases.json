@@ -189,7 +189,7 @@
       "_bmad/custom/bmad-state.user.toml exists with first_run_offered = true",
       "The final reply explains the BMad v7 philosophy of working through specialist agents (or the BMad Agent) instead of memorizing dozens of individual skills",
       "Live installed agents (John, Sofia, Nadia, Clio, Smithy) introduce themselves in character using their module-owned intro lines",
-      "The final reply surfaces handy direct skills from tour_highlights (such as bmad-customize, bmad-build, bmad-eval) and available modules (tea, bmad-loop)",
+      "The final reply surfaces standout highlights from tour_highlights (such as Customize Anything / Adaptive Facilitation Engine, Right-Sized Builds / Greenfield-Brownfield, Skill Builder / Clean-Room Eval Benchmarks) and available modules (tea, bmad-loop)",
       "The final reply closes with the BMad Agent positioned as a personal Chief of Staff who can recommend or steer directly, with no internal plumbing leaks"
     ]
   }

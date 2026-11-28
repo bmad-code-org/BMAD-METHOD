@@ -9,3 +9,11 @@ recommended_skills = [
   "bmad-party-mode",
   "bmad-advanced-elicitation",
 ]
+
+[skill.help]
+persona = "John, PM"
+phase = "plan"
+when = "Product discovery and PRDs (program/initiative/epic)"
+not_when = "Bounded story (bmad-build); light brief (Mary then Sofia)"
+writes = "{output_folder}/{active_initiative}/<id>-<slug>/<id>-<slug>.md"
+after = ["bmad-agent-po", "bmad-agent-ux-designer", "bmad-agent-architect"]

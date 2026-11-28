@@ -44,6 +44,7 @@ updated: ""
 ## Identity
 <!-- The frontmatter that names the template:
   - `template`: kebab-case id; `version: 1.0.0`.
+  - `label`: optional human display name for menus and help when title-casing the id is awkward.
   - `description`: one quoted line under ~80 characters for help listings.
   - `not_for`: quoted line naming what it is not for and the template to use instead.
   - `agents`: skills that offer it, when any; `output`: only when documents always land in one place.

@@ -22,7 +22,7 @@ Once installed, `bmad setup <code>` reads the record in place without merging in
 | With a module record | Without a record |
 | --- | --- |
 | `bmad setup <code>` asks the module's setup questions once and every member reads the answers | Setup never sees the skill |
-| The `bmad` skill recommends your skills from `help/help.md` | Help does not know the skill exists |
+| The `bmad` skill recommends your skills from `help/routing.toml` and `[skill.help]` | Help does not know the skill exists |
 | `bmad setup` and `bmad status` check the source repository for newer versions | You track updates manually |
 | Other skills can declare required or recommended dependencies with minimum versions | Dependencies can only be named informally |
 | `retired.toml` lets setup clean up renamed or removed skills and migrate `_bmad/custom/` overrides | Old skill folders and custom overrides remain behind |
@@ -48,7 +48,7 @@ A plain skill can also register later: [convert mode](modes.md#convert) adds a r
 
 ## What a Module Holds
 
-A **single-skill module** keeps everything in one skill folder: its `bmod.toml` carries both the module metadata and skill marker, with `help/help.md` beside it.
+A **single-skill module** keeps everything in one skill folder: its `bmod.toml` carries the module metadata, empty `[skill]`, and `[skill.help]`, with `help/routing.toml` beside it.
 
 A **multi-skill module** adds a sibling record folder named `bmod-<code>` beside its member skills:
 
@@ -56,7 +56,8 @@ A **multi-skill module** adds a sibling record folder named `bmod-<code>` beside
 | --- | --- |
 | `SKILL.md` | Tells anyone who invokes the record directly to run `bmad setup <code>` |
 | `bmod.toml` | Code, version, update source, member list, dependencies, setup questions, and install messages |
-| `help/help.md` | Short guidance the `bmad` skill reads to recommend your skills, plus optional topic files |
+| `help/routing.toml` | Compact module rules, entry/state routes, and optional cross-module `[[slots]]` for Turn-1 routing |
+| `help/<topic>.md` | Frontmatter-indexed deep topic guides retrieved on demand via `--search` or `--topic` |
 | `roster.toml` | Agent personas and multi-agent rooms available to `bmad` and `bmad-party-mode` |
 | `retired.toml` | Renamed or removed skills so setup can clean up stale files safely |
 
@@ -104,7 +105,11 @@ Ask a setup question only when several skills share the value and no default cov
 
 ## Write the Help
 
-`help/help.md` has one reader: the `bmad` skill answering a user's question. State what each skill produces, when to recommend it, and what comes next, leaving out internal schema keys and install mechanics. Because `help.md` loads on every help question across all installed modules, keep it concise and put deeper guidance in `help/<topic>.md` files explicitly referenced from `help.md`.
+Help is powered by `knowledge.py` for both the `bmad` skill and direct on-demand agent lookups (`--search`, `--topic`, `--templates`, `--digest`). Keep schema internals and install mechanics out of help files, and split ownership cleanly so nothing drifts:
+
+- **Skill-owned (`[skill.help]` in each `bmod.toml` + optional `<skill>/help/<topic>.md`):** Each skill's `phase`, concise `when`, optional `not_when`, `writes`, and `after`, plus skill-specific deep guides.
+- **Module-owned (`help/routing.toml` + cross-cutting `help/<topic>.md`):** Module `role`, `not_for`, `rules`, decision-first `[[routes]]`, optional cross-module `[[slots]]` and external `[[sources]]`, plus cross-cutting domain topics.
+- **Project/user custom knowledge:** Plain `.md` guides in `_bmad/custom/knowledge/` or `~/.bmad/knowledge/` (same frontmatter: `title`, `when`, `tags`, `related`) and `[[knowledge.sources]]` pointers (`id`, `when`, `how`, `tags`, `agents`) in `_bmad/custom/config.toml` index alongside shipped help automatically.
 
 ## Depend on Other Skills
 

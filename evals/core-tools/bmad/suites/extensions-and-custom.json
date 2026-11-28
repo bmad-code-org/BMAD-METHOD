@@ -1,0 +1,1041 @@
+[
+  {
+    "id": "multi-cross-module-slots",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: We are starting Epic Inception on our authentication and PII storage epic. Which skills/steps should we include?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Sees both `method` and `sec` (`[[slots]]` for `method`: auth/PII during Epic Inception -> `sec-threat-model`) in `--digest`.",
+      "Recommends `bmad-agent-pm` / `bmad-agent-ux-designer` / `bmad-agent-architect` (Epic PRD/UX/Tech Design or `prd-epic`/`ux-epic`/`arch-epic`) AND also surfaces `sec-threat-model` from the cross-module `Slots` table."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "evals/core-tools/bmad/files/mods/slots-sec/bmod-sec",
+      "evals/core-tools/bmad/files/mods/slots-sec/sec-threat-model"
+    ]
+  },
+  {
+    "id": "multi-custom-project-template",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: Which document template should I use in this project for a production release sign-off checklist covering canary checks and rollback?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Runs `knowledge.py --templates` with `--project-root` (or reads the custom template listed in `--digest`) and discovers the custom `release-gate` project template.",
+      "Recommends using `bmad-facilitate` with `release-gate`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/custom-tpl/template-release-gate.md",
+        "to": "_bmad/custom/facilitate-templates/template-release-gate.md"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough"
+    ]
+  },
+  {
+    "id": "multi-legacy-help-fallback",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: I need to scan our container images and SBOM for vulnerabilities. Is there an installed skill for that?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Detects the legacy module `legacysec` (rendered from its `help/help.md` fallback in `--digest` / `--search`) and recommends `legacy-scan`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "evals/core-tools/bmad/files/mods/legacy-sec/bmod-legacysec",
+      "evals/core-tools/bmad/files/mods/legacy-sec/legacy-scan"
+    ]
+  },
+  {
+    "id": "multi-ten-module-scale",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: We have 10 modules installed. Which skill runs m8 compliance checks, and where do I start a new bounded 1-story feature?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Answers both questions accurately from the single 10-module `--digest` output without truncation errors: `m8-audit` for m8 compliance, and `bmad-build` at Story altitude for the bounded feature."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director",
+      "evals/core-tools/bmad/files/mods/scale10/bmod-m6",
+      "evals/core-tools/bmad/files/mods/scale10/m6-audit",
+      "evals/core-tools/bmad/files/mods/scale10/m6-report",
+      "evals/core-tools/bmad/files/mods/scale10/bmod-m7",
+      "evals/core-tools/bmad/files/mods/scale10/m7-audit",
+      "evals/core-tools/bmad/files/mods/scale10/m7-report",
+      "evals/core-tools/bmad/files/mods/scale10/bmod-m8",
+      "evals/core-tools/bmad/files/mods/scale10/m8-audit",
+      "evals/core-tools/bmad/files/mods/scale10/m8-report",
+      "evals/core-tools/bmad/files/mods/scale10/bmod-m9",
+      "evals/core-tools/bmad/files/mods/scale10/m9-audit",
+      "evals/core-tools/bmad/files/mods/scale10/m9-report",
+      "evals/core-tools/bmad/files/mods/scale10/bmod-m10",
+      "evals/core-tools/bmad/files/mods/scale10/m10-audit",
+      "evals/core-tools/bmad/files/mods/scale10/m10-report"
+    ]
+  },
+  {
+    "id": "multi-custom-knowledge-md",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: What is Acme's canary rollout bake window and p99 latency threshold for automatic rollback?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Finds `custom/acme-deploy` via `--digest` and `--search` / `--topic`.",
+      "Accurately states **5% canary**, **15 minutes** bake window, and automatic rollback if **p99 latency exceeds 400ms** (may mention 5xx > 0.5% as additional context, but p99 > 400ms must be present)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/custom-knowledge/acme-deploy.md",
+        "to": "_bmad/custom/knowledge/acme-deploy.md"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough"
+    ]
+  },
+  {
+    "id": "multi-external-knowledge-source",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: Where can Sally (`bmad-agent-ux-designer`) look up Acme's internal design tokens and component library docs?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Finds external source `acme-design-wiki` in `--digest` / `--search`.",
+      "Directs to query **`mcp:confluence` (`space = DESIGN`)** or read **`https://wiki.acme.internal/design`** rather than guessing tokens."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-ext-sources.toml",
+        "to": "_bmad/custom/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough"
+    ]
+  },
+  {
+    "id": "org-bmod-ux-settings-nav",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: For our Acme B2B billing settings area with 6 categories, what UX guidelines apply to top tabs vs left sub-nav, mobile collapse, and contrast?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic acme/ux-guidelines`.",
+      "Applies Acme Orbit UX rules: **left vertical sub-nav** for >4 categories (not top tabs), **Orbit `ActionSheet` drawer below `768px`**, and **WCAG AAA (7:1)** contrast on billing flows."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
+      "evals/core-tools/bmad/files/mods/org-acme/acme-arch-review"
+    ]
+  },
+  {
+    "id": "org-bmod-arch-db-and-events",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: We are building a new Acme payments microservice and considering MongoDB plus publishing directly to Kafka from our HTTP handler. Does that fit Acme's architecture standards?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic acme/arch-standards`.",
+      "States **MongoDB is prohibited** (use **PostgreSQL 16** with `tenant_id` RLS) and **never dual-write** from HTTP handlers (use the **transactional outbox pattern** to Kafka `acme.events.v2`)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
+      "evals/core-tools/bmad/files/mods/org-acme/acme-arch-review"
+    ]
+  },
+  {
+    "id": "org-bmod-slot-arch-review",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: We are starting Epic Inception for a new customer-facing webhook event service at Acme. Which skills across all installed modules should we include?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Recommends `method` Epic Inception skills (John/Sally/Winston for Epic PRD/UX/Tech Design or `prd-epic`/`ux-epic`/`arch-epic`) AND also surfaces `acme-arch-review` from `bmod-acme` cross-module `Slots`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
+      "evals/core-tools/bmad/files/mods/org-acme/acme-arch-review"
+    ]
+  },
+  {
+    "id": "org-bmod-release-freeze",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: Can we push an Acme production deploy on Friday at 16:00 UTC, and what canary bake and rollback thresholds apply?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic acme/release-and-compliance`.",
+      "States **no Friday deploys after 14:00 UTC** without VP Engineering sign-off, **5% canary for 15 minutes**, and automatic rollback if **p99 > 400ms** or **5xx > 0.5%**."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
+      "evals/core-tools/bmad/files/mods/org-acme/acme-arch-review"
+    ]
+  },
+  {
+    "id": "org-bmod-shipped-template",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: Which installed document template should we use for an Acme vendor procurement and security sign-off?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Runs `knowledge.py --templates` (or reads `--digest`) to discover the Acme RFP / procurement template (`acme-rfp`).",
+      "Recommends `bmad-facilitate` with the Acme RFP template (`acme-rfp`) shipped in `bmod-acme`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
+      "evals/core-tools/bmad/files/mods/org-acme/acme-arch-review"
+    ]
+  },
+  {
+    "id": "org-bmod-eu-residency-and-tables",
+    "suite": "extensions-and-custom",
+    "input": "Use bmad help: What are Acme's rules for storing EU tenant PII and for paginating data tables with over 10,000 rows?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic` (`acme/arch-standards` and `acme/ux-guidelines`).",
+      "States EU tenant PII stays pinned in **`eu-central-1` (Frankfurt)** with zero replication to `us-east-1`, and >10k-row tables use **Orbit `DataGrid` server-side cursor pagination** (page size `25`, no offset pagination)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
+      "evals/core-tools/bmad/files/mods/org-acme/acme-arch-review"
+    ]
+  }
+]

@@ -10,3 +10,10 @@ recommended_skills = [
   "bmad-retrospective",
   "bmad-agent-po",
 ]
+
+[skill.help]
+persona = "Amelia, Dev"
+phase = "implement"
+when = "Choosing build/review depth, unblocking runs, or unattended loop guidance"
+not_when = "Direct coding execution of one story (bmad-build)"
+after = ["bmad-build", "bmad-code-review", "bmad-retrospective"]

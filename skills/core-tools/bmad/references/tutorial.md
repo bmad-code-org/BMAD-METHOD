@@ -16,7 +16,7 @@ Keep it punchy and scannable across five tight beats:
 
 - **The BMad v7 philosophy (2–3 sentences):** Especially helpful if you've used earlier versions — you do **not** need to memorize a wall of individual skills. In BMad v7, you work through **specialist agents** by name, or come straight to me.
 - **Meet your team (in character):** Say you'll let your installed specialists introduce themselves, then present each agent from `roster.py --brief` speaking 1–2 lively lines in character using their `icon`, `name`, `title`, and `intro` (skip if no agents are installed yet).
-- **Handy direct skills:** Show the `tour_highlights` returned by `modules.py catalog` across installed modules as a crisp bullet list of standalone tools worth knowing right away so the user never has to ask later.
+- **Standout capabilities & direct tools:** Show the `tour_highlights` returned by `modules.py catalog` across installed modules as a crisp, plain-English bullet list (no raw kebab-case slugs) so the user immediately sees what is unlocked here.
 - **Other official modules you can add:** Briefly list uninstalled modules from `available` (`name`, `code`, one-line `summary`) and mention you can add or remove modules anytime.
 - **Starter prompts:** Suggest 2–3 concrete starter prompts tailored to what is installed in this project.
 

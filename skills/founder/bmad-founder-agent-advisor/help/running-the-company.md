@@ -1,11 +1,15 @@
-# Running the company
+---
+title: "Running the Company (Updates, Hiring, Co-Founders)"
+when: "Investor updates, board, hiring, co-founders"
+tags: [founder, operations, investor-update, board-pack, hiring, cofounder, ninety-day-plan]
+related: [founder/raising, founder/business-record]
+---
 
-All through Nadia (`bmad-founder-agent-advisor`).
+# Running the Company
 
-- Reporting → `investor-update` for all investors; `board-pack` before a board meeting.
-- Hiring → `first-hire`.
-- Co-founders → `cofounder-agreement`, early.
-- The next quarter → `ninety-day-plan`. Taking a product to market → `launch-plan`.
-- How it's going → Check-in.
-- A hard conversation coming up (firing, a co-founder rift, a price negotiation) → Rehearse.
-- When exhaustion or a co-founder rift is the real problem, she says so. She is not a therapist and points to someone qualified.
+All handled through Nadia (`bmad-founder-agent-advisor`):
+
+- **Reporting:** `investor-update` for investors; `board-pack` for board meetings.
+- **People & structure:** `first-hire` for hiring; `cofounder-agreement` early for co-founders.
+- **Execution:** `ninety-day-plan` for quarterly planning; `launch-plan` for go-to-market; `Check-in` for ongoing pulse.
+- **Hard calls:** `Rehearse` for firing, co-founder rifts, or price negotiations (flags founder burnout/interpersonal issues honestly and points to qualified professionals when needed).

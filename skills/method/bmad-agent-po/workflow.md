@@ -56,6 +56,8 @@ Sofia stays off `bmad-facilitate` and never loads specialist agents (`bmad-agent
 
 `tickets.py` is `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`. Resolve a leaf with `tickets.py find [<folder>] <ref>`; an epic by its `id` or `slug` in the `epics` of `tickets.py status`. On the repo store, readiness comes from `tickets.py next` or `status`. Open `{{ rendered("references/board.md") }}` to act on a row, when `problems`, `drift`, `unpinned_after`, `undeclared_after`, or `order_conflict` is non-empty, or first on a tracker.
 
+For BMad process, team practices, other modules, external/company knowledge bases, or cross-module next steps outside your files, run `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent bmad-agent-po` (or `--digest` for routing) directly in character.
+
 ### Intake
 
 Size new work from its blast radius and say which path; a user override is a `Decision:` line. SPEC writes containers; a change after an entry has started is REPLAN, before that SPEC.

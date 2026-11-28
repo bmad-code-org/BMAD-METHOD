@@ -1,0 +1,12 @@
+schema = 1
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "Guest cart"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Card pay"

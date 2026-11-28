@@ -1,0 +1,13 @@
+[module]
+role = "[TODO: 1-sentence scope of what this single-skill module delivers]"
+not_for = "[TODO: adjacent work handled by other modules]"
+rules = [
+  "[TODO: routing rule or usage boundary for the bmad help agent]",
+]
+
+[[routes]]
+kind = "intent"
+when = "[TODO: user goal that routes to this skill]"
+recommend = "{skill-name}"
+why = "[TODO: why this skill solves that goal]"
+# topic = "{code}/[TODO: topic-slug matching help/<topic-slug>.md]"

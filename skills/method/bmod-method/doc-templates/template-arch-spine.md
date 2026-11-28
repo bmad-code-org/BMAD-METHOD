@@ -1,6 +1,7 @@
 ---
 title: ""
 template: arch-spine
+label: "Architecture Spine"
 version: 1.0.0
 category: delivery
 description: "Initiative architecture spine: stack, service seams, AD-n invariants and contract index."

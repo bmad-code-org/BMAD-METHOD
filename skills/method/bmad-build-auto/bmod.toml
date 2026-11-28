@@ -1,3 +1,10 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+
+[skill.help]
+phase = "implement"
+when = "Building a custom factory or unattended loop harness similar to bmad-loop"
+not_when = "Direct user invocation or interactive delivery (use bmad-build)"
+writes = "story-<slug>-plan.md"
+after = ["bmad-retrospective"]

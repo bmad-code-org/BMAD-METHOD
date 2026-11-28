@@ -1,6 +1,7 @@
 ---
 title: ""
 template: prd
+label: "Initiative PRD"
 version: 1.4.0
 description: "Outcomes, guardrails and the epic map for work with several capabilities."
 not_for: "Multi-initiative programs (`prd-program`); one capability's detailed requirements (`prd-epic`); deciding whether to build (`opportunity`) or writing down why (`brief`); a hobby project, or an idea to try before committing (`prototype-plan`); a regulated or contracted baseline (`srs`); what a business signs for when the builder is a separate party (`brd`)."

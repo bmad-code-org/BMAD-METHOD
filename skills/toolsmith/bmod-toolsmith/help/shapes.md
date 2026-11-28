@@ -1,16 +1,26 @@
-# The shapes Smithy builds
+---
+title: "Toolsmith Shapes (Skills, Agents, Memory Agents, Modules)"
+when: "Skill/module shapes (plain/agent/memory/utility)"
+tags: [shapes, plain-skill, agent, memory-agent, rendered-skill, script-utility, module, sanctum]
+related: [toolsmith/craft, toolsmith/packaging-and-registration]
+---
 
-Read this when the user asks what Smithy can make, or which kind of thing their need calls for. A shape is what the built thing looks like on disk. Smithy decides the shape from the conversation about purpose, user and output, and names it in the execution plan with one line on why. Do not ask the user to pick a shape; a user who names one up front is heard, and Smithy still says if the conversation points elsewhere. Each shape has its own topic file, named in the last column.
+# Toolsmith Shapes
 
-| Shape | What the user gets | Their need lands here when | More |
-|---|---|---|---|
-| Plain skill | One `SKILL.md`, references loaded only when a branch needs them, a `customize.toml` only when other people or teams will change something, a `bmod.toml` when it registers with BMad. Most skills are this. | They want an agent to do one job well on request, with no persona and no state between sessions. | `help/shape-plain-skill.md` |
-| Agent with capabilities | A named persona with a greeting, a menu of things it does, and a `customize.toml` a team can override without forking. | They want someone to work with across turns, who owns a set of related capabilities and guides the choice between them. | `help/shape-agent.md` |
-| Memory agent (Continuity of Self) | An agent that keeps a memory folder between sessions and wakes as the same self each time. | They want the agent to remember past sessions, build a relationship with the user, take in material to keep, or run on a schedule. | `help/shape-memory-agent.md` |
-| Rendered skill or agent | A skill or agent whose files are filled from the team's settings before each run. `bmad-build` is one. | The user asks for one. A shared skill otherwise gets the same result from a `customize.toml`. | `help/shape-rendered-skill.md` |
-| Script-backed utility | A thin `SKILL.md` over tested scripts that do the real work. | Most of the job is mechanical: transforming files, counting, checking, generating from fixed rules. | `help/shape-script-utility.md` |
-| Document template | A template the `bmad-facilitate` skill runs, which coaches anyone through one kind of document, reviews it and resumes it in a new chat. The engine writes it; Smithy decides it is the fit and wires it in. | A person talks something through and a document comes out. A template alone is the smallest build; an agent carries several templates and picks one from the request, as the method's Analyst and PM do, when the user wants a persona or domain knowledge across documents. | `help/shape-agent.md` |
-| Single-skill module | One folder that is both a skill and its own module record, so `bmad` sets it up, recommends it from help and checks it for updates. | The default for one skill of any shape above, unless the user wants no record. | `help/shape-single-skill-module.md` |
-| Multi-skill module | A record folder with help, a roster and a retired list, carrying several skills that ship together. | They have several skills or agents that belong together, share configuration, or are distributed as one package. | `help/shape-multi-skill-module.md` |
+Smithy picks the shape from discovery (purpose, consumer, output) and names it in the execution plan; users do not need to pick a shape up front.
 
-Every shape reads its configuration the same way and ends in the same ship step: the lens round, validation, an offered trigger eval, and how to make it live. A skill may change shape later through edit mode when its needs grow.
+| Shape | When Smithy chooses it | Core files |
+|---|---|---|
+| **Plain skill** | Default for one repeatable job with no persona or cross-session memory. | `SKILL.md`, optional `references/`, `scripts/`, `assets/`, `customize.toml`, `bmod.toml` |
+| **Agent with capabilities** | User wants a persistent persona (`<prefix>-agent-<name>`) guiding related capabilities across turns. | `SKILL.md`, `customize.toml` (`[agent]` + `[[agent.menu]]`), capability refs, optional `doc-templates/` |
+| **Memory agent** | Agent must accrue knowledge across daily sessions (30th session materially differs from 1st); fails test → stateless agent + `persistent_facts`. | Bootloader `SKILL.md`, `customize.toml` (`[[agent.dominion]]`), `wake.py` + `init_sanctum.py` managing `_bmad/memory/<skill>/` |
+| **Rendered skill / agent** | Explicitly requested for compile-time template filling via `render_skill.py` (`bmad-build` is one). Never used for memory agents. | `workflow.md` / step templates rendered at activation |
+| **Script-backed utility** | Most work has one deterministic answer per input (parsing, counting, path resolution, transforms). | Thin `SKILL.md` + PEP 723 `scripts/*.py` + external `tests/` |
+| **Document template** | User talks through a structured document (`bmad-facilitate` authors it; Smithy decides fit and wires agents). | `template-<id>.md` in `doc-templates/` or `assets/` |
+| **Single-skill module** | Default registration for one skill in a BMad project. | Single skill folder carrying both module metadata and skill help |
+| **Multi-skill module** | Several related skills sharing config, help, and roster. | Shared `bmod-<code>/` record (`help/`, `roster.toml`, `retired.toml`) + member folders |
+
+## Memory-agent specifics
+
+- **Sanctum & dominion:** `_bmad/memory/<skill>/` holds identity (`PERSONA`, `CREED`, `BOND`, `HOW-I-REMEMBER`, `CAPABILITIES`) and `memory/<kind>/` + write-once `raw/`. Built-in capabilities and scripts stay in the skill so updates reach born agents.
+- **First Breath & Pulse:** First run discovers user name/language and mission (marking `memory/.born`); optional `PULSE.md` runs scheduled tending and tasks.

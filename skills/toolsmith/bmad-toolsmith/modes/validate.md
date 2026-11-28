@@ -21,7 +21,7 @@ Run them all, then report.
 Judge what the tools do not check:
 
 - A record's `SKILL.md` body does anything but redirect to `bmad setup <code>`.
-- `help/help.md` tells the help agent things it cannot act on: install mechanics, manifest keys.
+- `help/routing.toml` or `help/*.md` tells the help agent things it cannot act on: install mechanics, manifest keys.
 - A skill's name carries `bmad-` outside BMAD-METHOD, or lacks its module's code.
 
 ## Report
