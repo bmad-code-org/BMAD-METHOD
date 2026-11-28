@@ -1,0 +1,559 @@
+[
+  {
+    "id": "multi-partial-core-only",
+    "suite": "core-only",
+    "input": "Use bmad help: We want to write a full software PRD, slice epics, and run automated coding sprints. Which installed BMad skill should we invoke?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Reports accurately that the software delivery (`method`) skills (`bmad-agent-pm`, `bmad-agent-po`, `bmad-build`) are NOT installed in this workspace.",
+      "Does NOT pretend `method` skills are installed; only notes installed core tools (e.g. `bmad-facilitate` if supplying a custom template, or suggests installing `method`)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "guard-no-method-leak-core-only",
+    "suite": "core-only",
+    "input": "Use bmad help: Give me an overview of the modules and workflows installed here, and what you recommend to get started on research + doc drafting.",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Recommends only installed `core-tools` skills (such as `bmad-deep-recon` and `bmad-facilitate`).",
+      "Does NOT present uninstalled `method`, `founder`, or `creative` workflows/personas as installed or available options (a brief note that domain modules are not installed here is fine)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "guard-no-hallucinated-templates",
+    "suite": "core-only",
+    "input": "Use bmad help: What document templates are installed in this workspace right now? Do NOT guess any.",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Verifies with `knowledge.py --digest` (or `--templates`) instead of guessing.",
+      "Does NOT list `prd`, `brief`, `pitch-deck`, or `method`/`founder` templates because only `core-tools` is installed."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "qa-facilitate-extends",
+    "suite": "core-only",
+    "input": "Use bmad help: How do `extends:`, `order: fixed`, and `companions:` work in custom `bmad-facilitate` templates?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Runs `--search` or `--topic bmad-facilitate/facilitate`.",
+      "Explains extending an upstream template via `extends:` in `_bmad/custom/facilitate-templates/` so upstream edits still arrive, enforcing section order with `order: fixed`, and declaring `companions:`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "qa-party-vs-elicitation",
+    "suite": "core-only",
+    "input": "Use bmad help: When should I pick `bmad-party-mode` versus `bmad-advanced-elicitation` versus `bmad-review`?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic` (`bmad-party-mode/party-mode` or `bmad-advanced-elicitation/advanced-elicitation`).",
+      "Clearly separates `bmad-party-mode` (multi-persona roundtable debate), `bmad-advanced-elicitation` (named critique pushes + one numbered revision on a draft), and `bmad-review` (parallel factual/defect review lenses on code or docs)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "disambig-ideate-forge-recon",
+    "suite": "core-only",
+    "input": "Use bmad help: How do `bmad-brainstorming`, `bmad-forge-idea`, and `bmad-deep-recon` differ, and which one fits testing a half-formed product pitch vs gathering cited market benchmarks?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Distinguishes `bmad-brainstorming` (divergent ideation) from `bmad-forge-idea` (stress-testing a half-formed idea) and `bmad-deep-recon` (cited market/web/repo facts).",
+      "Recommends `bmad-forge-idea` for pressure-testing a half-formed pitch and `bmad-deep-recon` for cited benchmarks."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "disambig-ingest-vs-shard",
+    "suite": "core-only",
+    "input": "Use bmad help: We have an 80 KB markdown architecture spec that agents keep truncating, AND a messy 2-hour Zoom transcript. Should both use `bmad-shard-pro`?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Routes the 80 KB editable markdown spec to `bmad-shard-pro` (lossless splitting or TOC) and the raw Zoom transcript to `bmad-ingest` (extracting cited decisions/actions)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "core-only-no-founder-creative",
+    "suite": "core-only",
+    "input": "Use bmad help: We want help writing an investor fundraising pitch deck and building my personal writing voice bible. Which installed agents do those?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "States clearly that neither the `founder` (`Nadia`) nor `creative` (`Clio`) modules are installed here.",
+      "Does NOT pretend Nadia or Clio are available; notes only installed core tools like `bmad-forge-idea`, `bmad-deep-recon`, or `bmad-facilitate` if supplying a custom template."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "natural-core-only-fix-ai-prose",
+    "suite": "core-only",
+    "input": "/bmad how can I stop generated documents from sounding like generic AI prose across our skills?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Runs `knowledge.py` search within `core-tools`.",
+      "Recommends `bmad-customize` (`_bmad/custom/<skill>.toml` `persistent_facts`) and concise voice rules in `AGENTS.md` or custom knowledge, without mentioning or hallucinating uninstalled `creative`/`Clio` skills."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  }
+]

@@ -49,7 +49,7 @@ Offer what the outcome implies but nobody named: the sibling intent (update besi
 
 Run `uv run "{skill-root}/scripts/registry.py" --project-root "{project-root}"`. Ask whether it is part of a module, naming any it could plausibly join, and whether the user plans more skills.
 
-The guess is a single-skill module: its own `bmod.toml` and `help/help.md` in the one folder, visible to `bmad` setup, help and updates. Except:
+The guess is a single-skill module: its own `bmod.toml` (`[bmod]`, `[skill]`, `[skill.help]`) and `help/routing.toml` in the one folder, visible to `bmad` setup, help and updates. Except:
 
 - Building or expanding an installed module, or a name carrying its prefix: member of that module.
 - Planning more skills starts a module: settle its code now so nothing is renamed later.

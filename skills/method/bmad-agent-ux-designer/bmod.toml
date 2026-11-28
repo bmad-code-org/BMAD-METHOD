@@ -11,3 +11,11 @@ recommended_skills = [
   { skill = "bmad-party-mode", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
   { skill = "bmad-advanced-elicitation", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
 ]
+
+[skill.help]
+persona = "Sally, UX"
+phase = "plan"
+when = "UX-first/PRD-backed DESIGN.md, EXPERIENCE.md, brand, mockups"
+not_when = "Non-UI backend/infra work (Winston or bmad-build)"
+writes = "<id>-<slug>/ (DESIGN.md, EXPERIENCE.md, mockups)"
+after = ["bmad-agent-po", "bmad-agent-architect"]

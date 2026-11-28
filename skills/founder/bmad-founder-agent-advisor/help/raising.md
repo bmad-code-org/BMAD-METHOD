@@ -1,14 +1,20 @@
-# Raising money
+---
+title: "Founder Fundraising, Decks, and Term Sheets"
+when: "Fundraising, pitch decks, investors, term sheets"
+tags: [founder, fundraising, pitch-deck, investors, term-sheet, proposal, accelerator, data-room]
+related: [founder/money, founder/running-the-company]
+---
 
-All through Nadia (`bmad-founder-agent-advisor`).
+# Fundraising, Decks, and Term Sheets
 
-- Starting a raise → `fundraising-plan`.
-- A grant, a bid or a written funding request → `proposal`.
-- YC, Techstars and similar → `accelerator-application`.
-- A deck → `pitch-deck`.
-- Who to ask → Pipeline.
-- Before or after a call → Meeting.
-- A cold email or intro request → Outreach.
-- A term sheet or SAFE → Terms.
-- Diligence coming → Data room.
-- Practice in front of several investors → the pitch room (`bmad-party-mode`, room `pitch-room`); one person, such as a partner meeting → Rehearse.
+All handled through Nadia (`bmad-founder-agent-advisor`):
+
+| Need | Recommend |
+|---|---|
+| Starting a fundraise / pipeline | `fundraising-plan` / Nadia `Pipeline` |
+| Grant, bid, or written funding request | `proposal` |
+| Accelerator application (YC, Techstars, etc.) | `accelerator-application` |
+| Investor pitch deck | `pitch-deck` (renders HTML slide view by default) |
+| Cold emails / pre-call or post-call prep | Nadia `Outreach` / `Meeting` |
+| Term sheet, SAFE, or diligence prep | Nadia `Terms` (not a lawyer) / `Data room` |
+| Pitch practice | `pitch-room` (`bmad-party-mode`) or `Rehearse` for 1:1 partner prep |

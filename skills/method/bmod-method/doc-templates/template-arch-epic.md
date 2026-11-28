@@ -1,6 +1,7 @@
 ---
 title: ""
 template: arch-epic
+label: "Epic Technical Design"
 version: 1.0.0
 category: delivery
 description: "Epic tech design against live code: story contracts, schemas, migrations and state flows."

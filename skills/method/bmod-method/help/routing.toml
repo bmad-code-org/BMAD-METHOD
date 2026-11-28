@@ -1,0 +1,108 @@
+[module]
+role = "Software delivery across Story -> Epic -> Initiative (+ optional Program) via Intent-Spec Tree."
+not_for = "Creative writing/talks (creative), startup finance (founder), or skill authoring (toolsmith)."
+status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status'
+docs_url = "https://docs.bmad-method.org/"
+rules = [
+  "Initiatives write to {output_folder}/{active_initiative}/ (or {output_folder}/ if unset).",
+  "Lowest altitude holding blast radius; session count never forces an epic.",
+  "Fresh chat per specialist: Sofia never runs John/Sally/Winston inline.",
+  "Recommend across all installed modules/custom templates; state gaps plainly.",
+  "Stop when intent, checks, and review findings settle — not every skill.",
+]
+
+[[routes]]
+kind = "entry"
+when = "Typo, config tweak, or line edit"
+recommend = "Direct edit (no skill)"
+why = "Skip skill overhead for trivial bounded edits."
+
+[[routes]]
+kind = "entry"
+when = "1 bounded story (even 2+ sessions)"
+recommend = "bmad-build"
+alt = ["bmad-agent-po (backlog/)"]
+why = "60s preamble + 1-line check; promote on cross-epic coupling."
+topic = "method/altitudes"
+
+[[routes]]
+kind = "entry"
+when = "1 cohesive multi-story capability (epic-*)"
+recommend = "bmad-agent-pm (prd-epic)"
+alt = ["bmad-agent-po (settled)"]
+why = "Auto Mini-Spine or PM discovery."
+topic = "method/altitudes"
+
+[[routes]]
+kind = "entry"
+when = "2+ coupled capabilities (initiative-*)"
+recommend = "bmad-agent-pm (prd)"
+alt = ["bmad-agent-analyst", "bmad-agent-ux-designer (ux-system)", "bmad-agent-po (settled)"]
+why = "Thin spine + optional ux-system/arch-spine before SOT."
+topic = "method/altitudes"
+
+[[routes]]
+kind = "entry"
+when = "Multiple initiatives under one goal (program-*)"
+recommend = "bmad-agent-pm (prd-program) + bmad-agent-architect (arch-enterprise)"
+alt = ["bmad-agent-analyst", "bmad-agent-po"]
+why = "Scale by cross-initiative coupling."
+topic = "method/altitudes"
+
+[[routes]]
+kind = "state"
+when = "Unadopted runs or open contradictions"
+recommend = "bmad-agent-po"
+why = "Reconciles companions and surfaces conflicts."
+topic = "method/ticketing-and-epics"
+
+[[routes]]
+kind = "state"
+when = "Container exists, unsliced"
+recommend = "bmad-agent-po"
+alt = ["bmad-agent-ux-designer (ux-system)", "bmad-agent-architect (arch-spine/enterprise)"]
+why = "Slices PRD verbatim into thin children."
+topic = "method/planning-skills"
+
+[[routes]]
+kind = "state"
+when = "Epic refined: false (Epic Inception)"
+recommend = "bmad-agent-pm (prd-epic)"
+alt = ["bmad-agent-po", "bmad-agent-ux-designer (ux-epic)", "bmad-agent-architect (arch-epic)"]
+why = "PM/Design/Eng alignment handoff before slicing."
+topic = "method/epic-sizing-and-inception"
+
+[[routes]]
+kind = "state"
+when = "Epic refined: true, no stories yet"
+recommend = "bmad-agent-po"
+why = "Slices chunky journey stories + Refined Stories."
+topic = "method/ticketing-and-epics"
+
+[[routes]]
+kind = "state"
+when = "Refined/ready stories exist"
+recommend = "bmad-build"
+why = "Fresh chat per story covering every AC."
+topic = "method/implementation-skills"
+
+[[routes]]
+kind = "state"
+when = "Blocked ticket or requirement pivot"
+recommend = "bmad-agent-po (REPLAN)"
+why = "Single front door: maps cross-epic/companion blast radius, routes only invalidated PRD/UX/arch updates (John/Sally/Winston), then re-slices unstarted work."
+topic = "method/working-in-an-organization"
+
+[[routes]]
+kind = "state"
+when = "All epic stories built, done, or dropped"
+recommend = "bmad-retrospective"
+why = "Whole-epic diff check against Done when, then Sofia (bmad-agent-po) closes the epic."
+topic = "method/validation-skills"
+
+[[routes]]
+kind = "intent"
+when = "v6 project (epics.md, sprint-status.yaml) or pre-tickets/"
+recommend = "bmad migrate method"
+why = "Upgrades v6/legacy artifacts into v7 ticket tree."
+topic = "method/v6-to-v7"

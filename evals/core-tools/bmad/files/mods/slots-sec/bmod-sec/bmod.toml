@@ -1,0 +1,7 @@
+[bmod]
+code = "sec"
+version = "1.0.0"
+update_source = "github:example/sec"
+skills = ["sec-threat-model"]
+pre_install_message = ""
+post_install_message = ""

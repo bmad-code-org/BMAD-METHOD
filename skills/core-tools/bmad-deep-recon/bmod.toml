@@ -1,3 +1,8 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+
+[skill.help]
+phase = "anytime"
+when = "Cited web/git/repo research, bake-offs, report distillation"
+writes = "{output_folder}/{active_initiative}/research-<topic>/research-<topic>.md"

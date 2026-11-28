@@ -1,3 +1,9 @@
 [skill]
 bmod = "bmod-toolsmith"
 source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
+
+[skill.help]
+phase = "validate"
+when = "Baseline, variant, quality, trigger, or matrix evals on existing cases"
+not_when = "Authoring/editing a skill first (bmad-toolsmith)"
+writes = "<skill-path>/.eval-results/<run>/ (or configured reports_folder)"

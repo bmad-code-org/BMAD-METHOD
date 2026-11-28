@@ -1,26 +1,30 @@
-# Making a team's BMad follow shared rules
+---
+title: "Team Adoption and Shared Rules"
+when: "Team _bmad/custom/, AGENTS.md, hooks, .user.toml"
+tags: [team, adoption, customization, config, baseline, overrides, user-toml]
+related: [bmad-customize/customization, bmad-facilitate/facilitate]
+---
 
-Open this when a lead wants every teammate's BMad to use the same rules, tools, templates, publishing targets, or paths. `bmad-customize` writes each change; this file is for choosing where a rule goes. How overrides merge is in `help/customization.md`.
+# Team Adoption and Shared Rules
 
-## Pick the place by scope
+Teams enforce shared conventions through committed overrides under `{project-root}/_bmad/custom/` and short repo rules in `AGENTS.md`, while individuals keep experiments in gitignored `.user.toml` files (and optional global `~/.bmad/` layers).
 
-| The rule applies to | Put it in |
-|---|---|
-| Every workflow one agent runs | That agent skill's team override |
-| One workflow | That workflow skill's team override |
-| Several workflows | One override per workflow |
-| A shared path or a setup answer | Central config, `_bmad/custom/config.toml`, edited by hand |
-| Every session, even with no skill active | The repository's `AGENTS.md`, kept short |
+## Choose the file by scope
 
-Team override files live under `_bmad/custom/` and are committed, so teammates get a change on their next pull. Personal `.user.toml` files stay out of git and win over the team file. Remind the user to commit after `bmad-customize` writes a team file.
+| Scope | Where it goes | Committed |
+|---|---|---|
+| Every session, even outside BMad skills | `{project-root}/AGENTS.md` (keep short and verified) | Yes |
+| Shared central paths or setup answers | `_bmad/config.toml` or `_bmad/custom/config.toml` | Yes |
+| Every workflow one agent runs | `_bmad/custom/<agent-skill>.toml` via `bmad-customize` | Yes |
+| One workflow skill | `_bmad/custom/<workflow-skill>.toml` via `bmad-customize` | Yes |
+| Personal overrides / experiments | `_bmad/custom/<skill>.user.toml` (or `~/.bmad/custom/`) | No |
+| Shared document templates / extensions | `_bmad/custom/facilitate-templates/` or `_bmad/custom/ingest-templates/` | Yes |
+| Shared team knowledge & external sources | `_bmad/custom/knowledge/*.md` (`~/.bmad/knowledge/` personal) or `[[knowledge.sources]]` in `_bmad/custom/config.toml` | Yes |
 
-## What a team can set
+## What teams configure most often
 
-- **Standing facts.** Sentences every run must respect ("Our org is AWS-only"), or a pointer to a standards document the team already maintains, which is better than copying it.
-- **Required tools.** Name the exact tool and when to call it. Teammates need that tool connected.
-- **Publishing on completion.** Instructions that run once after a skill writes its output, such as posting the document to a wiki or opening a ticket. They should ask before any action teammates will see.
-- **Writing standards and knowledge sources**, on the skills that expose them.
-- **Templates.** Point a skill at the team's own template, kept in the repository. Start from a copy of the shipped one and keep its headings. `bmad-facilitate` reads libraries instead: add or replace a file in `_bmad/custom/facilitate-templates/`, or add rules to a shipped template (`help/facilitate.md`).
-- **Output locations and shared paths**, pinned in central config. Pin only what the whole team must share.
-
-Not every skill exposes every one of these. `bmad-customize` lists what a given skill allows and never invents a field.
+- **Standing facts (`persistent_facts`):** Short rules or pointers to existing standards docs (prefer linking a living standards doc over copying it).
+- **Required tools & MCPs:** Name exact tools and when to call them.
+- **Completion hooks (`on_complete`):** Post-run actions (e.g., publishing to a wiki or tracker); ask before any team-visible write.
+- **Templates & extensions:** Extend shipped templates with `extends: <id>` in `_bmad/custom/facilitate-templates/` so upstream updates still arrive.
+- **Weekly baseline promotion:** Let engineers experiment in `.user.toml` files and review weekly to promote proven rules into committed `_bmad/custom/<skill>.toml` files.

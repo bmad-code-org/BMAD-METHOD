@@ -1856,14 +1856,14 @@ class BmadSetupRepairTests(unittest.TestCase):
             bmad = project / "_bmad"
             installed_names = {p.name for p in (bmad / "scripts").iterdir()}
             self.assertEqual(installed_names, set(setup.SHARED_SCRIPTS))
-            for excluded in ("setup.py", "migrate_v6.py", "knowledge.py", "validate_manifests.py", "stamp_release.py"):
+            for excluded in ("setup.py", "migrate_v6.py", "validate_manifests.py", "stamp_release.py"):
                 self.assertFalse((bmad / "scripts" / excluded).exists(), excluded)
             self.assertFalse((bmad / "core-tools").exists())
             self.assertFalse((bmad / "quiet").exists())
             self.assertTrue(status_report(self, project, skill)["current"])
 
             # Simulate an older project with leaked shared scripts and legacy module .gitkeep / pick_methods.py.
-            for leaked in ("setup.py", "migrate_v6.py", "knowledge.py", "validate_manifests.py", "stamp_release.py"):
+            for leaked in ("setup.py", "migrate_v6.py", "validate_manifests.py", "stamp_release.py"):
                 write(bmad / "scripts" / leaked, "# legacy\n")
             write(bmad / "core-tools" / "scripts" / ".gitkeep", "")
             write(bmad / "core-tools" / "scripts" / "pick_methods.py", "# legacy\n")

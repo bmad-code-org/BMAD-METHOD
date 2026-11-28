@@ -9,5 +9,7 @@ post_install_message = """Toolsmith is installed.
 Ask for Smithy to create BMad or standalone skills, workflows, agents, or distributable BMOD modules (ideal for packaging organizational customizations and context), optimize external skills for your specific model or harness, and integrate them into the BMad ecosystem.
 bmad-eval measures whether a skill works: baseline, variant, quality, and trigger runs."""
 tour_highlights = [
-  "bmad-eval — benchmark a skill's quality, baseline, variants, and trigger accuracy",
+  { skills = ["bmad-toolsmith"], text = "**Skill Builder, Optimizer & Custom Persona Forge** — craft standalone or BMad skills for any coding agent, design custom agent personas, optimize external skills for your model/harness, and package org rules into shareable BMOD modules" },
+  { skills = ["bmad-toolsmith"], text = "**Memory-Backed AI Assistants** — author your own customized agent assistants with persistent cross-session memory that learn and evolve with you" },
+  { skills = ["bmad-eval"], text = "**Clean-Room Eval Benchmarks** — prove any skill actually works with quality, baseline, variant, cross-model, and trigger-accuracy benchmarks" },
 ]

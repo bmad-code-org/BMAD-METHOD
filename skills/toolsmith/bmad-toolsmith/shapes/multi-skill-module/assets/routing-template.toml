@@ -1,0 +1,31 @@
+[module]
+role = "[TODO: 1-sentence scope of what this module delivers]"
+not_for = "[TODO: adjacent domains belonging to other modules]"
+# status_script = 'uv run "{project-root}/_bmad/{code}/scripts/status.py" --project-root "{project-root}"'
+# docs_url = "https://[TODO: docs URL]"
+rules = [
+  "[TODO: hard routing or boundary rule for the bmad help agent]",
+]
+
+[[routes]]
+kind = "intent"
+when = "[TODO: user request or entry condition]"
+recommend = "[TODO: skill-name]"
+# alt = ["[TODO: optional alternative skill]"]
+why = "[TODO: why this skill fits this condition]"
+# topic = "[TODO: optional module/topic-slug matching help/<topic-slug>.md]"
+
+# Optional cross-module seam when another installed module owns an adjacent capability:
+# [[slots]]
+# module = "[TODO: target module code, e.g. method]"
+# when = "[TODO: when to hand off across module boundaries]"
+# recommend = "[TODO: target skill]"
+# why = "[TODO: reason for handoff]"
+
+# Optional external or tool-backed knowledge pointers indexed alongside help topics:
+# [[sources]]
+# id = "{code}-docs"
+# when = "[TODO: when an agent should consult this external knowledge base]"
+# how = "[TODO: MCP tool call, URL, or CLI command]"
+# tags = ["docs"]
+# agents = ["{code}-agent-example"] # optional; omit for all agents

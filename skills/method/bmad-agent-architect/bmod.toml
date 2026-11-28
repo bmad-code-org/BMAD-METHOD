@@ -11,3 +11,11 @@ recommended_skills = [
   { skill = "bmad-party-mode", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
   { skill = "bmad-advanced-elicitation", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
 ]
+
+[skill.help]
+persona = "Winston, Architect"
+phase = "plan"
+when = "Architecture spines, technical seams, APIs, ADRs, security"
+not_when = "One bounded story fitting existing patterns (bmad-build)"
+writes = "{output_folder}/{active_initiative}/<id>-<slug>/<id>-<slug>.md"
+after = ["bmad-agent-po"]

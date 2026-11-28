@@ -1,0 +1,7 @@
+[bmod]
+code = "m8"
+version = "1.0.0"
+update_source = "github:example/m8"
+skills = ["m8-audit", "m8-report"]
+pre_install_message = ""
+post_install_message = ""

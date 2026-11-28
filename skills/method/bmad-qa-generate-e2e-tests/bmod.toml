@@ -1,3 +1,9 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+
+[skill.help]
+phase = "validate"
+when = "API/E2E tests for working features using repo harness"
+not_when = "Unit tests in flight (bmad-build) or code review"
+writes = "E2E/API tests in project test directory"

@@ -1,22 +1,20 @@
-# Monorepo and poly repo
+---
+title: "Monorepo and Polyrepo Workspaces"
+when: "Monorepo vs polyrepo, worktrees, AGENTS.md"
+tags: [monorepo, polyrepo, workspace, worktrees, git, multi-repo]
+related: [method/ticketing-setup, method/artifact-lifetime, method/multi-engineer-teams]
+---
 
-Use this when the user asks where to install BMad and keep planning when the work spans one repository or several.
+# Monorepo and Polyrepo Workspaces
 
 ## Monorepo
 
-Install BMad once at the repository root. `_bmad` and the output folder sit at the root, and one session reaches every package. Planning for any part of the repo goes in the same output folder.
+Install BMad once at the repository root (`_bmad/` and `output_folder` sit at the root). One session reaches all packages and the entire ticket tree.
 
-## Poly repo
+## Polyrepo (multi-repo workspace)
 
-Work from a workspace folder that holds every project checked out side by side.
-
-- Install BMad at the workspace root, not inside each project. There is one `_bmad` for the whole workspace, and the user starts their AI tool from the workspace root so one session reaches the plan and every project.
-- The output folder also sits at the workspace root, outside the individual repositories. All planning goes there, because a brief, a PRD, an architecture, or an initiative usually spans several of the projects. The folder is `_bmad-output` by default and can be renamed through the `output_folder` setting.
-- Make the output folder its own git repository and commit as planning progresses, so the planning has history apart from any one project. This is recommended for a monorepo too. For what to keep in it over time, see `help/artifact-lifetime.md`.
-- For each project, recommend a bare repository with worktrees: one bare clone per project, and a worktree per branch beside it. Several branches of one project can then be open at once, and agents working in parallel do not collide in one checkout.
-- A ticket names the projects it touches. `bmad-build` runs from the workspace root and works in the project, or the worktree, the story belongs to.
-- `bmad-project-context` rules belong to each project's own `AGENTS.md`, because each repository has its own conventions. Rules that hold across all of them go in an `AGENTS.md` at the workspace root.
-
-## The active initiative
-
-In the method, the active initiative's folder is its part of the ticket store: its planning documents, epics, entries, and joined plans stay together; standalone tickets live in a backlog. See `help/ticketing-setup.md`. A v6 project moves to that layout with `bmad migrate method`, which asks at plan time whether the store should be its own repository, sit in a workspace, and use worktrees, and makes those repository changes before it moves any artifact.
+1. **Install at the workspace root** holding every repo side by side — not inside individual repos — and launch AI sessions from that workspace root so one session reaches planning and all codebases.
+2. **Keep `output_folder` at the workspace root** (`_bmad-output` by default) and initialize it as **its own git repository**, committing as planning progresses (`method/artifact-lifetime`).
+3. **Use bare repos + git worktrees** per project so parallel epic branches never collide in a single checkout. Name target repos in each ticket so `bmad-build` acts in the right repo/worktree.
+4. **Scope `AGENTS.md`:** Repo-specific rules go in each repo's `AGENTS.md`; workspace-wide conventions go in a root `AGENTS.md`.
+5. **Migration:** `bmad migrate method` asks up front whether to make the store its own git repo or configure a polyrepo/worktree workspace before moving v6 artifacts.

@@ -1,0 +1,7 @@
+[bmod]
+code = "m10"
+version = "1.0.0"
+update_source = "github:example/m10"
+skills = ["m10-audit", "m10-report"]
+pre_install_message = ""
+post_install_message = ""

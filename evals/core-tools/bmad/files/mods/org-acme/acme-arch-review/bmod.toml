@@ -1,0 +1,8 @@
+[skill]
+bmod = "bmod-acme"
+source = "github:example/acme"
+
+[skill.help]
+phase = "plan"
+when = "Acme architecture compliance sign-off before coding"
+writes = "acme-arch-review.md"

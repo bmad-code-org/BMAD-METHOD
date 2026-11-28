@@ -48,6 +48,8 @@ not found, 2 on a usage error, 3 when no harness is recorded.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import json
 import re
 import shutil
@@ -60,6 +62,7 @@ from urllib.parse import quote, unquote
 from eval_common import (
     DEFAULT_SKILL_DIR,
     RESULTS_DIR,
+    CleanRoomPool,
     account_transcript,
     add_harness_args,
     contained,
@@ -235,6 +238,22 @@ def compose_prompt(case: dict) -> str:
 # --- per-case execution -----------------------------------------------------
 
 
+def sandbox_fingerprint(
+    config_name: str,
+    skill_path: Path | None,
+    companions: list[Path],
+    fixtures: list[tuple[Path, str]],
+) -> str:
+    """Stable hash of staged skill, companion skills, and fixtures for read-only workspace reuse."""
+    payload = {
+        "config": config_name,
+        "skill": str(skill_path) if skill_path else None,
+        "companions": [str(c) for c in companions],
+        "fixtures": [[str(src), dest] for src, dest in fixtures],
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
 def run_case(
     case: dict,
     case_dir: Path,
@@ -245,6 +264,8 @@ def run_case(
     skill_path: Path | None,
     fixtures: list[tuple[Path, str]],
     companions: list[Path] = (),
+    pool: CleanRoomPool | None = None,
+    fingerprint: str = "",
 ) -> dict:
     case_id = str(case.get("id", "unnamed"))
     case_dir.mkdir(parents=True, exist_ok=True)
@@ -282,12 +303,18 @@ def run_case(
         return result("skipped", reason="no harness recorded", prompt_chars=len(prompt))
 
     try:
-        run = run_in_clean_room(harness, case_dir, prompt, timeout, stage)
+        if pool is not None:
+            run = pool.run(fingerprint, case_dir, prompt, timeout, stage)
+        else:
+            run = run_in_clean_room(harness, case_dir, prompt, timeout, stage)
     except ValueError as e:
         timing("error", reason=str(e), captured_at=utc_now_iso())
         return result("error", reason=str(e))
 
     accounting = account_transcript(run["stdout"])
+    extra_timing: dict[str, object] = {}
+    if "workspace_mutations" in run:
+        extra_timing["workspace_mutations"] = run["workspace_mutations"]
     timing(
         run["status"],
         elapsed_s=run["elapsed_s"],
@@ -299,6 +326,7 @@ def run_case(
         total_steps=accounting["total_steps"],
         total_tool_calls=accounting["total_tool_calls"],
         captured_at=utc_now_iso(),
+        **extra_timing,
     )
     return result(
         run["status"],
@@ -346,6 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--runs", type=int, default=1, help="repeats per case per config for the variance benchmark")
     p.add_argument("--timeout", type=int, default=600)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--read-only", action="store_true", help="pool warm clean rooms and cached read-only sandboxes")
     p.add_argument("--label", default="evals", help="label for the run id")
     p.add_argument("--quiet", action="store_true")
     args = p.parse_args(argv)
@@ -427,6 +456,7 @@ def main(argv: list[str] | None = None) -> int:
             "mode": args.mode,
             "configs": [name for name, _ in configs],
             "runs_per_case": args.runs,
+            "read_only": args.read_only,
             "harness": harness_note,
             "command": (harness or {}).get("command"),
             "started_at": utc_now_iso(),
@@ -465,9 +495,15 @@ def main(argv: list[str] | None = None) -> int:
                 jobs.append((config_name, c, case_dir, config_skill))
 
     results: list[dict] = []
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+    with contextlib.ExitStack() as stack:
+        pool = (
+            stack.enter_context(CleanRoomPool(harness, args.workers))
+            if (args.read_only and harness is not None)
+            else None
+        )
+        executor = stack.enter_context(ThreadPoolExecutor(max_workers=max(1, args.workers)))
         fut_to_case = {
-            pool.submit(
+            executor.submit(
                 run_case,
                 c,
                 case_dir,
@@ -478,6 +514,10 @@ def main(argv: list[str] | None = None) -> int:
                 config_skill,
                 fixtures[id(c)],
                 companions[id(c)][0],
+                pool=pool,
+                fingerprint=sandbox_fingerprint(config_name, config_skill, companions[id(c)][0], fixtures[id(c)])
+                if pool is not None
+                else "",
             ): c
             for config_name, c, case_dir, config_skill in jobs
         }

@@ -1,0 +1,16 @@
+[module]
+role = "Threat modeling and security sign-off module."
+not_for = "General feature specs."
+rules = ["Recommend sec-threat-model during Epic Inception for auth, billing, or PII epics."]
+
+[[routes]]
+kind = "intent"
+when = "Threat model or security architecture check for auth/payments/PII"
+recommend = "sec-threat-model"
+why = "Produces abuse-case and trust-boundary sign-off before coding."
+
+[[slots]]
+module = "method"
+when = "Epic touches auth, payments, or PII during Epic Inception"
+recommend = "sec-threat-model"
+why = "Add threat model before slicing security-critical stories."

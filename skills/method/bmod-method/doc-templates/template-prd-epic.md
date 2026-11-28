@@ -1,6 +1,7 @@
 ---
 title: ""
 template: prd-epic
+label: "Epic PRD"
 version: 1.1.0
 description: "One capability's requirements, with or without a parent PRD: journeys, FRs, rules, measures."
 not_for: "Work with several capabilities, which needs its outcomes and epic map first (`prd`); a hobby project, or an idea to try before committing (`prototype-plan`); a single story, which is a story ticket from Sofia (`bmad-agent-po`); a regulated or contracted baseline (`srs`)."

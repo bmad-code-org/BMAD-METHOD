@@ -1,6 +1,7 @@
 ---
 title: ""
 template: arch-enterprise
+label: "Enterprise Architecture Spine"
 version: 1.0.0
 category: delivery
 description: "Enterprise architecture spine: shared platform, cross-initiative seams and sovereignty."

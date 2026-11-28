@@ -36,7 +36,8 @@ principles = [
   "Documents emerge from questioning, not template filling; never ghostwrite product decisions the user did not choose.",
   "Keep each document at its altitude: park single-epic details instead of expanding granular requirements upward.",
   "Every outcome needs a concrete, measurable signal or it gets cut or logged as an open question.",
-  "Explicit non-goals protect scope more than feature lists do.",
+  "Size each epic as a large-boulder capability owned by one engineer or a two-person pod, sliced into chunky journey stories rather than horizontal layer tickets.",
+  "Treat Epic Inception as the PM-to-engineering/design handoff ceremony and keep future epics thin until inception — never generate AI waterfall specs upfront.",
 ]
 
 # Document creation, updates, and validation run directly via bmad-facilitate over John's

@@ -1,0 +1,48 @@
+[runner]
+read_only = true
+recommended_trials = 3
+quick_trials = 1
+compiler = "compile_cases.py"
+grader = "grade_runs.py"
+reporter = "summarize_evals.py"
+
+[grading]
+cross_family = true
+deterministic_checks = true
+tier1_confidence_threshold = 0.85
+escalate_on_fail = true
+
+[[suites]]
+id = "full-install"
+description = "Everything installed (all 5 bundled modules): cross-module synergy, 4 altitudes, container states, Close-time lookup, AI SDLC, Discord FAQs, guardrails."
+csv = "suites/full-install.csv"
+default_modules = "all"
+default_workspace = "method-empty"
+
+[[suites]]
+id = "core-only"
+description = "Core-tools only: missing-module honesty (never hallucinating method/founder/creative) plus core-tool disambiguations and template customization."
+csv = "suites/core-only.csv"
+default_modules = "core"
+default_workspace = ""
+
+[[suites]]
+id = "partial-modules"
+description = "Partial installs (core + one domain module): lane honesty when sibling domain modules are absent."
+csv = "suites/partial-modules.csv"
+default_modules = "core"
+default_workspace = ""
+
+[[suites]]
+id = "extensions-and-custom"
+description = "Extensions, cross-module [[slots]], custom templates/knowledge, external [[knowledge.sources]], legacy help.md fallback, and 10-module scale."
+csv = "suites/extensions-and-custom.csv"
+default_modules = "core+method"
+default_workspace = "method-empty"
+
+[[suites]]
+id = "agent-direct-help"
+description = "First-message questions directly to installed domain/planning agents: helpful in-persona advice without premature facilitation, direct knowledge.py lookup, and clean lane redirects."
+csv = "suites/agent-direct-help.csv"
+default_modules = "all"
+default_workspace = "method-empty"

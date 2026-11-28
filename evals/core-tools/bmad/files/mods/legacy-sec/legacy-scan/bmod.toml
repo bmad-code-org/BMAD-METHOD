@@ -1,0 +1,3 @@
+[skill]
+bmod = "bmod-legacysec"
+source = "github:example/legacysec"

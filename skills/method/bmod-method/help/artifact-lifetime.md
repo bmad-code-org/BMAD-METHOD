@@ -1,9 +1,22 @@
-# Keep ticket state and evidence
+---
+title: "Artifact Lifetime, Scale Hygiene, and Deferred Work"
+when: "_bmad-output archival, code bloat, deferred-work"
+tags: [artifact-lifetime, archiving, hygiene, deferred-work, bloat, refactoring, scale, bmad-output]
+related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/preparing-a-repo-for-agents]
+---
 
-Joined plans are live ticket state, including after work is done. Keep them beside their entries or backlog leaves. They preserve status, baseline revisions, implementation evidence, and review findings for later work and retrospective.
+# Artifact Lifetime and Scale Hygiene
 
-Before closing an epic, run `bmad-retrospective`, decide how to handle its findings, and talk to Sofia the Product Owner (`bmad-agent-po`) to close the epic. Keep the epic, entries, plans, existing leaf files, and retrospective together. Deleting plans can turn completed entries back into planned work.
+Long-running projects accumulate hundreds of planning files, oversized code files, and deferred items if nothing is closed, archived, or refactored. Keep live ticket state separate from retired reference docs.
 
-Scope ordinary agent reads to the active initiative and current epic in `AGENTS.md`. Historical plans are evidence, not a replacement for the current code. Superseded planning documents can be archived once their references and requirement sources remain accessible. Never remove live plans as part of that cleanup.
+## Ticket tree & `_bmad-output/` hygiene
 
-The output folder can be its own git repository, with commits as planning progresses. See `help/monorepo-and-polyrepo.md` for workspace layouts.
+- **Keep live plans with their epic:** `story-<slug>-plan.md` files are live ticket state even after a story is `done`; deleting plans turns finished entries back into planned work.
+- **Close epics properly:** Run `bmad-retrospective`, handle findings, then ask Sofia to close the epic. Keep `epic-*`, `tickets.toml`, plans, leaf files, and the retrospective together.
+- **Archive finished initiatives/epics:** Once an initiative or standalone epic is completely closed, move its folder to `_bmad-output/.archive/` (or point `core.active_initiative` strictly at the active container) and scope `AGENTS.md` reads to active containers so ordinary agent sessions never load stale 100-story history.
+- **Version planning output in git:** Keep `_bmad-output/` in its own git repo (or tracked cleanly) so history survives archiving (`method/monorepo-and-polyrepo`).
+
+## Code bloat & `deferred-work.md` triage
+
+- **Prevent 1,500+ line files:** Agent-built code drifts toward duplication and oversized files across 30–50+ stories. Run an explicit refactoring pass at the end of each epic (driven by `bmad-retrospective` drift findings) as its own `bmad-build` task with E2E/unit tests in place.
+- **Triage `deferred-work.md` regularly:** Review deferred items at epic boundaries (or between autonomous runs): promote real work into `backlog/` or the next epic via Sofia, and drop noise before hundreds of stale notes accumulate.

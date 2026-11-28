@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v7
@@ -42,6 +44,12 @@ jobs:
       - name: Lint, validate, test
         run: uv run --frozen pre-commit run --all-files --show-diff-on-failure
 
+      - name: Help freshness gate (PR)
+        if: github.event_name == 'pull_request' && runner.os == 'Linux'
+        run: |
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          uv run --frozen python tools/check_help_freshness.py --base-ref "origin/${{ github.base_ref }}"
+
   docs-site:
     if: github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
@@ -51,6 +59,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v5

@@ -21,6 +21,8 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from eval_common import (  # noqa: E402
     PLATFORM_ENV,
+    CleanRoomPool,
+    account_transcript,
     build_case_env,
     run_each_harness,
     run_in_clean_room,
@@ -114,6 +116,164 @@ class CleanRoomGitTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"GIT_DIR": str(git_dir)}):
                 run_in_clean_room(harness, root / "case", "prompt", 5, lambda cwd: None)
             self.assertEqual((git_dir / "config").read_text(encoding="utf-8"), before)
+
+
+class AccountTranscriptTest(unittest.TestCase):
+    def test_counts_claude_and_agy_transcripts(self):
+        claude_jsonl = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "usage": {"input_tokens": 120, "output_tokens": 30},
+                            "content": [
+                                {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}},
+                                {"type": "text", "text": "Done."},
+                            ],
+                        },
+                    }
+                )
+            ]
+        )
+        c = account_transcript(claude_jsonl)
+        self.assertTrue(c["tokens_reported"])
+        self.assertEqual(c["total_tokens"], 150)
+        self.assertEqual(c["total_steps"], 1)
+        self.assertEqual(c["tool_calls"], {"Bash": 1})
+
+        agy_jsonl = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 1,
+                            "step_type": "agent_response",
+                            "state": "DONE",
+                            "usage": {"input_tokens": 1000, "output_tokens": 200},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 2,
+                            "step_type": "tool",
+                            "state": "ACTIVE",
+                            "tool_name": "run_command",
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 2,
+                            "step_type": "tool",
+                            "state": "DONE",
+                            "tool_name": "run_command",
+                            "tool_info": {"name": "run_command", "output": "ok"},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 3,
+                            "step_type": "agent_response",
+                            "state": "DONE",
+                            "usage": {"input_tokens": 1500, "output_tokens": 300},
+                        },
+                    }
+                ),
+            ]
+        )
+        a = account_transcript(agy_jsonl)
+        self.assertTrue(a["tokens_reported"])
+        self.assertEqual(a["input_tokens"], 2500)
+        self.assertEqual(a["output_tokens"], 500)
+        self.assertEqual(a["total_tokens"], 3000)
+        self.assertEqual(a["total_steps"], 2)
+        self.assertEqual(a["tool_calls"], {"run_command": 1})
+        self.assertEqual(a["total_tool_calls"], 1)
+
+
+class CleanRoomPoolIsolationTest(unittest.TestCase):
+    def test_pool_captures_nested_files_and_resets_staged_committed_and_ignored_mutations(self):
+        harness = {
+            "command": [
+                sys.executable,
+                "-c",
+                "import pathlib, subprocess, sys; p = pathlib.Path('tracked.txt'); "
+                "mode = sys.argv[1]; "
+                "assert p.read_text() == 'clean' and not pathlib.Path('nested').exists() and not pathlib.Path('ign.tmp').exists(); "
+                "(pathlib.Path('nested/out.txt').parent.mkdir(exist_ok=True), pathlib.Path('nested/out.txt').write_text('x')) if mode == 'nest' else None; "
+                "pathlib.Path('ign.tmp').write_text('leak') if mode == 'ign' else None; "
+                "(p.write_text('mutated'), subprocess.run(['git', 'add', 'tracked.txt'], check=True), subprocess.run(['git', 'commit', '-qm', 'dirty'], check=True)) if mode == 'commit' else None",
+                "{prompt}",
+            ]
+        }
+
+        def stage(cwd: Path) -> None:
+            (cwd / "tracked.txt").write_text("clean", encoding="utf-8")
+            (cwd / ".gitignore").write_text("*.tmp\n", encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with CleanRoomPool(harness, workers=1) as pool:
+                r1 = pool.run("fp", root / "c1", "nest", 15, stage)
+                self.assertIn("nested/out.txt", r1["workspace_mutations"])
+                self.assertTrue((root / "c1" / "cwd" / "nested" / "out.txt").is_file())
+
+                r2 = pool.run("fp", root / "c2", "ign", 15, stage)
+                self.assertIn("ign.tmp", r2["workspace_mutations"])
+
+                r3 = pool.run("fp", root / "c3", "commit", 15, stage)
+                self.assertEqual(r3["return_code"], 0, r3["stderr"])
+                self.assertTrue(r3["workspace_mutations"])
+
+                r4 = pool.run("fp", root / "c4", "verify", 15, stage)
+                self.assertEqual(r4["return_code"], 0, r4["stderr"])
+                self.assertEqual(r4["workspace_mutations"], [])
+
+    def test_pool_raises_on_baseline_git_failure_and_resets_even_if_copy_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            harness = {
+                "command": [
+                    sys.executable,
+                    "-c",
+                    "import pathlib; pathlib.Path('tracked.txt').write_text('dirty')",
+                    "{prompt}",
+                ]
+            }
+
+            def stage(cwd: Path) -> None:
+                (cwd / "tracked.txt").write_text("clean", encoding="utf-8")
+
+            with CleanRoomPool(harness, workers=1) as pool:
+                with mock.patch("eval_common._run_git", side_effect=RuntimeError("commit failed")):
+                    with self.assertRaises(RuntimeError):
+                        pool.run("fp-bad", root / "bad", "p", 10, stage)
+
+                with mock.patch("eval_common.shutil.copy2", side_effect=OSError("disk full")):
+                    with self.assertRaises(OSError):
+                        pool.run("fp-ok", root / "failcopy", "p", 10, stage)
+                # Next trial in the same slot still sees clean baseline because reset ran in finally.
+                harness_check = {
+                    "command": [
+                        sys.executable,
+                        "-c",
+                        "import pathlib; assert pathlib.Path('tracked.txt').read_text() == 'clean'",
+                        "{prompt}",
+                    ]
+                }
+                pool._harness = harness_check
+                res = pool.run("fp-ok", root / "after", "p", 10, stage)
+                self.assertEqual(res["return_code"], 0, res["stderr"])
 
 
 if __name__ == "__main__":

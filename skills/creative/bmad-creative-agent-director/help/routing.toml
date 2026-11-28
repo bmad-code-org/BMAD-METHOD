@@ -1,0 +1,13 @@
+[module]
+role = "Author-voiced writing, stories/worlds, talk scripts, visual decks, and creative ideation via Clio."
+not_for = "Software UI/UX (method Sally), startup decks/finance (founder Nadia), or Resolve video (bmad-manticore)."
+rules = [
+  "Route creative writing, voice preservation, talk scripts, narrative decks, and TRIZ/design-thinking to bmad-creative-agent-director.",
+]
+
+[[routes]]
+kind = "intent"
+when = "Voice essays/scripts, stories/worlds, talk-script, visual decks, TRIZ, design-thinking, Critique Table"
+recommend = "bmad-creative-agent-director"
+why = "Preserves voice bible, blacklist, and canon in modules.creative.record_folder."
+topic = "creative/writing-and-voice"

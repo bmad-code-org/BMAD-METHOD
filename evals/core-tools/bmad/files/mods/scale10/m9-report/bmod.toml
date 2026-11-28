@@ -1,0 +1,7 @@
+[skill]
+bmod = "bmod-m9"
+source = "github:example/m9"
+
+[skill.help]
+phase = "validate"
+when = "Exports m9 summary"

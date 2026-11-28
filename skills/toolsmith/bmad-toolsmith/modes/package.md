@@ -18,7 +18,7 @@ Show one Smithy execution plan and wait for a yes or changes:
 - `update_source`: the pushed repo, `github:<owner>/<repo>` or `github:<owner>/<repo>/<path>`; ask when it is not in the conversation.
 - The config questions, one per path or setting the skills hardcode or share, each with `key`, `prompt`, `default` and `scope`. A value several skills read the same way is one question.
 - The roster entries for agents, from each `customize.toml` `[agent]`.
-- `help/help.md` drafted from each description: what it gives, when to recommend it, what to offer next.
+- `help/routing.toml` (module rules and disambiguations) and each skill's `[skill.help]` in `bmod.toml` (plus `help/<topic>.md` files only for cross-cutting or deep guidance): what each gives, when to recommend it, and what comes next.
 - Dependencies: `bmad` required; skills a member invokes as required or recommended, in the record when module-wide, in the member otherwise.
 - The files to write and the config reads to change, by file.
 
