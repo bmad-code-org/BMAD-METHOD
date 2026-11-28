@@ -32,7 +32,7 @@ clean room are described in eval_common.py. Without a harness the runner stages 
 records each as skipped and exits 3.
 
 Usage:
-  uv run run_evals.py --cases CASES.json --skill-path SKILL_DIR --output-dir DIR
+  uv run run_evals.py --cases CASES.json --skill-path SKILL_DIR [--output-dir DIR]
     [--mode quality|baseline|variant] [--variant-path SKILL_DIR] [--project-root DIR]
     [--harness HARNESS.json | --harness-name NAME ...] [--case-ids A1,B3] [--runs N] [--timeout SECS]
     [--workers N] [--label NAME] [--quiet]
@@ -59,6 +59,7 @@ from urllib.parse import quote, unquote
 
 from eval_common import (
     DEFAULT_SKILL_DIR,
+    RESULTS_DIR,
     account_transcript,
     add_harness_args,
     contained,
@@ -66,6 +67,7 @@ from eval_common import (
     make_run_dir,
     read_json,
     resolve_harness,
+    results_dir_for,
     run_each_harness,
     run_in_clean_room,
     safe_name,
@@ -82,10 +84,10 @@ def stage_skill(skill_path: Path, cwd: Path, skills_subdir: str) -> Path:
     """Copy the skill where the harness discovers skills inside the workspace.
 
     A copy, not a symlink: a run that edits its staged skill must not touch the source or
-    the other cases. A skill's own `evals/` stays behind, so the run never sees its rubric.
+    the other cases. A skill's own `evals/` and `.eval-results/` stay behind, so the run never sees its rubric or earlier reports.
     """
     dest = cwd / skills_subdir / skill_path.name
-    skip = shutil.ignore_patterns("__pycache__", ".git")
+    skip = shutil.ignore_patterns("__pycache__", ".git", RESULTS_DIR)
 
     def ignore(folder: str, names: list[str]) -> set[str]:
         return skip(folder, names) | ({"evals"} if Path(folder) == skill_path else set())
@@ -330,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--cases", required=True, type=Path)
     p.add_argument("--skill-path", required=True, type=Path, help="the skill under test (holds SKILL.md)")
-    p.add_argument("--output-dir", required=True, type=Path)
+    p.add_argument("--output-dir", type=Path, default=None, help="default: <skill-path>/.eval-results")
     p.add_argument("--mode", choices=("quality", "baseline", "variant"), default="quality")
     p.add_argument("--variant-path", type=Path, default=None, help="variant mode: the stripped or prior skill")
     p.add_argument(
@@ -412,7 +414,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     run_id, run_dir = make_run_dir(
-        args.output_dir, safe_name(args.label + (f"-{harness_name}" if harness_name else ""))
+        args.output_dir or results_dir_for(skill_path),
+        safe_name(args.label + (f"-{harness_name}" if harness_name else "")),
     )
     write_json(
         run_dir / "run.json",

@@ -41,7 +41,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".pytest_cache", "tests"}
+SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".pytest_cache", "tests", ".eval-results"}
 SCANNED_SUFFIXES = {".md", ".toml", ".yaml", ".yml", ".py"}
 # The separator spans newlines, quotes and commas so a key split across an argv list still matches.
 READ_RE = re.compile(

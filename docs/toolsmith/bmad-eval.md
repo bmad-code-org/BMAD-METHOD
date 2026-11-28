@@ -72,7 +72,7 @@ To compare tools or models side by side, name additional runner configurations (
 
 ## Read the Results
 
-Every run writes to its own timestamped folder inside the `eval-reports` directory of your output folder, with one subfolder per case holding the prompt, transcript, resulting workspace, timing, and grades. Run folders are never deleted or overwritten so historical benchmarks stay comparable.
+Every run writes to its own timestamped folder inside the skill's own `.eval-results/` directory (`<skill>/.eval-results/<run>/`; a matrix run uses `<project>/.eval-results/`), with one subfolder per case holding the prompt, transcript, resulting workspace, timing, and grades. Run folders are never deleted or overwritten so historical benchmarks stay comparable. `bmad-eval` tells you the exact path when a run finishes. `.eval-results/` ignores itself through a `.gitignore` it writes, so runs never dirty `git status`, and earlier reports are never copied into the clean room of the next run. To land runs elsewhere, override `workflow.reports_folder` with `bmad-customize`.
 
 Inspect the transcripts alongside the final grades:
 

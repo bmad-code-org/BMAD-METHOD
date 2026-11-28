@@ -58,6 +58,8 @@ Open your AI coding tool in the project folder and ask the `bmad` skill to run s
 
 Setup installs BMad's runtime configuration and helper scripts under `_bmad/`. To verify your installed bundles and versions, run `/bmad status` in chat. Planning documents and tickets are stored in `_bmad-output/`, organized inside your active initiative folder once you create one.
 
+Setup also asks whether this workspace is a single repo or one of several. For a multi-repo (polyrepo) workspace, it recommends pointing `core.output_folder` at a folder every repo can reach, such as `../_bmad-output`, and offers to set it for you. Once it finishes, run `bmad-project-context` to set up or optimize this repository's `AGENTS.md`.
+
 From there, invoke `bmad-build` with a change you want to make, or ask `bmad` where to start. For work spanning multiple repositories, run setup at the shared workspace root so skills can reach both the output folder and the code repositories.
 
 :::tip[Working on multiple epics in parallel?]
