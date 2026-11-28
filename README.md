@@ -85,11 +85,14 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/creative#dev --skill '*'
 
 To pick single skills instead of whole modules, run `npx skills add bmad-code-org/BMAD-METHOD` (or `bmad-code-org/BMAD-METHOD#dev`) and include `bmad` plus the record of each module you take skills from, such as `bmod-core-tools` and `bmod-method`.
 
+> [!IMPORTANT]
+> **Updating `#dev` installs:** Because `bmad setup` checks released versions on `main`, it will not pull newer commits on `dev` automatically. To get the latest `#dev` updates, run `npx skills update` directly in your terminal, then run `bmad setup` to refresh the project and clean up renamed or removed skills.
+
 ### Run Setup and Keep Updated
 
 Open your coding tool in the project and ask the `bmad` agent to run `bmad setup`. From there, invoke `bmad-build` with what you want to change, or ask `bmad` anytime for help, what to run next, or which optional modules fit your work.
 
-Ask for `bmad status` to check installed modules and versions, or run `bmad setup` again to install released updates and refresh the project. For `#dev` installs, run `npx skills update` directly to pull the latest commits from `dev`, then run `bmad setup` to refresh the project and clean up renamed or removed skills.
+Ask for `bmad status` to check installed modules and versions, or run `bmad setup` again to install released updates and refresh the project (for `#dev` installs, run `npx skills update` first, then `bmad setup`).
 
 ## Documentation
 

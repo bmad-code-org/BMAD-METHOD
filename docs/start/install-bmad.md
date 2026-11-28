@@ -88,7 +88,11 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/founder#dev --skill '*'
 npx skills add bmad-code-org/BMAD-METHOD/skills/creative#dev --skill '*'
 ```
 
-The same `#dev` suffix works when picking single skills (`npx skills add bmad-code-org/BMAD-METHOD#dev`). Because `bmad setup` checks released versions on `main`, pull new development commits by running `npx skills update` directly and then `/bmad setup` so `_bmad/` stays in sync and renamed or removed skills are cleaned up.
+The same `#dev` suffix works when picking single skills (`npx skills add bmad-code-org/BMAD-METHOD#dev`).
+
+:::caution[Updating `#dev` Installs]
+Because `/bmad setup` checks released versions on `main`, it will not pull newer commits on `dev` automatically. To get the latest `#dev` updates, run `npx skills update` directly in your terminal, then run `/bmad setup` in chat to refresh `_bmad/` and clean up renamed or removed skills.
+:::
 
 ### Pin a Release
 
