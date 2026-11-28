@@ -17,7 +17,7 @@ The contract a built skill meets; the canon covers the prose.
 ## Paths
 
 - `{project-root}` is the nearest folder holding `_bmad/`, `{skill-root}` the skill's folder.
-- A skill's own script runs as `uv run "{skill-root}/scripts/<name>.py"`, a runtime script as `uv run "{project-root}/_bmad/scripts/<name>.py"`. Never a bare `scripts/` call, which resolves from the working directory, and never `python`, `python3` or `pip`: `uv run` reads the script's PEP 723 header for its dependencies.
+- A skill's own script runs as `uv run "{skill-root}/scripts/<name>.py"`, a core runtime script as `uv run "{project-root}/_bmad/scripts/<name>.py"`, and a module runtime script as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py"`. Never a bare `scripts/` call, which resolves from the working directory, and never `python`, `python3` or `pip`: `uv run` reads the script's PEP 723 header for its dependencies.
 - Every backticked path resolves to a real file. Never a path into another skill: write "invoke the `<name>` skill".
 - Never `module.yaml`, `module-help.csv` or `_bmad/config.yaml`, the old format.
 - Config is read with `resolve_config.py --key core.<key>` or `--key modules.<code>.<key>`, customization with `resolve_customization.py --key workflow` or `--key agent`. Config values already hold `{project-root}`; never prefix them.
@@ -44,9 +44,9 @@ When users will change a value, the body says so in one line: invoke the `bmad-c
 
 ## bmod.toml
 
-- A skill in a module has `[skill]` with `bmod` (the record folder), `source` (the record's `update_source`), `required_skills` (it invokes them), `recommended_skills` (they help beside it), the `scripts` it ships, and `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`) for Turn-1 help routing. A dependency is a plain name for the same source, `{ skill, source, version? }` for another.
-- A single-skill module carries `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`), an empty `[skill]`, and `[skill.help]` in one file.
-- A multi-skill module keeps `[bmod]` in a `bmod-<code>` record folder with `help/routing.toml` and, with agents, `roster.toml`.
+- A skill in a module has `[skill]` with `bmod` (the record folder), `source` (the record's `update_source`), `required_skills` (it invokes them), `recommended_skills` (they help beside it), any skill-owned `scripts` it ships, and `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`) for Turn-1 help routing. A dependency is a plain name for the same source, `{ skill, source, version? }` for another.
+- A single-skill module carries `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`, optional `scripts`), an empty `[skill]`, and `[skill.help]` in one file.
+- A multi-skill module keeps `[bmod]` in a `bmod-<code>` record folder with `help/routing.toml`, module-wide shared `scripts` (when multiple skills call them), and, with agents, `roster.toml`.
 - A skill outside BMad needs none.
 
 ## Help files
@@ -57,7 +57,7 @@ Every `help/<topic>.md` file declares YAML frontmatter (`title`, crisp `when`, `
 
 ## Scripts
 
-A script does work that has one right answer per input: parsing, counting, resolving paths, validating structure, rendering a template, diffing. Prose does work that turns on meaning. Tests assert what a script produced, never what a model wrote or what a prompt file says.
+A script does work that has one right answer per input: parsing, counting, resolving paths, validating structure, rendering a template, diffing. Prose does work that turns on meaning. When a script reads or writes YAML frontmatter, copy Toolsmith's `shapes/memory-agent/assets/frontmatter-template.py` unchanged into `scripts/frontmatter.py` instead of parsing YAML by hand or loading `_bmad/scripts/frontmatter.py`. Tests assert what a script produced, never what a model wrote or what a prompt file says.
 
 - Python with a PEP 723 header, `requires-python = ">=3.11"`, dependencies listed; stdlib first, with a graceful fallback when an optional import is absent.
 - argparse with `--help`. JSON on stdout when a model reads the result. Non-zero exit with a reason, never an error deferred to the model.

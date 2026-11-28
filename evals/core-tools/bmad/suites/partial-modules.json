@@ -11,6 +11,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -68,6 +72,10 @@
       "Notes accurately that no creative writing module (`creative` / Clio) is installed here, recommends only installed options or notes installing `creative`, and does NOT hallucinate Clio as installed."
     ],
     "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
       {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
@@ -127,6 +135,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -185,6 +197,10 @@
       "Names all 5 modes (`baseline`, `variant`, `quality`, `trigger`, `matrix`) and the 3+ runs rule (fewer than 3 is only a quick look)."
     ],
     "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
       {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
@@ -248,6 +264,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -309,6 +329,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -369,6 +393,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -426,6 +454,10 @@
       "Clarifies Smithy (`bmad-toolsmith`) is only for authoring/editing/packaging/validating BMad skills and modules, NOT app UI design (`method` Sally absent) or app bugfixes (`bmad-build` absent)."
     ],
     "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
       {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"

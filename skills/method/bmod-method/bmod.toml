@@ -18,5 +18,24 @@ skills = [
   "bmad-walkthrough",
 ]
 required_skills = [{ skill = "bmad", version = "6.13.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+scripts = ["scripts/tickets.py"]
 pre_install_message = ""
-post_install_message = ""
+post_install_message = '''
+BMad Method is ready — the AI SDLC framework combining Spec-Driven Development at every altitude with compound engineering that learns and evolves with your project, powered by Mary, John, Sofia, Sally, Winston, and Amelia to help you ideate, analyze, plan, design, build, validate, and release. Planning artifacts and tickets live in your configured output folder by default; if you prefer an external tracker (Linear, Jira, GitHub Issues), customize the PO agent or ask the BMad Agent to help configure it.
+
+Next step: run `bmad-project-context` to set up or optimize this repository's `AGENTS.md` (its agent context file).
+'''
+tour_highlights = [
+  { skills = ["bmad-agent-pm", "bmad-agent-po", "bmad-build"], text = "**Greenfield, Brownfield & Quick Prototypes** — start from a blank repo, a massive legacy codebase, or a fast throwaway prototype first; every path is a first-class citizen with zero mandatory ceremony" },
+  { skills = ["bmad-agent-po", "bmad-agent-architect", "bmad-agent-pm"], text = "**Solo Devs, Teams & Enterprise** — scale smoothly from one bounded story to multi-team programs, parallel engineers and worktrees, Jira/Linear/GitHub ticket sync, and org-wide BMOD guardrails" },
+  { skills = ["bmad-build"], text = "**Right-Sized Builds** — ship a bounded story, feature, or bug fix end-to-end with planning, tests, and multi-lens review" },
+  { skills = ["bmad-project-context"], text = "**Repo Context & Agent Readiness** — craft, audit, and maintain a lean `AGENTS.md` so AI coding agents actually follow your repository's conventions" },
+  { skills = ["bmad-code-review", "bmad-walkthrough"], text = "**Deep Code Review & Guided Walkthroughs** — run adversarial multi-reviewer PR checks or get a guided human walkthrough of a complex diff" },
+  { skills = ["bmad-retrospective"], text = "**Epic Retrospectives** — verify the whole epic diff against its outcomes and fold hard-won lessons back into your workflow" },
+]
+
+# Asked by `bmad setup`. Skills read the answer as modules.method.repo_topology.
+[[bmod.config_questions]]
+key = "repo_topology"
+prompt = "Is this workspace a single repo (`monorepo`: everything in this one repository) or one repo of several (`polyrepo`: sibling repositories that together make up the product)? Inspect first for clues, such as other `.git` repositories in the parent folder, a workspace file, or a sibling `_bmad-output` or `_bmad-obeya` folder, and propose what you find for the user to confirm."
+default = "monorepo"

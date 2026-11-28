@@ -9,6 +9,10 @@ required_skills = [
 pre_install_message = ""
 post_install_message = """Founder is installed.
 Ask for Nadia, the Founder Advisor: test an idea, run your runway or cap table, work out pricing, write a fundraising plan, a grant application or a pitch deck, then pitch it to her investor room. She keeps the business record in one folder of this project, so every document quotes the same figures."""
+tour_highlights = [
+  { skills = ["bmad-founder-agent-advisor"], text = "**Pressure-Test Ideas, Pricing & Raises Before You Bet the Company** — candid startup diagnostics, customer discovery, hiring scorecards, and real Python-computed runway, burn, and dilution math (never LLM guesswork)" },
+  { skills = ["bmad-founder-agent-advisor"], text = "**Rehearse in The Pitch Room & Ship Investor-Ready Decks** — build pitch decks, accelerator/grant apps, and board packs from one living company record, then face sharp simulated VC and angel pushback before the real room" },
+]
 
 # Asked by `bmad setup`. The skill reads the answer as modules.founder.record_folder.
 [[bmod.config_questions]]

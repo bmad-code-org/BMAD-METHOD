@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SETUP_PY = REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts" / "setup.py"
 BMAD_SOURCE = "github:bmad-code-org/BMAD-METHOD/skills"
 SHARED_SCRIPTS = (
+    "bmod_utils.py",
     "config_utils.py",
     "render_skill.py",
     "resolve_config.py",
@@ -270,9 +272,10 @@ def user_toml_files(root: Path) -> list[Path]:
 
 
 def scripts_match(dest: Path, src: Path) -> bool:
+    setup = load_setup()
     dest_items = list(dest.iterdir())
     dest_files = {p.name: p.read_bytes() for p in dest_items if p.is_file() and not p.is_symlink()}
-    src_files = {p.name: p.read_bytes() for p in src.iterdir() if p.is_file()}
+    src_files = {p.name: p.read_bytes() for p in src.iterdir() if p.is_file() and p.name in setup.SHARED_SCRIPTS}
     return len(dest_items) == len(dest_files) and dest_files == src_files
 
 
@@ -684,6 +687,7 @@ class BmadSetupTests(unittest.TestCase):
             self._assert_scripts_identity(scripts, skill / "scripts")
 
     def test_identical_scripts_copy_stays_a_copy(self):
+        setup = load_setup()
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             project = root / "proj"
@@ -692,7 +696,7 @@ class BmadSetupTests(unittest.TestCase):
             scripts = project / "_bmad" / "scripts"
             scripts.mkdir(parents=True)
             for item in (skill / "scripts").iterdir():
-                if item.is_file():
+                if item.is_file() and item.name in setup.SHARED_SCRIPTS:
                     shutil.copy2(item, scripts / item.name)
             marker = scripts / "resolve_config.py"
             source_marker = skill / "scripts" / marker.name
@@ -1781,7 +1785,7 @@ class BmadSetupRepairTests(unittest.TestCase):
             self.assertEqual(alpha["skills"], ["alpha-skill"])
             self.assertEqual(alpha["scripts"], "repaired")
             core = next(item for item in report["modules"] if item["module"] == "core-tools")
-            self.assertEqual(core["scripts"], "created")
+            self.assertEqual(core["scripts"], "current")
             config = tomllib.loads((bmad / "config.toml").read_text(encoding="utf-8"))
             self.assertEqual(config["modules"]["alpha"]["existing"], "keep")
             self.assertEqual(config["modules"]["alpha"]["number"], 7)
@@ -1812,7 +1816,7 @@ class BmadSetupRepairTests(unittest.TestCase):
             self.assertEqual(first["config"], "created")
             self.assertEqual(first["custom_gitignore"], "created")
             bmad = project / "_bmad"
-            self.assertEqual([item.name for item in (bmad / "core-tools" / "scripts").iterdir()], [".gitkeep"])
+            self.assertFalse((bmad / "core-tools").exists())
             self.assertTrue((bmad / "alpha" / "scripts" / "tool.py").is_file())
             self.assertFalse((bmad / "alpha" / "scripts" / ".gitkeep").exists())
             before = snapshot(project)
@@ -1831,6 +1835,55 @@ class BmadSetupRepairTests(unittest.TestCase):
             self.assertIsNone(second["next"])
             self.assertEqual(snapshot(project), before)
             self.assertEqual(bmad.stat().st_ino, inode)
+
+    def test_setup_installs_only_allowlisted_shared_scripts_and_prunes_legacy_bloat(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "project"
+            project.mkdir()
+            skill = root / "bmad"
+            write(skill / "SKILL.md", "---\nname: bmad\n---\n")
+            write(skill / "assets" / "config.template.toml", MINIMAL_CONFIG)
+            (skill / "scripts").mkdir(parents=True, exist_ok=True)
+            for path in (REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts").glob("*.py"):
+                shutil.copy2(path, skill / "scripts" / path.name)
+            write_core(root)
+            write_module_skill(root, "quiet-skill", "quiet")
+
+            first = setup_report(self, project, skill)
+            self.assertEqual(first["shared_scripts"], "created")
+            bmad = project / "_bmad"
+            installed_names = {p.name for p in (bmad / "scripts").iterdir()}
+            self.assertEqual(installed_names, set(setup.SHARED_SCRIPTS))
+            for excluded in ("setup.py", "migrate_v6.py", "validate_manifests.py", "stamp_release.py"):
+                self.assertFalse((bmad / "scripts" / excluded).exists(), excluded)
+            self.assertFalse((bmad / "core-tools").exists())
+            self.assertFalse((bmad / "quiet").exists())
+            self.assertTrue(status_report(self, project, skill)["current"])
+
+            # Simulate an older project with leaked shared scripts and legacy module .gitkeep / pick_methods.py.
+            for leaked in ("setup.py", "migrate_v6.py", "validate_manifests.py", "stamp_release.py"):
+                write(bmad / "scripts" / leaked, "# legacy\n")
+            write(bmad / "core-tools" / "scripts" / ".gitkeep", "")
+            write(bmad / "core-tools" / "scripts" / "pick_methods.py", "# legacy\n")
+            write(bmad / "quiet" / "scripts" / ".gitkeep", "")
+
+            stale = status_report(self, project, skill)
+            self.assertEqual(stale["shared_scripts"], "stale")
+            self.assertEqual({item["scripts"] for item in stale["modules"]}, {"stale"})
+
+            repaired = setup_report(self, project, skill)
+            self.assertEqual(repaired["shared_scripts"], "repaired")
+            self.assertEqual({item["scripts"] for item in repaired["modules"]}, {"repaired"})
+            self.assertEqual({p.name for p in (bmad / "scripts").iterdir()}, set(setup.SHARED_SCRIPTS))
+            self.assertFalse((bmad / "core-tools").exists())
+            self.assertFalse((bmad / "quiet").exists())
+
+            settled = setup_report(self, project, skill)
+            self.assertFalse(settled["changed"])
+            self.assertEqual(settled["shared_scripts"], "current")
+            self.assertEqual({item["scripts"] for item in settled["modules"]}, {"current"})
 
     def test_setup_invalid_config_and_unreadable_script_are_atomic(self):
         setup = load_setup()
@@ -3063,6 +3116,44 @@ class BmadStatusTests(unittest.TestCase):
             self.assertEqual((repaired["status"], repaired["shared_scripts"]), ("repaired", "repaired"))
             self.assertTrue(status_report(self, project, skill)["current"])
 
+    def test_an_output_folder_moved_in_a_custom_layer_is_the_one_setup_keeps(self):
+        # The skills read core.output_folder through the custom and user layers; setup and status must too,
+        # or status owes setup forever and setup recreates the unused _bmad-output on every run.
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "project"
+            project.mkdir()
+            skill = write_dest_bmad(root)
+            setup_report(self, project, skill)
+            write(project / "_bmad" / "custom" / "config.toml", '[core]\noutput_folder = "{project-root}/docs/work"\n')
+            write(project / "_bmad" / "custom" / "config.user.toml", '[core]\noutput_folder = "docs/mine"\n')
+            shutil.rmtree(project / "_bmad-output")
+
+            self.assertEqual(status_report(self, project, skill)["next"], "bmad setup")
+            self.assertTrue(setup_report(self, project, skill)["changed"])
+            self.assertTrue((project / "docs" / "mine").is_dir())
+            self.assertFalse((project / "docs" / "work").exists())
+            self.assertFalse((project / "_bmad-output").exists())
+            self.assertIsNone(status_report(self, project, skill)["next"])
+            self.assertFalse(setup_report(self, project, skill)["changed"])
+
+    def test_an_output_folder_moved_in_team_custom_layer_alone_is_the_one_setup_keeps(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "project"
+            project.mkdir()
+            skill = write_dest_bmad(root)
+            setup_report(self, project, skill)
+            write(project / "_bmad" / "custom" / "config.toml", '[core]\noutput_folder = "{project-root}/docs/work"\n')
+            shutil.rmtree(project / "_bmad-output")
+
+            self.assertEqual(status_report(self, project, skill)["next"], "bmad setup")
+            self.assertTrue(setup_report(self, project, skill)["changed"])
+            self.assertTrue((project / "docs" / "work").is_dir())
+            self.assertFalse((project / "_bmad-output").exists())
+            self.assertIsNone(status_report(self, project, skill)["next"])
+            self.assertFalse(setup_report(self, project, skill)["changed"])
+
     def test_status_owes_setup_whenever_setup_would_write(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -3099,7 +3190,8 @@ class BmadStatusTests(unittest.TestCase):
             skill = write_dest_bmad(root)
             write_module_skill(root, "alpha-skill", "alpha", update_source="plugin:alpha")
             setup_report(self, project, skill)
-            shutil.rmtree(project / "_bmad" / "alpha")
+            if (project / "_bmad" / "alpha").exists():
+                shutil.rmtree(project / "_bmad" / "alpha")
             write(project / "_bmad" / "alpha", "a file where the module folder belongs\n")
 
             report = status_report(self, project, skill)
@@ -3522,9 +3614,9 @@ class BmadInstallMessageTests(unittest.TestCase):
             first = {item["module"]: item for item in setup_report(self, project, skill)["modules"]}
             second = {item["module"]: item for item in setup_report(self, project, skill)["modules"]}
 
-            self.assertEqual(first["alpha"]["scripts"], "created")
+            self.assertEqual(first["alpha"]["scripts"], "current")
             self.assertEqual(first["alpha"]["post_install_message"], "Run alpha-skill to start.")
-            self.assertEqual(first["quiet"]["scripts"], "created")
+            self.assertEqual(first["quiet"]["scripts"], "current")
             self.assertNotIn("post_install_message", first["quiet"])
             self.assertNotIn("post_install_message", first["blank"])
             self.assertEqual(second["alpha"]["scripts"], "current")
@@ -4106,6 +4198,322 @@ class BmadKnowledgeEntryTests(unittest.TestCase):
             with self.subTest(second=second), self.assertRaises(Exception) as caught:
                 self.parse(self.entry('"help.md"') + self.entry(second))
             self.assertIn("repeats", str(caught.exception))
+
+
+class WindowsHardeningTests(unittest.TestCase):
+    def test_reject_unusable_bmad_stops_on_junction_without_renaming(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "shared-bmad"
+            target.mkdir()
+            bmad = root / "_bmad"
+            bmad.mkdir()
+            with (
+                mock.patch.object(setup, "is_junction", side_effect=lambda p: p == bmad),
+                mock.patch.object(setup, "_link_target", return_value=target),
+            ):
+                with self.assertRaises(Exception) as caught:
+                    setup.reject_unusable_bmad(root)
+            self.assertIn("junction", str(caught.exception))
+            self.assertIn(str(target), str(caught.exception))
+
+    def test_remove_skill_paths_unlinks_junction_without_rmtree_or_touching_target(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / ".agents" / "skills" / "bmad-old"
+            write(target / "SKILL.md", "keep me\n")
+            link = root / ".claude" / "skills" / "bmad-old"
+            link.mkdir(parents=True)
+            write(root / "skills-lock.json", json.dumps({"version": 1, "skills": {"bmad-old": {}}}) + "\n")
+            unlinked: list[Path] = []
+
+            def fake_unlink(p: Path) -> None:
+                unlinked.append(p)
+                p.rmdir()
+
+            with (
+                mock.patch.object(setup, "is_junction", side_effect=lambda p: p == link and p not in unlinked),
+                mock.patch.object(setup, "unlink_force", side_effect=fake_unlink),
+                mock.patch.object(setup, "rmtree_force", side_effect=AssertionError("should not rmtree a junction")),
+            ):
+                result = setup.remove_skill_paths(root, (link.parent,), [("bmad-old", link)])
+            self.assertEqual(unlinked, [link])
+            self.assertFalse(link.exists())
+            self.assertTrue((target / "SKILL.md").is_file())
+            self.assertEqual(result["locks"], [{"file": "skills-lock.json", "entries_removed": ["bmad-old"]}])
+            self.assertEqual(json.loads((root / "skills-lock.json").read_text())["skills"], {})
+
+    def test_materialize_bmad_preserves_custom_junction_and_skips_copying_it(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bmad = root / "_bmad"
+            custom = bmad / "custom"
+            custom.mkdir(parents=True)
+            write(custom / "bmad-build.toml", "[workflow]\nroute = 'oneshot'\n")
+            target = root / "shared-custom"
+            target.mkdir()
+            src = root / "skill-src"
+            write(src / "scripts" / "setup.py", "print('ok')\n")
+            created_junctions: list[tuple[Path, Path]] = []
+            with (
+                mock.patch.object(setup, "is_junction", side_effect=lambda p: p == custom),
+                mock.patch.object(setup, "_link_target", return_value=target),
+                mock.patch.object(setup, "create_junction", side_effect=lambda t, j: created_junctions.append((t, j))),
+            ):
+                self.assertEqual(setup.custom_gitignore_state(root), "skipped")
+                setup.materialize_bmad(root, src, '[core]\noutput_folder = "_bmad-output"\n', {})
+            self.assertEqual(len(created_junctions), 1)
+            self.assertEqual(created_junctions[0][0], target)
+            self.assertEqual(created_junctions[0][1].name, "custom")
+            self.assertFalse((custom / "bmad-build.toml").exists())
+
+    def test_rmtree_force_clears_readonly_bits_inside_the_tree_only(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            outer = Path(tmp) / "outer"
+            ro_dir = outer / "ro-dir"
+            ro_file = ro_dir / "nested" / "file.txt"
+            write(ro_file, "readonly\n")
+            os.chmod(ro_file, 0o444)
+            os.chmod(ro_file.parent, 0o555)
+            outer_mode = outer.stat().st_mode
+            setup.rmtree_force(ro_dir)
+            self.assertFalse(ro_dir.exists())
+            self.assertEqual(outer.stat().st_mode, outer_mode)
+
+    def test_replace_dir_reports_a_backup_it_could_not_remove(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "_bmad" / "old.txt", "old\n")
+            write(root / "staging" / "new.txt", "new\n")
+            with mock.patch.object(setup, "rmtree_force", side_effect=PermissionError("denied")):
+                with self.assertRaises(Exception) as caught:
+                    setup.replace_dir(root / "staging", root / "_bmad")
+            self.assertIn("_bmad was updated, but old backup", str(caught.exception))
+            self.assertTrue((root / "_bmad" / "new.txt").is_file())
+
+    def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "target"
+            write(target / "keep.txt", "keep\n")
+            link = Path(tmp) / "link"
+            try:
+                link.symlink_to(target, target_is_directory=True)
+            except OSError:
+                self.skipTest("symlinks unavailable")
+            setup.rmtree_force(link)
+            self.assertFalse(setup.present(link))
+            self.assertTrue((target / "keep.txt").is_file())
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX folder permissions")
+    def test_rmtree_force_leaves_the_mode_of_a_link_target_in_a_read_only_folder(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "target.sh"
+            write(target, "echo hi\n")
+            os.chmod(target, 0o755)
+            locked = Path(tmp) / "tree" / "locked"
+            locked.mkdir(parents=True)
+            (locked / "link").symlink_to(target)
+            os.chmod(locked, 0o555)
+            setup.rmtree_force(locked.parent)
+            self.assertFalse(locked.parent.exists())
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o755)
+
+    def test_ensure_scripts_clears_readonly_bit_on_copied_scripts(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "src"
+            write(src / "resolve_config.py", "print('ok')\n")
+            os.chmod(src / "resolve_config.py", 0o444)
+            dest = Path(tmp) / "dest"
+            try:
+                setup.ensure_scripts(dest, src)
+                copied = dest / "resolve_config.py"
+                self.assertTrue(copied.is_file())
+                self.assertTrue(copied.stat().st_mode & 0o200)
+            finally:
+                os.chmod(src / "resolve_config.py", 0o644)
+
+    def test_materialize_bmad_updates_readonly_config_files(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "skill"
+            write(skill / "scripts" / "setup.py", "print('ok')\n")
+            write(root / "_bmad" / "config.toml", '[core]\noutput_folder = "_bmad-output"\n')
+            write(root / "_bmad" / "custom" / "config.user.toml", "# old\n")
+            os.chmod(root / "_bmad" / "config.toml", 0o444)
+            os.chmod(root / "_bmad" / "custom" / "config.user.toml", 0o444)
+
+            setup.materialize_bmad(
+                root,
+                skill,
+                '[core]\noutput_folder = "_bmad-output"\nlanguage = "en"\n',
+                {},
+                user_config_text='[core]\nuser = "alex"\n',
+            )
+
+            self.assertIn('language = "en"', (root / "_bmad" / "config.toml").read_text(encoding="utf-8"))
+            self.assertIn('user = "alex"', (root / "_bmad" / "custom" / "config.user.toml").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows junctions and S_IREAD attributes")
+    def test_windows_real_junction_and_readonly_cleanup(self):
+        import _winapi
+
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shared = root / "shared-custom"
+            write(shared / "bmad-build.toml", "[workflow]\nroute = 'full'\n")
+            project = root / "project"
+            skill = root / "skill"
+            write(skill / "scripts" / "setup.py", "print('v1')\n")
+            bmad = project / "_bmad"
+            bmad.mkdir(parents=True)
+            _winapi.CreateJunction(str(shared), str(bmad / "custom"))
+            setup.ensure_dir(project / "_bmad-output")
+            setup.materialize_bmad(project, skill, '[core]\noutput_folder = "_bmad-output"\n', {})
+            self.assertTrue(setup.is_junction(project / "_bmad" / "custom"))
+            self.assertEqual((shared / "bmad-build.toml").read_text(), "[workflow]\nroute = 'full'\n")
+
+            self.assertEqual(sorted(p.name for p in project.iterdir()), ["_bmad", "_bmad-output"])
+
+            stale = project / "_bmad" / "stale-dir"
+            ro = stale / "locked.txt"
+            write(ro, "ro\n")
+            os.chmod(ro, 0o444)
+            _winapi.CreateJunction(str(shared), str(stale / "nested-link"))
+            setup.rmtree_force(stale)
+            self.assertFalse(stale.exists())
+            self.assertEqual((shared / "bmad-build.toml").read_text(), "[workflow]\nroute = 'full'\n")
+
+            j1 = root / "j1"
+            j2 = root / "j2"
+            _winapi.CreateJunction(str(shared), str(j1))
+            _winapi.CreateJunction(str(shared), str(j2))
+            setup.unlink_force(j1)
+            setup.rmtree_force(j2)
+            self.assertFalse(setup.present(j1))
+            self.assertFalse(setup.present(j2))
+            self.assertEqual((shared / "bmad-build.toml").read_text(), "[workflow]\nroute = 'full'\n")
+
+    def test_first_setup_flag_covers_zero_script_modules_on_initial_and_question_setup(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "project"
+            project.mkdir()
+            skill = write_dest_bmad(root)
+            write_bmod(
+                root,
+                "bmod-alpha",
+                "alpha",
+                skills=["alpha-skill"],
+                extra_fields={"post_install_message": "Welcome Alpha"},
+            )
+            write_skill(root, "alpha-skill", bmod="bmod-alpha")
+
+            first = setup_report(self, project, skill)
+            by_mod = {m["module"]: m for m in first["modules"]}
+            self.assertTrue(by_mod["alpha"]["first_setup"])
+            self.assertEqual(by_mod["alpha"]["post_install_message"], "Welcome Alpha")
+
+            second = setup_report(self, project, skill)
+            by_mod_2 = {m["module"]: m for m in second["modules"]}
+            self.assertFalse(by_mod_2["alpha"]["first_setup"])
+
+            write_bmod(
+                root,
+                "bmod-beta",
+                "beta",
+                skills=["beta-skill"],
+                questions=({"key": "mode", "prompt": "Mode?", "default": "fast"},),
+                extra_fields={"post_install_message": "Welcome Beta"},
+            )
+            write_skill(root, "beta-skill", bmod="bmod-beta")
+
+            third = setup_report(
+                self,
+                project,
+                skill,
+                "--module",
+                "beta",
+                *module_answers_args(project, {"beta": {"mode": "fast"}}),
+            )
+            by_mod_3 = {m["module"]: m for m in third["modules"]}
+            self.assertTrue(by_mod_3["beta"]["first_setup"])
+
+            fourth = setup_report(self, project, skill, "--module", "beta")
+            by_mod_4 = {m["module"]: m for m in fourth["modules"]}
+            self.assertFalse(by_mod_4["beta"]["first_setup"])
+
+    def test_bmod_scripts_install_without_member_skill_scripts(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "project"
+            project.mkdir()
+            skill = write_dest_bmad(root)
+            write_bmod(
+                root,
+                "bmod-demo",
+                "demo",
+                skills=["demo-skill"],
+                extra_fields={"scripts": ["scripts/shared.py"]},
+            )
+            (root / "bmod-demo" / "scripts").mkdir(parents=True, exist_ok=True)
+            (root / "bmod-demo" / "scripts" / "shared.py").write_bytes(b"print('shared')\n")
+            write_skill(root, "demo-skill", bmod="bmod-demo")
+
+            report = setup_report(self, project, skill, "--module", "demo")
+            self.assertEqual(report["problems"], [])
+            self.assertEqual(
+                (project / "_bmad" / "demo" / "scripts" / "shared.py").read_text(encoding="utf-8"),
+                "print('shared')\n",
+            )
+
+    def test_bmod_scripts_nested_path_conflict_raises(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            skill = write_dest_bmad(root)
+            write_bmod(
+                root,
+                "bmod-demo",
+                "demo",
+                skills=["demo-skill"],
+                extra_fields={"scripts": ["scripts/tool"]},
+            )
+            (root / "bmod-demo" / "scripts").mkdir(parents=True, exist_ok=True)
+            (root / "bmod-demo" / "scripts" / "tool").write_bytes(b"file\n")
+            write_skill(root, "demo-skill", bmod="bmod-demo", scripts={"scripts/tool/helper.py": b"print('nested')\n"})
+
+            (module,) = [m for m in setup.discover_installation(skill).modules if m.module == "demo"]
+            with self.assertRaisesRegex(Exception, "conflicting script paths"):
+                setup.read_module_scripts(module)
+
+    def test_bmod_scripts_conflict_with_member_skill_script_raises(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            skill = write_dest_bmad(root)
+            write_bmod(
+                root,
+                "bmod-demo",
+                "demo",
+                skills=["demo-skill"],
+                extra_fields={"scripts": ["scripts/shared.py"]},
+            )
+            write(root / "bmod-demo" / "scripts" / "shared.py", "print('record')\n")
+            write_skill(root, "demo-skill", bmod="bmod-demo", scripts={"scripts/shared.py": b"print('skill')\n"})
+
+            (module,) = [m for m in setup.discover_installation(skill).modules if m.module == "demo"]
+            with self.assertRaisesRegex(Exception, "two different scripts"):
+                setup.read_module_scripts(module)
 
 
 if __name__ == "__main__":

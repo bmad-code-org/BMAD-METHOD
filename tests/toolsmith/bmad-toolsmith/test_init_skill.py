@@ -15,7 +15,6 @@ sys.path.insert(0, str(FRONTMATTER.parent))
 import frontmatter  # noqa: E402
 
 GOOD_DESCRIPTION = "Counts things in a folder. Use when the user asks how big a skill is."
-NO_BMAD_SKILL = "error: install the bmad skill: npx skills add bmad-code-org/BMAD-METHOD --skill bmad"
 
 
 def run(*args, script=SCRIPT):
@@ -75,23 +74,14 @@ class CreateTest(unittest.TestCase):
             code, data, _ = run("--check", Path(tmp) / "bmad-demo")
             self.assertEqual(code, 0, data)
 
-    def test_the_frontmatter_module_comes_from_the_bmad_skill_installed_beside_it(self):
+    def test_uses_vendored_frontmatter_without_bmad_skill(self):
         with tempfile.TemporaryDirectory() as tmp:
             skills = Path(tmp) / "skills"
             shutil.copytree(SCRIPT.parents[1], skills / "bmad-toolsmith")
             script = skills / "bmad-toolsmith" / "scripts" / "init_skill.py"
             code, data, err = run("--name", "bmad-demo", "--dest", tmp, "--shape", "plain-skill", script=script)
-            self.assertEqual((code, data), (2, None))
-            self.assertEqual(
-                err.splitlines(),
-                [NO_BMAD_SKILL],
-            )
-            self.assertFalse((Path(tmp) / "bmad-demo").exists())
-
-            (skills / "bmad" / "scripts").mkdir(parents=True)
-            shutil.copy2(FRONTMATTER, skills / "bmad" / "scripts")
-            code, data, err = run("--name", "bmad-demo", "--dest", tmp, "--shape", "plain-skill", script=script)
             self.assertEqual(code, 0, err)
+            self.assertTrue(data["ok"])
             self.assertTrue((Path(tmp) / "bmad-demo" / "SKILL.md").is_file())
 
     def test_doc_templates_dir(self):
@@ -329,12 +319,17 @@ class CheckTest(unittest.TestCase):
         assets = SCRIPT.parents[1] / "shapes" / "memory-agent" / "assets"
         wake = (assets / "wake-template.py").read_text(encoding="utf-8")
         sanctum = (assets / "init-sanctum-template.py").read_text(encoding="utf-8")
+        fm = (assets / "frontmatter-template.py").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             skill = self.write_skill(
                 tmp,
                 "bmad-agent-mem",
                 "---\nname: bmad-agent-mem\ndescription: 'Remembers. Use when asked.'\n---\n\nWake from `{project-root}/_bmad/memory/bmad-agent-mem/`.\n",
-                extra={"scripts/wake.py": wake, "scripts/init-sanctum.py": sanctum + "\n# local edit\n"},
+                extra={
+                    "scripts/wake.py": wake,
+                    "scripts/init-sanctum.py": sanctum + "\n# local edit\n",
+                    "scripts/frontmatter.py": fm,
+                },
             )
             code, data, _ = run("--check", skill)
             self.assertEqual(code, 1)
@@ -342,17 +337,38 @@ class CheckTest(unittest.TestCase):
                 [(f["path"], f["rule"]) for f in data["findings"]], [("scripts/init-sanctum.py", "memory-script-stale")]
             )
 
-    def test_memory_script_with_crlf_line_endings_is_not_stale(self):
+    def test_missing_memory_script_is_reported(self):
         assets = SCRIPT.parents[1] / "shapes" / "memory-agent" / "assets"
-        wake = (assets / "wake-template.py").read_bytes()
+        wake = (assets / "wake-template.py").read_text(encoding="utf-8")
+        sanctum = (assets / "init-sanctum-template.py").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             skill = self.write_skill(
                 tmp,
                 "bmad-agent-mem",
                 "---\nname: bmad-agent-mem\ndescription: 'Remembers. Use when asked.'\n---\n\nWake from `{project-root}/_bmad/memory/bmad-agent-mem/`.\n",
-                extra={"scripts/wake.py": ""},
+                extra={"scripts/wake.py": wake, "scripts/init-sanctum.py": sanctum},
             )
-            (skill / "scripts" / "wake.py").write_bytes(wake.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            code, data, _ = run("--check", skill)
+            self.assertEqual(code, 1)
+            self.assertEqual(
+                [(f["path"], f["rule"]) for f in data["findings"]],
+                [("scripts/frontmatter.py", "memory-script-missing")],
+            )
+
+    def test_memory_script_with_crlf_line_endings_is_not_stale(self):
+        assets = SCRIPT.parents[1] / "shapes" / "memory-agent" / "assets"
+        wake = (assets / "wake-template.py").read_bytes()
+        sanctum = (assets / "init-sanctum-template.py").read_bytes()
+        fm = (assets / "frontmatter-template.py").read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = self.write_skill(
+                tmp,
+                "bmad-agent-mem",
+                "---\nname: bmad-agent-mem\ndescription: 'Remembers. Use when asked.'\n---\n\nWake from `{project-root}/_bmad/memory/bmad-agent-mem/`.\n",
+                extra={"scripts/wake.py": "", "scripts/init-sanctum.py": "", "scripts/frontmatter.py": ""},
+            )
+            for name, raw in (("wake.py", wake), ("init-sanctum.py", sanctum), ("frontmatter.py", fm)):
+                (skill / "scripts" / name).write_bytes(raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
             code, data, _ = run("--check", skill)
             self.assertEqual(code, 0)
             self.assertEqual(rules(data), [])

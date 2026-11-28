@@ -276,6 +276,22 @@
     "expect": "bmad"
   },
   {
+    "query": "give me a quick tour of what the BMad Agent can do here",
+    "expect": "bmad"
+  },
+  {
+    "query": "what other BMad modules exist that I can add?",
+    "expect": "bmad"
+  },
+  {
+    "query": "add the Founder module to my BMad installation",
+    "expect": "bmad"
+  },
+  {
+    "query": "remove the toolsmith module from this project",
+    "expect": "bmad"
+  },
+  {
     "query": "implement story 1.3",
     "expect": "bmad-build"
   },

@@ -34,6 +34,7 @@ A file holds a `[bmod]` table, a `[skill]` table, or both.
 | `skills` | Multi-skill | Every member skill |
 | `required_skills` | No | Skills the module needs; see [Dependencies](#dependencies) |
 | `recommended_skills` | No | Skills that help beside it; setup reports them without insisting |
+| `scripts` | No | Relative paths such as `scripts/foo.py` owned by the module record and installed by setup into `_bmad/<code>/scripts/` |
 | `pre_install_message` | For validation | Shown before an update or before `bmad` installs the record itself (empty string if unused) |
 | `post_install_message` | For validation | Shown after installing (empty string if unused) |
 
@@ -66,7 +67,7 @@ Optional. Lists extra help documents inside the record folder with `path` and `s
 | `source` | In a member file | Must equal the record's `update_source` |
 | `required_skills` | No | What this skill alone requires |
 | `recommended_skills` | No | What helps beside this skill |
-| `scripts` | No | Relative paths such as `scripts/foo.py` installed by setup into `_bmad/<code>/scripts/` |
+| `scripts` | No | Relative paths such as `scripts/foo.py` owned by this skill and installed by setup into `_bmad/<code>/scripts/` (prefer `[bmod]` `scripts` for module-wide shared scripts) |
 
 In a single-skill module, leave `[skill]` empty unless declaring `scripts`, because `[bmod]` in the same file already identifies the skill.
 
@@ -204,4 +205,4 @@ Help has two structured pieces read by the `bmad` skill via `knowledge.py`:
 
 ## Validate
 
-Ask Smithy (`bmad-toolsmith`) to validate your module before releasing it. Manifest validation supports both flat repositories (`skills/<skill>/bmod.toml`) and multi-module grouped repositories (`skills/<module>/<skill>/bmod.toml`, where each module's skills sit one level down under `skills/` and install flat under their skill names), checking manifest schemas, module membership, SemVer rules (rejecting `-dev` prereleases and `+build` metadata), retired names, help topics, and `roster.toml`. If you are wiring validation into CI, inspect `_bmad/scripts/validate_manifests.py` in the repository for its CLI arguments.
+Ask Smithy (`bmad-toolsmith`) to validate your module before releasing it. Manifest validation supports both flat repositories (`skills/<skill>/bmod.toml`) and multi-module grouped repositories (`skills/<module>/<skill>/bmod.toml`, where each module's skills sit one level down under `skills/` and install flat under their skill names), checking manifest schemas, module membership, SemVer rules (rejecting `-dev` prereleases and `+build` metadata), retired names, help topics, and `roster.toml`. If you are wiring validation into CI, inspect `skills/core-tools/bmad/scripts/validate_manifests.py` in the repository for its CLI arguments.

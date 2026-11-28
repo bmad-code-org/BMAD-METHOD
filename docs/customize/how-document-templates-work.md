@@ -1,19 +1,19 @@
 ---
-title: 'How Document Templates Work'
-description: Where the documents BMad agents and bmad-facilitate write come from, and the three ways a team changes one.
+title: 'How Facilitation Templates Work'
+description: How the BMad Facilitation Engine drives adaptive coaching across thinking, design, visuals, and deliverables without skill bloat, and the three ways a team customizes a template.
 sidebar:
   order: 5
 ---
 
-Every structured document across BMad Method ([Mary](../agents/mary-analyst.md), [John](../agents/john-pm.md), [Sally](../agents/sally-ux-designer.md), [Winston](../agents/winston-architect.md)), [Founder](../founder/founder.md) (Nadia), and [Creative](../creative/creative.md) (Clio) runs through one shared skill, `bmad-facilitate`, and one markdown template per document type. The template defines the entire document: its sections, what the coach asks for each section, when it pushes back, and what the review checks. To change a document, you change or extend its template rather than editing any skill.
+BMad's specialist agents ([Mary](../agents/mary-analyst.md), [John](../agents/john-pm.md), [Sally](../agents/sally-ux-designer.md), [Winston](../agents/winston-architect.md), [Nadia](../founder/founder.md), and [Clio](../creative/creative.md)) run on one shared **BMad Facilitation Engine** (`bmad-facilitate`) paired with modular markdown facilitation templates. Instead of flooding your coding tool with dozens of single-purpose skills or forcing one-size-fits-all forms, each template defines the coaching posture, judgment questions, pushback, review checks, and deliverable shape — whether that ends in a decision record, an interactive HTML deck, a brand system, a UX mockup, or a structured spec. To change how an agent coaches a capability, you extend or edit its template rather than editing any skill.
 
 :::note[Which Template Guide Should You Read?]
-This page explains how templates fit together. For a hands-on walkthrough changing John's PRD for a team, follow [Customize a Document for Your Team](./customize-a-document-for-your-team.md). When you are ready to author or hand-edit a template file, see [Write a Document Template](./write-a-document-template.md). To browse every shipped template, see [Document Templates](../reference/document-templates.md).
+This page explains how the facilitation engine and templates fit together. For a hands-on walkthrough tailoring John's PRD coaching for a team, follow [Customize Facilitation for Your Team](./customize-a-document-for-your-team.md). When you are ready to author or hand-edit a template file, see [Write a Facilitation Template](./write-a-document-template.md). To browse every shipped template, see [Facilitation Templates](../reference/document-templates.md).
 :::
 
-## A Template Is Facilitation Instructions
+## A Template Is Adaptive Coaching Instructions
 
-A template's headings define the document's sections, and its HTML comments instruct the coach on how to guide the conversation:
+A template's headings outline the deliverable's shape, and its HTML comments instruct the specialist agent on how to coach the conversation organically:
 
 | Comment | What it controls |
 | --- | --- |

@@ -48,6 +48,10 @@ SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 PLATFORM_ENV = ("SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP") if sys.platform == "win32" else ()
 
 
+# A skill's eval output folder; never staged into a clean room, never committed.
+RESULTS_DIR = ".eval-results"
+
+
 def utc_now_iso() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -502,8 +506,23 @@ def contained(root: Path, rel: str) -> Path:
     return target
 
 
+def results_dir_for(skill_path: Path) -> Path:
+    """The default output folder of a skill's runs, inside the skill."""
+    return skill_path / RESULTS_DIR
+
+
+def ensure_results_gitignore(results_dir: Path) -> None:
+    """Keep a `.eval-results/` folder out of git: it ignores itself, so a run never dirties `git status`."""
+    results_dir.mkdir(parents=True, exist_ok=True)
+    marker = results_dir / ".gitignore"
+    if not marker.exists():
+        marker.write_text("*\n", encoding="utf-8", newline="\n")
+
+
 def make_run_dir(output_dir: Path, label: str) -> tuple[str, Path]:
     """A new run folder. A second run in the same second gets a suffix, never the same folder."""
+    if output_dir.name == RESULTS_DIR:
+        ensure_results_gitignore(output_dir)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     for n in range(1, 1000):
         run_id = f"{stamp}-{label}" if n == 1 else f"{stamp}-{label}-{n}"

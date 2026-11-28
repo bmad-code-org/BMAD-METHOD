@@ -11,6 +11,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -43,7 +47,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -93,6 +97,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -125,7 +133,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -176,6 +184,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -208,7 +220,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -243,6 +255,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -275,7 +291,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -343,6 +359,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -375,7 +395,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -427,6 +447,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -459,7 +483,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -511,6 +535,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -543,7 +571,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -593,6 +621,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -625,7 +657,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -674,6 +706,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -706,7 +742,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -756,6 +792,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -788,7 +828,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -838,6 +878,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -870,7 +914,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {
@@ -920,6 +964,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
       },
@@ -952,7 +1000,7 @@
         "to": "_bmad/scripts/roster.py"
       },
       {
-        "from": "skills/method/bmad-agent-po/scripts/tickets.py",
+        "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
       },
       {

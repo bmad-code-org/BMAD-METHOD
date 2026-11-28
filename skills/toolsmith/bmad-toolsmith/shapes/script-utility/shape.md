@@ -17,10 +17,11 @@ Fill each template with `uv run "{skill-root}/scripts/process_template.py" "{ski
 
 - `SKILL.md` says what the script does, the one command that runs it, how to read its output, and what to do when it fails. Nothing the script's `--help` already says.
 - The call form is `uv run "{skill-root}/scripts/<name>.py" ...`.
-- When other skills must call the script, add `scripts = ["scripts/<name>.py"]` under `[skill]` in `bmod.toml`, which installs it to `_bmad/scripts/`; it is then called as `uv run "{project-root}/_bmad/scripts/<name>.py" ...`.
+- When several skills in a module call a shared script, put module-wide scripts on the module record (`bmod-<code>/scripts/` via `scripts = ["scripts/<name>.py"]` under `[bmod]` in `bmod-<code>/bmod.toml`) or skill-owned shared scripts under `[skill]` in the owning skill's `bmod.toml`. Both install into `_bmad/<code>/scripts/` and are called as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py" ...`.
 - The script carries a PEP 723 header with `requires-python = ">=3.11"` and uses argparse.
 - It prints one JSON object with stable keys when a model reads the result, plain text when a person does.
 - On failure it exits non-zero with a one-line reason on stderr, so the agent reports instead of guessing.
 - It makes no network calls and bakes in no model ids.
+- When the script reads or writes YAML frontmatter, copy `shapes/memory-agent/assets/frontmatter-template.py` byte for byte to `{target}/scripts/frontmatter.py` and import sibling `frontmatter`; `scan_scripts.py` recognizes exact copies automatically. If the script is also exported in `bmod.toml`'s `scripts` list, include `"scripts/frontmatter.py"` in the same `scripts` list so setup installs it beside the exported script.
 - Judgment stays out of the script: when a result needs interpreting, `SKILL.md` says what each outcome asks the agent to do next.
 - The test uses `unittest`, runs the script as a subprocess on a fixture built in a temp directory, and covers the success path and the one-line failure.

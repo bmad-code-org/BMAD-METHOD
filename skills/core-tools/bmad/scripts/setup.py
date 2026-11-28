@@ -7,8 +7,10 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import copy
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -22,17 +24,156 @@ import urllib.request
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
+# ruff: noqa: E402
+
 sys.dont_write_bytecode = True
 
-MANIFEST_NAME = "bmod.toml"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from bmod_utils import (  # noqa: E402
+    MANIFEST_NAME as MANIFEST_NAME,
+)
+from bmod_utils import (
+    MODULE_NAME as MODULE_NAME,
+)
+from bmod_utils import (
+    OPTIONAL_QUESTION_KEYS as OPTIONAL_QUESTION_KEYS,
+)
+from bmod_utils import (
+    QUESTION_KEYS as QUESTION_KEYS,
+)
+from bmod_utils import (
+    QUESTION_SCOPES as QUESTION_SCOPES,
+)
+from bmod_utils import (
+    RESERVED_MODULE_DIRS as RESERVED_MODULE_DIRS,
+)
+from bmod_utils import (
+    SEMVER as SEMVER,
+)
+from bmod_utils import (
+    SKILL_NAME as SKILL_NAME,
+)
+from bmod_utils import (
+    UPDATE_SOURCE_PREFIXES as UPDATE_SOURCE_PREFIXES,
+)
+from bmod_utils import (
+    ConfigQuestion as ConfigQuestion,
+)
+from bmod_utils import (
+    KnowledgeEntry as KnowledgeEntry,
+)
+from bmod_utils import (
+    ParsedBmod as ParsedBmod,
+)
+from bmod_utils import (
+    ParsedFile as ParsedFile,
+)
+from bmod_utils import (
+    ParsedSkill as ParsedSkill,
+)
+from bmod_utils import (
+    Requirement as Requirement,
+)
+from bmod_utils import (
+    compare_prerelease as compare_prerelease,
+)
+from bmod_utils import (
+    compare_semver as compare_semver,
+)
+from bmod_utils import (
+    conflicting_question_key as conflicting_question_key,
+)
+from bmod_utils import (
+    install_command as install_command,
+)
+from bmod_utils import (
+    locate_skills as locate_skills,
+)
+from bmod_utils import (
+    names_a_module_record as names_a_module_record,
+)
+from bmod_utils import (
+    optional_string as optional_string,
+)
+from bmod_utils import (
+    parse_bmod_file as parse_bmod_file,
+)
+from bmod_utils import (
+    parse_bmod_table as parse_bmod_table,
+)
+from bmod_utils import (
+    parse_knowledge as parse_knowledge,
+)
+from bmod_utils import (
+    parse_orderable_semver as parse_orderable_semver,
+)
+from bmod_utils import (
+    parse_path as parse_path,
+)
+from bmod_utils import (
+    parse_questions as parse_questions,
+)
+from bmod_utils import (
+    parse_requirements as parse_requirements,
+)
+from bmod_utils import (
+    parse_scripts as parse_scripts,
+)
+from bmod_utils import (
+    parse_skill_names as parse_skill_names,
+)
+from bmod_utils import (
+    parse_skill_table as parse_skill_table,
+)
+from bmod_utils import (
+    parse_toml as parse_toml,
+)
+from bmod_utils import (
+    read_bmod_file as read_bmod_file,
+)
+from bmod_utils import (
+    required_string as required_string,
+)
+from bmod_utils import (
+    requirement_check as requirement_check,
+)
+from bmod_utils import (
+    requirement_state as requirement_state,
+)
+from bmod_utils import (
+    safe_skill_relative as safe_skill_relative,
+)
+from bmod_utils import (
+    skill_module_version as skill_module_version,
+)
+from bmod_utils import (
+    skill_path as skill_path,
+)
+from bmod_utils import (
+    unique_folders as unique_folders,
+)
+from bmod_utils import (
+    validate_source as validate_source,
+)
+
+SHARED_SCRIPTS = frozenset(
+    {
+        "bmod_utils.py",
+        "config_utils.py",
+        "frontmatter.py",
+        "knowledge.py",
+        "list_templates.py",
+        "render_skill.py",
+        "resolve_config.py",
+        "resolve_customization.py",
+        "roster.py",
+        "setup_check.py",
+    }
+)
 RETIRED_NAME = "retired.toml"
-QUESTION_KEYS = frozenset({"key", "prompt", "default"})
-OPTIONAL_QUESTION_KEYS = frozenset({"scope"})
-QUESTION_SCOPES = ("team", "user")
-UPDATE_SOURCE_PREFIXES = ("github:", "https://", "file:", "plugin:")
-MODULE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\Z")
-SKILL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\Z")
-RESERVED_MODULE_DIRS = frozenset({"_config", "custom", "modules", "scripts"})
 TEAM_CONFIG = "_bmad/config.toml"
 USER_CONFIG = "_bmad/custom/config.user.toml"
 CUSTOM_GITIGNORE = "*.user.toml\n"
@@ -40,30 +181,25 @@ CUSTOM_GITIGNORE = "*.user.toml\n"
 # that renders before running setup still has a clean tree.
 RENDER_GITIGNORE = "*\n!.gitignore\n"
 GITIGNORE_COVERS_USER_CONFIG = frozenset({"*.user.toml", "config.user.toml", "*.toml", "*"})
-
-SEMVER = re.compile(
-    r"(?P<major>0|[1-9][0-9]*)\."
-    r"(?P<minor>0|[1-9][0-9]*)\."
-    r"(?P<patch>0|[1-9][0-9]*)"
-    r"(?:-(?P<prerelease>"
-    r"(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
-    r"(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*"
-    r"))?"
-    r"(?:\+(?P<build>[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?\Z"
-)
 SOURCE_READ_LIMIT = 1024 * 1024
+PARALLEL_UPDATE_TIMEOUT = 3.0
 _MISSING = object()
 
 
-class Requirement(NamedTuple):
-    skill: str
-    version: str | None
-    source: str | None
+def _load_reserved_custom_files() -> frozenset[str]:
+    config_utils_path = Path(__file__).resolve().with_name("config_utils.py")
+    if config_utils_path.is_file():
+        spec = importlib.util.spec_from_file_location("bmad_config_utils", config_utils_path)
+        if spec is not None and spec.loader is not None:
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            reserved = getattr(module, "RESERVED_CUSTOM_FILES", None)
+            if isinstance(reserved, frozenset):
+                return reserved
+    return frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
 
 
-class KnowledgeEntry(NamedTuple):
-    path: PurePosixPath
-    skills: tuple[str, ...] | None
+RESERVED_CUSTOM_FILES = _load_reserved_custom_files()
 
 
 class Rename(NamedTuple):
@@ -71,43 +207,9 @@ class Rename(NamedTuple):
     new: str
 
 
-class ConfigQuestion(NamedTuple):
-    module: str
-    key: str
-    prompt: str
-    default: str
-    scope: str = "team"
-
-
-class ParsedBmod(NamedTuple):
-    code: str
-    version: str
-    update_source: str
-    skills: tuple[str, ...] | None
-    knowledge: tuple[KnowledgeEntry, ...]
-    questions: tuple[ConfigQuestion, ...]
-    required_skills: tuple[Requirement, ...]
-    recommended_skills: tuple[Requirement, ...]
-    pre_install_message: str = ""
-    post_install_message: str = ""
-
-
 class ParsedRetired(NamedTuple):
     renamed: tuple[Rename, ...] = ()
     removed: tuple[str, ...] = ()
-
-
-class ParsedSkill(NamedTuple):
-    bmod: str | None
-    source: str | None
-    scripts: tuple[PurePosixPath, ...]
-    required_skills: tuple[Requirement, ...]
-    recommended_skills: tuple[Requirement, ...]
-
-
-class ParsedFile(NamedTuple):
-    bmod: ParsedBmod | None
-    skill: ParsedSkill | None
 
 
 class InstalledFile(NamedTuple):
@@ -322,7 +424,7 @@ def setup(
         or bool(user_added)
         or gitignore_state == "missing"
         or render_gitignore_missing(project_root)
-        or not (custom.exists() or custom.is_symlink())
+        or not present(custom)
         or any(state != "current" for state in module_states.values())
         or bool(retirement.renames)
     )
@@ -335,8 +437,8 @@ def setup(
             user_config_text=user_text,
             custom_renames=retirement.renames,
         )
-    output = project_root / output_folder(config_text)
-    if not output.exists() and not output.is_symlink():
+    output = output_folder(config_text, project_root)
+    if not present(output):
         changed = True
     ensure_dir(output)
 
@@ -344,6 +446,7 @@ def setup(
     recommended = unmet_recommendations(installation, skill_root, module=None if selected is None else selected.module)
     remaining = find_pending_questions(installation.modules, merged, user_merged, project_root)
     next_command = next_step(installation.missing_records, unmet, setup_owed=bool(remaining))
+    added_modules = {question.module for question in pending}
     problems = [*installation.problems, *custom_gitignore_problems(gitignore_state)]
     return {
         "mode": "setup",
@@ -358,6 +461,9 @@ def setup(
             {
                 **module_summary(installed, project_root),
                 "scripts": module_states[installed.module],
+                "first_setup": (
+                    created or module_states[installed.module] == "created" or installed.module in added_modules
+                ),
                 **message_json("post_install_message", installed.parsed.post_install_message),
             }
             for installed in scoped
@@ -371,7 +477,13 @@ def setup(
             }
             for question in pending
         ],
-        "answers": current_answers(scoped, merged, user_merged),
+        "answers": current_answers(
+            scoped,
+            merged,
+            user_merged,
+            project_root=project_root,
+            include_core=selected is None,
+        ),
         "pending_questions": [question_json(question) for question in remaining],
         "unmet_requirements": unmet,
         "unmet_recommendations": recommended,
@@ -429,17 +541,93 @@ def missing_scalars(merged: dict, existing: dict, prefix: tuple[str, ...] = ()) 
     return out
 
 
+def is_junction(path: Path) -> bool:
+    """A Windows directory junction, which is_symlink() does not report."""
+    if hasattr(os.path, "isjunction"):
+        return os.path.isjunction(path)
+    if sys.platform != "win32":
+        return False
+    try:
+        return os.lstat(path).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    except OSError:
+        return False
+
+
+def is_link(path: Path) -> bool:
+    return path.is_symlink() or is_junction(path)
+
+
+def _link_target(path: Path) -> Path:
+    try:
+        raw = os.readlink(path)
+    except OSError:
+        return path.resolve()
+    raw_str = os.fspath(raw)
+    if sys.platform == "win32" and raw_str.startswith("\\\\?\\") and not raw_str.startswith("\\\\?\\UNC\\"):
+        raw_str = raw_str[4:]
+    return Path(raw_str)
+
+
+def unlink_force(path: Path) -> None:
+    try:
+        path.unlink()
+    except PermissionError:
+        # Only Windows refuses to delete a read-only file; elsewhere the mode does not matter.
+        if sys.platform != "win32" or is_link(path):
+            raise
+        os.chmod(path, stat.S_IWRITE)
+        path.unlink()
+
+
+def rmtree_force(path: Path, *, ignore_errors: bool = False) -> None:
+    """Remove a tree, clearing read-only bits inside it; a link is removed, never followed or chmodded."""
+    root = os.fspath(path)
+
+    def retry_writable(func, failed, exc) -> None:
+        if func not in (os.unlink, os.rmdir):
+            raise exc if isinstance(exc, BaseException) else exc[1]
+        failed = os.fspath(failed)
+        # chmod follows links, so a link is skipped: its target lies outside the tree.
+        for entry in (failed,) if failed == root else (os.path.dirname(failed), failed):
+            if is_link(Path(entry)):
+                continue
+            try:
+                os.chmod(entry, os.lstat(entry).st_mode | stat.S_IRWXU)
+            except OSError:
+                pass
+        func(failed)
+
+    try:
+        if is_link(path):
+            unlink_force(path)
+        elif sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=retry_writable)
+        else:
+            shutil.rmtree(path, onerror=retry_writable)
+    except OSError:
+        if not ignore_errors:
+            raise
+
+
+def create_junction(target: Path, link: Path) -> None:
+    if sys.platform != "win32":
+        raise OSError("directory junctions are supported only on Windows")
+    import _winapi
+
+    _winapi.CreateJunction(str(target), str(link))
+
+
 def team_config_state(project_root: Path, existing_text: str | None, config_text: str) -> str:
     if existing_text is None:
         return "created"
     path = project_root / "_bmad" / "config.toml"
-    if path.is_symlink() or fill_toml(existing_text, config_text) != existing_text:
+    if is_link(path) or fill_toml(existing_text, config_text) != existing_text:
         return "updated"
     return "current"
 
 
 def reject_unusable_module_root(module_root: Path) -> None:
-    if module_root.is_symlink() or (module_root.exists() and not module_root.is_dir()):
+    if is_link(module_root) or (module_root.exists() and not module_root.is_dir()):
         raise Exception(f"module runtime is not a plain directory: {module_root}")
 
 
@@ -481,12 +669,54 @@ def scope_file(scope: str) -> str:
     return USER_CONFIG if scope == "user" else TEAM_CONFIG
 
 
+CORE_ANSWER_KEYS = ("project_name", "output_folder")
+
+
+def core_answers(project_root: Path | None, team: dict, user: dict) -> list[dict[str, object]]:
+    """Effective core answers (project_name, output_folder) and the config file holding each."""
+    layers: list[tuple[str, str, dict]] = [("team", TEAM_CONFIG, team)]
+    if project_root is not None:
+        custom_team_path = project_root / "_bmad" / "custom" / "config.toml"
+        if custom_team_path.is_file():
+            try:
+                layers.append(
+                    (
+                        "team",
+                        "_bmad/custom/config.toml",
+                        parse_toml(custom_team_path.read_text(encoding="utf-8-sig"), custom_team_path),
+                    )
+                )
+            except Exception:
+                pass
+    if user:
+        layers.append(("user", USER_CONFIG, user))
+    entries: list[dict[str, object]] = []
+    for key in CORE_ANSWER_KEYS:
+        found_scope: str | None = None
+        found_file: str | None = None
+        found_value: object = _MISSING
+        for scope, file_label, layer in layers:
+            value = lookup(layer, ("core", key))
+            if value is not _MISSING:
+                found_scope, found_file, found_value = scope, file_label, value
+        if found_value is not _MISSING and found_scope is not None and found_file is not None:
+            entries.append({"key": key, "scope": found_scope, "file": found_file, "value": found_value})
+    return entries
+
+
 def current_answers(
     modules: tuple[InstalledModule, ...],
     team: dict,
     user: dict,
+    *,
+    project_root: Path | None = None,
+    include_core: bool = False,
 ) -> dict[str, list[dict[str, object]]]:
     answers: dict[str, list[dict[str, object]]] = {}
+    if include_core:
+        core_entries = core_answers(project_root, team, user)
+        if core_entries:
+            answers["core"] = core_entries
     for installed in modules:
         entries: list[dict[str, object]] = []
         for question in installed.questions:
@@ -518,10 +748,11 @@ def lookup(data: object, keys: tuple[str, ...]) -> object:
 
 def reject_unusable_bmad(project_root: Path) -> None:
     bmad = project_root / "_bmad"
-    if bmad.is_symlink():
-        target = bmad.resolve()
+    if is_link(bmad):
+        kind = "junction" if is_junction(bmad) else "symlink"
+        target = _link_target(bmad) if kind == "junction" else bmad.resolve()
         raise Exception(
-            f"{bmad} is a symlink to {target}; setup replaces "
+            f"{bmad} is a {kind} to {target}; setup replaces "
             f"_bmad in place, so run it with --project-root "
             f"{target.parent} to fix the real installation"
         )
@@ -535,7 +766,7 @@ def user_config_path(project_root: Path) -> Path:
 
 def existing_user_config(project_root: Path) -> tuple[str | None, dict]:
     path = user_config_path(project_root)
-    if not path.exists() and not path.is_symlink():
+    if not present(path):
         return None, {}
     if not path.is_file():
         raise Exception(f"user config is not a file: {path}")
@@ -551,18 +782,18 @@ def reject_unwritable_user_config(project_root: Path) -> None:
     """Setup writes a user answer only into a plain file in a plain folder."""
     path = user_config_path(project_root)
     for candidate in (path.parent, path):
-        if candidate.is_symlink():
-            raise Exception(f"cannot add a user answer: {candidate} is a symlink")
+        if is_link(candidate):
+            raise Exception(f"cannot add a user answer: {candidate} is a symlink or junction")
     if path.parent.exists() and not path.parent.is_dir():
         raise Exception(f"cannot add a user answer: {path.parent} is not a directory")
 
 
 def custom_gitignore_state(project_root: Path) -> str:
     custom = project_root / "_bmad" / "custom"
-    if custom.is_symlink() or (custom.exists() and not custom.is_dir()):
+    if is_link(custom) or (custom.exists() and not custom.is_dir()):
         return "skipped"
     gitignore = custom / ".gitignore"
-    if not gitignore.exists() and not gitignore.is_symlink():
+    if not present(gitignore):
         return "missing"
     try:
         lines = {line.strip() for line in gitignore.read_text(encoding="utf-8-sig").splitlines()}
@@ -573,10 +804,10 @@ def custom_gitignore_state(project_root: Path) -> str:
 
 def render_gitignore_missing(project_root: Path) -> bool:
     render = project_root / "_bmad" / "render"
-    if render.is_symlink() or (render.exists() and not render.is_dir()):
+    if is_link(render) or (render.exists() and not render.is_dir()):
         return False
     gitignore = render / ".gitignore"
-    return not gitignore.exists() and not gitignore.is_symlink()
+    return not present(gitignore)
 
 
 def custom_gitignore_problems(state: str) -> list[dict[str, object]]:
@@ -675,7 +906,7 @@ def lock_path(project_root: Path, path: Path) -> Path:
 
 
 def present(path: Path) -> bool:
-    return path.exists() or path.is_symlink()
+    return path.exists() or is_link(path)
 
 
 def retirement_report(
@@ -684,7 +915,7 @@ def retirement_report(
     """Where the retired skills are still installed or customized, and what setup does about it."""
     folders = skill_folders(project_root, installation)
     custom = project_root / "_bmad" / "custom"
-    plain_custom = custom.is_dir() and not custom.is_symlink()
+    plain_custom = custom.is_dir() and not is_link(custom)
     in_use: list[dict[str, object]] = []
     renames: list[tuple[str, str]] = []
     unmoved: list[tuple[str, str]] = []
@@ -707,13 +938,15 @@ def retirement_report(
             continue
         for suffix in (".toml", ".user.toml"):
             old = f"{skill.name}{suffix}"
-            if not present(custom / old):
+            if old in RESERVED_CUSTOM_FILES or not present(custom / old):
                 continue
             used.add(skill.name)
             if skill.renamed_to is None:
                 unused.append((skill.name, old))
                 continue
             new = f"{skill.renamed_to}{suffix}"
+            if new in RESERVED_CUSTOM_FILES:
+                continue
             taken = present(custom / new) or any(target == new for _old, target in renames)
             (unmoved if taken else renames).append((old, new))
     offers: dict[str, dict[str, object]] = {}
@@ -817,10 +1050,10 @@ def remove_skill_paths(
             locks[lock_file] = read_skills_lock(lock_file)
     removed: list[str] = []
     for _name, path in targets:
-        if path.is_symlink() or path.is_file():
-            path.unlink()
+        if is_link(path) or path.is_file():
+            unlink_force(path)
         elif path.is_dir():
-            shutil.rmtree(path)
+            rmtree_force(path)
         else:
             continue
         removed.append(shown_path(path, project_root))
@@ -986,95 +1219,7 @@ def unmet_entries(
     return unmet
 
 
-def skill_path(skills: Path | dict[str, Path], name: str) -> Path | None:
-    """An installed skill's folder: from one skills folder, or from the folders found across the roots."""
-    if isinstance(skills, dict):
-        return skills.get(name)
-    path = skills / name
-    return path if path.is_dir() else None
-
-
-def requirement_check(skills: Path | dict[str, Path], requirement: Requirement) -> tuple[str | None, str | None]:
-    """Why a requirement is unmet, with the version found. The state is None when it is met."""
-    if skill_path(skills, requirement.skill) is None:
-        return "missing", None
-    if requirement.version is None:
-        return None, None
-    installed = skill_module_version(skills, requirement.skill)
-    if installed is None:
-        if names_a_module_record(skills, requirement.skill):
-            # Its record is absent, which is reported as a missing module record.
-            return None, None
-        # A copy from before module records has no version to read, and that
-        # copy is what a minimum version exists to catch.
-        return "unknown-version", None
-    return requirement_state(installed, requirement.version), installed
-
-
-def names_a_module_record(skills: Path | dict[str, Path], skill: str) -> bool:
-    folder = skill_path(skills, skill)
-    try:
-        parsed = read_bmod_file(folder / MANIFEST_NAME) if folder is not None else None
-    except Exception:
-        return False
-    return parsed is not None and parsed.skill is not None and parsed.skill.bmod is not None
-
-
-def skill_module_version(skills: Path | dict[str, Path], skill: str) -> str | None:
-    """The version of the module an installed skill belongs to.
-
-    Skills carry no version. None means the skill has no bmod.toml or its
-    module record is absent, so there is nothing to compare.
-    """
-    try:
-        folder = skill_path(skills, skill)
-        parsed = read_bmod_file(folder / MANIFEST_NAME) if folder is not None else None
-        if parsed is None:
-            return None
-        if parsed.bmod is not None:
-            return parsed.bmod.version
-        if parsed.skill is None or parsed.skill.bmod is None:
-            return None
-        record_folder = skill_path(skills, parsed.skill.bmod)
-        if record_folder is None:
-            return None
-        record = read_bmod_file(record_folder / MANIFEST_NAME)
-    except Exception:
-        return None
-    if record is None or record.bmod is None:
-        return None
-    return record.bmod.version
-
-
-def read_bmod_file(path: Path) -> ParsedFile | None:
-    if not path.is_file():
-        return None
-    try:
-        raw = path.read_bytes()
-    except OSError as error:
-        raise Exception(f"cannot read bmod file {path}: {error}") from error
-    return parse_bmod_file(path, raw)
-
-
-def requirement_state(installed: str | None, minimum: str) -> str | None:
-    """Why an installed version fails a minimum, or None when it meets it.
-
-    The development branch carries `X-next` until `X` is released, and that
-    build already holds everything `X` will. SemVer orders it below `X`, which
-    would report every skill on a development install as outdated.
-    """
-    if installed is None:
-        return "missing"
-    comparison = compare_semver(installed, minimum)
-    if comparison is None:
-        return "unorderable"
-    if comparison >= 0:
-        return None
-    have = parse_orderable_semver(installed)
-    want = parse_orderable_semver(minimum)
-    if have is not None and want is not None and have[0] == want[0] and want[1] is None and have[1] == ("next",):
-        return None
-    return "outdated"
+UPDATE_FIXES = ("outdated", "unknown-version")
 
 
 def requirement_channel(source: str) -> str:
@@ -1084,18 +1229,6 @@ def requirement_channel(source: str) -> str:
     if source.startswith("file:"):
         return "local"
     return "skills-cli"
-
-
-def install_command(source: str, *skills: str, global_install: bool = False, ref: str | None = None) -> str | None:
-    """The `npx skills` command that installs these skills, or None when the source has no such command."""
-    if not skills or not source.startswith("github:"):
-        return None
-    owner, repository, *_tree = source.removeprefix("github:").split("/")
-    pin = f"#{ref}" if ref else ""
-    return f"npx skills add {owner}/{repository}{pin} --skill {' '.join(skills)}" + (" -g" if global_install else "")
-
-
-UPDATE_FIXES = ("outdated", "unknown-version")
 
 
 def fix_command(state: str, source: str, skill: str) -> str | None:
@@ -1132,7 +1265,7 @@ def next_step(
 
 def existing_team_config(project_root: Path) -> tuple[str | None, dict]:
     path = project_root / "_bmad" / "config.toml"
-    if not path.exists() and not path.is_symlink():
+    if not present(path):
         return None, {}
     if not path.is_file():
         raise Exception(f"team config is not a file: {path}")
@@ -1142,13 +1275,6 @@ def existing_team_config(project_root: Path) -> tuple[str | None, dict]:
     except (OSError, UnicodeError) as error:
         raise Exception(f"cannot read team config {path}: {error}") from error
     return text, parse_toml(text, path)
-
-
-def parse_toml(text: str, source: Path | str) -> dict:
-    try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        raise Exception(f"cannot parse TOML {source}: {error}") from error
 
 
 def discover_installation(skill_root: Path, roots: tuple[Path, ...] = ()) -> Installation:
@@ -1251,43 +1377,6 @@ def discover_installation(skill_root: Path, roots: tuple[Path, ...] = ()) -> Ins
                 }
             )
     return Installation(files, tuple(modules), tuple(missing_records), tuple(problems), roots, folders, duplicates)
-
-
-def unique_folders(folders: tuple[Path, ...]) -> tuple[Path, ...]:
-    """The folders in order, each once, however it is reached."""
-    unique: list[Path] = []
-    seen: set[Path] = set()
-    for folder in folders:
-        resolved = folder.resolve()
-        if resolved not in seen:
-            seen.add(resolved)
-            unique.append(folder)
-    return tuple(unique)
-
-
-def locate_skills(roots: tuple[Path, ...], own_folder: Path) -> tuple[dict[str, Path], tuple[dict[str, object], ...]]:
-    """Each skill's folder in the first root that holds it, and the BMad skills installed in more than one.
-
-    The bmad skill's own folder must be readable; an unreadable extra root is skipped.
-    """
-    copies: dict[str, list[Path]] = {}
-    for root in roots:
-        try:
-            entries = sorted(root.iterdir(), key=lambda path: path.name)
-        except OSError as error:
-            if root.resolve() == own_folder.resolve():
-                raise Exception(f"cannot inspect installed skills {root}: {error}") from error
-            continue
-        for entry in entries:
-            if entry.is_dir():
-                copies.setdefault(entry.name, []).append(entry)
-    folders = {name: paths[0] for name, paths in copies.items()}
-    duplicates: list[dict[str, object]] = []
-    for name, paths in sorted(copies.items()):
-        distinct = unique_folders(tuple(paths))
-        if len(distinct) > 1 and any((path / MANIFEST_NAME).is_file() for path in distinct):
-            duplicates.append({"skill": name, "folders": distinct})
-    return folders, tuple(duplicates)
 
 
 def copy_version(folder: Path) -> str | None:
@@ -1399,69 +1488,35 @@ def member_names(record_file: InstalledFile) -> tuple[str, ...]:
 
 
 def read_module_scripts(installed: InstalledModule) -> tuple[tuple[PurePosixPath, bytes], ...]:
-    """The scripts a module's installed skills place in `_bmad/<code>/scripts/`."""
+    """The scripts a module's record and installed skills place in `_bmad/<code>/scripts/`."""
     placed: dict[PurePosixPath, tuple[bytes, Path]] = {}
     scripts: list[tuple[PurePosixPath, bytes]] = []
+    sources: list[tuple[Path, Path, tuple[PurePosixPath, ...]]] = [
+        (installed.source, installed.file, installed.parsed.scripts)
+    ]
     for member in installed.members:
         assert member.parsed.skill is not None
-        for relative in member.parsed.skill.scripts:
-            content = read_declared_script(member.source, relative, member.file)
+        sources.append((member.source, member.file, member.parsed.skill.scripts))
+    for source_root, manifest_file, declared in sources:
+        for relative in declared:
+            content = read_declared_script(source_root, relative, manifest_file)
             destination = PurePosixPath(*relative.parts[1:])
             previous = placed.get(destination)
             if previous is None:
-                placed[destination] = (content, member.file)
+                for other, (_, other_file) in placed.items():
+                    if destination in other.parents or other in destination.parents:
+                        raise Exception(
+                            f"module {installed.module!r} has conflicting script paths "
+                            f"{other.as_posix()!r} and {destination.as_posix()!r}: {other_file} and {manifest_file}"
+                        )
+                placed[destination] = (content, manifest_file)
                 scripts.append((relative, content))
             elif previous[0] != content:
                 raise Exception(
                     f"module {installed.module!r} has two different scripts for "
-                    f"{destination.as_posix()!r}: {previous[1]} and {member.file}"
+                    f"{destination.as_posix()!r}: {previous[1]} and {manifest_file}"
                 )
     return tuple(scripts)
-
-
-def parse_bmod_file(path: Path, raw: bytes) -> ParsedFile:
-    """Read the fields BMad uses and ignore every other key and table.
-
-    An author may add keys of their own, and a newer file may carry keys this
-    version predates. Neither may stop a skill from installing.
-    """
-    try:
-        source = raw.decode("utf-8")
-    except UnicodeError as error:
-        raise Exception(f"invalid bmod file {path}: {error}") from error
-    data = parse_toml(source, path)
-    bmod_table = data.get("bmod")
-    skill_table = data.get("skill")
-    if bmod_table is None and skill_table is None:
-        raise Exception(f"bmod file {path} must hold a [bmod] table, a [skill] table, or both")
-    for name, table in (("bmod", bmod_table), ("skill", skill_table)):
-        if table is not None and not isinstance(table, dict):
-            raise Exception(f"bmod file {path} field {name!r} must be a table")
-    bmod = parse_bmod_table(bmod_table, path) if bmod_table is not None else None
-    skill = parse_skill_table(skill_table, path, standalone=bmod is None) if skill_table is not None else None
-    return ParsedFile(bmod, skill)
-
-
-def parse_bmod_table(table: dict, path: Path) -> ParsedBmod:
-    code = required_string(table, "bmod", "code", path)
-    if MODULE_NAME.fullmatch(code) is None or code.casefold() in RESERVED_MODULE_DIRS:
-        raise Exception(f"bmod file {path} field 'bmod.code' has unsafe value {code!r}")
-    version = required_string(table, "bmod", "version", path)
-    update_source = required_string(table, "bmod", "update_source", path)
-    validate_source(update_source, "bmod.update_source", path)
-    skills = table.get("skills")
-    return ParsedBmod(
-        code,
-        version,
-        update_source,
-        parse_skill_names(skills, "bmod.skills", path) if skills is not None else None,
-        parse_knowledge(table.get("knowledge"), path),
-        parse_questions(table.get("config_questions"), code, path),
-        parse_requirements(table.get("required_skills"), "bmod.required_skills", path),
-        parse_requirements(table.get("recommended_skills"), "bmod.recommended_skills", path),
-        optional_string(table, "bmod", "pre_install_message", path),
-        optional_string(table, "bmod", "post_install_message", path),
-    )
 
 
 def read_retired_file(folder: Path) -> ParsedRetired:
@@ -1505,223 +1560,6 @@ def parse_renamed(value: object, path: Path) -> tuple[Rename, ...]:
     return tuple(renamed)
 
 
-def parse_skill_table(table: dict, path: Path, *, standalone: bool) -> ParsedSkill:
-    bmod: str | None = None
-    source: str | None = None
-    if standalone:
-        bmod = required_string(table, "skill", "bmod", path)
-        if SKILL_NAME.fullmatch(bmod) is None:
-            raise Exception(f"bmod file {path} field 'skill.bmod' has unsafe value {bmod!r}")
-        source = required_string(table, "skill", "source", path)
-        validate_source(source, "skill.source", path)
-    return ParsedSkill(
-        bmod,
-        source,
-        parse_scripts(table.get("scripts"), path),
-        parse_requirements(table.get("required_skills"), "skill.required_skills", path),
-        parse_requirements(table.get("recommended_skills"), "skill.recommended_skills", path),
-    )
-
-
-def validate_source(value: str, field: str, path: Path) -> None:
-    prefix = next(
-        (candidate for candidate in UPDATE_SOURCE_PREFIXES if value.startswith(candidate)),
-        None,
-    )
-    if prefix is None or not value.removeprefix(prefix):
-        raise Exception(f"bmod file {path} field {field!r} must name a source")
-    if prefix == "github:":
-        github_parts = value.removeprefix(prefix).split("/")
-        if len(github_parts) < 2 or any(not part for part in github_parts):
-            raise Exception(f"bmod file {path} field {field!r} github source must name owner/repo")
-    if prefix == "https://" and any(character.isspace() for character in value):
-        raise Exception(f"bmod file {path} field {field!r} must be a valid HTTPS URL")
-
-
-def parse_skill_names(value: object, field: str, path: Path) -> tuple[str, ...]:
-    if not isinstance(value, list):
-        raise Exception(f"bmod file {path} field {field!r} must be a list of skill names")
-    names: list[str] = []
-    for entry in value:
-        if not isinstance(entry, str) or SKILL_NAME.fullmatch(entry) is None:
-            raise Exception(f"bmod file {path} field {field!r} has unsafe skill name {entry!r}")
-        if entry in names:
-            raise Exception(f"bmod file {path} field {field!r} repeats {entry!r}")
-        names.append(entry)
-    return tuple(names)
-
-
-def parse_path(entry: object, field: str, path: Path, seen: list[PurePosixPath]) -> PurePosixPath:
-    if not isinstance(entry, str) or not entry:
-        raise Exception(f"bmod file {path} field {field!r} has invalid value {entry!r}")
-    relative = safe_skill_relative(entry)
-    if relative is None:
-        raise Exception(f"bmod file {path} field {field!r} has unsafe value {entry!r}")
-    if relative in seen:
-        raise Exception(f"bmod file {path} field {field!r} repeats {entry!r}")
-    return relative
-
-
-def parse_knowledge(value: object, path: Path) -> tuple[KnowledgeEntry, ...]:
-    """The module's help documents, as paths inside the bmod folder, each with the skills it covers."""
-    if value is None:
-        return ()
-    if not isinstance(value, list):
-        raise Exception(f"bmod file {path} field 'bmod.knowledge' must be a list of tables")
-    knowledge: list[KnowledgeEntry] = []
-    for index, entry in enumerate(value):
-        field = f"bmod.knowledge[{index}]"
-        if not isinstance(entry, dict):
-            raise Exception(f"bmod file {path} field {field} must be a table")
-        relative = parse_path(entry.get("path"), f"{field}.path", path, [item.path for item in knowledge])
-        skills = entry.get("skills", "*")
-        if skills == "*":
-            knowledge.append(KnowledgeEntry(relative, None))
-            continue
-        if isinstance(skills, str):
-            raise Exception(f"bmod file {path} field '{field}.skills' must be \"*\" or a list of skill names")
-        knowledge.append(KnowledgeEntry(relative, parse_skill_names(skills, f"{field}.skills", path)))
-    return tuple(knowledge)
-
-
-def safe_skill_relative(entry: str) -> PurePosixPath | None:
-    """A bmod.toml path that cannot escape the skill folder, or None if it can.
-
-    Shared with validate_manifests.py and knowledge.py so one rule decides
-    this everywhere. A URL parses as an ordinary relative path and a Windows
-    drive prefix makes a later join discard the skill folder, so both are
-    refused by name. pathlib drops "." components itself, so only ".." and an
-    empty final component need checking.
-    """
-    if not entry or "://" in entry or "\\" in entry or ":" in entry:
-        return None
-    relative = PurePosixPath(entry)
-    if relative.is_absolute() or ".." in relative.parts or not relative.name:
-        return None
-    return relative
-
-
-def parse_requirements(value: object, field: str, path: Path) -> tuple[Requirement, ...]:
-    """A flat list of skills. A plain name comes from the declaring file's own source."""
-    if value is None:
-        return ()
-    if not isinstance(value, list):
-        raise Exception(f"bmod file {path} field {field!r} must be a list of skills")
-    requirements: list[Requirement] = []
-    for index, entry in enumerate(value):
-        item = f"{field}[{index}]"
-        if isinstance(entry, str):
-            requirement = Requirement(entry, None, None)
-        elif isinstance(entry, dict):
-            skill = entry.get("skill")
-            if not isinstance(skill, str):
-                raise Exception(f"bmod file {path} field '{item}.skill' must be a string and is required")
-            source = entry.get("source")
-            if not isinstance(source, str):
-                raise Exception(f"bmod file {path} field '{item}.source' must be a string and is required")
-            validate_source(source, f"{item}.source", path)
-            minimum = entry.get("version")
-            if minimum is not None:
-                if not isinstance(minimum, str):
-                    raise Exception(f"bmod file {path} field '{item}.version' must be a string")
-                if parse_orderable_semver(minimum) is None:
-                    raise Exception(
-                        f"bmod file {path} field '{item}.version' must be an orderable version; found {minimum!r}"
-                    )
-            requirement = Requirement(skill, minimum, source)
-        else:
-            raise Exception(f"bmod file {path} field {item!r} must be a skill name or a table")
-        if SKILL_NAME.fullmatch(requirement.skill) is None:
-            raise Exception(f"bmod file {path} field {item!r} has unsafe skill name {requirement.skill!r}")
-        if any(requirement.skill == other.skill for other in requirements):
-            raise Exception(f"bmod file {path} field {field!r} repeats {requirement.skill!r}")
-        requirements.append(requirement)
-    return tuple(requirements)
-
-
-def required_string(table: dict, name: str, field: str, path: Path) -> str:
-    value = table.get(field)
-    if not isinstance(value, str) or not value.strip():
-        raise Exception(f"bmod file {path} field '{name}.{field}' must be a non-empty string")
-    return value
-
-
-def optional_string(table: dict, name: str, field: str, path: Path | str) -> str:
-    value = table.get(field, "")
-    if not isinstance(value, str):
-        raise Exception(f"bmod file {path} field '{name}.{field}' must be a string")
-    return value
-
-
-def parse_questions(value: object, module: str, path: Path) -> tuple[ConfigQuestion, ...]:
-    if value is None:
-        return ()
-    if not isinstance(value, list):
-        raise Exception(f"bmod file {path} field 'bmod.config_questions' must be a list")
-    questions: list[ConfigQuestion] = []
-    seen: list[str] = []
-    for index, question in enumerate(value):
-        field = f"bmod.config_questions[{index}]"
-        if not isinstance(question, dict):
-            raise Exception(f"bmod file {path} field {field} must be a mapping")
-        keys = set(question)
-        if not QUESTION_KEYS <= keys or not keys <= QUESTION_KEYS | OPTIONAL_QUESTION_KEYS:
-            missing = sorted(QUESTION_KEYS - keys)
-            unknown = sorted(keys - QUESTION_KEYS - OPTIONAL_QUESTION_KEYS, key=str)
-            detail = f"missing key {missing[0]!r}" if missing else f"unknown key {unknown[0]!r}"
-            raise Exception(f"bmod file {path} field {field} has {detail}")
-        for key in QUESTION_KEYS:
-            if not isinstance(question[key], str):
-                raise Exception(f"bmod file {path} field {field}.{key} must be a string")
-        scope = question.get("scope", "team")
-        if scope not in QUESTION_SCOPES:
-            raise Exception(f'bmod file {path} field {field}.scope must be "team" or "user"; found {scope!r}')
-        prompt = question["prompt"]
-        key = question["key"]
-        if not prompt.strip():
-            raise Exception(f"bmod file {path} field {field}.prompt must be non-empty")
-        if not key or any(not part or part != part.strip() for part in key.split(".")):
-            raise Exception(f"bmod file {path} field {field}.key must be a non-empty dotted key")
-        if key == module or key.startswith(f"{module}."):
-            raise Exception(f"bmod file {path} field {field}.key {key!r} must not start with module {module!r}")
-        conflict = conflicting_question_key(seen, key)
-        if conflict is not None:
-            raise Exception(f"bmod file {path} config question key {key!r} conflicts with {conflict!r}")
-        seen.append(key)
-        questions.append(ConfigQuestion(module, key, prompt, question["default"], scope))
-    return tuple(questions)
-
-
-def conflicting_question_key(keys: list[str], candidate: str) -> str | None:
-    for key in keys:
-        if key == candidate or key.startswith(f"{candidate}.") or candidate.startswith(f"{key}."):
-            return key
-    return None
-
-
-def parse_scripts(value: object, path: Path) -> tuple[PurePosixPath, ...]:
-    if value is None:
-        return ()
-    if not isinstance(value, list):
-        raise Exception(f"bmod file {path} field 'skill.scripts' must be a list")
-    scripts: list[PurePosixPath] = []
-    for entry in value:
-        if not isinstance(entry, str) or not entry:
-            raise Exception(f"bmod file {path} field 'skill.scripts' has invalid value {entry!r}")
-        relative = PurePosixPath(entry)
-        if (
-            relative.is_absolute()
-            or "\\" in entry
-            or len(relative.parts) < 2
-            or relative.parts[0] != "scripts"
-            or ".." in relative.parts
-            or "." in relative.parts
-        ):
-            raise Exception(f"bmod file {path} field 'skill.scripts' has unsafe value {entry!r}")
-        scripts.append(relative)
-    return tuple(scripts)
-
-
 def read_declared_script(skill_root: Path, relative: PurePosixPath, file: Path) -> bytes:
     root = skill_root.resolve()
     candidate = root.joinpath(*relative.parts)
@@ -1738,6 +1576,74 @@ def read_declared_script(skill_root: Path, relative: PurePosixPath, file: Path) 
         raise Exception(f"cannot read script {resolved} declared by {file}: {error}") from error
 
 
+def scope_report(modules: tuple[InstalledModule, ...], project_root: Path) -> dict[str, object]:
+    """Summarize project vs. global install scopes across installed modules."""
+    project_mods = [m.module for m in modules if not is_global(m.source, project_root)]
+    global_mods = [m.module for m in modules if is_global(m.source, project_root)]
+    mixed = bool(project_mods and global_mods)
+    default_scope = "global" if (global_mods and not project_mods) else "project"
+    warning = (
+        f"Mixed install scopes detected: project ({', '.join(project_mods)}) and global ({', '.join(global_mods)}). "
+        "Mixing project and global BMad modules can cause partial updates and shadowing; "
+        "install all modules in one scope when possible."
+        if mixed
+        else None
+    )
+    return {
+        "mixed": mixed,
+        "project": project_mods,
+        "global": global_mods,
+        "default_scope": default_scope,
+        "warning": warning,
+    }
+
+
+def parallel_update_reports(
+    project_root: Path,
+    modules: tuple[InstalledModule, ...],
+    *,
+    timeout: float = PARALLEL_UPDATE_TIMEOUT,
+) -> dict[str, dict[str, object]]:
+    """Run module_update_report concurrently across modules with bounded timeout per source."""
+    if not modules:
+        return {}
+    if len(modules) == 1:
+        only = modules[0]
+        return {only.module: module_update_report(project_root, only, timeout=timeout)}
+    results: dict[str, dict[str, object]] = {}
+    max_workers = min(8, len(modules))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(module_update_report, project_root, installed, timeout=timeout): installed
+            for installed in modules
+        }
+        for future in concurrent.futures.as_completed(futures):
+            installed = futures[future]
+            try:
+                results[installed.module] = future.result()
+            except Exception as error:
+                results[installed.module] = {
+                    "state": "could-not-check",
+                    "source": installed.parsed.update_source,
+                    "reason": str(error),
+                }
+    return results
+
+
+def module_changelog_url(update_source: str, explicit_url: str = "") -> str | None:
+    """Release or changelog URL for a module update, from explicit [bmod].changelog_url or github: source."""
+    cleaned = explicit_url.strip()
+    if cleaned.startswith("https://") and not any(ch.isspace() for ch in cleaned):
+        return cleaned
+    if update_source.startswith("github:"):
+        parts = update_source.removeprefix("github:").split("/")
+        if len(parts) >= 2 and parts[0] and parts[1]:
+            owner = urllib.parse.quote(parts[0], safe="")
+            repository = urllib.parse.quote(parts[1], safe="")
+            return f"https://github.com/{owner}/{repository}/releases"
+    return None
+
+
 def status_report(
     project_root: Path, skill_root: Path, *, module: str | None = None, roots: tuple[Path, ...] = ()
 ) -> dict[str, object]:
@@ -1752,10 +1658,11 @@ def status_report(
     code = None if selected is None else selected.module
     problems = list(installation.problems)
 
+    updates_by_module = parallel_update_reports(project_root, scoped, timeout=PARALLEL_UPDATE_TIMEOUT)
     modules: list[dict[str, object]] = []
     update_states: list[str] = []
     for installed in scoped:
-        update = module_update_report(project_root, installed)
+        update = updates_by_module[installed.module]
         update_states.append(str(update["state"]))
         try:
             reject_unusable_module_root(bmad / installed.module)
@@ -1773,10 +1680,11 @@ def status_report(
             }
         )
 
+    scopes = scope_report(installation.modules, project_root)
     scripts_src, config_src = payload(skill_root)
     shared_state = tree_state(bmad / "scripts", shared_scripts_tree(scripts_src))
     existing_text, _merged, base_text = team_config_plan(project_root, config_src)
-    output = project_root / output_folder(base_text)
+    output = output_folder(base_text, project_root)
     custom = bmad / "custom"
     pending = pending_config_questions(project_root, skill_root, scoped)
     unmet = unmet_requirements(installation, skill_root, module=code)
@@ -1787,8 +1695,8 @@ def status_report(
         not bmad.is_dir()
         or shared_state != "current"
         or team_config_state(project_root, existing_text, base_text) != "current"
-        or not (custom.exists() or custom.is_symlink())
-        or not (output.exists() or output.is_symlink())
+        or not present(custom)
+        or not present(output)
         or bool(pending)
         or gitignore_state == "missing"
         or render_gitignore_missing(project_root)
@@ -1810,6 +1718,8 @@ def status_report(
         "bmad": bmad_report(installation, skill_root),
         "shared_scripts": shared_state,
         "custom_gitignore": gitignore_state,
+        "scopes": scopes,
+        **({"scope_warning": scopes["warning"]} if scopes["warning"] else {}),
         "modules": modules,
         "missing_module_records": list(installation.missing_records),
         "duplicate_skills": duplicates_json(installation.duplicates, project_root),
@@ -1829,7 +1739,7 @@ def status_report(
     }
 
 
-def module_update_report(project_root: Path, installed: InstalledModule) -> dict[str, object]:
+def module_update_report(project_root: Path, installed: InstalledModule, *, timeout: float = 10) -> dict[str, object]:
     """How the installed module compares with the `[bmod] version` at its source."""
     update_source = installed.parsed.update_source
     if update_source.startswith("plugin:"):
@@ -1845,15 +1755,23 @@ def module_update_report(project_root: Path, installed: InstalledModule) -> dict
     source = update_source
     try:
         source = source_file_location(project_root, update_source, installed.folder)
-        source_version, pre_message = parse_source_record(source, read_source_file(source, update_source))
+        source_version, pre_message, source_changelog = parse_source_record_details(
+            source, read_source_file(source, update_source, timeout=timeout)
+        )
     except Exception as error:
         return {"state": "could-not-check", "source": source, "reason": str(error)}
     state = version_state(installed.parsed.version, source_version)
+    changelog = (
+        module_changelog_url(update_source, source_changelog or installed.parsed.changelog_url)
+        if state == "newer-available"
+        else None
+    )
     report: dict[str, object] = {
         "state": state,
         "source": source,
         "source_version": source_version,
         **(message_json("pre_install_message", pre_message) if state == "newer-available" else {}),
+        **({"changelog_url": changelog} if changelog is not None else {}),
     }
     pinned = pinned_ref(project_root, installed) if state == "newer-available" else None
     if pinned is not None:
@@ -1972,7 +1890,7 @@ def source_file_location(project_root: Path, update_source: str, folder: str) ->
     )
 
 
-def read_source_file(source: str, update_source: str) -> bytes:
+def read_source_file(source: str, update_source: str, *, timeout: float = 10) -> bytes:
     if update_source.startswith("file:"):
         path = Path(source)
         try:
@@ -1985,7 +1903,7 @@ def read_source_file(source: str, update_source: str) -> bytes:
             headers={"Accept": "text/plain", "User-Agent": "bmad-status"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 raw = response.read(SOURCE_READ_LIMIT + 1)
         except (OSError, urllib.error.URLError) as error:
             raise Exception(f"cannot read source bmod file {source}: {error}") from error
@@ -1994,8 +1912,8 @@ def read_source_file(source: str, update_source: str) -> bytes:
     return raw
 
 
-def parse_source_record(source: str, raw: bytes) -> tuple[str, str]:
-    """The `[bmod]` version and pre-install message of a source record, from the one fetch status makes."""
+def parse_source_record_details(source: str, raw: bytes) -> tuple[str, str, str]:
+    """The `[bmod]` version, pre-install message, and optional changelog URL of a source record."""
     try:
         text = raw.decode("utf-8")
     except UnicodeError as error:
@@ -2004,9 +1922,20 @@ def parse_source_record(source: str, raw: bytes) -> tuple[str, str]:
     version = table.get("version") if isinstance(table, dict) else None
     if not isinstance(version, str) or not version.strip():
         raise Exception(f"source bmod file {source} field 'bmod.version' must be a non-empty string")
-    # Lenient: a bad message at the source must not hide a newer version.
+    # Lenient: bad optional metadata at the source must not hide a newer version.
     message = table.get("pre_install_message", "")
-    return version, message if isinstance(message, str) else ""
+    changelog = table.get("changelog_url", "")
+    return (
+        version,
+        message if isinstance(message, str) else "",
+        changelog if isinstance(changelog, str) else "",
+    )
+
+
+def parse_source_record(source: str, raw: bytes) -> tuple[str, str]:
+    """The `[bmod]` version and pre-install message of a source record, from the one fetch status makes."""
+    version, message, _changelog = parse_source_record_details(source, raw)
+    return version, message
 
 
 def version_state(installed: str, source: str) -> str:
@@ -2020,60 +1949,8 @@ def version_state(installed: str, source: str) -> str:
     return "ahead"
 
 
-def compare_semver(left: str, right: str) -> int | None:
-    left_parsed = parse_orderable_semver(left)
-    right_parsed = parse_orderable_semver(right)
-    if left_parsed is None or right_parsed is None:
-        return None
-    left_core, left_pre = left_parsed
-    right_core, right_pre = right_parsed
-    if left_core != right_core:
-        return -1 if left_core < right_core else 1
-    return compare_prerelease(left_pre, right_pre)
-
-
-def parse_orderable_semver(
-    value: str,
-) -> tuple[tuple[int, int, int], tuple[str, ...] | None] | None:
-    match = SEMVER.fullmatch(value)
-    if match is None or "-dev" in value.casefold():
-        return None
-    prerelease = match.group("prerelease")
-    return (
-        (
-            int(match.group("major")),
-            int(match.group("minor")),
-            int(match.group("patch")),
-        ),
-        tuple(prerelease.split(".")) if prerelease is not None else None,
-    )
-
-
-def compare_prerelease(left: tuple[str, ...] | None, right: tuple[str, ...] | None) -> int:
-    if left is None or right is None:
-        if left is right:
-            return 0
-        return 1 if left is None else -1
-    for left_item, right_item in zip(left, right, strict=False):
-        if left_item == right_item:
-            continue
-        left_numeric = left_item.isdigit()
-        right_numeric = right_item.isdigit()
-        if left_numeric and right_numeric:
-            return -1 if int(left_item) < int(right_item) else 1
-        if left_numeric != right_numeric:
-            return -1 if left_numeric else 1
-        return -1 if left_item < right_item else 1
-    if len(left) == len(right):
-        return 0
-    return -1 if len(left) < len(right) else 1
-
-
 def declared_scripts_tree(scripts: tuple[tuple[PurePosixPath, bytes], ...]) -> PlainTree:
     by_path = {PurePosixPath(*relative.parts[1:]): content for relative, content in scripts}
-    if not by_path:
-        # Git drops an empty directory, and a clone without it would report the module's scripts as missing.
-        by_path = {PurePosixPath(".gitkeep"): b""}
     files = tuple(sorted(by_path.items(), key=lambda item: item[0].as_posix()))
     directories = {
         PurePosixPath(*relative.parts[:index])
@@ -2083,8 +1960,12 @@ def declared_scripts_tree(scripts: tuple[tuple[PurePosixPath, bytes], ...]) -> P
     return PlainTree(tuple(sorted(directories, key=str)), files)
 
 
+def _is_bytecode_artifact(relative: PurePosixPath) -> bool:
+    return "__pycache__" in relative.parts or relative.suffix in (".pyc", ".pyo")
+
+
 def read_plain_tree(root: Path) -> PlainTree:
-    if not root.is_dir() or root.is_symlink():
+    if not root.is_dir() or is_link(root):
         raise Exception(f"payload scripts are not a plain directory: {root}")
     directories: list[PurePosixPath] = []
     files: list[tuple[PurePosixPath, bytes]] = []
@@ -2094,7 +1975,9 @@ def read_plain_tree(root: Path) -> PlainTree:
         raise Exception(f"cannot inspect payload scripts {root}: {error}") from error
     for entry in entries:
         relative = PurePosixPath(entry.relative_to(root).as_posix())
-        if entry.is_symlink():
+        if _is_bytecode_artifact(relative):
+            continue
+        if is_link(entry):
             raise Exception(f"payload scripts contain a symlink: {entry}")
         if entry.is_dir():
             directories.append(relative)
@@ -2110,16 +1993,18 @@ def read_plain_tree(root: Path) -> PlainTree:
 
 
 def shared_scripts_tree(src: Path) -> PlainTree:
-    # A bmad skill installed from an earlier version carries its tests, which do not belong in a project.
+    """Only the shared runtime scripts belong in `_bmad/scripts/`; installer and authoring tools stay in the skill."""
     tree = read_plain_tree(src)
     return PlainTree(
-        tuple(path for path in tree.directories if path.parts[0] != "tests"),
-        tuple(item for item in tree.files if item[0].parts[0] != "tests"),
+        (),
+        tuple(item for item in tree.files if len(item[0].parts) == 1 and item[0].name in SHARED_SCRIPTS),
     )
 
 
 def tree_matches(root: Path, expected: PlainTree) -> bool:
-    if not root.is_dir() or root.is_symlink():
+    if not expected.directories and not expected.files:
+        return not present(root)
+    if not root.is_dir() or is_link(root):
         return False
     try:
         actual = read_plain_tree(root)
@@ -2129,7 +2014,9 @@ def tree_matches(root: Path, expected: PlainTree) -> bool:
 
 
 def tree_state(root: Path, expected: PlainTree) -> str:
-    if not root.exists() and not root.is_symlink():
+    if not expected.directories and not expected.files:
+        return "stale" if present(root) else "current"
+    if not present(root):
         return "missing"
     return "current" if tree_matches(root, expected) else "stale"
 
@@ -2332,12 +2219,24 @@ def fill_team_config(text: str, project_root: Path) -> str:
     return text.replace("{directory_name}", project_root.name)
 
 
-def output_folder(config_text: str) -> str:
-    folder = tomllib.loads(config_text).get("core", {}).get("output_folder", "_bmad-output")
-    prefix = "{project-root}/"
-    if folder.startswith(prefix):
-        folder = folder[len(prefix) :]
-    return folder or "_bmad-output"
+def output_folder(config_text: str, project_root: Path) -> Path:
+    """Return the output folder from the last config layer that sets `core.output_folder`,
+    resolving `{project-root}` as `render_skill` does: team config first, then
+    `_bmad/custom/config.toml` and `_bmad/custom/config.user.toml`."""
+    layers = [tomllib.loads(config_text)]
+    for name in ("config.toml", "config.user.toml"):
+        path = project_root / "_bmad" / "custom" / name
+        if path.is_file():
+            layers.append(parse_toml(path.read_text(encoding="utf-8-sig"), path))
+    folder = ""
+    for layer in layers:
+        core = layer.get("core")
+        value = core.get("output_folder") if isinstance(core, dict) else None
+        if isinstance(value, str):
+            folder = value
+    folder = folder or "_bmad-output"
+    root = project_root.resolve()
+    return root / folder.replace("{project-root}", root.as_posix())
 
 
 def materialize_bmad(
@@ -2359,21 +2258,32 @@ def materialize_bmad(
     try:
         # Seed staging so custom/, extra *.user.toml, and leftovers
         # survive replace_dir.
+        custom_junction_target: Path | None = None
         if bmad.exists():
             scripts = bmad / "scripts"
+            custom = bmad / "custom"
+            if is_junction(custom):
+                custom_junction_target = _link_target(custom)
 
-            def ignore_scripts_link(directory: str, _names: list[str]) -> set[str]:
-                if scripts.is_symlink() and Path(directory) == bmad:
-                    return {"scripts"}
-                return set()
+            def ignore_links(directory: str, _names: list[str]) -> set[str]:
+                if Path(directory) != bmad:
+                    return set()
+                ignored: set[str] = set()
+                if is_link(scripts):
+                    ignored.add("scripts")
+                if custom_junction_target is not None:
+                    ignored.add("custom")
+                return ignored
 
             shutil.copytree(
                 bmad,
                 staging,
                 dirs_exist_ok=True,
                 symlinks=True,
-                ignore=ignore_scripts_link,
+                ignore=ignore_links,
             )
+            if custom_junction_target is not None:
+                create_junction(custom_junction_target, staging / "custom")
         stage_bmad(
             staging,
             scripts_src=scripts_src,
@@ -2388,7 +2298,7 @@ def materialize_bmad(
             publish_dir_mode(staging)
         replace_dir(staging, bmad)
     except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
+        rmtree_force(staging, ignore_errors=True)
         raise
 
 
@@ -2414,7 +2324,10 @@ def replace_dir(src: Path, dest: Path) -> None:
     except Exception:
         backup.rename(dest)
         raise
-    shutil.rmtree(backup)
+    try:
+        rmtree_force(backup)
+    except OSError as error:
+        raise Exception(f"{dest.name} was updated, but old backup {backup} could not be removed: {error}") from error
 
 
 def stage_bmad(
@@ -2428,29 +2341,22 @@ def stage_bmad(
 ) -> None:
     ensure_scripts(staging / "scripts", scripts_src)
     ensure_file(staging / "config.toml", config_text)
-    # A module's scripts directory exists even when it declares no scripts,
-    # so a second run reports current, not repaired.
     for code, tree in module_trees.items():
         ensure_plain_tree(staging / code / "scripts", tree)
     render = staging / "render"
     ensure_dir(render)
     render_gitignore = render / ".gitignore"
-    if (
-        render.is_dir()
-        and not render.is_symlink()
-        and not render_gitignore.exists()
-        and not render_gitignore.is_symlink()
-    ):
+    if render.is_dir() and not is_link(render) and not present(render_gitignore):
         write_text(render_gitignore, RENDER_GITIGNORE)
     custom = staging / "custom"
     ensure_dir(custom)
-    if custom.is_symlink() or not custom.is_dir():
+    if is_link(custom) or not custom.is_dir():
         return
     gitignore = custom / ".gitignore"
-    if not gitignore.exists() and not gitignore.is_symlink():
+    if not present(gitignore):
         write_text(gitignore, CUSTOM_GITIGNORE)
     if user_config_text is not None:
-        write_text(custom / "config.user.toml", user_config_text)
+        write_force(custom / "config.user.toml", user_config_text)
     for old, new in custom_renames:
         (custom / old).rename(custom / new)
 
@@ -2459,10 +2365,10 @@ def ensure_scripts(dest: Path, src: Path) -> None:
     source = shared_scripts_tree(src)
     if tree_matches(dest, source):
         return
-    if dest.is_symlink() or dest.is_file():
-        dest.unlink()
+    if is_link(dest) or dest.is_file():
+        unlink_force(dest)
     elif dest.exists():
-        shutil.rmtree(dest)
+        rmtree_force(dest)
     dest.mkdir(parents=True)
     for relative in source.directories:
         dest.joinpath(*relative.parts).mkdir(parents=True, exist_ok=True)
@@ -2470,15 +2376,24 @@ def ensure_scripts(dest: Path, src: Path) -> None:
         target = dest.joinpath(*relative.parts)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src.joinpath(*relative.parts), target)
+        os.chmod(target, target.stat().st_mode | stat.S_IWUSR)
 
 
 def ensure_plain_tree(dest: Path, source: PlainTree) -> None:
+    if not source.directories and not source.files:
+        if is_link(dest) or dest.is_file():
+            unlink_force(dest)
+        elif dest.exists():
+            rmtree_force(dest)
+        if dest.parent.is_dir() and not is_link(dest.parent) and not any(dest.parent.iterdir()):
+            dest.parent.rmdir()
+        return
     if tree_matches(dest, source):
         return
-    if dest.is_symlink() or dest.is_file():
-        dest.unlink()
+    if is_link(dest) or dest.is_file():
+        unlink_force(dest)
     elif dest.exists():
-        shutil.rmtree(dest)
+        rmtree_force(dest)
     dest.mkdir(parents=True)
     for relative in source.directories:
         dest.joinpath(*relative.parts).mkdir(parents=True, exist_ok=True)
@@ -2496,9 +2411,22 @@ def write_text(path: Path, content: str) -> None:
     )
 
 
+def write_force(path: Path, content: str, *, ensure_newline: bool = True) -> None:
+    """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links."""
+    text = content if (not ensure_newline or content.endswith("\n")) else content + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.write_text(text, encoding="utf-8")
+    except PermissionError:
+        if is_link(path) or not path.exists():
+            raise
+        os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
+        path.write_text(text, encoding="utf-8")
+
+
 def ensure_file(path: Path, content: str) -> None:
-    if path.is_symlink():
-        path.unlink()
+    if is_link(path):
+        unlink_force(path)
     elif path.is_file():
         existing = path.read_text(encoding="utf-8")
         filled = fill_toml(existing, content)
@@ -2506,12 +2434,12 @@ def ensure_file(path: Path, content: str) -> None:
             return
         content = filled
     elif path.exists():
-        shutil.rmtree(path)
-    write_text(path, content)
+        rmtree_force(path)
+    write_force(path, content)
 
 
 def ensure_dir(path: Path) -> None:
-    if not path.is_symlink() and not path.exists():
+    if not is_link(path) and not path.exists():
         path.mkdir(parents=True)
 
 
@@ -2626,6 +2554,6 @@ def cli() -> int:
 if __name__ == "__main__":
     if sys.platform == "win32":
         # Piped output on Windows defaults to a legacy code page, not UTF-8.
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     raise SystemExit(cli())

@@ -20,7 +20,7 @@ related: [toolsmith/shapes, toolsmith/modes-and-approaches, bmad-eval/evals]
 
 ## Scripts vs. prose
 
-- Deterministic work (parsing, counting, path resolution, validation, template rendering, diffing) belongs in PEP 723 Python 3.11+ scripts (`--help`, JSON stdout, non-zero exit with reason, `unittest` under `tests/`, zero hardcoded model IDs).
+- Deterministic work (parsing, counting, path resolution, validation, template rendering, diffing) belongs in PEP 723 Python 3.11+ scripts (`--help`, JSON stdout, non-zero exit with reason, `unittest` under `tests/`, zero hardcoded model IDs). When a skill script reads or writes YAML frontmatter, copy Toolsmith's `frontmatter-template.py` into `scripts/frontmatter.py` unchanged and import sibling `frontmatter`.
 - Run skill scripts via `uv run "{skill-root}/scripts/<name>.py"` and runtime scripts via `uv run "{project-root}/_bmad/scripts/<name>.py"`; never bare `scripts/` or `python3`.
 
 ## Customization & subagents

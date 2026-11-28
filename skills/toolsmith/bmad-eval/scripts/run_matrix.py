@@ -22,7 +22,7 @@ Each attempt keeps prompt.txt, transcript.jsonl, stderr.txt, timing.json and cwd
 <run-dir>/queries/qNNN-rN/. Harness and clean room are as in run_evals.py.
 
 Usage:
-  uv run run_matrix.py --skills DIR [--skills DIR ...] --queries MATRIX.json --output-dir DIR
+  uv run run_matrix.py --skills DIR [--skills DIR ...] --queries MATRIX.json [--output-dir DIR]
     [--project-root DIR] [--harness HARNESS.json | --harness-name NAME ...] [--runs-per-query N] [--threshold 0.5]
     [--timeout SECS] [--workers N] [--quiet]
 
@@ -50,6 +50,7 @@ from pathlib import Path
 
 from eval_common import (
     DEFAULT_SKILL_DIR,
+    RESULTS_DIR,
     account_transcript,
     add_harness_args,
     find_project_root,
@@ -61,7 +62,7 @@ from eval_common import (
     utc_now_iso,
     write_json,
 )
-from run_triggers import NO_BMAD, frontmatter, parse_skill_md
+from run_triggers import frontmatter, parse_skill_md
 
 CANARY_PREFIX = "ROUTED-"
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -77,6 +78,8 @@ def skill_folders(root: Path) -> list[Path]:
             dirs[:] = []
             continue
         seen.add(real)
+        if RESULTS_DIR in dirs:
+            dirs.remove(RESULTS_DIR)  # synthetic skills from earlier runs
         if "SKILL.md" in files:
             found.append(Path(folder))
     return sorted(found)
@@ -215,7 +218,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--skills", required=True, type=Path, action="append", help="a folder of skills; repeatable")
     p.add_argument("--queries", required=True, type=Path)
-    p.add_argument("--output-dir", required=True, type=Path)
+    p.add_argument(
+        "--output-dir", type=Path, default=None, help="default: <project-root>/.eval-results, else ~/bmad-evals"
+    )
     p.add_argument("--project-root", type=Path, default=None, help="holds _bmad/; found from --skills when omitted")
     add_harness_args(p)
     p.add_argument("--runs-per-query", type=int, default=3)
@@ -224,9 +229,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--quiet", action="store_true")
     args = p.parse_args(argv)
-    if frontmatter is None:
-        print(NO_BMAD, file=sys.stderr)
-        return 2
     if args.runs_per_query < 1:
         print("--runs-per-query must be at least 1", file=sys.stderr)
         return 2
@@ -251,7 +253,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"harness invalid: {e}", file=sys.stderr)
         return 2
 
-    run_id, run_dir = make_run_dir(args.output_dir, "trigger-matrix" + (f"-{harness_name}" if harness_name else ""))
+    output_dir = args.output_dir or (project_root / RESULTS_DIR if project_root else Path.home() / "bmad-evals")
+    run_id, run_dir = make_run_dir(output_dir, "trigger-matrix" + (f"-{harness_name}" if harness_name else ""))
     (run_dir / "queries").mkdir(parents=True, exist_ok=True)
     write_json(
         run_dir / "run.json",

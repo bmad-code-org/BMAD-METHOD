@@ -5,7 +5,7 @@ description: 'Meet the BMad Agent (bmad), your guide to learning BMad, choosing 
 
 The best way to learn BMad, discover what it can do, and decide what to use next is to talk directly to the BMad Agent (`bmad`) inside your AI coding tool. You do not need to read every documentation page or memorize skill names before getting started, because the BMad Agent inspects what is actually installed in your workspace and guides you from there.
 
-Installed with Core Tools in every BMad project, the BMad Agent acts as your coach and coordinator across every module you have added. It answers questions from your installed modules rather than generic documentation, keeps your installation current, adds or removes modules, manages your active work, and helps you combine BMad skills with any other non-BMad skills available in your AI coding tool so everything works together cohesively.
+Installed with Core Tools in every BMad project, the BMad Agent acts as your Chief of Staff across every module you have added. It answers questions from your installed modules rather than generic documentation, keeps your installation current, adds or removes modules, manages your active work, and helps you combine BMad skills with any other non-BMad skills available in your AI coding tool so everything works together cohesively.
 
 :::tip[Start by Asking]
 Once BMad is installed, open your AI coding tool chat and ask `bmad` what to do with the goal in front of you. Talking to the BMad Agent beats searching documentation every time because its answers match your exact setup and current project files.
@@ -37,26 +37,27 @@ Hey BMad, customize the build skill to always check our API compatibility rules 
 
 Ask the BMad Agent anything about how BMad works, which agent or skill fits your situation, or what order to run things in. It reads the help of every BMad module installed in your project and checks your current project folder and active initiative so it can tell you the clearest next step and explain why.
 
-Because it sees your whole working setup, it can also coach you on how to combine BMad skills with any non-BMad skills or tools you already use in your coding tool (such as framework skills, MCP integrations, or custom team prompts) so you get one cohesive workflow rather than competing instructions.
+Because it sees your whole working setup, it can also coach you on how to combine BMad skills with any non-BMad skills or tools you already use in your coding tool (such as `grill-me`, framework skills, MCP integrations, or custom team prompts) so you get one cohesive workflow rather than competing instructions — and [Toolsmith](../toolsmith/toolsmith.md) can even optimize, evaluate, or make third-party skills customizable for you.
 
 ### Run, Route, and Customize Skills for You
 
 When you already know your goal and do not want to remember individual skill names, ask the BMad Agent to handle it. If one skill is the clear next move, it tells you whether to start a fresh chat or runs it for you on request. If your task takes a short sequence of skills, it walks through them one at a time and checks each result with you before moving on.
 
-That includes customization: instead of hunting for configuration files or remembering `bmad-customize`, you can tell the BMad Agent in plain English how you want a skill, agent, or document template to behave, and it routes straight to `bmad-customize` to apply and verify the change. See [Customize BMad](../customize/customize-bmad.md).
+That includes customization: instead of hunting for configuration files or remembering `bmad-customize`, you can tell the BMad Agent in plain English how you want a skill, agent, or facilitation template to behave, and it routes straight to `bmad-customize` to apply and verify the change. See [Customize BMad](../customize/customize-bmad.md).
 
 ### Keep BMad Up to Date and Healthy
 
 Setup, status checks, updates, repairs, and upgrades all run through the BMad Agent:
 
-- Run first-time setup in a project and answer module configuration questions once.
-- Check installation health (`bmad status`) to see installed module versions, available updates, missing requirements, duplicate copies, or retired skills.
+- Run first-time setup in a project, answer module configuration questions once, and take an optional quick tour of your installed agents and tools (you can ask for the tour again anytime).
+- Surface missing or stale `_bmad/` scripts and newer module releases on startup (cached for 24 hours), with changelog links and per-version dismissal if you prefer to skip a release until a newer version ships.
+- Check live installation health (`bmad status`) to see installed module versions, available updates, missing requirements, duplicate copies, or retired skills.
 - Update installed modules when newer versions ship and clean up retired or duplicate skill copies after asking for your confirmation.
 - Detect and run module migrations when a project upgrades across versions, showing you the migration plan and checklist before changing any files.
 
 ### Add and Remove Modules
 
-As your needs grow beyond software delivery, ask the BMad Agent to add optional modules such as [Founder](../founder/founder.md), [Creative](../creative/creative.md), [Toolsmith](../toolsmith/toolsmith.md), [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/), or custom team modules. You can also ask it to remove retired or unwanted skills, clean up legacy v6 leftovers after taking an automatic backup, or review and update your saved setup answers. See [Add Modules](../customize/add-modules.md).
+As your needs grow beyond software delivery, ask the BMad Agent what official modules are available or ask it to add [Founder](../founder/founder.md), [Creative](../creative/creative.md), [Toolsmith](../toolsmith/toolsmith.md), [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/), [BMAD Loop](https://github.com/bmad-code-org/bmad-loop), or custom team modules. You can also ask it to remove an installed module (it always previews every affected path, lock entry, and warning before confirming, preserves `_bmad/custom/` overrides, and never deletes plugin-managed copies), clean up legacy v6 leftovers after taking an automatic backup, or review and update your saved setup answers. See [Add Modules](../customize/add-modules.md).
 
 ### Track and Switch Your Active Work
 

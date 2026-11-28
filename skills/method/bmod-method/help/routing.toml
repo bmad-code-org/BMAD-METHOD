@@ -1,7 +1,7 @@
 [module]
 role = "Software delivery across Story -> Epic -> Initiative (+ optional Program) via Intent-Spec Tree."
 not_for = "Creative writing/talks (creative), startup finance (founder), or skill authoring (toolsmith)."
-status_script = "bmad-agent-po:scripts/tickets.py status"
+status_script = "bmod-method:scripts/tickets.py status"
 docs_url = "https://docs.bmad-method.org/"
 rules = [
   "Lowest altitude holding blast radius; session count never forces an epic.",

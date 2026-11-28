@@ -27,6 +27,7 @@ DEFAULT_MANIFEST = HERE / "suites.toml"
 DEFAULT_JSON = HERE / "cases.json"
 
 CORE_SCRIPTS = [
+    {"from": "skills/core-tools/bmad/scripts/bmod_utils.py", "to": "_bmad/scripts/bmod_utils.py"},
     {"from": "skills/core-tools/bmad/scripts/knowledge.py", "to": "_bmad/scripts/knowledge.py"},
     {"from": "skills/core-tools/bmad/scripts/frontmatter.py", "to": "_bmad/scripts/frontmatter.py"},
     {"from": "skills/core-tools/bmad/scripts/list_templates.py", "to": "_bmad/scripts/list_templates.py"},
@@ -38,7 +39,7 @@ CORE_SCRIPTS = [
 ]
 METHOD_SCRIPTS = [
     *CORE_SCRIPTS,
-    {"from": "skills/method/bmad-agent-po/scripts/tickets.py", "to": "_bmad/method/scripts/tickets.py"},
+    {"from": "skills/method/bmod-method/scripts/tickets.py", "to": "_bmad/method/scripts/tickets.py"},
 ]
 
 CORE_SKILLS = [

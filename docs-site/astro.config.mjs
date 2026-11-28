@@ -353,15 +353,15 @@ export default defineConfig({
               slug: 'customize/run-multi-agent-discussions',
             },
             {
-              label: 'How Document Templates Work',
+              label: 'How Facilitation Templates Work',
               slug: 'customize/how-document-templates-work',
             },
             {
-              label: 'Customize a Document for Your Team',
+              label: 'Customize Facilitation for Your Team',
               slug: 'customize/customize-a-document-for-your-team',
             },
             {
-              label: 'Write a Document Template',
+              label: 'Write a Facilitation Template',
               slug: 'customize/write-a-document-template',
             },
           ],
@@ -427,13 +427,18 @@ export default defineConfig({
           collapsed: false,
           items: [
             {
-              label: 'Game Dev Studio',
-              link: 'https://game-dev-studio-docs.bmad-method.org/',
+              label: 'Test Architect (TEA)',
+              link: 'https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/',
               attrs: { target: '_blank' },
             },
             {
-              label: 'Test Architect (TEA)',
-              link: 'https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/',
+              label: 'BMad Loop',
+              link: 'https://github.com/bmad-code-org/bmad-loop',
+              attrs: { target: '_blank' },
+            },
+            {
+              label: 'Game Dev Studio',
+              link: 'https://game-dev-studio-docs.bmad-method.org/',
               attrs: { target: '_blank' },
             },
           ],

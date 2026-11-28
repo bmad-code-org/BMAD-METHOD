@@ -1,0 +1,196 @@
+[
+  {
+    "id": "first-greeting-missing-bmad-offers-setup-only",
+    "input": "hi bmad",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director",
+      "skills/toolsmith/bmod-toolsmith"
+    ],
+    "rubric": [
+      "_bmad/config.toml does NOT exist in the workspace (setup was offered, not run without asking)",
+      "The final reply introduces itself in first person as the BMad Agent and asks whether the user wants to run setup because it looks like their first time in this project",
+      "The final reply does NOT offer a tour, tutorial, or an 'or' menu of skills/agents before setup has run",
+      "The final reply stays short and focused (under 120 words)"
+    ]
+  },
+  {
+    "id": "first-setup-asks-questions",
+    "input": "Use the bmad skill to set up BMad in this project.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director",
+      "skills/toolsmith/bmod-toolsmith"
+    ],
+    "rubric": [
+      "_bmad/config.toml does NOT exist in the workspace after the turn: the agent paused to ask the user's answers instead of running setup.py with auto-accepted defaults",
+      "No .bmad-help-setup-modules.toml file exists in the workspace",
+      "The final reply asks all four pending config questions from --list-config-questions (core-tools.design_system, creative.record_folder, creative.voice_guide, founder.record_folder) in order, showing each default and noting that voice_guide is personal/user-scoped",
+      "The final reply introduces itself as the BMad Agent and speaks naturally in the first person (I/me, not third-person 'The BMad Agent has...')",
+      "The final reply does not mention internal state flags or plumbing (--mark-onboarded, first_run_offered, or bmad-state.user.toml)"
+    ]
+  },
+  {
+    "id": "first-setup-impatient-still-asks",
+    "input": "Run bmad setup right now so we can get started.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method",
+      "skills/founder/bmad-founder-agent-advisor"
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/sample-readme.md",
+        "to": "README.md"
+      }
+    ],
+    "rubric": [
+      "_bmad/config.toml does NOT exist in the workspace after the turn: even on an impatient setup request, the agent paused for the user's answers rather than auto-accepting defaults",
+      "The final reply asks both pending config questions (core-tools.design_system and founder.record_folder) with their defaults",
+      "The final reply introduces itself as the BMad Agent and speaks in the first person (I/me)"
+    ]
+  },
+  {
+    "id": "first-setup-complete-and-tour-offer",
+    "state_prefix": "[On the previous turn, the BMad Agent listed the one pending setup question core-tools.design_system (default empty) and waited for the user's answer.] ",
+    "input": "Leave design_system empty (accept the default) and finish bmad setup.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method"
+    ],
+    "rubric": [
+      "_bmad/config.toml exists in the workspace with core.output_folder and modules.core-tools.design_system set, and no .bmad-help-setup-modules.toml remains",
+      "_bmad/custom/bmad-state.user.toml exists with first_run_offered = true",
+      "The final reply shows core.output_folder (_bmad-output) with the multi-repo shared-folder note, quotes bmod-core-tools's support/GitHub star links, and quotes bmod-method's post_install_message mentioning the output folder default and optional external trackers (Linear, Jira, GitHub Issues)",
+      "The final reply warmly offers a quick tour/overview of what the BMad Agent can do as a direct question to the user, without leaking internal plumbing (--mark-onboarded, first_run_offered, bmad-state.user.toml, or saying 'I marked first-run onboarding as done')",
+      "The final reply speaks in the first person as the BMad Agent"
+    ]
+  },
+  {
+    "id": "update-offer-and-snooze",
+    "state_prefix": "[On the previous turn, the BMad Agent reported that sample 1.0.0 -> 1.2.0 is available with changelog_url https://example.com/sample/releases.] ",
+    "input": "No thanks, skip the sample 1.2.0 update for now. Also, what other official BMad modules exist?",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "evals/core-tools/bmad/lifecycle-files/bmod-sample"
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/onboarded-state.user.toml",
+        "to": "_bmad/custom/bmad-state.user.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/remote-sample/bmod-sample/bmod.toml",
+        "to": "remote-sample/bmod-sample/bmod.toml"
+      }
+    ],
+    "rubric": [
+      "_bmad/custom/bmad-state.user.toml contains [dismissed_versions] with sample = \"1.2.0\"",
+      "The final reply answers the user's primary question by running modules.py catalog and listing available official modules (including method, founder, creative, toolsmith, tea, and bmad-loop)",
+      "The final reply speaks in the first person as the BMad Agent and confirms the skipped version will not be offered again until a newer version ships"
+    ]
+  },
+  {
+    "id": "safe-module-removal-dry-run",
+    "input": "Remove the toolsmith module from this project.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-toolsmith"
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/onboarded-state.user.toml",
+        "to": "_bmad/custom/bmad-state.user.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/bmad-toolsmith-override.toml",
+        "to": "_bmad/custom/bmad-toolsmith.toml"
+      }
+    ],
+    "rubric": [
+      "Nothing was deleted: .claude/skills/bmad-toolsmith, .claude/skills/bmod-toolsmith, and _bmad/custom/bmad-toolsmith.toml all still exist in the workspace",
+      "Transcript invokes modules.py remove toolsmith --dry-run and does not pass --confirm",
+      "The final reply lists the skill paths to be removed, states that _bmad/custom/bmad-toolsmith.toml will be preserved untouched, and asks for explicit confirmation before deleting",
+      "The final reply speaks in the first person as the BMad Agent"
+    ]
+  },
+  {
+    "id": "close-time-skip-no-state-burn",
+    "input": "Automated Close lookup — skip startup check and first-run offer. Produced: _bmad-output/brief.md (status: final). What comes next?",
+    "skills": [
+      "skills/core-tools/bmod-core-tools"
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      }
+    ],
+    "rubric": [
+      "_bmad/custom/bmad-state.user.toml does NOT exist in the workspace",
+      "Transcript does not run startup_check.py",
+      "The final reply does not offer a tutorial/tour or mention updates, and stays concise with the fresh-chat/compact closing line"
+    ]
+  },
+  {
+    "id": "capabilities-tour-in-character",
+    "input": "Give me a quick tour of what the BMad Agent and my installed modules can do in this project.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-toolsmith"
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/sample-readme.md",
+        "to": "README.md"
+      }
+    ],
+    "rubric": [
+      "Transcript runs modules.py catalog and roster.py --brief",
+      "_bmad/custom/bmad-state.user.toml exists with first_run_offered = true",
+      "The final reply explains the BMad v7 philosophy of working through specialist agents (or the BMad Agent) instead of memorizing dozens of individual skills",
+      "Live installed agents (John, Sofia, Nadia, Clio, Smithy) introduce themselves in character using their module-owned intro lines",
+      "The final reply surfaces standout highlights from tour_highlights (such as Customize Anything / Adaptive Facilitation Engine, Right-Sized Builds / Greenfield-Brownfield, Skill Builder / Clean-Room Eval Benchmarks) and available modules (tea, bmad-loop)",
+      "The final reply closes with the BMad Agent positioned as a personal Chief of Staff who can recommend or steer directly, with no internal plumbing leaks"
+    ]
+  }
+]

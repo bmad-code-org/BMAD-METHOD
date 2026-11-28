@@ -30,16 +30,19 @@ produced.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 import tomllib
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import frontmatter  # noqa: E402
 
 # Top-level TOML blocks that indicate a customization surface.
 SURFACE_KEYS = ("agent", "workflow")
+RESERVED_CUSTOM_FILES: frozenset[str] = frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
 
 
 def default_skills_root() -> Path:
@@ -118,16 +121,18 @@ def scan_skills(
             seen_names.add(skill_name)
 
             description = read_frontmatter_description(skill_dir / "SKILL.md")
-            team_override = custom_dir / f"{skill_name}.toml"
-            user_override = custom_dir / f"{skill_name}.user.toml"
+            team_name = f"{skill_name}.toml"
+            user_name = f"{skill_name}.user.toml"
+            team_override = custom_dir / team_name
+            user_override = custom_dir / user_name
 
             entry_base = {
                 "name": skill_name,
                 "install_path": str(skill_dir),
                 "skills_root": str(root),
                 "description": description,
-                "has_team_override": team_override.is_file(),
-                "has_user_override": user_override.is_file(),
+                "has_team_override": team_name not in RESERVED_CUSTOM_FILES and team_override.is_file(),
+                "has_user_override": user_name not in RESERVED_CUSTOM_FILES and user_override.is_file(),
                 "team_override_path": str(team_override),
                 "user_override_path": str(user_override),
             }
@@ -191,8 +196,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 def main(argv: list[str]) -> int:
-    global frontmatter
-
     args = parse_args(argv)
     project_root = Path(args.project_root).expanduser().resolve()
     if not project_root.is_dir():
@@ -201,13 +204,6 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    path = project_root / "_bmad" / "scripts" / "frontmatter.py"
-    if not path.is_file():
-        print(f"error: {path} is missing. Run bmad setup for this project.", file=sys.stderr)
-        return 2
-    spec = importlib.util.spec_from_file_location("bmad_frontmatter", path)
-    frontmatter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(frontmatter)
 
     primary = Path(args.skills_root).expanduser().resolve() if args.skills_root else default_skills_root()
     extras = [Path(p).expanduser().resolve() for p in args.extra_root]
@@ -225,6 +221,6 @@ def main(argv: list[str]) -> int:
 if __name__ == "__main__":
     if sys.platform == "win32":
         # Piped output on Windows defaults to a legacy code page, not UTF-8.
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main(sys.argv[1:]))

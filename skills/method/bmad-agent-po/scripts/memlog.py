@@ -77,7 +77,7 @@ Addressing: `--workspace` is the run folder, and the memlog is always {workspace
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import codecs
 import json
 import os
 import sys
@@ -85,6 +85,9 @@ from datetime import datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import frontmatter  # noqa: E402
 
 MEMLOG = ".memlog.md"
 
@@ -98,11 +101,19 @@ def resolve(args) -> Path:
     return Path(args.path) if args.path else Path(args.workspace) / MEMLOG
 
 
-def write_log(path: Path, meta: dict, body: str) -> None:
+def detect_eol(raw: bytes) -> str:
+    if b"\r\n" in raw:
+        return "\r\n"
+    if b"\r" in raw and b"\n" not in raw:
+        return "\r"
+    return "\n"
+
+
+def write_log(path: Path, meta: dict, body: str, *, eol: str = "\n", bom: bool = False) -> None:
     # Fold newlines so each field stays on one line.
     meta = {" ".join(k.splitlines()): " ".join(str(v).splitlines()) for k, v in meta.items()}
     body = "\n".join(body.splitlines()).strip("\n")
-    write_atomic(path, frontmatter.dump(meta) + "\n" + body + "\n")
+    write_atomic(path, frontmatter.dump(meta) + "\n" + body + "\n", eol=eol, bom=bom)
 
 
 def touch(meta: dict) -> None:
@@ -111,19 +122,22 @@ def touch(meta: dict) -> None:
     meta["updated"] = now()
 
 
-def write_atomic(path: Path, text: str) -> None:
+def write_atomic(path: Path, text: str, *, eol: str = "\n", bom: bool = False) -> None:
     """Temp + flush + fsync + atomic rename, so a crash never half-writes an entry."""
+    encoded = text.replace("\n", eol).encode("utf-8")
+    if bom:
+        encoded = codecs.BOM_UTF8 + encoded
     tmp = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
+    with open(tmp, "wb") as f:
+        f.write(encoded)
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
 
 
-def append_line(path: Path, text: str) -> None:
+def append_line(path: Path, text: str, *, eol: str = "\n") -> None:
     """Add text at end of file in one OS append write, then sync it to disk. Never creates the file."""
-    data = text.replace("\n", os.linesep).encode("utf-8")  # match text-mode line endings
+    data = text.replace("\n", eol).encode("utf-8")
     if sys.platform != "win32":
         fd = os.open(path, os.O_WRONLY | os.O_APPEND)
         try:
@@ -214,7 +228,9 @@ def cmd_init(args) -> int:
 
 def cmd_append(args) -> int:
     path = resolve(args)
-    raw = path.read_text(encoding="utf-8")
+    raw_bytes = path.read_bytes()
+    eol = detect_eol(raw_bytes)
+    raw = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     frontmatter.split(raw)  # a log without frontmatter fails here, before anything is written
     text = " ".join(args.text.split())  # collapse newlines/runs → one-line entry, no prose bloat
     label = args.type or ""
@@ -222,19 +238,23 @@ def cmd_append(args) -> int:
         label = f"{label} by {args.by}".strip()  # attribution: "(idea by user)" / "(by coach)"
     tag = f"({label}) " if label else ""
     entry = f"- {tag}{text}"
-    append_line(path, ("" if raw.endswith("\n") else "\n") + entry + "\n")
-    _, body = frontmatter.split(path.read_text(encoding="utf-8"))
+    append_line(path, ("" if raw.endswith("\n") else "\n") + entry + "\n", eol=eol)
+    _, body = frontmatter.split(path.read_text(encoding="utf-8-sig"))
     ack(path, body)
     return 0
 
 
 def cmd_set(args) -> int:
     path = resolve(args)
-    fields, body = frontmatter.split(path.read_text(encoding="utf-8"))
+    raw_bytes = path.read_bytes()
+    eol = detect_eol(raw_bytes)
+    bom = raw_bytes.startswith(codecs.BOM_UTF8)
+    raw = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    fields, body = frontmatter.split(raw)
     meta = frontmatter.load(fields)
     meta[args.key] = args.value
     touch(meta)
-    write_log(path, meta, body)
+    write_log(path, meta, body, eol=eol, bom=bom)
     ack(path, body)
     return 0
 
@@ -247,10 +267,8 @@ def add_target(sp) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    global frontmatter
-
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--project-root", type=Path, required=True, help="project folder with _bmad/scripts")
+    p.add_argument("--project-root", type=Path, default=None, help="optional project folder; kept for compatibility")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pi = sub.add_parser("init", help="create the memlog")
@@ -272,13 +290,6 @@ def main(argv: list[str] | None = None) -> int:
     pset.set_defaults(func=cmd_set)
 
     args = p.parse_args(argv)
-    path = args.project_root / "_bmad" / "scripts" / "frontmatter.py"
-    if not path.is_file():
-        print(f"error: {path} is missing. Run bmad setup for this project.", file=sys.stderr)
-        return 2
-    spec = importlib.util.spec_from_file_location("bmad_frontmatter", path)
-    frontmatter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(frontmatter)
 
     try:
         return args.func(args)
@@ -290,6 +301,6 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     if sys.platform == "win32":
         # Piped output on Windows defaults to a legacy code page, not UTF-8.
-        sys.stdout.reconfigure(encoding="utf-8")
-        sys.stderr.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

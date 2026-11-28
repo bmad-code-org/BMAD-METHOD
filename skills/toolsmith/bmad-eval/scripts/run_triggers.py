@@ -24,7 +24,7 @@ timing.json and cwd/ (the workspace after the run, staged skill included) under
 <run-dir>/queries/qNNN-rN/. Harness and clean room are as in run_evals.py.
 
 Usage:
-  uv run run_triggers.py --skill-path SKILL_DIR --queries QUERIES.json --output-dir DIR
+  uv run run_triggers.py --skill-path SKILL_DIR --queries QUERIES.json [--output-dir DIR]
     [--project-root DIR] [--harness HARNESS.json | --harness-name NAME ...] [--runs-per-query N] [--threshold 0.5]
     [--timeout SECS] [--workers N] [--quiet]
 
@@ -38,14 +38,16 @@ result, not an error.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from eval_common import (
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import frontmatter  # noqa: E402
+from eval_common import (  # noqa: E402
     DEFAULT_SKILL_DIR,
     account_transcript,
     add_harness_args,
@@ -53,6 +55,7 @@ from eval_common import (
     make_run_dir,
     read_json,
     resolve_harness,
+    results_dir_for,
     run_each_harness,
     run_in_clean_room,
     utc_now_iso,
@@ -60,25 +63,6 @@ from eval_common import (
 )
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
-
-
-def shared_frontmatter():
-    """The frontmatter module of the bmad skill installed beside this one (in a source checkout, under core-tools),
-    or None when it is not installed."""
-    skills = Path(__file__).resolve().parents[2]
-    for folder in (skills / "bmad", skills.parent / "core-tools" / "bmad"):
-        path = folder / "scripts" / "frontmatter.py"
-        if path.is_file():
-            spec = importlib.util.spec_from_file_location("bmad_frontmatter", path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module
-    return None
-
-
-frontmatter = shared_frontmatter()
-NO_BMAD = "error: install the bmad skill: npx skills add bmad-code-org/BMAD-METHOD --skill bmad"
-
 
 CANARY_PREFIX = "TRIGGER-LOADED-"
 
@@ -160,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--skill-path", required=True, type=Path)
     p.add_argument("--queries", required=True, type=Path)
-    p.add_argument("--output-dir", required=True, type=Path)
+    p.add_argument("--output-dir", type=Path, default=None, help="default: <skill-path>/.eval-results")
     p.add_argument(
         "--project-root", type=Path, default=None, help="holds _bmad/; found from the skill path when omitted"
     )
@@ -171,9 +155,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--quiet", action="store_true")
     args = p.parse_args(argv)
-    if frontmatter is None:
-        print(NO_BMAD, file=sys.stderr)
-        return 2
     if args.runs_per_query < 1:
         print("--runs-per-query must be at least 1", file=sys.stderr)
         return 2
@@ -204,7 +185,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     run_id, run_dir = make_run_dir(
-        args.output_dir, f"{skill_name}-triggers" + (f"-{harness_name}" if harness_name else "")
+        args.output_dir or results_dir_for(skill_path),
+        f"{skill_name}-triggers" + (f"-{harness_name}" if harness_name else ""),
     )
     (run_dir / "queries").mkdir(parents=True, exist_ok=True)
     write_json(

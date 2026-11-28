@@ -36,8 +36,31 @@ Agile AI-Driven Development. Powered by BMad Core and a growing module ecosystem
   Corporate sponsorship and speaking inquiries: contact@bmadcode.com
 '''
 post_install_message = '''
-BMad is ready. You can ask bmad for help or suggestions at any time, and if you add modules or want to check for updates in the future, just ask the bmad agent to update.
+The BMad Agent is ready. Ask the BMad Agent for help, a quick tour, module additions, or update checks at any time.
+
+🌟 100% free. 100% open source. Always. No paywalls. No gated content. Knowledge shared, not sold.
+
+⭐ SUPPORT THE PROJECT:
+  Star us on GitHub (please!): https://github.com/bmad-code-org/BMAD-METHOD/
+  Donate:    https://buymeacoffee.com/bmad
+  Corporate sponsorship & speaking: contact@bmadcode.com
+
+🌐 CONNECT:
+  Website:   https://bmadcode.com/
+  Discord:   https://discord.gg/gk8jAdXWmj
+  YouTube:   https://www.youtube.com/@BMadCode
+  X:         https://x.com/BMadCode
 '''
+tour_highlights = [
+  { skills = ["bmad-facilitate"], text = "**Adaptive Facilitation Engine** — coaches you interactively (freeform, step-by-step, or fast) through any structured document or custom template, sketching live visuals and HTML previews as decisions settle" },
+  { skills = ["bmad-customize"], text = "**Customize Anything** — tailor any agent's persona, workflow, or document template for your team or yourself without touching shipped files" },
+  { skills = ["bmad-party-mode"], text = "**Party Mode** — bring multiple specialist personas into one lively roundtable to debate tough calls from every angle" },
+  { skills = ["bmad-brainstorming", "bmad-forge-idea"], text = "**Brainstorming & Forge an Idea** — diverge freely on wild concepts or pressure-test a half-formed idea before committing" },
+  { skills = ["bmad-advanced-elicitation"], text = "**Deep Critique (Advanced Elicitation)** — push any draft or plan harder with named methods like Pre-Mortem, Red Team, First Principles, or Socratic questioning" },
+  { skills = ["bmad-review"], text = "**Multi-Lens Review** — run independent parallel reviewers over any diff, PR, or document to catch blind spots and edge cases" },
+  { skills = ["bmad-deep-recon"], text = "**Deep Recon** — cited web, market, competitor, and codebase research grounded in verifiable sources" },
+  { skills = ["bmad-ingest", "bmad-shard-pro"], text = "**Ingest & Shard** — distill messy transcripts and dumps into cited notes, or split oversized docs cleanly for AI agents" },
+]
 
 # Asked by `bmad setup`. Skills read the answer as modules.core-tools.design_system.
 [[bmod.config_questions]]
