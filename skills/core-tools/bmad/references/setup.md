@@ -44,7 +44,7 @@ Modules carry install messages from their authors: `pre_install_message` and `po
 "nested.key" = "selected answer"
 ```
 
-Then run with no mode flag, adding `--module-answers <file>` when you wrote one, and delete that file after. It refreshes `_bmad/scripts` and each module's scripts, adds the answers, and moves `_bmad/custom/` files of renamed skills (`custom_renames`); it never changes an existing value. Report what changed, `custom_not_renamed` (both files exist: the user merges them) and `custom_unused` (customizations of removed skills). Then show the `post_install_message` of each module whose `scripts` is `created` or whose `version` differs from the kept one, including modules added since; show each message once.
+Then run with no mode flag, adding `--module-answers <file>` when you wrote one, and delete that file after. It refreshes `_bmad/scripts` and each module's scripts, adds the answers, and moves `_bmad/custom/` files of renamed skills (`custom_renames`); it never changes an existing value. Report what changed, `custom_not_renamed` (both files exist: the user merges them) and `custom_unused` (customizations of removed skills). Then show the `post_install_message` of each module whose `first_setup` is `true` or whose `version` differs from the kept one, including modules added since; show each message once.
 
 **Remove and install.** When a path is `global`, say that deleting it affects every project on this machine.
 
