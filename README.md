@@ -94,6 +94,9 @@ Open your coding tool in the project and ask the `bmad` agent to run `bmad setup
 
 Ask for `bmad status` to check installed modules and versions, or run `bmad setup` again to install released updates and refresh the project (for `#dev` installs, run `npx skills update` first, then `bmad setup`).
 
+> [!WARNING]
+> **Upgrading from BMad v6?** Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. Once you install the v7 skills and run `bmad setup`, the `bmad` agent automatically detects legacy v6 files, stale config, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before cleaning up older traces or migrating your planning artifacts into the v7 ticket tree.
+
 ## Documentation
 
 - **[The BMad Agent](https://docs.bmad-method.org/start/the-bmad-agent/)** — Your in-tool guide for setup, updates, help, and choosing what to run next.

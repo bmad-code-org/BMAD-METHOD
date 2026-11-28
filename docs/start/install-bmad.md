@@ -70,7 +70,9 @@ Open your coding tool and ask the `bmad` skill to run `/bmad setup` again. It ch
 
 If you update manually with `npx skills update`, run `/bmad setup` in chat afterward so the project's `_bmad/` runtime stays in sync. If `/bmad status` reports that a module's source moved, run `npx skills update` once and then `/bmad setup`. Restart your coding tool if its skill list needs refreshing.
 
-If you are upgrading from an earlier BMad version, `/bmad setup` offers to clean up older files and migrate your planning documents. Documentation for the legacy v6 line stays on [its own branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12).
+:::caution[Upgrading from BMad v6?]
+Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. Once you install the v7 skills and run `/bmad setup`, the `bmad` agent automatically detects legacy v6 leftovers, stale configuration, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before removing old traces or migrating your planning artifacts into the v7 ticket tree. Documentation for the legacy v6 line stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12).
+:::
 
 Skills install into your coding tool's project folder by default, or into a per-user folder with `-g`; [Where Skills Live](../reference/skills-and-agents.md#where-skills-live) lists the paths. Because setup writes `_bmad/` inside the current project, run `/bmad setup` in every project that uses BMad.
 
