@@ -373,6 +373,38 @@ class RunEvalsTest(unittest.TestCase):
             self.assertTrue(a_dir.is_dir() and b_dir.is_dir())
             self.assertTrue(b_id.startswith(a_id))
 
+    def test_eval_results_folder_ignores_itself(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp) / "skill" / ".eval-results"
+            eval_common.make_run_dir(results, "x")
+            self.assertEqual((results / ".gitignore").read_text(), "*\n")
+            (results / ".gitignore").write_text("custom\n")
+            eval_common.make_run_dir(results, "y")
+            self.assertEqual((results / ".gitignore").read_text(), "custom\n", "an existing file is kept")
+            eval_common.make_run_dir(Path(tmp) / "elsewhere", "x")
+            self.assertFalse((Path(tmp) / "elsewhere" / ".gitignore").exists())
+
+    def test_default_output_is_the_skills_eval_results_and_never_staged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill, cases, harness = make_project(root)
+            write(skill / ".eval-results" / "old-run" / "report.md", "earlier report\n")
+            write(skill / "nested" / ".eval-results" / "report.md", "nested report\n")
+            self.assertEqual(eval_common.results_dir_for(skill), skill / ".eval-results")
+            res = run(
+                "--cases", str(cases), "--skill-path", str(skill), "--mode", "quality",
+                "--project-root", str(root), "--harness", str(harness), "--quiet",
+            )  # fmt: skip
+            self.assertEqual(res.returncode, 0, res.stderr)
+            run_dir = Path(json.loads(res.stdout)["run_dir"])
+            self.assertEqual(run_dir.parent, (skill / ".eval-results").resolve())
+            self.assertEqual((skill / ".eval-results" / ".gitignore").read_text(), "*\n")
+            staged = run_dir / "skill" / "c1" / "cwd" / ".agents" / "skills" / "greet"
+            self.assertTrue((staged / "SKILL.md").is_file())
+            self.assertFalse((staged / ".eval-results").exists(), "earlier reports never reach the clean room")
+            self.assertFalse((staged / "nested" / ".eval-results").exists())
+            self.assertTrue((skill / ".eval-results" / "old-run" / "report.md").is_file(), "the source is untouched")
+
     def test_contained_and_safe_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

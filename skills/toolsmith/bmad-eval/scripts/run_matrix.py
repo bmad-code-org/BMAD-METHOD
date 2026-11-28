@@ -22,7 +22,7 @@ Each attempt keeps prompt.txt, transcript.jsonl, stderr.txt, timing.json and cwd
 <run-dir>/queries/qNNN-rN/. Harness and clean room are as in run_evals.py.
 
 Usage:
-  uv run run_matrix.py --skills DIR [--skills DIR ...] --queries MATRIX.json --output-dir DIR
+  uv run run_matrix.py --skills DIR [--skills DIR ...] --queries MATRIX.json [--output-dir DIR]
     [--project-root DIR] [--harness HARNESS.json | --harness-name NAME ...] [--runs-per-query N] [--threshold 0.5]
     [--timeout SECS] [--workers N] [--quiet]
 
@@ -50,6 +50,7 @@ from pathlib import Path
 
 from eval_common import (
     DEFAULT_SKILL_DIR,
+    RESULTS_DIR,
     account_transcript,
     add_harness_args,
     find_project_root,
@@ -215,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--skills", required=True, type=Path, action="append", help="a folder of skills; repeatable")
     p.add_argument("--queries", required=True, type=Path)
-    p.add_argument("--output-dir", required=True, type=Path)
+    p.add_argument("--output-dir", type=Path, default=None, help="default: <project-root>/.eval-results")
     p.add_argument("--project-root", type=Path, default=None, help="holds _bmad/; found from --skills when omitted")
     add_harness_args(p)
     p.add_argument("--runs-per-query", type=int, default=3)
@@ -248,7 +249,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"harness invalid: {e}", file=sys.stderr)
         return 2
 
-    run_id, run_dir = make_run_dir(args.output_dir, "trigger-matrix" + (f"-{harness_name}" if harness_name else ""))
+    output_dir = args.output_dir or (project_root or Path.cwd().resolve()) / RESULTS_DIR
+    run_id, run_dir = make_run_dir(output_dir, "trigger-matrix" + (f"-{harness_name}" if harness_name else ""))
     (run_dir / "queries").mkdir(parents=True, exist_ok=True)
     write_json(
         run_dir / "run.json",
