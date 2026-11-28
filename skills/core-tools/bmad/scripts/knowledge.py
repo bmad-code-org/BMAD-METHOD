@@ -802,20 +802,47 @@ def _resolve_index_templates(
     sources: list[str] = []
     source_meta: dict[str, tuple[str, str | None]] = {}
 
+    def _add_template_dir(tpl_dir: Path, mod_code: str, owner: Path | None, skill: str | None) -> None:
+        try:
+            candidates = sorted(tpl_dir.glob("*.md"))
+        except OSError:
+            return
+        valid_files: list[str] = []
+        had_error = False
+        for path in candidates:
+            try:
+                raw = read_document(path, owner) if owner is not None else path.read_bytes()
+                raw.decode("utf-8-sig")
+                valid_files.append(str(path))
+            except (OSError, ValueError, UnicodeError) as error:
+                had_error = True
+                problems.append(
+                    {
+                        "kind": "document",
+                        "skill": owner.name if owner is not None else mod_code,
+                        "document": str(path),
+                        "problem": f"{path}: {error}",
+                    }
+                )
+        if not had_error:
+            s = str(tpl_dir)
+            sources.append(s)
+            source_meta[s] = (mod_code, skill)
+        else:
+            for fpath in valid_files:
+                sources.append(fpath)
+                source_meta[fpath] = (mod_code, skill)
+
     if project_root is not None:
         proj_tpl_dir = project_root / "_bmad" / "custom" / "facilitate-templates"
         if proj_tpl_dir.is_dir():
-            s = str(proj_tpl_dir)
-            sources.append(s)
-            source_meta[s] = ("custom:project", None)
+            _add_template_dir(proj_tpl_dir, "custom:project", None, None)
 
     if project_root is not None or user_home is not None:
         home = user_home if user_home is not None else Path.home()
         user_tpl_dir = home / ".bmad" / "facilitate-templates"
         if user_tpl_dir.is_dir():
-            s = str(user_tpl_dir)
-            sources.append(s)
-            source_meta[s] = ("custom:user", None)
+            _add_template_dir(user_tpl_dir, "custom:user", None, None)
 
     for module in found.modules:
         places: list[tuple[Path, Path, str | None]] = [(module.folder / TEMPLATES_DIR, module.folder, None)]
@@ -825,34 +852,24 @@ def _resolve_index_templates(
             if name in found.folders
         ]
         for place, owner, skill in places:
-            try:
-                candidates = sorted(place.glob("*.md"))
-            except OSError:
-                continue
-            valid_files: list[str] = []
-            had_error = False
-            for path in candidates:
-                try:
-                    read_document(path, owner)
-                    valid_files.append(str(path))
-                except (OSError, ValueError) as error:
-                    had_error = True
-                    problems.append(
-                        {"kind": "document", "skill": owner.name, "document": str(path), "problem": f"{path}: {error}"}
-                    )
-            if not had_error:
-                s = str(place)
-                sources.append(s)
-                source_meta[s] = (module.code, skill)
-            else:
-                for fpath in valid_files:
-                    sources.append(fpath)
-                    source_meta[fpath] = (module.code, skill)
+            _add_template_dir(place, module.code, owner, skill)
 
     if not sources:
         return [], []
 
     res = scan_templates(sources)
+    for entry in res.get("unreachable", []):
+        src = str(entry.get("source", ""))
+        reason = str(entry.get("reason", ""))
+        mod_code, skill = source_meta.get(src) or source_meta.get(str(Path(src).parent), ("", None))
+        problems.append(
+            {
+                "kind": "document",
+                "skill": skill or mod_code or "templates",
+                "document": src,
+                "problem": f"{src}: {reason}",
+            }
+        )
     shadowed = res.get("shadowed", [])
     shadowed_skills: dict[str, list[str]] = {}
     for sh in shadowed:
@@ -1530,6 +1547,39 @@ def search_index(
 def render_topic(index: dict[str, object], refs: list[str]) -> tuple[str, int]:
     topics: list[dict[str, object]] = index["topics"]  # type: ignore[assignment]
     by_id = {str(t["id"]): t for t in topics}
+    for mod in index.get("modules", []):  # type: ignore[union-attr]
+        mod_code = str(mod.get("code") or "")
+        legacy_help = str(mod.get("legacy_help") or "").strip()
+        if legacy_help:
+            lid = f"{mod_code}/help"
+            by_id.setdefault(
+                lid,
+                {
+                    "id": lid,
+                    "title": f"{mod_code} help (legacy)",
+                    "file": "",
+                    "related": [],
+                    "backlinks": [],
+                    "body": legacy_help,
+                },
+            )
+        for ldoc in mod.get("legacy_docs") or []:
+            content = str(ldoc.get("content") or "").strip()
+            if not content:
+                continue
+            lpath = str(ldoc.get("path") or "doc")
+            lid = f"{mod_code}/{lpath}"
+            by_id.setdefault(
+                lid,
+                {
+                    "id": lid,
+                    "title": f"{mod_code} > {lpath} (legacy)",
+                    "file": "",
+                    "related": [],
+                    "backlinks": [],
+                    "body": content,
+                },
+            )
     by_slug: dict[str, list[dict[str, object]]] = {}
     for t in topics:
         by_slug.setdefault(str(t["topic"]), []).append(t)
@@ -1546,7 +1596,9 @@ def render_topic(index: dict[str, object], refs: list[str]) -> tuple[str, int]:
                 return f"error: topic {ref!r} is ambiguous; specify one of: {names}", 1
         if found is None:
             return f"error: unknown topic {ref!r}", 1
-        lines = [f"# {found['title']} (`{found['id']}`)", f"File: {found['file']}"]
+        lines = [f"# {found['title']} (`{found['id']}`)"]
+        if found.get("file"):
+            lines.append(f"File: {found['file']}")
         if found["related"]:
             lines.append(f"Related: {', '.join(found['related'])}")
         if found["backlinks"]:

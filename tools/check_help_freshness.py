@@ -179,6 +179,14 @@ def _has_skill_help_section(bmod_path: Path) -> bool:
     return isinstance(skill, dict) and isinstance(skill.get("help"), dict)
 
 
+def _has_skill_help_in_snapshot(repo_root: Path, rel_path: str, snapshot: str | None) -> bool:
+    data = _read_toml_snapshot(repo_root, rel_path, snapshot)
+    if not isinstance(data, dict):
+        return False
+    skill = data.get("skill")
+    return isinstance(skill, dict) and isinstance(skill.get("help"), dict)
+
+
 def _find_group_record(repo_root: Path, group: str, skill_folder: str) -> str | None:
     """Find the module record folder name owning (group, skill_folder), e.g., bmod-method or single-skill."""
     group_dir = repo_root / "skills" / group
@@ -217,16 +225,16 @@ def _help_touched_for(
 
     for path, status in changed_by_path.items():
         if any(path.startswith(pref) for pref in prefixes):
-            if allow_retired and status == "D":
+            if allow_retired and status == "D" and path.startswith(skill_help_prefix):
                 continue
             return True
         if allow_retired and record and path == f"skills/{group}/{record}/retired.toml" and status in {"A", "M"}:
             return True
         if path == f"skills/{group}/{skill_folder}/bmod.toml" and status in {"A", "M"}:
-            if status == "A" or skill_help_checker is None:
-                if _has_skill_help_section(repo_root / path):
+            if skill_help_checker is not None:
+                if skill_help_checker(path, status):
                     return True
-            elif skill_help_checker(path, status):
+            elif _has_skill_help_section(repo_root / path):
                 return True
     return False
 
@@ -338,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
 
         def skill_help_checker(path: str, status: str) -> bool:
             if status == "A":
-                return _has_skill_help_section(repo_root / path)
+                return _has_skill_help_in_snapshot(repo_root, path, head_snapshot)
             return skill_help_changed(repo_root, path, base_snapshot, head_snapshot)
 
     problems = check_freshness(repo_root, entries, route_checker=route_checker, skill_help_checker=skill_help_checker)

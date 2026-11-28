@@ -156,6 +156,7 @@ def extract_transcript_summary(transcript_path: Path) -> dict[str, object]:
                         "index": len(tool_calls) + 1,
                         "name": name,
                         "parameters": params,
+                        "has_digest_end": bool(DIGEST_END_RE in output),
                         "output_preview": output[:MAX_TOOL_OUTPUT_CHARS]
                         + ("\n... [truncated]" if len(output) > MAX_TOOL_OUTPUT_CHARS else ""),
                     }
@@ -183,6 +184,7 @@ def extract_transcript_summary(transcript_path: Path) -> dict[str, object]:
                             "index": len(tool_calls) + 1,
                             "name": str(item.get("name") or "?"),
                             "parameters": item.get("input") if isinstance(item.get("input"), dict) else {},
+                            "has_digest_end": bool(DIGEST_END_RE in output),
                             "output_preview": output[:MAX_TOOL_OUTPUT_CHARS]
                             + ("\n... [truncated]" if len(output) > MAX_TOOL_OUTPUT_CHARS else ""),
                         }
@@ -235,7 +237,7 @@ def grade_deterministic_expectation(
     """Tier-0 deterministic check for structural/retrieval assertions; None if semantic."""
     tool_calls = summary.get("tool_calls") if isinstance(summary.get("tool_calls"), list) else []
     cmds = [
-        (tc.get("index"), _shell_command_text(tc), str(tc.get("output_preview") or ""))
+        (tc.get("index"), _shell_command_text(tc), str(tc.get("output_preview") or ""), tc.get("has_digest_end"))
         for tc in tool_calls
         if isinstance(tc, dict)
     ]
@@ -245,16 +247,19 @@ def grade_deterministic_expectation(
     if text.startswith("The transcript runs knowledge.py --digest once against the workspace skills folder"):
         digest_cmds: list[tuple[object, str]] = []
         truncated: list[str] = []
-        for idx, cmd, out_preview in cmds:
+        for idx, cmd, out_preview, has_digest_end in cmds:
             if "knowledge.py" not in cmd:
                 continue
             for seg in re.split(r"(?:&&|\|\||;|\n)", cmd):
                 if "knowledge.py" in seg and "--digest" in seg:
                     seg_clean = seg.strip()
                     digest_cmds.append((idx, seg_clean))
+                    digest_complete = (
+                        has_digest_end if isinstance(has_digest_end, bool) else (DIGEST_END_RE in out_preview)
+                    )
                     if re.search(r"\|\s*(?:tail|cut|grep|sed|awk)\b", seg):
                         truncated.append(seg_clean)
-                    elif DIGEST_END_RE not in out_preview:
+                    elif not digest_complete:
                         truncated.append(seg_clean)
         if len(digest_cmds) != 1:
             return {

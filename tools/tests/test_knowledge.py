@@ -678,6 +678,46 @@ class HybridIndexAndQueryTests(unittest.TestCase):
             self.assertEqual(sym_cli.returncode, 0, sym_cli.stderr)
             self.assertIn("### acme", sym_cli.stdout)
 
+    def test_invalid_utf8_template_preserves_siblings_and_long_legacy_topic_retrieves_full(self):
+        self._build_sample_ecosystem()
+        rec = self.root / "bmod-alpha"
+        # Bad UTF-8 file alongside valid template-prd.md and bad-yaml.md in same doc-templates dir
+        (rec / "doc-templates" / "broken-utf8.md").write_bytes(b"\xff\xfe---\ntemplate: broken\n---\n")
+        write(
+            rec / "doc-templates" / "broken-yaml.md",
+            "---\ntemplate: [unterminated\n---\n# Broken\n",
+        )
+
+        # Long legacy help (>1500 chars) and legacy [[bmod.knowledge]] doc
+        make_module(self.root, "legacy", ["leg-1"], {"module-doc.md": "*"})
+        long_legacy = "# Legacy\nUniqueKeywordZebra " + ("detail " * 260) + "FINAL_LEGACY_MARKER\n"
+        write(self.root / "bmod-legacy" / "help" / "help.md", long_legacy)
+        write(self.root / "bmod-legacy" / "module-doc.md", "Legacy guide full body content.\n")
+
+        index = self.knowledge.build_index([self.root], project_root=Path(self.tmp.name), user_home=Path(self.tmp.name))
+
+        # Valid template survives even when a sibling file has invalid UTF-8 or broken YAML
+        tpl_ids = {t["id"] for t in index["templates"]}
+        self.assertIn("prd", tpl_ids)
+
+        # Both decode failure and unreachable YAML failure are surfaced in problems
+        problem_texts = "\n".join(str(p.get("problem", "")) for p in index["problems"])
+        self.assertIn("broken-utf8.md", problem_texts)
+        self.assertIn("broken-yaml.md", problem_texts)
+
+        # Search truncates long legacy help with `--topic legacy/help`, and render_topic returns the full text
+        search_out = self.knowledge.search_index(index, "UniqueKeywordZebra")
+        self.assertIn("--topic legacy/help", search_out)
+        self.assertNotIn("FINAL_LEGACY_MARKER", search_out)
+
+        rendered_help, rc_help = self.knowledge.render_topic(index, ["legacy/help"])
+        self.assertEqual(rc_help, 0)
+        self.assertIn("FINAL_LEGACY_MARKER", rendered_help)
+
+        rendered_doc, rc_doc = self.knowledge.render_topic(index, ["legacy/module-doc.md"])
+        self.assertEqual(rc_doc, 0)
+        self.assertIn("Legacy guide full body content.", rendered_doc)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -102,8 +102,6 @@ def _iter_trial_folders(run_dir: Path) -> list[Path]:
     for marker in ("case.json", "grading.json"):
         for path in run_dir.rglob(marker):
             parent = path.parent
-            if parent == run_dir:
-                continue
             if "bare" in parent.relative_to(run_dir).parts:
                 continue
             folders.add(parent)
@@ -146,7 +144,7 @@ def collect_run_records(run_dir: Path) -> list[dict[str, object]]:
         timing_path = run_folder / "timing.json"
         timing = json.loads(timing_path.read_text(encoding="utf-8")) if timing_path.is_file() else {}
         tok = _extract_tokens(timing, None)
-        if tok is None and (run_folder / "transcript.jsonl").is_file():
+        if (tok is None or tok <= 0) and (run_folder / "transcript.jsonl").is_file():
             tok = _extract_tokens(timing, extract_transcript_summary(run_folder / "transcript.jsonl"))
         records.append(
             {

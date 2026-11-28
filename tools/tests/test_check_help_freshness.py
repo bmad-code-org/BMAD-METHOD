@@ -161,6 +161,51 @@ class HelpFreshnessTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("update owning help", problems[0])
 
+    def test_removing_skill_accepts_deleting_surviving_module_topic(self):
+        problems = freshness.check_freshness(
+            self.root,
+            [
+                ("D", "skills/method/bmad-old/SKILL.md"),
+                ("D", "skills/method/bmad-old/bmod.toml"),
+                ("D", "skills/method/bmod-method/help/old.md"),
+                ("M", "evals/core-tools/bmad/cases.json"),
+            ],
+        )
+        self.assertEqual(problems, [])
+
+    def test_staged_added_manifest_reads_from_index_not_disk(self):
+        import os
+        import subprocess
+        from unittest import mock
+
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        git_env["GIT_CONFIG_GLOBAL"] = os.devnull
+        git_env["GIT_CONFIG_NOSYSTEM"] = "1"
+        base_cmd = ["git", "-C", str(self.root), "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"]
+
+        with mock.patch.dict(os.environ, git_env, clear=True):
+            subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+            subprocess.run([*base_cmd, "config", "user.email", "t@local"], check=True)
+            subprocess.run([*base_cmd, "config", "user.name", "T"], check=True)
+            write(self.root / "evals" / "core-tools" / "bmad" / "cases.json", "[]\n")
+            subprocess.run([*base_cmd, "add", "-A"], check=True)
+            subprocess.run([*base_cmd, "commit", "--no-verify", "-qm", "base"], check=True)
+
+            # Stage new skill WITHOUT [skill.help] + stage evals update
+            write(self.root / "skills" / "method" / "bmad-new" / "SKILL.md", "---\nname: bmad-new\n---\n")
+            bmod_new = self.root / "skills" / "method" / "bmad-new" / "bmod.toml"
+            write(bmod_new, '[skill]\nbmod = "bmod-method"\n')
+            write(self.root / "evals" / "core-tools" / "bmad" / "cases.json", "[{}]\n")
+            subprocess.run([*base_cmd, "add", "-A"], check=True)
+
+            # Modify bmod.toml on disk ONLY with [skill.help] (unstaged) -> --staged must still reject!
+            bmod_new.write_text('[skill]\nbmod = "bmod-method"\n\n[skill.help]\nphase = "plan"\n', encoding="utf-8")
+            self.assertEqual(freshness.main(["--repo-root", str(self.root), "--staged"]), 1)
+
+            # Staging bmod.toml with [skill.help] -> --staged passes
+            subprocess.run([*base_cmd, "add", str(bmod_new)], check=True)
+            self.assertEqual(freshness.main(["--repo-root", str(self.root), "--staged"]), 0)
+
     def test_git_toml_route_and_skill_help_diffs_plus_working_tree(self):
         import os
         import subprocess

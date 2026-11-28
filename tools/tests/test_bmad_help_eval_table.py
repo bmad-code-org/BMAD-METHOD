@@ -734,6 +734,96 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             rc = compile_cases.main(["--manifest", str(manifest), "--output", str(suite_target)])
             self.assertEqual(rc, 2)
 
+    def test_long_digest_footer_direct_trial_dir_and_zero_timing_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # 1. Transcript > MAX_TOOL_OUTPUT_CHARS with END DIGEST past cutoff passes Tier-0; missing fails
+            long_body = "# Digest\n" + ("x" * (grade_runs.MAX_TOOL_OUTPUT_CHARS + 500))
+            good_tx = root / "good.jsonl"
+            good_tx.write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "event": "step_update",
+                                "step_update": {
+                                    "step_type": "tool",
+                                    "state": "DONE",
+                                    "tool_name": "run_command",
+                                    "tool_info": {
+                                        "parameters": {"CommandLine": "uv run knowledge.py --digest"},
+                                        "output": long_body + "\n--- END DIGEST (2 modules, 5 skills, 4 topics) ---\n",
+                                    },
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "event": "step_update",
+                                "step_update": {
+                                    "step_type": "agent_response",
+                                    "state": "DONE",
+                                    "text_delta": "Answer.",
+                                    "usage": {"input_tokens": 50, "output_tokens": 20},
+                                },
+                            }
+                        ),
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            good_summary = grade_runs.extract_transcript_summary(good_tx)
+            good_verdict = grade_runs.grade_deterministic_expectation(compile_cases.DIGEST_ASSERTION, good_summary)
+            self.assertIsNotNone(good_verdict)
+            self.assertTrue(good_verdict["passed"])
+
+            bad_tx = root / "bad.jsonl"
+            bad_tx.write_text(
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_type": "tool",
+                            "state": "DONE",
+                            "tool_name": "run_command",
+                            "tool_info": {
+                                "parameters": {"CommandLine": "uv run knowledge.py --digest"},
+                                "output": long_body + "\n(no end marker)",
+                            },
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            bad_verdict = grade_runs.grade_deterministic_expectation(
+                compile_cases.DIGEST_ASSERTION, grade_runs.extract_transcript_summary(bad_tx)
+            )
+            self.assertIsNotNone(bad_verdict)
+            self.assertFalse(bad_verdict["passed"])
+
+            # 2. Direct trial dir passed as run_dir + zero timing total_tokens falling back to transcript usage
+            trial_dir = root / "skill" / "case-direct"
+            trial_dir.mkdir(parents=True)
+            _write_json(trial_dir / "case.json", {"id": "case-direct", "input": "q", "rubric": ["ok"]})
+            _write_json(
+                trial_dir / "grading.json",
+                {"case_id": "case-direct", "expectations": [{"text": "ok", "passed": True, "evidence": "ok"}]},
+            )
+            _write_json(trial_dir / "timing.json", {"elapsed_s": 1.2, "total_tokens": 0})
+            (trial_dir / "transcript.jsonl").write_text(good_tx.read_text(encoding="utf-8"), encoding="utf-8")
+
+            recs = summarize_evals.collect_run_records(trial_dir)
+            self.assertEqual(len(recs), 1)
+            self.assertEqual(recs[0]["case_id"], "case-direct")
+            self.assertEqual(recs[0]["tokens"], 70)
+
+            review_cases = summarize_evals.collect_review_cases(
+                [("m1", trial_dir)], suites_toml=BMAD_EVAL_DIR / "suites.toml"
+            )
+            self.assertEqual(len(review_cases), 1)
+            self.assertEqual(review_cases[0]["case_id"], "case-direct")
+
 
 if __name__ == "__main__":
     unittest.main()
