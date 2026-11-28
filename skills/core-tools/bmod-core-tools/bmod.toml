@@ -36,8 +36,29 @@ Agile AI-Driven Development. Powered by BMad Core and a growing module ecosystem
   Corporate sponsorship and speaking inquiries: contact@bmadcode.com
 '''
 post_install_message = '''
-BMad is ready. You can ask bmad for help or suggestions at any time, and if you add modules or want to check for updates in the future, just ask the bmad agent to update.
+The BMad Agent is ready. Ask the BMad Agent for help, a quick tour, module additions, or update checks at any time.
+
+🌟 100% free. 100% open source. Always. No paywalls. No gated content. Knowledge shared, not sold.
+
+⭐ SUPPORT THE PROJECT:
+  Star us on GitHub (please!): https://github.com/bmad-code-org/BMAD-METHOD/
+  Donate:    https://buymeacoffee.com/bmad
+  Corporate sponsorship & speaking: contact@bmadcode.com
+
+🌐 CONNECT:
+  Website:   https://bmadcode.com/
+  Discord:   https://discord.gg/gk8jAdXWmj
+  YouTube:   https://www.youtube.com/@BMadCode
+  X:         https://x.com/BMadCode
 '''
+tour_highlights = [
+  "bmad-customize — tailor any installed agent, workflow, or document template without editing skill files",
+  "bmad-party-mode — bring multiple specialist agents into one roundtable debate",
+  "bmad-brainstorming / bmad-forge-idea — diverge on ideas or pressure-test a rough concept",
+  "bmad-review — run independent review lenses over any diff or document",
+  "bmad-deep-recon — cited web, market, competitor, or codebase research",
+  "bmad-ingest / bmad-shard-pro — turn transcripts into cited notes or split huge docs for agents",
+]
 
 # Asked by `bmad setup`. Skills read the answer as modules.core-tools.design_system.
 [[bmod.config_questions]]

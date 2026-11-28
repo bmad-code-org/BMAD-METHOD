@@ -1,0 +1,73 @@
+# Official and partner BMad modules catalog read by `modules.py catalog`.
+# Bundled modules under `skills/` are checked for parity by `tools/validate_skills.py`.
+
+[[modules]]
+code = "core-tools"
+name = "Core Tools"
+summary = "The BMad Agent, document facilitation, customization, multi-agent discussions, reviews, brainstorming, and deep research."
+best_for = "Every BMad project — provides the BMad Agent and shared facilitation tools."
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+record_folder = "bmod-core-tools"
+docs_url = "https://docs.bmad-method.org/customize/add-modules/"
+tier = "core"
+
+[[modules]]
+code = "method"
+name = "BMad Method"
+summary = "The premier AI SDLC framework scaling from solo hobbyist to enterprise multi-team delivery — combining Spec-Driven Development at all altitudes with compound engineering that learns and evolves with your project. Simplified yet more powerful and customizable in v7 with Mary, John, Sofia, Sally, Winston, and Amelia to ideate, analyze, plan, design, build, validate, and release."
+best_for = "Solo builders through enterprise multi-team organizations scaling AI software delivery from idea to release."
+source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+record_folder = "bmod-method"
+docs_url = "https://docs.bmad-method.org/start/how-bmad-works/"
+tier = "official"
+
+[[modules]]
+code = "founder"
+name = "Founder"
+summary = "Nadia, the Founder Advisor: business documents from startup diagnostic to board pack, financial modeling, customer evidence, investor tracking, and pitch rooms."
+best_for = "Founders, product leaders, and operators working on strategy, fundraising, or GTM."
+source = "github:bmad-code-org/BMAD-METHOD/skills/founder"
+record_folder = "bmad-founder-agent-advisor"
+docs_url = "https://docs.bmad-method.org/founder/founder/"
+tier = "official"
+
+[[modules]]
+code = "creative"
+name = "Creative"
+summary = "Clio, the Creative Director: voice-grounded talks, essays, scripts, stories, characters, worlds, presentations, and studio rooms."
+best_for = "Writers, speakers, and creators crafting talks, narratives, scripts, or creative worlds."
+source = "github:bmad-code-org/BMAD-METHOD/skills/creative"
+record_folder = "bmad-creative-agent-director"
+docs_url = "https://docs.bmad-method.org/creative/creative/"
+tier = "official"
+replaces = ["cis"]
+
+[[modules]]
+code = "toolsmith"
+name = "Toolsmith"
+summary = "Smithy, the Toolsmith, plus bmad-eval: create BMad or standalone skills, workflows, agents, and distributable BMOD modules (including packaging organizational customizations and context), optimize external skills for your specific model or harness, integrate them into BMad, and prove quality with evals."
+best_for = "Builders and teams authoring standalone or BMad skills, shipping organizational customizations as a BMOD, or optimizing external skills for their model and harness."
+source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
+record_folder = "bmod-toolsmith"
+docs_url = "https://docs.bmad-method.org/toolsmith/toolsmith/"
+tier = "official"
+
+[[modules]]
+code = "tea"
+name = "Test Architect (TEA)"
+summary = "Test strategy, automation, test review, traceability, and release-gate decisions through a dedicated test architect agent (Murat) and eight testing workflows."
+best_for = "Teams needing comprehensive test architecture, automation frameworks, and release gates."
+source = "github:bmad-code-org/bmad-method-test-architecture-enterprise/skills"
+record_folder = "bmod-tea"
+docs_url = "https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise"
+tier = "partner"
+
+[[modules]]
+code = "bmad-loop"
+name = "BMAD Loop"
+summary = "Unattended autonomous implementation orchestrator: picks the next ticket from your v7 ticket tree, launches fresh coding-agent sessions in tmux/psmux, runs checks, and commits across Claude, Codex, Gemini, Copilot, Antigravity, or OpenCode."
+best_for = "Developers and teams running planned ticket trees unattended overnight with a deterministic Python control loop."
+source = "github:bmad-code-org/bmad-loop/skills"
+record_folder = "bmod-bmad-loop"
+docs_url = "https://github.com/bmad-code-org/bmad-loop"
+tier = "experimental"

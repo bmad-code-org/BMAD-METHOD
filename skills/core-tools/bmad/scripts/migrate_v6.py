@@ -48,6 +48,7 @@ def _load_setup():
 
 _setup = _load_setup()
 Installation = _setup.Installation
+RESERVED_CUSTOM_FILES = _setup.RESERVED_CUSTOM_FILES
 Retirement = _setup.Retirement
 TABLE_HEADER = _setup.TABLE_HEADER
 TEAM_CONFIG = _setup.TEAM_CONFIG
@@ -209,6 +210,8 @@ def unused_customizations(project_root: Path, installation: Installation, retire
         if is_link(path):
             continue
         name = path.name
+        if name in RESERVED_CUSTOM_FILES:
+            continue
         stem = name.removesuffix(".toml").removesuffix(".user")
         if not name.startswith("bmad-") or not name.endswith(".toml") or name in moving:
             continue
