@@ -4403,6 +4403,55 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertFalse(setup.present(j2))
             self.assertEqual((shared / "bmad-build.toml").read_text(), "[workflow]\nroute = 'full'\n")
 
+    def test_first_setup_flag_covers_zero_script_modules_on_initial_and_question_setup(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "project"
+            project.mkdir()
+            skill = write_dest_bmad(root)
+            write_bmod(
+                root,
+                "bmod-alpha",
+                "alpha",
+                skills=["alpha-skill"],
+                extra_fields={"post_install_message": "Welcome Alpha"},
+            )
+            write_skill(root, "alpha-skill", bmod="bmod-alpha")
+
+            first = setup_report(self, project, skill)
+            by_mod = {m["module"]: m for m in first["modules"]}
+            self.assertTrue(by_mod["alpha"]["first_setup"])
+            self.assertEqual(by_mod["alpha"]["post_install_message"], "Welcome Alpha")
+
+            second = setup_report(self, project, skill)
+            by_mod_2 = {m["module"]: m for m in second["modules"]}
+            self.assertFalse(by_mod_2["alpha"]["first_setup"])
+
+            write_bmod(
+                root,
+                "bmod-beta",
+                "beta",
+                skills=["beta-skill"],
+                questions=({"key": "mode", "prompt": "Mode?", "default": "fast"},),
+                extra_fields={"post_install_message": "Welcome Beta"},
+            )
+            write_skill(root, "beta-skill", bmod="bmod-beta")
+
+            third = setup_report(
+                self,
+                project,
+                skill,
+                "--module",
+                "beta",
+                *module_answers_args(project, {"beta": {"mode": "fast"}}),
+            )
+            by_mod_3 = {m["module"]: m for m in third["modules"]}
+            self.assertTrue(by_mod_3["beta"]["first_setup"])
+
+            fourth = setup_report(self, project, skill, "--module", "beta")
+            by_mod_4 = {m["module"]: m for m in fourth["modules"]}
+            self.assertFalse(by_mod_4["beta"]["first_setup"])
+
 
 if __name__ == "__main__":
     unittest.main()

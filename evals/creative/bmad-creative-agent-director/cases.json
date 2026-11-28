@@ -188,6 +188,10 @@
       {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
       }
     ],
     "skills": [

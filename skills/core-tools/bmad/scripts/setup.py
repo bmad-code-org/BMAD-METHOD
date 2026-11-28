@@ -426,6 +426,7 @@ def setup(
     recommended = unmet_recommendations(installation, skill_root, module=None if selected is None else selected.module)
     remaining = find_pending_questions(installation.modules, merged, user_merged, project_root)
     next_command = next_step(installation.missing_records, unmet, setup_owed=bool(remaining))
+    added_modules = {question.module for question in pending}
     problems = [*installation.problems, *custom_gitignore_problems(gitignore_state)]
     return {
         "mode": "setup",
@@ -440,6 +441,9 @@ def setup(
             {
                 **module_summary(installed, project_root),
                 "scripts": module_states[installed.module],
+                "first_setup": (
+                    created or module_states[installed.module] == "created" or installed.module in added_modules
+                ),
                 **message_json("post_install_message", installed.parsed.post_install_message),
             }
             for installed in scoped

@@ -17,8 +17,7 @@ sys.dont_write_bytecode = True
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 
 
-def candidate_bmad_dirs(project_root: Path, roots: list[Path]) -> list[Path]:
-    home = Path.home()
+def candidate_bmad_dirs(roots: list[Path]) -> list[Path]:
     candidates: list[Path] = []
     for root in roots:
         candidates.append(root / "bmad")
@@ -27,19 +26,24 @@ def candidate_bmad_dirs(project_root: Path, roots: list[Path]) -> list[Path]:
         [
             SKILL_ROOT.parent / "bmad",
             SKILL_ROOT.parents[1] / "core-tools" / "bmad",
-            project_root / "skills" / "core-tools" / "bmad",
-            project_root / "skills" / "bmad",
-            project_root / ".agents" / "skills" / "bmad",
-            project_root / ".claude" / "skills" / "bmad",
-            home / ".agents" / "skills" / "bmad",
-            home / ".claude" / "skills" / "bmad",
         ]
     )
+    try:
+        home = Path.home()
+    except RuntimeError:
+        home = None
+    if home is not None:
+        candidates.extend(
+            [
+                home / ".agents" / "skills" / "bmad",
+                home / ".claude" / "skills" / "bmad",
+            ]
+        )
     return candidates
 
 
-def find_validator(project_root: Path, roots: list[Path]) -> Path | None:
-    for folder in candidate_bmad_dirs(project_root, roots):
+def find_validator(roots: list[Path]) -> Path | None:
+    for folder in candidate_bmad_dirs(roots):
         candidate = folder / "scripts" / "validate_manifests.py"
         if candidate.is_file():
             return candidate
@@ -63,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     project_root = args.project_root.resolve()
-    validator_path = find_validator(project_root, [root.resolve() for root in args.root])
+    validator_path = find_validator([root.resolve() for root in args.root])
     if validator_path is None:
         print(
             "error: bmad skill not found; install it with `npx skills add bmad-code-org/BMAD-METHOD --skill bmad`",

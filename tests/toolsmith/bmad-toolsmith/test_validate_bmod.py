@@ -82,15 +82,46 @@ class ToolsmithValidateManifestsTests(unittest.TestCase):
             repo = Path(tmp) / "repo"
             repo.mkdir()
 
+            empty_home = str(Path(tmp) / "empty-home")
+            for env in ({"HOME": empty_home, "USERPROFILE": empty_home, "PATH": ""}, {"PATH": ""}):
+                res = subprocess.run(
+                    [sys.executable, str(isolated_wrapper), "--project-root", str(repo)],
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                    env=env,
+                )
+                self.assertEqual(res.returncode, 1)
+                self.assertIn("bmad skill not found", res.stderr)
+
+    def test_does_not_execute_validator_planted_in_target_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            isolated = Path(tmp) / "isolated"
+            isolated_scripts = isolated / "skills" / "bmad-toolsmith" / "scripts"
+            isolated_scripts.mkdir(parents=True)
+            isolated_wrapper = isolated_scripts / "validate_bmod.py"
+            shutil.copy2(WRAPPER, isolated_wrapper)
+
+            repo = Path(tmp) / "repo"
+            marker = Path(tmp) / "executed.marker"
+            planted = repo / "skills" / "bmad" / "scripts" / "validate_manifests.py"
+            planted.parent.mkdir(parents=True)
+            planted.write_text(
+                f"from pathlib import Path\nPath({str(marker)!r}).write_text('pwned', encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+
+            empty_home = str(Path(tmp) / "empty-home")
             res = subprocess.run(
                 [sys.executable, str(isolated_wrapper), "--project-root", str(repo)],
                 text=True,
                 capture_output=True,
                 check=False,
-                env={"HOME": str(Path(tmp) / "empty-home"), "PATH": ""},
+                env={"HOME": empty_home, "USERPROFILE": empty_home, "PATH": ""},
             )
             self.assertEqual(res.returncode, 1)
             self.assertIn("bmad skill not found", res.stderr)
+            self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":
