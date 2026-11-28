@@ -4,8 +4,9 @@ Usage: uv run --frozen tools/quality.py
 Requires `uv sync --frozen` and `npm ci` in docs-site/ to have run.
 
 The Python side (ruff, rumdl, yamllint, yamlfix, JSON, validators, pytest) is
-the pre-commit hook set over the whole tree. The docs-site side is that
-directory's own npm scripts.
+the pre-commit hook set over the whole tree, followed by the help freshness gate
+against `origin/dev` when available. The docs-site side is that directory's
+own npm scripts.
 """
 
 from __future__ import annotations
@@ -18,8 +19,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs-site"
 
-STEPS: list[tuple[Path, list[str]]] = [
-    (ROOT, ["uv", "run", "--frozen", "pre-commit", "run", "--all-files", "--show-diff-on-failure"]),
+PYTHON_STEP: tuple[Path, list[str]] = (
+    ROOT,
+    ["uv", "run", "--frozen", "pre-commit", "run", "--all-files", "--show-diff-on-failure"],
+)
+FRESHNESS_STEP: tuple[Path, list[str]] = (
+    ROOT,
+    ["uv", "run", "--frozen", "python", "tools/check_help_freshness.py", "--base-ref", "origin/dev"],
+)
+SITE_STEPS: list[tuple[Path, list[str]]] = [
     (SITE, ["npm", "run", "lint"]),
     (SITE, ["npm", "run", "format:check"]),
     (SITE, ["npm", "run", "build"]),
@@ -28,8 +36,26 @@ STEPS: list[tuple[Path, list[str]]] = [
 ]
 
 
+def _has_origin_dev() -> bool:
+    """Return True when `origin/dev` shares a merge base with HEAD."""
+    res = subprocess.run(
+        ["git", "merge-base", "origin/dev", "HEAD"],
+        cwd=ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return res.returncode == 0
+
+
 def main() -> int:
-    for cwd, step in STEPS:
+    steps: list[tuple[Path, list[str]]] = [PYTHON_STEP]
+    if _has_origin_dev():
+        steps.append(FRESHNESS_STEP)
+    else:
+        print("note: skipping help freshness check (origin/dev has no local merge base)", flush=True)
+    steps.extend(SITE_STEPS)
+
+    for cwd, step in steps:
         where = "" if cwd == ROOT else f" (in {cwd.relative_to(ROOT)})"
         print(f"\n${where} {' '.join(step)}", flush=True)
         # npm is npm.cmd on Windows, which CreateProcess does not find by its bare name.

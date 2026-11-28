@@ -273,8 +273,9 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             "command": ["fake-judge", "-p", "{prompt}", "--output-format", "text"],
             "env": {"CUSTOM_VAR": "1"},
         }
-        env = grade_runs._build_judge_env(harness, Path("/tmp/fake-home"), {"PATH": "/usr/bin"})
-        self.assertEqual(env["HOME"], "/tmp/fake-home")
+        fake_home = Path("/tmp/fake-home")
+        env = grade_runs._build_judge_env(harness, fake_home, {"PATH": "/usr/bin"})
+        self.assertEqual(env["HOME"], str(fake_home))
         self.assertEqual(env["BROWSER"], "/usr/bin/false")
         self.assertEqual(env["NO_BROWSER"], "1")
         self.assertEqual(env["CUSTOM_VAR"], "1")
