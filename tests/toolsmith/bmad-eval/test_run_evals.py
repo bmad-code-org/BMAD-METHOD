@@ -377,7 +377,7 @@ class RunEvalsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             results = Path(tmp) / "skill" / ".eval-results"
             eval_common.make_run_dir(results, "x")
-            self.assertEqual((results / ".gitignore").read_text(), "*\n")
+            self.assertEqual((results / ".gitignore").read_bytes(), b"*\n")
             (results / ".gitignore").write_text("custom\n")
             eval_common.make_run_dir(results, "y")
             self.assertEqual((results / ".gitignore").read_text(), "custom\n", "an existing file is kept")

@@ -216,7 +216,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--skills", required=True, type=Path, action="append", help="a folder of skills; repeatable")
     p.add_argument("--queries", required=True, type=Path)
-    p.add_argument("--output-dir", type=Path, default=None, help="default: <project-root>/.eval-results")
+    p.add_argument(
+        "--output-dir", type=Path, default=None, help="default: <project-root>/.eval-results, else ~/bmad-evals"
+    )
     p.add_argument("--project-root", type=Path, default=None, help="holds _bmad/; found from --skills when omitted")
     add_harness_args(p)
     p.add_argument("--runs-per-query", type=int, default=3)
@@ -249,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"harness invalid: {e}", file=sys.stderr)
         return 2
 
-    output_dir = args.output_dir or (project_root or Path.cwd().resolve()) / RESULTS_DIR
+    output_dir = args.output_dir or (project_root / RESULTS_DIR if project_root else Path.home() / "bmad-evals")
     run_id, run_dir = make_run_dir(output_dir, "trigger-matrix" + (f"-{harness_name}" if harness_name else ""))
     (run_dir / "queries").mkdir(parents=True, exist_ok=True)
     write_json(

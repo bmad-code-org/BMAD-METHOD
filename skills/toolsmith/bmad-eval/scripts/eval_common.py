@@ -373,7 +373,7 @@ def ensure_results_gitignore(results_dir: Path) -> None:
     results_dir.mkdir(parents=True, exist_ok=True)
     marker = results_dir / ".gitignore"
     if not marker.exists():
-        marker.write_text("*\n", encoding="utf-8")
+        marker.write_text("*\n", encoding="utf-8", newline="\n")
 
 
 def make_run_dir(output_dir: Path, label: str) -> tuple[str, Path]:
