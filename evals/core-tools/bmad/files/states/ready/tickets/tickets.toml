@@ -1,11 +1,7 @@
 schema = 1
-next_id = 3
-
-[meta]
-refined = true
+next_id = 2
 
 [[entry]]
 id = 1
-slug = "guest-cart"
+type = "story"
 title = "Guest cart persistence"
-status = "ready"

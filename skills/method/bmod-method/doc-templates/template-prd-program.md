@@ -1,6 +1,7 @@
 ---
 title: ""
 template: prd-program
+label: "Program PRD"
 version: 1.0.0
 description: "Outcomes, guardrails, rollout strategy and initiative map for a program."
 not_for: "One initiative with several capabilities (`prd`); one capability's requirements (`prd-epic`); program mandate and governance (`charter`); contracted business baseline (`brd`)."

@@ -1,6 +1,6 @@
 ---
 name: bmad
-description: 'Answers BMad questions and recommends the next skill from what is installed. Use when the user asks bmad for help, what to do next or where to start; to set up, update, repair, doctor, migrate or check the status of the installation, or add modules; or to see or change the active initiative.'
+description: 'BMad advisor, router, and installation manager across all installed modules. Use when the user addresses BMad directly ("hey bmad", "/bmad", "bmad, ...", "ask bmad", "use bmad help") — always load this skill first — or asks what BMad can do, what to do next, or where to start; to set up, update, repair, doctor, migrate or check installation status, or add modules; or to see or change the active initiative.'
 ---
 # BMad
 
@@ -22,5 +22,5 @@ Skip this section while the request is only a setup, migrate or initiative actio
 
 Everything else is help: a question, a discussion, what to do next, where to start, how to use the installed modules, or running a sequence of skills. Every help answer comes from the installed modules' own help, never from memory of BMad or inference from skill names. Before answering:
 
-1. Run `uv run "{skill-root}/scripts/knowledge.py" --digest` with `--project-root "{project-root}"` (omit `--project-root` when `_bmad/` is absent) and `--root <folder>` for each skills folder the host has active, project folders first. It returns the compact routing digest, active skills, and indexed topic catalog across all installed modules.
+1. Run `uv run "{skill-root}/scripts/knowledge.py" --digest` with `--project-root "{project-root}"` (omit `--project-root` when `_bmad/` is absent) and `--root <folder>` for each skills folder the host has active, project folders first. Read its full output without piping through `head` or `grep` — the digest is already compact, and truncating it drops modules, cross-module `Slots`, and `Topics` listed near the bottom.
 2. Read `references/help.md` and follow it.

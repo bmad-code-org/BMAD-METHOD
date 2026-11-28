@@ -2,7 +2,7 @@
 title: "Evaluating Skills with bmad-eval"
 when: "5 eval modes (baseline/variant/quality/trigger/matrix)"
 tags: [evals, bmad-eval, trigger, matrix, baseline, variant, quality, harness, cases]
-related: [toolsmith/modes-and-approaches, toolsmith/craft]
+related: [bmad-eval/eval-best-practices, toolsmith/modes-and-approaches, toolsmith/craft]
 ---
 
 # Evaluating Skills with `bmad-eval`

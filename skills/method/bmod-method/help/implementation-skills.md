@@ -2,12 +2,12 @@
 title: "Implementation Skills in Detail"
 when: "bmad-build: 60s preamble, contracts, ACs, REPLAN"
 tags: [implementation, bmad-build, amelia, micro-preamble, contracts, replan, refined-story]
-related: [bmad-build-auto/unattended-builds, method/review-choices, method/ticketing-and-epics]
+related: [method/review-choices, method/ticketing-and-epics]
 ---
 
 # Implementation Skills in Detail
 
-`bmad-build` delivers one bounded story/change per session: clarifies intent, plans, implements, reviews, and commits locally (never pushes). For unattended runs, see `bmad-build-auto/unattended-builds`.
+`bmad-build` delivers one bounded story/change per session: clarifies intent, plans, implements, reviews, and commits locally (never pushes).
 
 ## Inputs & contract loading
 

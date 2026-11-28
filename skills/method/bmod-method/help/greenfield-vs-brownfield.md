@@ -25,6 +25,7 @@ BMad uses the same fractal loop for both new apps and legacy repos, but **what a
 - **Design-led product:** Start with Sally (`trigger-map`, `ux-system`) to settle screens and `DESIGN.md` before writing a PRD or slicing epics.
 - **Clear multi-capability product:** Run John's thin `prd` (plus optional `ux-system` and `arch-spine`), then Sofia writes `initiative-*` and thin epics (`refined: false`).
 - **One bounded capability or solo tool:** Start at a standalone `epic-*` (`prd-epic` or Sofia directly) or straight into `(Story ->) bmad-build`.
+- **Once repo tooling settles:** Run `bmad-project-context` (`bmad-project-context/project-context`) to write a lean, verified `AGENTS.md` block holding repo policies, non-obvious run/test commands, and pitfalls so agents stay consistent across sessions without bloating context.
 
 ## Working in an existing (brownfield) codebase
 

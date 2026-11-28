@@ -1,6 +1,7 @@
 ---
 title: ""
 template: ux-quick
+label: "Quick UX Spec"
 version: 1.0.0
 category: ux-product
 description: "Lightweight single-flow UX spec: compact EXPERIENCE.md, states, and interactive mockup or wireframe."

@@ -466,8 +466,18 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         tpls = self.knowledge.render_templates(index, query="RFC")
 
         self.assertIn("team-rfc (project)", digest)
+        self.assertIn("Team RFC", tpls)
         self.assertIn("`team-rfc`", tpls)
         self.assertIn("Quick fixes", tpls)
+
+        write(
+            project / "_bmad" / "custom" / "facilitate-templates" / "team-brief.md",
+            '---\ntemplate: team-brief\nlabel: "Executive One-Pager"\ndescription: "Summary brief"\n---\n# Brief\n',
+        )
+        index2 = self.knowledge.build_index([self.root], project_root=project)
+        tpls2 = self.knowledge.render_templates(index2, query="Executive")
+        self.assertIn("Executive One-Pager", tpls2)
+        self.assertIn("`team-brief`", tpls2)
 
     def test_legacy_help_md_module_falls_back_cleanly(self):
         self._build_sample_ecosystem()

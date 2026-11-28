@@ -674,7 +674,9 @@ def test_brief_keeps_only_what_choosing_needs(tmp_path, capsys):
     (tmp_path / "t.md").write_text(template("a", extra="rubric: r.md\nfacilitation_order: [x]\n"))
     list_templates.main([str(tmp_path), "--brief"])
     found = json.loads(capsys.readouterr().out)["templates"]
-    assert found == [{"id": "a", "description": "Use it.", "not_for": "", "category": "", "agents": [], "output": ""}]
+    assert found == [
+        {"id": "a", "label": "A", "description": "Use it.", "not_for": "", "category": "", "agents": [], "output": ""}
+    ]
 
 
 def test_brief_names_who_offers_a_template(tmp_path, capsys):
@@ -951,4 +953,32 @@ def test_brief_omits_new_fields_and_rubric_general_stays_bare(tmp_path, capsys):
     assert full["guidance"] == str(tmp_path / "guidance-method.md")
     list_templates.main([str(tmp_path), "--brief"])
     brief = json.loads(capsys.readouterr().out)["templates"][0]
-    assert set(brief) == {"id", "description", "not_for", "category", "agents", "output"}
+    assert set(brief) == {"id", "label", "description", "not_for", "category", "agents", "output"}
+
+
+def test_label_defaults_with_acronyms_and_explicit_override_never_leaks_on_merge(tmp_path, capsys):
+    assert list_templates.format_label("ux-audit") == "UX Audit"
+    assert list_templates.format_label("api-design") == "API Design"
+    assert list_templates.format_label("brand-identity") == "Brand Identity"
+    assert list_templates.format_label("team-rfp") == "Team RFP"
+
+    lib, custom, run = tmp_path / "lib", tmp_path / "custom", tmp_path / "run"
+    lib.mkdir()
+    custom.mkdir()
+    (lib / "a.md").write_text(ORDERED)
+    (lib / "b.md").write_text(template("ux-audit", extra='label: "Custom UI Audit"\n'))
+    (custom / "ext.md").write_text(extension("t", 'label: "Overridden Label"\n'))
+
+    plain = list_templates.scan([str(lib)])["templates"]
+    by_id = {item["id"]: item for item in plain}
+    assert by_id["t"]["label"] == "T"
+    assert by_id["ux-audit"]["label"] == "Custom UI Audit"
+
+    # Unmodified merge keeps no synthetic `label:` in frontmatter; extension override writes it.
+    list_templates.main([str(lib), "--template", "t", "--merge", str(run / "plain.md")])
+    capsys.readouterr()
+    assert "label" not in list_templates.read_fields((run / "plain.md").read_text())
+
+    list_templates.main([str(custom), str(lib), "--template", "t", "--merge", str(run / "ext.md")])
+    capsys.readouterr()
+    assert list_templates.read_fields((run / "ext.md").read_text())["label"] == "Overridden Label"

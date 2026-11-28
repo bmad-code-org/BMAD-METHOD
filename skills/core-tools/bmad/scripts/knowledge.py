@@ -42,7 +42,7 @@ if _SCRIPTS_DIR not in sys.path:
 import frontmatter  # noqa: E402
 from config_utils import ConfigError, load_toml, merge_layers  # noqa: E402
 from list_templates import MODULE_FOLDER as TEMPLATES_DIR  # noqa: E402
-from list_templates import listed, read_fields, scalar  # noqa: E402
+from list_templates import format_label, listed, read_fields, scalar  # noqa: E402
 from list_templates import scan as scan_templates  # noqa: E402
 
 MANIFEST_NAME = "bmod.toml"
@@ -517,6 +517,7 @@ def module_templates(
                 **({"agents": agents} if agents else {}),
             }
             if include_details:
+                item["label"] = scalar(meta, "label") or format_label(extends or template)
                 if scalar(meta, "not_for"):
                     item["not_for"] = scalar(meta, "not_for")
                 if scalar(meta, "category"):
@@ -938,6 +939,7 @@ def collect_custom_templates(project_root: Path | None) -> list[dict[str, object
                 {
                     "module": f"custom:{label}",
                     "id": tid,
+                    "label": str(tpl.get("label") or format_label(tid)),
                     "description": str(tpl.get("description") or ""),
                     **({"not_for": str(tpl["not_for"])} if tpl.get("not_for") else {}),
                     **({"category": str(tpl["category"])} if tpl.get("category") else {}),
@@ -1285,6 +1287,7 @@ def render_digest(roots: list[Path], *, project_root: Path | None = None, user_h
         for problem in problems:
             lines.append(f"- [{problem.get('kind', 'problem')}] {problem.get('problem', '')}")
 
+    lines.extend(["", f"--- END DIGEST ({len(modules)} modules, {len(skills)} skills, {len(topics)} topics) ---"])
     return "\n".join(lines) + "\n"
 
 
@@ -1380,14 +1383,15 @@ def search_index(
         if mod_filter and mod_code.casefold() not in mod_filter:
             continue
         tid = str(tpl.get("id") or tpl.get("extends") or "")
-        head_text = f"{tid} {tpl.get('category', '')} {' '.join(tpl.get('agents', []))}"
+        tlabel = str(tpl.get("label") or format_label(tid))
+        head_text = f"{tid} {tlabel} {tpl.get('category', '')} {' '.join(tpl.get('agents', []))}"
         full_text = f"{head_text} {tpl.get('description', '')} {tpl.get('not_for', '')}"
         docs.append(
             {
                 "kind": "template",
                 "id": tid,
                 "module": mod_code,
-                "title": f"Template `{tid}` ({mod_code})",
+                "title": f"Template {tlabel} (`{tid}`, {mod_code})",
                 "file": "",
                 "agents": [str(a) for a in tpl.get("agents", [])],
                 "meta_tokens": set(_tokenize(head_text)),
@@ -1528,7 +1532,7 @@ def render_templates(
         if q_tokens:
             hay = set(
                 _tokenize(
-                    f"{tpl.get('id', '')} {tpl.get('extends', '')} {tpl.get('description', '')} {tpl.get('not_for', '')} {tpl.get('category', '')}"
+                    f"{tpl.get('id', '')} {tpl.get('label', '')} {tpl.get('extends', '')} {tpl.get('description', '')} {tpl.get('not_for', '')} {tpl.get('category', '')}"
                 )
             )
             if not (q_tokens & hay):
@@ -1537,12 +1541,14 @@ def render_templates(
 
     if not filtered:
         return "No matching templates found."
-    lines = ["| ID | Module | Agents | Category | Description | Not for |", "|---|---|---|---|---|---|"]
+    lines = ["| Name | ID | Module | Agents | Category | Description | Not for |", "|---|---|---|---|---|---|---|"]
     for tpl in filtered:
         tid = str(tpl.get("id") or f"extends:{tpl.get('extends')}")
+        raw_id = str(tpl.get("id") or tpl.get("extends") or "")
+        label = str(tpl.get("label") or format_label(raw_id))
         agents_str = ", ".join(str(a) for a in tpl.get("agents", [])) or "bmad-facilitate"
         lines.append(
-            f"| `{_cell(tid)}` | {_cell(tpl.get('module', ''))} | {_cell(agents_str)} | "
+            f"| {_cell(label)} | `{_cell(tid)}` | {_cell(tpl.get('module', ''))} | {_cell(agents_str)} | "
             f"{_cell(tpl.get('category', ''))} | {_cell(tpl.get('description', ''))} | {_cell(tpl.get('not_for', ''))} |"
         )
     return "\n".join(lines) + "\n"

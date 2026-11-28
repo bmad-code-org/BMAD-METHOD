@@ -28,6 +28,7 @@ import contextlib
 import io
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -287,6 +288,134 @@ def run_in_clean_room(
         "stdout": stdout_text,
         "stderr": stderr_text,
     }
+
+
+def _git_clean_env() -> dict[str, str]:
+    # Drop GIT_DIR and the rest: a git hook exports them, and git init would rewrite that repository's config.
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+class CleanRoomPool:
+    """Pooled clean rooms for read-only evals: one warm HOME + cached staged cwd per (worker, sandbox)."""
+
+    def __init__(self, harness: Mapping, workers: int) -> None:
+        self._harness = harness
+        self._workers = max(1, workers)
+        self._tmp: tempfile.TemporaryDirectory | None = None
+        self._slots: queue.Queue[int] = queue.Queue()
+        self._homes: dict[int, Path] = {}
+        self._workspaces: dict[tuple[int, str], Path] = {}
+        self._uv_cache: Path | None = None
+
+    def __enter__(self) -> CleanRoomPool:
+        self._tmp = tempfile.TemporaryDirectory(prefix="bmad-eval-pool-", ignore_cleanup_errors=True)
+        root = Path(self._tmp.name)
+        self._uv_cache = root / ".uv-cache"
+        self._uv_cache.mkdir(parents=True, exist_ok=True)
+        for slot in range(self._workers):
+            slot_root = root / f"slot-{slot}"
+            slot_root.mkdir(parents=True, exist_ok=True)
+            self._homes[slot] = make_home(self._harness, slot_root)
+            self._slots.put(slot)
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        if self._tmp is not None:
+            self._tmp.cleanup()
+            self._tmp = None
+
+    def _get_workspace(self, slot: int, fingerprint: str, stage: Callable[[Path], None]) -> Path:
+        key = (slot, fingerprint)
+        if key in self._workspaces:
+            return self._workspaces[key]
+        assert self._tmp is not None
+        cwd = Path(self._tmp.name) / f"ws-{slot}-{fingerprint[:12]}"
+        cwd.mkdir(parents=True, exist_ok=True)
+        stage(cwd)
+        g_env = _git_clean_env()
+        subprocess.run(["git", "init", "-q", str(cwd)], capture_output=True, env=g_env)
+        subprocess.run(["git", "-C", str(cwd), "config", "user.email", "eval@local"], capture_output=True, env=g_env)
+        subprocess.run(["git", "-C", str(cwd), "config", "user.name", "Eval"], capture_output=True, env=g_env)
+        subprocess.run(["git", "-C", str(cwd), "add", "-A"], capture_output=True, env=g_env)
+        subprocess.run(
+            ["git", "-C", str(cwd), "commit", "-qm", "baseline", "--allow-empty"],
+            capture_output=True,
+            env=g_env,
+        )
+        self._workspaces[key] = cwd
+        return cwd
+
+    def run(
+        self,
+        fingerprint: str,
+        case_dir: Path,
+        prompt: str,
+        timeout: int,
+        stage: Callable[[Path], None],
+    ) -> dict:
+        """Run one prompt in a leased warm clean room, asserting read-only state via `git status`."""
+        case_dir.mkdir(parents=True, exist_ok=True)
+        (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+        slot = self._slots.get()
+        try:
+            cwd = self._get_workspace(slot, fingerprint, stage)
+            env = build_case_env(self._harness, self._homes[slot], os.environ)
+            if self._uv_cache is not None:
+                env.setdefault("UV_CACHE_DIR", str(self._uv_cache))
+            argv = build_argv(self._harness, prompt, str(cwd))
+            status, return_code, stdout, stderr = "ok", 0, b"", b""
+            start = time.time()
+            try:
+                proc = subprocess.run(
+                    argv, capture_output=True, stdin=subprocess.DEVNULL, cwd=str(cwd), env=env, timeout=timeout
+                )
+                stdout, stderr, return_code = proc.stdout or b"", proc.stderr or b"", proc.returncode
+                if return_code != 0:
+                    status = "error"
+            except FileNotFoundError as e:
+                status, return_code, stderr = "harness-missing", -1, f"command not found: {e}".encode()
+            except subprocess.TimeoutExpired as e:
+                status, return_code = "timeout", -1
+                stdout, stderr = e.stdout or b"", (e.stderr or b"") + f"\nTIMEOUT after {timeout}s".encode()
+            elapsed = time.time() - start
+
+            g_env = _git_clean_env()
+            st = subprocess.run(
+                ["git", "-C", str(cwd), "status", "--porcelain"],
+                capture_output=True,
+                text=True,
+                env=g_env,
+            )
+            mutations: list[str] = []
+            for line in st.stdout.splitlines():
+                if len(line) >= 4:
+                    rel = line[3:].split(" -> ")[-1].strip().strip('"')
+                    mutations.append(rel)
+            if mutations:
+                dest_cwd = case_dir / "cwd"
+                for rel in mutations:
+                    src = cwd / rel
+                    if src.is_file():
+                        target = contained(dest_cwd, rel)
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, target)
+                subprocess.run(["git", "-C", str(cwd), "checkout", "--", "."], capture_output=True, env=g_env)
+                subprocess.run(["git", "-C", str(cwd), "clean", "-fd"], capture_output=True, env=g_env)
+        finally:
+            self._slots.put(slot)
+
+        stdout_text = stdout.decode("utf-8", errors="replace")
+        stderr_text = stderr.decode("utf-8", errors="replace")
+        (case_dir / "transcript.jsonl").write_text(stdout_text, encoding="utf-8")
+        (case_dir / "stderr.txt").write_text(stderr_text, encoding="utf-8")
+        return {
+            "status": status,
+            "return_code": return_code,
+            "elapsed_s": round(elapsed, 3),
+            "stdout": stdout_text,
+            "stderr": stderr_text,
+            "workspace_mutations": mutations,
+        }
 
 
 def account_transcript(transcript_text: str) -> dict:

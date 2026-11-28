@@ -1,17 +1,12 @@
 schema = 1
 next_id = 3
 
-[meta]
-refined = true
-
 [[entry]]
 id = 1
-slug = "guest-cart"
+type = "story"
 title = "Guest cart"
-status = "done"
 
 [[entry]]
 id = 2
-slug = "card-pay"
+type = "story"
 title = "Card pay"
-status = "done"

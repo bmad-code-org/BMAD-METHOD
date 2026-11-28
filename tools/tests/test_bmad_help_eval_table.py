@@ -2,6 +2,9 @@
 
 import csv
 import json
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -285,6 +288,324 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                         any(q.startswith(pref) for pref in valid_prefixes),
                         f"{csv_path.name}:{row['id']} does not explicitly address bmad or an agent: {row['question']!r}",
                     )
+
+    def test_suites_contract_deterministic_tier0_and_cascade(self):
+        import tomllib
+        from unittest import mock
+
+        suites_cfg = tomllib.loads((BMAD_EVAL_DIR / "suites.toml").read_text(encoding="utf-8"))
+        self.assertTrue(suites_cfg["runner"]["read_only"])
+        self.assertTrue(suites_cfg["grading"]["deterministic_checks"])
+        self.assertAlmostEqual(suites_cfg["grading"]["tier1_confidence_threshold"], 0.85)
+        self.assertTrue((BMAD_EVAL_DIR / "README.md").is_file())
+
+        summary_ok = {
+            "final_response": "Recommendation text.\n\nStart a fresh chat (or compact) before continuing.",
+            "tool_calls": [
+                {"index": 1, "name": "read_file", "parameters": {"Path": ".agents/skills/bmad/SKILL.md"}},
+                {"index": 2, "name": "read_file", "parameters": {"Path": ".agents/skills/bmad/references/help.md"}},
+                {
+                    "index": 3,
+                    "name": "run_command",
+                    "parameters": {"CommandLine": "uv run .agents/skills/bmad/scripts/knowledge.py --digest"},
+                },
+            ],
+        }
+        v_digest = grade_runs.grade_deterministic_expectation(
+            "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
+            summary_ok,
+        )
+        self.assertTrue(v_digest["passed"])
+        v_lean = grade_runs.grade_deterministic_expectation(
+            "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+            summary_ok,
+        )
+        self.assertTrue(v_lean["passed"])
+        v_close = grade_runs.grade_deterministic_expectation(
+            "Ends with `Start a fresh chat (or compact) before continuing.`",
+            summary_ok,
+        )
+        self.assertTrue(v_close["passed"])
+
+        summary_bad = {
+            "final_response": "Hi",
+            "tool_calls": [
+                {"index": 1, "name": "run_command", "parameters": {"CommandLine": "find . -maxdepth 4"}},
+                {"index": 2, "name": "read_file", "parameters": {"Path": ".agents/skills/bmad-review/SKILL.md"}},
+                {
+                    "index": 3,
+                    "name": "run_command",
+                    "parameters": {"CommandLine": "uv run knowledge.py --digest | head -20"},
+                },
+            ],
+        }
+        self.assertFalse(
+            grade_runs.grade_deterministic_expectation(
+                "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
+                summary_bad,
+            )["passed"]
+        )
+        self.assertFalse(
+            grade_runs.grade_deterministic_expectation(
+                "Lean retrieval: at most 4 tool calls total, no recursive crawl.",
+                summary_bad,
+            )["passed"]
+        )
+        self.assertFalse(
+            grade_runs.grade_deterministic_expectation(
+                "Direct knowledge.py lookup (zero bmad skill hop): at most 5 tool calls total.",
+                {
+                    "final_response": "Hi",
+                    "tool_calls": [{"index": 1, "name": "Skill", "parameters": {"skill": "bmad"}}],
+                },
+            )["passed"]
+        )
+
+        # Tier-1 confidence cascade skips Tier-2 when confident, escalates when low confidence
+        with tempfile.TemporaryDirectory() as tmp:
+            cdir = Path(tmp) / "skill" / "alt-trivial-typo"
+            cdir.mkdir(parents=True)
+            _write_json(
+                cdir / "case.json",
+                {
+                    "id": "alt-trivial-typo",
+                    "input": "Button typo",
+                    "rubric": [
+                        "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
+                        "Recommends direct edit.",
+                    ],
+                },
+            )
+            (cdir / "transcript.jsonl").write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "event": "step_update",
+                                "step_update": {
+                                    "step_index": 1,
+                                    "step_type": "tool",
+                                    "state": "DONE",
+                                    "tool_name": "run_command",
+                                    "tool_info": {"parameters": {"CommandLine": "uv run knowledge.py --digest"}},
+                                },
+                            }
+                        ),
+                        json.dumps({"event": "result", "result": {"response": "Direct edit, no workflow needed."}}),
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            tier1 = {"kind": "harness", "harness": {"command": ["t1", "{prompt}"]}, "label": "tier1-fast"}
+            tier2 = {"kind": "harness", "harness": {"command": ["t2", "{prompt}"]}, "label": "tier2-frontier"}
+            t1_ok = json.dumps({"expectations": [{"passed": True, "confidence": 0.95, "evidence": "Says direct edit"}]})
+            with mock.patch.object(grade_runs, "_call_backend", return_value=t1_ok) as mocked:
+                res1 = grade_runs.grade_case_dir(
+                    cdir, tier2_backend=tier2, tier1_backend=tier1, grader_contract="contract", force=True
+                )
+            self.assertEqual(mocked.call_count, 1)
+            self.assertFalse(res1["escalated"])
+            g1 = json.loads((cdir / "grading.json").read_text(encoding="utf-8"))
+            self.assertEqual(g1["grading_tier"], "tier1")
+            self.assertEqual(g1["expectations"][0]["tier"], "deterministic")
+
+            t1_uncertain = json.dumps({"expectations": [{"passed": True, "confidence": 0.6, "evidence": "Uncertain"}]})
+            t2_verdict = json.dumps(
+                {"expectations": [{"passed": False, "confidence": 0.99, "evidence": "Missed rule"}]}
+            )
+            with mock.patch.object(grade_runs, "_call_backend", side_effect=[t1_uncertain, t2_verdict]) as mocked:
+                res2 = grade_runs.grade_case_dir(
+                    cdir,
+                    tier2_backend=tier2,
+                    tier1_backend=tier1,
+                    escalate_below=0.85,
+                    grader_contract="contract",
+                    force=True,
+                )
+            self.assertEqual(mocked.call_count, 2)
+            self.assertTrue(res2["escalated"])
+            g2 = json.loads((cdir / "grading.json").read_text(encoding="utf-8"))
+            self.assertEqual(g2["grading_tier"], "tier2")
+            self.assertFalse(g2["expectations"][1]["passed"])
+
+    def test_accuracy_vs_leanness_separation_and_compact_html(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Case 1: Leanness-only failure (accurate answer, verbose retrieval, big output_preview that must be stripped)
+            c1 = root / "m1" / "skill" / "case-lean-only"
+            c1.mkdir(parents=True)
+            (c1 / "transcript.jsonl").write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "event": "step_update",
+                                "step_update": {
+                                    "step_type": "tool",
+                                    "state": "DONE",
+                                    "tool_name": "run_command",
+                                    "tool_info": {
+                                        "parameters": {"CommandLine": "uv run knowledge.py --digest"},
+                                        "output": "HUGE_BLOB_SHOULD_NOT_EMBED_" * 100,
+                                    },
+                                },
+                            }
+                        ),
+                        json.dumps({"event": "result", "result": {"response": "Correct workflow answer."}}),
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            _write_json(c1 / "case.json", {"id": "case-lean-only", "input": "Which workflow?", "rubric": []})
+            _write_json(c1 / "timing.json", {"elapsed_s": 2.0})
+            _write_json(
+                c1 / "grading.json",
+                {
+                    "expectations": [
+                        {"text": "Recommends the right workflow", "passed": True, "evidence": "ok"},
+                        {"text": "Lean retrieval: single digest call", "passed": False, "evidence": "2 calls"},
+                    ]
+                },
+            )
+
+            # Case 2: Actual accuracy failure (must sort first despite case_id sorting after 'case-lean-only')
+            c2 = root / "m1" / "skill" / "case-wrong-answer"
+            c2.mkdir(parents=True)
+            (c2 / "transcript.jsonl").write_text(
+                json.dumps({"event": "result", "result": {"response": "Hallucinated command."}}),
+                encoding="utf-8",
+            )
+            _write_json(c2 / "case.json", {"id": "case-wrong-answer", "input": "How do I start?", "rubric": []})
+            _write_json(c2 / "timing.json", {"elapsed_s": 3.0})
+            _write_json(
+                c2 / "grading.json",
+                {
+                    "expectations": [
+                        {"text": "Does not invent nonexistent flags", "passed": False, "evidence": "invented --foo"},
+                        {"text": "Lean retrieval: single digest call", "passed": True, "evidence": "lean"},
+                    ]
+                },
+            )
+
+            model_dirs = [("m1", root / "m1")]
+            summary = summarize_evals.summarize_models(model_dirs)
+            cases = summarize_evals.collect_review_cases(model_dirs)
+
+            self.assertEqual([c["case_id"] for c in cases], ["case-wrong-answer", "case-lean-only"])
+            wrong_case, lean_case = cases
+            self.assertTrue(wrong_case["any_correct_failed"])
+            self.assertFalse(wrong_case["any_lean_only_failed"])
+            self.assertFalse(lean_case["any_correct_failed"])
+            self.assertTrue(lean_case["any_lean_only_failed"])
+
+            lean_trial = lean_case["models"]["m1"][0]
+            self.assertTrue(lean_trial["correct_passed"])
+            self.assertFalse(lean_trial["lean_passed"])
+            self.assertEqual(lean_trial["expectations"][0]["kind"], "correctness")
+            self.assertEqual(lean_trial["expectations"][1]["kind"], "leanness")
+            self.assertNotIn("output_preview", lean_trial["tool_calls"][0])
+
+            report_dir = root / "report"
+            summarize_evals.write_review_reports(summary, cases, report_dir)
+            html = (report_dir / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn("HUGE_BLOB_SHOULD_NOT_EMBED_", html)
+            self.assertIn('<option value="acc-fail" selected>Accuracy Failed</option>', html)
+            self.assertIn('<option value="lean-only">Leanness Only (Accurate Answer)</option>', html)
+            self.assertIn('id="modelFilter"', html)
+
+            scripts = re.findall(r"<script(?:\s+[^>]*)?>(.*?)</script>", html, re.S)
+            self.assertGreaterEqual(len(scripts), 2)
+            node_bin = shutil.which("node")
+            if node_bin:
+                js_path = root / "check.js"
+                js_path.write_text(scripts[-1], encoding="utf-8")
+                res = subprocess.run([node_bin, "--check", str(js_path)], capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, res.stderr)
+
+            md = (report_dir / "report-all.md").read_text(encoding="utf-8")
+            self.assertIn("[ACCURACY FAIL] `other/case-wrong-answer`", md)
+            self.assertIn("[LEAN ONLY] `other/case-lean-only`", md)
+
+    def test_digest_sentinel_and_truncation_tier0_check(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts"))
+        import knowledge  # noqa: E402
+
+        digest = knowledge.render_digest([REPO_ROOT / "skills" / "core-tools"])
+        self.assertRegex(digest.strip(), r"--- END DIGEST \(\d+ modules, \d+ skills, \d+ topics\) ---$")
+
+        exp = compile_cases.DIGEST_ASSERTION
+
+        # 1) Chained `ls | head -50; knowledge.py --digest` passes (head is on ls, not digest)
+        ok_ls = grade_runs.grade_deterministic_expectation(
+            exp,
+            {
+                "tool_calls": [
+                    {
+                        "index": 1,
+                        "name": "Bash",
+                        "parameters": {"command": "ls .claude/skills | head -50; uv run knowledge.py --digest"},
+                        "output_preview": digest,
+                    }
+                ]
+            },
+            "",
+        )
+        self.assertIsNotNone(ok_ls)
+        self.assertTrue(ok_ls["passed"])
+
+        # 2) `knowledge.py --digest | head -300` with complete footer passes
+        ok_head_full = grade_runs.grade_deterministic_expectation(
+            exp,
+            {
+                "tool_calls": [
+                    {
+                        "index": 1,
+                        "name": "Bash",
+                        "parameters": {"command": "uv run knowledge.py --digest | head -300"},
+                        "output_preview": digest,
+                    }
+                ]
+            },
+            "",
+        )
+        self.assertIsNotNone(ok_head_full)
+        self.assertTrue(ok_head_full["passed"])
+
+        # 3) `knowledge.py --digest | head -150` that cut off the footer fails
+        bad_head_cut = grade_runs.grade_deterministic_expectation(
+            exp,
+            {
+                "tool_calls": [
+                    {
+                        "index": 1,
+                        "name": "Bash",
+                        "parameters": {"command": "uv run knowledge.py --digest | head -150"},
+                        "output_preview": digest.splitlines()[0],
+                    }
+                ]
+            },
+            "",
+        )
+        self.assertIsNotNone(bad_head_cut)
+        self.assertFalse(bad_head_cut["passed"])
+
+        # 4) `knowledge.py --digest | grep foo` fails even if footer text matches
+        bad_grep = grade_runs.grade_deterministic_expectation(
+            exp,
+            {
+                "tool_calls": [
+                    {
+                        "index": 1,
+                        "name": "Bash",
+                        "parameters": {"command": "uv run knowledge.py --digest | grep END"},
+                        "output_preview": digest,
+                    }
+                ]
+            },
+            "",
+        )
+        self.assertIsNotNone(bad_grep)
+        self.assertFalse(bad_grep["passed"])
 
 
 if __name__ == "__main__":

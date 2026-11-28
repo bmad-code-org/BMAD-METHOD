@@ -1,18 +1,12 @@
 schema = 1
 next_id = 3
 
-[meta]
-refined = true
-
 [[entry]]
 id = 1
-slug = "apple-pay"
+type = "story"
 title = "Apple Pay SDK integration"
-status = "blocked"
-notes = "Merchant cert contract changed"
 
 [[entry]]
 id = 2
-slug = "receipt"
+type = "story"
 title = "Receipt email"
-status = "ready"

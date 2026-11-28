@@ -82,7 +82,6 @@ topic = "method/ticketing-and-epics"
 kind = "state"
 when = "Refined/ready stories exist"
 recommend = "bmad-build"
-alt = ["bmad-build-auto (settled)"]
 why = "Fresh chat per story covering every AC."
 topic = "method/implementation-skills"
 
@@ -90,16 +89,14 @@ topic = "method/implementation-skills"
 kind = "state"
 when = "Blocked ticket or requirement pivot"
 recommend = "bmad-agent-po (REPLAN)"
-alt = ["bmad-agent-pm (if contract changed)"]
-why = "Update upstream SOT first, re-slice cleanly."
+why = "Single front door: maps cross-epic/companion blast radius, routes only invalidated PRD/UX/arch updates (John/Sally/Winston), then re-slices unstarted work."
 topic = "method/working-in-an-organization"
 
 [[routes]]
 kind = "state"
 when = "All epic stories built, done, or dropped"
 recommend = "bmad-retrospective"
-alt = ["bmad-agent-po (close)"]
-why = "Whole-epic diff check before closing."
+why = "Whole-epic diff check against Done when, then Sofia (bmad-agent-po) closes the epic."
 topic = "method/validation-skills"
 
 [[routes]]

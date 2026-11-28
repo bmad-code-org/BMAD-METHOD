@@ -38,4 +38,4 @@ Each artifact has one owning agent so downstream specs never conflict silently (
 
 - **Multi-app / multi-team:** Put shared cross-app/API work in a `program-*` container (`prd-program` + `arch-enterprise` for coupled seams, or `narrative`/`charter` + rollup if loose) at the workspace root above repos (`method/monorepo-and-polyrepo`).
 - **Sign-off gates:** Mary's PRFAQ verdict → John's PRD validation → Winston's `arch-spine` review → Sofia's slicing approval at Epic Inception → `bmad-retrospective` verdict.
-- **Mid-flight changes:** Update upstream first: (1) John updates `prd`/`prd-epic`, (2) Sofia (`REPLAN`) reconciles `R<n>` IDs and flags stale stories, (3) Winston updates `arch-spine`/`arch-epic` if seams shifted, (4) Sofia re-slices unstarted entries without touching built work.
+- **Mid-flight changes:** Always start with Sofia (`bmad-agent-po` `REPLAN` — "this changed, what now"): she maps story, cross-epic, and companion blast radius, resolves contained changes in one pass, and routes only invalidated product (`John`), UX (`Sally`), or architecture (`Winston`) companions with focused briefs before a final reconcile pass (never rewriting built plans).

@@ -1,6 +1,7 @@
 ---
 type: epic
-status: open
+status: in-progress
+refined: true
 ---
 # Checkout Epic
 Redesign guest checkout flow.

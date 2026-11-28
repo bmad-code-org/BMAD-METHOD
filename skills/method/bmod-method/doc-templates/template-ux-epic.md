@@ -1,6 +1,7 @@
 ---
 title: ""
 template: ux-epic
+label: "Epic UX Design"
 version: 1.0.0
 category: ux-product
 description: "Epic UX design: inherits system DESIGN.md; defines epic screens, flows, states, microcopy, and mockups."

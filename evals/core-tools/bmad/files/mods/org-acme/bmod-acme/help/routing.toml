@@ -1,0 +1,20 @@
+[module]
+role = "Acme Corp internal engineering, UX, and compliance standards."
+not_for = "Generic external software advice without Acme org constraints."
+rules = [
+  "Acme web apps follow Orbit Design System (left vertical sub-nav for >4 settings categories; WCAG AAA 7:1 on billing flows).",
+  "New Acme production services use PostgreSQL 16 (tenant_id RLS) + Kafka transactional outbox; MongoDB is prohibited.",
+]
+
+[[routes]]
+kind = "intent"
+when = "Acme architecture compliance sign-off (Postgres 16, Kafka outbox, EU residency)"
+recommend = "acme-arch-review"
+why = "Verifies Acme datastore, event outbox, and EU data residency rules before coding."
+topic = "acme/arch-standards"
+
+[[slots]]
+module = "method"
+when = "New customer-facing service or cross-service event flow during Epic Inception"
+recommend = "acme-arch-review"
+why = "Checks Postgres 16 RLS, Kafka outbox, and EU data residency before slicing stories."

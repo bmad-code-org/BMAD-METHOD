@@ -4,7 +4,7 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 
 [skill.help]
 phase = "implement"
-when = "Unattended single-ticket execution for loops or approved prototype-plan"
-not_when = "Interactive work or unclear/foundational stories (bmad-build)"
+when = "Building a custom factory or unattended loop harness similar to bmad-loop"
+not_when = "Direct user invocation or interactive delivery (use bmad-build)"
 writes = "story-<slug>-plan.md"
 after = ["bmad-retrospective"]

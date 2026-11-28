@@ -35,7 +35,7 @@ skill's `workflow` value when set, else the template's, else `freeform` and `off
 or `never`; `order` other than `fixed`) is skipped and named in `order_problems`. `style` is the customization's when set, else the
 template's. An extension's empty `mode`, `order`, `lint`, `companions` or `forbid_id_prefixes` clears the template's.
 
-`--brief` keeps only each template's id, description, not_for, category, agents and output, for choosing
+`--brief` keeps only each template's id, label, description, not_for, category, agents and output, for choosing
 one; `agents` there is who offers the template: those it names, else the skill whose folder holds it,
 else those of the template of the same id it replaces.
 `--template <id>` keeps only that template; `--merge <path>` then writes it as one file to read
@@ -43,7 +43,7 @@ whole: the merged frontmatter, each extension's body in search order, then the t
 without its removed sections, with every path made absolute.
 
 Prints JSON:
-  templates     id, version, description, not_for, category, agents, facilitation_order, guidance, rubric,
+  templates     id, version, label, description, not_for, category, agents, facilitation_order, guidance, rubric,
                 methods, output, style, layout, view, mode, order, companions, forbid_id_prefixes, lint,
                 file, source, extensions, order_problems, removed, in search order
   shadowed      id, file, source, kept, agents: templates hidden by an earlier one with the same id
@@ -77,8 +77,11 @@ GITHUB = re.compile(
     r"(?:/(?:tree|blob)/(?P<tree_ref>[^/@]+)(?:/(?P<path>[^@]*?))?)?/?(?:@(?P<ref>[^/]+))?/?$"
 )
 MODULE_FOLDER = "doc-templates"
+LABEL_ACRONYMS = frozenset(
+    {"api", "ai", "faq", "kpi", "okr", "qa", "rfc", "rfp", "seo", "sla", "slo", "tco", "ui", "ux"}
+)
 FIELDS = (
-    "version", "description", "not_for", "category", "agents", "facilitation_order", "guidance", "rubric", "methods", "output", "style",
+    "version", "label", "description", "not_for", "category", "agents", "facilitation_order", "guidance", "rubric", "methods", "output", "style",
     "layout", "view", "mode", "order", "companions", "forbid_id_prefixes", "lint",
 )  # fmt: skip
 LIST_CLEARABLE = ("companions", "forbid_id_prefixes")
@@ -277,10 +280,19 @@ def order_problems(
     return problems
 
 
+def format_label(template_id: str) -> str:
+    """Derive a plain-English display label from a kebab-case template id."""
+    words = [
+        part.upper() if part.lower() in LABEL_ACRONYMS else part.capitalize() for part in template_id.split("-") if part
+    ]
+    return " ".join(words) or template_id
+
+
 def fields(file: str, meta: dict) -> dict[str, object]:
     """What a template or extension sets, with its paths resolved."""
     return {
         "version": scalar(meta, "version"),
+        "label": scalar(meta, "label"),
         "description": scalar(meta, "description"),
         "not_for": scalar(meta, "not_for"),
         "category": scalar(meta, "category"),
@@ -397,6 +409,8 @@ def scan(sources: list[str]) -> dict:
         template["_order_from_extension"] = any(e["facilitation_order"] for e in adding)
         template["_bad_extension_orders"] = [e["file"] for e in adding if e["_bad_order"]]
     for template in found.values():
+        if not template["label"]:
+            template["label"] = format_label(template["id"])
         for key in CLEARABLE:
             default: object = [] if key in LIST_CLEARABLE else ""
             if template[key] is None:
@@ -436,7 +450,7 @@ def scan(sources: list[str]) -> dict:
 
 
 PATH_KEYS = ("guidance", "rubric", "methods", "style", "layout")
-BRIEF = ("id", "description", "not_for", "category", "agents", "output")
+BRIEF = ("id", "label", "description", "not_for", "category", "agents", "output")
 
 
 def body(text: str) -> str:
@@ -488,7 +502,12 @@ def merged_frontmatter(template: dict) -> str:
     """The template's frontmatter with every value its extensions changed, paths made absolute."""
     text = template["_text"].replace("\r\n", "\n")
     own = template["_own"]
-    values = {key: template[key] for key in FIELDS if template[key] != own[key]}
+    values = {
+        key: template[key]
+        for key in FIELDS
+        if template[key] != own[key]
+        and not (key == "label" and not own["label"] and template[key] == format_label(template["id"]))
+    }
     raw = read_fields(text)
     values.update({key: absolute(template[key]) for key in PATH_KEYS if absolute(template[key]) != scalar(raw, key)})
     if absolute_lint(template["lint"]) != scalar(raw, "lint"):

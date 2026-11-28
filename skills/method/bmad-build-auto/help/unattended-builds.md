@@ -1,18 +1,18 @@
 ---
 title: "Unattended Builds with bmad-build-auto"
-when: "Unattended runs, resume rules, halts, checks"
+when: "Building a custom factory or loop harness (like bmad-loop)"
 tags: [build-auto, unattended, automation, blocked, loop, retry, intent-gap]
 related: [method/implementation-skills, method/review-choices, method/multi-engineer-teams]
 ---
 
 # Unattended Builds with `bmad-build-auto`
 
-`bmad-build-auto` plans, implements, and reviews **one** named ticket (or approved `prototype-plan` / intent) non-interactively, never asking questions and never picking its own next ticket.
+`bmad-build-auto` is an internal single-ticket worker for teams building their own custom factory or unattended loop harness (similar to `bmad-loop`). It is **not recommended for direct interactive invocation** — use `bmad-build` instead.
 
 ## Preconditions & fit
 
-- **Use when:** Decisions and patterns are settled, stories are clearly specified, subagents are available, the git working tree is clean on the right branch, and a human/orchestrator reviews outputs.
-- **Avoid when:** A human is present for interactive work or the story is foundational/ambiguous (`bmad-build` instead).
+- **Use when:** Driving headless single-ticket runs from a custom orchestrator or loop harness when patterns are settled, stories are clearly specified, subagents are available, and the git working tree is clean.
+- **Avoid when:** A human is interacting directly or the story is foundational/ambiguous (`bmad-build` handles all direct user builds).
 
 ## Status lifecycle & halts
 

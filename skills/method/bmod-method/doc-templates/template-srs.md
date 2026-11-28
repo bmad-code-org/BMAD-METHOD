@@ -1,6 +1,7 @@
 ---
 title: ""
 template: srs
+label: "Software Requirements Specification (SRS)"
 version: 1.4.0
 description: "An initiative's traceable, verifiable requirements for regulated or contracted work."
 not_for: "Product work with no external check (`prd` for several capabilities, `prd-epic` for one); what the business requires, before system behavior (`brd`)."

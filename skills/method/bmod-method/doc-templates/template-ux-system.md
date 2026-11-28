@@ -1,6 +1,7 @@
 ---
 title: ""
 template: ux-system
+label: "System UX Design"
 version: 1.0.0
 category: ux-product
 description: "Initiative UX system: DESIGN.md visual tokens and EXPERIENCE.md shared IA, components, and accessibility."

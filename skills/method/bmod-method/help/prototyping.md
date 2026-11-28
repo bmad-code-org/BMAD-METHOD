@@ -15,7 +15,7 @@ Prototypes prove feasibility, expose unknowns, and test user value cheaply befor
 |---|---|---|
 | Fast throwaway to test an idea | Prompt directly (no skill) | Lowest overhead when code will be discarded. |
 | Working first slice with plan, review, commit | `bmad-build` with short prompt | Investigates existing code first so changes fit the repo. |
-| Recorded hypothesis + unattended execution | John (`prototype-plan`) → `bmad-build-auto` | Captures goal and kill criteria, then records what the run taught. |
+| Recorded hypothesis + structured spike | John (`prototype-plan`) → `bmad-build` | Captures goal and kill criteria, then records what the run taught. |
 | Key screens and flows before code | Sally (`ux-quick` or `ux-system`) | Produces `DESIGN.md`, `EXPERIENCE.md`, and HTML mockups. |
 | Technical unknown from docs/code/history | `bmad-deep-recon` | Answers feasibility questions via research instead of code. |
 

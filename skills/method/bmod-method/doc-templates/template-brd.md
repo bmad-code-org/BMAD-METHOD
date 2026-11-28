@@ -1,6 +1,7 @@
 ---
 title: ""
 template: brd
+label: "Business Requirements Document (BRD)"
 version: 1.4.0
 description: "What the business requires and signs for across a program or initiative a separate party builds."
 not_for: "Product work inside one organization (`opportunity`, `prd-program`, `prd`); a funding decision (`business-case`); what the system shall do, line by line (`srs`)."

@@ -385,6 +385,76 @@ class RunEvalsTest(unittest.TestCase):
         self.assertEqual(eval_common.safe_name(".."), "unnamed")
         self.assertEqual(eval_common.safe_name("Case 1/B"), "Case_1_B")
 
+    def test_read_only_pools_home_uv_cache_reuses_sandbox_and_cleans_mutations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spy = root / "spy.py"
+            write(
+                spy,
+                (
+                    "import json, os, pathlib, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "cwd = pathlib.Path.cwd()\n"
+                    "marker = cwd / '.seen'\n"
+                    "if 'mutate' in prompt:\n"
+                    "    (cwd / 'dirty.txt').write_text('oops', encoding='utf-8')\n"
+                    "print(json.dumps({'home': os.environ['HOME'], 'uv_cache': os.environ.get('UV_CACHE_DIR'), "
+                    "'cwd': str(cwd), 'had_dirty': (cwd / 'dirty.txt').exists()}))\n"
+                ),
+            )
+            skill, cases, harness = make_project(root, command=[sys.executable, str(spy), "{prompt}"])
+            write(
+                cases,
+                json.dumps(
+                    [
+                        {"id": "q1-mutate", "input": "mutate", "rubric": ["x"], "files": ["fixtures/notes.md"]},
+                        {"id": "q2-clean", "input": "clean", "rubric": ["x"], "files": ["fixtures/notes.md"]},
+                        {"id": "q3-other", "input": "clean", "rubric": ["x"]},
+                    ]
+                ),
+            )
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(RUNNER),
+                    "--cases",
+                    str(cases),
+                    "--skill-path",
+                    str(skill),
+                    "--output-dir",
+                    str(root / "out"),
+                    "--project-root",
+                    str(root),
+                    "--harness",
+                    str(harness),
+                    "--workers",
+                    "1",
+                    "--read-only",
+                    "--quiet",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            run_dir = Path(json.loads(res.stdout)["run_dir"])
+            t1 = json.loads((run_dir / "skill" / "q1-mutate" / "timing.json").read_text())
+            t2 = json.loads((run_dir / "skill" / "q2-clean" / "timing.json").read_text())
+            self.assertEqual(t1["workspace_mutations"], ["dirty.txt"])
+            self.assertEqual(t2["workspace_mutations"], [])
+            # Mutated file was saved for q1, cleaned before q2, and clean q2 avoided copying cwd
+            self.assertTrue((run_dir / "skill" / "q1-mutate" / "cwd" / "dirty.txt").is_file())
+            self.assertFalse((run_dir / "skill" / "q2-clean" / "cwd").exists())
+
+            d1 = json.loads((run_dir / "skill" / "q1-mutate" / "transcript.jsonl").read_text())
+            d2 = json.loads((run_dir / "skill" / "q2-clean" / "transcript.jsonl").read_text())
+            d3 = json.loads((run_dir / "skill" / "q3-other" / "transcript.jsonl").read_text())
+            self.assertEqual(d1["home"], d2["home"])
+            self.assertEqual(d1["home"], d3["home"])
+            self.assertTrue(d1["uv_cache"])
+            self.assertEqual(d1["cwd"], d2["cwd"])
+            self.assertNotEqual(d2["cwd"], d3["cwd"])
+            self.assertFalse(d2["had_dirty"])
+
 
 if __name__ == "__main__":
     unittest.main()

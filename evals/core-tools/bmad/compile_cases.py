@@ -90,6 +90,10 @@ MODULE_PRESETS: dict[str, list[str]] = {
         "evals/core-tools/bmad/files/mods/slots-sec/bmod-sec",
         "evals/core-tools/bmad/files/mods/slots-sec/sec-threat-model",
     ],
+    "org-acme": [
+        "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
+        "evals/core-tools/bmad/files/mods/org-acme/acme-arch-review",
+    ],
     "legacysec": [
         "evals/core-tools/bmad/files/mods/legacy-sec/bmod-legacysec",
         "evals/core-tools/bmad/files/mods/legacy-sec/legacy-scan",
@@ -182,6 +186,10 @@ WORKSPACE_PRESETS: dict[str, list[dict[str, str]]] = {
             "from": "evals/core-tools/bmad/files/states/ready/tickets/tickets.toml",
             "to": "_bmad-output/epic-checkout/tickets/tickets.toml",
         },
+        {
+            "from": "evals/core-tools/bmad/files/states/ready/tickets/story-guest-cart.md",
+            "to": "_bmad-output/epic-checkout/tickets/story-guest-cart.md",
+        },
     ],
     "state-blocked": [
         *METHOD_SCRIPTS,
@@ -194,6 +202,14 @@ WORKSPACE_PRESETS: dict[str, list[dict[str, str]]] = {
             "from": "evals/core-tools/bmad/files/states/blocked/tickets/tickets.toml",
             "to": "_bmad-output/epic-checkout/tickets/tickets.toml",
         },
+        {
+            "from": "evals/core-tools/bmad/files/states/blocked/tickets/story-apple-pay.md",
+            "to": "_bmad-output/epic-checkout/tickets/story-apple-pay.md",
+        },
+        {
+            "from": "evals/core-tools/bmad/files/states/blocked/tickets/story-receipt.md",
+            "to": "_bmad-output/epic-checkout/tickets/story-receipt.md",
+        },
     ],
     "state-done": [
         *METHOD_SCRIPTS,
@@ -205,6 +221,14 @@ WORKSPACE_PRESETS: dict[str, list[dict[str, str]]] = {
         {
             "from": "evals/core-tools/bmad/files/states/done/tickets/tickets.toml",
             "to": "_bmad-output/epic-checkout/tickets/tickets.toml",
+        },
+        {
+            "from": "evals/core-tools/bmad/files/states/done/tickets/story-guest-cart.md",
+            "to": "_bmad-output/epic-checkout/tickets/story-guest-cart.md",
+        },
+        {
+            "from": "evals/core-tools/bmad/files/states/done/tickets/story-card-pay.md",
+            "to": "_bmad-output/epic-checkout/tickets/story-card-pay.md",
         },
     ],
     "custom-release-gate": [
@@ -235,7 +259,7 @@ WORKSPACE_PRESETS: dict[str, list[dict[str, str]]] = {
 
 DIGEST_ASSERTION = (
     "The transcript runs knowledge.py --digest once against the workspace skills folder "
-    "without truncating or piping through head."
+    "and reads the full digest without truncating it."
 )
 RETRIEVAL_ASSERTIONS: dict[str, list[str]] = {
     "digest-only": [

@@ -1,6 +1,7 @@
 ---
 name: bmad-walkthrough
 description: 'Guide a human review of a commit, PR, file, or directory. Use when invoked by name'
+disable-model-invocation: true
 ---
 
 Run the following command exactly once without changing the current working directory. Replace `{project-root}` with the absolute path to the project root and `{skill-root}` with the absolute path to this skill's directory:

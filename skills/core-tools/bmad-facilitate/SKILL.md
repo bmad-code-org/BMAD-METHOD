@@ -1,6 +1,7 @@
 ---
 name: bmad-facilitate
 description: 'Coaches the user through writing, updating or validating a document. Use when invoked by skill name only'
+disable-model-invocation: true
 ---
 
 # BMad Facilitate

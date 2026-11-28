@@ -38,7 +38,7 @@ Facilitation adapts via one Spine Preamble: child runs inherit the parent and as
 
 - **Promote without rework:** Start at the lighter altitude when unsure; hidden coupling promotes cleanly by nesting (`epic-*` into `initiative-*/tickets/`, or `initiative-*` into `program-*/tickets/`).
 - **Inline parent updates:** When `prd-epic` agrees `Changes to the parent`, John updates the parent PRD inline before closing so Sofia reconciles parent and child in one pass.
-- **Mid-flight replan:** Ask Sofia (`REPLAN`) when implementation hits broken assumptions to update requirements, re-slice or drop affected entries, and record a dated `Decision:`.
+- **Mid-flight replan:** Always start with Sofia (`REPLAN`) to map cross-epic and PRD/UX/arch companion blast radius, coordinate any needed John/Sally/Winston updates, re-slice or drop affected entries, and record a dated `Decision:`.
 
 ## Artifacts & tiered OKRs
 

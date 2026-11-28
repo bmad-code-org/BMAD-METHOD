@@ -1,3 +1,18 @@
+[runner]
+read_only = true
+recommended_trials = 3
+quick_trials = 1
+compiler = "compile_cases.py"
+grader = "grade_runs.py"
+reporter = "summarize_evals.py"
+
+[grading]
+cross_family = true
+deterministic_checks = true
+tier1_confidence_threshold = 0.85
+escalate_on_fail = true
+escalate_on_split = true
+
 [[suites]]
 id = "full-install"
 description = "Everything installed (all 5 bundled modules): cross-module synergy, 4 altitudes, container states, Close-time lookup, AI SDLC, Discord FAQs, guardrails."

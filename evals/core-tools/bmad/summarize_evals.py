@@ -35,6 +35,11 @@ LEANNESS_PREFIXES = (
     "Lean retrieval:",
     "Helpful in-character advice",
     "Direct knowledge.py lookup",
+    "Uses `--search`",
+    "Searches or loads ",
+    "Runs `knowledge.py",
+    "Finds `custom/",
+    "Sees both `method`",
 )
 
 
@@ -261,18 +266,41 @@ def collect_review_cases(
             if not entry["question"] and (run_folder / "prompt.txt").is_file():
                 entry["question"] = (run_folder / "prompt.txt").read_text(encoding="utf-8").strip()
 
-            exps = grading.get("expectations") if isinstance(grading.get("expectations"), list) else []
-            passed = bool(exps) and all(bool(e.get("passed")) for e in exps if isinstance(e, dict))
+            raw_exps = grading.get("expectations") if isinstance(grading.get("expectations"), list) else []
+            exps = [
+                {
+                    **e,
+                    "kind": "leanness" if is_leanness_expectation(str(e.get("text") or "")) else "correctness",
+                }
+                for e in raw_exps
+                if isinstance(e, dict)
+            ]
+            correct_exps = [e for e in exps if e["kind"] == "correctness"]
+            lean_exps = [e for e in exps if e["kind"] == "leanness"]
+            passed = bool(exps) and all(bool(e.get("passed")) for e in exps)
+            correct_passed = all(bool(e.get("passed")) for e in correct_exps) if correct_exps else True
+            lean_passed = all(bool(e.get("passed")) for e in lean_exps) if lean_exps else True
             usage = tx.get("usage") if isinstance(tx.get("usage"), dict) else {}
             tokens = timing.get("total_tokens") or timing.get("tokens") or usage.get("total_tokens")
+            compact_tool_calls = [
+                {
+                    "index": tc.get("index"),
+                    "name": tc.get("name"),
+                    "parameters": tc.get("parameters", {}),
+                }
+                for tc in (tx.get("tool_calls") or [])
+                if isinstance(tc, dict)
+            ]
             entry["models"][label].append(
                 {
                     "run": run_label,
                     "passed": passed,
+                    "correct_passed": correct_passed,
+                    "lean_passed": lean_passed,
                     "judge_model": str(grading.get("judge_model") or ""),
                     "duration_ms": _extract_duration_ms(timing),
                     "tokens": tokens,
-                    "tool_calls": tx.get("tool_calls", []),
+                    "tool_calls": compact_tool_calls,
                     "final_response": str(tx.get("final_response") or ""),
                     "expectations": exps,
                     "rubric_feedback": grading.get("rubric_feedback") or {},
@@ -287,16 +315,33 @@ def collect_review_cases(
         any_failed = any(not t["passed"] for t in all_trials)
         pass_flags = {t["passed"] for t in all_trials}
         disagreement = len(pass_flags) > 1
+        any_correct_failed = any(not t["correct_passed"] for t in all_trials)
+        correct_fail_count = sum(1 for t in all_trials if not t["correct_passed"])
+        correct_disagreement = len({t["correct_passed"] for t in all_trials}) > 1
+        any_lean_only_failed = (not any_correct_failed) and any(not t["lean_passed"] for t in all_trials)
         out.append(
             {
                 **item,
                 "models": models_dict,
                 "any_failed": any_failed,
                 "disagreement": disagreement,
+                "any_correct_failed": any_correct_failed,
+                "correct_fail_count": correct_fail_count,
+                "correct_disagreement": correct_disagreement,
+                "any_lean_only_failed": any_lean_only_failed,
             }
         )
 
-    out.sort(key=lambda c: (not c["any_failed"], not c["disagreement"], suite_rank.get(c["suite"], 999), c["case_id"]))
+    out.sort(
+        key=lambda c: (
+            -int(c["correct_fail_count"]),
+            not c["any_correct_failed"],
+            not c["correct_disagreement"],
+            not c["any_failed"],
+            suite_rank.get(c["suite"], 999),
+            c["case_id"],
+        )
+    )
     return out
 
 
@@ -348,7 +393,12 @@ def render_markdown(summary: dict[str, object]) -> str:
 
 
 def _format_case_markdown(case: dict[str, object]) -> list[str]:
-    status_tag = "FAIL / FLAKY" if case["any_failed"] else "PASS"
+    if case.get("any_correct_failed"):
+        status_tag = "ACCURACY FAIL"
+    elif case.get("any_lean_only_failed") or case.get("any_failed"):
+        status_tag = "LEAN ONLY"
+    else:
+        status_tag = "PASS"
     lines = [
         f"## [{status_tag}] `{case['suite']}/{case['case_id']}`",
         "",
@@ -367,11 +417,15 @@ def _format_case_markdown(case: dict[str, object]) -> list[str]:
 
     for model_label, trials in case["models"].items():
         for t in trials:
-            verdict = "PASS" if t["passed"] else "FAIL"
+            acc = "ACCURATE" if t.get("correct_passed", t["passed"]) else "INCORRECT"
+            lean = "LEAN" if t.get("lean_passed", True) else "VERBOSE"
             dur = f"{t['duration_ms']}ms" if t["duration_ms"] is not None else "-"
             tok = f"{t['tokens']} tok" if t["tokens"] is not None else "-"
             judge = t["judge_model"] or "unknown"
-            lines.append(f"### {model_label} (`{t['run']}`) — **{verdict}** (Judge: `{judge}`, {dur}, {tok})")
+            lines.append(
+                f"### {model_label} (`{t['run']}`) — **Accuracy: {acc}** | **Leanness: {lean}** "
+                f"(Judge: `{judge}`, {dur}, {tok})"
+            )
             lines.append("")
             if t["tool_calls"]:
                 lines.append("**Tool Calls:**")
@@ -382,10 +436,26 @@ def _format_case_markdown(case: dict[str, object]) -> list[str]:
             lines.extend(
                 ["**Model Response:**", "", "~~~~markdown", t["final_response"] or "<empty response>", "~~~~", ""]
             )
-            lines.append("**Judge Expectations:**")
-            for exp in t["expectations"]:
-                mark = "PASS" if exp.get("passed") else "FAIL"
-                lines.append(f"- [{mark}] {exp.get('text')} — *Evidence:* {exp.get('evidence')}")
+            acc_exps = [
+                e
+                for e in t["expectations"]
+                if e.get("kind", "correctness") != "leanness" and not is_leanness_expectation(str(e.get("text") or ""))
+            ]
+            lean_exps = [
+                e
+                for e in t["expectations"]
+                if e.get("kind") == "leanness" or is_leanness_expectation(str(e.get("text") or ""))
+            ]
+            if acc_exps:
+                lines.append("**Answer Accuracy Expectations:**")
+                for exp in acc_exps:
+                    mark = "PASS" if exp.get("passed") else "FAIL"
+                    lines.append(f"- [{mark}] {exp.get('text')} — *Evidence:* {exp.get('evidence')}")
+            if lean_exps:
+                lines.append("**Leanness Expectations:**")
+                for exp in lean_exps:
+                    mark = "PASS" if exp.get("passed") else "FAIL"
+                    lines.append(f"- [{mark}] {exp.get('text')} — *Evidence:* {exp.get('evidence')}")
             fb = t.get("rubric_feedback") or {}
             if fb.get("overall") and fb["overall"] != "No suggestions; the rubric looks discriminating.":
                 lines.append(f"- *Rubric feedback:* {fb['overall']}")
@@ -424,12 +494,15 @@ HTML_TEMPLATE = """<!doctype html>
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
   th { background: var(--card); color: var(--muted); font-weight: 600; }
   .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 18px; position: sticky; top: 8px; z-index: 10; }
-  select, input[type="search"] { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-  input[type="search"] { min-width: 260px; flex: 1; }
+  select, input[type="search"], button.ctrl-btn { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  button.ctrl-btn { cursor: pointer; }
+  button.ctrl-btn:hover { border-color: var(--accent); }
+  input[type="search"] { min-width: 240px; flex: 1; }
   .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
   .pill.pass { background: var(--pass-bg); color: var(--pass-fg); }
   .pill.fail { background: var(--fail-bg); color: var(--fail-fg); }
   .pill.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .lean-note { font-size: 10.5px; color: var(--warn-fg); margin-left: 3px; }
   details.case { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px; }
   details.case[open] { border-color: var(--accent); }
   summary.case-hdr { padding: 12px 16px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; list-style: none; }
@@ -441,33 +514,43 @@ HTML_TEMPLATE = """<!doctype html>
   .meta-box { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 12px 0; font-size: 13px; }
   .trial-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 14px; margin-top: 12px; }
   .trial { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .trial.acc-fail-card { border-color: #6b2b31; }
+  .trial.selected-model { box-shadow: 0 0 0 1px var(--accent); }
   .trial-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
   pre.resp { white-space: pre-wrap; word-break: break-word; background: #0b0f14; border: 1px solid var(--border); border-radius: 6px; padding: 10px; max-height: 460px; overflow-y: auto; font-size: 12px; font-family: ui-monospace, monospace; }
-  .exp-list { margin: 8px 0 0; padding-left: 0; list-style: none; font-size: 12.5px; }
+  .exp-section-title { margin: 10px 0 4px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .exp-list { margin: 4px 0 0; padding-left: 0; list-style: none; font-size: 12.5px; }
   .exp-list li { margin-bottom: 6px; padding: 6px 8px; border-radius: 5px; background: #121921; }
+  .exp-list li.exp-fail { border-left: 3px solid var(--fail-fg); }
   .count-info { font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
   <h1>BMad Help Eval Review Report</h1>
-  <div class="sub">Failing &amp; cross-model disagreement cases are pinned first for fast inspection.</div>
+  <div class="sub">Answer accuracy failures are ranked first by failing trial count; leanness-only verbosity issues are separated below.</div>
 </header>
 <main>
   <div id="scoreboard"></div>
   <div class="controls">
     <label>Status:
       <select id="statusFilter">
+        <option value="acc-fail" selected>Accuracy Failed</option>
+        <option value="acc-diff">Accuracy Disagreements</option>
+        <option value="lean-only">Leanness Only (Accurate Answer)</option>
+        <option value="fail">All Failed / Flaky</option>
         <option value="all">All cases</option>
-        <option value="fail">Failing / Flaky only</option>
-        <option value="diff">Cross-model disagreements</option>
-        <option value="pass">All passed</option>
+        <option value="pass">100% Pass (Accurate + Lean)</option>
       </select>
+    </label>
+    <label>Model:
+      <select id="modelFilter"><option value="all">All models</option></select>
     </label>
     <label>Suite:
       <select id="suiteFilter"><option value="all">All suites</option></select>
     </label>
     <input id="searchBox" type="search" placeholder="Search case ID, question, response, or judge evidence...">
+    <button type="button" class="ctrl-btn" id="toggleAllBtn">Expand All</button>
     <span class="count-info" id="shownCount"></span>
   </div>
   <div id="casesContainer"></div>
@@ -495,7 +578,55 @@ function renderScoreboard() {
   document.getElementById("scoreboard").innerHTML = html;
 }
 
+function caseMatchesStatus(c, st, mo) {
+  const trials = mo === "all"
+    ? Object.values(c.models || {}).flat()
+    : ((c.models || {})[mo] || []);
+  if (!trials.length) return false;
+  const hasCorrectFail = trials.some((t) => !(t.correct_passed ?? t.passed));
+  const hasAnyFail = trials.some((t) => !t.passed);
+  const hasLeanOnlyFail = !hasCorrectFail && trials.some((t) => !(t.lean_passed ?? true));
+  const hasCorrectDiff = new Set(trials.map((t) => !!(t.correct_passed ?? t.passed))).size > 1;
+  if (st === "acc-fail") return hasCorrectFail;
+  if (st === "acc-diff") return hasCorrectDiff;
+  if (st === "lean-only") return hasLeanOnlyFail;
+  if (st === "fail") return hasAnyFail;
+  if (st === "pass") return !hasAnyFail;
+  return true;
+}
+
+function updateFilterCounts() {
+  const mo = document.getElementById("modelFilter").value;
+  const su = document.getElementById("suiteFilter").value;
+  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const baseCases = DATA.cases.filter((c) => {
+    if (su !== "all" && c.suite !== su) return false;
+    if (mo !== "all" && !((c.models || {})[mo] || []).length) return false;
+    if (q && !JSON.stringify(c).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const labels = {
+    "acc-fail": "Accuracy Failed",
+    "acc-diff": "Accuracy Disagreements",
+    "lean-only": "Leanness Only (Accurate Answer)",
+    "fail": "All Failed / Flaky",
+    "all": "All cases",
+    "pass": "100% Pass (Accurate + Lean)",
+  };
+  for (const opt of document.getElementById("statusFilter").options) {
+    const cnt = baseCases.filter((c) => caseMatchesStatus(c, opt.value, mo)).length;
+    opt.textContent = `${labels[opt.value] || opt.value} (${cnt})`;
+  }
+}
+
 function initFilters() {
+  const mf = document.getElementById("modelFilter");
+  for (const m of Object.keys(DATA.summary.models || {})) {
+    const opt = document.createElement("option");
+    opt.value = m;
+    opt.textContent = m;
+    mf.appendChild(opt);
+  }
   const sf = document.getElementById("suiteFilter");
   for (const sid of DATA.summary.suites || []) {
     const opt = document.createElement("option");
@@ -503,53 +634,83 @@ function initFilters() {
     opt.textContent = sid;
     sf.appendChild(opt);
   }
-  ["statusFilter", "suiteFilter"].forEach((id) => document.getElementById(id).addEventListener("change", renderCases));
+  ["statusFilter", "modelFilter", "suiteFilter"].forEach((id) => document.getElementById(id).addEventListener("change", renderCases));
   document.getElementById("searchBox").addEventListener("input", renderCases);
+  document.getElementById("toggleAllBtn").addEventListener("click", () => {
+    const details = [...document.querySelectorAll("#casesContainer details.case")];
+    const anyClosed = details.some((d) => !d.open);
+    details.forEach((d) => { d.open = anyClosed; });
+    syncToggleLabel();
+  });
+}
+
+function syncToggleLabel() {
+  const details = [...document.querySelectorAll("#casesContainer details.case")];
+  const anyClosed = details.some((d) => !d.open);
+  document.getElementById("toggleAllBtn").textContent = anyClosed ? "Expand All" : "Collapse All";
+}
+
+function renderExpItems(exps, emptyMsg) {
+  if (!exps.length) return `<div style="font-size:12px;color:var(--muted)">${esc(emptyMsg)}</div>`;
+  const sorted = [...exps].sort((a, b) => Number(!!a.passed) - Number(!!b.passed));
+  return `<ul class="exp-list">${sorted.map((e) => {
+    const ec = e.passed ? "pass" : "fail";
+    const liCls = e.passed ? "" : ' class="exp-fail"';
+    return `<li${liCls}><span class="pill ${ec}">${e.passed ? "PASS" : "FAIL"}</span> ${esc(e.text)}<br><span style="color:var(--muted)">Evidence: ${esc(e.evidence)}</span></li>`;
+  }).join("")}</ul>`;
 }
 
 function renderCases() {
   const st = document.getElementById("statusFilter").value;
+  const mo = document.getElementById("modelFilter").value;
   const su = document.getElementById("suiteFilter").value;
   const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  updateFilterCounts();
   const cases = DATA.cases.filter((c) => {
-    if (st === "fail" && !c.any_failed) return false;
-    if (st === "diff" && !c.disagreement) return false;
-    if (st === "pass" && c.any_failed) return false;
+    if (!caseMatchesStatus(c, st, mo)) return false;
     if (su !== "all" && c.suite !== su) return false;
-    if (q) {
-      const hay = JSON.stringify(c).toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
+    if (q && !JSON.stringify(c).toLowerCase().includes(q)) return false;
     return true;
   });
   document.getElementById("shownCount").textContent = `Showing ${cases.length} of ${DATA.cases.length} cases`;
   const container = document.getElementById("casesContainer");
-  container.innerHTML = cases.map((c) => {
+  container.innerHTML = cases.map((c, idx) => {
     const badges = Object.entries(c.models).map(([m, trials]) => {
-      const wins = trials.filter((t) => t.passed).length;
-      const cls = wins === trials.length ? "pass" : (wins > 0 ? "warn" : "fail");
-      return `<span class="pill ${cls}">${esc(m)}: ${wins}/${trials.length}</span>`;
+      const accWins = trials.filter((t) => t.correct_passed ?? t.passed).length;
+      const leanWins = trials.filter((t) => t.lean_passed ?? true).length;
+      const cls = accWins === trials.length ? "pass" : (accWins > 0 ? "warn" : "fail");
+      const leanNote = leanWins < trials.length ? `<span class="lean-note">(lean ${leanWins}/${trials.length})</span>` : "";
+      return `<span class="pill ${cls}">${esc(m)}: ${accWins}/${trials.length}</span>${leanNote}`;
     }).join(" ");
-    const openAttr = c.any_failed ? " open" : "";
+    const openAttr = (c.any_correct_failed && idx < 10) ? " open" : "";
     const rubricHtml = (c.rubric || []).map((r) => `<li>${esc(r)}</li>`).join("");
-    const trialsHtml = Object.entries(c.models).flatMap(([m, trials]) => trials.map((t) => {
-      const cls = t.passed ? "pass" : "fail";
+    const orderedModels = mo === "all"
+      ? Object.entries(c.models)
+      : [...Object.entries(c.models).filter(([m]) => m === mo), ...Object.entries(c.models).filter(([m]) => m !== mo)];
+    const trialsHtml = orderedModels.flatMap(([m, trials]) => trials.map((t) => {
+      const accOk = !!(t.correct_passed ?? t.passed);
+      const leanOk = !!(t.lean_passed ?? true);
+      const cardCls = `trial${accOk ? "" : " acc-fail-card"}${mo !== "all" && m === mo ? " selected-model" : ""}`;
       const tcHtml = (t.tool_calls || []).map((tc) => `<li><code>${esc(tc.name)}</code> ${esc(JSON.stringify(tc.parameters))}</li>`).join("");
-      const expHtml = (t.expectations || []).map((e) => {
-        const ec = e.passed ? "pass" : "fail";
-        return `<li><span class="pill ${ec}">${e.passed ? "PASS" : "FAIL"}</span> ${esc(e.text)}<br><span style="color:var(--muted)">Evidence: ${esc(e.evidence)}</span></li>`;
-      }).join("");
+      const exps = t.expectations || [];
+      const accExps = exps.filter((e) => (e.kind || "correctness") !== "leanness");
+      const leanExps = exps.filter((e) => e.kind === "leanness");
       const fb = (t.rubric_feedback || {}).overall;
       const fbHtml = fb && fb !== "No suggestions; the rubric looks discriminating." ? `<div style="margin-top:8px;font-size:12px;color:var(--warn-fg)">Rubric feedback: ${esc(fb)}</div>` : "";
-      return `<div class="trial">
+      return `<div class="${cardCls}">
         <div class="trial-hdr">
           <div><strong>${esc(m)}</strong> <code>${esc(t.run)}</code></div>
-          <div><span class="pill ${cls}">${t.passed ? "PASS" : "FAIL"}</span></div>
+          <div>
+            <span class="pill ${accOk ? "pass" : "fail"}">${accOk ? "ACCURATE" : "INCORRECT"}</span>
+            <span class="pill ${leanOk ? "pass" : "warn"}">${leanOk ? "LEAN" : "VERBOSE"}</span>
+          </div>
         </div>
         <div class="sub">Judge: <code>${esc(t.judge_model || "-")}</code> | ${t.duration_ms ?? "-"} ms | ${t.tokens ?? "-"} tok</div>
         ${tcHtml ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--muted)">Tool calls (${t.tool_calls.length})</summary><ol style="font-size:12px">${tcHtml}</ol></details>` : ""}
         <pre class="resp">${esc(t.final_response || "<empty>")}</pre>
-        <ul class="exp-list">${expHtml}</ul>
+        <div class="exp-section-title">Answer Accuracy</div>
+        ${renderExpItems(accExps, "No accuracy expectations.")}
+        ${leanExps.length ? `<details style="margin-top:8px"${leanOk ? "" : " open"}><summary class="exp-section-title" style="cursor:pointer">Leanness Checks (${leanExps.filter((e) => e.passed).length}/${leanExps.length})</summary>${renderExpItems(leanExps, "")}</details>` : ""}
         ${fbHtml}
       </div>`;
     })).join("");
@@ -571,6 +732,7 @@ function renderCases() {
       </div>
     </details>`;
   }).join("");
+  syncToggleLabel();
 }
 
 renderScoreboard();
