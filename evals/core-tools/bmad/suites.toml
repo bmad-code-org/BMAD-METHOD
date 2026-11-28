@@ -11,7 +11,6 @@ cross_family = true
 deterministic_checks = true
 tier1_confidence_threshold = 0.85
 escalate_on_fail = true
-escalate_on_split = true
 
 [[suites]]
 id = "full-install"

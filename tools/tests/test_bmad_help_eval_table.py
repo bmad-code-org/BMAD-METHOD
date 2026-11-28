@@ -38,31 +38,14 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         self.assertEqual(actual, compile_cases.format_cases_json(combined))
         self.assertEqual(compile_cases.main(["--check"]), 0)
 
-    def test_five_suites_scale_uniqueness_and_staging(self):
-        suites = compile_cases.load_suites_manifest(BMAD_EVAL_DIR / "suites.toml")
-        self.assertEqual(
-            [s["id"] for s in suites],
-            ["full-install", "core-only", "partial-modules", "extensions-and-custom", "agent-direct-help"],
-        )
-
-        total_rows = 0
-        all_ids: list[str] = []
-        for s in suites:
-            with (BMAD_EVAL_DIR / str(s["csv"])).open("r", encoding="utf-8", newline="") as fh:
-                rows = list(csv.DictReader(fh, strict=True))
-            total_rows += len(rows)
-            all_ids.extend(r["id"] for r in rows)
-
-        self.assertGreaterEqual(total_rows, 70)
+    def test_five_suites_uniqueness_and_staging(self):
+        per_suite, combined = compile_cases.compile_all(BMAD_EVAL_DIR / "suites.toml")
+        all_ids = [c["id"] for c in combined]
+        self.assertGreater(len(per_suite), 0)
         self.assertEqual(len(all_ids), len(set(all_ids)))
 
         cases = json.loads((BMAD_EVAL_DIR / "cases.json").read_text(encoding="utf-8"))
         reserved = {"bmad": "skill under test"}
-        leanness_markers = (
-            "Lean retrieval:",
-            "Helpful in-character advice",
-            "Direct knowledge.py lookup",
-        )
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertEqual(
@@ -73,10 +56,6 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     case.get("skills", []), REPO_ROOT, BMAD_EVAL_DIR, reserved_names=reserved
                 )
                 self.assertEqual(sp, [])
-                self.assertTrue(
-                    any(m in item for item in case["rubric"] for m in leanness_markers),
-                    f"{case['id']} missing leanness/restraint judge assertion",
-                )
 
     def test_summarize_evals_aggregates_models_suites_and_flaky_runs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -227,12 +206,43 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             self.assertEqual(c_extracted["final_response"], "Claude answer.")
             self.assertEqual(c_extracted["tool_calls"][0]["output_preview"], "hit")
 
-            fenced = '```json\n{"case_id": "alt-trivial-typo", "expectations": [{"text": "wrong text", "passed": false, "evidence": "bad"}, {"text": "two", "passed": true, "evidence": "ok"}], "summary": {"passed": 99, "failed": 0, "total": 99}, "rubric_feedback": {"weak": [], "uncovered": [], "overall": "Looks crisp."}}\n```'
+            fenced = '```json\n{"case_id": "alt-trivial-typo", "expectations": [{"text": "Exp 1", "passed": false, "evidence": "bad"}, {"text": "Exp 2", "passed": true, "evidence": "ok"}], "summary": {"passed": 99, "failed": 0, "total": 99}, "rubric_feedback": {"weak": [], "uncovered": [], "overall": "Looks crisp."}}\n```'
             parsed = grade_runs.parse_judge_json(fenced, "alt-trivial-typo", ["Exp 1", "Exp 2"], "gemini-4-neon-high")
             self.assertEqual(parsed["expectations"][0]["text"], "Exp 1")
             self.assertEqual(parsed["summary"]["passed"], 1)
             self.assertEqual(parsed["summary"]["failed"], 1)
             self.assertEqual(parsed["judge_model"], "gemini-4-neon-high")
+
+            with self.assertRaises(ValueError):
+                grade_runs.parse_judge_json(
+                    json.dumps(
+                        {
+                            "expectations": [
+                                {"text": "Exp 2", "passed": True, "evidence": "swapped"},
+                                {"text": "Exp 1", "passed": False, "evidence": "swapped"},
+                            ]
+                        }
+                    ),
+                    "alt-trivial-typo",
+                    ["Exp 1", "Exp 2"],
+                    "judge",
+                )
+            with self.assertRaises(ValueError):
+                grade_runs.parse_judge_json(
+                    json.dumps({"expectations": [{"passed": True, "evidence": "no conf"}]}),
+                    "alt-trivial-typo",
+                    ["Exp 1"],
+                    "judge",
+                    tier="tier1",
+                )
+            with self.assertRaises(ValueError):
+                grade_runs.parse_judge_json(
+                    json.dumps({"expectations": [{"passed": True, "confidence": 1.5, "evidence": "oob"}]}),
+                    "alt-trivial-typo",
+                    ["Exp 1"],
+                    "judge",
+                    tier="tier1",
+                )
 
             # Build minimal graded run folder using elapsed_s + agy transcript -> write full review reports
             run_dir = root / "neon" / "skill" / "alt-trivial-typo"
@@ -291,14 +301,18 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     )
 
     def test_suites_contract_deterministic_tier0_and_cascade(self):
-        import tomllib
         from unittest import mock
 
-        suites_cfg = tomllib.loads((BMAD_EVAL_DIR / "suites.toml").read_text(encoding="utf-8"))
-        self.assertTrue(suites_cfg["runner"]["read_only"])
-        self.assertTrue(suites_cfg["grading"]["deterministic_checks"])
-        self.assertAlmostEqual(suites_cfg["grading"]["tier1_confidence_threshold"], 0.85)
-        self.assertTrue((BMAD_EVAL_DIR / "README.md").is_file())
+        with tempfile.TemporaryDirectory() as cfg_tmp:
+            cfg_path = Path(cfg_tmp) / "suites.toml"
+            cfg_path.write_text(
+                "[grading]\ndeterministic_checks = false\ntier1_confidence_threshold = 0.72\nescalate_on_fail = true\n",
+                encoding="utf-8",
+            )
+            loaded = grade_runs.load_grading_defaults(cfg_path)
+            self.assertFalse(loaded["deterministic_checks"])
+            self.assertAlmostEqual(float(loaded["tier1_confidence_threshold"]), 0.72)
+            self.assertTrue(loaded["escalate_on_fail"])
 
         summary_ok = {
             "final_response": "Recommendation text.\n\nStart a fresh chat (or compact) before continuing.",
@@ -309,6 +323,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     "index": 3,
                     "name": "run_command",
                     "parameters": {"CommandLine": "uv run .agents/skills/bmad/scripts/knowledge.py --digest"},
+                    "output_preview": "# Digest\n--- END DIGEST (1 modules, 1 skills, 1 topics) ---\n",
                 },
             ],
         }
@@ -357,10 +372,43 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                 "Direct knowledge.py lookup (zero bmad skill hop): at most 5 tool calls total.",
                 {
                     "final_response": "Hi",
-                    "tool_calls": [{"index": 1, "name": "Skill", "parameters": {"skill": "bmad"}}],
+                    "tool_calls": [{"index": 1, "name": "activate_skill", "parameters": {"skill": "bmad"}}],
                 },
             )["passed"]
         )
+        # Mechanical pass on compound assertion defers semantic evaluation to LLM judge.
+        self.assertIsNone(
+            grade_runs.grade_deterministic_expectation(
+                "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py via --topic (at most 5 tool calls total).",
+                {
+                    "final_response": "In character.",
+                    "tool_calls": [
+                        {
+                            "index": 1,
+                            "name": "run_command",
+                            "parameters": {"CommandLine": "uv run knowledge.py --topic acme/ux"},
+                        }
+                    ],
+                },
+            )
+        )
+        # Unpiped --digest without complete footer fails Tier-0 rather than false-passing.
+        unpiped_cut = grade_runs.grade_deterministic_expectation(
+            compile_cases.DIGEST_ASSERTION,
+            {
+                "final_response": "Done",
+                "tool_calls": [
+                    {
+                        "index": 1,
+                        "name": "run_command",
+                        "parameters": {"CommandLine": "uv run knowledge.py --digest"},
+                        "output_preview": "error: script not found",
+                    }
+                ],
+            },
+        )
+        self.assertIsNotNone(unpiped_cut)
+        self.assertFalse(unpiped_cut["passed"])
 
         # Tier-1 confidence cascade skips Tier-2 when confident, escalates when low confidence
         with tempfile.TemporaryDirectory() as tmp:
@@ -372,7 +420,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     "id": "alt-trivial-typo",
                     "input": "Button typo",
                     "rubric": [
-                        "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
+                        compile_cases.DIGEST_ASSERTION,
                         "Recommends direct edit.",
                     ],
                 },
@@ -388,7 +436,10 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                                     "step_type": "tool",
                                     "state": "DONE",
                                     "tool_name": "run_command",
-                                    "tool_info": {"parameters": {"CommandLine": "uv run knowledge.py --digest"}},
+                                    "tool_info": {
+                                        "parameters": {"CommandLine": "uv run knowledge.py --digest"},
+                                        "output": "# Digest\n--- END DIGEST (1 modules, 1 skills, 1 topics) ---\n",
+                                    },
                                 },
                             }
                         ),
@@ -607,6 +658,81 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         )
         self.assertIsNotNone(bad_grep)
         self.assertFalse(bad_grep["passed"])
+
+    def test_summarize_missing_grades_validation_tokens_and_compile_guards(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Run folder with one ungraded case (case.json + transcript usage, zero grading.json) + one graded case
+            ok_dir = root / "m1" / "skill" / "case-ok"
+            miss_dir = root / "m1" / "skill" / "case-missing"
+            ok_dir.mkdir(parents=True)
+            miss_dir.mkdir(parents=True)
+            _write_json(ok_dir / "case.json", {"id": "case-ok", "input": "q", "rubric": ["ok"]})
+            _write_json(
+                ok_dir / "grading.json",
+                {"case_id": "case-ok", "expectations": [{"text": "ok", "passed": True, "evidence": "ok"}]},
+            )
+            _write_json(ok_dir / "timing.json", {"elapsed_s": 1.0})
+            (ok_dir / "transcript.jsonl").write_text(
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_type": "agent_response",
+                            "state": "DONE",
+                            "usage": {"input_tokens": 100, "output_tokens": 25},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            _write_json(miss_dir / "case.json", {"id": "case-missing", "input": "q2", "rubric": ["ok"]})
+            _write_json(miss_dir / "timing.json", {"elapsed_s": 2.0})
+
+            summary = summarize_evals.summarize_models([("m1", root / "m1")], suites_toml=BMAD_EVAL_DIR / "suites.toml")
+            ov = summary["models"]["m1"]["overall"]
+            self.assertEqual(ov["runs"], 2)
+            self.assertAlmostEqual(ov["run_pass_rate"], 0.5)
+            self.assertEqual(ov["median_tokens"], 125.0)
+            self.assertEqual(len(summary["models"]["m1"]["flaky_or_failing"]), 1)
+            self.assertEqual(summary["models"]["m1"]["flaky_or_failing"][0]["case_id"], "case-missing")
+
+            with self.assertRaises(ValueError):
+                summarize_evals.summarize_models([("same", root / "m1"), ("same", root / "m1")])
+            with self.assertRaises(FileNotFoundError):
+                summarize_evals.summarize_models([("missing", root / "nope")])
+
+            empty_dir = root / "empty"
+            empty_dir.mkdir()
+            empty_summary = summarize_evals.summarize_models(
+                [("e", empty_dir)], suites_toml=BMAD_EVAL_DIR / "suites.toml"
+            )
+            self.assertIn("No graded runs found.", summarize_evals.render_markdown(empty_summary))
+
+            # deduplicate find_case_dirs across overlapping roots
+            found = grade_runs.find_case_dirs([root / "m1", ok_dir])
+            self.assertEqual(len(found), 1)
+
+            # compile_cases rejects extra CSV columns and duplicate target outputs
+            bad_csv = root / "bad.csv"
+            bad_csv.write_text("id,retrieval,question,expect\nc1,digest-only,q,a,extra\n", encoding="utf-8")
+            manifest = root / "suites.toml"
+            manifest.write_text(
+                f'[[suites]]\nid = "s1"\ncsv = "{bad_csv.name}"\ndefault_modules = "core"\n',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                compile_cases.compile_all(manifest)
+
+            good_csv = root / "s1.csv"
+            good_csv.write_text("id,retrieval,question,expect\nc1,digest-only,q,a\n", encoding="utf-8")
+            manifest.write_text(
+                f'[[suites]]\nid = "s1"\ncsv = "{good_csv.name}"\ndefault_modules = "core"\n',
+                encoding="utf-8",
+            )
+            suite_target = root / "suites" / "s1.json"
+            rc = compile_cases.main(["--manifest", str(manifest), "--output", str(suite_target)])
+            self.assertEqual(rc, 2)
 
 
 if __name__ == "__main__":

@@ -1301,6 +1301,10 @@
         "to": "_bmad-output/epic-checkout/epic-checkout.md"
       },
       {
+        "from": "evals/core-tools/bmad/files/states/done/epic-checkout-retrospective.md",
+        "to": "_bmad-output/epic-checkout/epic-checkout-retrospective.md"
+      },
+      {
         "from": "evals/core-tools/bmad/files/states/done/tickets/tickets.toml",
         "to": "_bmad-output/epic-checkout/tickets/tickets.toml"
       },

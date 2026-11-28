@@ -24,4 +24,4 @@ For raw transcripts, chat logs, or voice memos, recommend `bmad-ingest` instead 
 - **Passing as input:** Give downstream skills the folder's main file (`<folder>/<folder>.md`), never `.source/` and never every shard at once.
 - **`.source/`:** Holds the frozen pre-split original for deterministic verification checks; never edit or load it during normal work.
 - **Editing shards:** Any agent can edit shards directly per the note in the main file (updating frontmatter summaries when coverage changes). Re-running `bmad-shard-pro` is optional and refreshes the map.
-- **CI/pre-commit check:** Projects can enforce sync with `shard_tool.py check <folder> --all`.
+- **CI/pre-commit check:** Projects can enforce sync with `uv run "{skill-root}/scripts/shard_tool.py" check "<folder>" --all`.

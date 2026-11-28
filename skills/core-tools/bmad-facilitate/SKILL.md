@@ -1,7 +1,6 @@
 ---
 name: bmad-facilitate
 description: 'Adaptive coaching engine for creating, updating, or validating structured deliverables and visual artifacts from facilitation templates. Use when invoked by skill name only'
-disable-model-invocation: true
 ---
 
 # BMad Facilitate

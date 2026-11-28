@@ -11,7 +11,7 @@ related: [bmad-customize/customization, core-tools/team-adoption]
 
 ## Listing available templates
 
-Never guess or answer template availability from memory: run `knowledge.py --templates --project-root "{project-root}" --root <skills-root>` (or `list_templates.py --libraries-of ... --brief` when external URLs or custom `template_libraries` are configured).
+Never guess or answer template availability from memory: run `uv run "{project-root}/_bmad/scripts/knowledge.py" --templates --project-root "{project-root}" --root "<skills-root>"` (or `uv run "{project-root}/_bmad/scripts/list_templates.py" --libraries-of "<skill-root>" --root "<skills-root>" --brief` when external URLs or custom `template_libraries` are configured).
 
 ## Modes and pacing
 

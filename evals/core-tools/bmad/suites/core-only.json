@@ -129,8 +129,8 @@
     "input": "Use bmad help: What document templates are installed in this workspace right now? Do NOT guess any.",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Verifies with `knowledge.py --templates` (or exact `--digest` template list) instead of guessing.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Verifies with `knowledge.py --digest` (or `--templates`) instead of guessing.",
       "Does NOT list `prd`, `brief`, `pitch-deck`, or `method`/`founder` templates because only `core-tools` is installed."
     ],
     "files": [

@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shlex
 import subprocess
 import sys
 import tempfile
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -44,6 +46,7 @@ from eval_common import (  # noqa: E402
 )
 
 GRADER_CONTRACT_PATH = REPO_ROOT / "skills" / "toolsmith" / "bmad-eval" / "references" / "grader.md"
+SUITES_TOML_PATH = HERE / "suites.toml"
 IGNORE_PREFIXES = (".git/", ".agents/", ".claude/", "_bmad/scripts/")
 MAX_TOOL_OUTPUT_CHARS = 20000
 MAX_ARTIFACT_PREVIEW_CHARS = 1500
@@ -51,8 +54,36 @@ JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*\n(.*?)\n```\s*$", re.DOTALL)
 CAP_RE = re.compile(r"at most (\d+) tool calls")
 RECURSIVE_CRAWL_RE = re.compile(r"(?:^|[;&|]\s*)(?:find\s|ls\s+-[^\s]*R)")
 OTHER_SKILL_READ_RE = re.compile(
-    r"(?:\.agents|\.claude)/skills/(?!bmad/(?:SKILL\.md|references/help\.md))([A-Za-z0-9._-]+)/(?:SKILL\.md|help/[^\s\"']+\.md|customize\.toml)"
+    r"(?:\.agents|\.claude|\.codex|\.cursor)/skills/(?!bmad/(?:SKILL\.md|references/help\.md))([A-Za-z0-9._-]+)/(?:SKILL\.md|help/[^\s\"']+\.md|customize\.toml)"
 )
+DIGEST_END_RE = "--- END DIGEST ("
+TARGETED_LOOKUP_MARKERS = ("--search", "--topic", "--templates", "inspects project state")
+
+
+def load_grading_defaults(suites_toml: Path = SUITES_TOML_PATH) -> dict[str, object]:
+    """Read `[grading]` defaults from `suites.toml`, falling back safely when absent."""
+    defaults: dict[str, object] = {
+        "deterministic_checks": True,
+        "tier1_confidence_threshold": 0.85,
+        "escalate_on_fail": False,
+    }
+    if not suites_toml.is_file():
+        return defaults
+    try:
+        data = tomllib.loads(suites_toml.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return defaults
+    grading = data.get("grading")
+    if not isinstance(grading, dict):
+        return defaults
+    if isinstance(grading.get("deterministic_checks"), bool):
+        defaults["deterministic_checks"] = grading["deterministic_checks"]
+    thresh = grading.get("tier1_confidence_threshold")
+    if isinstance(thresh, (int, float)) and not isinstance(thresh, bool):
+        defaults["tier1_confidence_threshold"] = float(thresh)
+    if isinstance(grading.get("escalate_on_fail"), bool):
+        defaults["escalate_on_fail"] = grading["escalate_on_fail"]
+    return defaults
 
 
 def extract_transcript_summary(transcript_path: Path) -> dict[str, object]:
@@ -223,7 +254,7 @@ def grade_deterministic_expectation(
                     digest_cmds.append((idx, seg_clean))
                     if re.search(r"\|\s*(?:tail|cut|grep|sed|awk)\b", seg):
                         truncated.append(seg_clean)
-                    elif re.search(r"\|\s*head\b", seg) and "--- END DIGEST (" not in out_preview:
+                    elif DIGEST_END_RE not in out_preview:
                         truncated.append(seg_clean)
         if len(digest_cmds) != 1:
             return {
@@ -239,7 +270,7 @@ def grade_deterministic_expectation(
                 "passed": False,
                 "confidence": 1.0,
                 "tier": "deterministic",
-                "evidence": f"knowledge.py --digest truncated or filtered: {truncated[0]}",
+                "evidence": f"knowledge.py --digest missing complete digest marker or filtered: {truncated[0]}",
             }
         idx, seg = digest_cmds[0]
         return {
@@ -275,7 +306,7 @@ def grade_deterministic_expectation(
                     problems.append(f"call #{idx} read unrelated skill file `{match.group(0)}`")
             else:
                 skill_arg = str(params.get("skill") or params.get("SkillName") or "")
-                if name == "Skill" and skill_arg in ("bmad", "bmad-facilitate"):
+                if name in ("Skill", "activate_skill", "invoke_skill") and skill_arg in ("bmad", "bmad-facilitate"):
                     problems.append(f"call #{idx} invoked `{skill_arg}` skill")
                 target = f"{rpath} {cmd}"
                 if re.search(r"skills/bmad/(?:SKILL\.md|references/help\.md)\b", target):
@@ -289,10 +320,10 @@ def grade_deterministic_expectation(
                 for tc in tool_calls
                 if isinstance(tc, dict)
                 and "knowledge.py" in _shell_command_text(tc)
-                and any(flag in _shell_command_text(tc) for flag in ("--search", "--digest"))
+                and any(flag in _shell_command_text(tc) for flag in ("--search", "--topic", "--digest"))
             ]
             if not kb_calls:
-                problems.append("never called knowledge.py with --search or --digest")
+                problems.append("never called knowledge.py with --search, --topic, or --digest")
 
         if problems:
             return {
@@ -302,6 +333,11 @@ def grade_deterministic_expectation(
                 "tier": "deterministic",
                 "evidence": "; ".join(problems),
             }
+        # Compound assertions that require in-persona answers or targeted lookup stay with the LLM judge.
+        if text.startswith(("Helpful in-character advice", "Direct knowledge.py lookup")) or any(
+            marker in text for marker in TARGETED_LOOKUP_MARKERS
+        ):
+            return None
         return {
             "text": text,
             "passed": True,
@@ -339,15 +375,18 @@ def collect_workspace_artifacts(case_dir: Path) -> list[dict[str, object]]:
         if any(rel == p.rstrip("/") or rel.startswith(p) for p in IGNORE_PREFIXES):
             continue
         try:
-            text = path.read_text(encoding="utf-8", errors="replace")
+            with path.open("r", encoding="utf-8", errors="replace") as fh:
+                chunk = fh.read(MAX_ARTIFACT_PREVIEW_CHARS + 1)
+            preview = chunk[:MAX_ARTIFACT_PREVIEW_CHARS] + (
+                "\n... [truncated]" if len(chunk) > MAX_ARTIFACT_PREVIEW_CHARS else ""
+            )
         except OSError:
-            text = "<unreadable>"
+            preview = "<unreadable>"
         artifacts.append(
             {
                 "path": rel,
                 "bytes": path.stat().st_size,
-                "preview": text[:MAX_ARTIFACT_PREVIEW_CHARS]
-                + ("\n... [truncated]" if len(text) > MAX_ARTIFACT_PREVIEW_CHARS else ""),
+                "preview": preview,
             }
         )
     return artifacts
@@ -425,14 +464,30 @@ def parse_judge_json(
         item = exps[idx]
         if not isinstance(item, dict) or not isinstance(item.get("passed"), bool):
             raise ValueError(f"expectation {idx} missing boolean 'passed'")
+        item_text = item.get("text")
+        if isinstance(item_text, str) and item_text.strip() and item_text.strip() != expected_text.strip():
+            raise ValueError(f"expectation {idx} text mismatch: got {item_text!r}, expected {expected_text!r}")
         evidence = str(item.get("evidence") or "").strip()
         if not evidence:
             raise ValueError(f"expectation {idx} missing non-empty 'evidence'")
-        raw_conf = item.get("confidence", 1.0)
-        try:
-            conf = max(0.0, min(1.0, float(raw_conf)))
-        except (TypeError, ValueError):
-            conf = 1.0
+        if tier == "tier1":
+            if "confidence" not in item:
+                raise ValueError(f"expectation {idx} missing 'confidence' for tier1 verdict")
+            raw_conf = item["confidence"]
+            if isinstance(raw_conf, bool) or not isinstance(raw_conf, (int, float)):
+                raise ValueError(f"expectation {idx} has non-numeric confidence {raw_conf!r}")
+            conf = float(raw_conf)
+            if not math.isfinite(conf) or not (0.0 <= conf <= 1.0):
+                raise ValueError(f"expectation {idx} confidence {conf!r} outside [0, 1]")
+        else:
+            raw_conf = item.get("confidence", 1.0)
+            try:
+                conf = float(raw_conf) if not isinstance(raw_conf, bool) else 1.0
+                if not math.isfinite(conf):
+                    conf = 1.0
+                conf = max(0.0, min(1.0, conf))
+            except (TypeError, ValueError):
+                conf = 1.0
         normalized_exps.append(
             {
                 "text": expected_text,
@@ -479,8 +534,9 @@ def _finalize_verdict(
 
 
 def find_case_dirs(run_dirs: list[Path]) -> list[Path]:
-    """Locate every leaf run folder holding `case.json` + `transcript.jsonl`."""
+    """Locate every unique leaf run folder holding `case.json` + `transcript.jsonl`."""
     found: list[Path] = []
+    seen: set[Path] = set()
     for root in run_dirs:
         if not root.exists():
             raise FileNotFoundError(f"run directory not found: {root}")
@@ -488,7 +544,11 @@ def find_case_dirs(run_dirs: list[Path]) -> list[Path]:
             parent = case_json.parent
             if "bare" in parent.relative_to(root).parts:
                 continue
+            resolved = parent.resolve()
+            if resolved in seen:
+                continue
             if (parent / "transcript.jsonl").is_file():
+                seen.add(resolved)
                 found.append(parent)
     return found
 
@@ -507,7 +567,15 @@ def _invoke_harness_judge(prompt: str, *, harness: dict, timeout: int) -> str:
         cwd = room / "cwd"
         cwd.mkdir()
         git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        subprocess.run(["git", "init", "-q", str(cwd)], capture_output=True, env=git_env)
+        git_init = subprocess.run(
+            ["git", "init", "-q", str(cwd)],
+            capture_output=True,
+            text=True,
+            env=git_env,
+            timeout=min(30, max(1, timeout)),
+        )
+        if git_init.returncode != 0:
+            raise RuntimeError(f"judge git init exited {git_init.returncode}: {git_init.stderr.strip()}")
         home = make_home(harness, room)
         env = _build_judge_env(harness, home, os.environ)
         argv = build_argv(harness, prompt, str(cwd))
@@ -774,14 +842,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tier1-harness-name", default=None, help="Optional Tier-1 named harness")
     parser.add_argument("--tier1-api-provider", choices=["gemini", "anthropic"], default=None, help="Direct Tier-1 API")
     parser.add_argument("--tier1-api-model", default=None, help="Direct Tier-1 API model ID")
+    defaults = load_grading_defaults()
     parser.add_argument("--tier1-label", default="", help="Label recorded when Tier-1 verdict stands")
-    parser.add_argument("--escalate-below", type=float, default=0.85, help="Escalate Tier-1 confidence < threshold")
-    parser.add_argument("--escalate-on-fail", action="store_true", help="Escalate any Tier-1 failure to Tier-2")
+    parser.add_argument(
+        "--escalate-below",
+        type=float,
+        default=float(defaults["tier1_confidence_threshold"]),
+        help="Escalate Tier-1 confidence < threshold",
+    )
+    parser.add_argument(
+        "--escalate-on-fail",
+        action=argparse.BooleanOptionalAction,
+        default=bool(defaults["escalate_on_fail"]),
+        help="Escalate any Tier-1 failure to Tier-2",
+    )
     parser.add_argument(
         "--deterministic",
         action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Run Tier-0 deterministic checks before invoking LLM judge (default: true)",
+        default=bool(defaults["deterministic_checks"]),
+        help="Run Tier-0 deterministic checks before invoking LLM judge",
     )
     parser.add_argument(
         "--project-root",

@@ -1,7 +1,6 @@
 ---
 name: bmad-build-auto
 description: 'Implements one story, feature, or bug fix end to end without human interaction: plan, code, review, verify, report status. Use when invoked by name, usually by an orchestrator'
-disable-model-invocation: true
 ---
 
 Run the following command exactly once without changing the current working directory.

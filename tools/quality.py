@@ -25,7 +25,16 @@ PYTHON_STEP: tuple[Path, list[str]] = (
 )
 FRESHNESS_STEP: tuple[Path, list[str]] = (
     ROOT,
-    ["uv", "run", "--frozen", "python", "tools/check_help_freshness.py", "--base-ref", "origin/dev"],
+    [
+        "uv",
+        "run",
+        "--frozen",
+        "python",
+        "tools/check_help_freshness.py",
+        "--base-ref",
+        "origin/dev",
+        "--working-tree",
+    ],
 )
 SITE_STEPS: list[tuple[Path, list[str]]] = [
     (SITE, ["npm", "run", "lint"]),

@@ -6,9 +6,9 @@ Follow every installed module's routing, not only the one the question seems to 
 
 ## 1. See where the project stands
 
-Only when the question concerns active project state and `_bmad/config.toml` exists (`test -f _bmad/config.toml`), run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. Read the active container's `<type>-<slug>.md` in full, and each `tickets/<type>-<slug>/<type>-<slug>.md` (and nested `tickets/` breakdowns) the question concerns.
+Only when the question concerns active project state and `_bmad/config.toml` exists under `{project-root}`, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. If any installed module names a `Status` command in `--digest`, run it to inspect the active workspace; read the active container/item files in full and follow the installed module's routing or topic layout for how its folders and artifacts are organized.
 
-List the other `<type>-<slug>/` folders in the container and at the root of `output_folder` to see what inputs exist, and match them against the outputs the module digest names; avoid opening sources a ticket already distills unless needed.
+List sibling folders inside the active container (and under `output_folder` when appropriate) to see what inputs exist, avoiding re-opening raw sources that a settled summary already distills unless needed.
 
 Route from recorded project state (status output, frontmatter flags, unadopted outputs, and open contradictions). Do not freelance-judge whether an existing document is complete enough from its prose — if a file looks clearly empty or stubbed, mention it briefly as a caveat without overturning the recorded route, and only assess quality when asked (pointing to the owning specialist, `bmad-review`, or the template's rubric).
 

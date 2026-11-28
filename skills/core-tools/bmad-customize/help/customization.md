@@ -32,11 +32,11 @@ Central config merges across `_bmad/custom/config.user.toml` > `_bmad/custom/con
 
 ## Troubleshooting & resetting
 
-- Verify merged output with `_bmad/scripts/resolve_customization.py --skill <dir> --project-root <root>` or `resolve_config.py`.
+- Verify merged output with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "<dir>" --project-root "{project-root}"` or `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}"`.
 - Common causes when ignored: wrong filename, TOML syntax error, field under wrong table (`[agent]` vs `[workflow]`), personal `.user.toml` shadowing team file, or `uv` unavailable.
-- Delete the field or file under `_bmad/custom/` to revert to shipped defaults.
+- Delete the field or file under `_bmad/custom/` (and remove `~/.bmad/custom/<skill>.toml` if set globally) to revert to shipped defaults.
 
 ## Improving prose & removing AI-sounding tone
 
 - Set global writing, voice, and banned-phrase rules across every document or skill via `_bmad/custom/<skill>.toml` (`persistent_facts`, agent personality/style rules, or custom prompt instructions) and `bmad-customize` template or pattern rules.
-- Keep house style guides concise in `AGENTS.md` or custom workspace knowledge (`_bmad/custom/knowledge/*.md`) so any agent generating docs follows the same crisp voice rules.
+- Keep universal house style rules in `AGENTS.md`, or add on-demand team references in `_bmad/custom/knowledge/*.md` (retrieved by agents that query `knowledge.py`).

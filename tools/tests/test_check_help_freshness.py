@@ -148,6 +148,67 @@ class HelpFreshnessTest(unittest.TestCase):
         )
         self.assertEqual(rc_pass, 0)
 
+    def test_removing_skill_with_own_help_requires_module_help_or_retired(self):
+        problems = freshness.check_freshness(
+            self.root,
+            [
+                ("D", "skills/method/bmad-old/SKILL.md"),
+                ("D", "skills/method/bmad-old/bmod.toml"),
+                ("D", "skills/method/bmad-old/help/old.md"),
+                ("M", "evals/core-tools/bmad/cases.json"),
+            ],
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("update owning help", problems[0])
+
+    def test_git_toml_route_and_skill_help_diffs_plus_working_tree(self):
+        import os
+        import subprocess
+        from unittest import mock
+
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        git_env["GIT_CONFIG_GLOBAL"] = os.devnull
+        git_env["GIT_CONFIG_NOSYSTEM"] = "1"
+        base_cmd = ["git", "-C", str(self.root), "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"]
+
+        with mock.patch.dict(os.environ, git_env, clear=True):
+            subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+            subprocess.run([*base_cmd, "config", "user.email", "t@local"], check=True)
+            subprocess.run([*base_cmd, "config", "user.name", "T"], check=True)
+            write(self.root / "evals" / "core-tools" / "bmad" / "cases.json", "[]\n")
+            subprocess.run([*base_cmd, "add", "-A"], check=True)
+            subprocess.run([*base_cmd, "commit", "--no-verify", "-qm", "base"], check=True)
+            subprocess.run([*base_cmd, "branch", "-M", "dev"], check=True)
+
+            # Edit only [[slots]] in routing.toml in working tree -> should NOT trigger routes change
+            routing = self.root / "skills" / "method" / "bmod-method" / "help" / "routing.toml"
+            routing.write_text(
+                routing.read_text(encoding="utf-8")
+                + '\n[[slots]]\nmodule = "core"\nwhen = "slot"\nrecommend = "bmad"\n',
+                encoding="utf-8",
+            )
+            self.assertFalse(
+                freshness.routing_routes_changed(self.root, "skills/method/bmod-method/help/routing.toml", "dev", None)
+            )
+            self.assertEqual(freshness.main(["--repo-root", str(self.root), "--base-ref", "dev", "--working-tree"]), 0)
+
+            # Edit a route's `why` -> MUST trigger even though ROUTE_LINE_RE wasn't matching why
+            routing.write_text(
+                '[module]\nrole = "Method"\n[[routes]]\nkind = "entry"\nwhen = "story"\nrecommend = "bmad-build"\nwhy = "Changed reason"\n',
+                encoding="utf-8",
+            )
+            self.assertTrue(
+                freshness.routing_routes_changed(self.root, "skills/method/bmod-method/help/routing.toml", "dev", None)
+            )
+            self.assertEqual(freshness.main(["--repo-root", str(self.root), "--base-ref", "dev", "--working-tree"]), 1)
+
+            # Unchanged [skill.help] in modified bmod.toml must NOT satisfy template addition
+            bmad_bmod = self.root / "skills" / "method" / "bmad-build" / "bmod.toml"
+            bmad_bmod.write_text(
+                bmad_bmod.read_text(encoding="utf-8") + '\n[extra]\nnote = "unrelated"\n', encoding="utf-8"
+            )
+            self.assertFalse(freshness.skill_help_changed(self.root, "skills/method/bmad-build/bmod.toml", "dev", None))
+
 
 if __name__ == "__main__":
     unittest.main()

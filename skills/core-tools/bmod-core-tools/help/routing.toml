@@ -1,11 +1,10 @@
 [module]
 role = "Standalone ideation, research, facilitation, critique, ingest, sharding, and customization tools."
-not_for = "Software delivery (method), creative writing (creative), or startup finance (founder)."
+not_for = "Domain-specific workflows owned by other installed modules."
 docs_url = "https://docs.bmad-method.org/"
 rules = [
   "No mandatory gates: offer core tools only when useful.",
   "Recommend only skills in Installed Skills; never invent uninstalled domain skills or templates.",
-  "Initiatives write to {output_folder}/{active_initiative}/ (or {output_folder}/ if unset).",
 ]
 
 [[routes]]

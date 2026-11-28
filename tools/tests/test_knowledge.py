@@ -585,6 +585,99 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         self.assertEqual(cli.returncode, 0, cli.stderr)
         self.assertIn("custom/deploy-policy", cli.stdout)
 
+    def test_tokenization_slots_target_symlink_skill_custom_extends_and_edge_cases(self):
+        self._build_sample_ecosystem()
+        project = Path(self.tmp.name) / "proj2"
+        proj_skills = project / ".claude" / "skills"
+        make_module(proj_skills, "acme", ["acme-check"], {})
+        write(
+            proj_skills / "bmod-acme" / "help" / "routing.toml",
+            '[module]\nrole = "Acme rules."\n'
+            '[[slots]]\nmodule = "alpha"\nwhen = "Auth epic"\nrecommend = "acme-check"\nwhy = "Security sign-off."\n'
+            '[[sources]]\nid = "handbook"\nwhen = "Acme handbook"\nhow = "mcp:acme"\n',
+        )
+        # Same-ID source in another module must not overwrite acme's source.
+        make_module(self.root, "legacy", ["leg-1"], {})
+        write(self.root / "bmod-legacy" / "help" / "help.md", "# Legacy\nUniqueKeywordZebra for search.\n")
+        write(
+            self.root / "bmod-beta" / "bmod.toml",
+            f'[bmod]\ncode = "beta"\nversion = "1.0.0"\nupdate_source = "{SOURCE}"\nskills = ["b-1"]\n',
+        )
+        write(
+            self.root / "bmod-beta" / "help" / "routing.toml",
+            '[module]\nrole = "Beta."\n[[sources]]\nid = "handbook"\nwhen = "Beta handbook"\nhow = "mcp:beta"\n',
+        )
+        write(self.root / "b-1" / "bmod.toml", f'[skill]\nbmod = "bmod-beta"\nsource = "{SOURCE}"\n')
+
+        # 1. Singular/plural -es folding: "templates" <-> "template", "boxes" <-> "box"
+        self.assertIn("template", self.knowledge._tokenize("templates"))
+        self.assertIn("module", self.knowledge._tokenize("modules"))
+        self.assertIn("box", self.knowledge._tokenize("boxes"))
+
+        # 2. Slots preserve From + Target; same-ID sources preserved across modules
+        digest = self.knowledge.render_digest(
+            [proj_skills, self.root], project_root=project, user_home=project / "nohome"
+        )
+        self.assertIn("| From | Target | When | Recommend | Why |", digest)
+        self.assertIn("| acme | alpha | Auth epic | acme-check |", digest)
+
+        index = self.knowledge.build_index([proj_skills, self.root], project_root=project, user_home=project / "nohome")
+        handbooks = [s for s in index["sources"] if s["id"] == "handbook"]
+        self.assertEqual({s["owner"] for s in handbooks}, {"acme", "beta"})
+
+        # 3. legacy_help is searchable
+        leg_search = self.knowledge.search_index(index, "UniqueKeywordZebra")
+        self.assertIn("legacy/help", leg_search)
+
+        # 4. Custom template extends: + same-ID override inheriting agent & honoring user_home
+        write(
+            project / "_bmad" / "custom" / "facilitate-templates" / "ext-prd.md",
+            '---\nextends: prd\nlabel: "Acme PRD"\n---\n## Extra\n',
+        )
+        home_dir = Path(self.tmp.name) / "fakehome"
+        write(
+            home_dir / ".bmad" / "facilitate-templates" / "user-tpl.md",
+            '---\ntemplate: user-tpl\ndescription: "User template"\nagents: [a-plan]\n---\n# U\n',
+        )
+        idx_ext = self.knowledge.build_index([self.root], project_root=project, user_home=home_dir)
+        prd_matches = [t for t in idx_ext["templates"] + idx_ext["custom_templates"] if t["id"] == "prd"]
+        self.assertEqual(len(prd_matches), 1)
+        self.assertEqual(prd_matches[0]["label"], "Acme PRD")
+        self.assertIn("a-plan", prd_matches[0].get("agents", []))
+        tpls_multi = self.knowledge.render_templates(idx_ext, modules=["alpha", "custom:user"])
+        self.assertIn("Acme PRD", tpls_multi)
+        self.assertIn("user-tpl", tpls_multi)
+
+        # 5. CLI: empty --topic ',' exits non-zero; --skill merges project roots + preserves symlink root
+        bad_topic = subprocess.run(
+            [sys.executable, str(KNOWLEDGE_PY), "--root", str(self.root), "--topic", ","],
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(bad_topic.returncode, 0)
+
+        try:
+            link_path = proj_skills / "a-build-link"
+            link_path.symlink_to(self.root / "a-build", target_is_directory=True)
+        except OSError:
+            pass
+        else:
+            sym_cli = subprocess.run(
+                [
+                    sys.executable,
+                    str(KNOWLEDGE_PY),
+                    "--skill",
+                    str(link_path),
+                    "--project-root",
+                    str(project),
+                    "--digest",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(sym_cli.returncode, 0, sym_cli.stderr)
+            self.assertIn("### acme", sym_cli.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

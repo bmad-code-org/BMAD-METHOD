@@ -1,7 +1,6 @@
 ---
 name: bmad-walkthrough
 description: 'Guide a human review of a commit, PR, file, or directory. Use when invoked by name'
-disable-model-invocation: true
 ---
 
 Run the following command exactly once without changing the current working directory.

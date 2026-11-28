@@ -31,7 +31,8 @@ To run through another tool or model the user has, such as a second CLI or the s
 
 Generic stability practices for recorded harnesses:
 - Set `BROWSER = "/usr/bin/false"` and `NO_BROWSER = "1"` in `env` so a headless or judge subprocess fails fast instead of opening an interactive browser login when auth flakes.
-- Forward or set a shared `UV_CACHE_DIR` in `env` (or pass `--read-only` to `run_evals.py` on non-mutating Q&A suites) so clean-room runs reuse warm `HOME` and sandbox setups instead of cold-starting every trial.
+- Forward or set a shared `UV_CACHE_DIR` in `env` so trials avoid cold dependency resolves across clean rooms.
+- Pass `--read-only` to `run_evals.py` separately for non-mutating Q&A suites so pooled workers reuse warm `HOME` and sandbox checkouts (without `--read-only`, each trial gets a fresh `HOME` and workspace).
 - Keep `workers` modest (3–4) for CLIs backed by `Library/Keychains` to avoid concurrent keychain read contention, and record a separate no-tools judge harness (`[workflow.harnesses.<judge>]`) with tool execution disabled when the CLI supports it.
 
 Trigger mode detects a load with a canary: the staged skill's body asks for a token at the start of the reply, and the token in the output is the load, on any CLI. Token counts are read when the output is line-delimited JSON with usage blocks; otherwise elapsed time is the measure.

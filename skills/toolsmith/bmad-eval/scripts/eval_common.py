@@ -295,8 +295,44 @@ def run_in_clean_room(
 
 
 def _git_clean_env() -> dict[str, str]:
-    # Drop GIT_DIR and the rest: a git hook exports them, and git init would rewrite that repository's config.
-    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # Drop GIT_DIR and host global/system git config so hooks/gpgsign cannot leak into baseline commits.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    return env
+
+
+def _git_cmd(cwd: Path, *args: str) -> list[str]:
+    return ["git", "-C", str(cwd), "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args]
+
+
+def _run_git(args: list[str], *, env: dict[str, str]) -> subprocess.CompletedProcess[bytes]:
+    proc = subprocess.run(args, capture_output=True, env=env)
+    if proc.returncode != 0:
+        msg = (
+            proc.stderr.decode("utf-8", errors="replace").strip()
+            or proc.stdout.decode("utf-8", errors="replace").strip()
+        )
+        raise RuntimeError(f"git command failed ({' '.join(args)}): {msg or f'exit {proc.returncode}'}")
+    return proc
+
+
+def _parse_git_status_z(raw: bytes) -> list[tuple[str, str]]:
+    """Parse `git status --porcelain -z` into `(xy, path)` entries."""
+    chunks = raw.split(b"\0")
+    entries: list[tuple[str, str]] = []
+    idx = 0
+    while idx < len(chunks):
+        chunk = chunks[idx]
+        idx += 1
+        if len(chunk) < 4:
+            continue
+        xy = chunk[:2].decode("ascii", errors="replace")
+        path_str = chunk[3:].decode("utf-8", errors="replace")
+        if "R" in xy or "C" in xy:
+            idx += 1
+        entries.append((xy, path_str))
+    return entries
 
 
 class CleanRoomPool:
@@ -308,7 +344,7 @@ class CleanRoomPool:
         self._tmp: tempfile.TemporaryDirectory | None = None
         self._slots: queue.Queue[int] = queue.Queue()
         self._homes: dict[int, Path] = {}
-        self._workspaces: dict[tuple[int, str], Path] = {}
+        self._workspaces: dict[tuple[int, str], tuple[Path, str, frozenset[str]]] = {}
         self._uv_cache: Path | None = None
 
     def __enter__(self) -> CleanRoomPool:
@@ -328,26 +364,34 @@ class CleanRoomPool:
             self._tmp.cleanup()
             self._tmp = None
 
-    def _get_workspace(self, slot: int, fingerprint: str, stage: Callable[[Path], None]) -> Path:
+    def _get_workspace(
+        self, slot: int, fingerprint: str, stage: Callable[[Path], None]
+    ) -> tuple[Path, str, frozenset[str]]:
         key = (slot, fingerprint)
         if key in self._workspaces:
             return self._workspaces[key]
         assert self._tmp is not None
         cwd = Path(self._tmp.name) / f"ws-{slot}-{fingerprint[:12]}"
+        if cwd.exists():
+            shutil.rmtree(cwd, ignore_errors=True)
         cwd.mkdir(parents=True, exist_ok=True)
         stage(cwd)
         g_env = _git_clean_env()
-        subprocess.run(["git", "init", "-q", str(cwd)], capture_output=True, env=g_env)
-        subprocess.run(["git", "-C", str(cwd), "config", "user.email", "eval@local"], capture_output=True, env=g_env)
-        subprocess.run(["git", "-C", str(cwd), "config", "user.name", "Eval"], capture_output=True, env=g_env)
-        subprocess.run(["git", "-C", str(cwd), "add", "-A"], capture_output=True, env=g_env)
-        subprocess.run(
-            ["git", "-C", str(cwd), "commit", "-qm", "baseline", "--allow-empty"],
-            capture_output=True,
-            env=g_env,
-        )
-        self._workspaces[key] = cwd
-        return cwd
+        try:
+            _run_git(["git", "init", "-q", str(cwd)], env=g_env)
+            _run_git(_git_cmd(cwd, "config", "user.email", "eval@local"), env=g_env)
+            _run_git(_git_cmd(cwd, "config", "user.name", "Eval"), env=g_env)
+            _run_git(_git_cmd(cwd, "add", "-A"), env=g_env)
+            _run_git(_git_cmd(cwd, "commit", "-qm", "baseline", "--allow-empty"), env=g_env)
+            sha = _run_git(_git_cmd(cwd, "rev-parse", "HEAD"), env=g_env).stdout.decode("utf-8").strip()
+            st = _run_git(_git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"), env=g_env)
+            ignored = frozenset(p for xy, p in _parse_git_status_z(st.stdout) if xy == "!!")
+        except Exception:
+            shutil.rmtree(cwd, ignore_errors=True)
+            raise
+        info = (cwd, sha, ignored)
+        self._workspaces[key] = info
+        return info
 
     def run(
         self,
@@ -357,12 +401,12 @@ class CleanRoomPool:
         timeout: int,
         stage: Callable[[Path], None],
     ) -> dict:
-        """Run one prompt in a leased warm clean room, asserting read-only state via `git status`."""
+        """Run one prompt in a leased warm clean room, asserting read-only state via `git status` and `HEAD`."""
         case_dir.mkdir(parents=True, exist_ok=True)
         (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
         slot = self._slots.get()
         try:
-            cwd = self._get_workspace(slot, fingerprint, stage)
+            cwd, baseline_sha, baseline_ignored = self._get_workspace(slot, fingerprint, stage)
             env = build_case_env(self._harness, self._homes[slot], os.environ)
             if self._uv_cache is not None:
                 env.setdefault("UV_CACHE_DIR", str(self._uv_cache))
@@ -385,26 +429,49 @@ class CleanRoomPool:
 
             g_env = _git_clean_env()
             st = subprocess.run(
-                ["git", "-C", str(cwd), "status", "--porcelain"],
+                _git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"),
                 capture_output=True,
-                text=True,
                 env=g_env,
             )
+            head_proc = subprocess.run(_git_cmd(cwd, "rev-parse", "HEAD"), capture_output=True, env=g_env)
             mutations: list[str] = []
-            for line in st.stdout.splitlines():
-                if len(line) >= 4:
-                    rel = line[3:].split(" -> ")[-1].strip().strip('"')
-                    mutations.append(rel)
-            if mutations:
-                dest_cwd = case_dir / "cwd"
-                for rel in mutations:
-                    src = cwd / rel
-                    if src.is_file():
-                        target = contained(dest_cwd, rel)
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(src, target)
-                subprocess.run(["git", "-C", str(cwd), "checkout", "--", "."], capture_output=True, env=g_env)
-                subprocess.run(["git", "-C", str(cwd), "clean", "-fd"], capture_output=True, env=g_env)
+            if st.returncode != 0 or head_proc.returncode != 0:
+                self._workspaces.pop((slot, fingerprint), None)
+                shutil.rmtree(cwd, ignore_errors=True)
+                mutations = ["<git-check-failed>"]
+            else:
+                mutations = [
+                    path_str
+                    for xy, path_str in _parse_git_status_z(st.stdout)
+                    if not (xy == "!!" and path_str in baseline_ignored)
+                ]
+                head_sha = head_proc.stdout.decode("utf-8", errors="replace").strip()
+                head_drifted = head_sha != baseline_sha
+                if mutations or head_drifted:
+                    if head_drifted and "<git-head-moved>" not in mutations:
+                        mutations.append("<git-head-moved>")
+                    try:
+                        dest_cwd = case_dir / "cwd"
+                        for rel in mutations:
+                            if rel.startswith("<"):
+                                continue
+                            src = cwd / rel
+                            if src.is_file():
+                                target = contained(dest_cwd, rel)
+                                target.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copy2(src, target)
+                    finally:
+                        if baseline_ignored:
+                            self._workspaces.pop((slot, fingerprint), None)
+                            shutil.rmtree(cwd, ignore_errors=True)
+                        else:
+                            r1 = subprocess.run(
+                                _git_cmd(cwd, "reset", "--hard", baseline_sha), capture_output=True, env=g_env
+                            )
+                            r2 = subprocess.run(_git_cmd(cwd, "clean", "-fdx"), capture_output=True, env=g_env)
+                            if r1.returncode != 0 or r2.returncode != 0:
+                                self._workspaces.pop((slot, fingerprint), None)
+                                shutil.rmtree(cwd, ignore_errors=True)
         finally:
             self._slots.put(slot)
 

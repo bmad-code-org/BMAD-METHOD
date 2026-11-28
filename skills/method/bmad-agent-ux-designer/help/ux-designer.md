@@ -23,6 +23,6 @@ Sally coaches users — including non-designers — through brand kits, psycholo
 
 ## Creative tools, external handoffs & standards
 
-- **Built-in visual coaching:** Uses `creative_tools` (`color-themes`, `design-directions`, `excalidraw-wireframe`, `key-screens`), reference `DESIGN.md` / `EXPERIENCE.md` spines, and `modules.core-tools.design_system` (all customizable via `_bmad/custom/bmad-agent-ux-designer.toml`).
+- **Built-in visual coaching:** Uses `creative_tools` (`color-themes`, `design-directions`, `excalidraw-wireframe`, `key-screens`), reference `DESIGN.md` / `EXPERIENCE.md` spines, and `modules.core-tools.design_system`. Customize `creative_tools` and spine examples in `_bmad/custom/bmad-agent-ux-designer.toml`, and set `design_system` under `[modules.core-tools]` in `_bmad/custom/config.toml` or `config.user.toml`.
 - **Two-way external design handoffs:** Builds outbound briefs and distills inbound returns from **Google Stitch** (`.stitch/DESIGN.md`), **Claude Design**, **Figma** (Figma MCP / Figma Make), **Penpot**, and **v0** into verified `DESIGN.md` and edge-state-complete `EXPERIENCE.md` contracts.
 - **UI quality stance:** Resolves empty, loading, error, and permission states before coding handoff; formal WCAG compliance is opt-in per design system/brand rather than unrequested ceremony.

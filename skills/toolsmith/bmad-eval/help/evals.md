@@ -23,4 +23,4 @@ related: [bmad-eval/eval-best-practices, toolsmith/modes-and-approaches, toolsmi
 
 - **Harness configuration:** On first run, `bmad-eval` records CLI command, `skill_dir`, `env`, and `home_files` under `[workflow.harness]` (or named `[workflow.harnesses.<name>]` for multi-tool comparison) via `bmad-customize`. Non-interactive runs bypass permission prompts; wrap in a sandbox if needed.
 - **Run floor:** Single runs are noisy; use `--runs 3` (or more) to treat results as settled.
-- **Cases & reports:** Cases live outside the skill under `evals/<mirror-of-skills-path>/cases.json` and `triggers.json` (convertible via `convert_cases.py`). Reports never overwrite; each run writes to `{output_folder}/eval-reports/<timestamp>/`.
+- **Cases & reports:** Cases live outside the skill under `evals/<mirror-of-skills-path>/cases.json` and `triggers.json` (convertible via `convert_cases.py`). Reports never overwrite; by default each run writes to `<skill-path>/.eval-results/<run>/` (or the configured `reports_folder` / `--output-dir`).

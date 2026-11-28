@@ -30,7 +30,8 @@ tour_highlights = [
   { skills = ["bmad-agent-po", "bmad-agent-architect", "bmad-agent-pm"], text = "**Solo Devs, Teams & Enterprise** — scale smoothly from one bounded story to multi-team programs, parallel engineers and worktrees, Jira/Linear/GitHub ticket sync, and org-wide BMOD guardrails" },
   { skills = ["bmad-build"], text = "**Right-Sized Builds** — ship a bounded story, feature, or bug fix end-to-end with planning, tests, and multi-lens review" },
   { skills = ["bmad-project-context"], text = "**Repo Context & Agent Readiness** — craft, audit, and maintain a lean `AGENTS.md` so AI coding agents actually follow your repository's conventions" },
-  { skills = ["bmad-code-review", "bmad-walkthrough"], text = "**Deep Code Review & Guided Walkthroughs** — run adversarial multi-reviewer PR checks or get a guided human walkthrough of a complex diff" },
+  { skills = ["bmad-code-review"], text = "**Adversarial Code Review** — run parallel independent reviewer lenses with triaged findings on any diff, PR, or directory" },
+  { skills = ["bmad-walkthrough"], text = "**Guided Diff Walkthroughs** — walk step-by-step through a complex commit, PR, file, or folder with a knowledgeable guide" },
   { skills = ["bmad-retrospective"], text = "**Epic Retrospectives** — verify the whole epic diff against its outcomes and fold hard-won lessons back into your workflow" },
 ]
 

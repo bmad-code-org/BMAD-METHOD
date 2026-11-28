@@ -660,11 +660,49 @@ class RoutingAndTopicContractTests(ValidatorCase):
             self.skills / "bmod-method" / "help" / "routing.toml",
             '[module]\nrole = "Method."\n'
             '[[routes]]\nkind = "entry"\nwhen = "Now"\nrecommend = "bmad"\nwhy = "Fit."\n'
+            '[[slots]]\nwhen = "No target"\nrecommend = "bmad"\nwhy = "Missing module."\n'
             '[[sources]]\nid = "wiki"\nwhen = "Internal wiki"\nhow = ""\ntags = [1]\n',
         )
         problems = self.problems()
+        self.assertIn("slots[0].module must be a non-empty string", problems)
         self.assertIn("sources[0].how must be a non-empty string", problems)
         self.assertIn("sources[0].tags must be a list of non-empty strings", problems)
+
+    def test_single_skill_module_validates_skill_help_and_ignores_real_home(self):
+        self._migrate_to_routing()
+        solo = self.skills / "solo-helper"
+        write(
+            solo / "bmod.toml",
+            f'[bmod]\ncode = "solo"\nversion = "6.11.0-next"\nupdate_source = "{SOURCE}"\n{MESSAGES}\n'
+            '[skill]\n[skill.help]\nphase = "bogus"\nafter = ["bmad-ghost"]\n',
+        )
+        write(solo / "SKILL.md", "# solo\n")
+        problems = self.problems()
+        self.assertIn("[skill.help].phase 'bogus'", problems)
+        self.assertIn("[skill.help].after names 'bmad-ghost'", problems)
+
+        # Clean solo module should pass even if ~/.bmad/knowledge contains broken files.
+        write(
+            solo / "bmod.toml",
+            f'[bmod]\ncode = "solo"\nversion = "6.11.0-next"\nupdate_source = "{SOURCE}"\n{MESSAGES}\n[skill]\n',
+        )
+        fake_home = self.root / "fake-home"
+        write(fake_home / ".bmad" / "knowledge" / "broken.md", "---\nnot: [valid\n---\n")
+        from unittest import mock
+
+        with mock.patch("pathlib.Path.home", return_value=fake_home):
+            self.assertEqual(self.problems(), "")
+
+    def test_module_slot_rows_count_against_digest_budget(self):
+        self._migrate_to_routing()
+        big_why = "w" * (vm.MULTI_MODULE_DIGEST_LIMIT + 50)
+        write(
+            self.skills / "bmod-method" / "help" / "routing.toml",
+            '[module]\nrole = "Method."\n'
+            '[[routes]]\nkind = "entry"\nwhen = "Now"\nrecommend = "bmad"\nwhy = "Fit."\n'
+            f'[[slots]]\nmodule = "core-tools"\nwhen = "Slot"\nrecommend = "bmad"\nwhy = "{big_why}"\n',
+        )
+        self.assertIn("routing digest is", self.problems())
 
 
 if __name__ == "__main__":

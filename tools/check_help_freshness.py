@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 import tomllib
@@ -30,13 +29,61 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 EVAL_CASES_PATH = "evals/core-tools/bmad/cases.json"
-ROUTE_LINE_RE = re.compile(r"^[+-]\s*(?:\[\[routes\]\]|(?:kind|when|recommend|alt|topic)\s*=)")
 
 
-def _git_name_status(repo_root: Path, *, base_ref: str | None = None, staged: bool = False) -> list[tuple[str, str]]:
+def _merge_base(repo_root: Path, base_ref: str) -> str:
+    res = subprocess.run(
+        ["git", "merge-base", base_ref, "HEAD"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0 or not res.stdout.strip():
+        raise RuntimeError(res.stderr.strip() or f"fatal: {base_ref}...HEAD: no merge base")
+    return res.stdout.strip()
+
+
+def _resolve_diff_refs(
+    repo_root: Path, *, base_ref: str | None = None, staged: bool = False, working_tree: bool = False
+) -> tuple[str | None, str | None]:
+    """Return `(base_snapshot_ref, head_snapshot_ref)` where `None` means read from disk and `':0'` means index."""
+    if staged:
+        return "HEAD", ":0"
+    if base_ref and working_tree:
+        return _merge_base(repo_root, base_ref), None
+    if base_ref:
+        return _merge_base(repo_root, base_ref), "HEAD"
+    return "HEAD", None
+
+
+def _read_toml_snapshot(repo_root: Path, rel_path: str, ref: str | None) -> dict | None:
+    if ref is None:
+        target = repo_root / rel_path
+        if not target.is_file():
+            return None
+        try:
+            return tomllib.loads(target.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            return None
+    spec = f":{rel_path}" if ref == ":0" else f"{ref}:{rel_path}"
+    res = subprocess.run(["git", "show", spec], cwd=repo_root, capture_output=True, text=True, check=False)
+    if res.returncode != 0:
+        return None
+    try:
+        return tomllib.loads(res.stdout)
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _git_name_status(
+    repo_root: Path, *, base_ref: str | None = None, staged: bool = False, working_tree: bool = False
+) -> list[tuple[str, str]]:
     cmd = ["git", "diff", "--name-status", "--find-renames"]
     if staged:
         cmd.append("--cached")
+    elif base_ref and working_tree:
+        cmd.append(_merge_base(repo_root, base_ref))
     elif base_ref:
         cmd.append(f"{base_ref}...HEAD")
     else:
@@ -59,26 +106,32 @@ def _git_name_status(repo_root: Path, *, base_ref: str | None = None, staged: bo
     return entries
 
 
-def _git_routing_routes_changed(
-    repo_root: Path, rel_path: str, *, base_ref: str | None = None, staged: bool = False
+def routing_routes_changed(
+    repo_root: Path, rel_path: str, base_snapshot: str | None, head_snapshot: str | None
 ) -> bool:
-    cmd = ["git", "diff", "-U0"]
-    if staged:
-        cmd.append("--cached")
-    elif base_ref:
-        cmd.append(f"{base_ref}...HEAD")
-    else:
-        cmd.append("HEAD")
-    cmd.extend(["--", rel_path])
-    res = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, check=False)
-    if res.returncode != 0:
+    """Compare parsed `[[routes]]` between `base_snapshot` and `head_snapshot` TOML."""
+    base_data = _read_toml_snapshot(repo_root, rel_path, base_snapshot)
+    head_data = _read_toml_snapshot(repo_root, rel_path, head_snapshot)
+    if base_data is None or head_data is None:
         return True
-    for line in res.stdout.splitlines():
-        if line.startswith(("+++", "---", "@@")):
-            continue
-        if ROUTE_LINE_RE.match(line):
-            return True
-    return False
+    return base_data.get("routes") != head_data.get("routes")
+
+
+def skill_help_changed(repo_root: Path, rel_path: str, base_snapshot: str | None, head_snapshot: str | None) -> bool:
+    """Return True when `[skill.help]` exists in head and is new or modified relative to base."""
+    head_data = _read_toml_snapshot(repo_root, rel_path, head_snapshot)
+    if not isinstance(head_data, dict):
+        return False
+    head_skill = head_data.get("skill")
+    head_help = head_skill.get("help") if isinstance(head_skill, dict) else None
+    if not isinstance(head_help, dict):
+        return False
+    base_data = _read_toml_snapshot(repo_root, rel_path, base_snapshot)
+    if not isinstance(base_data, dict):
+        return True
+    base_skill = base_data.get("skill")
+    base_help = base_skill.get("help") if isinstance(base_skill, dict) else None
+    return head_help != base_help
 
 
 def _parse_file_specs(specs: list[str]) -> list[tuple[str, str]]:
@@ -154,19 +207,26 @@ def _help_touched_for(
     skill_folder: str,
     *,
     allow_retired: bool = False,
+    skill_help_checker=None,
 ) -> bool:
     record = _find_group_record(repo_root, group, skill_folder)
-    prefixes = {f"skills/{group}/{skill_folder}/help/"}
+    skill_help_prefix = f"skills/{group}/{skill_folder}/help/"
+    prefixes = {skill_help_prefix}
     if record:
         prefixes.add(f"skills/{group}/{record}/help/")
 
     for path, status in changed_by_path.items():
         if any(path.startswith(pref) for pref in prefixes):
+            if allow_retired and status == "D":
+                continue
             return True
         if allow_retired and record and path == f"skills/{group}/{record}/retired.toml" and status in {"A", "M"}:
             return True
         if path == f"skills/{group}/{skill_folder}/bmod.toml" and status in {"A", "M"}:
-            if _has_skill_help_section(repo_root / path):
+            if status == "A" or skill_help_checker is None:
+                if _has_skill_help_section(repo_root / path):
+                    return True
+            elif skill_help_checker(path, status):
                 return True
     return False
 
@@ -176,6 +236,7 @@ def check_freshness(
     entries: list[tuple[str, str]],
     *,
     route_checker=None,
+    skill_help_checker=None,
 ) -> list[str]:
     """Return human-readable violation strings for stale help/evals."""
     changed_by_path: dict[str, str] = {}
@@ -220,7 +281,14 @@ def check_freshness(
 
     problems: list[str] = []
     for reason, group, folder, allow_retired in triggers:
-        if not _help_touched_for(repo_root, changed_by_path, group, folder, allow_retired=allow_retired):
+        if not _help_touched_for(
+            repo_root,
+            changed_by_path,
+            group,
+            folder,
+            allow_retired=allow_retired,
+            skill_help_checker=skill_help_checker,
+        ):
             problems.append(
                 f"{reason} — update owning help (`help/routing.toml`, `[skill.help]` in `bmod.toml`, or `help/*.md`)."
             )
@@ -236,6 +304,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", default=None, help="Repository root (defaults to script's repo root)")
     parser.add_argument("--base-ref", default=None, help="Git base ref for diff (e.g. origin/dev)")
     parser.add_argument("--staged", action="store_true", help="Inspect staged changes (`git diff --cached`)")
+    parser.add_argument(
+        "--working-tree",
+        action="store_true",
+        help="With `--base-ref`, diff merge-base against the working tree instead of `...HEAD`",
+    )
     parser.add_argument("--files", nargs="*", help="Explicit changed files (optionally prefixed with A:/M:/D:)")
     parser.add_argument("--json", action="store_true", help="Print machine-readable JSON result")
     args = parser.parse_args(argv)
@@ -245,9 +318,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.files is not None:
         entries = _parse_file_specs(args.files)
         route_checker = lambda _path, _status: True  # noqa: E731
+        skill_help_checker = None
     else:
         try:
-            entries = _git_name_status(repo_root, base_ref=args.base_ref, staged=args.staged)
+            entries = _git_name_status(
+                repo_root, base_ref=args.base_ref, staged=args.staged, working_tree=args.working_tree
+            )
+            base_snapshot, head_snapshot = _resolve_diff_refs(
+                repo_root, base_ref=args.base_ref, staged=args.staged, working_tree=args.working_tree
+            )
         except RuntimeError as exc:
             print(f"check_help_freshness error: {exc}", file=sys.stderr)
             return 2
@@ -255,9 +334,14 @@ def main(argv: list[str] | None = None) -> int:
         def route_checker(path: str, status: str) -> bool:
             if status in {"A", "D"}:
                 return True
-            return _git_routing_routes_changed(repo_root, path, base_ref=args.base_ref, staged=args.staged)
+            return routing_routes_changed(repo_root, path, base_snapshot, head_snapshot)
 
-    problems = check_freshness(repo_root, entries, route_checker=route_checker)
+        def skill_help_checker(path: str, status: str) -> bool:
+            if status == "A":
+                return _has_skill_help_section(repo_root / path)
+            return skill_help_changed(repo_root, path, base_snapshot, head_snapshot)
+
+    problems = check_freshness(repo_root, entries, route_checker=route_checker, skill_help_checker=skill_help_checker)
     if args.json:
         print(json.dumps({"ok": not problems, "problems": problems}, indent=2))
     elif problems:

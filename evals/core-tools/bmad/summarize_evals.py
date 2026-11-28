@@ -72,32 +72,90 @@ def _extract_duration_ms(timing: dict) -> float | None:
     return None
 
 
+def _extract_tokens(timing: dict, tx: dict | None = None) -> int | float | None:
+    tok = timing.get("total_tokens")
+    if not isinstance(tok, (int, float)):
+        tok = timing.get("tokens")
+    if isinstance(tok, (int, float)) and tok > 0:
+        return tok
+    if isinstance(tx, dict):
+        usage = tx.get("usage")
+        if isinstance(usage, dict):
+            utok = usage.get("total_tokens")
+            if isinstance(utok, (int, float)) and utok > 0:
+                return utok
+    return tok if isinstance(tok, (int, float)) else None
+
+
+def _validate_model_dirs(model_dirs: list[tuple[str, Path]]) -> None:
+    seen_labels: set[str] = set()
+    for label, run_dir in model_dirs:
+        if not run_dir.is_dir():
+            raise FileNotFoundError(f"run directory not found for {label!r}: {run_dir}")
+        if label in seen_labels:
+            raise ValueError(f"Duplicate run label {label!r}; pass distinct `label=path` arguments.")
+        seen_labels.add(label)
+
+
+def _iter_trial_folders(run_dir: Path) -> list[Path]:
+    folders: set[Path] = set()
+    for marker in ("case.json", "grading.json"):
+        for path in run_dir.rglob(marker):
+            parent = path.parent
+            if parent == run_dir:
+                continue
+            if "bare" in parent.relative_to(run_dir).parts:
+                continue
+            folders.add(parent)
+    return sorted(folders)
+
+
+def _load_grading_or_missing(run_folder: Path) -> dict[str, object]:
+    grading_path = run_folder / "grading.json"
+    if grading_path.is_file():
+        try:
+            data = json.loads(grading_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("expectations"), list):
+                return data
+        except json.JSONDecodeError:
+            pass
+    return {
+        "expectations": [{"text": "Grading completed", "passed": False, "evidence": "missing or invalid grading.json"}],
+        "judge_model": "ungraded",
+    }
+
+
 def collect_run_records(run_dir: Path) -> list[dict[str, object]]:
-    """Collect grading.json + timing.json across configs and run-N attempts."""
+    """Collect trial grading + timing across configs and run-N attempts (including ungraded failures)."""
     records: list[dict[str, object]] = []
-    for grading_path in sorted(run_dir.rglob("grading.json")):
-        if grading_path.parent.name.startswith("run-"):
-            case_id = grading_path.parent.parent.name
-            run_label = grading_path.parent.name
-            config_name = grading_path.parent.parent.parent.name
+    for run_folder in _iter_trial_folders(run_dir):
+        if run_folder.name.startswith("run-"):
+            case_id = run_folder.parent.name
+            run_label = run_folder.name
+            config_name = run_folder.parent.parent.name
         else:
-            case_id = grading_path.parent.name
+            case_id = run_folder.name
             run_label = "run-1"
-            config_name = grading_path.parent.parent.name
+            config_name = run_folder.parent.name
         if config_name == "bare":
             continue
 
-        grading = json.loads(grading_path.read_text(encoding="utf-8"))
-        timing_path = grading_path.parent / "timing.json"
+        grading = _load_grading_or_missing(run_folder)
+        case_path = run_folder / "case.json"
+        case_data = json.loads(case_path.read_text(encoding="utf-8")) if case_path.is_file() else {}
+        timing_path = run_folder / "timing.json"
         timing = json.loads(timing_path.read_text(encoding="utf-8")) if timing_path.is_file() else {}
+        tok = _extract_tokens(timing, None)
+        if tok is None and (run_folder / "transcript.jsonl").is_file():
+            tok = _extract_tokens(timing, extract_transcript_summary(run_folder / "transcript.jsonl"))
         records.append(
             {
-                "case_id": str(grading.get("case_id") or case_id),
+                "case_id": str(grading.get("case_id") or case_data.get("id") or case_id),
                 "run": run_label,
                 "config": config_name,
                 "expectations": grading.get("expectations", []),
                 "duration_ms": _extract_duration_ms(timing),
-                "tokens": timing.get("total_tokens") or timing.get("tokens"),
+                "tokens": tok,
             }
         )
     return records
@@ -107,6 +165,7 @@ def summarize_models(
     model_dirs: list[tuple[str, Path]],
     suites_toml: Path = DEFAULT_SUITES_TOML,
 ) -> dict[str, object]:
+    _validate_model_dirs(model_dirs)
     suite_order, case_to_suite = load_case_to_suite(suites_toml)
     models_out: dict[str, dict[str, object]] = {}
 
@@ -224,14 +283,12 @@ def collect_review_cases(
     suites_toml: Path = DEFAULT_SUITES_TOML,
 ) -> list[dict[str, object]]:
     """Collect complete Q&A + tool-call + judge verdict data across models and trials."""
+    _validate_model_dirs(model_dirs)
     suite_order, case_to_suite = load_case_to_suite(suites_toml)
     cases_map: dict[str, dict[str, object]] = {}
 
     for label, run_dir in model_dirs:
-        for grading_path in sorted(run_dir.rglob("grading.json")):
-            run_folder = grading_path.parent
-            if "bare" in run_folder.relative_to(run_dir).parts:
-                continue
+        for run_folder in _iter_trial_folders(run_dir):
             if run_folder.name.startswith("run-"):
                 fallback_id = run_folder.parent.name
                 run_label = run_folder.name
@@ -239,7 +296,7 @@ def collect_review_cases(
                 fallback_id = run_folder.name
                 run_label = "run-1"
 
-            grading = json.loads(grading_path.read_text(encoding="utf-8"))
+            grading = _load_grading_or_missing(run_folder)
             case_json_path = run_folder / "case.json"
             case_data = json.loads(case_json_path.read_text(encoding="utf-8")) if case_json_path.is_file() else {}
             timing_path = run_folder / "timing.json"
@@ -280,8 +337,7 @@ def collect_review_cases(
             passed = bool(exps) and all(bool(e.get("passed")) for e in exps)
             correct_passed = all(bool(e.get("passed")) for e in correct_exps) if correct_exps else True
             lean_passed = all(bool(e.get("passed")) for e in lean_exps) if lean_exps else True
-            usage = tx.get("usage") if isinstance(tx.get("usage"), dict) else {}
-            tokens = timing.get("total_tokens") or timing.get("tokens") or usage.get("total_tokens")
+            tokens = _extract_tokens(timing, tx)
             compact_tool_calls = [
                 {
                     "index": tc.get("index"),
@@ -387,7 +443,10 @@ def render_markdown(summary: dict[str, object]) -> str:
             lines.append(
                 f"- **{label}** `{item['suite']}/{item['case_id']}` ({item['passed_runs']}/{item['total_runs']}): {reasons}"
             )
-    if not any_fail:
+    total_runs = sum(int(d["overall"]["runs"]) for d in models.values())
+    if total_runs == 0:
+        lines.append("- No graded runs found.")
+    elif not any_fail:
         lines.append("- None — 100% pass across every run.")
     return "\n".join(lines) + "\n"
 
@@ -802,11 +861,15 @@ def main(argv: list[str] | None = None) -> int:
     if not specs:
         parser.error("provide at least one --run-dir or positional run directory")
     model_dirs = [_parse_run_arg(s) for s in specs]
-    summary = summarize_models(model_dirs, suites_toml=args.suites_toml)
-    if args.report_dir is not None:
-        cases = collect_review_cases(model_dirs, suites_toml=args.suites_toml)
-        written = write_review_reports(summary, cases, args.report_dir)
-        print(f"Wrote {len(written)} report files to {args.report_dir}", file=sys.stderr)
+    try:
+        summary = summarize_models(model_dirs, suites_toml=args.suites_toml)
+        if args.report_dir is not None:
+            cases = collect_review_cases(model_dirs, suites_toml=args.suites_toml)
+            written = write_review_reports(summary, cases, args.report_dir)
+            print(f"Wrote {len(written)} report files to {args.report_dir}", file=sys.stderr)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps(summary, indent=2))
     else:

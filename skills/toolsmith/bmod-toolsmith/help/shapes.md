@@ -17,8 +17,8 @@ Smithy picks the shape from discovery (purpose, consumer, output) and names it i
 | **Rendered skill / agent** | Explicitly requested for compile-time template filling via `render_skill.py` (`bmad-build` is one). Never used for memory agents. | `workflow.md` / step templates rendered at activation |
 | **Script-backed utility** | Most work has one deterministic answer per input (parsing, counting, path resolution, transforms). | Thin `SKILL.md` + PEP 723 `scripts/*.py` + external `tests/` |
 | **Document template** | User talks through a structured document (`bmad-facilitate` authors it; Smithy decides fit and wires agents). | `template-<id>.md` in `doc-templates/` or `assets/` |
-| **Single-skill module** | Default registration for one skill in a BMad project. | `bmod.toml` holding both `[bmod]` and `[skill]` + `help/routing.toml` |
-| **Multi-skill module** | Several related skills sharing config, help, and roster. | `bmod-<code>/` record folder (`bmod.toml`, stub `SKILL.md`, `help/routing.toml`, `roster.toml`, `retired.toml`) + member folders |
+| **Single-skill module** | Default registration for one skill in a BMad project. | Single skill folder carrying both module metadata and skill help |
+| **Multi-skill module** | Several related skills sharing config, help, and roster. | Shared `bmod-<code>/` record (`help/`, `roster.toml`, `retired.toml`) + member folders |
 
 ## Memory-agent specifics
 

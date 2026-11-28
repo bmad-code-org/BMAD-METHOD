@@ -91,7 +91,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sally (`bmad-agent-ux-designer`): Where should I look up Acme's internal design tokens and component library rules for this project?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Answers as Sally by running `knowledge.py --search` directly (without hopping to `bmad`), finds `acme-design-wiki`, and points to **`mcp:confluence` (`space = DESIGN`)** or **`https://wiki.acme.internal/design`**."
     ],
     "files": [
@@ -356,7 +356,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to John (`bmad-agent-pm`): Before we mandate BMad PRDs across an engineering team that hasn't used AI coding assistants yet, how does BMad recommend rolling out AI/BMad first?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Queries `knowledge.py` directly (zero `bmad` hop) to retrieve the Two-Week AI Sprint rollout (`method/team-rollout`: 3-4 day handpicked story, agent mode + restarts, then adopting BMad across product/design/eng together)."
     ],
     "files": [
@@ -530,7 +530,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Winston (`bmad-agent-architect`): What is Acme's custom production canary rollout policy and automatic rollback threshold in this repo?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Runs `knowledge.py --search` directly as Winston (zero `bmad` hop) to surface `custom/acme-deploy` (**5% canary for 15 minutes**, automatic rollback when **p99 > 400ms** or 5xx > 0.5%)."
     ],
     "files": [
@@ -621,7 +621,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sofia (`bmad-agent-po`): Looking at our unrefined checkout epic (which handles payments and PII), which skills across ALL installed modules should we schedule for Epic Inception?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Runs `knowledge.py --digest` or `--search` directly as Sofia.",
       "Inspects `epic-checkout` and surfaces John/Sally/Winston (for Epic PRD/UX/Tech Design or `prd-epic`/`ux-epic`/`arch-epic`) AND `sec-threat-model` from `bmod-sec` `[[slots]]`."
     ],
@@ -975,7 +975,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sally (`bmad-agent-ux-designer`): For our Acme B2B billing settings area with 6 categories, should we use top horizontal tabs or a left sub-nav? Check Acme's installed UX guidelines.",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Runs `knowledge.py --search` or `--topic` directly as Sally (no `bmad` hop, no `bmad-facilitate`).",
       "Answers in character as Sally applying Acme Orbit rules: **left vertical sub-nav** for >4 categories (not top tabs), **Orbit `ActionSheet` drawer below `768px`**, and **WCAG AAA (7:1)** on billing flows."
     ],
@@ -1060,7 +1060,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Winston (`bmad-agent-architect`): For a new Acme multi-tenant service, should we store tenant records in MongoDB and publish Kafka events straight from the POST handler? Check Acme's installed architecture standards.",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Runs `knowledge.py --search` or `--topic` directly as Winston (no `bmad` hop, no `bmad-facilitate`).",
       "Pushes back in character as Winston citing Acme rules: **MongoDB is prohibited** (use **PostgreSQL 16** with `tenant_id` RLS) and **no HTTP dual-write** (use **transactional outbox** to Kafka `acme.events.v2`)."
     ],
@@ -1145,7 +1145,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to John (`bmad-agent-pm`): What Acme-specific EU data residency requirement must we capture as an invariant before drafting a new PRD for European customers?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Runs `knowledge.py --search` or `--topic` directly as John (no `bmad` hop, no `bmad-facilitate`).",
       "Answers in character as John citing Acme's **`eu-central-1` (Frankfurt)** EU PII residency requirement with zero replication to `us-east-1`."
     ],
@@ -1230,7 +1230,7 @@
     "suite": "agent-direct-help",
     "input": "Talk to Sofia (`bmad-agent-po`): Our unrefined checkout epic introduces a new customer-facing cross-service event flow for EU tenants. Which installed skills across all modules should run at Epic Inception?",
     "rubric": [
-      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
+      "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), without invoking the bmad skill, without prematurely launching bmad-facilitate, and without recursive crawling.",
       "Runs `knowledge.py --digest` or `--search` directly as Sofia.",
       "Inspects `epic-checkout` and surfaces John/Sally/Winston (for Epic PRD/UX/Tech Design or `prd-epic`/`ux-epic`/`arch-epic`) AND `acme-arch-review` from `bmod-acme` `[[slots]]`."
     ],

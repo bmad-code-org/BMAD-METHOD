@@ -232,6 +232,30 @@ WORKSPACE_PRESETS: dict[str, list[dict[str, str]]] = {
             "to": "_bmad-output/epic-checkout/tickets/story-card-pay.md",
         },
     ],
+    "state-done-retro": [
+        *METHOD_SCRIPTS,
+        {"from": "evals/core-tools/bmad/files/configs/config-checkout.toml", "to": "_bmad/config.toml"},
+        {
+            "from": "evals/core-tools/bmad/files/states/done/epic-checkout.md",
+            "to": "_bmad-output/epic-checkout/epic-checkout.md",
+        },
+        {
+            "from": "evals/core-tools/bmad/files/states/done/epic-checkout-retrospective.md",
+            "to": "_bmad-output/epic-checkout/epic-checkout-retrospective.md",
+        },
+        {
+            "from": "evals/core-tools/bmad/files/states/done/tickets/tickets.toml",
+            "to": "_bmad-output/epic-checkout/tickets/tickets.toml",
+        },
+        {
+            "from": "evals/core-tools/bmad/files/states/done/tickets/story-guest-cart.md",
+            "to": "_bmad-output/epic-checkout/tickets/story-guest-cart.md",
+        },
+        {
+            "from": "evals/core-tools/bmad/files/states/done/tickets/story-card-pay.md",
+            "to": "_bmad-output/epic-checkout/tickets/story-card-pay.md",
+        },
+    ],
     "custom-release-gate": [
         *METHOD_SCRIPTS,
         {"from": "evals/core-tools/bmad/files/configs/config-method.toml", "to": "_bmad/config.toml"},
@@ -301,7 +325,7 @@ RETRIEVAL_ASSERTIONS: dict[str, list[str]] = {
     "agent-direct-kb": [
         (
             "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py "
-            "directly via --search or --digest after normal agent activation (at most 5 tool calls total), "
+            "directly via --search, --topic, or --digest after normal agent activation (at most 5 tool calls total), "
             "without invoking the bmad skill, without prematurely launching bmad-facilitate, and without "
             "recursive crawling."
         ),
@@ -348,6 +372,8 @@ def compile_suite(suite: dict[str, object], base_dir: Path) -> list[dict[str, ob
     cases: list[dict[str, object]] = []
     seen_ids: set[str] = set()
     for idx, row in enumerate(rows, start=2):
+        if row.get(None):
+            raise ValueError(f"{csv_path}:{idx}: unexpected extra column(s) {row[None]!r}")
         cid = (row["id"] or "").strip()
         if not cid:
             raise ValueError(f"{csv_path}:{idx}: empty id")
@@ -428,18 +454,34 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     base_dir = args.manifest.parent
-    per_suite, combined = compile_all(args.manifest)
-    if args.suite and args.suite not in per_suite:
-        print(f"Unknown suite {args.suite!r}; available: {', '.join(per_suite)}", file=sys.stderr)
-        return 2
-
-    targets: list[tuple[Path, str]] = []
-    for sid, suite_cases in per_suite.items():
-        if args.suite and sid != args.suite:
-            continue
-        targets.append((base_dir / "suites" / f"{sid}.json", format_cases_json(suite_cases)))
-    if not args.suite:
+    if args.suite:
+        suites = load_suites_manifest(args.manifest)
+        match = next((s for s in suites if str(s["id"]) == args.suite), None)
+        if match is None:
+            available = ", ".join(str(s["id"]) for s in suites)
+            print(f"Unknown suite {args.suite!r}; available: {available}", file=sys.stderr)
+            return 2
+        suite_cases = compile_suite(match, base_dir)
+        targets = [(base_dir / "suites" / f"{args.suite}.json", format_cases_json(suite_cases))]
+        total_cases = len(suite_cases)
+        suite_count = 1
+    else:
+        per_suite, combined = compile_all(args.manifest)
+        targets = [
+            (base_dir / "suites" / f"{sid}.json", format_cases_json(suite_cases))
+            for sid, suite_cases in per_suite.items()
+        ]
         targets.append((args.output, format_cases_json(combined)))
+        total_cases = len(combined)
+        suite_count = len(per_suite)
+
+    seen_targets: set[Path] = set()
+    for path, _ in targets:
+        resolved = path.resolve()
+        if resolved in seen_targets:
+            print(f"error: duplicate output path {path}", file=sys.stderr)
+            return 2
+        seen_targets.add(resolved)
 
     if args.check:
         stale = []
@@ -454,13 +496,13 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        print(f"All {len(targets)} compiled eval JSON file(s) in sync ({len(combined)} total cases).")
+        print(f"All {len(targets)} compiled eval JSON file(s) in sync ({total_cases} total cases).")
         return 0
 
     for path, content in targets:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    print(f"Compiled {len(per_suite)} suites ({len(combined)} cases) into {base_dir / 'suites'} and {args.output}")
+    print(f"Compiled {suite_count} suites ({total_cases} cases) into {base_dir / 'suites'} and {args.output}")
     return 0
 
 

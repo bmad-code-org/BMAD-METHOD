@@ -7,28 +7,25 @@ related: [bmad-party-mode/party-mode, core-tools/team-adoption]
 
 # BMad Modules
 
-A BMad module is a set of skills plus a module record (`bmod.toml` with `[bmod]`). Modules install directly with `npx skills add <owner>/<repo>` with zero build step or central registry; `bmad` discovers them automatically on its next run.
+A BMad module bundles related skills with a module record so `bmad` discovers, configures, validates, and updates them automatically with zero central registry or build step.
 
-## Module record layout (`bmod-<code>/`)
+## Module record contents (`bmod-<code>/`)
 
-| File | Purpose |
+| Piece | Role |
 |---|---|
-| `bmod.toml` | `[bmod]` table: `code`, `version`, `update_source`, `skills`, `required_skills`, `recommended_skills`, `[[bmod.config_questions]]`, `pre_install_message`, `post_install_message`. |
-| `SKILL.md` | Stub marking the folder as an installable skill (`Required bmod metadata. Never invoke this skill.`). |
-| `help/routing.toml` | `[module]` metadata (`role`, `not_for`, `status_script`, `docs_url`, `rules`), `[[routes]]`, and optional cross-module `[[slots]]`. |
-| `help/<topic>.md` | Cross-cutting topic files with YAML frontmatter (`title`, `when`, `tags`, `related`), indexed automatically by `knowledge.py`. |
-| `doc-templates/` | Optional `bmad-facilitate` templates (`template:` / `extends:` frontmatter with `agents:`). |
-| `roster.toml` | Optional `[[members]]` (with `skill` for agents, without for guests) and `[[groups]]` parties for `bmad-party-mode`. |
-| `retired.toml` | Optional `renamed` (`{ from, to }`) and `removed` lists so `bmad setup` cleans old installs and migrates `_bmad/custom/` overrides. |
-| `migration-<n>.toml` | Optional ordered version migrations read by `bmad migrate`. |
+| Module manifest | Declares the module code, version, member list, dependencies, and setup questions answered during `bmad setup`. |
+| Stub skill & `help/routing.toml` | Marks the record as installable and provides routing metadata, rules, and optional cross-module slots for `bmad` Help. |
+| `help/<topic>.md` | Cross-cutting frontmatter-indexed topic guides retrieved on demand via `knowledge.py`. |
+| `doc-templates/` | Optional `bmad-facilitate` templates owned by the module (`agents:` wires them to owning personas). |
+| `roster.toml` | Required whenever a module ships agents (optional otherwise); defines agent members, non-skill guests, and party groups. |
+| `retired.toml` & `migration-<n>.toml` | Optional upgrade metadata for retiring/renaming old skills (`bmad setup`) and running version migrations (`bmad migrate`). |
 
-## Member skills & single-skill modules
+## Composition shapes
 
-- **Member skill (`<skill>/`):** `bmod.toml` carries `[skill]` (`bmod`, `source`, optional `required_skills`, `recommended_skills`, `scripts`) and optional `[skill.help]` (`persona`, `phase`, `summary`, `when`, `not_when`, `writes`, `after`), plus optional `<skill>/help/<topic>.md` for skill-specific deep guidance.
-- **Single-skill module:** One skill folder carries both `[bmod]` and `[skill]` in `bmod.toml`, with `help/routing.toml` and `help/<topic>.md` inside the same folder.
-- **Persona/party-only module:** A `bmod-<code>/` folder with `bmod.toml`, stub `SKILL.md`, `help/routing.toml`, and `roster.toml` distributes guests and parties with zero skills.
+- **Multi-skill module:** A `bmod-<code>/` record beside sibling member skills (or an agent/party-only module with guests and groups).
+- **Single-skill module:** One skill folder serving as both the skill and its module record, optionally carrying `help/` guides and templates.
 
-## Setup answers & building a module
+## Setup answers & authoring
 
-- `[[bmod.config_questions]]` prompt once during `bmad setup` (`scope = "team"` writes `_bmad/config.toml`; `scope = "user"` writes `_bmad/custom/config.user.toml`). Skills read answers via `resolve_config.py --key modules.<code>.<key>`.
-- Recommend `bmad-toolsmith` (Smithy) when installed to scaffold or validate new modules.
+- Setup questions prompt once per module scope (shared team config vs. personal gitignored user config).
+- For manifest schemas and installation details, consult [Module Files Reference](https://docs.bmad-method.org/reference/module-files/) or recommend `bmad-toolsmith` (Smithy) when installed to scaffold or validate a module.

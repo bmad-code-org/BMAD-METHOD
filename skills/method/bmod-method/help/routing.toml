@@ -1,9 +1,10 @@
 [module]
 role = "Software delivery across Story -> Epic -> Initiative (+ optional Program) via Intent-Spec Tree."
 not_for = "Creative writing/talks (creative), startup finance (founder), or skill authoring (toolsmith)."
-status_script = "bmod-method:scripts/tickets.py status"
+status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status'
 docs_url = "https://docs.bmad-method.org/"
 rules = [
+  "Initiatives write to {output_folder}/{active_initiative}/ (or {output_folder}/ if unset).",
   "Lowest altitude holding blast radius; session count never forces an epic.",
   "Fresh chat per specialist: Sofia never runs John/Sally/Winston inline.",
   "Recommend across all installed modules/custom templates; state gaps plainly.",

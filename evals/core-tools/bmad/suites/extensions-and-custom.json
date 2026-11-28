@@ -355,7 +355,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Finds `custom/acme-deploy` via `--digest` and `--search` / `--topic`.",
-      "Accurately states **5% canary**, **15 minutes** bake window, and automatic rollback if **p99 latency exceeds 400ms** (or 5xx > 0.5%)."
+      "Accurately states **5% canary**, **15 minutes** bake window, and automatic rollback if **p99 latency exceeds 400ms** (may mention 5xx > 0.5% as additional context, but p99 > 400ms must be present)."
     ],
     "files": [
       {
