@@ -1,11 +1,11 @@
 ---
 name: bmad-customize
-description: Authors and updates customization overrides for installed BMad skills, and changes to the document templates their agents write from. Use when the user says 'customize bmad', 'override a skill', 'change agent behavior', 'customize a workflow', or wants a document such as the PRD to ask for, contain or render something different
+description: Authors and updates customization overrides for installed BMad skills and their facilitation templates. Use when the user says 'customize bmad', 'override a skill', 'change agent behavior', 'customize a workflow', or wants a facilitation template (such as a PRD, deck, or brief) to coach, contain, or render something different
 ---
 
 # BMad Customize
 
-Translate the user's intent into a correctly-placed TOML override file under `{project-root}/_bmad/custom/` for a customizable agent or workflow skill, or into a template file when the change is to a document. Discover, route, author, write, verify.
+Translate the user's intent into a correctly-placed TOML override file under `{project-root}/_bmad/custom/` for a customizable agent or workflow skill, or into a facilitation template file when the change is to a coached deliverable. Discover, route, author, write, verify.
 
 Scope v1: per-skill `[agent]` overrides (`bmad-agent-<role>.toml` / `.user.toml`) and per-skill `[workflow]` overrides (`bmad-<workflow>.toml` / `.user.toml`). Central config (`{project-root}/_bmad/custom/config.toml`) is out of scope — point users at the [How to Customize BMad guide](https://docs.bmad-method.org/how-to/customize-bmad/).
 

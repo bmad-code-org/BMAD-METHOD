@@ -1,13 +1,13 @@
 ---
-title: 'Write a Document Template'
-description: Add your own template to bmad-facilitate, replace or extend a shipped one, configure voice and visuals, and control how self-contained HTML views look.
+title: 'Write a Facilitation Template'
+description: Teach the BMad Facilitation Engine a new coaching capability or deliverable format, extend a shipped template, and configure voice, visuals, and HTML views.
 sidebar:
   order: 7
 ---
 
-Use the `bmad-facilitate` template format to teach BMad new document types or tailor existing ones to your organization. Each template is a plain markdown file specifying the sections, coaching prompts, and review criteria, while `bmad-facilitate` settings control template libraries, visuals, voice guides, and HTML views.
+Use the `bmad-facilitate` template format to teach BMad new adaptive coaching capabilities and deliverable shapes — from decision workouts and architecture records to visual decks and interactive HTML views — or tailor existing ones to your organization. Each template is a plain markdown file specifying the coaching posture, prompts, review criteria, and output shape, while `bmad-facilitate` settings control template libraries, visuals, voice guides, and HTML views.
 
-If you are new to templates, read [How Document Templates Work](./how-document-templates-work.md) for the overview or follow [Customize a Document for Your Team](./customize-a-document-for-your-team.md) for a guided walkthrough. This page covers the full template file format and visual configuration.
+If you are new to templates, read [How Facilitation Templates Work](./how-document-templates-work.md) for the overview or follow [Customize Facilitation for Your Team](./customize-a-document-for-your-team.md) for a guided walkthrough. This page covers the full template file format and visual configuration.
 
 ## When to Use This
 
