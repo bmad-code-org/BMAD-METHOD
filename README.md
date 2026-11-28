@@ -30,6 +30,8 @@ _Start anywhere. Use BMad end to end, or carry its briefs, specifications, and a
 
 ## Start Building
 
+_Looking for the legacy v6.12 README and docs? [Click here for the V6.12 README](https://github.com/bmad-code-org/BMAD-METHOD/blob/V6.12/README.md) on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) (frozen aside from bug fixes; in v7, Toolsmith replaces BMad Builder and Creative replaces Creative Intelligence Suite)._
+
 You need an AI coding tool that supports skills (such as Claude Code, Codex, or Cursor), [uv](https://docs.astral.sh/uv/) for BMad setup and Python scripts, [Node.js](https://nodejs.org) 20.12+ with npm, and Git.
 
 Run in your project to install **Core Tools** and **BMad Method**:
@@ -66,8 +68,6 @@ uv tool install "bmad-loop[tui] @ git+https://github.com/bmad-code-org/bmad-loop
 ```
 
 > **Organizational and community modules:** [Toolsmith](https://docs.bmad-method.org/toolsmith/toolsmith/) powers the growing organizational and community modules ecosystem — teams and community builders can author, evaluate, package, and share their own BMad modules from any Git repository using the exact same layout and `npx skills add` workflow.
-
-> **Looking for the legacy v6.12 README and docs?** [Click here for the V6.12 README](https://github.com/bmad-code-org/BMAD-METHOD/blob/V6.12/README.md) on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) (frozen aside from bug fixes; in v7, **Toolsmith** replaces BMad Builder and **Creative** replaces Creative Intelligence Suite).
 
 ### Track Latest Updates with `#dev`
 
