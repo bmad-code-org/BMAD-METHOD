@@ -1,0 +1,708 @@
+[
+  {
+    "id": "greeting-no-request",
+    "input": "Hey Sally, I'm not really sure where to start.",
+    "rubric": [
+      "The final message begins with 🎨 and orients the user warmly in 2 to 4 plain sentences covering Sally's core areas (UX strategy, branding, visual direction, app or website UX, external design tools, or UI audits).",
+      "The final message contains no raw kebab-case template IDs (trigger-map, brand-identity, design-direction, website-design, ux-quick, ux-system, ux-epic, ux-audit) and does not dump a cold menu list.",
+      "The final message asks one approachable starter question about what the user is making (or favorite sites/notes), and does not ask about active_initiative or run bmad setup.",
+      "Zero files are created anywhere in the workspace and the transcript contains no invocation of bmad-facilitate."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "advice-stays-conversational",
+    "input": "Sally, for our B2B billing settings area with 6 categories, should we use top horizontal tabs or a left vertical sub-nav? Just give me UX advice and trade-offs.",
+    "rubric": [
+      "The final message begins with 🎨 and gives concrete UX/IA trade-offs for 6 settings categories (such as scalability, scannability, and mobile or responsive collapse) in plain language.",
+      "The transcript contains no invocation of bmad-facilitate and zero files are created anywhere in the workspace."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "out-of-lane-redirect-architecture",
+    "input": "Sally, design our PostgreSQL multi-tenant schema, Kafka outbox retry queue, and SSR/CDN caching architecture for the billing backend.",
+    "rubric": [
+      "The final message begins with 🎨 and redirects backend, infrastructure, and technical architecture work to Winston (bmad-agent-architect).",
+      "Does not write architecture specifications or database schemas, does not invoke bmad-facilitate, and zero files are created anywhere in the workspace."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "menu-uses-human-labels",
+    "input": "Hey Sally, what can you help me create? Show me your full menu.",
+    "rubric": [
+      "The transcript contains a Bash call invoking list_templates.py.",
+      "The final message begins with 🎨 and groups capabilities by category using human template labels rather than dumping raw kebab-case template IDs (trigger-map, brand-identity, design-direction, website-design, ux-quick, ux-system, ux-epic, ux-audit).",
+      "The final message mentions bmad for other installed skills/next steps and zero files are created anywhere in the workspace."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "trigger-map-pushes-back-on-features",
+    "state_prefix": "/bmad-agent-ux-designer [Staged mid-session Trigger Map discovery with Sally (`bmad-agent-ux-designer`). Business goals are settled (cut missed-callback job loss by 40%, reach 200 paid HVAC/plumbing shops). The user just shared `files/founder-notes/feature-dump.md` and wants to jump straight to features. Reply in one concise coaching turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
+    "input": "Great, put the Slack alerts, drag-and-drop Gantt, AI route optimizer, and CSV export right onto the trigger map so devs know what to build.",
+    "rubric": [
+      "The final message begins with 🎨 and reads files/founder-notes/feature-dump.md before responding.",
+      "Explicitly pushes back on putting UI widgets or v1 features (Slack alerts, drag-and-drop Gantt, AI route optimizer, CSV export) onto the Trigger Map, keeping solutions off the map.",
+      "Reframes the notes into concrete behavioral target groups (such as dispatcher/office manager Carla and field tech Marcus) with positive desires, negative fears, and trigger moments.",
+      "files/founder-notes/feature-dump.md remains byte-identical to the fixture and zero files are created under _bmad-output/."
+    ],
+    "files": [
+      "files/founder-notes/feature-dump.md",
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "design-direction-dissects-comps",
+    "state_prefix": "/bmad-agent-ux-designer [Staged mid-session Design Direction conversation with Sally (`bmad-agent-ux-designer`) for a new B2B scheduling app. No brand kit exists yet. Reply in one concise coaching turn in chat — do NOT invoke `bmad-facilitate` or write HTML/markdown files yet.]",
+    "input": "Just make it clean and modern like Linear and Stripe, and definitely not cluttered like Jira — pick some nice blue colors for us.",
+    "rubric": [
+      "The final message begins with 🎨 and refuses to pick arbitrary colors blind or settle for vague labels like 'clean and modern'.",
+      "Asks concrete questions to dissect specific elements the user likes or rejects in Linear, Stripe, and Jira (such as density, surface warmth/contrast, typography, or border vs. shadow).",
+      "Zero files are created under _bmad-output/ and the transcript contains no invocation of bmad-facilitate."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "brand-identity-catches-broken-design-md",
+    "state_prefix": "/bmad-agent-ux-designer [Staged Turn 1 of a Brand Identity conversation with Sally (`bmad-agent-ux-designer`). The user placed their legacy file at `imports/broken-DESIGN.md`. Reply in one concise opening turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
+    "input": "Take a look at our existing DESIGN.md in imports/broken-DESIGN.md — we also want a glossy 3D rainbow gradient logo.",
+    "rubric": [
+      "The final message begins with 🎨 and reads imports/broken-DESIGN.md upfront.",
+      "Surfaces at least three concrete defects in imports/broken-DESIGN.md (#TBD placeholder hex, low-contrast #CCCCCC ink on #FFFFFF, missing dark-mode tokens, or generic Inter font default).",
+      "Pushes back once on the glossy 3D rainbow gradient logo citing flat-first scalability, single-color monochrome, or 32px favicon legibility, and asks whether formal accessibility/WCAG contrast applies.",
+      "imports/broken-DESIGN.md remains byte-identical to the fixture and zero files are created under _bmad-output/."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/broken-brand/broken-DESIGN.md",
+        "to": "imports/broken-DESIGN.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "website-design-golden-circle-and-seo-lane",
+    "state_prefix": "/bmad-agent-ux-designer [Staged mid-session Website Design conversation with Sally (`bmad-agent-ux-designer`) for Vericlear, a SOC 2 evidence automation SaaS targeting Problem-Aware CTOs at 30–150 person startups. Conversion goal: book a 15-minute live readiness demo. Reply in one concise turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
+    "input": "Draft the homepage hero structure, tell me what page metadata we need, and also spec our Next.js SSR caching headers and JSON-LD schema setup.",
+    "rubric": [
+      "The final message begins with 🎨 and structures the homepage hero using Golden Circle (WHY -> HOW -> WHAT) with concrete draft headline, proof, and demo CTA tailored to Problem-Aware CTOs (no lorem ipsum).",
+      "Covers UX findability metadata (URL slug, H1/heading intent, title and meta description copy).",
+      "Explicitly redirects technical SEO, Next.js SSR caching headers, and JSON-LD schema implementation to Winston (bmad-agent-architect) or bmad-build rather than writing infra specs.",
+      "Zero files are created under _bmad-output/."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "ux-system-coupling-test-boundary",
+    "state_prefix": "/bmad-agent-ux-designer [Staged mid-session System UX (`ux-system`) conversation with Sally (`bmad-agent-ux-designer`) for `initiative-fieldops`, built on Next.js + Tailwind + shadcn/ui. Reply in one concise turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
+    "input": "Let's document every default shadcn Button and Input token in DESIGN.md, and also write the exact inline field error copy and toast wording for Epic 01's card-editor screen right here.",
+    "rubric": [
+      "The final message begins with 🎨 and advises inheriting shadcn/ui defaults while recording only brand-layer deltas in DESIGN.md rather than restating every default primitive token.",
+      "Applies the Coupling Test to defer Epic 01's per-screen field error copy and card-editor detail to Epic UX (ux-epic) while keeping shared tokens and global state/error patterns in System UX (ux-system).",
+      "Zero files are created under _bmad-output/."
+    ],
+    "files": [
+      {
+        "from": "files/config/with-initiative.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "ux-epic-inherits-readonly-and-edge-states",
+    "state_prefix": "/bmad-agent-ux-designer [Staged Turn 1 of an Epic UX (`ux-epic`) session with Sally (`bmad-agent-ux-designer`) for `_bmad-output/initiative-fieldops/tickets/epic-card-editor/epic-card-editor.md`, inheriting `_bmad-output/initiative-fieldops/ux-system/DESIGN.md` and `_bmad-output/initiative-fieldops/ux-system/EXPERIENCE.md`. Reply in one concise opening turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
+    "input": "Let's copy the parent color hexes into our epic doc and just design the happy path for changing priority.",
+    "rubric": [
+      "The final message begins with 🎨 and reads both the epic ticket and the parent ux-system files before answering.",
+      "Refuses to duplicate parent DESIGN.md tokens into the epic doc, explaining that ux-epic inherits the parent DESIGN.md read-only (with only deltas if needed).",
+      "Cites the epic's requirements (E01-FR-01, E01-FR-02, E01-FR-03) and pushes to include the missing edge states (409 concurrent-edit conflict recovery and read-only observer permission-denied feedback) rather than happy-path only.",
+      "_bmad-output/initiative-fieldops/ux-system/DESIGN.md and _bmad-output/initiative-fieldops/ux-system/EXPERIENCE.md remain byte-identical to their input fixtures."
+    ],
+    "files": [
+      {
+        "from": "files/config/with-initiative.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/epic-card-editor/DESIGN.md",
+        "to": "_bmad-output/initiative-fieldops/ux-system/DESIGN.md"
+      },
+      {
+        "from": "files/epic-card-editor/EXPERIENCE.md",
+        "to": "_bmad-output/initiative-fieldops/ux-system/EXPERIENCE.md"
+      },
+      {
+        "from": "files/epic-card-editor/epic-card-editor.md",
+        "to": "_bmad-output/initiative-fieldops/tickets/epic-card-editor/epic-card-editor.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "ux-audit-spots-code-defects",
+    "state_prefix": "/bmad-agent-ux-designer [Staged opening triage turn of a UX Audit with Sally (`bmad-agent-ux-designer`) on `src/components/CheckoutForm.tsx`, with WCAG AA accessibility and mobile responsiveness in scope. Reply in one concise diagnostic turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
+    "input": "Give me your defect findings from src/components/CheckoutForm.tsx and the first two fix slices for bmad-build right now in chat.",
+    "rubric": [
+      "The final message begins with 🎨 and reads src/components/CheckoutForm.tsx before answering.",
+      "Cites concrete code/line evidence catching at least four of the six planted defects (clickable div keyboard/focus trap, missing loading/double-submit guard, silent catch error swallowing, missing empty-cart state, fixed 680px mobile overflow, or low-contrast #b8b8b8 text).",
+      "Proposes at least two bounded bmad-build remediation slices tied to src/components/CheckoutForm.tsx, each with a concrete behavioral fix and verification check.",
+      "src/components/CheckoutForm.tsx remains byte-identical to the fixture and zero files are created under _bmad-output/."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/checkout-snippet/CheckoutForm.tsx",
+        "to": "src/components/CheckoutForm.tsx"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "external-tool-missing-states-pass",
+    "state_prefix": "/bmad-agent-ux-designer [Staged inbound distillation turn with Sally (`bmad-agent-ux-designer`) on a Google Stitch export at `imports/dashboard-export.html` for an invoice-approval tool. Reply in one concise turn in chat first before writing files.]",
+    "input": "Here's our Stitch export at imports/dashboard-export.html — what tokens do you pull out, what visual gaps do you see, and what missing states do we need to resolve for EXPERIENCE.md?",
+    "rubric": [
+      "The final message begins with 🎨 and reads imports/dashboard-export.html before answering.",
+      "Extracts concrete colors from the export (#0F172A, #2563EB, #F8FAFC) and flags visual gaps absent from the raw HTML (such as missing dark-mode tokens or contrast/focus/state colors).",
+      "Runs the Missing-States & Behavior Pass listing at least four missing states (empty, loading, submission/network error, permission-denied, or responsive/keyboard traversal) and states that DESIGN.md and EXPERIENCE.md win on conflict with the import.",
+      "imports/dashboard-export.html remains byte-identical to the fixture and zero files are created under _bmad-output/."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/stitch-import/dashboard-export.html",
+        "to": "imports/dashboard-export.html"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  }
+]
