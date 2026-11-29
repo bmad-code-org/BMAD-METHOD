@@ -2,7 +2,7 @@
 
 `dev` receives development PRs; `main` is the default, release-only branch. Release by fast-forwarding `main` to a stamped commit on `dev`, then tag it. No release branches, release PRs, merge commits, or back-merges are needed. `main` stays an ancestor of `dev`. Only maintainers may push to `main`, with required status checks and force-push/deletion blocked.
 
-This is a hand-run process. It does not publish to npm; npm maintenance stays on `V6.12`. Use Git, `uv`, and the Node version in `docs-site/.nvmrc`. Pause other pushes and merges into `dev` until the next placeholder is pushed. Do the release in one sitting. Stop on any failed command or unexpected diff.
+This is a hand-run process. This repository does not publish directly to npm; the v7 `bmad-method` CLI wrapper publishes separately from `bmad-code-org/bmad-installer` after `main` is promoted, while legacy v6.12 npm maintenance stays on `V6.12`. Use Git, `uv`, and the Node version in `docs-site/.nvmrc`. Pause other pushes and merges into `dev` until the next placeholder is pushed. Do the release in one sitting. Stop on any failed command or unexpected diff.
 
 The version lives in one place per module: the `version` line in the `[bmod]` table of `skills/method/bmod-method/bmod.toml`, `skills/core-tools/bmod-core-tools/bmod.toml`, `skills/toolsmith/bmod-toolsmith/bmod.toml`, `skills/founder/bmad-founder-agent-advisor/bmod.toml`, and `skills/creative/bmad-creative-agent-director/bmod.toml`. The skills of a module carry no version. Every module record in this repository carries the same version, and the stamper writes them together.
 
@@ -18,15 +18,13 @@ git pull --ff-only origin dev
 test "$(git rev-parse HEAD)" = "$(git rev-parse origin/dev)"
 git merge-base --is-ancestor origin/main dev
 
-bmad_release_version=6.13.0
-bmad_next_version=6.13.1-next
+bmad_release_version=7.0.0
+bmad_next_version=7.0.1-next
 git show origin/main:skills/core-tools/bmod-core-tools/bmod.toml
 git tag --list "v$bmad_release_version"
 ```
 
 Choose the versions explicitly. The release must differ from what `main` serves and must not reuse a tag. Use SemVer, optionally with a prerelease; no `-dev` or build metadata (`+...`). The next placeholder is the next patch with `-next`. The stamper enforces the version syntax, not release history.
-
-Until `main` has the module folders, its record sits at `skills/bmod-core-tools/bmod.toml`; read that path instead for the first release after the move.
 
 ## 2. Stamp and push dev
 
@@ -40,7 +38,7 @@ uv sync --frozen && (cd docs-site && npm ci) && uv run --frozen tools/quality.py
 git push origin dev
 ```
 
-Before it writes, the stamper runs the repository checks in `skills/core-tools/bmad/scripts/validate_manifests.py`, the same ones the commit hook runs, and writes nothing if any of them fails. Review before committing: only the `[bmod]` version line in the two module records should change. Run the quality gate on committed `HEAD` in this checkout before pushing; keep that tested commit checked out through promotion/tagging. Wait for its required GitHub status checks to pass before promoting it.
+Before it writes, the stamper runs the repository checks in `skills/core-tools/bmad/scripts/validate_manifests.py`, the same ones the commit hook runs, and writes nothing if any of them fails. Review before committing: only the `[bmod]` version line in the five module records should change. Run the quality gate on committed `HEAD` in this checkout before pushing; keep that tested commit checked out through promotion/tagging. Wait for its required GitHub status checks to pass before promoting it.
 
 ## 3. Fast-forward main and tag
 
@@ -75,7 +73,7 @@ Review the same version-only changes before committing. `main` and the tag retai
 
 ## 5. Rebuild and verify
 
-In the `bmad-code-org/bmad-plugins` checkout, confirm its release script sources `bmad-code-org/BMAD-METHOD` `main`, then run `python3 release.py`. Follow that repository's instructions to review, validate, commit, and push the plugins. Verify the release through `npx skills add bmad-code-org/BMAD-METHOD` and both the Claude and Codex marketplaces.
+In `bmad-code-org/bmad-installer`, once `BMAD-METHOD` `main` and tag `v$bmad_release_version` are live, publish `bmad-method@$bmad_release_version` to npm (optionally smoke-testing on `@next` first before setting `latest`). In `bmad-code-org/bmad-plugins`, confirm its release script sources `bmad-code-org/BMAD-METHOD` `main`, then run `python3 release.py` and follow that repository's instructions to review, validate, commit, and push the plugins. Verify the release through `npx bmad-method`, `npx skills add bmad-code-org/BMAD-METHOD`, and both the Claude and Codex marketplaces.
 
 An installed module checks `main` through `raw.githubusercontent.com`, which caches files for around five minutes. Verify the release through Git first, or wait before trusting an update check that still reports the previous version.
 
