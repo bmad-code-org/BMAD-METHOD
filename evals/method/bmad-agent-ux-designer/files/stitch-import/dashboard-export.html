@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ApproveFlow — Invoice Queue</title>
+  <style>
+    body { margin: 0; font-family: Inter, sans-serif; background: #F8FAFC; color: #0F172A; }
+    .topbar { background: #0F172A; color: #FFFFFF; padding: 14px 24px; display: flex; justify-content: space-between; }
+    .wrap { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; }
+    .btn { background: #2563EB; color: #FFFFFF; border: none; border-radius: 6px; padding: 8px 14px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #E2E8F0; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <strong>ApproveFlow</strong>
+    <span>AP Manager</span>
+  </header>
+  <main class="wrap">
+    <section class="card">
+      <h1>Pending Invoice Approvals</h1>
+      <table>
+        <thead>
+          <tr><th>Vendor</th><th>Invoice</th><th>Amount</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Northwind Freight</td>
+            <td>INV-4092</td>
+            <td>$4,250.00</td>
+            <td><button class="btn">Approve</button></td>
+          </tr>
+          <tr>
+            <td>Redwood Cloud</td>
+            <td>INV-4093</td>
+            <td>$1,180.00</td>
+            <td><button class="btn">Approve</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>
