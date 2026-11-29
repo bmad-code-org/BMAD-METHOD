@@ -41,6 +41,8 @@ Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, project p
 | `core.models` / `core.models.<harness>` | Personal | Ordered model preference lists per semantic tier (`quick`, `standard`, `deep`, optional `router` for System-1 decisioning/routing models such as Gemini Decision or Jev); entries may be plain model names or `{ model, tool }` tables for models delivered over a CLI or MCP; unlike generic list appends, a higher-priority layer or harness table replaces the list for that tier (and an explicit empty list `[]` clears it before fallback to `standard`, where empty `standard` means the active session model); tracks `seen_models` deltas per harness |
 | `core.capabilities` / `core.capabilities.<harness>` | Personal | Interactive harness flags (`subagents`, `inline_visuals`, `computer_use`, `browser_interaction`) with optional per-harness overrides |
 | `core.tooling` | Personal | Detected local CLIs (`clis`), deep-research MCPs/subscriptions (`deep_research`), media/visual tools (`media`), external doc/storage/hosting services (`external_services`), per-domain `preferred` picks, and `ignore` opt-outs |
+| `core.knowledge_sources.<id>` | Team / Personal | Named read-in context sources (`kind`: `mcp` \| `cli` \| `path` \| `url`, `target`, optional `tool`, `scope`, `guidance`, `mode`) where existing team or personal truth lives |
+| `core.artifact_destinations.<id>` | Team / Personal | Named one-way write-out projections (`kind`: `mcp` \| `cli` \| `path` \| `host`, `target`, `for`, optional `tool`, `format`, `mode`, `guidance`) where finished artifacts publish or preview |
 | `modules.method.repo_topology` | Team | `monorepo` (default) for a single repository, or `polyrepo` when this repository is one of several sibling repositories; setup detects clues and asks you to confirm |
 | `modules.core-tools.design_system` | Team | Optional path to your brand guide, `DESIGN.md`, CSS tokens, or design-system folder used when rendering facilitated HTML pages |
 | `modules.founder.record_folder` | Team | Folder holding Nadia's business record (defaults to `company/`) |
@@ -48,6 +50,60 @@ Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, project p
 | `modules.creative.voice_guide` | Personal | Personal writing or speaking voice guide path (for example, `~/.bmad/voice-bible.md`) |
 
 Custom modules you install add their own setup questions under `modules.<code>.<key>`; see [Module Files](./module-files.md).
+
+## Knowledge Sources and Artifact Destinations
+
+BMad splits external integrations cleanly by direction under `[core]` so teams and individuals do not have to repeat the same Confluence space, Notion workspace, Obsidian vault, sibling repo, or preview host in every skill:
+
+- **`[core.knowledge_sources.<id>]`** *(read-in)*: Declares where existing team or personal context lives (`kind = "mcp" | "cli" | "path" | "url"`, `target`, optional `tool` matching a detected CLI or `core.tooling.external_services` entry, optional `scope` tags such as `["architecture", "product"]`, `guidance`, and `mode = "active" | "disabled"`).
+- **`[core.artifact_destinations.<id>]`** *(write-out / projection)*: Declares where finished deliverables project (`kind = "mcp" | "cli" | "path" | "host"`, `target`, `for` artifact category tags or `["*"]`, optional `tool`, `format = "markdown" | "html" | "both"`, `mode = "ask" | "manual" | "auto" | "disabled"`, and `guidance`).
+
+```toml
+# Team layer: _bmad/custom/config.toml (committed)
+[core.knowledge_sources.eng-confluence]
+kind = "mcp"
+tool = "atlassian"
+target = "space=ENG"
+scope = ["architecture", "product"]
+guidance = "Consult ADRs before assuming stack choices; live repo code still wins on conflict."
+
+[core.artifact_destinations.team-confluence]
+kind = "mcp"
+tool = "atlassian"
+target = "space=PRODUCT, parent=Planning"
+for = ["prd", "architecture", "research"]
+mode = "ask"
+
+[core.artifact_destinations.staging-previews]
+kind = "host"
+tool = "gh"
+target = "gh-pages"
+for = ["html-preview", "mockups"]
+format = "html"
+mode = "ask"
+```
+
+```toml
+# Global personal layer: ~/.bmad/config.toml (complete personal entries shared across projects)
+[core.knowledge_sources.personal-vault]
+kind = "mcp"
+tool = "vault-brain"
+target = "vault=main"
+scope = ["research", "creative"]
+```
+
+```toml
+# Project personal layer: _bmad/custom/config.user.toml (gitignored; highest priority)
+# Sparse override: flip mode on an inherited team destination without copying its other fields
+[core.artifact_destinations.team-confluence]
+mode = "auto"
+```
+
+Three rules govern every destination:
+
+- **Canonical source of truth vs. projection:** Your local repository and `{output_folder}` (or module record folder) remain the canonical source of truth. `artifact_destinations` are one-way downstream projections so local files never silently diverge or get lost if an external service is unavailable.
+- **Explicit confirmation by default:** Every destination defaults to `mode = "ask"`, meaning skills must show the exact destination and payload summary before executing any external write. Use `mode = "manual"` for on-request-only targets, `mode = "auto"` only when explicitly opted in (unfinished drafts still require confirmation), and `mode = "disabled"` in a higher layer to mute an inherited entry.
+- **Layering and backward compatibility:** Shared team entries belong in `_bmad/custom/config.toml` (committed). Complete personal entries shared across projects belong in `~/.bmad/config.toml` (lowest priority), while project-specific personal entries and sparse overrides of team entries (such as changing `mode`, `scope`, or `for`) belong in `_bmad/custom/config.user.toml` (highest priority). Replacing `scope` or `for` in a higher layer replaces that entry's tag list cleanly rather than appending stale tags. Existing per-skill `workflow.external_sources` and `workflow.external_handoffs` overrides remain supported and merge alongside central entries.
 
 ## Per-Skill Override Files
 

@@ -12,8 +12,9 @@ Separates deterministic offline inspection from live agent-turn introspection:
   Layer 2 exact/prefix matches in `assets/model-catalog.toml` -> Layer 3 `unclassified`
   with zero heuristic guessing) and computes `seen_models` deltas.
 - `write`: validates and atomically merges confirmed `[core.models]`, `[core.capabilities]`,
-  and `[core.tooling]` updates into global `~/.bmad/config.toml` or project personal config
-  with clean sandbox write fallback.
+  `[core.tooling]`, `[core.knowledge_sources]`, and `[core.artifact_destinations]` updates
+  into global `~/.bmad/config.toml`, project team `_bmad/custom/config.toml`, or project
+  personal `_bmad/custom/config.user.toml` with clean sandbox write fallback.
 """
 
 from __future__ import annotations
@@ -56,9 +57,14 @@ from config_utils import (  # noqa: E402
     normalize_harness_slug,
     parse_literal_string_list,
     parse_model_entries,
+    project_team_config_path,
     project_user_config_path,
+    resolve_artifact_destinations,
     resolve_capabilities,
+    resolve_knowledge_sources,
     resolve_models,
+    validate_artifact_destination_partial,
+    validate_knowledge_source_partial,
 )
 
 CLI_GROUPS: dict[str, tuple[str, ...]] = {
@@ -443,6 +449,8 @@ def scan_environment(
     merged = merge_layers(layers)
     models = resolve_models(layers, harness=harness_hint)
     caps = resolve_capabilities(merged, harness=harness_hint)
+    sources = resolve_knowledge_sources(layers, project_root=project_root)
+    destinations = resolve_artifact_destinations(layers, project_root=project_root)
     default_catalog = (
         catalog_path
         if catalog_path is not None
@@ -450,6 +458,7 @@ def scan_environment(
     )
 
     global_config_path = (resolved_global / "config.toml") if resolved_global is not None else None
+    project_team_path = project_team_config_path(project_root) if project_root is not None else None
     project_user_path = project_user_config_path(project_root) if project_root is not None else None
 
     return {
@@ -465,9 +474,15 @@ def scan_environment(
             "capabilities_configured": caps["configured"],
             "capabilities": caps["capabilities"],
             "preferred_tools": caps["tooling"]["preferred"],
+            "external_services": caps["tooling"]["external_services"],
+            "knowledge_sources_configured": sources["configured"],
+            "knowledge_sources": sources["sources"],
+            "artifact_destinations_configured": destinations["configured"],
+            "artifact_destinations": destinations["destinations"],
         },
         "target_paths": {
             "global_config": str(global_config_path) if global_config_path is not None else None,
+            "project_team_config": str(project_team_path) if project_team_path is not None else None,
             "project_user_config": str(project_user_path) if project_user_path is not None else None,
         },
     }
@@ -491,7 +506,7 @@ def _compact_tier_entries(entries: list[dict[str, str]]) -> list[Any]:
 def _validate_write_payload(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ConfigError("write payload must be a JSON object")
-    allowed_top = {"models", "capabilities", "tooling"}
+    allowed_top = {"models", "capabilities", "tooling", "knowledge_sources", "artifact_destinations"}
     extra_top = set(payload) - allowed_top
     if extra_top:
         raise ConfigError(f"unsupported top-level keys in write payload: {', '.join(sorted(extra_top))}")
@@ -538,6 +553,24 @@ def _validate_write_payload(payload: Any) -> dict[str, Any]:
         if not isinstance(raw_tooling, dict):
             raise ConfigError("`tooling` must be an object")
         validated["tooling"] = _validate_tooling_block(raw_tooling)
+
+    if "knowledge_sources" in payload:
+        raw_sources = payload["knowledge_sources"]
+        if not isinstance(raw_sources, dict):
+            raise ConfigError("`knowledge_sources` must be an object")
+        validated["knowledge_sources"] = {
+            entry_id: validate_knowledge_source_partial(entry_id, raw_entry, label="knowledge_sources")
+            for entry_id, raw_entry in raw_sources.items()
+        }
+
+    if "artifact_destinations" in payload:
+        raw_dests = payload["artifact_destinations"]
+        if not isinstance(raw_dests, dict):
+            raise ConfigError("`artifact_destinations` must be an object")
+        validated["artifact_destinations"] = {
+            entry_id: validate_artifact_destination_partial(entry_id, raw_entry, label="artifact_destinations")
+            for entry_id, raw_entry in raw_dests.items()
+        }
 
     return validated
 
@@ -753,6 +786,25 @@ def _merge_profile_into_config(existing: dict[str, Any], update: dict[str, Any])
                 # clis, ignore, deep_research, media, external_services replace with the confirmed snapshot
                 tooling_dst[key] = copy.deepcopy(value)
 
+    for section in ("knowledge_sources", "artifact_destinations"):
+        if section not in update:
+            continue
+        section_dst = core.get(section)
+        if section_dst is None:
+            section_dst = {}
+            core[section] = section_dst
+        elif not isinstance(section_dst, dict):
+            raise ConfigError(f"existing `core.{section}` is not a table")
+        for entry_id, partial in update[section].items():
+            entry_dst = section_dst.get(entry_id)
+            if entry_dst is None:
+                entry_dst = {}
+                section_dst[entry_id] = entry_dst
+            elif not isinstance(entry_dst, dict):
+                raise ConfigError(f"existing `core.{section}.{entry_id}` is not a table")
+            for field, field_val in partial.items():
+                entry_dst[field] = copy.deepcopy(field_val)
+
     return merged
 
 
@@ -827,9 +879,10 @@ def _is_table_array(value: Any) -> bool:
     return isinstance(value, list) and bool(value) and all(isinstance(item, dict) for item in value)
 
 
-def _is_inline_toggle(key: str, value: Any) -> bool:
+def _is_inline_toggle(path: tuple[str, ...], key: str, value: Any) -> bool:
     return (
-        key in ("computer_use", "browser_interaction")
+        path[:2] == ("core", "capabilities")
+        and key in ("computer_use", "browser_interaction")
         and isinstance(value, dict)
         and not any(isinstance(v, dict) for v in value.values())
     )
@@ -845,7 +898,7 @@ def render_toml_document(data: dict[str, Any]) -> str:
         table_arrays: list[tuple[str, list[dict[str, Any]]]] = []
 
         for key, value in table.items():
-            if _is_inline_toggle(key, value):
+            if _is_inline_toggle(path, key, value):
                 scalars.append(f"{_toml_key(key)} = {_toml_value(value)}")
             elif isinstance(value, dict):
                 subtables.append((key, value))
@@ -912,7 +965,19 @@ def _target_lock(target: Path) -> Iterator[None]:
         os.close(fd)
 
 
-def _atomic_write_text(target: Path, content: str) -> None:
+def _public_file_mode(target: Path) -> int:
+    """Return existing regular file mode if present, else standard umask-respecting mode (0o666 & ~umask)."""
+    try:
+        if target.exists() and not _is_link(target) and target.is_file():
+            return target.stat().st_mode & 0o777
+    except OSError:
+        pass
+    mask = os.umask(0o022)
+    os.umask(mask)
+    return 0o666 & ~mask
+
+
+def _atomic_write_text(target: Path, content: str, *, private: bool = True) -> None:
     if _is_link(target) or _is_link(target.parent):
         raise OSError(f"refusing to write through symlink or junction: {target}")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -924,6 +989,8 @@ def _atomic_write_text(target: Path, content: str) -> None:
         fd = os.open(tmp, flags, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(content)
+        if not private and sys.platform != "win32":
+            os.chmod(tmp, _public_file_mode(target))
         if _is_link(target):
             raise OSError(f"refusing to replace symlinked file: {target}")
         os.replace(tmp, target)
@@ -935,7 +1002,34 @@ def _atomic_write_text(target: Path, content: str) -> None:
         raise
 
 
-def _write_single_target(target: Path, update: dict[str, Any]) -> None:
+def _lower_layers_for_scope(
+    scope: str,
+    *,
+    project_root: Path | None,
+    resolved_global: Path | None,
+) -> tuple[dict[str, Any], ...]:
+    """Return existing central config layers strictly below `scope` for sparse-override validation.
+
+    Committed team config (`scope == "team"`) validates solely against committed project layers
+    so a personal `~/.bmad/config.toml` entry can never let an incomplete team entry pass.
+    """
+    layers: list[dict[str, Any]] = []
+    if scope == "project" and resolved_global is not None:
+        layers.append(load_toml(resolved_global / "config.toml", ignore_os_error=True))
+    if scope in ("team", "project") and project_root is not None:
+        layers.append(load_toml(project_root / "_bmad" / "config.toml"))
+    if scope == "project" and project_root is not None:
+        layers.append(load_toml(project_team_config_path(project_root)))
+    return tuple(layers)
+
+
+def _write_single_target(
+    target: Path,
+    update: dict[str, Any],
+    *,
+    lower_layers: tuple[dict[str, Any], ...] = (),
+    private: bool = True,
+) -> None:
     with _target_lock(target):
         exists = target.exists()
         if exists:
@@ -956,8 +1050,12 @@ def _write_single_target(target: Path, update: dict[str, Any]) -> None:
         else:
             existing = {}
         merged = _merge_profile_into_config(existing, update)
+        if "knowledge_sources" in update:
+            resolve_knowledge_sources((*lower_layers, merged))
+        if "artifact_destinations" in update:
+            resolve_artifact_destinations((*lower_layers, merged))
         rendered = render_toml_document(merged)
-        _atomic_write_text(target, rendered)
+        _atomic_write_text(target, rendered, private=private)
 
 
 def _shadow_stale_global_clis(update: dict[str, Any], resolved_global: Path | None) -> dict[str, Any]:
@@ -990,15 +1088,34 @@ def write_profile(
     use_default_global: bool = True,
     fallback_to_project: bool = False,
 ) -> tuple[int, dict[str, Any]]:
-    """Validate and atomically write user model/capability/tooling settings with sandbox fallback."""
+    """Validate and atomically write core profile, knowledge source, or destination settings with sandbox fallback."""
     update = _validate_write_payload(payload)
     resolved_global = global_bmad_dir() if (global_dir is None and use_default_global) else global_dir
+
+    needs_lower = "knowledge_sources" in update or "artifact_destinations" in update
+
+    def _reject_linked_bmad(root: Path) -> None:
+        bmad_dir = root / "_bmad"
+        if _is_link(bmad_dir):
+            raise OSError(f"refusing to write through symlink or junction: {bmad_dir}")
+
+    def _write_with_scope(target: Path, target_update: dict[str, Any], target_scope: str) -> None:
+        if project_root is not None and target_scope in ("team", "project"):
+            _reject_linked_bmad(project_root)
+        kwargs: dict[str, Any] = {}
+        if needs_lower:
+            kwargs["lower_layers"] = _lower_layers_for_scope(
+                target_scope, project_root=project_root, resolved_global=resolved_global
+            )
+        if target_scope == "team":
+            kwargs["private"] = False
+        _write_single_target(target, target_update, **kwargs)
 
     if scope == "global":
         if resolved_global is None:
             if fallback_to_project and project_root is not None:
                 project_target = project_user_config_path(project_root)
-                _write_single_target(project_target, _shadow_stale_global_clis(update, resolved_global))
+                _write_with_scope(project_target, _shadow_stale_global_clis(update, resolved_global), "project")
                 return 0, {
                     "status": "written",
                     "scope": "project",
@@ -1024,7 +1141,7 @@ def write_profile(
         except OSError as error:
             if fallback_to_project and project_root is not None:
                 project_target = project_user_config_path(project_root)
-                _write_single_target(project_target, _shadow_stale_global_clis(update, resolved_global))
+                _write_with_scope(project_target, _shadow_stale_global_clis(update, resolved_global), "project")
                 return 0, {
                     "status": "written",
                     "scope": "project",
@@ -1039,11 +1156,29 @@ def write_profile(
                 "error": str(error),
             }
 
+    if scope == "team":
+        if project_root is None:
+            raise ConfigError("--project-root is required when --scope team is used")
+        personal_only = sorted(set(update) & {"models", "capabilities", "tooling"})
+        if personal_only:
+            raise ConfigError(
+                f"personal-only keys ({', '.join(personal_only)}) cannot be written with `--scope team`; "
+                "write them with `--scope global` or `--scope project`"
+            )
+        team_target = project_team_config_path(project_root)
+        _write_with_scope(team_target, update, "team")
+        return 0, {
+            "status": "written",
+            "scope": "team",
+            "path": str(team_target),
+            "fallback_used": False,
+        }
+
     if scope == "project":
         if project_root is None:
             raise ConfigError("--project-root is required when --scope project is used")
         project_target = project_user_config_path(project_root)
-        _write_single_target(project_target, _shadow_stale_global_clis(update, resolved_global))
+        _write_with_scope(project_target, _shadow_stale_global_clis(update, resolved_global), "project")
         return 0, {
             "status": "written",
             "scope": "project",
@@ -1100,10 +1235,10 @@ def main(argv: list[str] | None = None) -> int:
 
     write_p = subparsers.add_parser(
         "write",
-        help="Validate and atomically merge confirmed models, capabilities, and tooling into user config.",
+        help="Validate and atomically merge confirmed models, capabilities, tooling, knowledge sources, and artifact destinations into config.",
     )
     write_p.add_argument("--input", required=True, help="JSON payload (file path, inline JSON, or `-` for stdin).")
-    write_p.add_argument("--scope", choices=("global", "project"), default="global")
+    write_p.add_argument("--scope", choices=("global", "project", "team"), default="global")
     write_p.add_argument("--project-root", type=Path)
     write_p.add_argument("--global-dir", type=Path, help="Override ~/.bmad directory (primarily for tests).")
     write_p.add_argument(
@@ -1152,7 +1287,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             _write_json(report)
             return code
-    except (ConfigError, json.JSONDecodeError, OSError) as error:
+    except (ConfigError, json.JSONDecodeError, OSError, UnicodeError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1
     return 0

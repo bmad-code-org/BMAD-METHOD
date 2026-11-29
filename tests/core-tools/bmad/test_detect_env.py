@@ -350,10 +350,10 @@ class DetectEnvTests(unittest.TestCase):
 
             payload = {"models": {"quick": ["fast-a"]}}
 
-            def fail_global(target: Path, update: dict) -> None:
+            def fail_global(target: Path, update: dict, **kwargs) -> None:
                 if target.parent == global_dir:
                     raise PermissionError("read-only home")
-                original_write(target, update)
+                original_write(target, update, **kwargs)
 
             original_write = detect_env._write_single_target
             with mock.patch.object(detect_env, "_write_single_target", side_effect=fail_global):
@@ -573,6 +573,221 @@ class DetectEnvTests(unittest.TestCase):
                     fallback_to_project=True,
                     project_root=root,
                 )
+
+    def test_write_and_scan_knowledge_sources_and_artifact_destinations(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "project"
+            global_dir = Path(temp_dir) / "global"
+            (root / "_bmad" / "custom").mkdir(parents=True)
+            global_dir.mkdir(parents=True)
+            (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
+
+            # Write shared team knowledge source + artifact destination to _bmad/custom/config.toml
+            team_code, team_report = detect_env.write_profile(
+                {
+                    "knowledge_sources": {
+                        "eng-confluence": {
+                            "kind": "mcp",
+                            "tool": "atlassian",
+                            "target": "space=ENG",
+                            "scope": ["architecture", "product"],
+                            "guidance": "Consult ADRs before assuming stack choices.",
+                        }
+                    },
+                    "artifact_destinations": {
+                        "team-confluence": {
+                            "kind": "mcp",
+                            "tool": "atlassian",
+                            "target": "space=PRODUCT, parent=Planning",
+                            "for": ["prd", "architecture"],
+                            "mode": "ask",
+                        }
+                    },
+                },
+                scope="team",
+                project_root=root,
+                global_dir=global_dir,
+                use_default_global=False,
+            )
+            self.assertEqual(team_code, 0)
+            self.assertEqual(team_report["scope"], "team")
+            team_path = root / "_bmad" / "custom" / "config.toml"
+            self.assertEqual(Path(team_report["path"]), team_path)
+            self.assertIn("[core.knowledge_sources.eng-confluence]", team_path.read_text(encoding="utf-8"))
+            self.assertIn("[core.artifact_destinations.team-confluence]", team_path.read_text(encoding="utf-8"))
+
+            # Sparse personal override on top of team destination succeeds via --scope project
+            user_code, user_report = detect_env.write_profile(
+                {
+                    "artifact_destinations": {
+                        "team-confluence": {"mode": "auto"},
+                    }
+                },
+                scope="project",
+                project_root=root,
+                global_dir=global_dir,
+                use_default_global=False,
+            )
+            self.assertEqual(user_code, 0)
+            self.assertEqual(user_report["scope"], "project")
+
+            # Incomplete brand-new active entry is rejected without corrupting disk
+            with self.assertRaisesRegex(ConfigError, "non-empty `for`"):
+                detect_env.write_profile(
+                    {
+                        "artifact_destinations": {
+                            "incomplete-host": {"kind": "host", "target": "gh-pages"},
+                        }
+                    },
+                    scope="team",
+                    project_root=root,
+                    global_dir=global_dir,
+                    use_default_global=False,
+                )
+
+            # Global personal source written to ~/.bmad/config.toml
+            global_code, _ = detect_env.write_profile(
+                {
+                    "knowledge_sources": {
+                        "personal-vault": {
+                            "kind": "path",
+                            "target": "~/vault",
+                            "scope": ["research"],
+                        }
+                    }
+                },
+                scope="global",
+                project_root=root,
+                global_dir=global_dir,
+                use_default_global=False,
+            )
+            self.assertEqual(global_code, 0)
+
+            # Scan reports both team + global + project personal merged state and project_team_config path
+            scan = detect_env.scan_environment(
+                project_root=root,
+                global_dir=global_dir,
+                use_default_global=False,
+                env={},
+                which_fn=lambda _: None,
+            )
+            self.assertTrue(scan["existing"]["knowledge_sources_configured"])
+            self.assertTrue(scan["existing"]["artifact_destinations_configured"])
+            self.assertEqual(
+                {s["id"] for s in scan["existing"]["knowledge_sources"]},
+                {"personal-vault", "eng-confluence"},
+            )
+            self.assertEqual(scan["existing"]["artifact_destinations"][0]["mode"], "auto")
+            self.assertEqual(Path(scan["target_paths"]["project_team_config"]), team_path)
+
+            # CLI write --scope team via stdin
+            cli_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "write",
+                    "--scope",
+                    "team",
+                    "--project-root",
+                    str(root),
+                    "--global-dir",
+                    str(global_dir),
+                    "--input",
+                    "-",
+                ],
+                input=json.dumps(
+                    {
+                        "artifact_destinations": {
+                            "staging-pages": {
+                                "kind": "host",
+                                "tool": "gh",
+                                "target": "gh-pages",
+                                "for": ["html-preview"],
+                            }
+                        }
+                    }
+                ),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(cli_res.returncode, 0, msg=cli_res.stderr)
+            self.assertEqual(json.loads(cli_res.stdout)["scope"], "team")
+            # Earlier team entries preserved alongside new entry
+            team_text = team_path.read_text(encoding="utf-8")
+            self.assertIn("[core.artifact_destinations.team-confluence]", team_text)
+            self.assertIn("[core.artifact_destinations.staging-pages]", team_text)
+
+            # Committed team config is NOT forced to 0o600 on POSIX
+            if sys.platform != "win32":
+                self.assertNotEqual(team_path.stat().st_mode & 0o777, 0o600)
+
+            # --scope team rejects personal-only keys (`models`, `capabilities`, `tooling`)
+            with self.assertRaisesRegex(ConfigError, "personal-only keys"):
+                detect_env.write_profile(
+                    {"models": {"quick": ["fast"]}, "knowledge_sources": {"a": {"kind": "url", "target": "https://x"}}},
+                    scope="team",
+                    project_root=root,
+                    global_dir=global_dir,
+                    use_default_global=False,
+                )
+
+            # --scope team MUST NOT borrow required fields from personal ~/.bmad/config.toml
+            with self.assertRaisesRegex(ConfigError, "missing required `kind`"):
+                detect_env.write_profile(
+                    {"knowledge_sources": {"personal-vault": {"guidance": "Should fail in team scope"}}},
+                    scope="team",
+                    project_root=root,
+                    global_dir=global_dir,
+                    use_default_global=False,
+                )
+
+            # Entry named `computer_use` under knowledge_sources renders as regular subtable, not inline toggle
+            cu_code, _ = detect_env.write_profile(
+                {"knowledge_sources": {"computer_use": {"kind": "url", "target": "https://docs.example.com"}}},
+                scope="team",
+                project_root=root,
+                global_dir=global_dir,
+                use_default_global=False,
+            )
+            self.assertEqual(cu_code, 0)
+            self.assertIn("[core.knowledge_sources.computer_use]", team_path.read_text(encoding="utf-8"))
+
+            # --scope global --fallback-to-project works for knowledge_sources when global write is blocked
+            def block_global(target: Path, update: dict, **kwargs) -> None:
+                if target.parent == global_dir:
+                    raise PermissionError("sandbox blocked home")
+                original_write(target, update, **kwargs)
+
+            original_write = detect_env._write_single_target
+            with mock.patch.object(detect_env, "_write_single_target", side_effect=block_global):
+                fb_code, fb_report = detect_env.write_profile(
+                    {"knowledge_sources": {"fallback-src": {"kind": "url", "target": "https://example.org"}}},
+                    scope="global",
+                    project_root=root,
+                    global_dir=global_dir,
+                    use_default_global=False,
+                    fallback_to_project=True,
+                )
+                self.assertEqual(fb_code, 0)
+                self.assertTrue(fb_report["fallback_used"])
+                self.assertEqual(fb_report["scope"], "project")
+
+            # Symlinked `_bmad/` parent is refused on team/project write
+            if sys.platform != "win32":
+                linked_proj = Path(temp_dir) / "linked-proj"
+                linked_proj.mkdir()
+                real_bmad = Path(temp_dir) / "real-bmad"
+                (real_bmad / "custom").mkdir(parents=True)
+                (linked_proj / "_bmad").symlink_to(real_bmad)
+                with self.assertRaisesRegex(OSError, "symlink or junction"):
+                    detect_env.write_profile(
+                        {"knowledge_sources": {"s": {"kind": "url", "target": "https://example.com"}}},
+                        scope="team",
+                        project_root=linked_proj,
+                        global_dir=global_dir,
+                        use_default_global=False,
+                    )
 
 
 if __name__ == "__main__":

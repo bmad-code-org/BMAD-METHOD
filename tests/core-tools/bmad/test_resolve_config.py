@@ -222,6 +222,182 @@ class ResolveConfigCliTests(unittest.TestCase):
             bad_tier = self._run(root, "--tier", "deep")
             self.assertNotEqual(bad_tier.returncode, 0)
 
+    def test_resolve_sources_and_destinations_cli_modes(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "project"
+            fake_home = Path(temp_dir) / "home"
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+            (fake_home / ".bmad").mkdir(parents=True)
+
+            (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
+            (fake_home / ".bmad" / "config.toml").write_text(
+                "[core.knowledge_sources.personal-vault]\n"
+                'kind = "mcp"\n'
+                'tool = "vault-brain"\n'
+                'target = "vault=main"\n'
+                'scope = ["research"]\n',
+                encoding="utf-8",
+            )
+            (custom / "config.toml").write_text(
+                "[core.knowledge_sources.team-wiki]\n"
+                'kind = "url"\n'
+                'target = "https://wiki.example.com"\n\n'
+                "[core.artifact_destinations.team-confluence]\n"
+                'kind = "mcp"\n'
+                'tool = "atlassian"\n'
+                'target = "space=PRODUCT"\n'
+                'for = ["prd", "architecture"]\n\n'
+                "[core.artifact_destinations.preview-host]\n"
+                'kind = "host"\n'
+                'tool = "gh"\n'
+                'target = "gh-pages"\n'
+                'for = ["html-preview"]\n',
+                encoding="utf-8",
+            )
+            (custom / "config.user.toml").write_text(
+                '[core.artifact_destinations.team-confluence]\nmode = "auto"\n',
+                encoding="utf-8",
+            )
+
+            env = os.environ.copy()
+            env["HOME"] = str(fake_home)
+            env["USERPROFILE"] = str(fake_home)
+
+            # Standalone --resolve-sources with --scope and --legacy-external-sources
+            src_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--project-root",
+                    str(root),
+                    "--resolve-sources",
+                    "--scope",
+                    "research",
+                    "--legacy-external-sources",
+                    json.dumps(["Legacy MCP rule"]),
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(src_res.returncode, 0, msg=src_res.stderr)
+            src_data = json.loads(src_res.stdout)
+            self.assertEqual([s["id"] for s in src_data["sources"]], ["personal-vault", "team-wiki"])
+            self.assertEqual(len(src_data["combined"]), 3)
+            self.assertEqual(src_data["combined"][-1], {"origin": "legacy", "directive": "Legacy MCP rule"})
+
+            # Standalone --resolve-destinations filtered by --for and --format
+            dst_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--project-root",
+                    str(root),
+                    "--resolve-destinations",
+                    "--for",
+                    "prd",
+                    "--format",
+                    "markdown",
+                    "--legacy-external-handoffs",
+                    json.dumps(["Legacy upload"]),
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(dst_res.returncode, 0, msg=dst_res.stderr)
+            dst_data = json.loads(dst_res.stdout)
+            self.assertEqual([d["id"] for d in dst_data["destinations"]], ["team-confluence"])
+            self.assertEqual(dst_data["destinations"][0]["mode"], "auto")
+            self.assertEqual(len(dst_data["combined"]), 2)
+
+            # Combined single-call invocation with --key + --resolve-sources + --resolve-destinations
+            combo_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--project-root",
+                    str(root),
+                    "--key",
+                    "core.output_folder",
+                    "--resolve-sources",
+                    "--scope",
+                    "research",
+                    "--no-general",
+                    "--resolve-destinations",
+                    "--for",
+                    "html-preview",
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(combo_res.returncode, 0, msg=combo_res.stderr)
+            combo = json.loads(combo_res.stdout)
+            self.assertEqual(combo["core.output_folder"], "out")
+            self.assertEqual([s["id"] for s in combo["knowledge_sources"]["sources"]], ["personal-vault"])
+            self.assertEqual([d["id"] for d in combo["artifact_destinations"]["destinations"]], ["preview-host"])
+
+            # Guardrails on dependent flags
+            self.assertNotEqual(self._run(root, "--scope", "research").returncode, 0)
+            self.assertNotEqual(self._run(root, "--for", "prd").returncode, 0)
+            self.assertNotEqual(self._run(root, "--format", "html").returncode, 0)
+            self.assertNotEqual(self._run(root, "--mode", "ask").returncode, 0)
+            self.assertNotEqual(self._run(root, "--include-disabled").returncode, 0)
+            self.assertNotEqual(self._run(root, "--resolve-sources", "--no-general").returncode, 0)
+            self.assertNotEqual(self._run(root, "--legacy-external-sources", "").returncode, 0)
+            self.assertNotEqual(self._run(root, "--legacy-external-handoffs", "").returncode, 0)
+            self.assertNotEqual(
+                self._run(
+                    root,
+                    "--resolve-sources",
+                    "--legacy-external-sources",
+                    "-",
+                    "--resolve-destinations",
+                    "--legacy-external-handoffs",
+                    "-",
+                ).returncode,
+                0,
+            )
+            # Blank filter tag rejects cleanly rather than failing open
+            blank_for = self._run(root, "--resolve-destinations", "--for", "")
+            self.assertNotEqual(blank_for.returncode, 0)
+            self.assertIn("non-empty tag", blank_for.stderr)
+
+            # Non-UTF-8 legacy file exits cleanly with error message (no traceback)
+            bad_legacy = Path(temp_dir) / "bad-utf8.json"
+            bad_legacy.write_bytes(b"\xff\xfe[]")
+            bad_utf8_res = self._run(root, "--resolve-sources", "--legacy-external-sources", str(bad_legacy))
+            self.assertNotEqual(bad_utf8_res.returncode, 0)
+            self.assertNotIn("Traceback", bad_utf8_res.stderr)
+
+            # Valid file path for --legacy-external-sources works
+            good_legacy = Path(temp_dir) / "legacy.json"
+            good_legacy.write_text(json.dumps(["From file"]), encoding="utf-8")
+            file_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--project-root",
+                    str(root),
+                    "--resolve-sources",
+                    "--legacy-external-sources",
+                    str(good_legacy),
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(file_res.returncode, 0, msg=file_res.stderr)
+            self.assertEqual(
+                json.loads(file_res.stdout)["combined"][-1], {"origin": "legacy", "directive": "From file"}
+            )
+
     @staticmethod
     def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
