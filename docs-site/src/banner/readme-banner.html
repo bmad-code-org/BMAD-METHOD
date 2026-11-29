@@ -1,0 +1,76 @@
+<!doctype html>
+<!--
+  Source of the README banner, docs/images/banner-bmad-method-v7.png.
+
+  The mark is bmad-mark.svg beside this file: the favicon's letterforms on
+  a square navy tile with more room around them. The line field is the one the previous banner carried.
+  Colours are the diagram ramp's dark values (see export-readme-diagrams.mjs).
+
+  Render at 2x with headless Chrome, from this directory:
+
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+      --headless=new --disable-gpu --hide-scrollbars \
+      --force-device-scale-factor=2 --window-size=1376,410 \
+      --screenshot=../../../docs/images/banner-bmad-method-v7.png \
+      "file://$PWD/readme-banner.html"
+-->
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#111418}
+.banner{position:relative;width:1376px;height:410px;overflow:hidden;background:#111418;
+  font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;color:#e6eaf0}
+.field{position:absolute;inset:0;width:100%;height:100%}
+.field line{stroke:#404854;stroke-opacity:.26;stroke-width:1}
+.field .horizon{stroke:#404854;stroke-opacity:.5}
+.stack{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.lockup{display:flex;align-items:center;gap:34px;margin-top:-2px}
+.mark{width:150px;height:150px;display:block}
+.title{font-size:92px;font-weight:700;letter-spacing:-0.025em;line-height:1;margin:0}
+.ver{margin-left:4px;padding:10px 22px 12px;border:2px solid #7fa0ff;border-radius:14px;color:#7fa0ff;
+  font-size:44px;font-weight:600;letter-spacing:-0.01em;line-height:1}
+.tag{margin-top:34px;font-size:27px;font-weight:400;color:#8c96a3;letter-spacing:-0.005em}
+.chips{margin-top:34px;display:flex;gap:12px}
+.chip{padding:9px 20px 11px;border:1px solid #404854;border-radius:999px;background:#1a1e24;font-size:19px;font-weight:500;letter-spacing:-0.01em;white-space:nowrap}
+.chip.open{border-style:dashed;color:#8c96a3}
+</style></head><body><div class="banner">
+<svg class="field" viewBox="0 0 1376 410" preserveAspectRatio="none"><line x1="558" y1="60" x2="-40" y2="-280"/>
+<line x1="554" y1="66" x2="-40" y2="-234"/>
+<line x1="551" y1="73" x2="-40" y2="-188"/>
+<line x1="548" y1="81" x2="-40" y2="-142"/>
+<line x1="545" y1="89" x2="-40" y2="-96"/>
+<line x1="543" y1="97" x2="-40" y2="-50"/>
+<line x1="541" y1="106" x2="-40" y2="-4"/>
+<line x1="539" y1="115" x2="-40" y2="42"/>
+<line x1="538" y1="125" x2="-40" y2="88"/>
+<line x1="538" y1="143" x2="-40" y2="180"/>
+<line x1="539" y1="153" x2="-40" y2="226"/>
+<line x1="541" y1="162" x2="-40" y2="272"/>
+<line x1="543" y1="171" x2="-40" y2="318"/>
+<line x1="545" y1="179" x2="-40" y2="364"/>
+<line x1="548" y1="187" x2="-40" y2="410"/>
+<line x1="551" y1="195" x2="-40" y2="456"/>
+<line x1="554" y1="202" x2="-40" y2="502"/>
+<line x1="558" y1="208" x2="-40" y2="548"/>
+<line x1="818" y1="60" x2="1416" y2="-280"/>
+<line x1="822" y1="66" x2="1416" y2="-234"/>
+<line x1="825" y1="73" x2="1416" y2="-188"/>
+<line x1="828" y1="81" x2="1416" y2="-142"/>
+<line x1="831" y1="89" x2="1416" y2="-96"/>
+<line x1="833" y1="97" x2="1416" y2="-50"/>
+<line x1="835" y1="106" x2="1416" y2="-4"/>
+<line x1="837" y1="115" x2="1416" y2="42"/>
+<line x1="838" y1="125" x2="1416" y2="88"/>
+<line x1="838" y1="143" x2="1416" y2="180"/>
+<line x1="837" y1="153" x2="1416" y2="226"/>
+<line x1="835" y1="162" x2="1416" y2="272"/>
+<line x1="833" y1="171" x2="1416" y2="318"/>
+<line x1="831" y1="179" x2="1416" y2="364"/>
+<line x1="828" y1="187" x2="1416" y2="410"/>
+<line x1="825" y1="195" x2="1416" y2="456"/>
+<line x1="822" y1="202" x2="1416" y2="502"/>
+<line x1="818" y1="208" x2="1416" y2="548"/>
+<line class="horizon" x1="0" y1="134" x2="538" y2="134"/><line class="horizon" x1="838" y1="134" x2="1376" y2="134"/></svg>
+<div class="stack">
+  <div class="lockup"><img class="mark" src="bmad-mark.svg" alt=""><h1 class="title">BMad Method</h1><span class="ver">v7</span></div>
+  <div class="tag">One Chief of Staff. Specialist Agents. An Open Ecosystem of Modules.</div>
+  <div class="chips"><span class="chip">Core Tools</span><span class="chip">BMad Method</span><span class="chip">Toolsmith</span><span class="chip">Founder</span><span class="chip">Creative</span><span class="chip">TEA</span><span class="chip">Loop</span><span class="chip open">+ Community</span></div>
+</div></div></body></html>
