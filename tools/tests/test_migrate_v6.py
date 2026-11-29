@@ -809,6 +809,20 @@ class FoldSpecsTests(unittest.TestCase):
         self.assertIn("- R1 (parent R2): The arc is real.\n- R2 (CAP-1): ", text)
         self.assertIn('covers = ["R3"]', (epic / "tickets.toml").read_text(encoding="utf-8"))
 
+    def test_the_spec_ids_follow_requirements_written_without_a_list_marker(self):
+        epic = self.write_epic_with_spec()
+        write(
+            epic / "epic-ball.md",
+            EPIC_BALL.replace("See spec-ball/spec-ball.md.", "R1 (parent R2): The arc is real."),
+        )
+
+        (fold,) = self.fold()["folded"]
+
+        self.assertEqual(fold["ids"], {"CAP-1": "R2", "CAP-2": "R3"})
+        text = (epic / "epic-ball.md").read_text(encoding="utf-8")
+        self.assertIn("R1 (parent R2): The arc is real.\n- R2 (CAP-1): ", text)
+        self.assertIn('covers = ["R3"]', (epic / "tickets.toml").read_text(encoding="utf-8"))
+
     def test_the_tickets_own_lines_stay_when_prose_beside_them_names_the_folder(self):
         epic = self.write_epic_with_spec()
         write(
