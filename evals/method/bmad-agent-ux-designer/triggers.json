@@ -1,0 +1,90 @@
+[
+  {
+    "query": "start UX-first with user psychology trigger mapping before we write any PRD or screens",
+    "should_trigger": true
+  },
+  {
+    "query": "create a corporate brand identity, SVG logo kit, BRAND.md, and DESIGN.md theme package for our company",
+    "should_trigger": true
+  },
+  {
+    "query": "I love Linear's clarity and Stripe's restraint — help me dissect these comps and lock a visual direction",
+    "should_trigger": true
+  },
+  {
+    "query": "write the shared DESIGN.md visual tokens and EXPERIENCE.md information architecture for our initiative",
+    "should_trigger": true
+  },
+  {
+    "query": "design the screens, edge states, microcopy, and interactive mockups for the checkout epic",
+    "should_trigger": true
+  },
+  {
+    "query": "build a quick single-flow UX spec and clickable HTML prototype for our internal invoice tool",
+    "should_trigger": true
+  },
+  {
+    "query": "design the narrative flow, sitemap, and responsive hero mockups for our SaaS marketing website",
+    "should_trigger": true
+  },
+  {
+    "query": "we generated UI screens in Google Stitch and Claude Design — distill them into DESIGN.md and fill in missing edge states",
+    "should_trigger": true
+  },
+  {
+    "query": "bring our Figma frames and variables in via Figma MCP and turn them into developer-ready UX specs",
+    "should_trigger": true
+  },
+  {
+    "query": "audit our existing React checkout UI for usability friction, missing error states, mobile overflow, and accessibility",
+    "should_trigger": true
+  },
+  {
+    "query": "ask Sally what UX trade-offs exist between top horizontal tabs and a left sidebar for 6 settings sections",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm not a designer and don't know where to start making this app look clean and usable — coach me through options",
+    "should_trigger": true
+  },
+  {
+    "query": "write the product requirements document (PRD) with numbered functional requirements and OKRs for notifications",
+    "should_trigger": false
+  },
+  {
+    "query": "slice the initiative PRD into epics and create refined stories in tickets.toml",
+    "should_trigger": false
+  },
+  {
+    "query": "design our PostgreSQL multi-tenant RLS schema, Kafka outbox pattern, and SSR CDN caching strategy",
+    "should_trigger": false
+  },
+  {
+    "query": "implement story 1.2 (guest cart persistence) in our Next.js repo following the existing button styles",
+    "should_trigger": false
+  },
+  {
+    "query": "write a founder essay and keynote talk script in my personal writing voice without AI cliches",
+    "should_trigger": false
+  },
+  {
+    "query": "model our B2B SaaS pricing tiers, CAC payback, and 18-month cash runway",
+    "should_trigger": false
+  },
+  {
+    "query": "scaffold a new BMad skill and package it as an installable module with bmod.toml",
+    "should_trigger": false
+  },
+  {
+    "query": "run a code review on my current git branch PR before merging to dev",
+    "should_trigger": false
+  },
+  {
+    "query": "design the combat HUD and boss-fight inventory UI for our 3D action RPG in Unreal Engine",
+    "should_trigger": false
+  },
+  {
+    "query": "write an Amazon-style PRFAQ to pressure-test whether this product idea is worth funding at all",
+    "should_trigger": false
+  }
+]
