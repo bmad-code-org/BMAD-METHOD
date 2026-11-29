@@ -13,7 +13,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 try:
-    from config_utils import ConfigError, load_customization
+    from config_utils import ConfigError, find_project_root, load_customization
 except ModuleNotFoundError as error:
     if error.name != "tomllib":
         raise
@@ -24,25 +24,6 @@ except ModuleNotFoundError as error:
 _MISSING = object()
 
 
-def find_project_root(start: Path) -> Path | None:
-    """Nearest ancestor holding `_bmad/`, falling back to the nearest holding `.git`.
-
-    `_bmad/` outranks `.git` at every depth: a submodule or nested repo carries
-    `.git` without being the BMad project, so treating the two as equal stops the
-    walk short of the root that owns `_bmad/custom/`.
-    """
-    git_root: Path | None = None
-    current = start.resolve()
-    while True:
-        if (current / "_bmad").is_dir():
-            return current
-        if git_root is None and (current / ".git").exists():
-            git_root = current
-        if current.parent == current:
-            return git_root
-        current = current.parent
-
-
 def script_project_root() -> Path | None:
     """Project root implied by this script's own install path.
 
@@ -50,7 +31,10 @@ def script_project_root() -> Path | None:
     this file sits at that path its grandparent is a project root the caller already
     resolved.
     """
-    parents = Path(__file__).resolve().parents
+    try:
+        parents = Path(__file__).resolve().parents
+    except OSError:
+        return None
     if len(parents) >= 3 and parents[0].name == "scripts" and parents[1].name == "_bmad":
         return parents[2]
     return None
@@ -65,9 +49,9 @@ def candidate_project_roots(skill_dir: Path) -> list[Path]:
     """
     ordered: list[Path] = []
     for root in (
-        find_project_root(Path.cwd()),
+        find_project_root(fallback_to_git=True),
         script_project_root(),
-        find_project_root(skill_dir),
+        find_project_root(skill_dir, fallback_to_git=True),
     ):
         if root is not None and root not in ordered:
             ordered.append(root)
@@ -76,7 +60,10 @@ def candidate_project_roots(skill_dir: Path) -> list[Path]:
 
 def has_override(root: Path, skill_name: str) -> bool:
     custom_dir = root / "_bmad" / "custom"
-    return any((custom_dir / name).is_file() for name in (f"{skill_name}.toml", f"{skill_name}.user.toml"))
+    try:
+        return any((custom_dir / name).is_file() for name in (f"{skill_name}.toml", f"{skill_name}.user.toml"))
+    except OSError:
+        return False
 
 
 def warn_on_masked_override(chosen: Path, rejected: list[Path], skill_name: str) -> None:
@@ -135,18 +122,17 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    skill_dir = Path(args.skill).resolve()
-    if args.project_root:
-        project_root = Path(args.project_root).resolve()
-    else:
-        candidates = candidate_project_roots(skill_dir)
-        project_root = candidates[0] if candidates else None
-        if project_root is not None:
-            warn_on_masked_override(project_root, candidates[1:], skill_dir.name)
-
     try:
+        skill_dir = Path(args.skill).resolve()
+        if args.project_root:
+            project_root = Path(args.project_root).resolve()
+        else:
+            candidates = candidate_project_roots(skill_dir)
+            project_root = candidates[0] if candidates else None
+            if project_root is not None:
+                warn_on_masked_override(project_root, candidates[1:], skill_dir.name)
         merged = load_customization(project_root, skill_dir)
-    except ConfigError as error:
+    except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1
 

@@ -65,18 +65,101 @@ def read_json(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def find_project_root(start: Path) -> Path | None:
-    """Nearest ancestor holding `_bmad/`, else the nearest holding `.git`."""
-    git_root = None
-    current = start.resolve()
-    while True:
-        if (current / "_bmad").is_dir():
-            return current
-        if git_root is None and (current / ".git").exists():
-            git_root = current
-        if current.parent == current:
-            return git_root
+def _safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+def _safe_is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def _safe_resolve(path: Path) -> Path | None:
+    try:
+        return path.resolve()
+    except OSError:
+        return None
+
+
+def _first_nonempty_line(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def _find_worktree_main_root(start: Path) -> Path | None:
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
         current = current.parent
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            return None
+        if not _safe_is_file(git_entry):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if not first_line or not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            continue
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None:
+            continue
+        commondir_file = gitdir / "commondir"
+        if not _safe_is_file(commondir_file):
+            continue
+        raw_common = _first_nonempty_line(commondir_file)
+        if not raw_common:
+            continue
+        common_candidate = Path(raw_common)
+        if not common_candidate.is_absolute():
+            common_candidate = gitdir / common_candidate
+        common = _safe_resolve(common_candidate)
+        if common is None or not _safe_is_dir(common):
+            continue
+        return common.parent
+    return None
+
+
+def find_project_root(start: Path) -> Path | None:
+    """Nearest ancestor holding `_bmad/` (walking linked-worktree `commondir` if absent), else nearest `.git`."""
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    git_root: Path | None = None
+    for candidate in (current, *current.parents):
+        if _safe_is_dir(candidate / "_bmad"):
+            return candidate
+        if git_root is None and _safe_exists(candidate / ".git"):
+            git_root = candidate
+    main_root = _find_worktree_main_root(current)
+    if main_root is not None:
+        for candidate in (main_root, *main_root.parents):
+            if _safe_is_dir(candidate / "_bmad"):
+                return candidate
+    return git_root
 
 
 # --- harness -----------------------------------------------------------------

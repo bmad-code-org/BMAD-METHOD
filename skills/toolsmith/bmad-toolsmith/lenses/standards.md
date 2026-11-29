@@ -16,7 +16,7 @@ The contract a built skill meets; the canon covers the prose.
 
 ## Paths
 
-- `{project-root}` is the nearest folder holding `_bmad/`, `{skill-root}` the skill's folder.
+- `{project-root}` is the nearest folder holding `_bmad/` (in a linked git worktree, walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir` when absent), `{skill-root}` the skill's folder.
 - A skill's own script runs as `uv run "{skill-root}/scripts/<name>.py"`, a core runtime script as `uv run "{project-root}/_bmad/scripts/<name>.py"`, and a module runtime script as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py"`. Never a bare `scripts/` call, which resolves from the working directory, and never `python`, `python3` or `pip`: `uv run` reads the script's PEP 723 header for its dependencies.
 - Every backticked path resolves to a real file. Never a path into another skill: write "invoke the `<name>` skill".
 - Never `module.yaml`, `module-help.csv` or `_bmad/config.yaml`, the old format.

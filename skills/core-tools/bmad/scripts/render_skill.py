@@ -28,9 +28,11 @@ sys.dont_write_bytecode = True
 
 from config_utils import (  # noqa: E402
     ConfigError,
+    find_project_root,
     load_central_config,
     load_customization,
     load_toml,
+    resolve_worktree_path_fallback,
     structural_merge,
 )
 
@@ -248,6 +250,9 @@ def _load_assets(skill_dir: Path) -> dict[str, bytes]:
 
 def _resolve_config_value(value: Any, label: str, project_root: Path) -> str:
     text = _require_string(value, label)
+    fallback = resolve_worktree_path_fallback(text, project_root)
+    if fallback is not None:
+        return fallback.as_posix()
     if "{project-root}" not in text:
         return text
     resolved = text.replace("{project-root}", project_root.as_posix())
@@ -617,35 +622,41 @@ def _publish_dir_mode(path: Path) -> None:
 
 
 def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, Any]) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        _verify_existing(destination, manifest)
-        return
-    # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
-    # for a name collision and tries the next name, some two billion times. The render
-    # would hang in a folder it cannot write to instead of halting.
-    staging = destination.parent / f".staging-{os.urandom(8).hex()}"
-    staging.mkdir(mode=0o700)
     try:
-        for name, content in outputs.items():
-            path = staging / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
-        (staging / "manifest.json").write_bytes(
-            json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True, default=_json_scalar).encode("utf-8")
-            + b"\n"
-        )
-        _publish_dir_mode(staging)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            _verify_existing(destination, manifest)
+            return
+        # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
+        # for a name collision and tries the next name, some two billion times. The render
+        # would hang in a folder it cannot write to instead of halting.
+        staging = destination.parent / f".staging-{os.urandom(8).hex()}"
+        staging.mkdir(mode=0o700)
         try:
-            os.rename(staging, destination)
-        except OSError:
-            if destination.exists():
-                _verify_existing(destination, manifest)
-            else:
-                raise
-    finally:
-        if staging.exists():
-            shutil.rmtree(staging, ignore_errors=True)
+            for name, content in outputs.items():
+                path = staging / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            (staging / "manifest.json").write_bytes(
+                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True, default=_json_scalar).encode("utf-8")
+                + b"\n"
+            )
+            _publish_dir_mode(staging)
+            try:
+                os.rename(staging, destination)
+            except OSError:
+                if destination.exists():
+                    _verify_existing(destination, manifest)
+                else:
+                    raise
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+    except PermissionError as error:
+        raise RenderError(
+            f"permission denied writing render snapshot under {destination.parent}: {error}; "
+            "pass --project-root pointing to a writable project directory or relax sandbox write restrictions"
+        ) from error
 
 
 def render(
@@ -727,20 +738,19 @@ def render(
 
 
 def _resolve_project_root(raw: str | None) -> Path:
-    """The explicit `--project-root`, else the project of an installed `_bmad/scripts/` copy, else the nearest
-    folder above the working directory that contains `_bmad/`.
+    """The explicit `--project-root`, else the nearest folder containing `_bmad/` via cwd walk-up or linked-worktree
+    `commondir`, else the project of an installed `_bmad/scripts/` copy.
 
     `abspath`, not `resolve`: a `_bmad/` linked to a shared runtime still belongs to the project that links it.
     """
     if raw is not None:
         return Path(raw)
+    found = find_project_root()
+    if found is not None:
+        return found
     scripts = Path(os.path.abspath(__file__)).parent
     if scripts.name == "scripts" and scripts.parent.name == "_bmad":
         return scripts.parent.parent
-    cwd = Path.cwd()
-    for candidate in (cwd, *cwd.parents):
-        if (candidate / "_bmad").is_dir():
-            return candidate
     raise RenderError("project root not found; pass --project-root pointing to the folder containing _bmad/")
 
 
@@ -842,7 +852,7 @@ def main() -> int:
     parser.add_argument(
         "--project-root",
         default=None,
-        help="project root containing _bmad/ (inferred from script location or cwd when omitted)",
+        help="project root containing _bmad/ (inferred from cwd, linked worktree, or script location when omitted)",
     )
     parser.add_argument("--skill", required=True)
     parser.add_argument(

@@ -528,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     cat = subparsers.add_parser("catalog", help="diff official module catalog against installed modules")
-    cat.add_argument("--project-root", type=Path, default=Path.cwd())
+    cat.add_argument("--project-root", type=Path, default=None)
     cat.add_argument("--skill", type=Path, default=Path(__file__).resolve().parent.parent)
     cat.add_argument("--root", type=Path, action="append", default=[])
     cat.add_argument("--catalog", type=Path, default=None)
@@ -545,7 +545,11 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
-    project_root = args.project_root.resolve()
+    project_root = (
+        args.project_root.resolve()
+        if args.project_root is not None
+        else (_setup.find_project_root() or Path.cwd().resolve())
+    )
     skill_root = args.skill.resolve()
     roots = tuple(root.resolve() for root in args.root)
 

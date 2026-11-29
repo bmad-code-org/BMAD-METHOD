@@ -8,7 +8,7 @@ description: '{description}'
 
 ## Conventions
 
-- `{project-root}` is the nearest folder containing `_bmad/`, from the working directory upward. `{skill-root}` is this skill's folder.
+- `{project-root}` is the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder.
 - Bare paths such as `references/<capability>.md` resolve from `{skill-root}`.
 {conventions}
 

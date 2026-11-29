@@ -10,7 +10,6 @@ import argparse
 import concurrent.futures
 import copy
 import datetime
-import importlib.util
 import json
 import os
 import re
@@ -164,6 +163,16 @@ from bmod_utils import (
 from bmod_utils import (
     validate_source as validate_source,
 )
+from config_utils import (  # noqa: E402
+    RESERVED_CUSTOM_FILES as RESERVED_CUSTOM_FILES,
+)
+from config_utils import (
+    find_local_bmad_root,
+    find_project_root,
+    load_cross_boundary_toml,
+    resolve_worktree_path_fallback,
+    worktree_fallback_user_config_path,
+)
 
 SHARED_SCRIPTS = frozenset(
     {
@@ -190,22 +199,6 @@ GITIGNORE_COVERS_USER_CONFIG = frozenset({"*.user.toml", "config.user.toml", "*.
 SOURCE_READ_LIMIT = 1024 * 1024
 PARALLEL_UPDATE_TIMEOUT = 3.0
 _MISSING = object()
-
-
-def _load_reserved_custom_files() -> frozenset[str]:
-    config_utils_path = Path(__file__).resolve().with_name("config_utils.py")
-    if config_utils_path.is_file():
-        spec = importlib.util.spec_from_file_location("bmad_config_utils", config_utils_path)
-        if spec is not None and spec.loader is not None:
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            reserved = getattr(module, "RESERVED_CUSTOM_FILES", None)
-            if isinstance(reserved, frozenset):
-                return reserved
-    return frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
-
-
-RESERVED_CUSTOM_FILES = _load_reserved_custom_files()
 
 
 class Rename(NamedTuple):
@@ -270,11 +263,31 @@ class PlainTree(NamedTuple):
     files: tuple[tuple[PurePosixPath, bytes], ...]
 
 
+def _resolve_cli_project_root(args: argparse.Namespace, parser: argparse.ArgumentParser) -> Path:
+    """Resolve explicit `--project-root`, else auto-discover read-only or local `_bmad/` without mutating main."""
+    if args.project_root is not None:
+        return args.project_root.resolve()
+    is_read_only = bool(args.status or args.list_config_questions or args.source_record is not None)
+    if is_read_only:
+        return find_project_root() or Path.cwd().resolve()
+    local = find_local_bmad_root()
+    if local is not None:
+        return local
+    discovered = find_project_root()
+    if discovered is not None:
+        raise RuntimeError(
+            f"found _bmad/ at {discovered} via linked git worktree; pass --project-root {discovered} "
+            f"to modify it explicitly, or --project-root {Path.cwd().resolve()} to set up locally"
+        )
+    parser.error("--project-root is required when no _bmad/ exists at or above the working directory")
+    raise AssertionError("unreachable")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Set up and repair {project-root}/_bmad, or report on the installed BMad modules."
     )
-    parser.add_argument("--project-root", type=Path, required=True)
+    parser.add_argument("--project-root", type=Path, default=None)
     parser.add_argument("--skill", type=Path, required=True)
     parser.add_argument("--module", help="limit the run to one module, by code or by bmod-<code>")
     parser.add_argument(
@@ -314,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
         help="print the version and pre-install message of the module record FOLDER at SOURCE",
     )
     args = parser.parse_args(argv)
-    project_root = args.project_root.resolve()
+    project_root = _resolve_cli_project_root(args, parser)
     skill_root = args.skill.resolve()
     roots = tuple(root.resolve() for root in args.root)
     if args.source_record is not None:
@@ -390,10 +403,12 @@ def setup(
 
     existing_text, merged, base_text = team_config_plan(project_root, config_src)
     user_existing_text, user_existing = existing_user_config(project_root)
+    local_user_present = present(user_config_path(project_root))
+    user_effective = user_existing if local_user_present else effective_user_config(project_root)
     user_merged = copy.deepcopy(user_existing)
 
     missing_defaults = find_missing_defaults(scoped, merged, project_root)
-    pending = find_pending_questions(scoped, merged, user_existing, project_root)
+    pending = find_pending_questions(scoped, merged, user_effective, project_root)
     answers = validate_module_answers(module_answers, pending, source=module_answers_source)
     team_added: list[tuple[tuple[str, ...], object]] = []
     user_added: list[tuple[tuple[str, ...], str]] = []
@@ -456,7 +471,8 @@ def setup(
 
     unmet = unmet_requirements(installation, skill_root, module=None if selected is None else selected.module)
     recommended = unmet_recommendations(installation, skill_root, module=None if selected is None else selected.module)
-    remaining = find_pending_questions(installation.modules, merged, user_merged, project_root)
+    remaining_user = user_merged if (user_added or local_user_present) else user_effective
+    remaining = find_pending_questions(installation.modules, merged, remaining_user, project_root)
     remaining_defaults = find_missing_defaults(installation.modules, merged, project_root)
     next_command = next_step(
         installation.missing_records, unmet, setup_owed=bool(remaining) or bool(remaining_defaults)
@@ -504,7 +520,7 @@ def setup(
         "answers": current_answers(
             scoped,
             merged,
-            user_merged,
+            remaining_user,
             project_root=project_root,
             include_core=selected is None,
         ),
@@ -662,7 +678,7 @@ def pending_config_questions(
 ) -> tuple[ConfigQuestion, ...]:
     _scripts, config_src = payload(skill_root)
     _existing_text, merged, _base_text = team_config_plan(project_root, config_src)
-    _user_text, user_config = existing_user_config(project_root)
+    user_config = effective_user_config(project_root)
     return find_pending_questions(modules, merged, user_config, project_root)
 
 
@@ -701,7 +717,11 @@ def core_answers(project_root: Path | None, team: dict, user: dict) -> list[dict
     layers: list[tuple[str, str, dict]] = [("team", TEAM_CONFIG, team)]
     if project_root is not None:
         custom_team_path = project_root / "_bmad" / "custom" / "config.toml"
-        if custom_team_path.is_file():
+        try:
+            has_custom_team = custom_team_path.is_file()
+        except OSError:
+            has_custom_team = False
+        if has_custom_team:
             try:
                 layers.append(
                     (
@@ -714,6 +734,17 @@ def core_answers(project_root: Path | None, team: dict, user: dict) -> list[dict
                 pass
     if user:
         layers.append(("user", USER_CONFIG, user))
+    elif project_root is not None:
+        try:
+            local_present = present(user_config_path(project_root))
+        except OSError:
+            local_present = False
+        if not local_present:
+            fallback = worktree_fallback_user_config_path(project_root)
+            if fallback is not None:
+                fallback_data = load_cross_boundary_toml(fallback)
+                if fallback_data:
+                    layers.append(("user", USER_CONFIG, fallback_data))
     entries: list[dict[str, object]] = []
     for key in CORE_ANSWER_KEYS:
         found_scope: str | None = None
@@ -812,6 +843,15 @@ def existing_user_config(project_root: Path) -> tuple[str | None, dict]:
     except (OSError, UnicodeError) as error:
         raise Exception(f"cannot read user config {path}: {error}") from error
     return text, parse_toml(text, path)
+
+
+def effective_user_config(project_root: Path) -> dict:
+    """Read personal config from `<project-root>/_bmad/custom/config.user.toml`, or read-only main fallback."""
+    path = user_config_path(project_root)
+    if present(path):
+        return existing_user_config(project_root)[1]
+    fallback = worktree_fallback_user_config_path(project_root)
+    return load_cross_boundary_toml(fallback) if fallback is not None else {}
 
 
 def reject_unwritable_user_config(project_root: Path) -> None:
@@ -2286,12 +2326,34 @@ def fill_team_config(text: str, project_root: Path) -> str:
 def output_folder(config_text: str, project_root: Path) -> Path:
     """Return the output folder from the last config layer that sets `core.output_folder`,
     resolving `{project-root}` as `render_skill` does: team config first, then
-    `_bmad/custom/config.toml` and `_bmad/custom/config.user.toml`."""
+    `_bmad/custom/config.toml` and `_bmad/custom/config.user.toml` (or main-checkout fallback)."""
     layers = [tomllib.loads(config_text)]
-    for name in ("config.toml", "config.user.toml"):
-        path = project_root / "_bmad" / "custom" / name
-        if path.is_file():
-            layers.append(parse_toml(path.read_text(encoding="utf-8-sig"), path))
+    team_custom = project_root / "_bmad" / "custom" / "config.toml"
+    try:
+        has_team_custom = team_custom.is_file()
+    except OSError:
+        has_team_custom = False
+    if has_team_custom:
+        try:
+            layers.append(parse_toml(team_custom.read_text(encoding="utf-8-sig"), team_custom))
+        except OSError:
+            pass
+    local_user = project_root / "_bmad" / "custom" / "config.user.toml"
+    try:
+        local_user_present = present(local_user)
+        has_local_user = local_user.is_file()
+    except OSError:
+        local_user_present = False
+        has_local_user = False
+    if has_local_user:
+        try:
+            layers.append(parse_toml(local_user.read_text(encoding="utf-8-sig"), local_user))
+        except OSError:
+            pass
+    elif not local_user_present:
+        fallback_user = worktree_fallback_user_config_path(project_root)
+        if fallback_user is not None:
+            layers.append(load_cross_boundary_toml(fallback_user))
     folder = ""
     for layer in layers:
         core = layer.get("core")
@@ -2300,6 +2362,9 @@ def output_folder(config_text: str, project_root: Path) -> Path:
             folder = value
     folder = folder or "_bmad-output"
     root = project_root.resolve()
+    fallback = resolve_worktree_path_fallback(folder, root)
+    if fallback is not None:
+        return fallback
     return root / folder.replace("{project-root}", root.as_posix())
 
 
@@ -2610,6 +2675,16 @@ def fill_toml(existing_text: str, template_text: str) -> str:
 def cli() -> int:
     try:
         return main()
+    except PermissionError as error:
+        msg = " ".join(str(error).splitlines())
+        read_only = any(flag in sys.argv[1:] for flag in ("--status", "--list-config-questions", "--source-record"))
+        if read_only:
+            sys.stderr.write(f"error: permission denied reading: {msg}\n")
+        else:
+            sys.stderr.write(
+                f"error: permission denied writing: {msg}; pass --project-root pointing to a writable project directory\n"
+            )
+        return 1
     except Exception as error:
         sys.stderr.write(f"error: {error}\n")
         return 1

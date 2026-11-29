@@ -30,7 +30,7 @@ Three services, freely combined — each detailed in its reference: **Draft** a 
 ## Resolution rules
 
 - Bare paths and `{skill-root}` (e.g. `references/run.md`) resolve from this skill's installed directory.
-- `{project-root}` → the project working directory; `{skill-name}` → the skill directory's basename.
+- `{project-root}` → the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`); `{skill-name}` → the skill directory's basename.
 - `{workflow.<name>}` → a merged `customize.toml` field; `{doc_workspace}` → the bound run folder.
 - Forward slashes only. Config variables already contain `{project-root}` in their resolved values — never double-prefix.
 

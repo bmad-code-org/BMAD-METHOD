@@ -29,9 +29,10 @@ names nothing is skipped and one whose `status` is unknown blocks its ticket; bo
 `problems`. A moved entry takes the destination's next id and goes last there; the folder it left keeps
 that id from coming back, and every `after` naming it is rewritten.
 
-The project root is `--project-root`, else the first folder at or above the working directory that
-holds `_bmad/`; frontmatter is read through the `_bmad/scripts/frontmatter.py` of that project, or of the
-one holding a folder given; `output_folder` and `active_initiative` come from the merged BMad config. A relative
+The project root is `--project-root`, else the nearest folder holding `_bmad/` (walking up from the working
+directory or, in a linked git worktree, walking up from the main repository root via `commondir`);
+frontmatter is read through the `_bmad/scripts/frontmatter.py` of that project, or of the one holding a
+folder given; `output_folder` and `active_initiative` come from the merged BMad config. A relative
 `<dir>` that is not under the working directory is looked up under `{output_folder}`, then the
 active initiative and its `tickets/` folder, then the project root. A `tickets/` folder given as
 `<dir>` is read as the folder that holds it.
@@ -853,10 +854,145 @@ def load_shared(args) -> None:
     spec.loader.exec_module(frontmatter)
 
 
+def _safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+def _safe_is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def _safe_resolve(path: Path) -> Path | None:
+    try:
+        return path.resolve()
+    except OSError:
+        return None
+
+
+def _first_nonempty_line(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def _find_worktree_roots(start: Path) -> tuple[Path, Path] | None:
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            return None
+        if not _safe_is_file(git_entry):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if not first_line or not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            continue
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None:
+            continue
+        commondir_file = gitdir / "commondir"
+        if not _safe_is_file(commondir_file):
+            continue
+        raw_common = _first_nonempty_line(commondir_file)
+        if not raw_common:
+            continue
+        common_candidate = Path(raw_common)
+        if not common_candidate.is_absolute():
+            common_candidate = gitdir / common_candidate
+        common = _safe_resolve(common_candidate)
+        if common is None or not _safe_is_dir(common):
+            continue
+        return candidate, common.parent
+    return None
+
+
+def _find_worktree_main_root(start: Path) -> Path | None:
+    roots = _find_worktree_roots(start)
+    return roots[1] if roots is not None else None
+
+
+def _extract_project_relative(raw: str) -> str | None:
+    cleaned = raw.strip()
+    if not cleaned or "\n" in cleaned or "\r" in cleaned or "\x00" in cleaned or cleaned.startswith("~"):
+        return None
+    if cleaned.startswith("{project-root}"):
+        rest = cleaned[len("{project-root}") :]
+        if not rest:
+            return None
+        if rest[0] == "/" or (os.sep != "/" and rest[0] == os.sep):
+            rel = rest[1:]
+            if not rel or "{project-root}" in rel or Path(rel).is_absolute():
+                return None
+            return rel
+        return None
+    if "{project-root}" in cleaned or Path(cleaned).is_absolute():
+        return None
+    return cleaned
+
+
+def _resolve_worktree_path_fallback(raw: str, project_root: Path) -> Path | None:
+    rel = _extract_project_relative(raw)
+    if not rel:
+        return None
+    resolved_root = _safe_resolve(project_root)
+    if resolved_root is None:
+        return None
+    primary = Path(os.path.normpath(str(resolved_root / rel)))
+    if primary.is_relative_to(resolved_root) or _safe_exists(primary):
+        return None
+    roots = _find_worktree_roots(resolved_root)
+    if roots is None:
+        return None
+    worktree_root, main_root = roots
+    try:
+        rel_sub = resolved_root.relative_to(worktree_root)
+    except ValueError:
+        return None
+    counterpart = main_root / rel_sub if rel_sub.parts else main_root
+    if counterpart == resolved_root:
+        return None
+    fallback = Path(os.path.normpath(str(counterpart / rel)))
+    return fallback if _safe_exists(fallback) else None
+
+
 def find_project_root(start: Path) -> Path | None:
-    for p in [start, *start.parents]:
-        if (p / "_bmad").is_dir():
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    for p in (current, *current.parents):
+        if _safe_is_dir(p / "_bmad"):
             return p
+    main_root = _find_worktree_main_root(current)
+    if main_root is not None:
+        for p in (main_root, *main_root.parents):
+            if _safe_is_dir(p / "_bmad"):
+                return p
     return None
 
 
@@ -899,6 +1035,9 @@ def tickets_root(project_root: Path, config: dict | None = None) -> Path:
     config = central_config(project_root) if config is None else config
     core = config.get("core", {})
     output = str(core.get("output_folder", "") if isinstance(core, dict) else "")
+    fallback = _resolve_worktree_path_fallback(output, project_root)
+    if fallback is not None:
+        return fallback
     output = output.replace("{project-root}", str(project_root))
     return project_root / output
 

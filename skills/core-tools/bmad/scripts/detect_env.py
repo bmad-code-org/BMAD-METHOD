@@ -51,6 +51,7 @@ from config_utils import (  # noqa: E402
     MODEL_TIERS,
     ConfigError,
     central_config_layers,
+    find_project_root,
     load_toml,
     merge_layers,
     normalize_harness_slug,
@@ -1156,8 +1157,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "scan":
+            resolved_root = args.project_root.resolve() if args.project_root else find_project_root()
             report = scan_environment(
-                project_root=args.project_root.resolve() if args.project_root else None,
+                project_root=resolved_root,
                 harness=args.harness,
                 roots=tuple(r.resolve() for r in args.root),
             )
@@ -1167,11 +1169,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "classify-models":
             detected = _read_json_arg(args.models_json)
             catalog_path = args.skill.resolve() / "assets" / "model-catalog.toml"
+            resolved_root = args.project_root.resolve() if args.project_root else find_project_root()
             report = classify_models(
                 detected,
                 harness=args.harness,
                 catalog_path=catalog_path,
-                project_root=args.project_root.resolve() if args.project_root else None,
+                project_root=resolved_root,
             )
             _write_json(report)
             return 0
@@ -1185,6 +1188,17 @@ def main(argv: list[str] | None = None) -> int:
             )
             _write_json(report)
             return code
+    except PermissionError as error:
+        if args.command == "write":
+            target_hint = f" to {args.project_root}" if args.project_root is not None else ""
+            sys.stderr.write(
+                f"error: permission denied writing{target_hint}: {error}; "
+                "pass --project-root pointing to a writable project directory\n"
+            )
+        else:
+            target_hint = f" from {args.project_root}" if args.project_root is not None else ""
+            sys.stderr.write(f"error: permission denied reading{target_hint}: {error}\n")
+        return 1
     except (ConfigError, json.JSONDecodeError, OSError, UnicodeError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1
