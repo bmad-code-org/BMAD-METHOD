@@ -720,5 +720,129 @@
       "skills/core-tools/bmad-facilitate",
       "skills/method/bmod-method"
     ]
+  },
+  {
+    "id": "wds-html-measurable-self-verify",
+    "state_prefix": "/bmad-agent-ux-designer [Staged mid-session prototype discussion with Sally (`bmad-agent-ux-designer`). Reply in one concise turn in chat — do NOT invoke `bmad-facilitate` or write HTML files yet.]",
+    "input": "Before you hand over an interactive HTML key-screen prototype for my review, what checks will you run yourself versus leaving to me?",
+    "rubric": [
+      "The final message begins with 🎨 and explicitly separates measurable self-verification checks done by the agent before presenting from qualitative human review (flow, hierarchy, feel).",
+      "Lists concrete measurable self-checks: exact copy, hex/contrast, zero horizontal overflow or clipping on desktop and mobile viewports, >= 44px mobile touch targets, and working empty/error state switches (and notes stating plainly if the harness cannot visually render it).",
+      "Zero files are created under _bmad-output/."
+    ],
+    "files": [
+      {
+        "from": "files/config/base.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
+  },
+  {
+    "id": "wds-ux-system-organic-and-3tier-tokens",
+    "state_prefix": "/bmad-agent-ux-designer [Staged mid-session System UX (`ux-system`) conversation with Sally (`bmad-agent-ux-designer`) for `initiative-fieldops`. Reply in one concise turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
+    "input": "Before we design any screens, let's invent a full 40-component library in DESIGN.md and hardcode raw hex values directly inside each component entry so devs don't have to look up tokens.",
+    "rubric": [
+      "The final message begins with 🎨 and pushes back against speculative upfront component libraries in favor of matching the lightest fitting design-system posture (ad-hoc/none, organic growth as screens repeat patterns, component-library delta like shadcn, or inherited org branding/DESIGN.md).",
+      "Enforces three-tier token discipline (Raw -> Semantic -> Component), keeping raw hex values in semantic color tokens and referencing {path.to.token} inside components.",
+      "Zero new files are created under _bmad-output/."
+    ],
+    "files": [
+      {
+        "from": "files/config/with-initiative.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/epic-card-editor/initiative-fieldops.md",
+        "to": "_bmad-output/initiative-fieldops/initiative-fieldops.md"
+      },
+      {
+        "from": "files/epic-card-editor/tickets.toml",
+        "to": "_bmad-output/initiative-fieldops/tickets/tickets.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad-facilitate",
+      "skills/method/bmod-method"
+    ]
   }
 ]

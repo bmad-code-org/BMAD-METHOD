@@ -1,6 +1,7 @@
 ---
 title: ""
 template: ux-audit
+label: "UX Audit"
 version: 1.0.0
 category: ux-audit
 description: "Audit existing UI, prototype, or frontend code: hierarchy, anti-slop craft, states, accessibility, and fix plan."

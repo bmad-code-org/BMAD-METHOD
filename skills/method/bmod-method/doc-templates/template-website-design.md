@@ -28,6 +28,7 @@ updated: ""
 
 <!-- writing:
   - Order key pages using Golden Circle (`WHY -> HOW -> WHAT`): lead with the visitor outcome/emotional hook, show how it works clearly, prove credibility, then ask for the concrete CTA matched to their awareness stage.
+  - Separate strategic copy from UI microcopy: every persuasive block (hero, feature section, CTA) states a testable Content Purpose (`[Action Verb] + [Audience/Awareness State] + [Desired Outcome]`), while buttons, forms, and errors follow one consistent product-wide Tone of Voice.
   - Cover UX findability cleanly per page (`URL slug`, `Primary search/visitor intent`, `H1`, key `H2` structure, `Title & meta description copy`, social preview) while noting that technical SEO, schema markup, and hosting setup belong to Winston / `bmad-build`.
   - Keep tokens backticked in prose (`{colors.primary}`); render interactive responsive hero/landing-page HTML prototypes via caller-supplied creative tools or external design-tool handoffs (or direct HTML when invoked standalone) and promote keepers to `{run}/mockups/`.
   - Keep `{doc}` concise as the website UX blueprint index; set companion `status: final` and `updated` at Close.
@@ -49,7 +50,7 @@ updated: ""
 <!-- Page inventory table (`| Page | Purpose | Entry point | CTA |`), plus section-by-section choreography for every key page recorded cleanly in `EXPERIENCE.md`. -->
 
 ## Copy voice and conversion
-<!-- Headline/CTA Do and Don't rules, form friction/validation copy, empty/submission states, and lead/signup feedback documented in `EXPERIENCE.md`. -->
+<!-- Per-block Content Purpose (`[Action Verb] + [Audience/Awareness State] + [Desired Outcome]`), consistent UI Tone of Voice, headline/CTA Do and Don't rules, form friction/validation copy, empty/submission states, and lead/signup feedback documented in `EXPERIENCE.md`. -->
 
 ## Findability and page metadata
 <!-- Per-page clean URL slugs, visitor intent, semantic `H1 -> H2 -> H3` hierarchy, title/meta description/OG card copy; note any technical SEO, structured data, or SSR/SSG needs handed to Winston (`bmad-agent-architect`) or `bmad-build`. -->
