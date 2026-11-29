@@ -10,24 +10,32 @@ Fast, clean-room single-turn behavioral and trigger evals for Sally (`skills/met
 
 ## Running
 
-Pass `--project-root "$PWD"` when running from a worktree so fixture resolution targets this suite. For trigger runs on Claude Code, restrict execution tools (for example `--disallowedTools Bash,Write,Edit,Read,Glob,Grep,Agent`) so triggered queries print the canary and exit immediately instead of building full artifacts in an empty sandbox:
+Pass `--project-root "$PWD"` when running from a worktree so fixture resolution targets this suite.
+
+`run_evals.py` only captures clean-room transcripts and workspace artifacts. Grade each captured case against its rubric in a separate pass following `skills/toolsmith/bmad-eval/references/grader.md` (writing `grading.json` per case), and compare multi-run arms using `aggregate_benchmark.py`.
+
+For trigger runs on Claude Code, place execution-tool restrictions such as `--disallowedTools Bash,Write,Edit,Read,Glob,Grep,WebFetch,WebSearch,Agent` inside the recorded harness `command` array (`_bmad/custom/bmad-eval.user.toml` or `--harness` JSON) — not on the `run_triggers.py` command line, which rejects unrecognized options — so triggered queries print the canary and exit immediately instead of building artifacts in an empty sandbox.
 
 ```bash
-# Quality pass across the 12 fast cases (--runs 3 for settled comparison)
+# 1. Capture baseline runs (--runs 3 for settled comparison)
 uv run skills/toolsmith/bmad-eval/scripts/run_evals.py \
   --cases evals/method/bmad-agent-ux-designer/cases.json \
   --skill-path skills/method/bmad-agent-ux-designer \
   --project-root "$PWD" \
   --mode quality --runs 1
 
-# A/B comparison against a variant skill
+# 2. Or capture an A/B comparison against a variant skill, then aggregate graded runs
 uv run skills/toolsmith/bmad-eval/scripts/run_evals.py \
   --cases evals/method/bmad-agent-ux-designer/cases.json \
   --skill-path skills/method/bmad-agent-ux-designer \
   --project-root "$PWD" \
   --mode variant --variant-path <prior-skill-dir> --runs 3
 
-# Trigger accuracy
+uv run skills/toolsmith/bmad-eval/scripts/aggregate_benchmark.py \
+  --baseline <run-dir>/<baseline-config> \
+  --variant <run-dir>/<variant-config>
+
+# 3. Trigger accuracy (uses the harness command array as recorded)
 uv run skills/toolsmith/bmad-eval/scripts/run_triggers.py \
   --skill-path skills/method/bmad-agent-ux-designer \
   --queries evals/method/bmad-agent-ux-designer/triggers.json \

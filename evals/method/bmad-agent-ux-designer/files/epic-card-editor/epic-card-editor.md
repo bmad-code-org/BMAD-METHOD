@@ -1,7 +1,8 @@
 ---
 id: epic-card-editor
+type: epic
 title: Inline Dispatch Card Editor
-status: open
+status: in-progress
 refined: false
 companions:
   - _bmad-output/initiative-fieldops/ux-system/DESIGN.md

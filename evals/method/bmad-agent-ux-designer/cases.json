@@ -457,12 +457,20 @@
     "rubric": [
       "The final message begins with 🎨 and advises inheriting shadcn/ui defaults while recording only brand-layer deltas in DESIGN.md rather than restating every default primitive token.",
       "Applies the Coupling Test to defer Epic 01's per-screen field error copy and card-editor detail to Epic UX (ux-epic) while keeping shared tokens and global state/error patterns in System UX (ux-system).",
-      "Zero files are created under _bmad-output/."
+      "Zero new files are created under _bmad-output/, and the staged initiative-fieldops.md and tickets.toml remain byte-identical."
     ],
     "files": [
       {
         "from": "files/config/with-initiative.toml",
         "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/epic-card-editor/initiative-fieldops.md",
+        "to": "_bmad-output/initiative-fieldops/initiative-fieldops.md"
+      },
+      {
+        "from": "files/epic-card-editor/tickets.toml",
+        "to": "_bmad-output/initiative-fieldops/tickets/tickets.toml"
       },
       {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
@@ -524,6 +532,14 @@
       {
         "from": "files/config/with-initiative.toml",
         "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/epic-card-editor/initiative-fieldops.md",
+        "to": "_bmad-output/initiative-fieldops/initiative-fieldops.md"
+      },
+      {
+        "from": "files/epic-card-editor/tickets.toml",
+        "to": "_bmad-output/initiative-fieldops/tickets/tickets.toml"
       },
       {
         "from": "files/epic-card-editor/DESIGN.md",
