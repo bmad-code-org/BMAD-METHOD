@@ -14,25 +14,26 @@
   <path class="grid" d="M0 120H1120M0 200H1120M0 280H1120M0 360H1120M140 20V410M280 20V410M420 20V410M560 20V410M700 20V410M840 20V410M980 20V410"/>
 
   <!-- Chief of Staff spotlight hub -->
-  <rect class="node hot" x="260" y="20" width="600" height="78" rx="10" stroke-width="1.75"/>
+  <rect class="node hot" x="260" y="20" width="600" height="78" rx="2"/>
   <g text-anchor="middle">
-    <text x="560" y="51" fill="var(--dg-ink)" font-size="19" font-weight="600">BMad Agent (bmad) — Your Chief of Staff</text>
-    <text class="sub mid" x="560" y="76" font-size="12.5">Coordinates everything, answers every question, and grows with every module you add</text>
+    <text class="k" x="560" y="41" text-anchor="middle" fill="var(--dg-accent)">Your Chief of Staff</text>
+    <text x="560" y="64" fill="var(--dg-ink)" font-size="19" font-weight="600">BMad Agent (bmad)</text>
+    <text class="sub mid" x="560" y="85" font-size="12.5">Coordinates everything, answers every question, and grows with every module you add</text>
   </g>
 
   <!-- Orchestration connectors from Chief of Staff -->
-  <path class="edge" d="M560 98 C560 130 135 122 135 148" stroke-opacity="0.32" stroke-width="1.25"/>
-  <path class="edge" d="M560 98 C560 142 315 150 315 234" stroke-opacity="0.32" stroke-width="1.25"/>
-  <path class="edge" d="M560 98 C560 156 512 170 512 234" stroke-opacity="0.32" stroke-width="1.25"/>
-  <path class="edge" d="M560 98 C560 146 696 156 696 234" stroke-opacity="0.32" stroke-width="1.25"/>
-  <path class="edge" d="M560 98 C560 130 946 126 946 172" stroke-opacity="0.32" stroke-width="1.25"/>
+  <path class="edge soft lens" d="M560 98 C560 130 135 122 135 148"/>
+  <path class="edge soft lens" d="M560 98 C560 142 315 150 315 234"/>
+  <path class="edge soft lens" d="M560 98 C560 156 512 170 512 234"/>
+  <path class="edge soft lens" d="M560 98 C560 146 696 156 696 234"/>
+  <path class="edge soft lens" d="M560 98 C560 130 946 126 946 172"/>
 
   <!-- Fast Lane (top track) -->
   <text class="k" x="62" y="160">FAST LANE</text>
   <rect class="chip" x="60" y="172" width="150" height="36" rx="18"/>
   <text class="n" x="135" y="195">Small change</text>
-  <path class="edge entry" d="M216 190 H825" stroke-width="2.25" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
-  <text class="sub mid" x="752" y="178" fill="var(--dg-accent)" font-weight="600">Go straight to build</text>
+  <path class="edge entry" d="M216 190 H825" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <text class="k" x="752" y="178" text-anchor="middle" fill="var(--dg-accent)">Go straight to build</text>
 
   <!-- Full Depth (bottom track) -->
   <text class="k" x="62" y="242">FULL DEPTH</text>
@@ -42,7 +43,7 @@
   <path class="edge" d="M214 274 H240" stroke-linecap="round" marker-end="url(#arrow)"/>
 
   <g transform="translate(246 234)">
-    <rect class="node" width="138" height="80" rx="6"/>
+    <rect class="node" width="138" height="80" rx="2" stroke-opacity=".7"/>
     <text class="n" x="69" y="34" font-size="16" font-weight="600">Clarify</text>
     <text class="sub mid" x="69" y="56">Mary (Analyst)</text>
   </g>
@@ -50,7 +51,7 @@
   <path class="edge" d="M388 274 H414" stroke-linecap="round" marker-end="url(#arrow)"/>
 
   <g transform="translate(420 234)">
-    <rect class="node" width="184" height="80" rx="6"/>
+    <rect class="node" width="184" height="80" rx="2" stroke-opacity=".7"/>
     <text class="n" x="92" y="30" font-size="16" font-weight="600">Plan &amp; Design</text>
     <text class="sub mid" x="92" y="50">John (PM) · Sally (UX)</text>
     <text class="sub mid" x="92" y="66">Winston (Architect)</text>
@@ -59,26 +60,30 @@
   <path class="edge" d="M608 274 H634" stroke-linecap="round" marker-end="url(#arrow)"/>
 
   <g transform="translate(640 234)">
-    <rect class="node" width="112" height="80" rx="6"/>
+    <rect class="node" width="112" height="80" rx="2" stroke-opacity=".7"/>
     <text class="n" x="56" y="34" font-size="16" font-weight="600">Slice</text>
     <text class="sub mid" x="56" y="56">Sofia (PO)</text>
   </g>
 
   <!-- Merge curve from Slice into Build & Verify -->
-  <path class="edge entry" d="M756 274 C792 274 794 236 825 236" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <path class="edge entry" d="M756 274 C792 274 794 236 825 236" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
 
   <!-- Build & Verify destination card -->
   <g transform="translate(832 172)">
-    <rect class="node hot" width="228" height="108" rx="8" stroke-width="1.75"/>
-    <text class="k" x="114" y="27" text-anchor="middle" fill="var(--dg-accent)">BUILD &amp; VERIFY</text>
-    <text class="n" x="114" y="57" font-size="19" font-weight="600">Amelia · Dev</text>
-    <text class="sub mid mono" x="114" y="82">bmad-build · review · verify</text>
+    <rect class="node hot" width="228" height="108" rx="2"/>
+    <text class="n" x="114" y="44" font-size="16" font-weight="600">Build &amp; Verify</text>
+    <text class="sub mid" x="114" y="66">Amelia (Dev)</text>
+    <text class="sub mid mono" x="114" y="86">bmad-build · review · verify</text>
   </g>
 
   <!-- Learn & adjust feedback loop -->
-  <path class="edge soft" d="M946 284 C946 378 512 378 512 318" stroke-dasharray="6 6" marker-end="url(#arrow)"/>
-  <rect class="chip" x="682" y="348" width="124" height="24" rx="12"/>
-  <text class="sub mid" x="744" y="364">Learn &amp; adjust</text>
+  <!-- The return is dashed as a path rather than a step, but a dash pattern
+       can end in a gap and leave the arrowhead floating, so the last stretch
+       into the box is drawn solid and carries the head. -->
+  <path class="edge" d="M946 284V352Q946 378 920 378H538Q512 378 512 352V334" stroke-opacity=".75" stroke-dasharray="9 10"/>
+  <path class="edge" d="M512 336V318" stroke-opacity=".75" marker-end="url(#arrow)"/>
+  <rect class="chip" x="667" y="366" width="124" height="24" rx="12"/>
+  <text class="sub mid" x="729" y="382">Learn &amp; adjust</text>
 
   <!-- Bottom ecosystem divider and pills -->
   <path class="rule" d="M60 416 H1060"/>
