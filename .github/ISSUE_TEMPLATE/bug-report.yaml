@@ -15,7 +15,7 @@ body:
     attributes:
       label: Description
       description: Clear and concise description of what the bug is
-      placeholder: e.g., When I run /dev-story, it crashes on step 3
+      placeholder: e.g., When I run bmad-build, it halts on step 3
     validations:
       required: true
 
@@ -25,7 +25,7 @@ body:
       label: Steps to reproduce
       description: Step-by-step instructions to reproduce the behavior
       placeholder: |
-        1. Run 'npx bmad-method install'
+        1. Install Core Tools and Method with 'npx skills add' and run 'bmad setup'
         2. Select option X
         3. Run workflow Y
         4. See error
@@ -63,11 +63,13 @@ body:
       label: Which module is this for?
       description: Select the BMad module this issue relates to
       options:
-        - BMad Method (BMM) - Core Framework
-        - BMad Builder (BMB) - Agent Builder Tool
+        - Core Tools (core-tools) - BMad Agent & Shared Skills
+        - BMad Method (method) - Software Delivery
+        - Toolsmith (toolsmith) - Skill Builder & Evals
+        - Founder (founder) - Startup Advisor
+        - Creative (creative) - Creative Director
         - Test Architect (TEA) - Test Strategy Module
-        - Game Dev Studio (BMGD) - Game Development Module
-        - Creative Intelligence Suite (CIS) - Innovation Module
+        - BMad v6.12 (Legacy / npm installer)
         - Not sure / Other
     validations:
       required: true
@@ -78,7 +80,7 @@ body:
       label: BMad Version
       description: Ask your agent for `bmad status`. On 6.12 (npm install), run `npx
         bmad-method --version`.
-      placeholder: e.g., 6.13.0
+      placeholder: e.g., 7.0.0
     validations:
       required: true
 
@@ -88,9 +90,13 @@ body:
       label: Which AI IDE are you using?
       options:
         - Claude Code
+        - Codex
         - Cursor
+        - Gemini CLI
+        - Antigravity
         - Windsurf
         - Copilot CLI / GitHub Copilot
+        - OpenCode
         - Kilo Code
         - Other
     validations:

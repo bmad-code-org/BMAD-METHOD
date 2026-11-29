@@ -1,10 +1,10 @@
 [bmod]
 code = "creative"
-version = "6.13.0-next"
+version = "7.0.0-next"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/creative"
 required_skills = [
-  { skill = "bmad", version = "6.13.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
-  { skill = "bmad-facilitate", version = "6.13.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
+  { skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
+  { skill = "bmad-facilitate", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
 ]
 pre_install_message = ""
 post_install_message = """Creative is installed.
