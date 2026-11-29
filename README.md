@@ -24,7 +24,7 @@ Coding assistants are effective at implementation, but they often turn unstated 
 
 [See how much planning a change needs →](https://docs.bmad-method.org/start/how-bmad-works/)
 
-![BMad v7 overview: the BMad Agent coordinates everything as your Chief of Staff across both the Fast Lane (small changes straight to Amelia for Build and Verify) and Full Depth (Mary to clarify, John, Sally, and Winston to plan and design, Sofia to slice, and Amelia to build and verify), expanding with optional and custom modules](docs/images/bmad-delivery-loop.svg)
+![BMad v7 overview: the BMad Agent coordinates everything as your Chief of Staff across both the Fast Lane (small changes straight to Amelia for Build and Verify) and Full Depth (Mary to clarify, John, Sally, and Winston to plan and design, Sofia to slice, and Amelia to build and verify), expanding with optional and custom modules](docs/images/bmad-delivery-loop.png)
 
 _Start anywhere. Use BMad end to end, or carry its briefs, specifications, and architecture into your existing delivery workflow._
 

@@ -17,6 +17,15 @@
  * black.
  *
  * Run `npm run export-readme-diagrams` after changing a source diagram.
+ *
+ * The README embeds a 2x PNG of the export rather than the SVG itself, so that
+ * the overview and the banner ship the same way. Re-render it with headless
+ * Chrome from the repo root (an HTML wrapper keeps the ground behind the image):
+ *
+ *   printf '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#111418}img{display:block}</style><img src="docs/images/bmad-delivery-loop.svg" width="1120" height="490">' > .tmp-diagram.html
+ *   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars \
+ *     --force-device-scale-factor=2 --window-size=1120,490 \
+ *     --screenshot="$PWD/docs/images/bmad-delivery-loop.png" "file://$PWD/.tmp-diagram.html" && rm .tmp-diagram.html
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
