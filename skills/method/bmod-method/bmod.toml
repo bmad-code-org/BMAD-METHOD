@@ -1,6 +1,6 @@
 [bmod]
 code = "method"
-version = "7.0.0"
+version = "7.0.1-next"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 skills = [
   "bmad-agent-analyst",
