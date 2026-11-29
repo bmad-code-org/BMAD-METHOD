@@ -102,6 +102,13 @@ topic = "method/validation-skills"
 
 [[routes]]
 kind = "intent"
+when = "UX-first strategy, brand kit, website, UI audit, or Figma/Stitch/Claude Design"
+recommend = "bmad-agent-ux-designer"
+why = "Standalone UX templates need no active initiative; feeds Sofia/Amelia when ready."
+topic = "bmad-agent-ux-designer/ux-designer"
+
+[[routes]]
+kind = "intent"
 when = "v6 project (epics.md, sprint-status.yaml) or pre-tickets/"
 recommend = "bmad migrate method"
 why = "Upgrades v6/legacy artifacts into v7 ticket tree."

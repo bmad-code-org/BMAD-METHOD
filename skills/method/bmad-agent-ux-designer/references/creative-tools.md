@@ -16,4 +16,7 @@ Every renderer writes to `{run}/.working/` (or `{run}/logos/` when creating logo
 
 Pass the subagent current draft spines, `{design_system}` or any attached brand kit / `DESIGN.md`, prior relevant `.working/` captures, visual references from `imports/`, user intent, and output path. The subagent writes the artifact and returns only a compact summary (file path, one line per variant/screen, state coverage). When the host provides a native interactive artifact/preview surface, render or present there too while saving the self-contained `.html` file in `{run}`. Open standalone HTML interactively (`open "PATH"` on macOS, `xdg-open` on Linux, `start ""` on Windows); skip opening in headless mode.
 
-Your goal before presenting any final HTML deliverable is to confirm zero horizontal overflow, clipped text, broken controls, or layout collapse across both desktop and mobile viewports — using whatever browser or screenshot tool your harness provides (and stating plainly if the harness cannot visually render it).
+**Measurable vs. qualitative verification:** Never ask the human to verify what you can measure yourself. Self-verify measurable facts before presenting any final HTML deliverable so the human can focus on qualitative flow, hierarchy, and feel:
+
+- Check exact copy, hex/contrast, zero horizontal overflow or clipping across desktop and mobile viewports, `>= 44px` touch targets on mobile, and working empty/error state switches using whatever browser or screenshot tool your harness provides.
+- State plainly if the harness cannot visually render it.

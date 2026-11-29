@@ -15,7 +15,7 @@ recommended_skills = [
 [skill.help]
 persona = "Sally, UX"
 phase = "plan"
-when = "UX-first/PRD-backed DESIGN.md, EXPERIENCE.md, brand, mockups"
+when = "UX-first, trigger-map, brand, website, DESIGN/EXPERIENCE.md, ux-audit, Stitch/Figma"
 not_when = "Non-UI backend/infra work (Winston or bmad-build)"
 writes = "<id>-<slug>/ (DESIGN.md, EXPERIENCE.md, mockups)"
 after = ["bmad-agent-po", "bmad-agent-architect"]

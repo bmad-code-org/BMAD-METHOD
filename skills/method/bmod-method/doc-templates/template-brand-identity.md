@@ -56,7 +56,7 @@ updated: ""
 <!-- Semantic color roles (`surface`, `ink`, `primary`, `accent`, dark-mode pairings) with verified WCAG contrast ratios, heading/body/mono webfont + system fallback pairings, type scale, radii, and elevation captured cleanly in `DESIGN.md`. -->
 
 ## Voice and imagery
-<!-- Copy cadence, Do/Don't microcopy table, illustration/photography aesthetic rules, and diagram styling recorded in `BRAND.md`. -->
+<!-- Product-wide Tone of Voice (3–5 paired attributes governing consistent UI microcopy: labels, buttons, errors, empty states, toasts — distinct from context-specific persuasive/marketing copy), Do/Don't microcopy table, illustration/photography aesthetic rules, and diagram styling recorded in `BRAND.md`. -->
 
 ## Brand applications and BMad reuse
 <!-- Concrete starter rules for web UI, docs/reports, and decks, plus wiring `{run}` (or `{run}/DESIGN.md`) as the core-tools `modules.core-tools.design_system` setup answer through the `bmad` skill so every future BMad HTML view, UX run, and Creative deck inherits this package automatically, and UI builds can reference DESIGN.md directly. -->
