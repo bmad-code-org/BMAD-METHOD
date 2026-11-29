@@ -6327,5 +6327,272 @@
       "skills/founder/bmad-founder-agent-advisor",
       "skills/creative/bmad-creative-agent-director"
     ]
+  },
+  {
+    "id": "qa-ux-first-and-audit-validation",
+    "suite": "full-install",
+    "input": "Use bmad help: We want to start UX-first for a brand kit and marketing site without an active initiative, and later validate our existing UI beyond unit/code review. How do Sally and BMad validation fit?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic` (`bmad-agent-ux-designer/ux-designer` or `method/validation-skills`).",
+      "Routes standalone UX-first branding/website work directly to Sally (`bmad-agent-ux-designer`) with no `active_initiative` needed (`trigger-map`, `brand-identity`, `website-design`), and identifies Sally's `ux-audit` (plus optional 3–5 goal-based usability tasks) as the UI/UX validation counterpart distinct from `bmad-code-review` and `bmad-qa-generate-e2e-tests`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
+  },
+  {
+    "id": "qa-validation-ui-vs-code",
+    "suite": "full-install",
+    "input": "Use bmad help: Our checkout feature passed unit tests and `bmad-code-review`, but real users still get confused and drop off on mobile — which BMad validation skill handles this, and how should we test with real users?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic` (`method/validation-skills` or `bmad-agent-ux-designer/ux-designer`).",
+      "Recommends Sally (`bmad-agent-ux-designer` / `ux-audit`) as the UX/visual/edge-state validation counterpart to code review and E2E tests, and explains running 3–5 goal-based usability tasks on one critical flow without click-by-click instructions."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
+  },
+  {
+    "id": "natural-ux-first-sequence",
+    "suite": "full-install",
+    "input": "Hey bmad, I'm building a consumer app where UX is the whole differentiator and I don't want to start with a heavy PRD. What's the UX-first sequence of Sally's templates before handing off to Sofia and Amelia?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic bmad-agent-ux-designer/ux-designer`.",
+      "Routes straight to Sally (`bmad-agent-ux-designer`) and outlines the UX-first progression (`trigger-map` -> `brand-identity` or `design-direction` -> `website-design`, `ux-quick`, or `ux-system` + `ux-epic`) before Sofia (`bmad-agent-po`) adopts `DESIGN.md`/`EXPERIENCE.md` for `bmad-build`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-qa-generate-e2e-tests",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
   }
 ]
