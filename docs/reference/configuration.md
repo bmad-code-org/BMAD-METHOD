@@ -32,7 +32,7 @@ Priority 3:        _bmad/config.toml               (setup-owned project defaults
 Priority 4 (base): ~/.bmad/config.toml             (optional global personal defaults across projects)
 ```
 
-Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, project personal answers to `_bmad/custom/config.user.toml`, and optional cross-project model tiers and tool capabilities to `~/.bmad/config.toml` (falling back automatically to `_bmad/custom/config.user.toml` in workspace-sandboxed harnesses). Setup fills in missing keys and migrates renamed skill files on upgrades, while leaving anything you set under `_bmad/custom/` untouched.
+Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, project personal answers to `_bmad/custom/config.user.toml`, and optional cross-project model tiers and tool capabilities to `~/.bmad/config.toml` (falling back automatically to `_bmad/custom/config.user.toml` in workspace-sandboxed harnesses). Setup fills in missing keys and migrates renamed skill files on upgrades, while leaving anything you set under `_bmad/custom/` untouched. You can also ask `bmad` in chat to view or update any of these settings at any time without editing TOML by hand.
 
 | Setting | Scope | What it controls |
 | --- | --- | --- |
@@ -57,6 +57,10 @@ BMad splits external integrations cleanly by direction under `[core]` so teams a
 
 - **`[core.knowledge_sources.<id>]`** *(read-in)*: Declares where existing team or personal context lives (`kind = "mcp" | "cli" | "path" | "url"`, `target`, optional `tool` matching a detected CLI or `core.tooling.external_services` entry, optional `scope` tags such as `["architecture", "product"]`, `guidance`, and `mode = "active" | "disabled"`).
 - **`[core.artifact_destinations.<id>]`** *(write-out / projection)*: Declares where finished deliverables project (`kind = "mcp" | "cli" | "path" | "host"`, `target`, `for` artifact category tags or `["*"]`, optional `tool`, `format = "markdown" | "html" | "both"`, `mode = "ask" | "manual" | "auto" | "disabled"`, and `guidance`).
+
+:::note[Rollout Status and Updating Settings]
+Configuring central `knowledge_sources` and `artifact_destinations` is available now and will soon be integrated across all bundled skills and services. Until individual skills adopt central resolution, per-skill `workflow.external_sources`, `workflow.external_handoffs`, and `on_complete` overrides remain what `bmad-facilitate` executes directly. You can use `bmad` to configure or update these values at any time just by asking.
+:::
 
 ```toml
 # Team layer: _bmad/custom/config.toml (committed)
@@ -103,7 +107,7 @@ Three rules govern every destination:
 
 - **Canonical source of truth vs. projection:** Your local repository and `{output_folder}` (or module record folder) remain the canonical source of truth. `artifact_destinations` are one-way downstream projections so local files never silently diverge or get lost if an external service is unavailable.
 - **Explicit confirmation by default:** Every destination defaults to `mode = "ask"`, meaning skills must show the exact destination and payload summary before executing any external write. Use `mode = "manual"` for on-request-only targets, `mode = "auto"` only when explicitly opted in (unfinished drafts still require confirmation), and `mode = "disabled"` in a higher layer to mute an inherited entry.
-- **Layering and backward compatibility:** Shared team entries belong in `_bmad/custom/config.toml` (committed). Complete personal entries shared across projects belong in `~/.bmad/config.toml` (lowest priority), while project-specific personal entries and sparse overrides of team entries (such as changing `mode`, `scope`, or `for`) belong in `_bmad/custom/config.user.toml` (highest priority). Replacing `scope` or `for` in a higher layer replaces that entry's tag list cleanly rather than appending stale tags. Existing per-skill `workflow.external_sources` and `workflow.external_handoffs` overrides remain supported and merge alongside central entries.
+- **Layering and backward compatibility:** Shared team entries belong in `_bmad/custom/config.toml` (committed). Complete personal entries shared across projects belong in `~/.bmad/config.toml` (lowest priority), while project-specific personal entries and sparse overrides of team entries (such as changing `mode`, `scope`, or `for`) belong in `_bmad/custom/config.user.toml` (highest priority). Replacing `scope` or `for` in a higher layer replaces that entry's tag list cleanly rather than appending stale tags. The central config resolver also preserves backward compatibility with existing per-skill `workflow.external_sources` and `workflow.external_handoffs` overrides as bundled skills adopt central sources and destinations.
 
 ## Per-Skill Override Files
 

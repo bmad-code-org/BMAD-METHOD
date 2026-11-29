@@ -57,9 +57,7 @@ Scope capturing the owner, target release, and security review status.
 
 ## Recipe 3: Publish Finished Documents to External Systems
 
-When finished deliverables should project to Confluence, Notion, Google Docs, a shared Obsidian vault, a sibling repository, or a static HTML preview host, configure shared team destinations centrally under `[core.artifact_destinations.<id>]` in `_bmad/custom/config.toml` by asking `bmad` (see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). Destinations default to `mode = "ask"` so every external write shows the destination and payload summary for confirmation before executing, while local files remain the canonical source of truth.
-
-For a single-skill completion hook on `bmad-facilitate` specifically (such as custom follow-up steps or offering to open a tracker epic), ask `bmad-customize`:
+When finished documents should publish to Confluence, Notion, Google Docs, a shared Obsidian vault, or a ticket tracker after `bmad-facilitate` wraps up, ask `bmad-customize` to add a team completion rule:
 
 ```text
 /bmad-customize For the whole team on bmad-facilitate: after finalizing a
@@ -70,6 +68,10 @@ tool fails, report the error and print the local file path.
 ```
 
 `bmad-customize` writes the instruction into `on_complete` (or `external_handoffs` if you want multiple independent per-skill publishing targets that stack) in `_bmad/custom/bmad-facilitate.toml`.
+
+:::note[Central Destinations Coming to All Services]
+You can already configure shared team destinations centrally under `[core.artifact_destinations.<id>]` in `_bmad/custom/config.toml` (defaulting to `mode = "ask"` with local files as the canonical source of truth — see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). Central destinations will soon be integrated across all bundled skills and services; until then, use the `bmad-facilitate` customization above for active publishing. You can use `bmad` to update these settings at any time just by asking.
+:::
 
 ## Recipe 4: Apply Your Team's Brand and Document Formats
 
@@ -100,14 +102,12 @@ When every teammate should share the same output folder or module defaults, set 
 
 ## Recipe 7: Connect Knowledge Sources and Polish Rules
 
-For shared team knowledge bases (Confluence spaces, Notion databases, Google Drive folders, Obsidian/Vault MCP, or sibling repositories) and downstream publishing targets across skills, configure `[core.knowledge_sources.<id>]` (read-in) and `[core.artifact_destinations.<id>]` (write-out) in `_bmad/custom/config.toml` via `bmad` (see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). Individuals can add personal cross-project sources in `~/.bmad/config.toml` and override team destination modes or tags in `_bmad/custom/config.user.toml`.
-
-For per-skill overrides and strict editorial guidelines on `bmad-facilitate`, you can also layer three workflow settings through `bmad-customize`:
+To wire external context, publishing targets, and strict editorial guidelines into `bmad-facilitate` today, layer three workflow settings through `bmad-customize`:
 
 | Setting | What it does |
 | --- | --- |
-| `external_sources` | Skill-local read-in directives merged alongside central `core.knowledge_sources` when specific topics (such as competitors or regulatory domains) come up during a session. |
-| `external_handoffs` | Skill-local publishing directives merged alongside central `core.artifact_destinations` while keeping local files intact if a tool is unavailable. |
+| `external_sources` | Tells `bmad-facilitate` where to look up external context (such as a Confluence space, competitive database, or sibling repo) when specific topics come up during a session. |
+| `external_handoffs` | Defines per-skill publishing targets after a document is finalized, keeping local files intact if an external tool is unavailable. |
 | `doc_standards` | Points `bmad-facilitate` at your organization's writing guide (for example, `docs/enterprise/voice-and-tone.md`) or adds specific rules such as ISO 8601 dates, stacked on top of the default structural and prose review passes. |
 
 Example prompt:
@@ -118,6 +118,10 @@ docs/enterprise/voice-and-tone.md to doc_standards, require ISO 8601 dates
 (YYYY-MM-DD), and when competitors come up, query corp:competitive_db before
 drafting differentiation sections.
 ```
+
+:::note[Central Knowledge Sources and Destinations]
+You can also configure shared team sources (`[core.knowledge_sources.<id>]`) and destinations (`[core.artifact_destinations.<id>]`) centrally in `_bmad/custom/config.toml` (with personal entries in `~/.bmad/config.toml` and overrides in `_bmad/custom/config.user.toml`; see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). These central values will soon be integrated across all bundled skills and services alongside existing per-skill overrides, and you can use `bmad` to add or update them at any time just by asking.
+:::
 
 ## Reinforce Universal Rules in `AGENTS.md`
 
