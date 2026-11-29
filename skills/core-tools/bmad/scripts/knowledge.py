@@ -86,7 +86,7 @@ from bmod_utils import (
 from bmod_utils import (
     scan as scan,
 )
-from config_utils import ConfigError, load_toml, merge_layers  # noqa: E402
+from config_utils import ConfigError, central_config_layers, merge_layers  # noqa: E402
 from list_templates import MODULE_FOLDER as TEMPLATES_DIR  # noqa: E402
 from list_templates import format_label, listed, owners, read_fields, scalar  # noqa: E402
 from list_templates import scan as scan_templates  # noqa: E402
@@ -796,7 +796,6 @@ def _resolve_index_templates(
     problems: list[dict[str, object]],
     *,
     project_root: Path | None,
-    user_home: Path | None,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Resolve custom and shipped facilitation templates together with `list_templates.scan()`."""
     sources: list[str] = []
@@ -837,12 +836,6 @@ def _resolve_index_templates(
         proj_tpl_dir = project_root / "_bmad" / "custom" / "facilitate-templates"
         if proj_tpl_dir.is_dir():
             _add_template_dir(proj_tpl_dir, "custom:project", None, None)
-
-    if project_root is not None or user_home is not None:
-        home = user_home if user_home is not None else Path.home()
-        user_tpl_dir = home / ".bmad" / "facilitate-templates"
-        if user_tpl_dir.is_dir():
-            _add_template_dir(user_tpl_dir, "custom:user", None, None)
 
     for module in found.modules:
         places: list[tuple[Path, Path, str | None]] = [(module.folder / TEMPLATES_DIR, module.folder, None)]
@@ -912,29 +905,22 @@ def _resolve_index_templates(
     return shipped, custom
 
 
-def collect_custom_templates(project_root: Path | None, *, user_home: Path | None = None) -> list[dict[str, object]]:
-    """Collect custom templates only; kept for callers outside `build_index()`."""
-    if project_root is None and user_home is None:
+def collect_custom_templates(project_root: Path | None) -> list[dict[str, object]]:
+    """Collect custom project templates only; kept for callers outside `build_index()`."""
+    if project_root is None:
         return []
-    home = user_home if user_home is not None else Path.home()
-    candidates: list[tuple[str, Path]] = []
-    if project_root is not None:
-        candidates.append(("project", project_root / "_bmad" / "custom" / "facilitate-templates"))
-    candidates.append(("user", home / ".bmad" / "facilitate-templates"))
-    existing = [(label, str(path)) for label, path in candidates if path.is_dir()]
-    if not existing:
+    proj_tpl_dir = project_root / "_bmad" / "custom" / "facilitate-templates"
+    if not proj_tpl_dir.is_dir():
         return []
-    label_by_source = {src: f"custom:{lbl}" for lbl, src in existing}
-    res = scan_templates([src for _, src in existing])
+    res = scan_templates([str(proj_tpl_dir)])
     out: list[dict[str, object]] = []
     for tpl in res["templates"]:
         tid = str(tpl.get("id", ""))
         if not tid:
             continue
-        mod_label = label_by_source.get(str(tpl.get("source", "")), "custom:project")
         out.append(
             {
-                "module": mod_label,
+                "module": "custom:project",
                 "id": tid,
                 "label": str(tpl.get("label") or format_label(tid)),
                 "description": str(tpl.get("description") or ""),
@@ -949,19 +935,9 @@ def collect_custom_templates(project_root: Path | None, *, user_home: Path | Non
 def collect_custom_knowledge(
     project_root: Path | None,
     problems: list[dict[str, object]],
-    *,
-    user_home: Path | None = None,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """Load local `_bmad/custom/knowledge/*.md` / `~/.bmad/knowledge/*.md` topics and `[[knowledge.sources]]`."""
-    home = user_home or Path.home()
+    """Load local `_bmad/custom/knowledge/*.md` topics and project `[[knowledge.sources]]`."""
     topic_by_slug: dict[str, dict[str, object]] = {}
-
-    user_dir = home / ".bmad" / "knowledge"
-    if user_dir.is_dir():
-        for path in sorted(user_dir.glob("*.md")):
-            entry = read_topic_entry(path, user_dir, "user", "user", "custom", problems)
-            if entry is not None:
-                topic_by_slug[path.stem] = entry
 
     if project_root is not None:
         proj_dir = project_root / "_bmad" / "custom" / "knowledge"
@@ -976,13 +952,7 @@ def collect_custom_knowledge(
         bmad_dir = project_root / "_bmad"
         if bmad_dir.is_dir():
             try:
-                cfg = merge_layers(
-                    (
-                        load_toml(bmad_dir / "config.toml"),
-                        load_toml(bmad_dir / "custom" / "config.toml"),
-                        load_toml(bmad_dir / "custom" / "config.user.toml"),
-                    )
-                )
+                cfg = merge_layers(central_config_layers(project_root, require_project=False))
             except ConfigError as error:
                 problems.append({"kind": "custom_knowledge", "skill": "custom", "problem": str(error)})
                 cfg = {}
@@ -1018,7 +988,6 @@ def build_index(
     roots: list[Path],
     *,
     project_root: Path | None = None,
-    user_home: Path | None = None,
 ) -> dict[str, object]:
     """Build the unified 3-layer knowledge index across modules, skills, topics, and templates."""
     found = scan(roots)
@@ -1121,10 +1090,8 @@ def build_index(
                     mod_code = str(skill_entry["module"]) if skill_entry["module"] else None
                     _add_topic(read_topic_entry(path, folder, skill_name, mod_code, "skill", problems))
 
-    templates, custom_templates = _resolve_index_templates(
-        found, problems, project_root=project_root, user_home=user_home
-    )
-    custom_topics, config_sources = collect_custom_knowledge(project_root, problems, user_home=user_home)
+    templates, custom_templates = _resolve_index_templates(found, problems, project_root=project_root)
+    custom_topics, config_sources = collect_custom_knowledge(project_root, problems)
     topics.extend(custom_topics)
 
     sources_by_key: dict[tuple[str, str], dict[str, object]] = {}
@@ -1223,9 +1190,9 @@ def render_slot_row(slot: dict[str, str]) -> str:
     )
 
 
-def render_digest(roots: list[Path], *, project_root: Path | None = None, user_home: Path | None = None) -> str:
+def render_digest(roots: list[Path], *, project_root: Path | None = None) -> str:
     """Render the compact Turn-1 Markdown digest for `bmad` Help and Close-time lookup."""
-    index = build_index(roots, project_root=project_root, user_home=user_home)
+    index = build_index(roots, project_root=project_root)
     modules: list[dict[str, object]] = index["modules"]  # type: ignore[assignment]
     skills: list[dict[str, object]] = index["skills"]  # type: ignore[assignment]
     topics: list[dict[str, object]] = index["topics"]  # type: ignore[assignment]
@@ -1287,8 +1254,8 @@ def render_digest(roots: list[Path], *, project_root: Path | None = None, user_h
         lines.extend(["", f"Shared `bmad-facilitate` templates (no fixed agent): {', '.join(unassigned)}"])
 
     if custom_templates:
-        custom_str = ", ".join(f"{t['id']} ({t['module'].removeprefix('custom:')})" for t in custom_templates)
-        lines.extend(["", f"Custom project/user templates: {custom_str}"])
+        custom_str = ", ".join(str(t["id"]) for t in custom_templates)
+        lines.extend(["", f"Custom project templates: {custom_str}"])
 
     if sources:
         lines.extend(["", "## External & Custom Knowledge"])

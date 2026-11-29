@@ -52,9 +52,8 @@ If you or a calling skill names a template id, path, or URL, `bmad-ingest` uses 
 `bmad-ingest` searches libraries in order (first matching id wins):
 
 1. `{project-root}/_bmad/custom/ingest-templates/` (team-wide, committed)
-2. `~/.bmad/ingest-templates/` (personal across all projects)
-3. Extra folders, files, pinned GitHub URLs, or MCP tool instructions added to `workflow.template_libraries` on `bmad-ingest`
-4. Installed modules' `ingest-templates/` folders
+2. Extra folders, files, pinned GitHub URLs, or MCP tool instructions added to `workflow.template_libraries` on `bmad-ingest` (`bmad-ingest.toml` for team, `bmad-ingest.user.toml` for personal)
+3. Installed modules' `ingest-templates/` folders
 
 To add a new template, save a markdown file in `_bmad/custom/ingest-templates/` with `template`, `category`, and `description` in frontmatter (plus optional `output` to route notes to a specific folder). Reuse a shipped `template` id to replace it, or use `extends: <id>` to add rules or sections while continuing to receive updates to the shipped template:
 

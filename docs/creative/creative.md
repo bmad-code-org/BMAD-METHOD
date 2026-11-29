@@ -21,7 +21,7 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/creative --skill '*'
 Open your AI tool in that folder and ask the `bmad` skill to run `bmad setup`. Setup asks two quick questions:
 
 - Where to keep your creative record, which defaults to `creative/` in that folder.
-- Whether to link an optional personal voice guide, such as `~/.bmad/voice-bible.md` in your home folder, so your personal writing and speaking voice is available across every project.
+- Whether to link an optional personal voice guide path (stored in `_bmad/custom/config.user.toml`); leave it empty to use `creative/voice-bible.md` in your creative record.
 
 Creative replaces the retired Creative Intelligence Suite (`cis`). If any older `cis` skills are still installed, `bmad setup` offers to clean them up during setup.
 

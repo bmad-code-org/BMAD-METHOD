@@ -16,7 +16,7 @@ Invoke `bmad-facilitate` for a `document-template` run, passing the document and
 
 ## Where it goes
 
-- A template alone: `{project-root}/_bmad/custom/facilitate-templates/` for the team, `~/.bmad/facilitate-templates/` for the user everywhere.
+- A template alone: `{project-root}/_bmad/custom/facilitate-templates/` (committed for the project).
 - A module member's, a single-skill module's included: the record's `doc-templates/`, rubrics beside them, `agents:` naming the skills that offer each. Installed callers find them with no setting.
 - An agent outside the registry (no `bmod.toml`): its own `assets/`, passed to the engine as a template library.
 

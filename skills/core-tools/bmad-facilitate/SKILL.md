@@ -35,7 +35,7 @@ Read only the branch your call needs, leaving later phases unloaded until reache
 
 Unless given a path or URL, list templates: `uv run "{project-root}/_bmad/scripts/list_templates.py" --libraries-of "{skill-root}" <caller libraries> "{skill-root}/assets" --project-root "{project-root}" --root "<skills folder>" --brief`, passing one `--root` per active skills folder, project folders first. It reads `{workflow.template_libraries}` first and module libraries last.
 
-Follow any `tool_sources` entry with the named tool, read GitHub sources via `gh`, and build a structure from `document-template` in `{skill-root}/assets` when asked for a new template. Report any `unreachable` library, `orphaned` extension, or unexpected `missing` path (the two default custom paths may be missing) and continue unless the requested template lived there.
+Follow any `tool_sources` entry with the named tool, read GitHub sources via `gh`, and build a structure from `document-template` in `{skill-root}/assets` when asked for a new template. Report any `unreachable` library, `orphaned` extension, or unexpected `missing` path (the default custom path may be missing) and continue unless the requested template lived there.
 
 When the user names a document kind, pick the matching template from `description` and `not_for` alone (within caller-suggested candidates when given) and name close alternatives conversationally. If nothing fits, propose a custom structure for that document type.
 

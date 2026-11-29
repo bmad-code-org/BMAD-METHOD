@@ -465,7 +465,7 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         digest = self.knowledge.render_digest([self.root], project_root=project)
         tpls = self.knowledge.render_templates(index, query="RFC")
 
-        self.assertIn("team-rfc (project)", digest)
+        self.assertIn("Custom project templates: team-rfc", digest)
         self.assertIn("Team RFC", tpls)
         self.assertIn("`team-rfc`", tpls)
         self.assertIn("Quick fixes", tpls)
@@ -562,13 +562,13 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         roots = self.knowledge.discover_roots(project)
         self.assertEqual(roots, [agents_skills.resolve()])
 
-        digest = self.knowledge.render_digest(roots, project_root=project, user_home=project / "nohome")
+        digest = self.knowledge.render_digest(roots, project_root=project)
         self.assertIn("`custom/deploy-policy`: Canary rollout thresholds", digest)
         self.assertIn("## External & Custom Knowledge", digest)
         self.assertIn("`acme-design-wiki` (a-ux): Internal design tokens and Storybook standards", digest)
         self.assertIn("`mod-handbook` (all): Handbook policies -> https://example.com/handbook", digest)
 
-        index = self.knowledge.build_index(roots, project_root=project, user_home=project / "nohome")
+        index = self.knowledge.build_index(roots, project_root=project)
         srch = self.knowledge.search_index(index, "Storybook design tokens", agent="a-ux")
         self.assertIn("[source] `acme-design-wiki`", srch)
         self.assertIn("Query mcp:confluence (space = DESIGN) or Storybook", srch)
@@ -615,13 +615,11 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         self.assertIn("box", self.knowledge._tokenize("boxes"))
 
         # 2. Slots preserve From + Target; same-ID sources preserved across modules
-        digest = self.knowledge.render_digest(
-            [proj_skills, self.root], project_root=project, user_home=project / "nohome"
-        )
+        digest = self.knowledge.render_digest([proj_skills, self.root], project_root=project)
         self.assertIn("| From | Target | When | Recommend | Why |", digest)
         self.assertIn("| acme | alpha | Auth epic | acme-check |", digest)
 
-        index = self.knowledge.build_index([proj_skills, self.root], project_root=project, user_home=project / "nohome")
+        index = self.knowledge.build_index([proj_skills, self.root], project_root=project)
         handbooks = [s for s in index["sources"] if s["id"] == "handbook"]
         self.assertEqual({s["owner"] for s in handbooks}, {"acme", "beta"})
 
@@ -629,24 +627,23 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         leg_search = self.knowledge.search_index(index, "UniqueKeywordZebra")
         self.assertIn("legacy/help", leg_search)
 
-        # 4. Custom template extends: + same-ID override inheriting agent & honoring user_home
+        # 4. Custom template extends: + same-ID override inheriting agent
         write(
             project / "_bmad" / "custom" / "facilitate-templates" / "ext-prd.md",
             '---\nextends: prd\nlabel: "Acme PRD"\n---\n## Extra\n',
         )
-        home_dir = Path(self.tmp.name) / "fakehome"
         write(
-            home_dir / ".bmad" / "facilitate-templates" / "user-tpl.md",
-            '---\ntemplate: user-tpl\ndescription: "User template"\nagents: [a-plan]\n---\n# U\n',
+            project / "_bmad" / "custom" / "facilitate-templates" / "proj-tpl.md",
+            '---\ntemplate: proj-tpl\ndescription: "Project template"\nagents: [a-plan]\n---\n# P\n',
         )
-        idx_ext = self.knowledge.build_index([self.root], project_root=project, user_home=home_dir)
+        idx_ext = self.knowledge.build_index([self.root], project_root=project)
         prd_matches = [t for t in idx_ext["templates"] + idx_ext["custom_templates"] if t["id"] == "prd"]
         self.assertEqual(len(prd_matches), 1)
         self.assertEqual(prd_matches[0]["label"], "Acme PRD")
         self.assertIn("a-plan", prd_matches[0].get("agents", []))
-        tpls_multi = self.knowledge.render_templates(idx_ext, modules=["alpha", "custom:user"])
+        tpls_multi = self.knowledge.render_templates(idx_ext, modules=["alpha", "custom:project"])
         self.assertIn("Acme PRD", tpls_multi)
-        self.assertIn("user-tpl", tpls_multi)
+        self.assertIn("proj-tpl", tpls_multi)
 
         # 5. CLI: empty --topic ',' exits non-zero; --skill merges project roots + preserves symlink root
         bad_topic = subprocess.run(
@@ -694,7 +691,7 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         write(self.root / "bmod-legacy" / "help" / "help.md", long_legacy)
         write(self.root / "bmod-legacy" / "module-doc.md", "Legacy guide full body content.\n")
 
-        index = self.knowledge.build_index([self.root], project_root=Path(self.tmp.name), user_home=Path(self.tmp.name))
+        index = self.knowledge.build_index([self.root], project_root=Path(self.tmp.name))
 
         # Valid template survives even when a sibling file has invalid UTF-8 or broken YAML
         tpl_ids = {t["id"] for t in index["templates"]}

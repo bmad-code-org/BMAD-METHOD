@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Deterministic environment scan, non-guessing model classification, and sandbox-safe config writer.
+"""Deterministic environment scan, non-guessing model classification, and project config writer.
 
 Separates deterministic offline inspection from live agent-turn introspection:
 - `scan`: detects local CLIs via `shutil.which`, installed tool skills in active roots,
@@ -13,8 +13,8 @@ Separates deterministic offline inspection from live agent-turn introspection:
   with zero heuristic guessing) and computes `seen_models` deltas.
 - `write`: validates and atomically merges confirmed `[core.models]`, `[core.capabilities]`,
   `[core.tooling]`, `[core.knowledge_sources]`, and `[core.artifact_destinations]` updates
-  into global `~/.bmad/config.toml`, project team `_bmad/custom/config.toml`, or project
-  personal `_bmad/custom/config.user.toml` with clean sandbox write fallback.
+  into project team `_bmad/custom/config.toml` (`--scope team`) or project personal
+  `_bmad/custom/config.user.toml` (`--scope project`).
 """
 
 from __future__ import annotations
@@ -51,7 +51,6 @@ from config_utils import (  # noqa: E402
     MODEL_TIERS,
     ConfigError,
     central_config_layers,
-    global_bmad_dir,
     load_toml,
     merge_layers,
     normalize_harness_slug,
@@ -367,16 +366,13 @@ def classify_models(
     harness: str,
     catalog_path: Path,
     project_root: Path | None = None,
-    global_dir: Path | None = None,
-    use_default_global: bool = True,
 ) -> dict[str, Any]:
     """Classify detected models using strict 3-layer logic and compute `seen_models` deltas."""
     slug = normalize_harness_slug(harness)
     catalog = load_model_catalog(catalog_path)
     detected = _normalize_detected_models(detected_raw)
 
-    resolved_global = global_bmad_dir() if (global_dir is None and use_default_global) else global_dir
-    layers = central_config_layers(project_root, global_dir=resolved_global, require_project=False)
+    layers = central_config_layers(project_root, require_project=False)
     current = resolve_models(layers, harness=slug)
     seen_set = set(current["seen_models"])
 
@@ -436,16 +432,13 @@ def scan_environment(
     project_root: Path | None = None,
     harness: str | None = None,
     roots: tuple[Path, ...] = (),
-    global_dir: Path | None = None,
-    use_default_global: bool = True,
     catalog_path: Path | None = None,
     env: Mapping[str, str] | None = None,
     which_fn=shutil.which,
 ) -> dict[str, Any]:
     """Run deterministic offline environment detection and report existing user config state."""
-    resolved_global = global_bmad_dir() if (global_dir is None and use_default_global) else global_dir
     harness_hint = detect_harness_hint(explicit=harness, env=env, roots=roots)
-    layers = central_config_layers(project_root, global_dir=resolved_global, require_project=False)
+    layers = central_config_layers(project_root, require_project=False)
     merged = merge_layers(layers)
     models = resolve_models(layers, harness=harness_hint)
     caps = resolve_capabilities(merged, harness=harness_hint)
@@ -457,7 +450,6 @@ def scan_environment(
         else (Path(__file__).resolve().parent.parent / "assets" / "model-catalog.toml")
     )
 
-    global_config_path = (resolved_global / "config.toml") if resolved_global is not None else None
     project_team_path = project_team_config_path(project_root) if project_root is not None else None
     project_user_path = project_user_config_path(project_root) if project_root is not None else None
 
@@ -481,7 +473,6 @@ def scan_environment(
             "artifact_destinations": destinations["destinations"],
         },
         "target_paths": {
-            "global_config": str(global_config_path) if global_config_path is not None else None,
             "project_team_config": str(project_team_path) if project_team_path is not None else None,
             "project_user_config": str(project_user_path) if project_user_path is not None else None,
         },
@@ -1006,16 +997,13 @@ def _lower_layers_for_scope(
     scope: str,
     *,
     project_root: Path | None,
-    resolved_global: Path | None,
 ) -> tuple[dict[str, Any], ...]:
     """Return existing central config layers strictly below `scope` for sparse-override validation.
 
-    Committed team config (`scope == "team"`) validates solely against committed project layers
-    so a personal `~/.bmad/config.toml` entry can never let an incomplete team entry pass.
+    Committed team config (`scope == "team"`) validates solely against `_bmad/config.toml`
+    so a personal `_bmad/custom/config.user.toml` entry never lets an incomplete team entry pass.
     """
     layers: list[dict[str, Any]] = []
-    if scope == "project" and resolved_global is not None:
-        layers.append(load_toml(resolved_global / "config.toml", ignore_os_error=True))
     if scope in ("team", "project") and project_root is not None:
         layers.append(load_toml(project_root / "_bmad" / "config.toml"))
     if scope == "project" and project_root is not None:
@@ -1058,40 +1046,14 @@ def _write_single_target(
         _atomic_write_text(target, rendered, private=private)
 
 
-def _shadow_stale_global_clis(update: dict[str, Any], resolved_global: Path | None) -> dict[str, Any]:
-    """For project-scope CLI snapshots, explicitly set omitted global-true CLIs to False so they do not bleed through."""
-    if resolved_global is None or "tooling" not in update or "clis" not in update["tooling"]:
-        return update
-    try:
-        global_data = load_toml(resolved_global / "config.toml", ignore_os_error=True)
-    except ConfigError:
-        return update
-    core = global_data.get("core")
-    tooling = core.get("tooling") if isinstance(core, dict) else None
-    global_clis = tooling.get("clis") if isinstance(tooling, dict) else None
-    if not isinstance(global_clis, dict):
-        return update
-    adjusted = copy.deepcopy(update)
-    project_clis = adjusted["tooling"]["clis"]
-    for cli_name, enabled in global_clis.items():
-        if enabled is True and cli_name not in project_clis:
-            project_clis[str(cli_name)] = False
-    return adjusted
-
-
 def write_profile(
     payload: Any,
     *,
     scope: str,
     project_root: Path | None = None,
-    global_dir: Path | None = None,
-    use_default_global: bool = True,
-    fallback_to_project: bool = False,
 ) -> tuple[int, dict[str, Any]]:
-    """Validate and atomically write core profile, knowledge source, or destination settings with sandbox fallback."""
+    """Validate and atomically write core profile, knowledge source, or destination settings."""
     update = _validate_write_payload(payload)
-    resolved_global = global_bmad_dir() if (global_dir is None and use_default_global) else global_dir
-
     needs_lower = "knowledge_sources" in update or "artifact_destinations" in update
 
     def _reject_linked_bmad(root: Path) -> None:
@@ -1104,57 +1066,10 @@ def write_profile(
             _reject_linked_bmad(project_root)
         kwargs: dict[str, Any] = {}
         if needs_lower:
-            kwargs["lower_layers"] = _lower_layers_for_scope(
-                target_scope, project_root=project_root, resolved_global=resolved_global
-            )
+            kwargs["lower_layers"] = _lower_layers_for_scope(target_scope, project_root=project_root)
         if target_scope == "team":
             kwargs["private"] = False
         _write_single_target(target, target_update, **kwargs)
-
-    if scope == "global":
-        if resolved_global is None:
-            if fallback_to_project and project_root is not None:
-                project_target = project_user_config_path(project_root)
-                _write_with_scope(project_target, _shadow_stale_global_clis(update, resolved_global), "project")
-                return 0, {
-                    "status": "written",
-                    "scope": "project",
-                    "path": str(project_target),
-                    "fallback_used": True,
-                    "fallback_reason": "home directory could not be resolved",
-                }
-            return 2, {
-                "status": "sandbox_blocked",
-                "scope": "global",
-                "path": None,
-                "error": "home directory could not be resolved",
-            }
-        global_target = resolved_global / "config.toml"
-        try:
-            _write_single_target(global_target, update)
-            return 0, {
-                "status": "written",
-                "scope": "global",
-                "path": str(global_target),
-                "fallback_used": False,
-            }
-        except OSError as error:
-            if fallback_to_project and project_root is not None:
-                project_target = project_user_config_path(project_root)
-                _write_with_scope(project_target, _shadow_stale_global_clis(update, resolved_global), "project")
-                return 0, {
-                    "status": "written",
-                    "scope": "project",
-                    "path": str(project_target),
-                    "fallback_used": True,
-                    "fallback_reason": str(error),
-                }
-            return 2, {
-                "status": "sandbox_blocked",
-                "scope": "global",
-                "path": str(global_target),
-                "error": str(error),
-            }
 
     if scope == "team":
         if project_root is None:
@@ -1163,7 +1078,7 @@ def write_profile(
         if personal_only:
             raise ConfigError(
                 f"personal-only keys ({', '.join(personal_only)}) cannot be written with `--scope team`; "
-                "write them with `--scope global` or `--scope project`"
+                "write them with `--scope project`"
             )
         team_target = project_team_config_path(project_root)
         _write_with_scope(team_target, update, "team")
@@ -1171,19 +1086,17 @@ def write_profile(
             "status": "written",
             "scope": "team",
             "path": str(team_target),
-            "fallback_used": False,
         }
 
     if scope == "project":
         if project_root is None:
             raise ConfigError("--project-root is required when --scope project is used")
         project_target = project_user_config_path(project_root)
-        _write_with_scope(project_target, _shadow_stale_global_clis(update, resolved_global), "project")
+        _write_with_scope(project_target, update, "project")
         return 0, {
             "status": "written",
             "scope": "project",
             "path": str(project_target),
-            "fallback_used": False,
         }
 
     raise ConfigError(f"invalid scope: {scope!r}")
@@ -1217,7 +1130,6 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument(
         "--root", type=Path, action="append", default=[], help="Active skills root folder (repeatable)."
     )
-    scan_p.add_argument("--global-dir", type=Path, help="Override ~/.bmad directory (primarily for tests).")
 
     classify_p = subparsers.add_parser(
         "classify-models",
@@ -1231,21 +1143,14 @@ def main(argv: list[str] | None = None) -> int:
         help="JSON array (inline, file path, or `-` for stdin) of model IDs or {id, label?, tier?} objects.",
     )
     classify_p.add_argument("--project-root", type=Path)
-    classify_p.add_argument("--global-dir", type=Path, help="Override ~/.bmad directory (primarily for tests).")
 
     write_p = subparsers.add_parser(
         "write",
         help="Validate and atomically merge confirmed models, capabilities, tooling, knowledge sources, and artifact destinations into config.",
     )
     write_p.add_argument("--input", required=True, help="JSON payload (file path, inline JSON, or `-` for stdin).")
-    write_p.add_argument("--scope", choices=("global", "project", "team"), default="global")
-    write_p.add_argument("--project-root", type=Path)
-    write_p.add_argument("--global-dir", type=Path, help="Override ~/.bmad directory (primarily for tests).")
-    write_p.add_argument(
-        "--fallback-to-project",
-        action="store_true",
-        help="If writing global ~/.bmad/config.toml fails with OSError, write to project personal config instead.",
-    )
+    write_p.add_argument("--scope", choices=("project", "team"), default="project")
+    write_p.add_argument("--project-root", type=Path, required=True)
 
     args = parser.parse_args(argv)
 
@@ -1255,8 +1160,6 @@ def main(argv: list[str] | None = None) -> int:
                 project_root=args.project_root.resolve() if args.project_root else None,
                 harness=args.harness,
                 roots=tuple(r.resolve() for r in args.root),
-                global_dir=args.global_dir.resolve() if args.global_dir else None,
-                use_default_global=args.global_dir is None,
             )
             _write_json(report)
             return 0
@@ -1269,8 +1172,6 @@ def main(argv: list[str] | None = None) -> int:
                 harness=args.harness,
                 catalog_path=catalog_path,
                 project_root=args.project_root.resolve() if args.project_root else None,
-                global_dir=args.global_dir.resolve() if args.global_dir else None,
-                use_default_global=args.global_dir is None,
             )
             _write_json(report)
             return 0
@@ -1280,10 +1181,7 @@ def main(argv: list[str] | None = None) -> int:
             code, report = write_profile(
                 payload,
                 scope=args.scope,
-                project_root=args.project_root.resolve() if args.project_root else None,
-                global_dir=args.global_dir.resolve() if args.global_dir else None,
-                use_default_global=args.global_dir is None,
-                fallback_to_project=args.fallback_to_project,
+                project_root=args.project_root.resolve(),
             )
             _write_json(report)
             return code

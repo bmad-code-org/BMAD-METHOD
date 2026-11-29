@@ -16,23 +16,22 @@ Hey BMad, customize the build skill to always check our API compatibility rules 
 ```
 
 ```text
-/bmad-customize Add a Security Sign-off section to every PRD for the whole team, and set my personal writing voice guide at ~/.bmad/voice-bible.md just for me.
+/bmad-customize Add a Security Sign-off section to every PRD for the whole team, and set my personal writing voice guide at .local/my-voice.md just for me.
 ```
 
 If you want to know what can be tailored on a specific agent or skill, ask `"Hey BMad, what can I customize on Winston?"` or ask `bmad-customize` directly. Both read the installed skill's own options rather than guessing, show you the proposed change before writing, and verify that your override applies cleanly.
 
 ## Central Configuration Files
 
-Project-wide setup answers and shared overrides live in TOML files under `~/.bmad/` (optional personal global defaults) and `_bmad/` (project team and personal layers), where higher-priority files win when the same key appears in more than one place:
+Project-wide setup answers and shared overrides live in three TOML layers under `_bmad/`, where higher-priority files win when the same key appears in more than one place:
 
 ```text
 Priority 1 (wins): _bmad/custom/config.user.toml   (project personal overrides, gitignored)
 Priority 2:        _bmad/custom/config.toml        (team overrides, committed)
-Priority 3:        _bmad/config.toml               (setup-owned project defaults, committed)
-Priority 4 (base): ~/.bmad/config.toml             (optional global personal defaults across projects)
+Priority 3 (base): _bmad/config.toml               (setup-owned project defaults, committed)
 ```
 
-Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, project personal answers to `_bmad/custom/config.user.toml`, and optional cross-project model tiers and tool capabilities to `~/.bmad/config.toml` (falling back automatically to `_bmad/custom/config.user.toml` in workspace-sandboxed harnesses). Setup fills in missing keys and migrates renamed skill files on upgrades, while leaving anything you set under `_bmad/custom/` untouched. You can also ask `bmad` in chat to view or update any of these settings at any time without editing TOML by hand.
+Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, and project personal answers, model tiers, harness capabilities, and detected tooling to `_bmad/custom/config.user.toml`. Setup fills in missing keys and migrates renamed skill files on upgrades, while leaving anything you set under `_bmad/custom/` untouched. You can also ask `bmad` in chat to view or update any of these settings at any time without editing TOML by hand.
 
 | Setting | Scope | What it controls |
 | --- | --- | --- |
@@ -47,7 +46,7 @@ Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, project p
 | `modules.core-tools.design_system` | Team | Optional path to your brand guide, `DESIGN.md`, CSS tokens, or design-system folder used when rendering facilitated HTML pages |
 | `modules.founder.record_folder` | Team | Folder holding Nadia's business record (defaults to `company/`) |
 | `modules.creative.record_folder` | Team | Folder holding Clio's creative record (defaults to `creative/`) |
-| `modules.creative.voice_guide` | Personal | Personal writing or speaking voice guide path (for example, `~/.bmad/voice-bible.md`) |
+| `modules.creative.voice_guide` | Personal | Optional path to an existing personal writing or speaking voice guide (defaults to empty `""`; falls back to `{record_folder}/voice-bible.md` when unset) |
 
 Custom modules you install add their own setup questions under `modules.<code>.<key>`; see [Module Files](./module-files.md).
 
@@ -88,17 +87,14 @@ mode = "ask"
 ```
 
 ```toml
-# Global personal layer: ~/.bmad/config.toml (complete personal entries shared across projects)
+# Project personal layer: _bmad/custom/config.user.toml (gitignored; highest priority)
+# Personal source plus a sparse override flipping mode on an inherited team destination
 [core.knowledge_sources.personal-vault]
 kind = "mcp"
 tool = "vault-brain"
 target = "vault=main"
 scope = ["research", "creative"]
-```
 
-```toml
-# Project personal layer: _bmad/custom/config.user.toml (gitignored; highest priority)
-# Sparse override: flip mode on an inherited team destination without copying its other fields
 [core.artifact_destinations.team-confluence]
 mode = "auto"
 ```
@@ -107,7 +103,7 @@ Three rules govern every destination:
 
 - **Canonical source of truth vs. projection:** Your local repository and `{output_folder}` (or module record folder) remain the canonical source of truth. `artifact_destinations` are one-way downstream projections so local files never silently diverge or get lost if an external service is unavailable.
 - **Explicit confirmation by default:** Every destination defaults to `mode = "ask"`, meaning skills must show the exact destination and payload summary before executing any external write. Use `mode = "manual"` for on-request-only targets, `mode = "auto"` only when explicitly opted in (unfinished drafts still require confirmation), and `mode = "disabled"` in a higher layer to mute an inherited entry.
-- **Layering and backward compatibility:** Shared team entries belong in `_bmad/custom/config.toml` (committed). Complete personal entries shared across projects belong in `~/.bmad/config.toml` (lowest priority), while project-specific personal entries and sparse overrides of team entries (such as changing `mode`, `scope`, or `for`) belong in `_bmad/custom/config.user.toml` (highest priority). Replacing `scope` or `for` in a higher layer replaces that entry's tag list cleanly rather than appending stale tags. The central config resolver also preserves backward compatibility with existing per-skill `workflow.external_sources` and `workflow.external_handoffs` overrides as bundled skills adopt central sources and destinations.
+- **Layering and backward compatibility:** Shared team entries belong in `_bmad/custom/config.toml` (committed). Project personal entries and sparse overrides of team entries (such as changing `mode`, `scope`, or `for`) belong in `_bmad/custom/config.user.toml` (gitignored, highest priority). Replacing `scope` or `for` in a higher layer replaces that entry's tag list cleanly rather than appending stale tags. The central config resolver also preserves backward compatibility with existing per-skill `workflow.external_sources` and `workflow.external_handoffs` overrides as bundled skills adopt central sources and destinations.
 
 ## Per-Skill Override Files
 

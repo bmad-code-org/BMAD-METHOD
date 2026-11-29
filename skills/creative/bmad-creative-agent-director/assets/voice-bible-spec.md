@@ -1,6 +1,6 @@
 # Voice Bible: Build Spec
 
-The voice bible lives at `{voice_bible}` (the `voice_guide` setting in Creative, else `{record_folder}/voice-bible.md`, else `~/.bmad/voice-bible.md` for a personal cross-project voice) and is built exclusively from the creator's real writing or transcripts in `{record_folder}/exemplars/`, never guessed from adjectives or memory.
+The voice bible lives at `{voice_bible}` (the `modules.creative.voice_guide` path when set, else `{record_folder}/voice-bible.md`) and is built exclusively from the creator's real writing or transcripts in `{record_folder}/exemplars/`, never guessed from adjectives or memory.
 
 ## How to build it
 

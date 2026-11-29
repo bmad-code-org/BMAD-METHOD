@@ -133,20 +133,24 @@ class ConfigUtilsTests(unittest.TestCase):
             self.assertNotIn("stray", merged["value"])
             self.assertEqual(load_customization(root, skill)["value"]["order"], "user")
 
-    def test_global_layer_precedence_and_sandbox_read_fallback(self):
+    def test_three_layer_precedence_and_unreadable_layer_fails_loudly(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global-bmad"
+            fake_home = Path(temp_dir) / "home"
             bmad = root / "_bmad"
             custom = bmad / "custom"
             custom.mkdir(parents=True)
-            global_dir.mkdir(parents=True)
+            (fake_home / ".bmad").mkdir(parents=True)
 
-            (global_dir / "config.toml").write_text(
-                '[core]\nglobal_only = "from-global"\nshared = "global"\n',
+            (fake_home / ".bmad" / "config.toml").write_text(
+                '[core]\nglobal_only = "ignored"\nshared = "global"\n',
                 encoding="utf-8",
             )
             (bmad / "config.toml").write_text(
+                '[core]\nbase_only = "from-base"\nshared = "base"\nuser_override = "base"\n',
+                encoding="utf-8",
+            )
+            (custom / "config.toml").write_text(
                 '[core]\nshared = "team"\nuser_override = "team"\n',
                 encoding="utf-8",
             )
@@ -155,19 +159,24 @@ class ConfigUtilsTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            merged = load_central_config(root, global_dir=global_dir)
-            self.assertEqual(merged["core"]["global_only"], "from-global")
+            with mock.patch("pathlib.Path.home", return_value=fake_home):
+                layers = central_config_layers(root)
+                self.assertEqual(len(layers), 3)
+                merged = load_central_config(root)
+            self.assertNotIn("global_only", merged["core"])
+            self.assertEqual(merged["core"]["base_only"], "from-base")
             self.assertEqual(merged["core"]["shared"], "team")
             self.assertEqual(merged["core"]["user_override"], "project-user")
 
-            # Unreadable global file falls back silently when ignore_os_error=True
-            with mock.patch.object(Path, "read_text", side_effect=PermissionError("sandbox blocked")):
-                self.assertEqual(load_toml(global_dir / "config.toml", ignore_os_error=True), {})
+            # Malformed ~/.bmad/config.toml on disk is completely ignored
+            (fake_home / ".bmad" / "config.toml").write_text("[broken\n", encoding="utf-8")
+            with mock.patch("pathlib.Path.home", return_value=fake_home):
+                self.assertEqual(load_central_config(root)["core"]["shared"], "team")
 
-            # Malformed present global TOML still raises loud ConfigError
-            (global_dir / "config.toml").write_text("[broken\n", encoding="utf-8")
-            with self.assertRaisesRegex(ConfigError, "failed to parse"):
-                load_central_config(root, global_dir=global_dir)
+            # Unreadable present project layer raises loud ConfigError
+            with mock.patch.object(Path, "read_text", side_effect=PermissionError("sandbox blocked")):
+                with self.assertRaisesRegex(ConfigError, "failed to read"):
+                    load_toml(custom / "config.user.toml")
 
     def test_parse_model_list_supports_arrays_strings_and_pipe_shorthand(self):
         self.assertEqual(parse_model_list(None), [])
@@ -213,19 +222,17 @@ class ConfigUtilsTests(unittest.TestCase):
     def test_resolve_models_empty_defaults_fallback_and_replace_per_tier(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global-bmad"
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
-            global_dir.mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
 
             # Unconfigured defaults are all empty
-            empty = resolve_models(central_config_layers(root, global_dir=global_dir), harness="antigravity")
+            empty = resolve_models(central_config_layers(root), harness="antigravity")
             self.assertFalse(empty["configured"])
             self.assertEqual(empty["tiers"], {"quick": [], "standard": [], "deep": [], "router": []})
 
-            # Global cross-harness preference lists (including optional tool field) + standard fallback
-            (global_dir / "config.toml").write_text(
+            # Base project/team preference lists (including optional tool field) + standard fallback
+            (custom / "config.toml").write_text(
                 "[core.models]\n"
                 'quick = "hydrogen high | some local fast model"\n'
                 'standard = ["neon standard"]\n'
@@ -235,7 +242,7 @@ class ConfigUtilsTests(unittest.TestCase):
                 'seen_models = ["Gemini 4 Argon", "Gemini 4 Neon"]\n',
                 encoding="utf-8",
             )
-            resolved = resolve_models(central_config_layers(root, global_dir=global_dir), harness="Antigravity")
+            resolved = resolve_models(central_config_layers(root), harness="Antigravity")
             self.assertTrue(resolved["configured"])
             self.assertTrue(resolved["harness_configured"])
             self.assertEqual(
@@ -263,7 +270,7 @@ class ConfigUtilsTests(unittest.TestCase):
                 'seen_models = ["Gemini 4 Neon", "Gemini 4 Carbon"]\n',
                 encoding="utf-8",
             )
-            overridden = resolve_models(central_config_layers(root, global_dir=global_dir), harness="antigravity")
+            overridden = resolve_models(central_config_layers(root), harness="antigravity")
             self.assertEqual(overridden["tiers"]["standard"], [])
             self.assertEqual(overridden["tiers"]["deep"], [{"model": "override-deep"}])
             self.assertEqual(overridden["tiers"]["quick"], [])
@@ -273,12 +280,10 @@ class ConfigUtilsTests(unittest.TestCase):
     def test_resolve_capabilities_harness_override_and_ignore_filtering(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global-bmad"
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
-            global_dir.mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
-            (global_dir / "config.toml").write_text(
+            (custom / "config.toml").write_text(
                 "[core.capabilities]\n"
                 "subagents = true\n"
                 "inline_visuals = false\n"
@@ -328,7 +333,7 @@ class ConfigUtilsTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            merged = load_central_config(root, global_dir=global_dir)
+            merged = load_central_config(root)
             ag = resolve_capabilities(merged, harness="antigravity")
             self.assertTrue(ag["capabilities"]["inline_visuals"])
             self.assertEqual(ag["capabilities"]["browser_interaction"], {"enabled": True, "provider": "orca-browser"})
@@ -400,23 +405,41 @@ class ConfigUtilsTests(unittest.TestCase):
     def test_resolve_knowledge_sources_layering_filtering_path_expansion_and_tooling_join(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "workspace" / "repo"
-            global_dir = Path(temp_dir) / "global-bmad"
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
-            global_dir.mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
 
             # Unconfigured defaults
             empty = resolve_knowledge_sources(
-                central_config_layers(root, global_dir=global_dir),
+                central_config_layers(root),
                 project_root=root,
             )
             self.assertFalse(empty["configured"])
             self.assertEqual(empty["sources"], [])
             self.assertEqual(empty["disabled_ids"], [])
 
-            # Global personal vault + Story 11 tooling inventory
-            (global_dir / "config.toml").write_text(
+            # Team sources in _bmad/custom/config.toml
+            (custom / "config.toml").write_text(
+                "[core.knowledge_sources.shared-obeya]\n"
+                'kind = "path"\n'
+                'target = "../_bmad-obeya"\n'
+                'scope = ["product"]\n\n'
+                "[core.knowledge_sources.eng-docs]\n"
+                'kind = "cli"\n'
+                'tool = "gh"\n'
+                'target = "org/eng-handbook"\n'
+                'scope = ["architecture", "product"]\n\n'
+                "[core.knowledge_sources.general-handbook]\n"
+                'kind = "url"\n'
+                'target = "https://docs.example.com/handbook"\n\n'
+                "[core.knowledge_sources.noisy-source]\n"
+                'kind = "mcp"\n'
+                'tool = "noisy-wiki"\n'
+                'target = "wiki=legacy"\n',
+                encoding="utf-8",
+            )
+            # Project user sources + tooling inventory + sparse overrides in _bmad/custom/config.user.toml
+            (custom / "config.user.toml").write_text(
                 "[core.tooling]\n"
                 'ignore = ["noisy-wiki"]\n\n'
                 "[core.tooling.clis]\n"
@@ -433,30 +456,6 @@ class ConfigUtilsTests(unittest.TestCase):
                 'target = "vault=main"\n'
                 'scope = ["research", "company"]\n'
                 'guidance = "Search prior notes first."\n\n'
-                "[core.knowledge_sources.noisy-source]\n"
-                'kind = "mcp"\n'
-                'tool = "noisy-wiki"\n'
-                'target = "wiki=legacy"\n',
-                encoding="utf-8",
-            )
-            # Team sources in _bmad/custom/config.toml
-            (custom / "config.toml").write_text(
-                "[core.knowledge_sources.shared-obeya]\n"
-                'kind = "path"\n'
-                'target = "../_bmad-obeya"\n'
-                'scope = ["product"]\n\n'
-                "[core.knowledge_sources.eng-docs]\n"
-                'kind = "cli"\n'
-                'tool = "gh"\n'
-                'target = "org/eng-handbook"\n'
-                'scope = ["architecture", "product"]\n\n'
-                "[core.knowledge_sources.general-handbook]\n"
-                'kind = "url"\n'
-                'target = "https://docs.example.com/handbook"\n',
-                encoding="utf-8",
-            )
-            # Project user overrides: replace scope on eng-docs, disable noisy-source, add disabled tombstone
-            (custom / "config.user.toml").write_text(
                 "[core.knowledge_sources.eng-docs]\n"
                 'scope = ["architecture"]\n'
                 'guidance = "Read ADRs only."\n\n'
@@ -467,7 +466,7 @@ class ConfigUtilsTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            layers = central_config_layers(root, global_dir=global_dir)
+            layers = central_config_layers(root)
             resolved = resolve_knowledge_sources(layers, project_root=root)
             self.assertTrue(resolved["configured"])
             by_id = {s["id"]: s for s in resolved["sources"]}
@@ -520,20 +519,10 @@ class ConfigUtilsTests(unittest.TestCase):
     def test_resolve_artifact_destinations_layering_routing_safety_and_legacy_merge(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global-bmad"
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
-            global_dir.mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
 
-            (global_dir / "config.toml").write_text(
-                "[core.artifact_destinations.personal-vault]\n"
-                'kind = "path"\n'
-                'target = "{project-root}/../vault/published"\n'
-                'for = ["research", "creative"]\n'
-                'mode = "manual"\n',
-                encoding="utf-8",
-            )
             (custom / "config.toml").write_text(
                 "[core.artifact_destinations.team-confluence]\n"
                 'kind = "mcp"\n'
@@ -553,8 +542,13 @@ class ConfigUtilsTests(unittest.TestCase):
                 'format = "both"\n',
                 encoding="utf-8",
             )
-            # Sparse personal override: opt team-confluence into auto, mute archive-all
+            # Personal destination + sparse override: opt team-confluence into auto, mute archive-all
             (custom / "config.user.toml").write_text(
+                "[core.artifact_destinations.personal-vault]\n"
+                'kind = "path"\n'
+                'target = "{project-root}/../vault/published"\n'
+                'for = ["research", "creative"]\n'
+                'mode = "manual"\n\n'
                 "[core.artifact_destinations.team-confluence]\n"
                 'mode = "auto"\n\n'
                 "[core.artifact_destinations.archive-all]\n"
@@ -562,7 +556,7 @@ class ConfigUtilsTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            layers = central_config_layers(root, global_dir=global_dir)
+            layers = central_config_layers(root)
             resolved = resolve_artifact_destinations(layers, project_root=root)
             self.assertTrue(resolved["configured"])
             self.assertEqual(resolved["policy"]["canonical_source"], "local")

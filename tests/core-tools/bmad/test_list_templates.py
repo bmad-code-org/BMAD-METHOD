@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[3] / "skills/core-tools/bmad/scripts"
 sys.path.insert(0, str(SCRIPTS))
 _SPEC = importlib.util.spec_from_file_location("list_templates", SCRIPTS / "list_templates.py")
@@ -90,12 +92,55 @@ def test_a_missing_path_with_a_space_is_missing_not_a_sentence(tmp_path):
 def test_a_home_path_is_expanded(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    library = tmp_path / ".bmad" / "ingest-templates"
+    library = tmp_path / "custom-templates"
     library.mkdir(parents=True)
     (library / "t.md").write_text(template("mine"))
-    result = list_templates.scan(["~/.bmad/ingest-templates"])
+    result = list_templates.scan(["~/custom-templates"])
     assert ids(result) == ["mine"]
     assert result["missing"] == []
+
+
+def test_a_home_path_missing_and_unresolvable_home_degrade_cleanly(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    result = list_templates.scan(["~/custom-templates"])
+    assert result["templates"] == []
+    assert result["missing"] == ["~/custom-templates"]
+    assert result["unreachable"] == []
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "expanduser", lambda self: (_ for _ in ()).throw(RuntimeError("no home")))
+        err_result = list_templates.scan(["~/custom-templates"])
+        assert list_templates.absolute("~/my-style.css") == "~/my-style.css"
+        with pytest.raises(OSError, match="no home"):
+            list_templates.read_source("~/custom-templates")
+    assert err_result["templates"] == []
+    assert len(err_result["unreachable"]) == 1
+    assert err_result["unreachable"][0]["source"] == "~/custom-templates"
+
+
+def test_merge_with_unresolvable_home_handles_frontmatter_and_merge_path(tmp_path, monkeypatch, capsys):
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    (lib / "t.md").write_text(template("styled", extra='style: "~/my-style.css"\n'))
+    out_file = tmp_path / "merged.md"
+
+    real_expanduser = Path.expanduser
+
+    def fail_tilde(self):
+        if str(self).startswith("~"):
+            raise RuntimeError("no home")
+        return real_expanduser(self)
+
+    monkeypatch.setattr(Path, "expanduser", fail_tilde)
+    rc = list_templates.main([str(lib), "--template", "styled", "--merge", str(out_file)])
+    assert rc == 0
+    assert json.loads(capsys.readouterr().out)["merged"] == str(out_file)
+    assert "~/my-style.css" in out_file.read_text(encoding="utf-8")
+
+    err_rc = list_templates.main([str(lib), "--template", "styled", "--merge", "~/merged.md"])
+    assert err_rc == 1
+    assert "error" in json.loads(capsys.readouterr().out)
 
 
 def test_a_home_root_is_expanded(tmp_path, monkeypatch):

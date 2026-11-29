@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Shared strict TOML loading, global layer resolution, and core config helpers."""
+"""Shared strict TOML loading, project layer resolution, and core config helpers."""
 
 from __future__ import annotations
 
@@ -30,16 +30,7 @@ ARTIFACT_DESTINATION_FORMATS = ("markdown", "html", "both")
 _KNOWLEDGE_SOURCE_FIELDS = frozenset({"kind", "target", "tool", "scope", "guidance", "mode"})
 _ARTIFACT_DESTINATION_FIELDS = frozenset({"kind", "target", "for", "tool", "format", "mode", "guidance"})
 _ENTRY_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*\Z")
-_UNSET = object()
 _HARNESS_SLUG_RE = re.compile(r"[^a-z0-9]+")
-
-
-def global_bmad_dir() -> Path | None:
-    """Return the user's global `~/.bmad` directory, or None when home cannot be resolved."""
-    try:
-        return Path.home() / ".bmad"
-    except (RuntimeError, OSError):
-        return None
 
 
 def project_team_config_path(project_root: Path) -> Path:
@@ -60,13 +51,11 @@ def normalize_harness_slug(harness: str) -> str:
     return slug
 
 
-def load_toml(path: Path, *, required: bool = False, ignore_os_error: bool = False) -> dict[str, Any]:
-    """Load a TOML table, allowing absence (and optionally OSError/PermissionError) for optional layers."""
+def load_toml(path: Path, *, required: bool = False) -> dict[str, Any]:
+    """Load a TOML table, raising ConfigError if a required file is missing or any present file is invalid."""
     try:
         exists = path.exists()
     except OSError as error:
-        if ignore_os_error and not required:
-            return {}
         raise ConfigError(f"failed to stat {path}: {error}") from error
     if not exists:
         if required:
@@ -75,19 +64,13 @@ def load_toml(path: Path, *, required: bool = False, ignore_os_error: bool = Fal
     try:
         is_file = path.is_file()
     except OSError as error:
-        if ignore_os_error and not required:
-            return {}
         raise ConfigError(f"failed to stat {path}: {error}") from error
     if not is_file:
         raise ConfigError(f"TOML layer is not a file: {path}")
     try:
         # utf-8-sig: Windows editors can save a byte-order mark, which tomllib rejects.
         raw = path.read_text(encoding="utf-8-sig")
-    except OSError as error:
-        if ignore_os_error and not required:
-            return {}
-        raise ConfigError(f"failed to read {path}: {error}") from error
-    except UnicodeError as error:
+    except (OSError, UnicodeError) as error:
         raise ConfigError(f"failed to read {path}: {error}") from error
     try:
         parsed = tomllib.loads(raw)
@@ -157,44 +140,30 @@ def merge_layers(layers: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return merged
 
 
-def _resolve_global_dir(global_dir: Any) -> Path | None:
-    if global_dir is _UNSET:
-        return global_bmad_dir()
-    return global_dir
-
-
 def central_config_layers(
     project_root: Path | None,
     *,
-    global_dir: Path | None = _UNSET,  # type: ignore[assignment]
     require_project: bool = True,
 ) -> tuple[dict[str, Any], ...]:
     """Load central config layers in ascending precedence (lowest -> highest).
 
     Precedence:
-      1. ~/.bmad/config.toml                   (global personal, optional, sandbox-safe)
-      2. <project-root>/_bmad/config.toml      (project team, required unless require_project=False)
-      3. <project-root>/_bmad/custom/config.toml      (team overrides, optional)
-      4. <project-root>/_bmad/custom/config.user.toml (project personal, optional)
+      1. <project-root>/_bmad/config.toml             (project defaults, required unless require_project=False)
+      2. <project-root>/_bmad/custom/config.toml      (team overrides, optional)
+      3. <project-root>/_bmad/custom/config.user.toml (project personal, optional)
     """
-    layers: list[dict[str, Any]] = []
-    resolved_global = _resolve_global_dir(global_dir)
-    if resolved_global is not None:
-        layers.append(load_toml(resolved_global / "config.toml", ignore_os_error=True))
-    if project_root is not None:
-        bmad_dir = project_root / "_bmad"
-        layers.append(load_toml(bmad_dir / "config.toml", required=require_project))
-        layers.append(load_toml(bmad_dir / "custom" / "config.toml"))
-        layers.append(load_toml(bmad_dir / "custom" / "config.user.toml"))
-    return tuple(layers)
+    if project_root is None:
+        return ()
+    bmad_dir = project_root / "_bmad"
+    return (
+        load_toml(bmad_dir / "config.toml", required=require_project),
+        load_toml(bmad_dir / "custom" / "config.toml"),
+        load_toml(bmad_dir / "custom" / "config.user.toml"),
+    )
 
 
-def load_central_config(
-    project_root: Path,
-    *,
-    global_dir: Path | None = _UNSET,  # type: ignore[assignment]
-) -> dict[str, Any]:
-    return merge_layers(central_config_layers(project_root, global_dir=global_dir, require_project=True))
+def load_central_config(project_root: Path) -> dict[str, Any]:
+    return merge_layers(central_config_layers(project_root, require_project=True))
 
 
 def load_customization(project_root: Path | None, skill_dir: Path) -> dict[str, Any]:
@@ -327,7 +296,7 @@ def resolve_models(
     """Resolve semantic model tiers with replace-per-tier precedence and fallback chaining.
 
     Precedence:
-      - Across layers (global -> project team -> project user): a higher layer setting a tier
+      - Across layers (project defaults -> team overrides -> project personal): a higher layer setting a tier
         replaces the lower layer's list (including an explicit empty list/string).
       - Within a harness: `[core.models.<harness>].<tier>` replaces `[core.models].<tier>` when set.
       - Fallback: `standard` empty -> `[]` (active session model); `quick`/`deep`/`router` empty -> `standard` -> `[]`.

@@ -1,4 +1,4 @@
-"""Shared pytest fixtures: isolate host HOME/USERPROFILE so real ~/.bmad files never leak into tests."""
+"""Shared pytest fixtures: isolate host HOME/USERPROFILE so host files never leak into tests."""
 
 from __future__ import annotations
 

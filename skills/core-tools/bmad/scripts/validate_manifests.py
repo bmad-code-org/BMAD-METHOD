@@ -788,30 +788,28 @@ def runtime_problems(skills_dir: Path, folders: dict[str, Path], *, strict_v7_re
     report = knowledge.collect([skills_dir])
     problems += [f"skills/: knowledge.py reports: {problem['problem']}" for problem in report["problems"]]
 
-    with tempfile.TemporaryDirectory() as empty_home:
-        home_dir = Path(empty_home)
-        index = knowledge.build_index([skills_dir], user_home=home_dir)
-        problems += [f"skills/: knowledge.py index reports: {problem['problem']}" for problem in index["problems"]]
-        for mod in index["modules"]:  # type: ignore[attr-defined]
-            routing = mod["routing"]
-            if routing is None:
-                continue
-            mod_lines = knowledge.render_module_section(mod) + [
-                knowledge.render_slot_row(slot) for slot in routing.get("slots", [])
-            ]
-            mod_bytes = len("\n".join(mod_lines).encode("utf-8"))
-            single = len(mod["skills"]) <= 1 and mod["code"] not in ("core-tools", "method", "toolsmith")
-            limit = SINGLE_MODULE_DIGEST_LIMIT if single else MULTI_MODULE_DIGEST_LIMIT
-            if mod_bytes > limit:
-                problems.append(
-                    f"skills/: module {mod['code']!r} routing digest is {mod_bytes} bytes (budget {limit} bytes)"
-                )
-        if strict_v7_repo:
-            digest_bytes = len(knowledge.render_digest([skills_dir], user_home=home_dir).encode("utf-8"))
-            if digest_bytes > BUNDLED_DIGEST_LIMIT:
-                problems.append(
-                    f"skills/: total bundled digest is {digest_bytes} bytes (budget {BUNDLED_DIGEST_LIMIT} bytes)"
-                )
+    index = knowledge.build_index([skills_dir])
+    problems += [f"skills/: knowledge.py index reports: {problem['problem']}" for problem in index["problems"]]
+    for mod in index["modules"]:  # type: ignore[attr-defined]
+        routing = mod["routing"]
+        if routing is None:
+            continue
+        mod_lines = knowledge.render_module_section(mod) + [
+            knowledge.render_slot_row(slot) for slot in routing.get("slots", [])
+        ]
+        mod_bytes = len("\n".join(mod_lines).encode("utf-8"))
+        single = len(mod["skills"]) <= 1 and mod["code"] not in ("core-tools", "method", "toolsmith")
+        limit = SINGLE_MODULE_DIGEST_LIMIT if single else MULTI_MODULE_DIGEST_LIMIT
+        if mod_bytes > limit:
+            problems.append(
+                f"skills/: module {mod['code']!r} routing digest is {mod_bytes} bytes (budget {limit} bytes)"
+            )
+    if strict_v7_repo:
+        digest_bytes = len(knowledge.render_digest([skills_dir]).encode("utf-8"))
+        if digest_bytes > BUNDLED_DIGEST_LIMIT:
+            problems.append(
+                f"skills/: total bundled digest is {digest_bytes} bytes (budget {BUNDLED_DIGEST_LIMIT} bytes)"
+            )
     return problems
 
 

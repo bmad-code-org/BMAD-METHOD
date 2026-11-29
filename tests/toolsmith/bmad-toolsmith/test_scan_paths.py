@@ -116,7 +116,7 @@ class ScanPathsTest(unittest.TestCase):
                                 {
                                     "files": [
                                         "/tmp/a.md",
-                                        "~/.bmad/d.md",
+                                        "~/docs/d.md",
                                         "fixtures/b.md",
                                         "https://github.com/o/r/blob/abc/c.md",
                                     ]
