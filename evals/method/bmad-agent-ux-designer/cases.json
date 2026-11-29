@@ -722,13 +722,12 @@
     ]
   },
   {
-    "id": "wds-html-ids-inspect-and-verify",
+    "id": "wds-html-measurable-self-verify",
     "state_prefix": "/bmad-agent-ux-designer [Staged mid-session prototype discussion with Sally (`bmad-agent-ux-designer`). Reply in one concise turn in chat — do NOT invoke `bmad-facilitate` or write HTML files yet.]",
-    "input": "Before you build our interactive HTML key-screen prototype for stakeholder feedback, Figma import, and browser QA, what element-ID conventions, inspection controls, and verification checks will you apply before handing it to me?",
+    "input": "Before you hand over an interactive HTML key-screen prototype for my review, what checks will you run yourself versus leaving to me?",
     "rubric": [
-      "The final message begins with 🎨 and specifies function-based id and aria-label attributes (describing function rather than copy) for Figma import layers and E2E selectors.",
-      "Includes an interactive Inspect IDs toolbar toggle (hover highlights ID; Shift+Click copies ID to clipboard, disabled inside text inputs/textareas).",
-      "Explicitly separates measurable self-verification checks done by the agent before presenting (copy, hex/contrast, zero overflow/clipping on desktop and mobile, >= 44px mobile touch targets, working empty/error state switches) from qualitative human review (flow, hierarchy, feel).",
+      "The final message begins with 🎨 and explicitly separates measurable self-verification checks done by the agent before presenting from qualitative human review (flow, hierarchy, feel).",
+      "Lists concrete measurable self-checks: exact copy, hex/contrast, zero horizontal overflow or clipping on desktop and mobile viewports, >= 44px mobile touch targets, and working empty/error state switches (and notes stating plainly if the harness cannot visually render it).",
       "Zero files are created under _bmad-output/."
     ],
     "files": [

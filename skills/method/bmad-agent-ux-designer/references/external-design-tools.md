@@ -15,7 +15,3 @@ Visual generators produce layouts and style fast, while routinely skipping empty
 1. Read every imported asset (HTML, `.stitch/DESIGN.md`, Figma MCP data, screenshots). Link source screenshots/exports under `{run}/imports/` cleanly so nothing stays orphaned.
 2. **Distill visuals into `DESIGN.md`:** extract color roles, light/dark pairs, typography ramp, radii, spacing, and component token overrides. Flag missing dark mode tokens or low-contrast pairings before finalizing.
 3. **Run the Missing-States & Behavior Pass (`EXPERIENCE.md`):** walk every imported screen and resolve what visual exports leave implied — navigation transitions, microcopy, cold/loading/empty states, validation and submission failures, permissions, responsive breakpoints, keyboard traversal, and ARIA semantics. Record that `DESIGN.md` and `EXPERIENCE.md` win on conflict with any import or mockup.
-
-## Functional layer & selector IDs
-
-When generating HTML prototypes meant for Figma import (`html.to.design`, Figma MCP) or coding handoff, annotate key regions and interactive controls with function-based `id` and `aria-label` attributes (describing function rather than copy, e.g., `checkout-submit-btn`). That single convention preserves meaningful Figma layer names and gives `bmad-build` and E2E tests stable selectors.
