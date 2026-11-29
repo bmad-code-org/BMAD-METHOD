@@ -1,11 +1,12 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Shared strict TOML loading, global layer resolution, and model/capability helpers."""
+"""Shared strict TOML loading, global layer resolution, and core config helpers."""
 
 from __future__ import annotations
 
 import copy
+import os
 import re
 import tomllib
 from collections.abc import Iterable
@@ -21,6 +22,14 @@ _KEYED_MERGE_FIELDS = ("code", "id")
 RESERVED_CUSTOM_FILES = frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
 MODEL_TIERS = ("quick", "standard", "deep", "router")
 _CAPABILITY_KEYS = frozenset({"subagents", "inline_visuals", "computer_use", "browser_interaction"})
+KNOWLEDGE_SOURCE_KINDS = ("mcp", "cli", "path", "url")
+KNOWLEDGE_SOURCE_MODES = ("active", "disabled")
+ARTIFACT_DESTINATION_KINDS = ("mcp", "cli", "path", "host")
+ARTIFACT_DESTINATION_MODES = ("ask", "manual", "auto", "disabled")
+ARTIFACT_DESTINATION_FORMATS = ("markdown", "html", "both")
+_KNOWLEDGE_SOURCE_FIELDS = frozenset({"kind", "target", "tool", "scope", "guidance", "mode"})
+_ARTIFACT_DESTINATION_FIELDS = frozenset({"kind", "target", "for", "tool", "format", "mode", "guidance"})
+_ENTRY_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*\Z")
 _UNSET = object()
 _HARNESS_SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -31,6 +40,11 @@ def global_bmad_dir() -> Path | None:
         return Path.home() / ".bmad"
     except (RuntimeError, OSError):
         return None
+
+
+def project_team_config_path(project_root: Path) -> Path:
+    """Return the project-local committed team override central config path."""
+    return project_root / "_bmad" / "custom" / "config.toml"
 
 
 def project_user_config_path(project_root: Path) -> Path:
@@ -539,3 +553,481 @@ def resolve_capabilities(
             "ignore": ignore,
         },
     }
+
+
+def validate_entry_id(entry_id: Any, *, label: str) -> str:
+    """Validate a lowercase kebab/snake-case identifier for keyed central config entries."""
+    if not isinstance(entry_id, str) or not _ENTRY_ID_RE.match(entry_id):
+        raise ConfigError(
+            f"`{label}` id {entry_id!r} must match `^[a-z0-9][a-z0-9_-]*$` (lowercase letters, digits, `-`, `_`)"
+        )
+    return entry_id
+
+
+def _normalize_tag_list(value: Any, *, label: str) -> list[str]:
+    return _dedupe_strings(tag.lower() for tag in parse_literal_string_list(value, label=label))
+
+
+def expand_config_path(raw: str, *, project_root: Path | None = None) -> str:
+    """Expand `{project-root}` and `~` in a path target, normalizing relative paths against `project_root`."""
+    expanded = raw.strip()
+    if "{project-root}" in expanded and project_root is not None:
+        expanded = expanded.replace("{project-root}", project_root.as_posix())
+    if expanded.startswith("~"):
+        tilde_norm = expanded.replace("\\", "/") if expanded.startswith("~\\") else expanded
+        try:
+            expanded = str(Path(tilde_norm).expanduser())
+        except (RuntimeError, OSError):
+            return tilde_norm
+        if expanded.startswith("~"):
+            return expanded
+    if "{project-root}" in expanded:
+        return expanded
+    candidate = Path(expanded)
+    if not candidate.is_absolute() and project_root is not None:
+        candidate = project_root / candidate
+    return Path(os.path.normpath(str(candidate))).as_posix()
+
+
+def validate_knowledge_source_partial(entry_id: str, raw: Any, *, label: str) -> dict[str, Any]:
+    """Validate supplied fields of a `[core.knowledge_sources.<id>]` table (allows sparse layer overrides)."""
+    validate_entry_id(entry_id, label=label)
+    if not isinstance(raw, dict):
+        raise ConfigError(f"`{label}.{entry_id}` must be a table, got {type(raw).__name__}")
+    if not raw:
+        raise ConfigError(f"`{label}.{entry_id}` must not be an empty table")
+    extra = set(raw) - _KNOWLEDGE_SOURCE_FIELDS
+    if extra:
+        raise ConfigError(f"`{label}.{entry_id}` has unsupported keys: {', '.join(sorted(extra))}")
+    clean: dict[str, Any] = {}
+    if "kind" in raw:
+        kind = raw["kind"]
+        if not isinstance(kind, str) or kind not in KNOWLEDGE_SOURCE_KINDS:
+            raise ConfigError(
+                f"`{label}.{entry_id}.kind` must be one of {', '.join(KNOWLEDGE_SOURCE_KINDS)}, got {kind!r}"
+            )
+        clean["kind"] = kind
+    if "target" in raw:
+        target = raw["target"]
+        if not isinstance(target, str) or not target.strip():
+            raise ConfigError(f"`{label}.{entry_id}.target` must be a non-empty string")
+        clean["target"] = target.strip()
+    if "tool" in raw:
+        tool = raw["tool"]
+        if not isinstance(tool, str):
+            raise ConfigError(f"`{label}.{entry_id}.tool` must be a string, got {type(tool).__name__}")
+        clean["tool"] = tool.strip()
+    if "scope" in raw:
+        clean["scope"] = _normalize_tag_list(raw["scope"], label=f"{label}.{entry_id}.scope")
+    if "guidance" in raw:
+        guidance = raw["guidance"]
+        if not isinstance(guidance, str):
+            raise ConfigError(f"`{label}.{entry_id}.guidance` must be a string, got {type(guidance).__name__}")
+        clean["guidance"] = guidance.strip()
+    if "mode" in raw:
+        mode = raw["mode"]
+        if not isinstance(mode, str) or mode not in KNOWLEDGE_SOURCE_MODES:
+            raise ConfigError(
+                f"`{label}.{entry_id}.mode` must be one of {', '.join(KNOWLEDGE_SOURCE_MODES)}, got {mode!r}"
+            )
+        clean["mode"] = mode
+    return clean
+
+
+def validate_artifact_destination_partial(entry_id: str, raw: Any, *, label: str) -> dict[str, Any]:
+    """Validate supplied fields of a `[core.artifact_destinations.<id>]` table (allows sparse layer overrides)."""
+    validate_entry_id(entry_id, label=label)
+    if not isinstance(raw, dict):
+        raise ConfigError(f"`{label}.{entry_id}` must be a table, got {type(raw).__name__}")
+    if not raw:
+        raise ConfigError(f"`{label}.{entry_id}` must not be an empty table")
+    extra = set(raw) - _ARTIFACT_DESTINATION_FIELDS
+    if extra:
+        raise ConfigError(f"`{label}.{entry_id}` has unsupported keys: {', '.join(sorted(extra))}")
+    clean: dict[str, Any] = {}
+    if "kind" in raw:
+        kind = raw["kind"]
+        if not isinstance(kind, str) or kind not in ARTIFACT_DESTINATION_KINDS:
+            raise ConfigError(
+                f"`{label}.{entry_id}.kind` must be one of {', '.join(ARTIFACT_DESTINATION_KINDS)}, got {kind!r}"
+            )
+        clean["kind"] = kind
+    if "target" in raw:
+        target = raw["target"]
+        if not isinstance(target, str) or not target.strip():
+            raise ConfigError(f"`{label}.{entry_id}.target` must be a non-empty string")
+        clean["target"] = target.strip()
+    if "for" in raw:
+        clean["for"] = _normalize_tag_list(raw["for"], label=f"{label}.{entry_id}.for")
+    if "tool" in raw:
+        tool = raw["tool"]
+        if not isinstance(tool, str):
+            raise ConfigError(f"`{label}.{entry_id}.tool` must be a string, got {type(tool).__name__}")
+        clean["tool"] = tool.strip()
+    if "format" in raw:
+        fmt = raw["format"]
+        if not isinstance(fmt, str) or fmt not in ARTIFACT_DESTINATION_FORMATS:
+            raise ConfigError(
+                f"`{label}.{entry_id}.format` must be one of {', '.join(ARTIFACT_DESTINATION_FORMATS)}, got {fmt!r}"
+            )
+        clean["format"] = fmt
+    if "mode" in raw:
+        mode = raw["mode"]
+        if not isinstance(mode, str) or mode not in ARTIFACT_DESTINATION_MODES:
+            raise ConfigError(
+                f"`{label}.{entry_id}.mode` must be one of {', '.join(ARTIFACT_DESTINATION_MODES)}, got {mode!r}"
+            )
+        clean["mode"] = mode
+    if "guidance" in raw:
+        guidance = raw["guidance"]
+        if not isinstance(guidance, str):
+            raise ConfigError(f"`{label}.{entry_id}.guidance` must be a string, got {type(guidance).__name__}")
+        clean["guidance"] = guidance.strip()
+    return clean
+
+
+def _tooling_index(merged: dict[str, Any]) -> tuple[set[str], dict[str, bool], dict[str, dict[str, Any]]]:
+    """Extract Story 11 tooling ignore set, CLI states, and external_services by lowercase id."""
+    core = merged.get("core")
+    raw_tooling = core.get("tooling") if isinstance(core, dict) else None
+    if raw_tooling is None:
+        return set(), {}, {}
+    if not isinstance(raw_tooling, dict):
+        raise ConfigError(f"`core.tooling` must be a table, got {type(raw_tooling).__name__}")
+
+    ignore_lower: set[str] = set()
+    if "ignore" in raw_tooling:
+        ignore_lower = {
+            item.lower() for item in parse_literal_string_list(raw_tooling["ignore"], label="core.tooling.ignore")
+        }
+
+    clis: dict[str, bool] = {}
+    raw_clis = raw_tooling.get("clis")
+    if isinstance(raw_clis, dict):
+        for name, enabled in raw_clis.items():
+            if isinstance(enabled, bool):
+                clis[str(name).lower()] = enabled
+
+    services: dict[str, dict[str, Any]] = {}
+    raw_services = raw_tooling.get("external_services")
+    if isinstance(raw_services, list):
+        for item in raw_services:
+            if not isinstance(item, dict):
+                continue
+            entry_id = item.get("id")
+            if isinstance(entry_id, str) and entry_id.strip():
+                services[entry_id.strip().lower()] = copy.deepcopy(item)
+
+    return ignore_lower, clis, services
+
+
+def _service_matches_entry_kind(entry_kind: str, service_kind: str) -> bool:
+    if entry_kind == "mcp":
+        return service_kind == "mcp"
+    if entry_kind == "cli":
+        return service_kind == "cli"
+    if entry_kind == "host":
+        return service_kind in ("mcp", "cli")
+    return False
+
+
+def _enrich_with_tooling(
+    entry: dict[str, Any],
+    *,
+    ignore_lower: set[str],
+    clis: dict[str, bool],
+    services: dict[str, dict[str, Any]],
+) -> None:
+    """Attach Story 11 availability metadata (`available`, `ignored`, optional `service`) for `entry['tool']`."""
+    tool = entry.get("tool", "")
+    entry_kind = entry.get("kind", "")
+    if not tool:
+        entry["available"] = None
+        entry["ignored"] = False
+        return
+    tool_lower = tool.lower()
+    if tool_lower in ignore_lower:
+        entry["available"] = False
+        entry["ignored"] = True
+        return
+    entry["ignored"] = False
+
+    if tool_lower in services:
+        service = services[tool_lower]
+        service_kind = str(service.get("kind", "")).lower()
+        if _service_matches_entry_kind(entry_kind, service_kind):
+            invoke_lower = str(service.get("invoke", "")).strip().lower()
+            if invoke_lower and invoke_lower in ignore_lower:
+                entry["available"] = False
+                entry["ignored"] = True
+                return
+            entry["service"] = copy.deepcopy(service)
+            if service_kind == "cli" and invoke_lower and invoke_lower in clis:
+                entry["available"] = clis[invoke_lower]
+            else:
+                entry["available"] = True
+            return
+
+    if entry_kind in ("cli", "host") and tool_lower in clis:
+        entry["available"] = clis[tool_lower]
+        return
+    entry["available"] = None
+
+
+def _normalize_filter_tags(value: Iterable[str] | str | None, *, label: str) -> list[str]:
+    """Normalize an optional filter tag argument; rejects empty/whitespace-only filters instead of failing open."""
+    if value is None:
+        return []
+    raw_list = [value] if isinstance(value, str) else list(value)
+    if not raw_list:
+        return []
+    normalized = _normalize_tag_list(raw_list, label=label)
+    if not normalized:
+        raise ConfigError(f"`{label}` filter must contain at least one non-empty tag")
+    return normalized
+
+
+def merge_legacy_external_sources(
+    resolved_sources: Iterable[dict[str, Any]],
+    legacy_external_sources: Any,
+) -> list[dict[str, Any]]:
+    """Combine structured central `knowledge_sources` with legacy per-skill `workflow.external_sources` strings."""
+    combined: list[dict[str, Any]] = []
+    for source in resolved_sources:
+        item = copy.deepcopy(source)
+        item["origin"] = "central"
+        combined.append(item)
+    legacy_items = parse_literal_string_list(legacy_external_sources, label="workflow.external_sources")
+    for directive in legacy_items:
+        combined.append({"origin": "legacy", "directive": directive})
+    return combined
+
+
+def merge_legacy_external_handoffs(
+    resolved_destinations: Iterable[dict[str, Any]],
+    legacy_external_handoffs: Any,
+) -> list[dict[str, Any]]:
+    """Combine structured central `artifact_destinations` with legacy per-skill `workflow.external_handoffs` strings."""
+    combined: list[dict[str, Any]] = []
+    for dest in resolved_destinations:
+        item = copy.deepcopy(dest)
+        item["origin"] = "central"
+        combined.append(item)
+    legacy_items = parse_literal_string_list(legacy_external_handoffs, label="workflow.external_handoffs")
+    for directive in legacy_items:
+        combined.append({"origin": "legacy", "directive": directive, "requires_confirmation": True})
+    return combined
+
+
+def resolve_knowledge_sources(
+    layers: Iterable[dict[str, Any]],
+    *,
+    scopes: Iterable[str] | None = None,
+    project_root: Path | None = None,
+    include_disabled: bool = False,
+    include_general: bool = True,
+    legacy_external_sources: Any = None,
+) -> dict[str, Any]:
+    """Resolve `[core.knowledge_sources.<id>]` across central config layers with replace-per-field semantics."""
+    layer_list = list(layers)
+    merged_entries: dict[str, dict[str, Any]] = {}
+    configured = False
+
+    for layer in layer_list:
+        core = layer.get("core")
+        if not isinstance(core, dict):
+            continue
+        raw_sources = core.get("knowledge_sources")
+        if raw_sources is None:
+            continue
+        if not isinstance(raw_sources, dict):
+            raise ConfigError(f"`core.knowledge_sources` must be a table, got {type(raw_sources).__name__}")
+        for entry_id, raw_entry in raw_sources.items():
+            partial = validate_knowledge_source_partial(entry_id, raw_entry, label="core.knowledge_sources")
+            configured = True
+            existing = merged_entries.setdefault(entry_id, {})
+            for field, value in partial.items():
+                existing[field] = copy.deepcopy(value)
+
+    merged_all = merge_layers(layer_list)
+    ignore_lower, clis, services = _tooling_index(merged_all)
+    requested_scopes = _normalize_filter_tags(scopes, label="scopes")
+    requested_scope_set = set(requested_scopes)
+
+    sources: list[dict[str, Any]] = []
+    disabled_ids: list[str] = []
+
+    for entry_id, raw_final in merged_entries.items():
+        mode = raw_final.get("mode", "active")
+        if mode == "disabled":
+            disabled_ids.append(entry_id)
+            if not include_disabled:
+                continue
+        else:
+            if "kind" not in raw_final:
+                raise ConfigError(f"`core.knowledge_sources.{entry_id}` is missing required `kind`")
+            if "target" not in raw_final:
+                raise ConfigError(f"`core.knowledge_sources.{entry_id}` is missing required `target`")
+
+        entry: dict[str, Any] = {
+            "id": entry_id,
+            "kind": raw_final.get("kind", ""),
+            "target": raw_final.get("target", ""),
+            "tool": raw_final.get("tool", ""),
+            "scope": list(raw_final.get("scope", [])),
+            "guidance": raw_final.get("guidance", ""),
+            "mode": mode,
+        }
+        if entry["kind"] == "path" and entry["target"]:
+            entry["resolved_target"] = expand_config_path(entry["target"], project_root=project_root)
+        _enrich_with_tooling(entry, ignore_lower=ignore_lower, clis=clis, services=services)
+
+        entry_scopes = set(entry["scope"])
+        if not include_general and not entry_scopes:
+            continue
+        if requested_scope_set:
+            matches = (
+                "*" in entry_scopes
+                or bool(entry_scopes & requested_scope_set)
+                or (include_general and not entry_scopes)
+            )
+            if not matches:
+                continue
+
+        sources.append(entry)
+
+    result: dict[str, Any] = {
+        "configured": configured,
+        "sources": sources,
+        "disabled_ids": disabled_ids,
+    }
+    if requested_scopes:
+        result["scopes"] = requested_scopes
+    if legacy_external_sources is not None:
+        result["combined"] = merge_legacy_external_sources(sources, legacy_external_sources)
+    return result
+
+
+def resolve_artifact_destinations(
+    layers: Iterable[dict[str, Any]],
+    *,
+    categories: Iterable[str] | None = None,
+    artifact_format: str | None = None,
+    modes: Iterable[str] | None = None,
+    project_root: Path | None = None,
+    include_disabled: bool = False,
+    legacy_external_handoffs: Any = None,
+) -> dict[str, Any]:
+    """Resolve `[core.artifact_destinations.<id>]` across layers with routing filters and safety metadata."""
+    if artifact_format is not None and artifact_format not in ARTIFACT_DESTINATION_FORMATS:
+        raise ConfigError(
+            f"invalid artifact format {artifact_format!r}; expected one of {', '.join(ARTIFACT_DESTINATION_FORMATS)}"
+        )
+    requested_modes: list[str] = []
+    if modes:
+        for mode_item in modes:
+            if mode_item not in ARTIFACT_DESTINATION_MODES:
+                raise ConfigError(
+                    f"invalid destination mode {mode_item!r}; expected one of {', '.join(ARTIFACT_DESTINATION_MODES)}"
+                )
+            if mode_item not in requested_modes:
+                requested_modes.append(mode_item)
+    requested_mode_set = set(requested_modes)
+
+    layer_list = list(layers)
+    merged_entries: dict[str, dict[str, Any]] = {}
+    configured = False
+
+    for layer in layer_list:
+        core = layer.get("core")
+        if not isinstance(core, dict):
+            continue
+        raw_dests = core.get("artifact_destinations")
+        if raw_dests is None:
+            continue
+        if not isinstance(raw_dests, dict):
+            raise ConfigError(f"`core.artifact_destinations` must be a table, got {type(raw_dests).__name__}")
+        for entry_id, raw_entry in raw_dests.items():
+            partial = validate_artifact_destination_partial(entry_id, raw_entry, label="core.artifact_destinations")
+            configured = True
+            existing = merged_entries.setdefault(entry_id, {})
+            for field, value in partial.items():
+                existing[field] = copy.deepcopy(value)
+
+    merged_all = merge_layers(layer_list)
+    ignore_lower, clis, services = _tooling_index(merged_all)
+    requested_categories = _normalize_filter_tags(categories, label="for")
+    requested_category_set = set(requested_categories)
+
+    destinations: list[dict[str, Any]] = []
+    disabled_ids: list[str] = []
+
+    for entry_id, raw_final in merged_entries.items():
+        mode = raw_final.get("mode", "ask")
+        if mode == "disabled":
+            disabled_ids.append(entry_id)
+            if not include_disabled and "disabled" not in requested_mode_set:
+                continue
+        else:
+            if "kind" not in raw_final:
+                raise ConfigError(f"`core.artifact_destinations.{entry_id}` is missing required `kind`")
+            if "target" not in raw_final:
+                raise ConfigError(f"`core.artifact_destinations.{entry_id}` is missing required `target`")
+            if not raw_final.get("for"):
+                raise ConfigError(
+                    f'`core.artifact_destinations.{entry_id}` requires a non-empty `for` list (or `["*"]`)'
+                )
+
+        kind = raw_final.get("kind", "")
+        fmt = raw_final.get("format") or ("html" if kind == "host" else "markdown")
+        entry: dict[str, Any] = {
+            "id": entry_id,
+            "kind": kind,
+            "target": raw_final.get("target", ""),
+            "for": list(raw_final.get("for", [])),
+            "tool": raw_final.get("tool", ""),
+            "format": fmt,
+            "mode": mode,
+            "requires_confirmation": mode != "auto",
+            "guidance": raw_final.get("guidance", ""),
+        }
+        if kind == "path" and entry["target"]:
+            entry["resolved_target"] = expand_config_path(entry["target"], project_root=project_root)
+        _enrich_with_tooling(entry, ignore_lower=ignore_lower, clis=clis, services=services)
+        if entry["ignored"]:
+            entry["requires_confirmation"] = True
+
+        if requested_mode_set and mode not in requested_mode_set:
+            continue
+
+        if requested_category_set:
+            entry_cats = set(entry["for"])
+            if "*" not in entry_cats and not (entry_cats & requested_category_set):
+                continue
+
+        if artifact_format is not None and artifact_format != "both":
+            if entry["format"] not in (artifact_format, "both"):
+                continue
+
+        destinations.append(entry)
+
+    result: dict[str, Any] = {
+        "configured": configured,
+        "policy": {
+            "canonical_source": "local",
+            "default_mode": "ask",
+            "confirm_unless_auto": True,
+            "never_auto_draft": True,
+        },
+        "destinations": destinations,
+        "disabled_ids": disabled_ids,
+    }
+    if requested_categories:
+        result["for"] = requested_categories
+    if artifact_format is not None:
+        result["format"] = artifact_format
+    if requested_modes:
+        result["modes"] = requested_modes
+    if legacy_external_handoffs is not None:
+        result["combined"] = merge_legacy_external_handoffs(destinations, legacy_external_handoffs)
+    return result
