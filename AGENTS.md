@@ -39,3 +39,8 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 
 - Before editing any skill, agent, template, reference, or module `help/` file under `skills/`, read `tools/skill-authoring.md` and follow its `Read before editing` sources (`canon.md`, `standards.md`) and six-lens pre-PR check (leanness, progressive disclosure, boundary hygiene).
 - Run the structural pre-pass on every edited skill directory: `uv run skills/toolsmith/bmad-toolsmith/scripts/prepass.py <skill-dir>`.
+
+## Manual cleanroom testing
+
+- Reusable cleanroom fixtures live under `~/bmad-sandboxes/`: mono fixtures as orphan branches (`master` greenfield, `brownfield-clean`, `brownfield-messy`, `brownfield-monorepo`) in the Orca-registered `bmad-manual-test-cleanroom` repo, polyrepo fixtures under `~/bmad-sandboxes/poly-fixtures/` (`greenfield-poly`, `brownfield-poly`), and a launcher script `~/bmad-sandboxes/cleanroom.py`.
+- When asked to spin up a manual cleanroom for work in the current worktree, run `uv run ~/bmad-sandboxes/cleanroom.py create --fixture <fixture> --from <source-worktree> --name <slug>` (defaulting `--fixture` to `greenfield-mono`), or create a child Orca worktree under `bmad-manual-test-cleanroom`, replace its `.agents/skills/` with a clean copy of `<source-worktree>/skills/*/*` (excluding `__pycache__`, `*.pyc`, and `.eval-results`), commit that copy so `git status` starts clean, leave `_bmad/` absent unless asked to pre-run setup, and report the path. Use `cleanroom.py refresh --target <path> --from <source-worktree>` to sync skill edits in place while iterating.
