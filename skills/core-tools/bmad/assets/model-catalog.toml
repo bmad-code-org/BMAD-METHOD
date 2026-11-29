@@ -1,0 +1,205 @@
+# Curated lookup of well-known public model families for optional tier suggestions during `bmad setup`.
+#
+# Rules:
+# - Version-agnostic family names (`name` + `id` + `tier`) only, avoiding version-number churn.
+# - Every token in `id` (e.g. `claude-fable` -> `claude` + `fable`) must appear as whole tokens
+#   in the model string; more specific families match before broader ones.
+# - Never authoritative over user choices, and never guesses unknown, codename, or private models:
+#   anything not matching an explicit family below stays `unclassified` for the user's neutral picker.
+
+schema_version = 1
+
+# --- System-1 / Decisioning (Router) ---
+[[models]]
+name = "Gemini Decision"
+id = "gemini-decision"
+tier = "router"
+
+[[models]]
+name = "Jev"
+id = "jev"
+tier = "router"
+
+# --- Anthropic (Claude) ---
+[[models]]
+name = "Claude Haiku"
+id = "claude-haiku"
+tier = "quick"
+
+[[models]]
+name = "Claude Sonnet"
+id = "claude-sonnet"
+tier = "standard"
+
+[[models]]
+name = "Claude Opus"
+id = "claude-opus"
+tier = "standard"
+
+[[models]]
+name = "Claude Fable"
+id = "claude-fable"
+tier = "deep"
+
+# --- OpenAI (GPT / Codex) ---
+[[models]]
+name = "GPT Luna"
+id = "gpt-luna"
+tier = "quick"
+
+[[models]]
+name = "GPT Terra"
+id = "gpt-terra"
+tier = "quick"
+
+[[models]]
+name = "GPT Sol"
+id = "gpt-sol"
+tier = "standard"
+
+[[models]]
+name = "GPT Astra"
+id = "gpt-astra"
+tier = "deep"
+
+[[models]]
+name = "GPT Mini"
+id = "gpt-mini"
+tier = "quick"
+
+[[models]]
+name = "GPT Nano"
+id = "gpt-nano"
+tier = "quick"
+
+# --- Google (Gemini) ---
+[[models]]
+name = "Gemini Hydrogen"
+id = "gemini-hydrogen"
+tier = "quick"
+
+[[models]]
+name = "Gemini Neon"
+id = "gemini-neon"
+tier = "standard"
+
+[[models]]
+name = "Gemini Carbon"
+id = "gemini-carbon"
+tier = "deep"
+
+# --- xAI (Grok) ---
+[[models]]
+name = "Grok Non-Reasoning"
+id = "grok-non-reasoning"
+tier = "quick"
+
+[[models]]
+name = "Grok Build"
+id = "grok-build"
+tier = "quick"
+
+[[models]]
+name = "Grok Reasoning"
+id = "grok-reasoning"
+tier = "deep"
+
+[[models]]
+name = "Grok Multi-Agent"
+id = "grok-multi-agent"
+tier = "deep"
+
+[[models]]
+name = "Grok"
+id = "grok"
+tier = "standard"
+
+# --- DeepSeek ---
+[[models]]
+name = "DeepSeek Flash"
+id = "deepseek-flash"
+tier = "quick"
+
+[[models]]
+name = "DeepSeek Chat"
+id = "deepseek-chat"
+tier = "standard"
+
+[[models]]
+name = "DeepSeek Pro"
+id = "deepseek-pro"
+tier = "deep"
+
+[[models]]
+name = "DeepSeek Reasoner"
+id = "deepseek-reasoner"
+tier = "deep"
+
+# --- Qwen (Alibaba) ---
+[[models]]
+name = "Qwen Flash"
+id = "qwen-flash"
+tier = "quick"
+
+[[models]]
+name = "Qwen Coder"
+id = "qwen-coder"
+tier = "standard"
+
+[[models]]
+name = "Qwen Thinking"
+id = "qwen-thinking"
+tier = "deep"
+
+[[models]]
+name = "Qwen Max"
+id = "qwen-max"
+tier = "deep"
+
+# --- Kimi (Moonshot AI) ---
+[[models]]
+name = "Kimi Pro Highspeed"
+id = "kimi-pro-highspeed"
+tier = "quick"
+
+[[models]]
+name = "Kimi Highspeed"
+id = "kimi-highspeed"
+tier = "quick"
+
+[[models]]
+name = "Kimi Pro"
+id = "kimi-pro"
+tier = "deep"
+
+[[models]]
+name = "Kimi"
+id = "kimi"
+tier = "standard"
+
+# --- GLM (Zhipu AI / Z.ai) ---
+[[models]]
+name = "GLM Flash"
+id = "glm-flash"
+tier = "quick"
+
+[[models]]
+name = "GLM FlashX"
+id = "glm-flashx"
+tier = "quick"
+
+[[models]]
+name = "GLM"
+id = "glm"
+tier = "standard"
+
+# --- MiniMax ---
+[[models]]
+name = "MiniMax Flash"
+id = "minimax-flash"
+tier = "quick"
+
+[[models]]
+name = "MiniMax"
+id = "minimax"
+tier = "standard"

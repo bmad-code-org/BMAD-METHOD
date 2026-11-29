@@ -23,20 +23,24 @@ If you want to know what can be tailored on a specific agent or skill, ask `"Hey
 
 ## Central Configuration Files
 
-Project-wide setup answers and shared overrides live in three TOML files under `_bmad/`, where higher-priority files win when the same key appears in more than one place:
+Project-wide setup answers and shared overrides live in TOML files under `~/.bmad/` (optional personal global defaults) and `_bmad/` (project team and personal layers), where higher-priority files win when the same key appears in more than one place:
 
 ```text
-Priority 1 (wins): _bmad/custom/config.user.toml   (personal overrides, gitignored)
+Priority 1 (wins): _bmad/custom/config.user.toml   (project personal overrides, gitignored)
 Priority 2:        _bmad/custom/config.toml        (team overrides, committed)
-Priority 3 (base): _bmad/config.toml               (setup-owned defaults, committed)
+Priority 3:        _bmad/config.toml               (setup-owned project defaults, committed)
+Priority 4 (base): ~/.bmad/config.toml             (optional global personal defaults across projects)
 ```
 
-Running `bmad setup` writes team-scope answers to `_bmad/config.toml` and personal answers (such as your active initiative) to `_bmad/custom/config.user.toml`. Setup fills in missing keys and migrates renamed skill files on upgrades, while leaving anything you set under `_bmad/custom/` untouched.
+Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, project personal answers to `_bmad/custom/config.user.toml`, and optional cross-project model tiers and tool capabilities to `~/.bmad/config.toml` (falling back automatically to `_bmad/custom/config.user.toml` in workspace-sandboxed harnesses). Setup fills in missing keys and migrates renamed skill files on upgrades, while leaving anything you set under `_bmad/custom/` untouched.
 
 | Setting | Scope | What it controls |
 | --- | --- | --- |
 | `core.output_folder` | Team | Root folder holding initiatives, standalone epics, `backlog/`, and run folders (defaults to `_bmad-output`; for a multi-repo workspace, setup recommends a shared folder such as `../_bmad-output`) |
 | `core.active_initiative` | Personal | Active initiative, standalone epic, or child initiative under a program |
+| `core.models` / `core.models.<harness>` | Personal | Ordered model preference lists per semantic tier (`quick`, `standard`, `deep`, optional `router` for System-1 decisioning/routing models such as Gemini Decision or Jev); entries may be plain model names or `{ model, tool }` tables for models delivered over a CLI or MCP; all defaults are empty (`standard` empty = active session model), with optional per-harness overrides and `seen_models` delta tracking |
+| `core.capabilities` / `core.capabilities.<harness>` | Personal | Interactive harness flags (`subagents`, `inline_visuals`, `computer_use`, `browser_interaction`) with optional per-harness overrides |
+| `core.tooling` | Personal | Detected local CLIs (`clis`), deep-research MCPs/subscriptions (`deep_research`), media/visual tools (`media`), external doc/storage/hosting services (`external_services`), per-domain `preferred` picks, and `ignore` opt-outs |
 | `modules.method.repo_topology` | Team | `monorepo` (default) for a single repository, or `polyrepo` when this repository is one of several sibling repositories; setup detects clues and asks you to confirm |
 | `modules.core-tools.design_system` | Team | Optional path to your brand guide, `DESIGN.md`, CSS tokens, or design-system folder used when rendering facilitated HTML pages |
 | `modules.founder.record_folder` | Team | Folder holding Nadia's business record (defaults to `company/`) |
