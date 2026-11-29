@@ -10,7 +10,7 @@ If you already have a repository and a small change in mind, [install BMad there
 Otherwise, follow this tutorial to build a working Python program from scratch in an empty project. It uses the direct build path described in [Size and Stakes](./how-bmad-works.md#size-and-stakes), where one clear request goes straight to `bmad-build`.
 
 :::note[Before You Start]
-Use a macOS or Linux shell with [uv](https://docs.astral.sh/uv/), Node.js 20.12+, Python 3, Git, and an AI coding tool supported by BMad. The launch command below uses Claude Code as an example; if you use Codex, Cursor, or another supported tool, select it during install and run the chat commands inside that tool instead.
+Use a macOS or Linux shell with [uv](https://docs.astral.sh/uv/), Node.js 22+, Python 3, Git, and an AI coding tool supported by BMad. The launch command below uses Claude Code as an example; if you use Codex, Cursor, or another supported tool, select it during install and run the chat commands inside that tool instead.
 :::
 
 ## Create an Empty Project

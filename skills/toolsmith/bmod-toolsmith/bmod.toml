@@ -1,9 +1,9 @@
 [bmod]
 code = "toolsmith"
-version = "6.13.0-next"
+version = "7.0.0-next"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
 skills = ["bmad-toolsmith", "bmad-eval"]
-required_skills = [{ skill = "bmad", version = "6.13.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+required_skills = [{ skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
 pre_install_message = ""
 post_install_message = """Toolsmith is installed.
 Ask for Smithy to create BMad or standalone skills, workflows, agents, or distributable BMOD modules (ideal for packaging organizational customizations and context), optimize external skills for your specific model or harness, and integrate them into the BMad ecosystem.

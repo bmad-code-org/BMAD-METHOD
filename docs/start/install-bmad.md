@@ -3,7 +3,7 @@ title: 'How to Install BMad'
 description: Install BMad's skills with the Skills CLI, set up the project runtime, and verify or update it.
 ---
 
-Install BMad through the Skills CLI, then run `bmad setup` inside your AI coding tool to initialize your project.
+Install BMad with `npx bmad-method` or directly through the Skills CLI, then run `bmad setup` inside your AI coding tool to initialize your project.
 
 ## Prerequisites
 
@@ -11,18 +11,28 @@ Before you install BMad, make sure you have:
 
 - An AI coding tool that supports skills (such as Claude Code, Codex, or Cursor)
 - [uv](https://docs.astral.sh/uv/) for project setup and BMad's bundled Python helper scripts
-- Node.js (20.12+), npm, and Git (used by the Skills CLI and build workflows)
+- Node.js (22+), npm, and Git (used by the installer, Skills CLI, and build workflows)
 
 ## Install the Skills
 
-From your project directory, run these two commands to install the core tools and the BMad Method bundle:
+From your project directory, run the BMad installer to pick modules and coding tools in one step (it installs whole modules and always includes `core-tools`):
+
+```bash
+# Interactive picker
+npx bmad-method
+
+# Or headless for scripts and CI
+npx bmad-method install -m method,creative -t claude-code,codex -y
+```
+
+Or install modules directly with the Skills CLI:
 
 ```bash
 npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
 npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'
 ```
 
-The first command installs the shared core tools, including the `bmad` setup and help skill that every installation needs. The second installs the BMad Method agents and delivery workflows. Passing `--skill '*'` selects everything in each bundle, and the Skills CLI still asks which AI coding tool you want to install to.
+The first Skills CLI command installs the shared core tools, including the `bmad` setup and help skill that every installation needs. The second installs the BMad Method agents and delivery workflows. Passing `--skill '*'` selects everything in each bundle, and the Skills CLI still asks which AI coding tool you want to install to.
 
 You can add official optional modules from the BMad ecosystem at any time (every skills module requires `core-tools`; `method` is only needed for software delivery):
 
@@ -68,12 +78,12 @@ Builds expect a clean Git working tree on a branch that matches the epic, so tea
 
 ## Update an Installation
 
-Open your coding tool and ask the `bmad` skill to run `/bmad setup` again. It checks each installed module's version and runs `npx skills update` for you when a newer version is available. It then asks any new configuration questions, moves your `_bmad/custom/` files if a skill was renamed, offers to remove retired skills, and checks whether a project migration applies.
+Open your coding tool and ask the `bmad` skill to run `/bmad setup` again, or run `npx bmad-method update` in your terminal. `/bmad setup` checks each installed module's version and runs `npx skills update` for you when a newer version is available; `npx bmad-method update` re-adds each installed module whole while keeping updates scoped to the coding tools already holding BMad (`npx bmad-method status` checks installed modules and missing dependencies). Then `/bmad setup` asks any new configuration questions, moves your `_bmad/custom/` files if a skill was renamed, offers to remove retired skills, and checks whether a project migration applies.
 
-If you update manually with `npx skills update`, run `/bmad setup` in chat afterward so the project's `_bmad/` runtime stays in sync. If `/bmad status` reports that a module's source moved, run `npx skills update` once and then `/bmad setup`. Restart your coding tool if its skill list needs refreshing.
+If you update manually with `npx bmad-method update` or `npx skills update`, run `/bmad setup` in chat afterward so the project's `_bmad/` runtime stays in sync. If `/bmad status` reports that a module's source moved, run `npx skills update` once and then `/bmad setup`. Restart your coding tool if its skill list needs refreshing.
 
 :::caution[Upgrading from BMad v6?]
-Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. Once you install the v7 skills and run `/bmad setup`, the `bmad` agent automatically detects legacy v6 leftovers, stale configuration, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before removing old traces or migrating your planning artifacts into the v7 ticket tree. Documentation for the legacy v6 line stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12).
+Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. To stay on or update an existing v6.12 install without upgrading, run `npx bmad-method@6 install`. Once you install the v7 skills and run `/bmad setup`, the `bmad` agent automatically detects legacy v6 leftovers, stale configuration, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before removing old traces or migrating your planning artifacts into the v7 ticket tree. Documentation for the legacy v6 line stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12).
 :::
 
 Skills install into your coding tool's project folder by default, or into a per-user folder with `-g`; [Where Skills Live](../reference/skills-and-agents.md#where-skills-live) lists the paths. Because setup writes `_bmad/` inside the current project, run `/bmad setup` in every project that uses BMad.

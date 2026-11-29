@@ -8,7 +8,7 @@ sidebar:
 This advanced tutorial is for developers who want a deeper real-world brownfield walkthrough after completing the shorter [Walk Through an Existing Codebase](../start/walk-through-an-existing-codebase.md) room-booker tutorial. You will work inside a specific release of Django, first making one bounded command change and then building three related stories under one epic. Together, the two exercises show the [one-session and epic-sized planning paths](../start/how-bmad-works.md#size-and-stakes) on a large, mature codebase.
 
 :::note[Prerequisites]
-Use a macOS or Linux shell with Git, Node.js 20.12+ and `npx`, [uv](https://docs.astral.sh/uv/getting-started/installation/), and a coding tool supported by BMad. Complete [Build Your First Change](../start/build-your-first-change.md) before continuing. The launch commands below use Claude Code, and you can run the same chat prompts in any other supported coding tool.
+Use a macOS or Linux shell with Git, Node.js 22+ and `npx`, [uv](https://docs.astral.sh/uv/getting-started/installation/), and a coding tool supported by BMad. Complete [Build Your First Change](../start/build-your-first-change.md) before continuing. The launch commands below use Claude Code, and you can run the same chat prompts in any other supported coding tool.
 :::
 
 ## 1. Check Out the Exact Django Version

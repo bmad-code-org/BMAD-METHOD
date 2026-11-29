@@ -30,18 +30,25 @@ _Start anywhere. Use BMad end to end, or carry its briefs, specifications, and a
 
 ## Start Building
 
-_Looking for the legacy v6.12 README and docs? [Click here for the V6.12 README](https://github.com/bmad-code-org/BMAD-METHOD/blob/V6.12/README.md) on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) (frozen aside from bug fixes; in v7, Toolsmith replaces BMad Builder and Creative replaces Creative Intelligence Suite)._
+_Looking for the legacy v6.12 README and docs? Run `npx bmad-method@6 install` for legacy v6.12, or [click here for the V6.12 README](https://github.com/bmad-code-org/BMAD-METHOD/blob/V6.12/README.md) on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) (frozen aside from bug fixes; in v7, Toolsmith replaces BMad Builder and Creative replaces Creative Intelligence Suite)._
 
-You need an AI coding tool that supports skills (such as Claude Code, Codex, or Cursor), [uv](https://docs.astral.sh/uv/) for BMad setup and Python scripts, [Node.js](https://nodejs.org) 20.12+ with npm, and Git.
+You need an AI coding tool that supports skills (such as Claude Code, Codex, or Cursor), [uv](https://docs.astral.sh/uv/) for BMad setup and Python scripts, [Node.js](https://nodejs.org) 22+ with npm, and Git.
 
 Run in your project to install **Core Tools** and **BMad Method**:
 
 ```bash
+# Interactive installer: pick modules and coding tools once (always includes core-tools)
+npx bmad-method
+
+# Or headless for scripts and CI
+npx bmad-method install -m method -t claude-code -y
+
+# Or install directly with the Skills CLI
 npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
 npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'
 ```
 
-Each command installs one module whole and asks which coding tools to install to. **Core Tools** holds the `bmad` agent for setup and help plus shared tools, so every install needs it. **BMad Method** adds the software delivery agents and build workflows.
+`npx bmad-method` wraps the Skills CLI (`install`, `update`, `status`), lets you pick modules and coding tools once, and guards legacy v6 projects before upgrading. If you install directly with `npx skills add`, each command installs one module whole and asks which coding tools to install to. **Core Tools** holds the `bmad` agent for setup and help plus shared tools, so every install needs it. **BMad Method** adds the software delivery agents and build workflows.
 
 ### Optional Modules
 
@@ -92,10 +99,10 @@ To pick single skills instead of whole modules, run `npx skills add bmad-code-or
 
 Open your coding tool in the project and ask the `bmad` agent to run `bmad setup`. From there, invoke `bmad-build` with what you want to change, or ask `bmad` anytime for help, what to run next, or which optional modules fit your work.
 
-Ask for `bmad status` to check installed modules and versions, or run `bmad setup` again to install released updates and refresh the project (for `#dev` installs, run `npx skills update` first, then `bmad setup`).
+Ask for `bmad status` (or run `npx bmad-method status`) to check installed modules and versions. To update, run `bmad setup` in chat or `npx bmad-method update` in your terminal (keeping updates scoped to the coding tools already holding BMad, then run `bmad setup` to refresh the project; for `#dev` installs, run `npx skills update` first, then `bmad setup`).
 
 > [!WARNING]
-> **Upgrading from BMad v6?** Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. Once you install the v7 skills and run `bmad setup`, the `bmad` agent automatically detects legacy v6 files, stale config, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before cleaning up older traces or migrating your planning artifacts into the v7 ticket tree.
+> **Upgrading from BMad v6?** Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. To stay on legacy v6.12 instead, run `npx bmad-method@6 install`. Once you install the v7 skills and run `bmad setup`, the `bmad` agent automatically detects legacy v6 files, stale config, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before cleaning up older traces or migrating your planning artifacts into the v7 ticket tree.
 
 ## Documentation
 
