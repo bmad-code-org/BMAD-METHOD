@@ -1727,8 +1727,20 @@ def cmd_pull(args) -> dict:
     return {"file": path.name, "refine": t["refine"]}
 
 
+def is_backlog(folder: Path) -> bool:
+    """A backlog has no file of its own, so its leaves have no parent."""
+    return not (folder / f"{folder.name}.md").is_file()
+
+
+def parent_name(folder: Path) -> str:
+    """A leaf's `parent` field: the container's folder name, `none` in a backlog."""
+    return "none" if is_backlog(folder) else folder.name
+
+
 def parent_reference(folder: Path, root: Path | None) -> str:
-    """The epic file as a leaf's `- parent —` reference names it."""
+    """The epic file as a leaf's `- parent —` reference names it, `none` in a backlog."""
+    if is_backlog(folder):
+        return "none"
     epic_file = folder / f"{folder.name}.md"
     try:
         return Path(os.path.relpath(epic_file, root)).as_posix() if root else epic_file.as_posix()
@@ -1751,7 +1763,7 @@ def write_leaf(t: dict, tree: dict, root: Path | None) -> Path:
         "id": t["id"],
         "type": t["type"],
         "title": frontmatter.Quoted(t["title"]),
-        "parent": t["epic"],
+        "parent": parent_name(folder),
         "covers": t["covers"] or None,
         "after": after,
         "refined": False if t["refine"] else None,
@@ -2321,7 +2333,7 @@ def cmd_move(args) -> dict:
     toml_writes[toml_dest] = (existing.rstrip("\n") + "\n\n" if existing.strip() else "") + block.strip("\n") + "\n"
     moves = []
     for name, values in (
-        (t["file"], {"id": new_id, "parent": dest.name}),
+        (t["file"], {"id": new_id, "parent": parent_name(dest)}),
         (t.get("plan"), {"ticket": new_id}),
     ):
         if not name:

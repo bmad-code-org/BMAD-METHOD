@@ -806,6 +806,16 @@ covers = ["R2", "R3"]
             '[[entry]]\nid = 4\ntype = "bug"\ntitle = "Totals round wrong"\n',
         )
 
+    def test_pull_into_a_backlog_writes_parent_none(self):
+        backlog = self.add_backlog()
+        r = self.add_entry(backlog, {"type": "story", "title": "Rename a dashboard"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        run("pull", str(backlog), "1")
+        text = (backlog / "story-rename-a-dashboard.md").read_text(encoding="utf-8")
+        self.assertIn("\nparent: none\n", text.split("---")[1])
+        self.assertIn("- parent — none\n", text)
+        self.assertFalse((backlog / "backlog.md").exists())
+
     def test_add_writes_the_first_entry_of_an_epic_with_no_tickets_folder(self):
         fresh = self.add_epic("epic-fresh")
         self.assertFalse((fresh / "tickets").exists())
