@@ -40,6 +40,7 @@ class DetectEnvTests(unittest.TestCase):
             "Project Obsidian 9",
             "acme-mini-pro-ultra-9",
             "local/my-fast-model",
+            "local/gpt-mini-experiment",
             "my-rejev-model",
             # System-1 / decisioning (router) models
             "gemini-decision-1",
@@ -88,6 +89,7 @@ class DetectEnvTests(unittest.TestCase):
             "Project Obsidian 9",
             "acme-mini-pro-ultra-9",
             "local/my-fast-model",
+            "local/gpt-mini-experiment",
             "my-rejev-model",
         ):
             self.assertEqual(by_id[unknown]["source"], "unclassified", msg=f"must never guess {unknown}")
@@ -132,11 +134,13 @@ class DetectEnvTests(unittest.TestCase):
         self.assertTrue(report["has_unclassified"])
 
         # Recommended starting tiers include only verified metadata/catalog matches,
-        # leave `standard` empty (active session model), and never include unclassified models
+        # and never include unclassified models
         rec = report["recommended_tiers"]
-        self.assertEqual(rec["standard"], [])
         self.assertIn("claude-haiku-5", rec["quick"])
+        self.assertIn("gemini-4-neon", rec["standard"])
+        self.assertIn("anthropic/claude-opus-5-5", rec["standard"])
         self.assertIn("claude-fable-5-2", rec["deep"])
+        self.assertIn("gemini-4-carbon", rec["deep"])
         self.assertIn("gemini-decision-1", rec["router"])
         self.assertIn("jev", rec["router"])
         for tier_list in rec.values():
@@ -209,6 +213,17 @@ class DetectEnvTests(unittest.TestCase):
             )
 
             self.assertEqual(report["harness_hint"], "antigravity")
+            self.assertEqual(report["catalog_suggestions"]["provider"], "google")
+            self.assertEqual(
+                report["catalog_suggestions"]["tiers"],
+                {
+                    "quick": ["Gemini Hydrogen"],
+                    "standard": ["Gemini Neon"],
+                    "deep": ["Gemini Carbon"],
+                    "router": ["Gemini Decision"],
+                },
+            )
+            self.assertEqual(report["catalog_suggestions"]["router_options"], ["Gemini Decision", "Jev"])
             self.assertEqual(report["clis"]["by_group"]["vcs"], ["git", "gh"])
             self.assertTrue(report["clis"]["available"]["ffmpeg"])
             self.assertNotIn("glab", report["clis"]["available"])
@@ -437,6 +452,127 @@ class DetectEnvTests(unittest.TestCase):
             )
             self.assertEqual(write.returncode, 0, msg=write.stderr)
             self.assertEqual(json.loads(write.stdout)["status"], "written")
+
+    def test_review_edge_cases_long_inline_json_nan_utf8_partial_toggle_and_project_clis(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "project"
+            global_dir = Path(temp_dir) / "global"
+            skills_root = Path(temp_dir) / ".gemini" / "skills"
+            skills_root.mkdir(parents=True)
+            # Plain file named like a known tool skill must NOT be reported as a skill directory
+            (skills_root / "orca-cli").write_text("not a dir", encoding="utf-8")
+            (skills_root / "hyperframes").mkdir()
+            (root / "_bmad" / "custom").mkdir(parents=True)
+            global_dir.mkdir(parents=True)
+            (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
+
+            scan = detect_env.scan_environment(
+                project_root=root,
+                roots=(skills_root,),
+                global_dir=global_dir,
+                use_default_global=False,
+                env={},
+                which_fn=lambda _: None,
+            )
+            self.assertEqual([item["skill"] for item in scan["installed_tool_skills"]], ["hyperframes"])
+
+            # Duplicate detected IDs preserve later harness metadata without dropping it
+            dup_report = detect_env.classify_models(
+                ["claude-haiku-5", {"id": "claude-haiku-5", "tier": "deep"}],
+                harness="antigravity",
+                catalog_path=CATALOG_PATH,
+                global_dir=global_dir,
+                use_default_global=False,
+            )
+            self.assertEqual(dup_report["classified"][0]["source"], "harness-metadata")
+            self.assertEqual(dup_report["classified"][0]["suggested_tier"], "deep")
+
+            # Long inline JSON (> 300 bytes) parses cleanly without hitting ENAMETOOLONG
+            long_models = [f"custom-private-model-{i:02d}" for i in range(25)]
+            long_payload = json.dumps(long_models)
+            self.assertGreater(len(long_payload), 300)
+            long_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "classify-models",
+                    "--skill",
+                    str(SKILL_DIR),
+                    "--harness",
+                    "antigravity",
+                    "--project-root",
+                    str(root),
+                    "--global-dir",
+                    str(global_dir),
+                    "--models-json",
+                    long_payload,
+                ],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(long_res.returncode, 0, msg=long_res.stderr)
+            self.assertEqual(len(json.loads(long_res.stdout)["classified"]), 25)
+
+            # Reserved harness names normalizing to a model tier are rejected on write
+            with self.assertRaisesRegex(ConfigError, "conflicts with reserved model tier"):
+                detect_env.write_profile(
+                    {"models": {"quick": ["a"], "Quick": {"seen_models": ["x"]}}},
+                    scope="global",
+                    global_dir=global_dir,
+                    use_default_global=False,
+                )
+
+            # Existing TOML with NaN + partial toggle update + literal `|` in seen_models
+            (global_dir / "config.toml").write_text(
+                "metric = nan\n\n"
+                "[core.capabilities]\n"
+                'browser_interaction = { enabled = true, provider = "A" }\n\n'
+                "[core.tooling.clis]\n"
+                "git = true\n"
+                "gh = true\n",
+                encoding="utf-8",
+            )
+            code, _ = detect_env.write_profile(
+                {
+                    "models": {"antigravity": {"seen_models": ["vendor|preview"]}},
+                    "capabilities": {"browser_interaction": {"provider": "B"}},
+                },
+                scope="global",
+                global_dir=global_dir,
+                use_default_global=False,
+            )
+            self.assertEqual(code, 0)
+            caps_after = resolve_capabilities(load_central_config(root, global_dir=global_dir), harness="antigravity")
+            self.assertEqual(caps_after["capabilities"]["browser_interaction"], {"enabled": True, "provider": "B"})
+            models_after = resolve_models(central_config_layers(root, global_dir=global_dir), harness="antigravity")
+            self.assertEqual(models_after["seen_models"], ["vendor|preview"])
+
+            # Project-scope CLI snapshot shadows stale global CLIs
+            proj_code, _ = detect_env.write_profile(
+                {"tooling": {"clis": {"git": True}}},
+                scope="project",
+                project_root=root,
+                global_dir=global_dir,
+                use_default_global=False,
+            )
+            self.assertEqual(proj_code, 0)
+            proj_caps = resolve_capabilities(load_central_config(root, global_dir=global_dir), harness="antigravity")
+            self.assertEqual(proj_caps["tooling"]["clis"], {"git": True})
+
+            # Invalid UTF-8 target reports ConfigError (never treated as sandbox_blocked)
+            bad_utf8_dir = Path(temp_dir) / "bad-utf8"
+            bad_utf8_dir.mkdir()
+            (bad_utf8_dir / "config.toml").write_bytes(b"\xff\xfe[core]\n")
+            with self.assertRaisesRegex(ConfigError, "failed to read"):
+                detect_env.write_profile(
+                    {"models": {"quick": ["a"]}},
+                    scope="global",
+                    global_dir=bad_utf8_dir,
+                    use_default_global=False,
+                    fallback_to_project=True,
+                    project_root=root,
+                )
 
 
 if __name__ == "__main__":

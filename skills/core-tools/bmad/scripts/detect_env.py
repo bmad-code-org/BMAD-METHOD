@@ -19,17 +19,26 @@ Separates deterministic offline inspection from live agent-turn introspection:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import datetime
+import hashlib
 import json
+import math
 import os
 import re
 import shutil
 import sys
+import tempfile
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 sys.dont_write_bytecode = True
 
@@ -45,8 +54,8 @@ from config_utils import (  # noqa: E402
     load_toml,
     merge_layers,
     normalize_harness_slug,
+    parse_literal_string_list,
     parse_model_entries,
-    parse_model_list,
     project_user_config_path,
     resolve_capabilities,
     resolve_models,
@@ -93,6 +102,38 @@ HARNESS_ROOT_HINTS: tuple[tuple[str, str], ...] = (
     (".codex", "codex"),
     (".cursor", "cursor"),
     (".opencode", "opencode"),
+)
+
+HARNESS_PRIMARY_PROVIDER: dict[str, str] = {
+    "antigravity": "google",
+    "claude-code": "anthropic",
+    "codex": "openai",
+}
+
+KNOWN_PUBLIC_NAMESPACES = frozenset(
+    {
+        "anthropic",
+        "openai",
+        "google",
+        "gemini",
+        "xai",
+        "x-ai",
+        "deepseek",
+        "qwen",
+        "alibaba",
+        "moonshot",
+        "moonshotai",
+        "kimi",
+        "zhipu",
+        "z-ai",
+        "zai",
+        "minimax",
+        "typesafe",
+        "openrouter",
+        "vertex",
+        "bedrock",
+        "azure",
+    }
 )
 
 VALID_MEDIA_TYPES = frozenset({"image", "video", "audio", "diagram", "design"})
@@ -168,6 +209,11 @@ def scan_tool_skills(roots: tuple[Path, ...]) -> list[dict[str, str]]:
             continue
         for entry in entries:
             name = entry.name
+            try:
+                if not entry.is_dir():
+                    continue
+            except OSError:
+                continue
             if name in KNOWN_TOOL_SKILLS and name not in found:
                 info = KNOWN_TOOL_SKILLS[name]
                 found[name] = {
@@ -211,23 +257,59 @@ def load_model_catalog(catalog_path: Path) -> list[dict[str, Any]]:
                 "id": model_id.strip(),
                 "name": name.strip(),
                 "tier": tier,
+                "provider": str(item.get("provider", "")).strip().lower(),
                 "tokens": tokens,
             }
         )
-    # Match more specific families (more tokens) before broader ones while preserving file order on ties.
-    entries.sort(key=lambda entry: len(entry["tokens"]), reverse=True)
     return entries
+
+
+def _catalog_match_order(catalog: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sort catalog entries by token count descending while preserving file order on ties."""
+    return sorted(catalog, key=lambda entry: len(entry["tokens"]), reverse=True)
+
+
+def catalog_suggestions_for_harness(
+    harness: str | None,
+    catalog_path: Path,
+) -> dict[str, Any]:
+    """Return optional starting catalog suggestions for a harness's primary provider (plus System-1 routers)."""
+    if not catalog_path.is_file():
+        return {"provider": None, "tiers": {tier: [] for tier in MODEL_TIERS}, "router_options": []}
+    catalog = load_model_catalog(catalog_path)
+    provider = HARNESS_PRIMARY_PROVIDER.get(harness) if harness else None
+    tiers: dict[str, list[str]] = {tier: [] for tier in MODEL_TIERS}
+    if provider is not None:
+        for entry in catalog:
+            if entry["provider"] == provider and not tiers[entry["tier"]]:
+                tiers[entry["tier"]].append(entry["name"])
+    router_options = [entry["name"] for entry in catalog if entry["tier"] == "router"]
+    return {
+        "provider": provider,
+        "tiers": tiers,
+        "router_options": router_options,
+    }
 
 
 def _lookup_catalog_entry(model_id: str, catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Match a detected model against explicit version-agnostic public families by whole-token subset.
 
-    Never guesses unknown, codename, or private models outside the explicit family list.
+    Rejects models under unrecognized/private namespaces (e.g. `local/...`, `custom/...`)
+    and never guesses unknown, codename, or private models outside the explicit family list.
     """
-    tokens = _model_tokens(model_id)
+    cleaned = model_id.strip()
+    if not cleaned:
+        return None
+    target = cleaned
+    if "/" in cleaned:
+        namespace, remainder = cleaned.split("/", 1)
+        if namespace.strip().lower() not in KNOWN_PUBLIC_NAMESPACES:
+            return None
+        target = remainder
+    tokens = _model_tokens(target)
     if not tokens:
         return None
-    for entry in catalog:
+    for entry in _catalog_match_order(catalog):
         if entry["tokens"].issubset(tokens):
             return entry
     return None
@@ -237,22 +319,19 @@ def _normalize_detected_models(raw: Any) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         raise ConfigError("detected models JSON must be a list")
     normalized: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
+    index_by_id: dict[str, int] = {}
     for item in raw:
         if isinstance(item, str):
             model_id = item.strip()
-            if not model_id or model_id in seen_ids:
+            if not model_id or model_id in index_by_id:
                 continue
-            seen_ids.add(model_id)
+            index_by_id[model_id] = len(normalized)
             normalized.append({"id": model_id, "label": model_id, "metadata_tier": None})
         elif isinstance(item, dict):
             raw_id = item.get("id")
             if not isinstance(raw_id, str) or not raw_id.strip():
                 raise ConfigError("detected model object must contain non-empty string `id`")
             model_id = raw_id.strip()
-            if model_id in seen_ids:
-                continue
-            seen_ids.add(model_id)
             label = item.get("label")
             label_str = label.strip() if isinstance(label, str) and label.strip() else model_id
             meta_tier = item.get("tier")
@@ -262,6 +341,14 @@ def _normalize_detected_models(raw: Any) -> list[dict[str, Any]]:
                 resolved_meta: str | None = str(meta_tier)
             else:
                 resolved_meta = None
+            if model_id in index_by_id:
+                existing = normalized[index_by_id[model_id]]
+                if resolved_meta is not None and existing["metadata_tier"] is None:
+                    existing["metadata_tier"] = resolved_meta
+                if label_str != model_id and existing["label"] == model_id:
+                    existing["label"] = label_str
+                continue
+            index_by_id[model_id] = len(normalized)
             normalized.append({"id": model_id, "label": label_str, "metadata_tier": resolved_meta})
         else:
             raise ConfigError(f"detected model entry must be a string or object, got {type(item).__name__}")
@@ -308,9 +395,8 @@ def classify_models(
                 source = "unclassified"
                 suggested_tier = None
                 has_unclassified = True
-        # Recommend non-standard tiers from verified metadata/catalog only; leave `standard` empty
-        # by default so it tracks the user's active session model unless they explicitly pin it.
-        if suggested_tier in ("quick", "deep", "router"):
+        # Recommend tiers from verified metadata/catalog only; never include unclassified models.
+        if suggested_tier in MODEL_TIERS:
             recommended_tiers[suggested_tier].append(model_id)
         is_seen = model_id in seen_set
         if not is_seen:
@@ -346,6 +432,7 @@ def scan_environment(
     roots: tuple[Path, ...] = (),
     global_dir: Path | None = None,
     use_default_global: bool = True,
+    catalog_path: Path | None = None,
     env: Mapping[str, str] | None = None,
     which_fn=shutil.which,
 ) -> dict[str, Any]:
@@ -356,12 +443,18 @@ def scan_environment(
     merged = merge_layers(layers)
     models = resolve_models(layers, harness=harness_hint)
     caps = resolve_capabilities(merged, harness=harness_hint)
+    default_catalog = (
+        catalog_path
+        if catalog_path is not None
+        else (Path(__file__).resolve().parent.parent / "assets" / "model-catalog.toml")
+    )
 
     global_config_path = (resolved_global / "config.toml") if resolved_global is not None else None
     project_user_path = project_user_config_path(project_root) if project_root is not None else None
 
     return {
         "harness_hint": harness_hint,
+        "catalog_suggestions": catalog_suggestions_for_harness(harness_hint, default_catalog),
         "clis": scan_clis(which_fn=which_fn),
         "installed_tool_skills": scan_tool_skills(roots),
         "existing": {
@@ -415,6 +508,8 @@ def _validate_write_payload(payload: Any) -> dict[str, Any]:
                 clean_models[key] = _compact_tier_entries(parse_model_entries(value, label=f"models.{key}"))
             else:
                 slug = normalize_harness_slug(str(key))
+                if slug in MODEL_TIERS:
+                    raise ConfigError(f"harness name `{key}` conflicts with reserved model tier `{slug}`")
                 if not isinstance(value, dict):
                     raise ConfigError(f"`models.{slug}` must be an object")
                 clean_harness: dict[str, Any] = {}
@@ -424,7 +519,9 @@ def _validate_write_payload(payload: Any) -> dict[str, Any]:
                             parse_model_entries(h_val, label=f"models.{slug}.{h_key}")
                         )
                     elif h_key == "seen_models":
-                        clean_harness["seen_models"] = parse_model_list(h_val, label=f"models.{slug}.seen_models")
+                        clean_harness["seen_models"] = parse_literal_string_list(
+                            h_val, label=f"models.{slug}.seen_models"
+                        )
                     else:
                         raise ConfigError(f"unsupported key `models.{slug}.{h_key}`")
                 clean_models[slug] = clean_harness
@@ -465,17 +562,25 @@ def _validate_capabilities_block(raw: dict[str, Any], *, allow_harness_tables: b
 
 
 def _validate_toggle_obj(value: Any, *, field_name: str, label: str) -> dict[str, Any]:
+    """Validate only supplied keys so partial capability updates preserve omitted existing fields."""
     if isinstance(value, bool):
-        return {"enabled": value, field_name: ""}
+        return {"enabled": value}
     if not isinstance(value, dict):
         raise ConfigError(f"`{label}` must be an object or boolean")
-    enabled = value.get("enabled", False)
-    if not isinstance(enabled, bool):
-        raise ConfigError(f"`{label}.enabled` must be a boolean")
-    detail = value.get(field_name, "")
-    if not isinstance(detail, str):
-        raise ConfigError(f"`{label}.{field_name}` must be a string")
-    return {"enabled": enabled, field_name: detail.strip()}
+    allowed = {"enabled", field_name}
+    extra = set(value) - allowed
+    if extra:
+        raise ConfigError(f"`{label}` has unsupported keys: {', '.join(sorted(extra))}")
+    out: dict[str, Any] = {}
+    if "enabled" in value:
+        if not isinstance(value["enabled"], bool):
+            raise ConfigError(f"`{label}.enabled` must be a boolean")
+        out["enabled"] = value["enabled"]
+    if field_name in value:
+        if not isinstance(value[field_name], str):
+            raise ConfigError(f"`{label}.{field_name}` must be a string")
+        out[field_name] = value[field_name].strip()
+    return out
 
 
 def _validate_tooling_block(raw: dict[str, Any]) -> dict[str, Any]:
@@ -485,7 +590,7 @@ def _validate_tooling_block(raw: dict[str, Any]) -> dict[str, Any]:
         raise ConfigError(f"unsupported tooling keys: {', '.join(sorted(extra))}")
     clean: dict[str, Any] = {}
     if "ignore" in raw:
-        clean["ignore"] = parse_model_list(raw["ignore"], label="tooling.ignore")
+        clean["ignore"] = parse_literal_string_list(raw["ignore"], label="tooling.ignore")
     if "preferred" in raw:
         pref = raw["preferred"]
         if not isinstance(pref, dict):
@@ -606,7 +711,9 @@ def _merge_profile_into_config(existing: dict[str, Any], update: dict[str, Any])
                     raise ConfigError(f"existing `core.models.{key}` is not a table")
                 for h_key, h_val in value.items():
                     if h_key == "seen_models":
-                        prior = parse_model_list(harness_dst.get("seen_models"), label=f"core.models.{key}.seen_models")
+                        prior = parse_literal_string_list(
+                            harness_dst.get("seen_models"), label=f"core.models.{key}.seen_models"
+                        )
                         combined: list[str] = []
                         seen: set[str] = set()
                         for item in (*prior, *h_val):
@@ -624,17 +731,7 @@ def _merge_profile_into_config(existing: dict[str, Any], update: dict[str, Any])
             core["capabilities"] = caps_dst
         elif not isinstance(caps_dst, dict):
             raise ConfigError("existing `core.capabilities` is not a table")
-        for key, value in update["capabilities"].items():
-            if isinstance(value, dict) and key not in ("computer_use", "browser_interaction"):
-                sub = caps_dst.get(key)
-                if sub is None:
-                    sub = {}
-                    caps_dst[key] = sub
-                elif not isinstance(sub, dict):
-                    raise ConfigError(f"existing `core.capabilities.{key}` is not a table")
-                sub.update(copy.deepcopy(value))
-            else:
-                caps_dst[key] = copy.deepcopy(value)
+        _merge_capabilities_dict(caps_dst, update["capabilities"])
 
     if "tooling" in update:
         tooling_dst = core.get("tooling")
@@ -657,6 +754,48 @@ def _merge_profile_into_config(existing: dict[str, Any], update: dict[str, Any])
                 tooling_dst[key] = copy.deepcopy(value)
 
     return merged
+
+
+def _merge_capabilities_dict(dst: dict[str, Any], src: dict[str, Any]) -> None:
+    """Merge capability fields into dst, preserving omitted toggle fields on partial updates."""
+    for key, value in src.items():
+        if key in ("computer_use", "browser_interaction") and isinstance(value, dict):
+            existing = dst.get(key)
+            if isinstance(existing, bool):
+                merged_toggle: dict[str, Any] = {"enabled": existing}
+            elif isinstance(existing, dict):
+                merged_toggle = dict(existing)
+            else:
+                merged_toggle = {}
+            merged_toggle.update(copy.deepcopy(value))
+            dst[key] = merged_toggle
+        elif isinstance(value, dict):
+            sub = dst.get(key)
+            if sub is None:
+                sub = {}
+                dst[key] = sub
+            elif not isinstance(sub, dict):
+                raise ConfigError(f"existing `core.capabilities.{key}` is not a table")
+            _merge_capabilities_dict(sub, value)
+        else:
+            dst[key] = copy.deepcopy(value)
+
+
+def _toml_equal(left: Any, right: Any) -> bool:
+    """Deep equality for TOML round-trip checks, treating NaN == NaN and keeping bool != int."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, float):
+        return (math.isnan(left) and math.isnan(right)) or left == right
+    if isinstance(left, dict):
+        if left.keys() != right.keys():
+            return False
+        return all(_toml_equal(left[k], right[k]) for k in left)
+    if isinstance(left, list):
+        if len(left) != len(right):
+            return False
+        return all(_toml_equal(a, b) for a, b in zip(left, right, strict=True))
+    return bool(left == right)
 
 
 def _toml_key(key: str) -> str:
@@ -735,9 +874,42 @@ def render_toml_document(data: dict[str, Any]) -> str:
 
     emit_table((), data)
     rendered = "\n\n".join(blocks) + ("\n" if blocks else "")
-    if tomllib.loads(rendered) != data:
+    if not _toml_equal(tomllib.loads(rendered), data):
         raise ConfigError("internal TOML serialization mismatch")
     return rendered
+
+
+@contextlib.contextmanager
+def _target_lock(target: Path) -> Iterator[None]:
+    """Hold an advisory lock in the system temp dir keyed by target path across read-merge-replace."""
+    digest = hashlib.sha256(os.path.abspath(target).encode("utf-8")).hexdigest()[:16]
+    lock_path = Path(tempfile.gettempdir()) / f"bmad-config-{digest}.lock"
+    if _is_link(lock_path):
+        raise OSError(f"refusing to use symlinked lock file: {lock_path}")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(lock_path, flags, 0o600)
+    try:
+        if sys.platform == "win32":
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        else:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if sys.platform == "win32":
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            else:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+    finally:
+        os.close(fd)
 
 
 def _atomic_write_text(target: Path, content: str) -> None:
@@ -764,27 +936,49 @@ def _atomic_write_text(target: Path, content: str) -> None:
 
 
 def _write_single_target(target: Path, update: dict[str, Any]) -> None:
-    try:
+    with _target_lock(target):
         exists = target.exists()
-    except OSError:
-        raise
-    if exists:
-        if _is_link(target):
-            raise OSError(f"refusing to write through symlink or junction: {target}")
-        if not target.is_file():
-            raise ConfigError(f"TOML layer is not a file: {target}")
-        raw = target.read_text(encoding="utf-8-sig")
-        try:
-            existing = tomllib.loads(raw)
-        except tomllib.TOMLDecodeError as error:
-            raise ConfigError(f"failed to parse {target}: {error}") from error
-        if not isinstance(existing, dict):
-            raise ConfigError(f"TOML layer did not parse to a table: {target}")
-    else:
-        existing = {}
-    merged = _merge_profile_into_config(existing, update)
-    rendered = render_toml_document(merged)
-    _atomic_write_text(target, rendered)
+        if exists:
+            if _is_link(target):
+                raise OSError(f"refusing to write through symlink or junction: {target}")
+            if not target.is_file():
+                raise ConfigError(f"TOML layer is not a file: {target}")
+            try:
+                raw = target.read_text(encoding="utf-8-sig")
+            except UnicodeError as error:
+                raise ConfigError(f"failed to read {target}: {error}") from error
+            try:
+                existing = tomllib.loads(raw)
+            except tomllib.TOMLDecodeError as error:
+                raise ConfigError(f"failed to parse {target}: {error}") from error
+            if not isinstance(existing, dict):
+                raise ConfigError(f"TOML layer did not parse to a table: {target}")
+        else:
+            existing = {}
+        merged = _merge_profile_into_config(existing, update)
+        rendered = render_toml_document(merged)
+        _atomic_write_text(target, rendered)
+
+
+def _shadow_stale_global_clis(update: dict[str, Any], resolved_global: Path | None) -> dict[str, Any]:
+    """For project-scope CLI snapshots, explicitly set omitted global-true CLIs to False so they do not bleed through."""
+    if resolved_global is None or "tooling" not in update or "clis" not in update["tooling"]:
+        return update
+    try:
+        global_data = load_toml(resolved_global / "config.toml", ignore_os_error=True)
+    except ConfigError:
+        return update
+    core = global_data.get("core")
+    tooling = core.get("tooling") if isinstance(core, dict) else None
+    global_clis = tooling.get("clis") if isinstance(tooling, dict) else None
+    if not isinstance(global_clis, dict):
+        return update
+    adjusted = copy.deepcopy(update)
+    project_clis = adjusted["tooling"]["clis"]
+    for cli_name, enabled in global_clis.items():
+        if enabled is True and cli_name not in project_clis:
+            project_clis[str(cli_name)] = False
+    return adjusted
 
 
 def write_profile(
@@ -804,7 +998,7 @@ def write_profile(
         if resolved_global is None:
             if fallback_to_project and project_root is not None:
                 project_target = project_user_config_path(project_root)
-                _write_single_target(project_target, update)
+                _write_single_target(project_target, _shadow_stale_global_clis(update, resolved_global))
                 return 0, {
                     "status": "written",
                     "scope": "project",
@@ -830,7 +1024,7 @@ def write_profile(
         except OSError as error:
             if fallback_to_project and project_root is not None:
                 project_target = project_user_config_path(project_root)
-                _write_single_target(project_target, update)
+                _write_single_target(project_target, _shadow_stale_global_clis(update, resolved_global))
                 return 0, {
                     "status": "written",
                     "scope": "project",
@@ -849,7 +1043,7 @@ def write_profile(
         if project_root is None:
             raise ConfigError("--project-root is required when --scope project is used")
         project_target = project_user_config_path(project_root)
-        _write_single_target(project_target, update)
+        _write_single_target(project_target, _shadow_stale_global_clis(update, resolved_global))
         return 0, {
             "status": "written",
             "scope": "project",
@@ -863,8 +1057,15 @@ def write_profile(
 def _read_json_arg(raw: str) -> Any:
     if raw == "-":
         return json.loads(sys.stdin.read())
+    stripped = raw.lstrip()
+    if stripped.startswith(("[", "{")):
+        return json.loads(raw)
     candidate = Path(raw)
-    if candidate.is_file():
+    try:
+        is_file = candidate.is_file()
+    except OSError:
+        is_file = False
+    if is_file:
         return json.loads(candidate.read_text(encoding="utf-8-sig"))
     return json.loads(raw)
 

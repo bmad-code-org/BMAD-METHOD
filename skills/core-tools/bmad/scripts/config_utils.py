@@ -205,6 +205,25 @@ def _dedupe_strings(items: Iterable[str]) -> list[str]:
     return result
 
 
+def parse_literal_string_list(value: Any, *, label: str = "list") -> list[str]:
+    """Normalize a list of literal strings (or single string) without splitting on `|`."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return [cleaned] if cleaned else []
+    if isinstance(value, list):
+        items: list[str] = []
+        for entry in value:
+            if not isinstance(entry, str):
+                raise ConfigError(f"{label} entries must be strings, got {type(entry).__name__}")
+            cleaned = entry.strip()
+            if cleaned:
+                items.append(cleaned)
+        return _dedupe_strings(items)
+    raise ConfigError(f"{label} must be a string or list of strings, got {type(value).__name__}")
+
+
 def parse_model_list(value: Any, *, label: str = "model tier") -> list[str]:
     """Normalize a string list (list of strings, single string, or pipe-delimited string) into an ordered list."""
     if value is None:
@@ -319,7 +338,7 @@ def resolve_models(
             if tier in models:
                 base_tiers[tier] = parse_model_entries(models[tier], label=f"core.models.{tier}")
                 configured = True
-        if slug is not None and slug in models:
+        if slug is not None and slug not in MODEL_TIERS and slug in models:
             harness_table = models[slug]
             if not isinstance(harness_table, dict):
                 raise ConfigError(f"`core.models.{slug}` must be a table, got {type(harness_table).__name__}")
@@ -333,7 +352,7 @@ def resolve_models(
                     )
             if "seen_models" in harness_table:
                 seen_models.extend(
-                    parse_model_list(
+                    parse_literal_string_list(
                         harness_table["seen_models"],
                         label=f"core.models.{slug}.seen_models",
                     )
@@ -366,19 +385,20 @@ def resolve_models(
     }
 
 
-def _normalize_capability_toggle(value: Any, *, field_name: str, label: str) -> dict[str, Any]:
+def _normalize_capability_toggle_partial(value: Any, *, field_name: str, label: str) -> dict[str, Any]:
+    """Validate only the supplied fields of a capability toggle so partial harness overrides preserve inherited keys."""
     if isinstance(value, bool):
-        return {"enabled": value, field_name: ""}
+        return {"enabled": value}
     if isinstance(value, dict):
-        enabled = value.get("enabled", False)
-        if not isinstance(enabled, bool):
-            raise ConfigError(f"`{label}.enabled` must be a boolean, got {type(enabled).__name__}")
-        detail = value.get(field_name, "")
-        if not isinstance(detail, str):
-            raise ConfigError(f"`{label}.{field_name}` must be a string, got {type(detail).__name__}")
         result = dict(value)
-        result["enabled"] = enabled
-        result[field_name] = detail
+        if "enabled" in value:
+            if not isinstance(value["enabled"], bool):
+                raise ConfigError(f"`{label}.enabled` must be a boolean, got {type(value['enabled']).__name__}")
+            result["enabled"] = value["enabled"]
+        if field_name in value:
+            if not isinstance(value[field_name], str):
+                raise ConfigError(f"`{label}.{field_name}` must be a string, got {type(value[field_name]).__name__}")
+            result[field_name] = value[field_name]
         return result
     raise ConfigError(f"`{label}` must be a table or boolean, got {type(value).__name__}")
 
@@ -392,11 +412,11 @@ def _extract_capabilities_table(table: dict[str, Any], *, prefix: str) -> dict[s
                 raise ConfigError(f"`{prefix}.{key}` must be a boolean, got {type(value).__name__}")
             out[key] = value
     if "computer_use" in table:
-        out["computer_use"] = _normalize_capability_toggle(
+        out["computer_use"] = _normalize_capability_toggle_partial(
             table["computer_use"], field_name="tool", label=f"{prefix}.computer_use"
         )
     if "browser_interaction" in table:
-        out["browser_interaction"] = _normalize_capability_toggle(
+        out["browser_interaction"] = _normalize_capability_toggle_partial(
             table["browser_interaction"], field_name="provider", label=f"{prefix}.browser_interaction"
         )
     return out
@@ -431,25 +451,28 @@ def resolve_capabilities(
 
     raw_caps = core.get("capabilities")
     raw_tooling = core.get("tooling")
-    configured = isinstance(raw_caps, dict) or isinstance(raw_tooling, dict)
 
-    capabilities: dict[str, Any] = {
-        "subagents": None,
-        "inline_visuals": None,
-        "computer_use": {"enabled": False, "tool": ""},
-        "browser_interaction": {"enabled": False, "provider": ""},
-    }
+    combined_caps: dict[str, Any] = {}
     if raw_caps is not None:
         if not isinstance(raw_caps, dict):
             raise ConfigError(f"`core.capabilities` must be a table, got {type(raw_caps).__name__}")
         base_caps = _extract_capabilities_table(raw_caps, prefix="core.capabilities")
-        capabilities = structural_merge(capabilities, base_caps)
+        combined_caps = structural_merge(combined_caps, base_caps)
         if slug is not None and slug in raw_caps and slug not in _CAPABILITY_KEYS:
             harness_caps_raw = raw_caps[slug]
             if not isinstance(harness_caps_raw, dict):
                 raise ConfigError(f"`core.capabilities.{slug}` must be a table, got {type(harness_caps_raw).__name__}")
             harness_caps = _extract_capabilities_table(harness_caps_raw, prefix=f"core.capabilities.{slug}")
-            capabilities = structural_merge(capabilities, harness_caps)
+            combined_caps = structural_merge(combined_caps, harness_caps)
+
+    configured = bool(combined_caps)
+    default_caps: dict[str, Any] = {
+        "subagents": None,
+        "inline_visuals": None,
+        "computer_use": {"enabled": False, "tool": ""},
+        "browser_interaction": {"enabled": False, "provider": ""},
+    }
+    capabilities = structural_merge(default_caps, combined_caps)
 
     ignore: list[str] = []
     preferred: dict[str, str] = {}
@@ -457,12 +480,14 @@ def resolve_capabilities(
     deep_research: list[dict[str, Any]] = []
     media: list[dict[str, Any]] = []
     external_services: list[dict[str, Any]] = []
+    tooling_configured = False
 
     if raw_tooling is not None:
         if not isinstance(raw_tooling, dict):
             raise ConfigError(f"`core.tooling` must be a table, got {type(raw_tooling).__name__}")
+        tooling_configured = bool(raw_tooling)
         if "ignore" in raw_tooling:
-            ignore = parse_model_list(raw_tooling["ignore"], label="core.tooling.ignore")
+            ignore = parse_literal_string_list(raw_tooling["ignore"], label="core.tooling.ignore")
         ignore_lower = {item.lower() for item in ignore}
 
         raw_preferred = raw_tooling.get("preferred")
@@ -503,6 +528,7 @@ def resolve_capabilities(
     return {
         "harness": slug,
         "configured": configured,
+        "tooling_configured": tooling_configured,
         "capabilities": capabilities,
         "tooling": {
             "preferred": preferred,

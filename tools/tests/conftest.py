@@ -11,10 +11,20 @@ import pytest
 # should hold that form: every temp directory in the suite is created under the resolved root.
 tempfile.tempdir = str(Path(tempfile.gettempdir()).resolve())
 
-_REAL_HOME = Path.home()
+
+def _safe_host_home() -> Path | None:
+    try:
+        return Path.home()
+    except (RuntimeError, OSError):
+        return None
 
 
-def _default_uv_cache() -> Path:
+_REAL_HOME = _safe_host_home()
+
+
+def _default_uv_cache(fallback_root: Path) -> Path:
+    if _REAL_HOME is None:
+        return fallback_root / "uv-cache"
     if sys.platform == "darwin":
         return _REAL_HOME / "Library" / "Caches" / "uv"
     if sys.platform == "win32":
@@ -24,7 +34,9 @@ def _default_uv_cache() -> Path:
     return (Path(xdg_cache) if xdg_cache else _REAL_HOME / ".cache") / "uv"
 
 
-def _default_uv_python_dir() -> Path:
+def _default_uv_python_dir(fallback_root: Path) -> Path:
+    if _REAL_HOME is None:
+        return fallback_root / "uv-python"
     if sys.platform == "win32":
         app_data = os.environ.get("APPDATA")
         return (Path(app_data) if app_data else _REAL_HOME / "AppData" / "Roaming") / "uv" / "python"
@@ -35,9 +47,9 @@ def _default_uv_python_dir() -> Path:
 @pytest.fixture(autouse=True)
 def _isolate_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     if "UV_CACHE_DIR" not in os.environ:
-        monkeypatch.setenv("UV_CACHE_DIR", str(_default_uv_cache()))
+        monkeypatch.setenv("UV_CACHE_DIR", str(_default_uv_cache(tmp_path)))
     if "UV_PYTHON_INSTALL_DIR" not in os.environ:
-        monkeypatch.setenv("UV_PYTHON_INSTALL_DIR", str(_default_uv_python_dir()))
+        monkeypatch.setenv("UV_PYTHON_INSTALL_DIR", str(_default_uv_python_dir(tmp_path)))
     fake_home = tmp_path / "isolated-home"
     fake_home.mkdir(exist_ok=True)
     monkeypatch.setenv("HOME", str(fake_home))

@@ -64,7 +64,7 @@ def main() -> int:
         "-k",
         action="append",
         default=[],
-        help="Dotted field path to resolve (repeatable). Omit for full dump.",
+        help="Dotted field path to resolve from the raw merged config (repeatable; use --resolve-models --tier for effective model preferences). Omit for full dump.",
     )
     parser.add_argument(
         "--harness",

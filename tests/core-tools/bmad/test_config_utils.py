@@ -339,6 +339,59 @@ class ConfigUtilsTests(unittest.TestCase):
             self.assertFalse(cc["capabilities"]["inline_visuals"])
             self.assertEqual(cc["capabilities"]["browser_interaction"]["provider"], "chrome-devtools")
 
+    def test_capabilities_configured_flag_and_partial_harness_override(self):
+        # Tooling-only or unrelated-harness capabilities must NOT mark requested harness as configured
+        merged = {
+            "core": {
+                "capabilities": {
+                    "claude-code": {"inline_visuals": True},
+                },
+                "tooling": {"clis": {"git": True}},
+            }
+        }
+        codex = resolve_capabilities(merged, harness="codex")
+        self.assertFalse(codex["configured"])
+        self.assertTrue(codex["tooling_configured"])
+        cc = resolve_capabilities(merged, harness="claude-code")
+        self.assertTrue(cc["configured"])
+
+        # Partial harness override preserves inherited enabled=True and respects explicit false
+        partial = {
+            "core": {
+                "capabilities": {
+                    "browser_interaction": {"enabled": True, "provider": "A"},
+                    "computer_use": {"enabled": True, "tool": "orca-computer-use"},
+                    "antigravity": {
+                        "browser_interaction": {"provider": "B"},
+                        "computer_use": False,
+                    },
+                }
+            }
+        }
+        ag = resolve_capabilities(partial, harness="antigravity")
+        self.assertEqual(ag["capabilities"]["browser_interaction"], {"enabled": True, "provider": "B"})
+        self.assertEqual(ag["capabilities"]["computer_use"], {"enabled": False, "tool": "orca-computer-use"})
+
+    def test_reserved_tier_harness_slug_and_pipe_in_seen_models(self):
+        layers = (
+            {
+                "core": {
+                    "models": {
+                        "quick": ["fast-a"],
+                        "antigravity": {"seen_models": ["vendor|preview", "model-b"]},
+                    }
+                }
+            },
+        )
+        # Harness named "Quick" normalizes to reserved tier "quick" and must not fail parsing core.models.quick
+        quick_res = resolve_models(layers, harness="Quick")
+        self.assertEqual(quick_res["tiers"]["quick"], [{"model": "fast-a"}])
+        self.assertFalse(quick_res["harness_configured"])
+
+        # Pipe character inside seen_models stays intact as a literal model ID
+        ag_res = resolve_models(layers, harness="antigravity")
+        self.assertEqual(ag_res["seen_models"], ["vendor|preview", "model-b"])
+
 
 if __name__ == "__main__":
     unittest.main()
