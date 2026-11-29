@@ -112,6 +112,116 @@ class ResolveConfigCliTests(unittest.TestCase):
         self.assertEqual(stream.errors, "surrogateescape")
         self.assertIn(b"bad\x80name", raw.getvalue())
 
+    def test_resolve_models_and_capabilities_cli_modes(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "project"
+            fake_home = Path(temp_dir) / "home"
+            (root / "_bmad" / "custom").mkdir(parents=True)
+            (fake_home / ".bmad").mkdir(parents=True)
+
+            (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
+            (fake_home / ".bmad" / "config.toml").write_text(
+                "[core.models]\n"
+                'quick = ["hydrogen high", "local-fast"]\n'
+                'deep = "neon orchestrator high | opus 5.5"\n'
+                "\n"
+                "[core.capabilities]\n"
+                "subagents = true\n"
+                "inline_visuals = false\n"
+                "\n"
+                "[core.capabilities.antigravity]\n"
+                "inline_visuals = true\n"
+                "\n"
+                "[core.tooling.preferred]\n"
+                'image = "image-generator"\n',
+                encoding="utf-8",
+            )
+
+            env = os.environ.copy()
+            env["HOME"] = str(fake_home)
+            env["USERPROFILE"] = str(fake_home)
+
+            models_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--project-root",
+                    str(root),
+                    "--resolve-models",
+                    "--harness",
+                    "antigravity",
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(models_res.returncode, 0, msg=models_res.stderr)
+            models_data = json.loads(models_res.stdout)
+            self.assertEqual(
+                models_data["tiers"]["deep"],
+                [{"model": "neon orchestrator high"}, {"model": "opus 5.5"}],
+            )
+            self.assertEqual(models_data["tiers"]["standard"], [])
+
+            tier_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--project-root",
+                    str(root),
+                    "--resolve-models",
+                    "--tier",
+                    "quick",
+                    "--harness",
+                    "antigravity",
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(tier_res.returncode, 0, msg=tier_res.stderr)
+            self.assertEqual(
+                json.loads(tier_res.stdout),
+                {
+                    "harness": "antigravity",
+                    "tier": "quick",
+                    "models": [{"model": "hydrogen high"}, {"model": "local-fast"}],
+                },
+            )
+
+            combined_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    "--project-root",
+                    str(root),
+                    "--key",
+                    "core.output_folder",
+                    "--resolve-models",
+                    "--resolve-capabilities",
+                    "--harness",
+                    "antigravity",
+                ],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(combined_res.returncode, 0, msg=combined_res.stderr)
+            combined = json.loads(combined_res.stdout)
+            self.assertEqual(combined["core.output_folder"], "out")
+            self.assertEqual(
+                combined["models"]["tiers"]["deep"],
+                [{"model": "neon orchestrator high"}, {"model": "opus 5.5"}],
+            )
+            self.assertTrue(combined["capabilities"]["capabilities"]["inline_visuals"])
+            self.assertEqual(combined["capabilities"]["tooling"]["preferred"]["image"], "image-generator")
+
+            bad_tier = self._run(root, "--tier", "deep")
+            self.assertNotEqual(bad_tier.returncode, 0)
+
     @staticmethod
     def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
