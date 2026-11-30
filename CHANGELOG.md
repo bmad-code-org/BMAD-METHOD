@@ -1,5 +1,16 @@
 # Changelog
 
+## v7.0.1 - 2026-11-29
+
+### 🐛 Fixes
+
+* **Spec-folder folding.** Count `Requirements` lines (and preserve `CAP-` source references) without a list marker when folding pre-release spec folders during migration ([#3305](https://github.com/bmad-code-org/BMAD-METHOD/pull/3305)).
+
+### 📚 Documentation
+
+* **README & docs visual system.** Refresh the v7 README banner and delivery-loop overview diagram (including the docs-site SVG) onto the shared visual system ([#3302](https://github.com/bmad-code-org/BMAD-METHOD/pull/3302)).
+* **Install & module docs.** Prioritize `npx bmad-method` and whole-module `npx skills add` commands ahead of collapsible native plugin marketplace examples (`Claude Code`, `OpenAI Codex`, `GitHub Copilot CLI`, `Qwen Code`, `Cursor`, `Antigravity`), mark Game Dev Studio (GDS) as v7 coming soon, and de-emphasize `#dev` tracking in favor of frequent `main` releases ([#3307](https://github.com/bmad-code-org/BMAD-METHOD/pull/3307)).
+
 ## v7.0.0 - 2026-11-29
 
 BMad v7 is a ground-up rebuild on the open Agent Skills format. The legacy v6.12 line remains maintained for bug fixes on the `V6.12` branch (`npx bmad-method@6 install`).
