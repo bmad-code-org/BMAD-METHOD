@@ -53,11 +53,12 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     """Build a self-contained temp project with `_bmad/`, skills, templates, and a rendered skill."""
     skills_dir = root / ".agents" / "skills"
     source_root = root / "module-source"
+    source_uri = f"file:{source_root.as_posix()}"
     bmad_skill = skills_dir / "bmad"
     shutil.copytree(BMAD_SKILL_SRC, bmad_skill, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     _write(
         bmad_skill / "bmod.toml",
-        f'[skill]\nbmod = "bmod-core-tools"\nsource = "file:{source_root}"\n\n'
+        f'[skill]\nbmod = "bmod-core-tools"\nsource = "{source_uri}"\n\n'
         '[skill.help]\nphase = "anytime"\nwhen = "Setup, status, updates, migrations, module help"\n',
     )
 
@@ -65,7 +66,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
         dst = skills_dir / skill_name
         shutil.copytree(CORE_TOOLS_DIR / skill_name, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         bmod_text = (dst / "bmod.toml").read_text(encoding="utf-8")
-        bmod_text = re.sub(r'^source\s*=\s*"[^"]+"', f'source = "file:{source_root}"', bmod_text, flags=re.M)
+        bmod_text = re.sub(r'^source\s*=\s*"[^"]+"', lambda _: f'source = "{source_uri}"', bmod_text, flags=re.M)
         (dst / "bmod.toml").write_text(bmod_text, encoding="utf-8")
 
     core_rec = skills_dir / "bmod-core-tools"
@@ -76,7 +77,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     )
     _write(
         core_rec / "bmod.toml",
-        f'[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "file:{source_root}"\n'
+        f'[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "{source_uri}"\n'
         'skills = ["bmad", "bmad-facilitate", "bmad-ingest"]\n'
         'required_skills = ["bmad"]\npre_install_message = ""\npost_install_message = ""\n',
     )
@@ -124,7 +125,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     rec = skills_dir / "bmod-demo"
     _write(
         rec / "bmod.toml",
-        f'[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = "file:{source_root}"\n'
+        f'[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = "{source_uri}"\n'
         'skills = ["demo-skill", "demo-rendered"]\npre_install_message = ""\npost_install_message = ""\n',
     )
     _write(
@@ -146,7 +147,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     _write(
         demo_skill / "SKILL.md", "---\nname: demo-skill\ndescription: 'Demo skill. Use when testing.'\n---\n\nBody.\n"
     )
-    _write(demo_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = "file:{source_root}"\n')
+    _write(demo_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = "{source_uri}"\n')
     _write(demo_skill / "customize.toml", '[workflow]\nmode = "default"\n')
     _write(root / "_bmad" / "custom" / "demo-skill.user.toml", '[workflow]\nmode = "custom-user"\n')
 
@@ -157,7 +158,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
         "---\nname: demo-rendered\ndescription: 'Rendered demo. Use when testing.'\n---\n\n"
         '`uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2`\n',
     )
-    _write(rendered_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = "file:{source_root}"\n')
+    _write(rendered_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = "{source_uri}"\n')
     _write(rendered_skill / "customize.toml", '[workflow]\ngreeting = "shipped"\n')
     _write(rendered_skill / "workflow.md", "Marker: {{ config.core.user_marker }} | {{ workflow.greeting }}\n")
     _write(root / "_bmad" / "custom" / "demo-rendered.toml", '[workflow]\ngreeting = "team-rendered"\n')
