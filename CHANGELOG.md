@@ -1,5 +1,24 @@
 # Changelog
 
+## v7.1.0 - 2026-11-30
+
+### ✨ Features
+
+* **Project-local `_bmad/` with git worktree and polyrepo workspace support.** Standardized all BMad configuration, customization, templates, and knowledge on `{project-root}/_bmad/` (removing the unused machine-wide `~/.bmad/` folder so settings never bleed across unrelated projects and every repository stays reproducible) ([#3306](https://github.com/bmad-code-org/BMAD-METHOD/pull/3306)). Instead of a hidden home directory, you now get clean, explicit sharing at every scale:
+  * **Git worktrees:** Read-only config, customization, rendering, knowledge, eval, and ticket scripts automatically follow Git's `.git` → `gitdir` → `commondir` pointer when `_bmad/` is absent locally (supporting standard checkouts, monorepo subdirectories, and bare-repo worktrees), resolve escaping relative paths (such as `../_bmad-obeya` or `../brand/DESIGN.md`) against the main checkout, and inherit your main checkout's gitignored `*.user.toml` personal settings read-only until you create a worktree-local override ([#3308](https://github.com/bmad-code-org/BMAD-METHOD/pull/3308)). Mutating setup and onboarding commands guard against accidental cross-worktree writes unless `--project-root` is passed explicitly.
+  * **Polyrepo workspaces & standalone skills:** Scattered repositories and their linked worktrees can share one workspace `_bmad/` via a common parent folder or `git config bmad.workspace <path>`, stacking outer workspace team and personal layers beneath repository layers (up to 7 central layers) while anchoring `{project-root}` and relative paths to the declaring root ([#3313](https://github.com/bmad-code-org/BMAD-METHOD/pull/3313)). Set `core.standalone = true` or pass `--no-workspace` to isolate a repository, and run standalone skills cleanly without any `_bmad/` folder when central workspace state is optional.
+* **Cross-skill rules (`rules.toml` / `rules.user.toml`), unified `bmad-customize`, and `--check` validation.** Teams and individuals can apply shared `[agent]` and `[workflow]` overrides across matching skills via globbed `[[rules]]` entries in `_bmad/custom/rules.toml` (committed) and `_bmad/custom/rules.user.toml` (gitignored), skipping keys absent or type-mismatched on a matched skill gracefully with warnings ([#3311](https://github.com/bmad-code-org/BMAD-METHOD/pull/3311), landed in [#3313](https://github.com/bmad-code-org/BMAD-METHOD/pull/3313)). `bmad-customize` now covers all four customization surfaces—per-skill overrides, cross-skill rules, central/module `_bmad/custom/config*.toml` overrides (leaving setup-owned `_bmad/config.toml` untouched), and facilitation templates—backed by `resolve_config.py --check`, `resolve_customization.py --check`, and sandboxed trigger + behavioral evals.
+* **Module `[bmod.config_defaults]` and compact setup summaries.** Modules can declare silent non-prompted defaults under `[bmod.config_defaults]` in `bmod.toml`—seeded into `_bmad/config.toml` by `bmad setup` without prompting or overwriting existing keys, and also inherited dynamically at runtime as the lowest fallback layer when absent from `_bmad/config.toml` ([#3314](https://github.com/bmad-code-org/BMAD-METHOD/pull/3314), [#3313](https://github.com/bmad-code-org/BMAD-METHOD/pull/3313)). `bmad setup` also presents pending module questions and detected environment defaults in one scannable summary.
+* **Post-setup star ask and learning links.** First-time setup adds a one-time, non-intrusive star prompt and links to YouTube tutorials, the newsletter, and training/consulting ([#3315](https://github.com/bmad-code-org/BMAD-METHOD/pull/3315)).
+
+### 🐛 Fixes
+
+* **Startup state persistence exit status.** `startup_check.py --mark-star-prompted` now exits non-zero whenever persistence does not succeed (such as when `_bmad/` is missing) ([#3316](https://github.com/bmad-code-org/BMAD-METHOD/pull/3316)).
+
+### 📚 Documentation
+
+* **Configuration & PO guidance updates.** Updated configuration and customization docs with `[[rules]]` examples, 7-layer workspace precedence, and `[bmod.config_defaults]`, and clarified Sofia's (`bmad-agent-po`) rule on done or dropped tickets ([#3312](https://github.com/bmad-code-org/BMAD-METHOD/pull/3312), [#3313](https://github.com/bmad-code-org/BMAD-METHOD/pull/3313)).
+
 ## v7.0.1 - 2026-11-29
 
 ### 🐛 Fixes
