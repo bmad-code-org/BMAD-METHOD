@@ -11,7 +11,7 @@ related: [bmad-customize/customization, core-tools/team-adoption]
 
 ## Listing available templates
 
-Never guess or answer template availability from memory: run `uv run "{project-root}/_bmad/scripts/knowledge.py" --templates --project-root "{project-root}" --root "<skills-root>"` (or `uv run "{project-root}/_bmad/scripts/list_templates.py" --libraries-of "<skill-root>" --root "<skills-root>" --brief` when external URLs or custom `template_libraries` are configured).
+Never guess or answer template availability from memory: run `uv run "{project-root}/_bmad/scripts/knowledge.py" --templates --project-root "{project-root}" --root "<skills-root>"` (or `uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" --libraries-of "<skill-root>" --root "<skills-root>" --brief` when external URLs or custom `template_libraries` are configured).
 
 ## Modes and pacing
 
@@ -28,8 +28,8 @@ Never guess or answer template availability from memory: run `uv run "{project-r
 
 ## Extending and customizing templates
 
-- **Extend without copying (`extends: <id>`):** Place a file in `_bmad/custom/facilitate-templates/` (team) or `~/.bmad/facilitate-templates/` (personal) with `extends: <id>` in frontmatter. Added sections go where their comments specify, and upstream template updates still apply.
-- **Replace a template:** Copy it into `_bmad/custom/facilitate-templates/` keeping its `template: <id>` (project copies shadow personal and module templates).
+- **Extend without copying (`extends: <id>`):** Place a file in `_bmad/custom/facilitate-templates/` with `extends: <id>` in frontmatter (or add a gitignored folder inside `{project-root}` to `workflow.template_libraries` in `_bmad/custom/bmad-facilitate.user.toml`, resolved by `list_templates.py`). Added sections go where their comments specify, and upstream template updates still apply.
+- **Replace a template:** Copy it into `_bmad/custom/facilitate-templates/` keeping its `template: <id>` (project copies shadow module templates).
 - **Shared template libraries:** Add local paths or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
 - **Template hooks:** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
 

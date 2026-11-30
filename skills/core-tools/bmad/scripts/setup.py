@@ -925,7 +925,10 @@ def shown_path(path: Path, project_root: Path) -> str:
     """Relative inside the project, `~/`-based under the home folder, absolute otherwise."""
     if path.is_relative_to(project_root):
         return path.relative_to(project_root).as_posix()
-    home = Path.home()
+    try:
+        home = Path.home()
+    except (RuntimeError, OSError):
+        return path.as_posix()
     if path.is_relative_to(home):
         return "~/" + path.relative_to(home).as_posix()
     return path.as_posix()

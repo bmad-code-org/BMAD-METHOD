@@ -115,12 +115,11 @@ class ResolveConfigCliTests(unittest.TestCase):
     def test_resolve_models_and_capabilities_cli_modes(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            fake_home = Path(temp_dir) / "home"
-            (root / "_bmad" / "custom").mkdir(parents=True)
-            (fake_home / ".bmad").mkdir(parents=True)
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
 
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
-            (fake_home / ".bmad" / "config.toml").write_text(
+            (custom / "config.user.toml").write_text(
                 "[core.models]\n"
                 'quick = ["hydrogen high", "local-fast"]\n'
                 'deep = "neon orchestrator high | opus 5.5"\n'
@@ -137,25 +136,7 @@ class ResolveConfigCliTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            env = os.environ.copy()
-            env["HOME"] = str(fake_home)
-            env["USERPROFILE"] = str(fake_home)
-
-            models_res = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--project-root",
-                    str(root),
-                    "--resolve-models",
-                    "--harness",
-                    "antigravity",
-                ],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
-            )
+            models_res = self._run(root, "--resolve-models", "--harness", "antigravity")
             self.assertEqual(models_res.returncode, 0, msg=models_res.stderr)
             models_data = json.loads(models_res.stdout)
             self.assertEqual(
@@ -164,23 +145,7 @@ class ResolveConfigCliTests(unittest.TestCase):
             )
             self.assertEqual(models_data["tiers"]["standard"], [])
 
-            tier_res = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--project-root",
-                    str(root),
-                    "--resolve-models",
-                    "--tier",
-                    "quick",
-                    "--harness",
-                    "antigravity",
-                ],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
-            )
+            tier_res = self._run(root, "--resolve-models", "--tier", "quick", "--harness", "antigravity")
             self.assertEqual(tier_res.returncode, 0, msg=tier_res.stderr)
             self.assertEqual(
                 json.loads(tier_res.stdout),
@@ -191,23 +156,14 @@ class ResolveConfigCliTests(unittest.TestCase):
                 },
             )
 
-            combined_res = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--project-root",
-                    str(root),
-                    "--key",
-                    "core.output_folder",
-                    "--resolve-models",
-                    "--resolve-capabilities",
-                    "--harness",
-                    "antigravity",
-                ],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
+            combined_res = self._run(
+                root,
+                "--key",
+                "core.output_folder",
+                "--resolve-models",
+                "--resolve-capabilities",
+                "--harness",
+                "antigravity",
             )
             self.assertEqual(combined_res.returncode, 0, msg=combined_res.stderr)
             combined = json.loads(combined_res.stdout)
@@ -225,20 +181,10 @@ class ResolveConfigCliTests(unittest.TestCase):
     def test_resolve_sources_and_destinations_cli_modes(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            fake_home = Path(temp_dir) / "home"
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
-            (fake_home / ".bmad").mkdir(parents=True)
 
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
-            (fake_home / ".bmad" / "config.toml").write_text(
-                "[core.knowledge_sources.personal-vault]\n"
-                'kind = "mcp"\n'
-                'tool = "vault-brain"\n'
-                'target = "vault=main"\n'
-                'scope = ["research"]\n',
-                encoding="utf-8",
-            )
             (custom / "config.toml").write_text(
                 "[core.knowledge_sources.team-wiki]\n"
                 'kind = "url"\n'
@@ -256,57 +202,40 @@ class ResolveConfigCliTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (custom / "config.user.toml").write_text(
+                "[core.knowledge_sources.personal-vault]\n"
+                'kind = "mcp"\n'
+                'tool = "vault-brain"\n'
+                'target = "vault=main"\n'
+                'scope = ["research"]\n\n'
                 '[core.artifact_destinations.team-confluence]\nmode = "auto"\n',
                 encoding="utf-8",
             )
 
-            env = os.environ.copy()
-            env["HOME"] = str(fake_home)
-            env["USERPROFILE"] = str(fake_home)
-
             # Standalone --resolve-sources with --scope and --legacy-external-sources
-            src_res = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--project-root",
-                    str(root),
-                    "--resolve-sources",
-                    "--scope",
-                    "research",
-                    "--legacy-external-sources",
-                    json.dumps(["Legacy MCP rule"]),
-                ],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
+            src_res = self._run(
+                root,
+                "--resolve-sources",
+                "--scope",
+                "research",
+                "--legacy-external-sources",
+                json.dumps(["Legacy MCP rule"]),
             )
             self.assertEqual(src_res.returncode, 0, msg=src_res.stderr)
             src_data = json.loads(src_res.stdout)
-            self.assertEqual([s["id"] for s in src_data["sources"]], ["personal-vault", "team-wiki"])
+            self.assertEqual([s["id"] for s in src_data["sources"]], ["team-wiki", "personal-vault"])
             self.assertEqual(len(src_data["combined"]), 3)
             self.assertEqual(src_data["combined"][-1], {"origin": "legacy", "directive": "Legacy MCP rule"})
 
             # Standalone --resolve-destinations filtered by --for and --format
-            dst_res = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--project-root",
-                    str(root),
-                    "--resolve-destinations",
-                    "--for",
-                    "prd",
-                    "--format",
-                    "markdown",
-                    "--legacy-external-handoffs",
-                    json.dumps(["Legacy upload"]),
-                ],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
+            dst_res = self._run(
+                root,
+                "--resolve-destinations",
+                "--for",
+                "prd",
+                "--format",
+                "markdown",
+                "--legacy-external-handoffs",
+                json.dumps(["Legacy upload"]),
             )
             self.assertEqual(dst_res.returncode, 0, msg=dst_res.stderr)
             dst_data = json.loads(dst_res.stdout)
@@ -315,26 +244,17 @@ class ResolveConfigCliTests(unittest.TestCase):
             self.assertEqual(len(dst_data["combined"]), 2)
 
             # Combined single-call invocation with --key + --resolve-sources + --resolve-destinations
-            combo_res = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--project-root",
-                    str(root),
-                    "--key",
-                    "core.output_folder",
-                    "--resolve-sources",
-                    "--scope",
-                    "research",
-                    "--no-general",
-                    "--resolve-destinations",
-                    "--for",
-                    "html-preview",
-                ],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
+            combo_res = self._run(
+                root,
+                "--key",
+                "core.output_folder",
+                "--resolve-sources",
+                "--scope",
+                "research",
+                "--no-general",
+                "--resolve-destinations",
+                "--for",
+                "html-preview",
             )
             self.assertEqual(combo_res.returncode, 0, msg=combo_res.stderr)
             combo = json.loads(combo_res.stdout)
@@ -378,21 +298,7 @@ class ResolveConfigCliTests(unittest.TestCase):
             # Valid file path for --legacy-external-sources works
             good_legacy = Path(temp_dir) / "legacy.json"
             good_legacy.write_text(json.dumps(["From file"]), encoding="utf-8")
-            file_res = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--project-root",
-                    str(root),
-                    "--resolve-sources",
-                    "--legacy-external-sources",
-                    str(good_legacy),
-                ],
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
-            )
+            file_res = self._run(root, "--resolve-sources", "--legacy-external-sources", str(good_legacy))
             self.assertEqual(file_res.returncode, 0, msg=file_res.stderr)
             self.assertEqual(
                 json.loads(file_res.stdout)["combined"][-1], {"origin": "legacy", "directive": "From file"}

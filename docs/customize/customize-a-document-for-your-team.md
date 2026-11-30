@@ -175,7 +175,7 @@ Yes. [Write a Document Template](./write-a-document-template.md) documents the c
 
 ### Who gets the change?
 
-Everyone who pulls the repository gets files committed in `_bmad/custom/facilitate-templates/`. For personal changes that follow you across projects, place them in `~/.bmad/facilitate-templates/`.
+Everyone who pulls the repository gets files committed in `_bmad/custom/facilitate-templates/`. For personal-only templates kept out of git, store them in a gitignored folder inside your project and add that path to `workflow.template_libraries` in `_bmad/custom/bmad-facilitate.user.toml` (loaded by `bmad-facilitate`, while `bmad` help indexes `_bmad/custom/facilitate-templates/`).
 
 ### Does this work for other agents' documents too?
 

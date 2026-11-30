@@ -120,7 +120,7 @@ drafting differentiation sections.
 ```
 
 :::note[Central Knowledge Sources and Destinations]
-You can also configure shared team sources (`[core.knowledge_sources.<id>]`) and destinations (`[core.artifact_destinations.<id>]`) centrally in `_bmad/custom/config.toml` (with personal entries in `~/.bmad/config.toml` and overrides in `_bmad/custom/config.user.toml`; see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). These central values will soon be integrated across all bundled skills and services alongside existing per-skill overrides, and you can use `bmad` to add or update them at any time just by asking.
+You can also configure shared team sources (`[core.knowledge_sources.<id>]`) and destinations (`[core.artifact_destinations.<id>]`) centrally in `_bmad/custom/config.toml` (with personal entries and overrides in `_bmad/custom/config.user.toml`; see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). These central values will soon be integrated across all bundled skills and services alongside existing per-skill overrides, and you can use `bmad` to add or update them at any time just by asking.
 :::
 
 ## Reinforce Universal Rules in `AGENTS.md`

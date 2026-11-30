@@ -178,7 +178,7 @@ Turns raw source material (meeting transcripts, chat or email threads, voice mem
 
 - Core Tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`.
 - BMad Method adds `standup`, `retrospective`, `sprint-review`, `discovery-workshop`, and `user-interview`.
-- Teams can add, replace, or extend templates under `_bmad/custom/ingest-templates/`, `~/.bmad/ingest-templates/`, configured template libraries, or module `ingest-templates/` folders.
+- Teams can add, replace, or extend templates under `_bmad/custom/ingest-templates/`, configured template libraries, or module `ingest-templates/` folders.
 
 See [Ingest Templates](./ingest-templates.md) for every shipped template and its output structure.
 

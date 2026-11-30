@@ -22,7 +22,7 @@ default = "{project-root}/creative"
 
 [[bmod.config_questions]]
 key = "voice_guide"
-prompt = "Path to a personal writing or speaking voice guide (e.g. ~/.bmad/voice-bible.md). Leave empty to use {record_folder}/voice-bible.md or ~/.bmad/voice-bible.md automatically."
+prompt = "Optional path to an existing writing or speaking voice guide. Leave empty to use {record_folder}/voice-bible.md."
 default = ""
 scope = "user"
 
