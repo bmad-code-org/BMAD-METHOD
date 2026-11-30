@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import stat
 import sys
@@ -57,6 +58,12 @@ class ConfigQuestion(NamedTuple):
     scope: str = "team"
 
 
+class ConfigDefault(NamedTuple):
+    module: str
+    key: str
+    value: str | bool | int | float
+
+
 class ParsedBmod(NamedTuple):
     code: str
     version: str
@@ -70,6 +77,7 @@ class ParsedBmod(NamedTuple):
     post_install_message: str = ""
     scripts: tuple[PurePosixPath, ...] = ()
     changelog_url: str = ""
+    config_defaults: tuple[ConfigDefault, ...] = ()
 
 
 class ParsedSkill(NamedTuple):
@@ -147,19 +155,29 @@ def parse_bmod_table(table: dict, path: Path) -> ParsedBmod:
     update_source = required_string(table, "bmod", "update_source", path)
     validate_source(update_source, "bmod.update_source", path)
     skills = table.get("skills")
+    questions = parse_questions(table.get("config_questions"), code, path)
+    defaults = parse_defaults(table.get("config_defaults"), code, path)
+    question_keys = [question.key for question in questions]
+    for default in defaults:
+        conflict = conflicting_question_key(question_keys, default.key)
+        if conflict is not None:
+            raise Exception(
+                f"bmod file {path} config default key {default.key!r} conflicts with config question {conflict!r}"
+            )
     return ParsedBmod(
         code,
         version,
         update_source,
         parse_skill_names(skills, "bmod.skills", path) if skills is not None else None,
         parse_knowledge(table.get("knowledge"), path),
-        parse_questions(table.get("config_questions"), code, path),
+        questions,
         parse_requirements(table.get("required_skills"), "bmod.required_skills", path),
         parse_requirements(table.get("recommended_skills"), "bmod.recommended_skills", path),
         optional_string(table, "bmod", "pre_install_message", path),
         optional_string(table, "bmod", "post_install_message", path),
         parse_scripts(table.get("scripts"), path, "bmod.scripts"),
         optional_string(table, "bmod", "changelog_url", path),
+        defaults,
     )
 
 
@@ -355,6 +373,42 @@ def conflicting_question_key(keys: list[str], candidate: str) -> str | None:
         if key == candidate or key.startswith(f"{candidate}.") or candidate.startswith(f"{key}."):
             return key
     return None
+
+
+def parse_defaults(value: object, module: str, path: Path) -> tuple[ConfigDefault, ...]:
+    """Flatten `[bmod.config_defaults]` into dotted team defaults."""
+    if value is None:
+        return ()
+    if not isinstance(value, dict):
+        raise Exception(f"bmod file {path} field 'bmod.config_defaults' must be a table")
+    defaults: list[ConfigDefault] = []
+
+    def flatten(table: dict, prefix: tuple[str, ...]) -> None:
+        for part, entry in table.items():
+            dotted = ".".join((*prefix, str(part)))
+            if not isinstance(part, str) or not part or part != part.strip() or "." in part:
+                raise Exception(f"bmod file {path} field 'bmod.config_defaults.{dotted}' has invalid key {part!r}")
+            if isinstance(entry, dict):
+                if not entry:
+                    raise Exception(
+                        f"bmod file {path} field 'bmod.config_defaults.{dotted}' must not be an empty table"
+                    )
+                flatten(entry, (*prefix, part))
+                continue
+            if not isinstance(entry, (str, bool, int, float)) or (
+                isinstance(entry, float) and not math.isfinite(entry)
+            ):
+                raise Exception(
+                    f"bmod file {path} field 'bmod.config_defaults.{dotted}' must be a string, boolean, or finite number"
+                )
+            if dotted == module or dotted.startswith(f"{module}."):
+                raise Exception(
+                    f"bmod file {path} field 'bmod.config_defaults.{dotted}' must not start with module {module!r}"
+                )
+            defaults.append(ConfigDefault(module, dotted, entry))
+
+    flatten(value, ())
+    return tuple(defaults)
 
 
 def parse_scripts(value: object, path: Path, field: str = "skill.scripts") -> tuple[PurePosixPath, ...]:

@@ -1268,6 +1268,50 @@ class BmadSetupTests(unittest.TestCase):
                 dump_bmod_toml(bmod={**base, "config_questions": [{"key": "output", "prompt": "One"}]}).encode(),
                 "missing key 'default'",
             ),
+            (
+                "defaults-not-a-table",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\nconfig_defaults = "bad"\n',
+                "must be a table",
+            ),
+            (
+                "defaults-empty-subtable",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\n[bmod.config_defaults.nested]\n',
+                "empty table",
+            ),
+            (
+                "defaults-list-value",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\n[bmod.config_defaults]\nitems = ["a"]\n',
+                "string, boolean, or finite number",
+            ),
+            (
+                "defaults-nan-value",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\n[bmod.config_defaults]\nratio = nan\n',
+                "string, boolean, or finite number",
+            ),
+            (
+                "defaults-dotted-segment-key",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\n[bmod.config_defaults]\n"a.b" = "x"\n',
+                "invalid key",
+            ),
+            (
+                "defaults-module-prefixed-key",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\n[bmod.config_defaults]\n"alpha" = "x"\n',
+                "must not start with module",
+            ),
+            (
+                "defaults-exact-collision-with-question",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\n'
+                b'[[bmod.config_questions]]\nkey = "output"\nprompt = "One"\ndefault = "1"\n'
+                b'[bmod.config_defaults]\noutput = "2"\n',
+                "conflicts",
+            ),
+            (
+                "defaults-prefix-collision-with-question",
+                b'[bmod]\ncode = "alpha"\nversion = "1.2.3"\nupdate_source = "file:skills"\n'
+                b'[[bmod.config_questions]]\nkey = "output"\nprompt = "One"\ndefault = "1"\n'
+                b'[bmod.config_defaults.output]\nformat = "json"\n',
+                "conflicts",
+            ),
             *tuple(
                 (
                     f"unsafe-script-{index}",
@@ -4514,6 +4558,168 @@ class WindowsHardeningTests(unittest.TestCase):
             (module,) = [m for m in setup.discover_installation(skill).modules if m.module == "demo"]
             with self.assertRaisesRegex(Exception, "two different scripts"):
                 setup.read_module_scripts(module)
+
+    def test_config_defaults_seed_silently_trigger_first_setup_and_keep_edits(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "my-app"
+            project.mkdir()
+            skill = write_dest_bmad(root)
+            write_bmod(
+                root,
+                "bmod-core",
+                "coremod",
+                skills=["core-skill"],
+                extra_fields={"post_install_message": "Welcome Core"},
+            )
+            write_skill(root, "core-skill", bmod="bmod-core")
+            first = setup_report(self, project, skill)
+            self.assertEqual(first["status"], "created")
+
+            # Add a defaults-only module with no scripts and no config_questions (like TEA).
+            write(root / "bmod-tea" / "SKILL.md", "---\nname: bmod-tea\n---\n")
+            write(
+                root / "bmod-tea" / "bmod.toml",
+                "[bmod]\n"
+                'code = "tea"\n'
+                'version = "4.6.3"\n'
+                'update_source = "file:skills"\n'
+                'skills = ["tea-runner"]\n'
+                'post_install_message = "TEA is ready with defaults."\n\n'
+                "[bmod.config_defaults]\n"
+                'test_artifacts = "{project-root}/_bmad-output/test-artifacts"\n'
+                'workspace_tag = "{directory_name}"\n'
+                "auto_validate = true\n"
+                "retries = 3\n"
+                "ratio = 0.75\n\n"
+                "[bmod.config_defaults.browser]\n"
+                'mode = "auto"\n',
+            )
+            write_skill(root, "tea-runner", bmod="bmod-tea")
+
+            listed = run_setup_python(project, skill, "--list-config-questions")
+            self.assertEqual(listed.returncode, 0, msg=listed.stderr)
+            self.assertEqual(json.loads(listed.stdout), [])
+
+            status_before = status_report(self, project, skill)
+            self.assertFalse(status_before["current"])
+            self.assertEqual(status_before["next"], "bmad setup")
+            self.assertEqual(
+                [item["key"] for item in status_before["pending_defaults"]],
+                ["test_artifacts", "workspace_tag", "auto_validate", "retries", "ratio", "browser.mode"],
+            )
+
+            added = setup_report(self, project, skill)
+            self.assertEqual(added["status"], "repaired")
+            self.assertTrue(added["changed"])
+            self.assertEqual(added["answers_added"], [])
+            self.assertEqual(
+                [item["key"] for item in added["defaults_added"]],
+                ["test_artifacts", "workspace_tag", "auto_validate", "retries", "ratio", "browser.mode"],
+            )
+            by_mod = {m["module"]: m for m in added["modules"]}
+            self.assertTrue(by_mod["tea"]["first_setup"])
+            self.assertEqual(by_mod["tea"]["post_install_message"], "TEA is ready with defaults.")
+            self.assertFalse(by_mod["coremod"]["first_setup"])
+
+            team = tomllib.loads((project / "_bmad" / "config.toml").read_text(encoding="utf-8"))
+            self.assertEqual(
+                team["modules"]["tea"],
+                {
+                    "test_artifacts": "{project-root}/_bmad-output/test-artifacts",
+                    "workspace_tag": "my-app",
+                    "auto_validate": True,
+                    "retries": 3,
+                    "ratio": 0.75,
+                    "browser": {"mode": "auto"},
+                },
+            )
+            self.assertEqual(
+                {item["key"]: item["value"] for item in added["answers"]["tea"]},
+                {
+                    "test_artifacts": "{project-root}/_bmad-output/test-artifacts",
+                    "workspace_tag": "my-app",
+                    "auto_validate": True,
+                    "retries": 3,
+                    "ratio": 0.75,
+                    "browser.mode": "auto",
+                },
+            )
+
+            status_after = status_report(self, project, skill)
+            self.assertTrue(status_after["current"])
+            self.assertEqual(status_after["pending_defaults"], [])
+            self.assertIsNone(status_after["next"])
+
+            # Edit one seeded value and confirm setup does not overwrite it and is idempotent.
+            cfg_path = project / "_bmad" / "config.toml"
+            cfg_path.write_text(
+                cfg_path.read_text(encoding="utf-8").replace("retries = 3", "retries = 1"), encoding="utf-8"
+            )
+            again = setup_report(self, project, skill)
+            self.assertFalse(again["changed"])
+            self.assertEqual(again["defaults_added"], [])
+            self.assertFalse({m["module"]: m for m in again["modules"]}["tea"]["first_setup"])
+            team_again = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(team_again["modules"]["tea"]["retries"], 1)
+
+    def test_mixed_questions_and_defaults_and_scoped_module_setup(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project = root / "proj"
+            project.mkdir()
+            skill = write_dest_bmad(root)
+            write(root / "bmod-alpha" / "SKILL.md", "---\nname: bmod-alpha\n---\n")
+            write(
+                root / "bmod-alpha" / "bmod.toml",
+                "[bmod]\n"
+                'code = "alpha"\n'
+                'version = "1.0.0"\n'
+                'update_source = "file:skills"\n'
+                'skills = ["alpha-skill"]\n\n'
+                "[[bmod.config_questions]]\n"
+                'key = "folder"\n'
+                'prompt = "Folder?"\n'
+                'default = "{project-root}/alpha"\n\n'
+                "[bmod.config_defaults]\n"
+                'mode = "auto"\n',
+            )
+            write_skill(root, "alpha-skill", bmod="bmod-alpha")
+
+            write(root / "bmod-beta" / "SKILL.md", "---\nname: bmod-beta\n---\n")
+            write(
+                root / "bmod-beta" / "bmod.toml",
+                "[bmod]\n"
+                'code = "beta"\n'
+                'version = "1.0.0"\n'
+                'update_source = "file:skills"\n'
+                'skills = ["beta-skill"]\n\n'
+                "[bmod.config_defaults]\n"
+                "enabled = true\n",
+            )
+            write_skill(root, "beta-skill", bmod="bmod-beta")
+
+            listed = json.loads(run_setup_python(project, skill, "--list-config-questions").stdout)
+            self.assertEqual([(q["module"], q["key"]) for q in listed], [("alpha", "folder")])
+
+            scoped = setup_report(
+                self,
+                project,
+                skill,
+                "--module",
+                "alpha",
+                *module_answers_args(project, {"alpha": {"folder": "custom/alpha"}}),
+            )
+            self.assertEqual(scoped["next"], "bmad setup")
+            self.assertEqual([item["key"] for item in scoped["answers_added"]], ["folder"])
+            self.assertEqual([item["key"] for item in scoped["defaults_added"]], ["mode"])
+
+            full = setup_report(self, project, skill)
+            self.assertTrue(full["current"])
+            self.assertIsNone(full["next"])
+            team = tomllib.loads((project / "_bmad" / "config.toml").read_text(encoding="utf-8"))
+            self.assertEqual(team["modules"]["alpha"], {"folder": "custom/alpha", "mode": "auto"})
+            self.assertEqual(team["modules"]["beta"], {"enabled": True})
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ Run them all, then report.
 - For each skill: `uv run "{skill-root}/scripts/init_skill.py" --check <skill>`, with `--any-name` outside BMAD-METHOD (frontmatter, name, description, `[TODO:` left behind, `bmod.toml` parses, `customize-invalid` for a `customize.toml` that does not parse, `memory-script-missing` or `memory-script-stale` when a memory agent is missing `<skill>/scripts/wake.py`, `<skill>/scripts/init-sanctum.py`, or `<skill>/scripts/frontmatter.py` or differs from Smithy's template).
 - For each skill: `uv run "{skill-root}/scripts/scan_paths.py" <skill>` (paths that do not resolve, bare `scripts/` calls, unquoted root paths, references into another skill, old-format names, skill names an installed module retired).
 - For each skill with scripts: `uv run "{skill-root}/scripts/scan_scripts.py" <skill>`, then run its tests.
-- For a module: `uv run "{skill-root}/scripts/scan_config_reads.py" <module-folder>`, the folder holding the `bmod-<code>/` record and its members, or a single-skill module's own folder. `unasked` is a config value a member reads that no `[[bmod.config_questions]]` asks; `unread` is a question no member reads.
+- For a module: `uv run "{skill-root}/scripts/scan_config_reads.py" <module-folder>`, the folder holding the `bmod-<code>/` record and its members, or a single-skill module's own folder. `unasked` is a config value a member reads that neither `[[bmod.config_questions]]` nor `[bmod.config_defaults]` declares; `unread` is a question or default no member reads.
 
 Judge what the tools do not check:
 
