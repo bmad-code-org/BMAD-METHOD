@@ -56,9 +56,9 @@ Optional modules extend the BMad ecosystem across software quality, startups, cr
 | [Creative](./creative/creative.md) | Clio, the Creative Director | Voice-grounded writing, talks, fiction, visual decks, and non-code ideation |
 | [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/) | Murat, the Test Architect | Risk-based test strategy, automation, test review, traceability, and release-gate decisions |
 | [BMad Loop](https://github.com/bmad-code-org/bmad-loop) | `bmad-loop` CLI & TUI | Deterministic orchestrator for unattended epic builds, reviews, verification, and commits |
-| [Game Dev Studio (GDS)](https://game-dev-studio-docs.bmad-method.org/) | Game Dev Studio *(v6.12)* | Game design documents, narrative design, and game-aware planning for Unity, Unreal, Godot, and custom engines |
+| [Game Dev Studio (GDS)](https://game-dev-studio-docs.bmad-method.org/) | Game Dev Studio *(v6.12 — v7 coming soon)* | Game design documents, narrative design, and game-aware planning for Unity, Unreal, Godot, and custom engines |
 
-See [Add Modules](./customize/add-modules.md) for install commands, `#dev` tracking, and building your own modules with Toolsmith.
+See [Add Modules](./customize/add-modules.md) for install commands, updates, and building your own modules with Toolsmith.
 
 :::tip[Unsure where to start?]
 Talk to the BMad Agent (`bmad`) in your coding tool chat and describe what you are trying to do. See [The BMad Agent](./start/the-bmad-agent.md) for everything it handles, or [Get Answers About BMad](./start/get-answers-about-bmad.md) for community channels.
