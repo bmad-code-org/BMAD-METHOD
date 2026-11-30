@@ -56,6 +56,9 @@ def _run_json(cmd):
     """Run a resolver script and parse its JSON stdout. None on any failure."""
     global _last_error
     _last_error = ""
+    if len(cmd) >= 2 and not Path(cmd[1]).is_file():
+        _last_error = f"shared script not found: {cmd[1]}"
+        return None
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -71,6 +74,14 @@ def _run_json(cmd):
         return None
 
 
+def _scripts_dir(project_root: Path, skill_root: Path) -> Path:
+    """Locate BMad shared scripts from `_bmad/scripts`, falling back to sibling `bmad/scripts` when `_bmad` is absent."""
+    for candidate in (project_root / "_bmad" / "scripts", skill_root.parent / "bmad" / "scripts"):
+        if candidate.is_dir():
+            return candidate
+    return project_root / "_bmad" / "scripts"
+
+
 def load_roster(project_root: Path, skill_root: Path):
     """(agents, guests, groups, resolved, problems) from the skills installed beside this one.
 
@@ -78,7 +89,7 @@ def load_roster(project_root: Path, skill_root: Path):
     that are not installed agents, available to groups only. problems are what
     roster.py could not use, so a missing agent or room is explained.
     """
-    scripts = project_root / "_bmad" / "scripts"
+    scripts = _scripts_dir(project_root, skill_root)
     data = _run_json(
         [sys.executable, str(scripts / "roster.py"), "--skill", str(skill_root), "--project-root", str(project_root)]
     )
@@ -106,7 +117,7 @@ def merge_groups(roster_groups: list, custom_groups: list) -> list:
 
 def load_workflow(project_root: Path, skill_root: Path, *, strict: bool = False):
     """Merged [workflow] table. Falls back to the skill's base customize.toml unless strict."""
-    script = project_root / "_bmad" / "scripts" / "resolve_customization.py"
+    script = _scripts_dir(project_root, skill_root) / "resolve_customization.py"
     data = _run_json(
         [
             sys.executable,

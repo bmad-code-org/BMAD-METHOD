@@ -87,6 +87,9 @@ from bmod_utils import (
     scan as scan,
 )
 from config_utils import (  # noqa: E402
+    DEFAULT_SKILL_ROOT_CANDIDATES as DEFAULT_ROOT_CANDIDATES,
+)
+from config_utils import (  # noqa: E402
     ConfigError,
     central_config_layers,
     find_project_root,
@@ -121,16 +124,6 @@ _STOPWORDS = frozenset({
     "should", "so", "that", "the", "this", "to", "use", "we", "what", "when",
     "where", "which", "who", "why", "with", "you", "your",
 })  # fmt: skip
-
-
-DEFAULT_ROOT_CANDIDATES = (
-    ".agents/skills",
-    ".claude/skills",
-    ".codex/skills",
-    ".cursor/skills",
-    ".windsurf/skills",
-    "skills",
-)
 
 
 def discover_roots(project_root: Path | None) -> list[Path]:

@@ -376,7 +376,19 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         )
         self.assertEqual(cust_res.returncode, 0, cust_res.stderr)
         self.assertEqual(
-            json.loads(cust_res.stdout)["workflow"]["persistent_facts"], ["shipped", "repo-untracked-override"]
+            json.loads(cust_res.stdout)["workflow"]["persistent_facts"],
+            ["shipped", "ws-outer-override", "repo-untracked-override"],
+        )
+
+        cust_isolated = _run_py(
+            SCRIPTS_DIR / "resolve_customization.py",
+            ["--skill", str(skills_dir / "demo-skill"), "--key", "workflow", "--no-workspace"],
+            cwd=wt,
+        )
+        self.assertEqual(cust_isolated.returncode, 0, cust_isolated.stderr)
+        self.assertEqual(
+            json.loads(cust_isolated.stdout)["workflow"]["persistent_facts"],
+            ["shipped", "repo-untracked-override"],
         )
 
     # 5. Bare-repo worktree (`repo.git/` and `.bare/`) resolving `_bmad/`
@@ -506,7 +518,18 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             cwd=nested,
         )
         self.assertEqual(cust_res.returncode, 0, cust_res.stderr)
-        self.assertEqual(json.loads(cust_res.stdout)["workflow"]["persistent_facts"], ["shipped", "branch-fact"])
+        self.assertEqual(
+            json.loads(cust_res.stdout)["workflow"]["persistent_facts"],
+            ["shipped", "workspace-outer-override", "branch-fact"],
+        )
+
+        cust_isolated = _run_py(
+            SCRIPTS_DIR / "resolve_customization.py",
+            ["--skill", str(wt / ".agents" / "skills" / "demo-skill"), "--key", "workflow", "--no-workspace"],
+            cwd=nested,
+        )
+        self.assertEqual(cust_isolated.returncode, 0, cust_isolated.stderr)
+        self.assertEqual(json.loads(cust_isolated.stdout)["workflow"]["persistent_facts"], ["shipped", "branch-fact"])
 
         render_res = _run_py(
             SCRIPTS_DIR / "render_skill.py",

@@ -95,13 +95,13 @@ Modules support two distinct override mechanisms:
 
 | | Configuration | Customization |
 | --- | --- | --- |
-| Question it answers | What project facts or defaults belong to this module? | How should one skill behave differently here? |
-| Defined in | `[bmod.config_defaults]` (silent) or `[[bmod.config_questions]]` (prompted) in the record's `bmod.toml` | `customize.toml` inside each skill |
-| Set by | `bmad setup <code>` | `bmad-customize` |
+| Question it answers | What project facts or defaults apply across module skills? | How should one skill or matching group behave differently here? |
+| Defined in | `[bmod.config_defaults]` (silent) or `[[bmod.config_questions]]` (prompted) in the record's `bmod.toml` | `customize.toml` inside each skill (plus project `rules.toml`) |
+| Set by | `bmad setup <code>` (prompted) and `bmad-customize` (central overrides) | `bmad-customize` |
 | Read as | `modules.<code>.<key>` via `resolve_config.py` | `{workflow.<key>}` or `{agent.<key>}` via `resolve_customization.py` |
-| Example | A shared workspace path or module tuning defaults | An extra activation step or custom template for one skill |
+| Example | A shared workspace path or module tuning defaults | An extra activation step, cross-skill rule, or custom template |
 
-Put module settings with sensible defaults in `[bmod.config_defaults]` so `bmad setup` seeds them into `_bmad/config.toml` silently and users can adjust them anytime later without hitting setup friction. Reserve `[[bmod.config_questions]]` only for values the user must decide at setup; mark personal preferences `scope = "user"` so they stay out of version control, and leave team paths in team scope. See [Make a Skill Customizable](make-a-skill-customizable.md) for per-skill overrides and [Configuration](../reference/configuration.md) for full details.
+Put module settings with sensible defaults in `[bmod.config_defaults]` so `bmad setup` seeds them silently into `_bmad/config.toml` (and runtime resolution falls back to them at Priority 4 below `_bmad/config*.toml` if a key is absent from `_bmad/config.toml`). Reserve `[[bmod.config_questions]]` only for values the user must decide at setup; mark personal preferences `scope = "user"` so they stay out of version control, and leave team paths in team scope. See [Make a Skill Customizable](make-a-skill-customizable.md) for per-skill overrides and [Configuration](../reference/configuration.md) for full details.
 
 ## Write the Help
 
@@ -109,7 +109,7 @@ Help is powered by `knowledge.py` for both the `bmad` skill and direct on-demand
 
 - **Skill-owned (`[skill.help]` in each `bmod.toml` + optional `<skill>/help/<topic>.md`):** Each skill's `phase`, concise `when`, optional `not_when`, `writes`, and `after`, plus skill-specific deep guides.
 - **Module-owned (`help/routing.toml` + cross-cutting `help/<topic>.md`):** Module `role`, `not_for`, `rules`, decision-first `[[routes]]`, optional cross-module `[[slots]]` and external `[[sources]]`, plus cross-cutting domain topics.
-- **Project custom knowledge:** Plain `.md` guides in `_bmad/custom/knowledge/` (same frontmatter: `title`, `when`, `tags`, `related`) and `[[knowledge.sources]]` pointers (`id`, `when`, `how`, `tags`, `agents`) in `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` index alongside shipped help automatically.
+- **Project custom knowledge:** Plain `.md` guides in `_bmad/custom/knowledge/` (same frontmatter: `title`, `when`, `tags`, `related`) and `[core.knowledge_sources.<id>]` entries in `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` index alongside shipped help automatically.
 
 ## Depend on Other Skills
 
