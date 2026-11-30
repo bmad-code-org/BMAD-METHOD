@@ -1,0 +1,7 @@
+[core]
+project_name = "acme-platform"
+output_folder = "{project-root}/_bmad-output"
+active_initiative = "default"
+
+[modules.method]
+repo_topology = "monorepo"
