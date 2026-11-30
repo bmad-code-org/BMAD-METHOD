@@ -53,12 +53,12 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     """Build a self-contained temp project with `_bmad/`, skills, templates, and a rendered skill."""
     skills_dir = root / ".agents" / "skills"
     source_root = root / "module-source"
-    source_uri = f"file:{source_root.as_posix()}"
+    source_toml = json.dumps(f"file:{source_root.as_posix()}", ensure_ascii=False)
     bmad_skill = skills_dir / "bmad"
     shutil.copytree(BMAD_SKILL_SRC, bmad_skill, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     _write(
         bmad_skill / "bmod.toml",
-        f'[skill]\nbmod = "bmod-core-tools"\nsource = "{source_uri}"\n\n'
+        f'[skill]\nbmod = "bmod-core-tools"\nsource = {source_toml}\n\n'
         '[skill.help]\nphase = "anytime"\nwhen = "Setup, status, updates, migrations, module help"\n',
     )
 
@@ -66,7 +66,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
         dst = skills_dir / skill_name
         shutil.copytree(CORE_TOOLS_DIR / skill_name, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         bmod_text = (dst / "bmod.toml").read_text(encoding="utf-8")
-        bmod_text = re.sub(r'^source\s*=\s*"[^"]+"', lambda _: f'source = "{source_uri}"', bmod_text, flags=re.M)
+        bmod_text = re.sub(r'^source\s*=\s*"[^"]+"', lambda _: f"source = {source_toml}", bmod_text, flags=re.M)
         (dst / "bmod.toml").write_text(bmod_text, encoding="utf-8")
 
     core_rec = skills_dir / "bmod-core-tools"
@@ -77,7 +77,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     )
     _write(
         core_rec / "bmod.toml",
-        f'[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "{source_uri}"\n'
+        f'[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = {source_toml}\n'
         'skills = ["bmad", "bmad-facilitate", "bmad-ingest"]\n'
         'required_skills = ["bmad"]\npre_install_message = ""\npost_install_message = ""\n',
     )
@@ -125,7 +125,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     rec = skills_dir / "bmod-demo"
     _write(
         rec / "bmod.toml",
-        f'[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = "{source_uri}"\n'
+        f'[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = {source_toml}\n'
         'skills = ["demo-skill", "demo-rendered"]\npre_install_message = ""\npost_install_message = ""\n',
     )
     _write(
@@ -147,7 +147,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     _write(
         demo_skill / "SKILL.md", "---\nname: demo-skill\ndescription: 'Demo skill. Use when testing.'\n---\n\nBody.\n"
     )
-    _write(demo_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = "{source_uri}"\n')
+    _write(demo_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = {source_toml}\n')
     _write(demo_skill / "customize.toml", '[workflow]\nmode = "default"\n')
     _write(root / "_bmad" / "custom" / "demo-skill.user.toml", '[workflow]\nmode = "custom-user"\n')
 
@@ -158,7 +158,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
         "---\nname: demo-rendered\ndescription: 'Rendered demo. Use when testing.'\n---\n\n"
         '`uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2`\n',
     )
-    _write(rendered_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = "{source_uri}"\n')
+    _write(rendered_skill / "bmod.toml", f'[skill]\nbmod = "bmod-demo"\nsource = {source_toml}\n')
     _write(rendered_skill / "customize.toml", '[workflow]\ngreeting = "shipped"\n')
     _write(rendered_skill / "workflow.md", "Marker: {{ config.core.user_marker }} | {{ workflow.greeting }}\n")
     _write(root / "_bmad" / "custom" / "demo-rendered.toml", '[workflow]\ngreeting = "team-rendered"\n')
@@ -191,6 +191,8 @@ def _hostile_env(home_value: str | None = None, *, extra_pythonpath: str | None 
     env = os.environ.copy()
     env.pop("XDG_CACHE_HOME", None)
     env.pop("LOCALAPPDATA", None)
+    env.pop("HOMEDRIVE", None)
+    env.pop("HOMEPATH", None)
     if home_value is None:
         env.pop("HOME", None)
         env.pop("USERPROFILE", None)
@@ -204,23 +206,28 @@ def _hostile_env(home_value: str | None = None, *, extra_pythonpath: str | None 
 
 
 def _install_unresolvable_home_trap(site_dir: Path) -> None:
-    """Inject sitecustomize.py so child Python subprocesses cannot resolve `~` via POSIX pwd fallback."""
+    """Inject sitecustomize.py so child Python subprocesses cannot resolve `~` via POSIX pwd or Windows fallback."""
     _write(
         site_dir / "sitecustomize.py",
         "import os\n"
         "from pathlib import Path\n\n"
         "def _no_home(*args, **kwargs):\n"
         '    raise RuntimeError("Could not determine home directory.")\n\n'
+        "def _is_tilde(path):\n"
+        "    raw = os.fspath(path)\n"
+        '    return raw.startswith(b"~") if isinstance(raw, bytes) else raw.startswith("~")\n\n'
         "Path.home = classmethod(_no_home)\n"
         "_real_expanduser = os.path.expanduser\n\n"
-        "def _fail_tilde(path):\n"
-        "    raw = os.fspath(path)\n"
-        '    is_tilde = raw.startswith(b"~") if isinstance(raw, bytes) else raw.startswith("~")\n'
-        "    if is_tilde:\n"
-        '        raise RuntimeError("Could not determine home directory.")\n'
+        "def _unexpanded_tilde(path):\n"
+        "    if _is_tilde(path):\n"
+        "        return os.fspath(path)\n"
         "    return _real_expanduser(path)\n\n"
-        "os.path.expanduser = _fail_tilde\n"
-        "Path.expanduser = lambda self: Path(_fail_tilde(str(self)))\n",
+        "def _fail_path_expanduser(self):\n"
+        "    if _is_tilde(self):\n"
+        '        raise RuntimeError("Could not determine home directory.")\n'
+        "    return self\n\n"
+        "os.path.expanduser = _unexpanded_tilde\n"
+        "Path.expanduser = _fail_path_expanduser\n",
     )
 
 
@@ -494,15 +501,32 @@ class HostileHomeIsolationTests(unittest.TestCase):
             _install_unresolvable_home_trap(trap_dir)
 
             unset_env = _hostile_env(None, extra_pythonpath=str(trap_dir))
-            probe = subprocess.run(
-                [sys.executable, "-c", "from pathlib import Path; Path.home()"],
+            for snippet in (
+                "from pathlib import Path; Path.home()",
+                "from pathlib import Path; Path('~').expanduser()",
+            ):
+                probe = subprocess.run(
+                    [sys.executable, "-c", snippet],
+                    env=unset_env,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertNotEqual(probe.returncode, 0)
+                self.assertIn("RuntimeError", probe.stderr)
+
+            temp_probe = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import os, tempfile; assert os.path.expanduser('~') == '~'; tempfile.gettempdir()",
+                ],
                 env=unset_env,
                 text=True,
                 capture_output=True,
                 check=False,
             )
-            self.assertNotEqual(probe.returncode, 0)
-            self.assertIn("RuntimeError", probe.stderr)
+            self.assertEqual(temp_probe.returncode, 0, msg=temp_probe.stderr)
 
             with mock.patch("pathlib.Path.home", side_effect=RuntimeError("Could not determine home directory.")):
                 self._run_all_scripts(project, skills_dir, bmad_skill, unset_env)
