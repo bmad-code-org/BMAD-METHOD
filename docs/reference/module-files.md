@@ -57,7 +57,7 @@ No other keys are allowed.
 
 ### `[bmod.config_defaults]`
 
-Optional table of silent team defaults written by `bmad setup` under `[modules.<code>]` in `_bmad/config.toml` without prompting the user (and never overwriting existing keys). Use `[bmod.config_defaults]` for settings with sensible defaults that users only adjust occasionally, reserving `[[bmod.config_questions]]` for choices every project must confirm at setup.
+Optional table of silent team defaults written by `bmad setup` under `[modules.<code>]` in `_bmad/config.toml` without prompting the user (and never overwriting existing keys), and read directly as Priority 4 runtime defaults below `_bmad/config.toml` and `_bmad/custom/config*.toml` if a key is not yet in `_bmad/config.toml`. Use `[bmod.config_defaults]` for settings with sensible defaults that users only adjust occasionally, reserving `[[bmod.config_questions]]` for choices every project must confirm at setup.
 
 - Accepts flat keys or nested subtables flattened into dotted keys (for example, `output.format` or `auto_validate`), keeping `{project-root}` literal and expanding `{directory_name}` like `config_questions`.
 - Values must be strings, booleans, or finite numbers (no lists, dates, or empty nested tables).

@@ -1,0 +1,74 @@
+[
+  {
+    "query": "customize bmad so every workflow reminds the team to check our API compatibility notes first",
+    "should_trigger": true
+  },
+  {
+    "query": "apply one shared on_complete instruction across all my bmad-* skills via rules.toml",
+    "should_trigger": true
+  },
+  {
+    "query": "override a setting in config.user.toml for my personal model preferences without changing team config",
+    "should_trigger": true
+  },
+  {
+    "query": "make John's PRD include a Security Sign-off section for the whole team",
+    "should_trigger": true
+  },
+  {
+    "query": "tailor the facilitator pitch deck template so every slide ends with an explicit risk callout",
+    "should_trigger": true
+  },
+  {
+    "query": "what can I customize on Winston or the build skill?",
+    "should_trigger": true
+  },
+  {
+    "query": "set a personal voice guide path just for me in _bmad/custom/config.user.toml",
+    "should_trigger": true
+  },
+  {
+    "query": "change a module default under [modules.creative] in _bmad/custom/config.toml without editing _bmad/config.toml",
+    "should_trigger": true
+  },
+  {
+    "query": "update our per-skill override in _bmad/custom/ so the skill starts in thorough review mode",
+    "should_trigger": true
+  },
+  {
+    "query": "reset my personal rules.user.toml overrides back to the team defaults",
+    "should_trigger": true
+  },
+  {
+    "query": "run initial bmad setup and configure our project folders for this repo",
+    "should_trigger": false
+  },
+  {
+    "query": "install the founder module and answer its onboarding prompts",
+    "should_trigger": false
+  },
+  {
+    "query": "build a brand new custom skill for generating release changelogs with bmad-toolsmith",
+    "should_trigger": false
+  },
+  {
+    "query": "write a new PRD for our billing checkout redesign from these discovery notes",
+    "should_trigger": false
+  },
+  {
+    "query": "edit src/auth/login.ts to validate JWT expiry before refreshing tokens",
+    "should_trigger": false
+  },
+  {
+    "query": "review the current epic branch and check for regression risks before opening a PR",
+    "should_trigger": false
+  },
+  {
+    "query": "check whether there are any module updates available for bmad",
+    "should_trigger": false
+  },
+  {
+    "query": "help me understand how the ticket tree stores epics and stories in _bmad-obeya",
+    "should_trigger": false
+  }
+]

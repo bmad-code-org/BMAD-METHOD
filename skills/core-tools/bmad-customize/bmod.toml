@@ -4,6 +4,6 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
 
 [skill.help]
 phase = "anytime"
-when = "Skill, persona, template, and path overrides (_bmad/custom/)"
-not_when = "Central _bmad/config.toml (edit directly)"
-writes = "{project-root}/_bmad/custom/<skill>.toml"
+when = "Skill, cross-skill rules, central overrides, and template edits (_bmad/custom/)"
+not_when = "Initial _bmad/ setup or module install/questions (use bmad)"
+writes = "{project-root}/_bmad/custom/"
