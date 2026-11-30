@@ -527,9 +527,26 @@ changelog_url = "https://example.com/alpha/changelog"
         self.assertEqual(saved.get("dismissed_versions"), {"alpha": "1.1.0"})
 
     def test_mark_star_prompted_requires_bmad_dir(self):
-        project, _skills, _bmad_skill, _remote = _make_workspace(self.root, with_bmad=False)
+        project, _skills, bmad_skill, _remote = _make_workspace(self.root, with_bmad=False)
         res = startup_check.mark_star_prompted(project)
         self.assertEqual(res, {"mode": "mark-star-prompted", "persisted": False, "reason": "missing_bmad"})
+        self.assertEqual(
+            startup_check.main(["--project-root", str(project), "--skill", str(bmad_skill), "--mark-star-prompted"]),
+            1,
+        )
+        self.assertEqual(
+            startup_check.main(
+                [
+                    "--project-root",
+                    str(project),
+                    "--skill",
+                    str(bmad_skill),
+                    "--mark-onboarded",
+                    "--mark-star-prompted",
+                ]
+            ),
+            1,
+        )
         self.assertFalse(startup_check.user_state_path().exists())
 
     def test_user_state_rejects_symlink_targets(self):
