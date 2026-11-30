@@ -34,7 +34,7 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from bmod_utils import ROSTER_NAME, Module, install_command, read_document, scan  # noqa: E402
-from config_utils import ConfigError, load_central_config, load_customization  # noqa: E402
+from config_utils import ConfigError, find_project_root, load_central_config, load_customization  # noqa: E402
 
 MEMBER_FIELDS = ("name", "icon", "title", "intro", "persona", "capabilities", "model")
 AGENT_FIELDS = ("name", "icon", "title")
@@ -89,10 +89,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--project-root", type=Path, help="project root holding _bmad/, for customization")
     parser.add_argument("--brief", action="store_true", help="emit a compact summary of live agents and groups")
     args = parser.parse_args(argv)
-    roots = ([args.skill.resolve().parent] if args.skill else []) + args.root
-    if not roots:
-        parser.error("give --skill or --root")
-    report = collect(roots, args.project_root.resolve() if args.project_root else None)
+    try:
+        roots = ([args.skill.resolve().parent] if args.skill else []) + args.root
+        if not roots:
+            parser.error("give --skill or --root")
+        project_root = args.project_root.resolve() if args.project_root else find_project_root()
+    except OSError as error:
+        sys.stderr.write(f"error: {error}\n")
+        return 1
+    report = collect(roots, project_root)
     if args.brief:
         report = brief_report(report)
     reconfigure = getattr(sys.stdout, "reconfigure", None)
@@ -241,7 +246,14 @@ def apply_central_agents(
     roster agent the roster and the skill's customization decide name, title,
     icon and module, so a recorded default never undoes a customized name.
     """
-    if project_root is None or not (project_root / "_bmad").is_dir():
+    if project_root is None:
+        return
+    try:
+        has_bmad = (project_root / "_bmad").is_dir()
+    except OSError as error:
+        problems.append({"kind": "config", "problem": str(error)})
+        return
+    if not has_bmad:
         return
     try:
         configured = load_central_config(project_root).get("agents", {})

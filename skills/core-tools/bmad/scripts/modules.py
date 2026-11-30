@@ -154,12 +154,13 @@ def catalog_report(
     *,
     roots: tuple[Path, ...] = (),
     catalog_path: Path | None = None,
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> dict[str, object]:
     """Diff the bundled module catalog against installed modules with scope-matched install commands."""
     entries = load_catalog(catalog_path or default_catalog_path(skill_root))
     by_code = {str(entry["code"]): entry for entry in entries}
     installation = _setup.discover_installation(skill_root, roots)
-    scopes = _setup.scope_report(installation.modules, project_root)
+    scopes = _setup.scope_report(installation.modules, project_root, extra_project_roots=extra_project_roots)
     global_install = scopes["default_scope"] == "global"
 
     installed_by_code = {mod.module: mod for mod in installation.modules}
@@ -176,7 +177,11 @@ def catalog_report(
                 "code": mod.module,
                 "name": meta.get("name", mod.module),
                 "version": mod.parsed.version,
-                "scope": "global" if _setup.is_global(mod.source, project_root) else "project",
+                "scope": (
+                    "global"
+                    if _setup.is_global(mod.source, project_root, extra_project_roots=extra_project_roots)
+                    else "project"
+                ),
                 "folder": mod.folder,
                 "update_source": mod.parsed.update_source,
                 "skills": list(mod.skills),
@@ -521,6 +526,16 @@ def remove_module(
     )
 
 
+def _default_catalog_roots() -> tuple[Path, tuple[Path, ...]]:
+    wt_root = _setup.find_worktree_root()
+    bmad_root = _setup.find_project_root()
+    if wt_root is not None:
+        scope_root = _setup.find_local_bmad_root(stop_at=wt_root) or wt_root
+        extra = (bmad_root,) if (bmad_root is not None and bmad_root != scope_root) else ()
+        return scope_root, extra
+    return bmad_root or _setup.find_project_root(fallback_to_git=True) or Path.cwd().resolve(), ()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Discover official BMad modules or cleanly remove an installed module."
@@ -528,7 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     cat = subparsers.add_parser("catalog", help="diff official module catalog against installed modules")
-    cat.add_argument("--project-root", type=Path, default=Path.cwd())
+    cat.add_argument("--project-root", type=Path, default=None)
     cat.add_argument("--skill", type=Path, default=Path(__file__).resolve().parent.parent)
     cat.add_argument("--root", type=Path, action="append", default=[])
     cat.add_argument("--catalog", type=Path, default=None)
@@ -545,7 +560,10 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
-    project_root = args.project_root.resolve()
+    if args.project_root is not None:
+        project_root, extra_project_roots = args.project_root.resolve(), ()
+    else:
+        project_root, extra_project_roots = _default_catalog_roots()
     skill_root = args.skill.resolve()
     roots = tuple(root.resolve() for root in args.root)
 
@@ -555,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
             skill_root,
             roots=roots,
             catalog_path=args.catalog.resolve() if args.catalog else None,
+            extra_project_roots=extra_project_roots,
         )
         _setup.print_json(report)
         return 0

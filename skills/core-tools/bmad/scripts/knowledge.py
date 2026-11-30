@@ -86,7 +86,13 @@ from bmod_utils import (
 from bmod_utils import (
     scan as scan,
 )
-from config_utils import ConfigError, central_config_layers, merge_layers  # noqa: E402
+from config_utils import (  # noqa: E402
+    ConfigError,
+    central_config_layers,
+    find_project_root,
+    find_worktree_root,
+    merge_layers,
+)
 from list_templates import MODULE_FOLDER as TEMPLATES_DIR  # noqa: E402
 from list_templates import format_label, listed, owners, read_fields, scalar  # noqa: E402
 from list_templates import scan as scan_templates  # noqa: E402
@@ -135,11 +141,14 @@ def discover_roots(project_root: Path | None) -> list[Path]:
     seen: set[Path] = set()
     for rel in DEFAULT_ROOT_CANDIDATES:
         candidate = project_root / rel
-        if candidate.is_dir():
-            resolved = candidate.resolve()
-            if resolved not in seen:
-                seen.add(resolved)
-                found.append(resolved)
+        try:
+            if candidate.is_dir():
+                resolved = candidate.resolve()
+                if resolved not in seen:
+                    seen.add(resolved)
+                    found.append(resolved)
+        except OSError:
+            continue
     return found
 
 
@@ -157,6 +166,19 @@ def _dedupe_roots(candidates: list[Path]) -> list[Path]:
         seen_resolved.add(resolved)
         unique.append(Path(os.path.abspath(root)))
     return unique
+
+
+def _is_under_root(path: Path, base: Path | None) -> bool:
+    if base is None:
+        return False
+    try:
+        resolved_base = base.resolve()
+        parent_resolved = path.parent.resolve() / path.name
+        if parent_resolved.is_relative_to(resolved_base):
+            return True
+        return path.resolve().is_relative_to(resolved_base)
+    except OSError:
+        return False
 
 
 def _skill_roots(skill_path: Path) -> list[Path]:
@@ -193,52 +215,65 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=5, help="maximum --search results (default 5)")
 
     args = parser.parse_args(argv)
-    if args.root:
-        candidates = list(args.root)
-        if args.skill is not None:
-            candidates.extend(_skill_roots(args.skill))
-    else:
-        candidates = discover_roots(args.project_root)
-        if args.skill is not None:
-            candidates.extend(_skill_roots(args.skill))
-    roots = _dedupe_roots(candidates)
-    if not roots:
-        parser.error("give --root, --skill, or --project-root holding a skills folder")
+    try:
+        project_root = args.project_root.resolve() if args.project_root is not None else find_project_root()
+        if args.root:
+            candidates = list(args.root)
+            if args.skill is not None:
+                candidates.extend(_skill_roots(args.skill))
+        else:
+            wt_root = find_worktree_root() if args.project_root is None else None
+            skill_roots = _skill_roots(args.skill) if args.skill is not None else []
+            wt_skill_roots = [r for r in skill_roots if _is_under_root(r, wt_root)]
+            proj_skill_roots = [r for r in skill_roots if r not in wt_skill_roots and _is_under_root(r, project_root)]
+            other_skill_roots = [r for r in skill_roots if r not in wt_skill_roots and r not in proj_skill_roots]
+            candidates = list(wt_skill_roots)
+            if wt_root is not None and wt_root != project_root:
+                candidates.extend(discover_roots(wt_root))
+            candidates.extend(proj_skill_roots)
+            candidates.extend(discover_roots(project_root))
+            candidates.extend(other_skill_roots)
+        roots = _dedupe_roots(candidates)
+        if not roots:
+            parser.error("give --root, --skill, or --project-root holding a skills folder")
 
-    if args.digest:
-        print(render_digest(roots, project_root=args.project_root))
-        return 0
-    if args.search is not None:
-        index = build_index(roots, project_root=args.project_root)
-        modules = _split_csv(args.module)
-        print(
-            search_index(
-                index,
-                args.search,
-                modules=modules or None,
-                agent=args.agent,
-                limit=max(1, args.limit),
+        if args.digest:
+            print(render_digest(roots, project_root=project_root))
+            return 0
+        if args.search is not None:
+            index = build_index(roots, project_root=project_root)
+            modules = _split_csv(args.module)
+            print(
+                search_index(
+                    index,
+                    args.search,
+                    modules=modules or None,
+                    agent=args.agent,
+                    limit=max(1, args.limit),
+                )
             )
-        )
-        return 0
-    if args.topic is not None:
-        refs = _split_csv(args.topic)
-        if not refs:
-            print("error: --topic requires at least one topic identifier", file=sys.stderr)
-            return 1
-        index = build_index(roots, project_root=args.project_root)
-        text, code = render_topic(index, refs)
-        stream = sys.stdout if code == 0 else sys.stderr
-        print(text, file=stream)
-        return code
-    if args.templates:
-        index = build_index(roots, project_root=args.project_root)
-        modules = _split_csv(args.module)
-        print(render_templates(index, modules=modules or None, agent=args.agent, query=args.query))
-        return 0
+            return 0
+        if args.topic is not None:
+            refs = _split_csv(args.topic)
+            if not refs:
+                print("error: --topic requires at least one topic identifier", file=sys.stderr)
+                return 1
+            index = build_index(roots, project_root=project_root)
+            text, code = render_topic(index, refs)
+            stream = sys.stdout if code == 0 else sys.stderr
+            print(text, file=stream)
+            return code
+        if args.templates:
+            index = build_index(roots, project_root=project_root)
+            modules = _split_csv(args.module)
+            print(render_templates(index, modules=modules or None, agent=args.agent, query=args.query))
+            return 0
 
-    print(json.dumps(collect(roots, include_content=args.content), ensure_ascii=False))
-    return 0
+        print(json.dumps(collect(roots, include_content=args.content), ensure_ascii=False))
+        return 0
+    except OSError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
 
 
 def _split_csv(values: list[str] | None) -> list[str]:
@@ -834,8 +869,11 @@ def _resolve_index_templates(
 
     if project_root is not None:
         proj_tpl_dir = project_root / "_bmad" / "custom" / "facilitate-templates"
-        if proj_tpl_dir.is_dir():
-            _add_template_dir(proj_tpl_dir, "custom:project", None, None)
+        try:
+            if proj_tpl_dir.is_dir():
+                _add_template_dir(proj_tpl_dir, "custom:project", None, None)
+        except OSError:
+            pass
 
     for module in found.modules:
         places: list[tuple[Path, Path, str | None]] = [(module.folder / TEMPLATES_DIR, module.folder, None)]
@@ -910,7 +948,10 @@ def collect_custom_templates(project_root: Path | None) -> list[dict[str, object
     if project_root is None:
         return []
     proj_tpl_dir = project_root / "_bmad" / "custom" / "facilitate-templates"
-    if not proj_tpl_dir.is_dir():
+    try:
+        if not proj_tpl_dir.is_dir():
+            return []
+    except OSError:
         return []
     res = scan_templates([str(proj_tpl_dir)])
     out: list[dict[str, object]] = []
@@ -941,16 +982,23 @@ def collect_custom_knowledge(
 
     if project_root is not None:
         proj_dir = project_root / "_bmad" / "custom" / "knowledge"
-        if proj_dir.is_dir():
-            for path in sorted(proj_dir.glob("*.md")):
-                entry = read_topic_entry(path, proj_dir, "custom", "custom", "custom", problems)
-                if entry is not None:
-                    topic_by_slug[path.stem] = entry
+        try:
+            if proj_dir.is_dir():
+                for path in sorted(proj_dir.glob("*.md")):
+                    entry = read_topic_entry(path, proj_dir, "custom", "custom", "custom", problems)
+                    if entry is not None:
+                        topic_by_slug[path.stem] = entry
+        except OSError:
+            pass
 
     sources: list[dict[str, object]] = []
     if project_root is not None:
         bmad_dir = project_root / "_bmad"
-        if bmad_dir.is_dir():
+        try:
+            has_bmad = bmad_dir.is_dir()
+        except OSError:
+            has_bmad = False
+        if has_bmad:
             try:
                 cfg = merge_layers(central_config_layers(project_root, require_project=False))
             except ConfigError as error:

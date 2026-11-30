@@ -51,6 +51,7 @@ from config_utils import (  # noqa: E402
     MODEL_TIERS,
     ConfigError,
     central_config_layers,
+    find_project_root,
     load_toml,
     merge_layers,
     normalize_harness_slug,
@@ -64,6 +65,7 @@ from config_utils import (  # noqa: E402
     resolve_models,
     validate_artifact_destination_partial,
     validate_knowledge_source_partial,
+    worktree_fallback_user_config_candidate,
 )
 
 CLI_GROUPS: dict[str, tuple[str, ...]] = {
@@ -1017,6 +1019,7 @@ def _write_single_target(
     *,
     lower_layers: tuple[dict[str, Any], ...] = (),
     private: bool = True,
+    seed_fallback: Path | None = None,
 ) -> None:
     with _target_lock(target):
         exists = target.exists()
@@ -1036,7 +1039,7 @@ def _write_single_target(
             if not isinstance(existing, dict):
                 raise ConfigError(f"TOML layer did not parse to a table: {target}")
         else:
-            existing = {}
+            existing = load_toml(seed_fallback) if seed_fallback is not None else {}
         merged = _merge_profile_into_config(existing, update)
         if "knowledge_sources" in update:
             resolve_knowledge_sources((*lower_layers, merged))
@@ -1069,6 +1072,8 @@ def write_profile(
             kwargs["lower_layers"] = _lower_layers_for_scope(target_scope, project_root=project_root)
         if target_scope == "team":
             kwargs["private"] = False
+        elif target_scope == "project" and project_root is not None:
+            kwargs["seed_fallback"] = worktree_fallback_user_config_candidate(project_root)
         _write_single_target(target, target_update, **kwargs)
 
     if scope == "team":
@@ -1156,8 +1161,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "scan":
+            resolved_root = args.project_root.resolve() if args.project_root else find_project_root()
             report = scan_environment(
-                project_root=args.project_root.resolve() if args.project_root else None,
+                project_root=resolved_root,
                 harness=args.harness,
                 roots=tuple(r.resolve() for r in args.root),
             )
@@ -1167,17 +1173,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "classify-models":
             detected = _read_json_arg(args.models_json)
             catalog_path = args.skill.resolve() / "assets" / "model-catalog.toml"
+            resolved_root = args.project_root.resolve() if args.project_root else find_project_root()
             report = classify_models(
                 detected,
                 harness=args.harness,
                 catalog_path=catalog_path,
-                project_root=args.project_root.resolve() if args.project_root else None,
+                project_root=resolved_root,
             )
             _write_json(report)
             return 0
 
         if args.command == "write":
-            payload = _read_json_arg(args.input)
+            try:
+                payload = _read_json_arg(args.input)
+            except PermissionError as error:
+                sys.stderr.write(f"error: permission denied reading {args.input}: {error}\n")
+                return 1
             code, report = write_profile(
                 payload,
                 scope=args.scope,
@@ -1185,6 +1196,17 @@ def main(argv: list[str] | None = None) -> int:
             )
             _write_json(report)
             return code
+    except PermissionError as error:
+        if args.command == "write":
+            target_hint = f" to {args.project_root}" if args.project_root is not None else ""
+            sys.stderr.write(
+                f"error: permission denied writing{target_hint}: {error}; "
+                "pass --project-root pointing to a writable project directory\n"
+            )
+        else:
+            target_hint = f" from {args.project_root}" if args.project_root is not None else ""
+            sys.stderr.write(f"error: permission denied reading{target_hint}: {error}\n")
+        return 1
     except (ConfigError, json.JSONDecodeError, OSError, UnicodeError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1

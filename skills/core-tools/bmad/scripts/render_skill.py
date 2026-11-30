@@ -28,9 +28,12 @@ sys.dont_write_bytecode = True
 
 from config_utils import (  # noqa: E402
     ConfigError,
+    find_project_root,
+    is_path_field,
     load_central_config,
     load_customization,
     load_toml,
+    resolve_worktree_path_fallback,
     structural_merge,
 )
 
@@ -246,8 +249,12 @@ def _load_assets(skill_dir: Path) -> dict[str, bytes]:
     return assets
 
 
-def _resolve_config_value(value: Any, label: str, project_root: Path) -> str:
+def _resolve_config_value(value: Any, label: str, project_root: Path, *, is_path: bool = False) -> str:
     text = _require_string(value, label)
+    if is_path:
+        fallback = resolve_worktree_path_fallback(text, project_root)
+        if fallback is not None:
+            return fallback.as_posix()
     if "{project-root}" not in text:
         return text
     resolved = text.replace("{project-root}", project_root.as_posix())
@@ -256,15 +263,21 @@ def _resolve_config_value(value: Any, label: str, project_root: Path) -> str:
     return resolved
 
 
-def _find_config_values(data: Any, key: str, prefix: str = "") -> list[tuple[str, Any]]:
-    matches: list[tuple[str, Any]] = []
+def _find_config_values(
+    data: Any,
+    key: str,
+    prefix: str = "",
+    parts: tuple[str, ...] = (),
+) -> list[tuple[str, tuple[str, ...], Any, dict[str, Any]]]:
+    matches: list[tuple[str, tuple[str, ...], Any, dict[str, Any]]] = []
     if not isinstance(data, dict):
         return matches
     for name, value in data.items():
         path = f"{prefix}.{name}" if prefix else name
+        child_parts = (*parts, name)
         if name == key and not isinstance(value, (dict, list)):
-            matches.append((path, value))
-        matches.extend(_find_config_values(value, key, path))
+            matches.append((path, child_parts, value, data))
+        matches.extend(_find_config_values(value, key, path, child_parts))
     return matches
 
 
@@ -273,11 +286,16 @@ def _resolve_short_config(central: dict[str, Any], key: str, project_root: Path)
     if not matches:
         raise RenderError(f"missing config value `{key}`")
     # Equal values in several modules are one value; the type keeps `true` and `1` apart.
-    if len({(type(value), value) for _, value in matches}) > 1:
-        paths = ", ".join(path for path, _ in matches)
+    if len({(type(value), value) for _, _, value, _ in matches}) > 1:
+        paths = ", ".join(path for path, _, _, _ in matches)
         raise RenderError(f"ambiguous config value `{key}` found at: {paths}")
-    path, value = matches[0]
-    return path, _resolve_config_value(value, f"config.{path}", project_root)
+    path, path_parts, value, parent_table = matches[0]
+    return path, _resolve_config_value(
+        value,
+        f"config.{path}",
+        project_root,
+        is_path=is_path_field(path_parts, parent_table),
+    )
 
 
 def _format_markdown_list(items: list[str]) -> str:
@@ -405,11 +423,19 @@ class _Table:
 class _ConfigTable(_Table):
     """`config.key` looks up a scalar anywhere in the central config (equal copies resolve; differing copies halt); `config.a.b.c` is a path."""
 
-    def __init__(self, central: dict[str, Any], table: dict[str, Any], path: str, ctx: _RenderContext) -> None:
+    def __init__(
+        self,
+        central: dict[str, Any],
+        table: dict[str, Any],
+        path: str,
+        ctx: _RenderContext,
+        parts: tuple[str, ...] = (),
+    ) -> None:
         super().__init__(path)
         self._central = central
         self._table = table
         self._ctx = ctx
+        self._parts = parts
 
     def _resolve(self, name: str) -> Any:
         if self._path == "config" and name not in self._table:
@@ -420,9 +446,15 @@ class _ConfigTable(_Table):
         if name not in self._table:
             raise RenderError(f"missing config value `{label.removeprefix('config.')}`")
         value = self._table[name]
+        child_parts = (*self._parts, name)
         if isinstance(value, dict):
-            return _ConfigTable(self._central, value, label, self._ctx)
-        resolved = _resolve_config_value(value, label, self._ctx.project_root)
+            return _ConfigTable(self._central, value, label, self._ctx, child_parts)
+        resolved = _resolve_config_value(
+            value,
+            label,
+            self._ctx.project_root,
+            is_path=is_path_field(child_parts, self._table),
+        )
         self._ctx.inputs[label] = resolved
         return _Text(resolved, label)
 
@@ -617,35 +649,41 @@ def _publish_dir_mode(path: Path) -> None:
 
 
 def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, Any]) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        _verify_existing(destination, manifest)
-        return
-    # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
-    # for a name collision and tries the next name, some two billion times. The render
-    # would hang in a folder it cannot write to instead of halting.
-    staging = destination.parent / f".staging-{os.urandom(8).hex()}"
-    staging.mkdir(mode=0o700)
     try:
-        for name, content in outputs.items():
-            path = staging / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
-        (staging / "manifest.json").write_bytes(
-            json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True, default=_json_scalar).encode("utf-8")
-            + b"\n"
-        )
-        _publish_dir_mode(staging)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            _verify_existing(destination, manifest)
+            return
+        # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
+        # for a name collision and tries the next name, some two billion times. The render
+        # would hang in a folder it cannot write to instead of halting.
+        staging = destination.parent / f".staging-{os.urandom(8).hex()}"
+        staging.mkdir(mode=0o700)
         try:
-            os.rename(staging, destination)
-        except OSError:
-            if destination.exists():
-                _verify_existing(destination, manifest)
-            else:
-                raise
-    finally:
-        if staging.exists():
-            shutil.rmtree(staging, ignore_errors=True)
+            for name, content in outputs.items():
+                path = staging / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            (staging / "manifest.json").write_bytes(
+                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True, default=_json_scalar).encode("utf-8")
+                + b"\n"
+            )
+            _publish_dir_mode(staging)
+            try:
+                os.rename(staging, destination)
+            except OSError:
+                if destination.exists():
+                    _verify_existing(destination, manifest)
+                else:
+                    raise
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+    except PermissionError as error:
+        raise RenderError(
+            f"permission denied writing render snapshot under {destination.parent}: {error}; "
+            "pass --project-root pointing to a writable project directory or relax sandbox write restrictions"
+        ) from error
 
 
 def render(
@@ -727,20 +765,19 @@ def render(
 
 
 def _resolve_project_root(raw: str | None) -> Path:
-    """The explicit `--project-root`, else the project of an installed `_bmad/scripts/` copy, else the nearest
-    folder above the working directory that contains `_bmad/`.
+    """The explicit `--project-root`, else the nearest folder containing `_bmad/` via cwd walk-up or linked-worktree
+    `commondir`, else the project of an installed `_bmad/scripts/` copy.
 
     `abspath`, not `resolve`: a `_bmad/` linked to a shared runtime still belongs to the project that links it.
     """
     if raw is not None:
         return Path(raw)
+    found = find_project_root()
+    if found is not None:
+        return found
     scripts = Path(os.path.abspath(__file__)).parent
     if scripts.name == "scripts" and scripts.parent.name == "_bmad":
         return scripts.parent.parent
-    cwd = Path.cwd()
-    for candidate in (cwd, *cwd.parents):
-        if (candidate / "_bmad").is_dir():
-            return candidate
     raise RenderError("project root not found; pass --project-root pointing to the folder containing _bmad/")
 
 
@@ -842,7 +879,7 @@ def main() -> int:
     parser.add_argument(
         "--project-root",
         default=None,
-        help="project root containing _bmad/ (inferred from script location or cwd when omitted)",
+        help="project root containing _bmad/ (inferred from cwd, linked worktree, or script location when omitted)",
     )
     parser.add_argument("--skill", required=True)
     parser.add_argument(
