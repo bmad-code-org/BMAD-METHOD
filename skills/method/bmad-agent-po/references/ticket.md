@@ -27,7 +27,7 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 
 ## Reviewing or refining an existing ticket
 
-A story with no file (`find` gives `story_file` null) is pulled first: `tickets.py pull <epic folder> <id>` writes a fixed layout, not the template. Leave done or dropped tickets and plans as they are.
+A story with no file (`find` gives `story_file` null) is pulled first: `tickets.py pull <epic folder> <id>` writes a fixed layout, not the template. Leave the files of a done or dropped ticket or epic as they are.
 
 Refining sets `refine = true` on the entry and `refined: false` in the file until approved. `tickets.py next` lists under `ready_to_refine` every bug, entry with `refine = true` whose file is not yet `refined: true`, and leaf with no entry.
 
