@@ -86,7 +86,13 @@ from bmod_utils import (
 from bmod_utils import (
     scan as scan,
 )
-from config_utils import ConfigError, central_config_layers, find_project_root, merge_layers  # noqa: E402
+from config_utils import (  # noqa: E402
+    ConfigError,
+    central_config_layers,
+    find_project_root,
+    find_worktree_root,
+    merge_layers,
+)
 from list_templates import MODULE_FOLDER as TEMPLATES_DIR  # noqa: E402
 from list_templates import format_label, listed, owners, read_fields, scalar  # noqa: E402
 from list_templates import scan as scan_templates  # noqa: E402
@@ -162,6 +168,19 @@ def _dedupe_roots(candidates: list[Path]) -> list[Path]:
     return unique
 
 
+def _is_under_root(path: Path, base: Path | None) -> bool:
+    if base is None:
+        return False
+    try:
+        resolved_base = base.resolve()
+        parent_resolved = path.parent.resolve() / path.name
+        if parent_resolved.is_relative_to(resolved_base):
+            return True
+        return path.resolve().is_relative_to(resolved_base)
+    except OSError:
+        return False
+
+
 def _skill_roots(skill_path: Path) -> list[Path]:
     """Return the skills folder holding `skill_path` (without dereferencing a symlinked skill folder) plus grouped root."""
     skill_dir = Path(os.path.abspath(skill_path))
@@ -203,10 +222,17 @@ def main(argv: list[str] | None = None) -> int:
             if args.skill is not None:
                 candidates.extend(_skill_roots(args.skill))
         else:
-            candidates = []
-            if args.skill is not None:
-                candidates.extend(_skill_roots(args.skill))
+            wt_root = find_worktree_root() if args.project_root is None else None
+            skill_roots = _skill_roots(args.skill) if args.skill is not None else []
+            wt_skill_roots = [r for r in skill_roots if _is_under_root(r, wt_root)]
+            proj_skill_roots = [r for r in skill_roots if r not in wt_skill_roots and _is_under_root(r, project_root)]
+            other_skill_roots = [r for r in skill_roots if r not in wt_skill_roots and r not in proj_skill_roots]
+            candidates = list(wt_skill_roots)
+            if wt_root is not None and wt_root != project_root:
+                candidates.extend(discover_roots(wt_root))
+            candidates.extend(proj_skill_roots)
             candidates.extend(discover_roots(project_root))
+            candidates.extend(other_skill_roots)
         roots = _dedupe_roots(candidates)
         if not roots:
             parser.error("give --root, --skill, or --project-root holding a skills folder")

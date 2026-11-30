@@ -568,7 +568,7 @@ def workflow_of(skill: str, project_root: str | None) -> dict:
     """A skill's `workflow` table after its customization layers, `{skill-root}` filled in its libraries."""
     cu = _load_config_utils()
     skill_dir = Path(skill).expanduser().resolve()
-    root = Path(project_root).resolve() if project_root else cu.find_project_root(Path.cwd())
+    root = Path(project_root).resolve() if project_root else cu.find_project_root()
     workflow = dict(cu.load_customization(root, skill_dir).get("workflow", {}))
     libraries = workflow.get("template_libraries", [])
     workflow["template_libraries"] = [str(lib).replace("{skill-root}", str(skill_dir)) for lib in libraries]
@@ -661,7 +661,7 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"error": f"invalid --project-root: {e}"}, indent=2))
         return 1
     if effective_root is None and cu is not None:
-        effective_root = cu.find_project_root(Path.cwd())
+        effective_root = cu.find_project_root()
     project_root_str = args.project_root or (str(effective_root) if effective_root is not None else None)
     try:
         workflows = [workflow_of(skill, project_root_str) for skill in args.libraries_of]

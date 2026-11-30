@@ -961,7 +961,10 @@ def _resolve_worktree_path_fallback(raw: str, project_root: Path) -> Path | None
     resolved_root = _safe_resolve(project_root)
     if resolved_root is None:
         return None
-    primary = Path(os.path.normpath(str(resolved_root / rel)))
+    try:
+        primary = Path(os.path.realpath(resolved_root / rel))
+    except OSError:
+        primary = Path(os.path.normpath(str(resolved_root / rel)))
     if primary.is_relative_to(resolved_root) or _safe_exists(primary):
         return None
     roots = _find_worktree_roots(resolved_root)
@@ -988,9 +991,15 @@ def find_project_root(start: Path) -> Path | None:
     for p in (current, *current.parents):
         if _safe_is_dir(p / "_bmad"):
             return p
-    main_root = _find_worktree_main_root(current)
-    if main_root is not None:
-        for p in (main_root, *main_root.parents):
+    roots = _find_worktree_roots(current)
+    if roots is not None:
+        wt_root, main_root = roots
+        try:
+            rel_sub = current.relative_to(wt_root)
+        except ValueError:
+            rel_sub = Path()
+        search_start = (main_root / rel_sub) if rel_sub.parts else main_root
+        for p in (search_start, *search_start.parents):
             if _safe_is_dir(p / "_bmad"):
                 return p
     return None

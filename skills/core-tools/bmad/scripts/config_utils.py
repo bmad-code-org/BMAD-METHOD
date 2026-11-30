@@ -132,6 +132,56 @@ def find_worktree_root(start: Path | None = None) -> Path | None:
     return roots[0] if roots is not None else None
 
 
+def find_worktree_boundary(start: Path | None = None) -> Path | None:
+    """Return the enclosing linked-worktree root even when `.git` or `commondir` metadata is unreadable."""
+    try:
+        base = Path.cwd() if start is None else start
+    except OSError:
+        return None
+    current = _safe_resolve(base)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            return None
+        try:
+            st = git_entry.lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return candidate
+        if not (stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode)):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if first_line is None:
+            return candidate
+        if not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            return candidate
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None or not _safe_is_dir(gitdir):
+            return candidate
+        commondir_file = gitdir / "commondir"
+        try:
+            commondir_file.lstat()
+        except FileNotFoundError:
+            # Submodules use a `.git` gitfile whose readable `gitdir` has no `commondir`.
+            continue
+        except OSError:
+            return candidate
+        return candidate
+    return None
+
+
 def find_worktree_main_root(start: Path | None = None) -> Path | None:
     """Resolve the main repository/workspace root for a linked git worktree via `.git` -> `gitdir` -> `commondir`.
 
@@ -196,9 +246,15 @@ def find_project_root(start: Path | None = None, *, fallback_to_git: bool = Fals
         if fallback_to_git and git_root is None and _safe_exists(candidate / ".git"):
             git_root = candidate
 
-    main_root = find_worktree_main_root(current)
-    if main_root is not None:
-        for candidate in (main_root, *main_root.parents):
+    roots = _find_worktree_roots(current)
+    if roots is not None:
+        wt_root, main_root = roots
+        try:
+            rel_sub = current.relative_to(wt_root)
+        except ValueError:
+            rel_sub = Path()
+        search_start = (main_root / rel_sub) if rel_sub.parts else main_root
+        for candidate in (search_start, *search_start.parents):
             if _safe_is_dir(candidate / "_bmad"):
                 return candidate
 
@@ -229,6 +285,17 @@ def _is_path_key(key: str) -> bool:
     return key in _PATH_KEY_EXACT or key.endswith(_PATH_KEY_SUFFIXES)
 
 
+def is_path_field(path_parts: tuple[str, ...], parent_table: dict[str, Any] | None = None) -> bool:
+    """Return True when the scalar/list field addressed by `path_parts` holds filesystem paths."""
+    if not path_parts:
+        return False
+    if len(path_parts) == 4 and path_parts[:2] == ("core", "knowledge_sources") and path_parts[3] == "target":
+        return isinstance(parent_table, dict) and parent_table.get("kind") == "path"
+    if len(path_parts) == 4 and path_parts[:2] == ("core", "artifact_destinations") and path_parts[3] == "target":
+        return isinstance(parent_table, dict) and parent_table.get("kind") == "path"
+    return _is_path_key(path_parts[-1])
+
+
 def resolve_worktree_path_fallback(raw: str, project_root: Path) -> Path | None:
     """If a relative path leaving `project_root` is missing at a linked worktree, resolve against main checkout."""
     rel = _extract_project_relative(raw)
@@ -237,7 +304,10 @@ def resolve_worktree_path_fallback(raw: str, project_root: Path) -> Path | None:
     resolved_root = _safe_resolve(project_root)
     if resolved_root is None:
         return None
-    primary = Path(os.path.normpath(str(resolved_root / rel)))
+    try:
+        primary = Path(os.path.realpath(resolved_root / rel))
+    except OSError:
+        primary = Path(os.path.normpath(str(resolved_root / rel)))
     if primary.is_relative_to(resolved_root):
         return None
     if _safe_exists(primary):
@@ -259,16 +329,10 @@ def apply_worktree_path_fallbacks(value: Any, project_root: Path) -> Any:
 
     def _walk(node: Any, path: tuple[str, ...] = (), *, is_path: bool = False) -> Any:
         if isinstance(node, dict):
-            is_routed_entry = (
-                len(path) == 3 and path[0] == "core" and path[1] in ("knowledge_sources", "artifact_destinations")
-            )
             out: dict[str, Any] = {}
             for k, v in node.items():
-                if is_routed_entry and k == "target":
-                    child_is_path = node.get("kind") == "path"
-                else:
-                    child_is_path = _is_path_key(k)
-                out[k] = _walk(v, (*path, k), is_path=child_is_path)
+                child_path = (*path, k)
+                out[k] = _walk(v, child_path, is_path=is_path_field(child_path, node))
             return out
         if isinstance(node, list):
             return [_walk(item, path, is_path=is_path) for item in node]

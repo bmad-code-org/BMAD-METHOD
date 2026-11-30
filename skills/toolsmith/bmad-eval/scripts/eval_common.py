@@ -101,7 +101,7 @@ def _first_nonempty_line(path: Path) -> str | None:
     return next((line.strip() for line in text.splitlines() if line.strip()), "")
 
 
-def _find_worktree_main_root(start: Path) -> Path | None:
+def _find_worktree_roots(start: Path) -> tuple[Path, Path] | None:
     current = _safe_resolve(start)
     if current is None:
         return None
@@ -137,23 +137,32 @@ def _find_worktree_main_root(start: Path) -> Path | None:
         common = _safe_resolve(common_candidate)
         if common is None or not _safe_is_dir(common):
             continue
-        return common.parent
+        return candidate, common.parent
     return None
 
 
+def _find_worktree_main_root(start: Path) -> Path | None:
+    roots = _find_worktree_roots(start)
+    return roots[1] if roots is not None else None
+
+
 def find_project_root(start: Path) -> Path | None:
-    """Nearest ancestor holding `_bmad/`, else nearest `.git` inside the active repository or worktree."""
+    """Nearest ancestor holding `_bmad/` (bounded at a linked worktree root), else nearest `.git`."""
     current = _safe_resolve(start)
     if current is None:
         return None
     if _safe_is_file(current):
         current = current.parent
+    wt_roots = _find_worktree_roots(current)
+    wt_root = wt_roots[0] if wt_roots is not None else None
     git_root: Path | None = None
     for candidate in (current, *current.parents):
         if _safe_is_dir(candidate / "_bmad"):
             return candidate
         if git_root is None and _safe_exists(candidate / ".git"):
             git_root = candidate
+        if wt_root is not None and candidate == wt_root:
+            break
     return git_root
 
 
@@ -167,9 +176,15 @@ def find_bmad_root(start: Path) -> Path | None:
     for candidate in (current, *current.parents):
         if _safe_is_dir(candidate / "_bmad"):
             return candidate
-    main_root = _find_worktree_main_root(current)
-    if main_root is not None:
-        for candidate in (main_root, *main_root.parents):
+    roots = _find_worktree_roots(current)
+    if roots is not None:
+        wt_root, main_root = roots
+        try:
+            rel_sub = current.relative_to(wt_root)
+        except ValueError:
+            rel_sub = Path()
+        search_start = (main_root / rel_sub) if rel_sub.parts else main_root
+        for candidate in (search_start, *search_start.parents):
             if _safe_is_dir(candidate / "_bmad"):
                 return candidate
     return None

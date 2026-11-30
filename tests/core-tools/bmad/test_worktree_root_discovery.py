@@ -249,7 +249,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_local_bmad_root(deep), ws)
         self.assertEqual(config_utils.find_project_root(deep), ws)
         self.assertEqual(tickets_mod.find_project_root(deep), ws)
-        self.assertEqual(eval_common.find_project_root(deep), ws)
+        self.assertEqual(eval_common.find_project_root(deep), wt)
+        self.assertEqual(eval_common.find_bmad_root(deep), ws)
 
         cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=deep)
         self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -1854,6 +1855,206 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             with mock.patch("builtins.print"):
                 rc = startup_mod.main(["--project-root", str(repo), "--mark-onboarded"])
             self.assertEqual(rc, 1)
+
+    def test_targeted_fixes_monorepo_knowledge_boundary_status_and_render(self):
+        # 1. Monorepo subproject `_bmad/` (`main/apps/web/_bmad/`) resolves when `wt/apps/web` lacks local `_bmad/`.
+        mono = self.root / "monorepo"
+        self._init_repo(mono, {"apps/web/README.md": "web\n", "apps/api/README.md": "api\n"})
+        sub_main = mono / "apps" / "web"
+        _make_full_bmad_fixture(sub_main, name="mono-web")
+        api_main = mono / "apps" / "api"
+        _make_full_bmad_fixture(api_main, name="mono-api")
+
+        wt_mono = self.root / "wt-monorepo"
+        _git(["worktree", "add", str(wt_mono), "-b", "feat-mono"], cwd=mono)
+        sub_wt_deep = wt_mono / "apps" / "web" / "src"
+        sub_wt_deep.mkdir(parents=True)
+        api_wt_deep = wt_mono / "apps" / "api" / "src"
+        api_wt_deep.mkdir(parents=True)
+
+        self.assertEqual(config_utils.find_project_root(sub_wt_deep), sub_main)
+        self.assertEqual(tickets_mod.find_project_root(sub_wt_deep), sub_main)
+        self.assertEqual(eval_common.find_bmad_root(sub_wt_deep), sub_main)
+        self.assertEqual(config_utils.find_project_root(api_wt_deep), api_main)
+
+        mono_cfg = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=sub_wt_deep)
+        self.assertEqual(mono_cfg.returncode, 0, mono_cfg.stderr)
+        self.assertEqual(json.loads(mono_cfg.stdout), {"core.project_name": "mono-web"})
+
+        # 2. knowledge.py: global `--skill` never shadows project or worktree skills.
+        proj_k = self.root / "know-precedence"
+        self._init_repo(proj_k, {"README.md": "hi\n"})
+        _make_full_bmad_fixture(proj_k, name="know-main")
+        main_skills = proj_k / ".agents" / "skills"
+        _write(
+            main_skills / "bmod-core-tools" / "bmod.toml",
+            '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
+            'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
+        )
+        _write(main_skills / "bmod-core-tools" / "help" / "help.md", "# Project Help\n\nFrom project.\n")
+
+        global_skills = self.root / "global-skills" / ".agents" / "skills"
+        _install_skills_tree(global_skills)
+        _write(
+            global_skills / "bmod-core-tools" / "bmod.toml",
+            '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
+            'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
+        )
+        _write(global_skills / "bmod-core-tools" / "help" / "help.md", "# Global Help\n\nShould not shadow.\n")
+
+        k_proj = _run_py(
+            SCRIPTS_DIR / "knowledge.py",
+            ["--skill", str(global_skills / "bmad"), "--content"],
+            cwd=proj_k,
+        )
+        self.assertEqual(k_proj.returncode, 0, k_proj.stderr)
+        k_proj_data = json.loads(k_proj.stdout)
+        self.assertEqual(Path(k_proj_data["roots"][0]).resolve(), main_skills.resolve())
+        doc = next(d for d in k_proj_data["documents"] if d["module"] == "core-tools" and d["path"] == "help/help.md")
+        self.assertIn("From project.", doc["content"])
+
+        wt_k = self.root / "know-wt"
+        _git(["worktree", "add", str(wt_k), "-b", "feat-know"], cwd=proj_k)
+        wt_k_skills = _install_skills_tree(wt_k / ".agents" / "skills")
+        _write(
+            wt_k_skills / "bmod-core-tools" / "bmod.toml",
+            '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
+            'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
+        )
+        _write(wt_k_skills / "bmod-core-tools" / "help" / "help.md", "# Worktree Help\n\nFrom worktree.\n")
+
+        k_wt = _run_py(
+            SCRIPTS_DIR / "knowledge.py",
+            ["--skill", str(global_skills / "bmad"), "--content"],
+            cwd=wt_k,
+        )
+        self.assertEqual(k_wt.returncode, 0, k_wt.stderr)
+        k_wt_data = json.loads(k_wt.stdout)
+        self.assertEqual(Path(k_wt_data["roots"][0]).resolve(), wt_k_skills.resolve())
+        doc_wt = next(d for d in k_wt_data["documents"] if d["module"] == "core-tools" and d["path"] == "help/help.md")
+        self.assertIn("From worktree.", doc_wt_data := doc_wt["content"])
+        self.assertNotIn("From project.", doc_wt_data)
+
+        # 3. Fail-closed boundary when `.git` gitfile in an in-tree worktree is unreadable, plus setup --status scope.
+        repo_in = self.root / "in-tree-boundary-repo"
+        self._init_repo(repo_in, {"README.md": "hi\n"})
+        _make_full_bmad_fixture(repo_in, name="in-tree-main")
+        in_main_skills = repo_in / ".agents" / "skills"
+        _write(
+            in_main_skills / "bmod-core-tools" / "bmod.toml",
+            '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
+            'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
+        )
+        wt_in = repo_in / ".worktrees" / "feat-boundary"
+        wt_in.parent.mkdir(parents=True)
+        _git(["worktree", "add", str(wt_in), "-b", "feat-boundary"], cwd=repo_in)
+        wt_in_skills = _install_skills_tree(wt_in / ".agents" / "skills")
+        _write(
+            wt_in_skills / "bmod-core-tools" / "bmod.toml",
+            '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
+            'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
+        )
+
+        # eval_common keeps active in-tree worktree as project root and main checkout as bmad root.
+        self.assertEqual(eval_common.find_project_root(wt_in), wt_in)
+        self.assertEqual(eval_common.find_bmad_root(wt_in), repo_in)
+
+        # setup.py --status classifies <wt>/.agents/skills as project scope, never global.
+        status_res = _run_py(
+            SCRIPTS_DIR / "setup.py",
+            ["--skill", str(wt_in_skills / "bmad"), "--status"],
+            cwd=wt_in,
+        )
+        self.assertEqual(status_res.returncode, 0, status_res.stderr)
+        status_data = json.loads(status_res.stdout)
+        self.assertEqual(status_data["scopes"]["global"], [])
+        self.assertEqual(status_data["modules"][0]["scope"], "project")
+
+        # Unreadable `.git` gitfile still triggers fail-closed boundary for mutating setup/startup_check.
+        startup_mod = _load_module("bmad_startup_boundary_tests", SCRIPTS_DIR / "startup_check.py")
+        orig_read_text = Path.read_text
+
+        def _deny_wt_git(self_path: Path, *args, **kwargs):
+            if self_path == wt_in / ".git":
+                raise PermissionError(13, "denied", str(self_path))
+            return orig_read_text(self_path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", _deny_wt_git):
+            self.assertEqual(config_utils.find_worktree_boundary(wt_in), wt_in)
+            self.assertIsNone(
+                config_utils.find_local_bmad_root(wt_in, stop_at=config_utils.find_worktree_boundary(wt_in))
+            )
+            with mock.patch.object(
+                sys, "argv", ["startup_check.py", "--skill", str(wt_in_skills / "bmad"), "--mark-onboarded"]
+            ):
+                old_cwd = Path.cwd()
+                os.chdir(wt_in)
+                try:
+                    with mock.patch("builtins.print"):
+                        res = startup_mod.cli()
+                finally:
+                    os.chdir(old_cwd)
+            self.assertEqual(res, 1)
+            self.assertFalse((repo_in / "_bmad" / "custom" / "bmad-state.user.toml").exists())
+
+        # Normal git submodule (readable gitdir with no commondir) does NOT stop find_worktree_boundary prematurely.
+        submod = repo_in / "vendor" / "submod"
+        submod_gitdir = repo_in / ".git" / "modules" / "submod"
+        submod_gitdir.mkdir(parents=True)
+        submod.mkdir(parents=True)
+        _write(submod / ".git", "gitdir: ../../.git/modules/submod\n")
+        self.assertIsNone(config_utils.find_worktree_boundary(submod))
+
+        # 4. render_skill.py leaves non-path scalar `core.desc = "../notes"` literal while resolving path fields,
+        # and setup() skips ensure_dir on fallback `output_folder`.
+        ws_render = self.root / "ws-render-paths"
+        _write(ws_render / "notes" / "readme.txt", "parent notes\n")
+        _write(ws_render / "shared-out" / "keep.txt", "shared out\n")
+        repo_r = ws_render / "repo"
+        self._init_repo(
+            repo_r,
+            {
+                "_bmad/config.toml": (
+                    '[core]\nproject_name = "r"\ndesc = "../notes"\noutput_folder = "../shared-out"\n'
+                ),
+                "_bmad/custom/config.toml": (
+                    '[core.knowledge_sources.ext]\nkind = "url"\ntarget = "https://example.com"\nscope = "general"\n'
+                    '[core.knowledge_sources.notes_dir]\nkind = "path"\ntarget = "../notes"\nscope = "general"\n'
+                ),
+                ".agents/skills/demo-r/workflow.md": (
+                    "DESC={{ config.core.desc }}|SHORT={{ config.desc }}|OUT={{ config.core.output_folder }}|"
+                    "KSRC={{ config.core.knowledge_sources.notes_dir.target }}\n"
+                ),
+            },
+        )
+        wt_r_parent = self.root / "isolated-r"
+        wt_r_parent.mkdir()
+        wt_r = wt_r_parent / "wt-r"
+        _git(["worktree", "add", str(wt_r), "-b", "feat-r"], cwd=repo_r)
+        render_res = _run_py(
+            SCRIPTS_DIR / "render_skill.py",
+            ["--skill", str(wt_r / ".agents" / "skills" / "demo-r")],
+            cwd=wt_r,
+        )
+        self.assertEqual(render_res.returncode, 0, render_res.stdout + render_res.stderr)
+        rendered_line = render_res.stdout.strip()
+        self.assertIn("DESC=../notes|SHORT=../notes|", rendered_line)
+        self.assertIn(f"OUT={(ws_render / 'shared-out').as_posix()}|", rendered_line)
+        self.assertIn(f"KSRC={(ws_render / 'notes').as_posix()}", rendered_line)
+
+        out_path, is_fb = bmad_setup._output_folder_details((repo_r / "_bmad" / "config.toml").read_text(), wt_r)
+        self.assertTrue(is_fb)
+        self.assertEqual(out_path, ws_render / "shared-out")
+
+        # 5. payload() reports PermissionError distinctly from missing directory.
+        def _deny_payload_stat(self_path: Path, *args, **kwargs):
+            if self_path.name == "resolve_config.py":
+                raise PermissionError(13, "denied", str(self_path))
+            return os.stat(self_path, *args, **kwargs)
+
+        with mock.patch.object(Path, "stat", _deny_payload_stat):
+            with self.assertRaisesRegex(Exception, "cannot read file"):
+                bmad_setup.payload(BMAD_SKILL_SRC)
 
 
 if __name__ == "__main__":

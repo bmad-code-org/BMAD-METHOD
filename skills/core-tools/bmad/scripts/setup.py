@@ -170,6 +170,7 @@ from config_utils import (
     ConfigError,
     find_local_bmad_root,
     find_project_root,
+    find_worktree_boundary,
     find_worktree_root,
     load_cross_boundary_toml,
     resolve_worktree_path_fallback,
@@ -273,8 +274,8 @@ def _resolve_cli_project_root(args: argparse.Namespace, parser: argparse.Argumen
     is_read_only = bool(args.status or args.list_config_questions or args.source_record is not None)
     if is_read_only:
         return find_project_root() or Path.cwd().resolve()
-    wt_root = find_worktree_root()
-    local = find_local_bmad_root(stop_at=wt_root)
+    boundary = find_worktree_boundary()
+    local = find_local_bmad_root(stop_at=boundary)
     if local is not None:
         return local
     discovered = find_project_root()
@@ -285,6 +286,15 @@ def _resolve_cli_project_root(args: argparse.Namespace, parser: argparse.Argumen
         )
     parser.error("--project-root is required when no _bmad/ exists at or above the working directory")
     raise AssertionError("unreachable")
+
+
+def _default_status_extra_roots(project_root: Path, *, explicit_project_root: bool) -> tuple[Path, ...]:
+    if explicit_project_root:
+        return ()
+    wt_root = find_worktree_root()
+    if wt_root is not None and wt_root != project_root:
+        return (wt_root,)
+    return ()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -362,7 +372,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.status:
         if args.list_config_questions or args.module_answers is not None:
             parser.error("--status cannot be combined with questions or answers")
-        print_json(status_report(project_root, skill_root, module=args.module, roots=roots))
+        extra_project_roots = _default_status_extra_roots(
+            project_root,
+            explicit_project_root=(args.project_root is not None),
+        )
+        print_json(
+            status_report(
+                project_root,
+                skill_root,
+                module=args.module,
+                roots=roots,
+                extra_project_roots=extra_project_roots,
+            )
+        )
         return 0
     if args.list_config_questions:
         if args.module_answers is not None:
@@ -477,10 +499,11 @@ def setup(
             user_config_text=user_text,
             custom_renames=retirement.renames,
         )
-    output = output_folder(config_text, project_root)
-    if not present(output):
-        changed = True
-    ensure_dir(output)
+    output, is_fallback_output = _output_folder_details(config_text, project_root)
+    if not is_fallback_output:
+        if not present(output):
+            changed = True
+        ensure_dir(output)
 
     unmet = unmet_requirements(installation, skill_root, module=None if selected is None else selected.module)
     recommended = unmet_recommendations(installation, skill_root, module=None if selected is None else selected.module)
@@ -557,12 +580,21 @@ def payload(skill_root: Path) -> tuple[Path, Path]:
     assets_src = skill_root / "assets"
     config_src = assets_src / "config.template.toml"
     resolve_config = scripts_src / "resolve_config.py"
-    for directory in (scripts_src, assets_src):
-        if not directory.is_dir():
-            raise Exception(f"missing directory: {directory}")
-    for file in (resolve_config, config_src):
-        if not file.is_file():
-            raise Exception(f"missing file: {file}")
+    for kind, target in (
+        ("directory", scripts_src),
+        ("directory", assets_src),
+        ("file", resolve_config),
+        ("file", config_src),
+    ):
+        try:
+            st = target.stat()
+        except FileNotFoundError as error:
+            raise Exception(f"missing {kind}: {target}") from error
+        except OSError as error:
+            raise Exception(f"cannot read {kind} {target}: {error}") from error
+        matches = stat.S_ISDIR(st.st_mode) if kind == "directory" else stat.S_ISREG(st.st_mode)
+        if not matches:
+            raise Exception(f"missing {kind}: {target}")
     return (scripts_src, config_src)
 
 
@@ -1023,10 +1055,11 @@ def shown_path(path: Path, project_root: Path) -> str:
     return path.as_posix()
 
 
-def lock_path(project_root: Path, path: Path) -> Path:
+def lock_path(project_root: Path, path: Path, *, extra_project_roots: tuple[Path, ...] = ()) -> Path:
     """The skills CLI lock of the scope a skill folder is in: the project's, or the global one."""
-    if not is_global(path, project_root):
-        return project_root / "skills-lock.json"
+    for root in (*extra_project_roots, project_root):
+        if path.is_relative_to(root):
+            return root / "skills-lock.json"
     state = os.environ.get("XDG_STATE_HOME")
     if state:
         return Path(state) / "skills" / ".skill-lock.json"
@@ -1246,8 +1279,13 @@ def select_module(
     }
 
 
-def module_summary(installed: InstalledModule, project_root: Path) -> dict[str, object]:
-    global_install = is_global(installed.source, project_root)
+def module_summary(
+    installed: InstalledModule,
+    project_root: Path,
+    *,
+    extra_project_roots: tuple[Path, ...] = (),
+) -> dict[str, object]:
+    global_install = is_global(installed.source, project_root, extra_project_roots=extra_project_roots)
     return {
         "module": installed.module,
         "folder": installed.folder,
@@ -1524,7 +1562,12 @@ def copy_version(folder: Path) -> str | None:
     return record.bmod.version if record is not None and record.bmod is not None else None
 
 
-def duplicates_json(duplicates: tuple[dict[str, object], ...], project_root: Path) -> list[dict[str, object]]:
+def duplicates_json(
+    duplicates: tuple[dict[str, object], ...],
+    project_root: Path,
+    *,
+    extra_project_roots: tuple[Path, ...] = (),
+) -> list[dict[str, object]]:
     """Each duplicate with the copy in use first, and whether a copy not in use is newer."""
     report: list[dict[str, object]] = []
     for duplicate in duplicates:
@@ -1532,7 +1575,7 @@ def duplicates_json(duplicates: tuple[dict[str, object], ...], project_root: Pat
         copies = [
             {
                 "path": shown_path(folder, project_root),
-                "global": is_global(folder, project_root),
+                "global": is_global(folder, project_root, extra_project_roots=extra_project_roots),
                 "version": copy_version(folder),
             }
             for folder in folders
@@ -1741,18 +1784,20 @@ def parallel_update_reports(
     modules: tuple[InstalledModule, ...],
     *,
     timeout: float = PARALLEL_UPDATE_TIMEOUT,
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> dict[str, dict[str, object]]:
     """Run module_update_report concurrently across modules with bounded timeout per source."""
     if not modules:
         return {}
+    extra_kwargs = {"extra_project_roots": extra_project_roots} if extra_project_roots else {}
     if len(modules) == 1:
         only = modules[0]
-        return {only.module: module_update_report(project_root, only, timeout=timeout)}
+        return {only.module: module_update_report(project_root, only, timeout=timeout, **extra_kwargs)}
     results: dict[str, dict[str, object]] = {}
     max_workers = min(8, len(modules))
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
-            executor.submit(module_update_report, project_root, installed, timeout=timeout): installed
+            executor.submit(module_update_report, project_root, installed, timeout=timeout, **extra_kwargs): installed
             for installed in modules
         }
         for future in concurrent.futures.as_completed(futures):
@@ -1783,7 +1828,12 @@ def module_changelog_url(update_source: str, explicit_url: str = "") -> str | No
 
 
 def status_report(
-    project_root: Path, skill_root: Path, *, module: str | None = None, roots: tuple[Path, ...] = ()
+    project_root: Path,
+    skill_root: Path,
+    *,
+    module: str | None = None,
+    roots: tuple[Path, ...] = (),
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> dict[str, object]:
     """Everything `bmad status` says. Reads only; nothing under the project is written."""
     reject_unusable_bmad(project_root)
@@ -1796,7 +1846,12 @@ def status_report(
     code = None if selected is None else selected.module
     problems = list(installation.problems)
 
-    updates_by_module = parallel_update_reports(project_root, scoped, timeout=PARALLEL_UPDATE_TIMEOUT)
+    updates_by_module = parallel_update_reports(
+        project_root,
+        scoped,
+        timeout=PARALLEL_UPDATE_TIMEOUT,
+        extra_project_roots=extra_project_roots,
+    )
     modules: list[dict[str, object]] = []
     update_states: list[str] = []
     for installed in scoped:
@@ -1812,13 +1867,13 @@ def status_report(
             problems.append({"kind": "scripts", "module": installed.module, "message": str(error)})
         modules.append(
             {
-                **module_summary(installed, project_root),
+                **module_summary(installed, project_root, extra_project_roots=extra_project_roots),
                 "scripts": scripts,
                 "update": update,
             }
         )
 
-    scopes = scope_report(installation.modules, project_root)
+    scopes = scope_report(installation.modules, project_root, extra_project_roots=extra_project_roots)
     scripts_src, config_src = payload(skill_root)
     shared_state = tree_state(bmad / "scripts", shared_scripts_tree(scripts_src))
     existing_text, _merged, base_text = team_config_plan(project_root, config_src)
@@ -1862,7 +1917,11 @@ def status_report(
         **({"scope_warning": scopes["warning"]} if scopes["warning"] else {}),
         "modules": modules,
         "missing_module_records": list(installation.missing_records),
-        "duplicate_skills": duplicates_json(installation.duplicates, project_root),
+        "duplicate_skills": duplicates_json(
+            installation.duplicates,
+            project_root,
+            extra_project_roots=extra_project_roots,
+        ),
         "pending_questions": [question_json(question) for question in pending],
         "pending_defaults": [{"module": default.module, "key": default.key} for default in missing_defaults],
         "unmet_requirements": unmet,
@@ -1880,7 +1939,13 @@ def status_report(
     }
 
 
-def module_update_report(project_root: Path, installed: InstalledModule, *, timeout: float = 10) -> dict[str, object]:
+def module_update_report(
+    project_root: Path,
+    installed: InstalledModule,
+    *,
+    timeout: float = 10,
+    extra_project_roots: tuple[Path, ...] = (),
+) -> dict[str, object]:
     """How the installed module compares with the `[bmod] version` at its source."""
     update_source = installed.parsed.update_source
     if update_source.startswith("plugin:"):
@@ -1914,14 +1979,20 @@ def module_update_report(project_root: Path, installed: InstalledModule, *, time
         **(message_json("pre_install_message", pre_message) if state == "newer-available" else {}),
         **({"changelog_url": changelog} if changelog is not None else {}),
     }
-    pinned = pinned_ref(project_root, installed) if state == "newer-available" else None
+    pinned = (
+        pinned_ref(project_root, installed, extra_project_roots=extra_project_roots)
+        if state == "newer-available"
+        else None
+    )
     if pinned is not None:
         # `npx skills update` keeps a pinned install on its ref, so it cannot apply the newer version.
         tag = f"v{source_version}" if pinned.startswith("v") else source_version
         # One command covers one scope: the skills that sit with the module record.
-        global_install = is_global(installed.source, project_root)
+        global_install = is_global(installed.source, project_root, extra_project_roots=extra_project_roots)
         beside = (
-            member.folder for member in installed.members if is_global(member.source, project_root) == global_install
+            member.folder
+            for member in installed.members
+            if is_global(member.source, project_root, extra_project_roots=extra_project_roots) == global_install
         )
         # The source reads `main`, which carries `X-next` before tag `X` exists.
         released = (parse_orderable_semver(source_version) or (None, ()))[1] is None
@@ -1955,13 +2026,18 @@ def module_update_report(project_root: Path, installed: InstalledModule, *, time
     return report
 
 
-def pinned_ref(project_root: Path, installed: InstalledModule) -> str | None:
+def pinned_ref(
+    project_root: Path,
+    installed: InstalledModule,
+    *,
+    extra_project_roots: tuple[Path, ...] = (),
+) -> str | None:
     """The version tag the skills CLI lock holds for the module's record, when it was installed at one.
 
     A branch or commit ref is not a pin: `npx skills update` follows a branch and fetches it again.
     """
     try:
-        lock = read_skills_lock(lock_path(project_root, installed.source))
+        lock = read_skills_lock(lock_path(project_root, installed.source, extra_project_roots=extra_project_roots))
     except Exception:
         return None
     entry = lock["skills"].get(installed.folder) if lock is not None else None
@@ -2381,10 +2457,8 @@ def fill_team_config(text: str, project_root: Path) -> str:
     return text.replace("{directory_name}", project_root.name)
 
 
-def output_folder(config_text: str, project_root: Path) -> Path:
-    """Return the output folder from the last config layer that sets `core.output_folder`,
-    resolving `{project-root}` as `render_skill` does: team config first, then
-    `_bmad/custom/config.toml` and `_bmad/custom/config.user.toml` (or main-checkout fallback)."""
+def _output_folder_details(config_text: str, project_root: Path) -> tuple[Path, bool]:
+    """Return `(output_path, is_worktree_fallback)` from the last config layer setting `core.output_folder`."""
     layers = [tomllib.loads(config_text)]
     team_custom = project_root / "_bmad" / "custom" / "config.toml"
     try:
@@ -2422,8 +2496,15 @@ def output_folder(config_text: str, project_root: Path) -> Path:
     root = project_root.resolve()
     fallback = resolve_worktree_path_fallback(folder, root)
     if fallback is not None:
-        return fallback
-    return root / folder.replace("{project-root}", root.as_posix())
+        return fallback, True
+    return root / folder.replace("{project-root}", root.as_posix()), False
+
+
+def output_folder(config_text: str, project_root: Path) -> Path:
+    """Return the output folder from the last config layer that sets `core.output_folder`,
+    resolving `{project-root}` as `render_skill` does: team config first, then
+    `_bmad/custom/config.toml` and `_bmad/custom/config.user.toml` (or main-checkout fallback)."""
+    return _output_folder_details(config_text, project_root)[0]
 
 
 def materialize_bmad(

@@ -34,7 +34,12 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from config_utils import find_local_bmad_root, find_project_root, find_worktree_root  # noqa: E402
+from config_utils import (  # noqa: E402
+    find_local_bmad_root,
+    find_project_root,
+    find_worktree_boundary,
+    find_worktree_root,
+)
 
 STATE_FILENAME = "bmad-state.user.toml"
 USER_STATE_FILENAME = "user-state.toml"
@@ -479,6 +484,8 @@ def offered_updates(
     modules: tuple,
     reports: dict[str, dict[str, object]],
     dismissed: dict[str, str],
+    *,
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> list[dict[str, object]]:
     offers: list[dict[str, object]] = []
     for installed in modules:
@@ -492,7 +499,11 @@ def offered_updates(
             "installed": installed.parsed.version,
             "available": report["source_version"],
             "state": report["state"],
-            "scope": "global" if _setup.is_global(installed.source, project_root) else "project",
+            "scope": (
+                "global"
+                if _setup.is_global(installed.source, project_root, extra_project_roots=extra_project_roots)
+                else "project"
+            ),
         }
         if isinstance(report.get("changelog_url"), str):
             item["changelog_url"] = report["changelog_url"]
@@ -513,6 +524,7 @@ def run_check(
     timeout: float = DEFAULT_TIMEOUT,
     no_network: bool = False,
     now: float | None = None,
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> dict[str, object]:
     installation = _setup.discover_installation(skill_root, roots)
     state = load_state(project_root)
@@ -528,7 +540,13 @@ def run_check(
         no_network=no_network,
         now=now,
     )
-    updates = offered_updates(project_root, installation.modules, reports, dismissed)
+    updates = offered_updates(
+        project_root,
+        installation.modules,
+        reports,
+        dismissed,
+        extra_project_roots=extra_project_roots,
+    )
     try:
         bmad_exists = (project_root / "_bmad").is_dir()
     except OSError:
@@ -610,8 +628,8 @@ def _resolve_cli_project_root(raw: Path | None, *, mutating: bool = False) -> Pa
     if raw is not None:
         return raw.resolve()
     if mutating:
-        wt_root = find_worktree_root()
-        local = find_local_bmad_root(stop_at=wt_root)
+        boundary = find_worktree_boundary()
+        local = find_local_bmad_root(stop_at=boundary)
         if local is not None:
             return local
         discovered = find_project_root()
@@ -628,6 +646,15 @@ def _resolve_cli_project_root(raw: Path | None, *, mutating: bool = False) -> Pa
         return Path.cwd().resolve()
     except OSError:
         return Path(".")
+
+
+def _default_extra_roots(project_root: Path, *, explicit_project_root: bool) -> tuple[Path, ...]:
+    if explicit_project_root:
+        return ()
+    wt_root = find_worktree_root()
+    if wt_root is not None and wt_root != project_root:
+        return (wt_root,)
+    return ()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -668,6 +695,7 @@ def main(argv: list[str] | None = None) -> int:
 
     mutating = bool(args.mark_onboarded or args.mark_star_prompted or args.dismiss or args.dismiss_all)
     project_root = _resolve_cli_project_root(args.project_root, mutating=mutating)
+    extra_project_roots = _default_extra_roots(project_root, explicit_project_root=(args.project_root is not None))
     skill_root = args.skill.resolve()
     roots = tuple(root.resolve() for root in args.root)
 
@@ -710,6 +738,7 @@ def main(argv: list[str] | None = None) -> int:
             cache_ttl=args.cache_ttl,
             timeout=args.timeout,
             no_network=args.no_network,
+            extra_project_roots=extra_project_roots,
         )
         pairs = {str(item["module"]): str(item["available"]) for item in check.get("updates", [])}  # type: ignore[union-attr]
         result = (
@@ -736,6 +765,7 @@ def main(argv: list[str] | None = None) -> int:
             cache_ttl=args.cache_ttl,
             timeout=args.timeout,
             no_network=args.no_network,
+            extra_project_roots=extra_project_roots,
         )
     )
     return 0
