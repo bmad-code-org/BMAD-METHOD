@@ -136,7 +136,7 @@ def test_merge_with_unresolvable_home_handles_frontmatter_and_merge_path(tmp_pat
     rc = list_templates.main([str(lib), "--template", "styled", "--merge", str(out_file)])
     assert rc == 0
     assert json.loads(capsys.readouterr().out)["merged"] == str(out_file)
-    assert "~/my-style.css" in out_file.read_text(encoding="utf-8")
+    assert list_templates.read_fields(out_file.read_text(encoding="utf-8"))["style"] == "~/my-style.css"
 
     err_rc = list_templates.main([str(lib), "--template", "styled", "--merge", "~/merged.md"])
     assert err_rc == 1

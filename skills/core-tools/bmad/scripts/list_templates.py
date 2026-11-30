@@ -151,7 +151,13 @@ def read_source(source: str) -> list[tuple[str, str]]:
 
 def beside(file: str, value: str) -> str:
     """`value`, a path relative to `file`, made usable from anywhere. A bare name stays a name."""
-    if not value or "://" in value or value.startswith("{") or Path(value).is_absolute() or not Path(value).suffix:
+    if (
+        not value
+        or "://" in value
+        or value.startswith(("{", "~"))
+        or Path(value).is_absolute()
+        or not Path(value).suffix
+    ):
         return value
     return urljoin(file, value) if "://" in file else str(Path(file).parent / value)
 

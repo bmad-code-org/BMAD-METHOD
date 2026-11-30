@@ -177,6 +177,9 @@ class ConfigUtilsTests(unittest.TestCase):
             with mock.patch.object(Path, "read_text", side_effect=PermissionError("sandbox blocked")):
                 with self.assertRaisesRegex(ConfigError, "failed to read"):
                     load_toml(custom / "config.user.toml")
+            with mock.patch.object(Path, "stat", side_effect=PermissionError("sandbox stat blocked")):
+                with self.assertRaisesRegex(ConfigError, "failed to stat"):
+                    load_toml(custom / "config.user.toml")
 
     def test_parse_model_list_supports_arrays_strings_and_pipe_shorthand(self):
         self.assertEqual(parse_model_list(None), [])

@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import os
 import re
+import stat
 import tomllib
 from collections.abc import Iterable
 from pathlib import Path
@@ -54,18 +55,14 @@ def normalize_harness_slug(harness: str) -> str:
 def load_toml(path: Path, *, required: bool = False) -> dict[str, Any]:
     """Load a TOML table, raising ConfigError if a required file is missing or any present file is invalid."""
     try:
-        exists = path.exists()
-    except OSError as error:
-        raise ConfigError(f"failed to stat {path}: {error}") from error
-    if not exists:
+        st = path.stat()
+    except FileNotFoundError as error:
         if required:
-            raise ConfigError(f"required TOML file not found: {path}")
+            raise ConfigError(f"required TOML file not found: {path}") from error
         return {}
-    try:
-        is_file = path.is_file()
     except OSError as error:
         raise ConfigError(f"failed to stat {path}: {error}") from error
-    if not is_file:
+    if not stat.S_ISREG(st.st_mode):
         raise ConfigError(f"TOML layer is not a file: {path}")
     try:
         # utf-8-sig: Windows editors can save a byte-order mark, which tomllib rejects.
