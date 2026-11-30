@@ -616,6 +616,28 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         self.assertEqual(res_proj.returncode, 0, res_proj.stderr)
         self.assertEqual(json.loads(res_proj.stdout)["modules.acme.depth"], "project-shallow")
 
+        # Also verify documented folders like `.agent/skills` and `.cline/skills` discover defaults automatically.
+        for extra_rel in (".agent/skills", ".cline/skills"):
+            extra_proj = self.root / f"proj-{extra_rel.split('/')[0].lstrip('.')}"
+            _write(
+                extra_proj / "_bmad" / "config.toml",
+                '[core]\nproject_name = "ep"\noutput_folder = "{project-root}/_bmad-output"\n',
+            )
+            _write(
+                extra_proj / extra_rel / "bmod-docdir" / "bmod.toml",
+                '[bmod]\ncode = "docdir"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
+                'skills = ["docdir-run"]\npre_install_message = ""\npost_install_message = ""\n'
+                '[bmod.defaults]\ntool_dir = "discovered"\n',
+            )
+            res_extra = _run(
+                BMAD_SCRIPTS / "resolve_config.py",
+                ["--project-root", str(extra_proj), "--key", "modules.docdir.tool_dir"],
+                cwd=extra_proj,
+                env=_isolated_home_env(self.empty_home),
+            )
+            self.assertEqual(res_extra.returncode, 0, res_extra.stderr)
+            self.assertEqual(json.loads(res_extra.stdout)["modules.docdir.tool_dir"], "discovered")
+
         # Unresolvable Path.home degrades without error.
         with mock.patch("pathlib.Path.home", side_effect=RuntimeError("no home")):
             layers = config_utils.central_config_layers(project)
@@ -869,7 +891,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         self.assertFalse(central_chk["ok"])
         self.assertIn("invalid-module-defaults", {e["kind"] for e in central_chk["errors"]})
 
-    def test_greptile_regressions_render_roots_sibling_defaults_list_elements_and_harness_checks(self):
+    def test_render_roots_sibling_defaults_list_elements_and_harness_checks(self):
         # 1. render() honors explicit skill_roots before home skill_dir.parent.
         proj = self.root / "render-prio"
         proj_skills = proj / ".claude" / "skills"
