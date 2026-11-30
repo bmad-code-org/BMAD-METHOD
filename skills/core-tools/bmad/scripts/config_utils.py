@@ -608,7 +608,7 @@ def load_module_defaults(
     *,
     project_roots: Iterable[Path] = (),
 ) -> dict[str, Any]:
-    """Load shipped unasked `[bmod.defaults]` from installed `bmod.toml` records (lowest central layer)."""
+    """Load shipped `[bmod.config_defaults]` from installed `bmod.toml` records (lowest central layer)."""
     roots = [r for r in skill_roots] if skill_roots is not None else discover_default_skill_roots(project_roots)
     if not roots:
         return {}
@@ -637,7 +637,7 @@ def load_module_defaults(
             code = bmod_table.get("code")
             if not isinstance(code, str) or not code.strip():
                 continue
-            raw_defaults = bmod_table.get("defaults")
+            raw_defaults = bmod_table.get("config_defaults")
             if raw_defaults is None:
                 continue
             if not isinstance(raw_defaults, dict) or code in raw_defaults:
@@ -675,17 +675,18 @@ def central_config_layers_for_roots(
     *,
     require_project: bool = True,
     skill_roots: Iterable[Path] | None = None,
+    include_module_defaults: bool = True,
 ) -> tuple[dict[str, Any], ...]:
     """Load central config layers across ordered `_bmad/` roots in ascending precedence (lowest -> highest).
 
     Precedence:
-      1. Shipped module `[bmod.defaults]` (if any installed module declares unasked defaults)
+      1. Shipped module `[bmod.config_defaults]` (if enabled and any installed module declares unasked defaults)
       2. Team layers per root (`_bmad/config.toml` then `_bmad/custom/config.toml` in root order)
       3. Personal layers per root (`_bmad/custom/config.user.toml` or read-only worktree fallback in root order)
     """
     roots = tuple(project_roots)
     layers: list[dict[str, Any]] = []
-    if roots or skill_roots is not None:
+    if include_module_defaults and (roots or skill_roots is not None):
         defaults_layer = load_module_defaults(skill_roots, project_roots=roots)
         if defaults_layer:
             layers.append(defaults_layer)
@@ -703,25 +704,43 @@ def central_config_layers(
     *,
     require_project: bool = True,
     skill_roots: Iterable[Path] | None = None,
+    include_module_defaults: bool = True,
 ) -> tuple[dict[str, Any], ...]:
     """Load central config layers in ascending precedence (lowest -> highest).
 
     Precedence:
-      1. Shipped module `[bmod.defaults]` (lowest, when present)
+      1. Shipped module `[bmod.config_defaults]` (lowest, when present and enabled)
       2. <project-root>/_bmad/config.toml             (project defaults, required unless require_project=False)
       3. <project-root>/_bmad/custom/config.toml      (team overrides, optional)
       4. <project-root>/_bmad/custom/config.user.toml (or read-only main-checkout fallback in a linked worktree)
     """
     if project_root is None:
-        if skill_roots is not None:
+        if include_module_defaults and skill_roots is not None:
             defaults_layer = load_module_defaults(skill_roots)
             return (defaults_layer,) if defaults_layer else ()
         return ()
-    return central_config_layers_for_roots((project_root,), require_project=require_project, skill_roots=skill_roots)
+    return central_config_layers_for_roots(
+        (project_root,),
+        require_project=require_project,
+        skill_roots=skill_roots,
+        include_module_defaults=include_module_defaults,
+    )
 
 
-def load_central_config(project_root: Path, *, skill_roots: Iterable[Path] | None = None) -> dict[str, Any]:
-    return merge_layers(central_config_layers(project_root, require_project=True, skill_roots=skill_roots))
+def load_central_config(
+    project_root: Path,
+    *,
+    skill_roots: Iterable[Path] | None = None,
+    include_module_defaults: bool = True,
+) -> dict[str, Any]:
+    return merge_layers(
+        central_config_layers(
+            project_root,
+            require_project=True,
+            skill_roots=skill_roots,
+            include_module_defaults=include_module_defaults,
+        )
+    )
 
 
 def _normalize_rule_patterns(raw_match: Any, *, source: Path, index: int) -> tuple[str, ...]:
@@ -1307,7 +1326,7 @@ def _discover_module_schemas(
                         q_keys.add(q["key"])
             d_keys: set[str] = set()
             d_open: set[str] = set()
-            raw_defaults = bmod_table.get("defaults")
+            raw_defaults = bmod_table.get("config_defaults")
             if raw_defaults is not None:
                 if not isinstance(raw_defaults, dict) or code in raw_defaults:
                     errors.append(
@@ -1315,7 +1334,7 @@ def _discover_module_schemas(
                             "kind": "invalid-module-defaults",
                             "file": str(manifest),
                             "key": f"modules.{code}",
-                            "message": f"invalid [bmod.defaults] in {manifest}",
+                            "message": f"invalid [bmod.config_defaults] in {manifest}",
                         }
                     )
                 else:

@@ -24,6 +24,7 @@ Other everyday requests work the same way:
 - "Hey BMad, tell Amelia to always check our internal component library before writing new UI primitives."
 - "Hey BMad, make Mary always include a one-line risk summary when she creates a brief, just for me."
 - "Hey BMad, set my personal writing voice guide at `.local/my-voice.md` for facilitated documents, just for me."
+- "For all BMad workflows on this team, always read `docs/api-standards.md` as a persistent fact and append a one-line outcome summary to `docs/run-log.md` when done" — `bmad-customize` writes a `[[rules]]` entry in `_bmad/custom/rules.toml` and verifies it with `resolve_customization.py --check` (personal cross-skill rules, such as "just for me across all agents," go to `_bmad/custom/rules.user.toml`).
 
 `bmad-customize` handles agent behavior, workflow settings, and document templates end to end. You do not need to know which underlying skill or file owns a setting before asking.
 
@@ -80,7 +81,7 @@ To build custom personas, themed casts, or reusable focus groups, ask `bmad-part
 
 ## Shared Project Configuration
 
-Shared project settings such as where BMad writes output, your active initiative, and module setup answers are initialized by `bmad setup` (writing team defaults to `_bmad/config.toml` and personal choices to `_bmad/custom/config.user.toml`). To override central or module settings afterward — including team overrides in `_bmad/custom/config.toml`, personal overrides in `_bmad/custom/config.user.toml`, or defaults shipped in `[bmod.defaults]` — ask `bmad-customize` or `bmad`, without editing `_bmad/config.toml` manually.
+Shared project settings such as where BMad writes output, your active initiative, and module setup answers are initialized by `bmad setup` (writing team defaults to `_bmad/config.toml` and personal choices to `_bmad/custom/config.user.toml`). To override central or module settings afterward — including team overrides in `_bmad/custom/config.toml`, personal overrides in `_bmad/custom/config.user.toml`, or defaults declared in `[bmod.config_defaults]` — ask `bmad-customize` or `bmad`, without editing `_bmad/config.toml` manually.
 
 ## How Configuration Layers Work
 

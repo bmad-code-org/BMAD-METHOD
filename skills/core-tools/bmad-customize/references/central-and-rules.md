@@ -42,7 +42,7 @@ Setup creates and upgrades `_bmad/config.toml`, so never edit `_bmad/config.toml
 
 Effective central config merges four layers in ascending priority:
 
-1. Shipped module `[bmod.defaults]` (lowest, read from installed module records)
+1. Shipped module `[bmod.config_defaults]` (lowest runtime fallback when a key is not in `_bmad/config.toml`, read from installed module records)
 2. `_bmad/config.toml` (setup defaults)
 3. `{project-root}/_bmad/custom/config.toml` (team overrides)
 4. `{project-root}/_bmad/custom/config.user.toml` (personal overrides; or read-only main-checkout fallback inside a fresh linked worktree)

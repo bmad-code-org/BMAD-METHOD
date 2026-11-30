@@ -98,7 +98,7 @@ def main() -> int:
         type=Path,
         action="append",
         default=[],
-        help="Active skills root holding installed module defaults (`[bmod.defaults]`), repeatable, first wins.",
+        help="Active skills root holding installed module defaults (`[bmod.config_defaults]`), repeatable, first wins.",
     )
     parser.add_argument(
         "--key",

@@ -146,7 +146,7 @@ def scan_skills(
                     code = bmod_table.get("code")
                     if isinstance(code, str) and code.strip() and code not in seen_module_codes:
                         seen_module_codes.add(code)
-                        raw_defaults = bmod_table.get("defaults")
+                        raw_defaults = bmod_table.get("config_defaults")
                         raw_questions = bmod_table.get("config_questions")
                         q_keys = (
                             [
