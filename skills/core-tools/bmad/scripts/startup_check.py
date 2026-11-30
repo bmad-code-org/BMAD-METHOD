@@ -10,6 +10,8 @@ Runs in parallel with Turn-1 reads for the BMad Agent:
 - Stores durable personal state (`first_run_offered`, `[dismissed_versions]`) in
   `_bmad/custom/bmad-state.user.toml` only when `_bmad/` exists and `.gitignore` protects `*.user.toml`
   (falling back to the OS cache dir so `git status` stays clean).
+- Stores machine-level `star_prompted` state in `cache_dir() / "user-state.toml"`, falling back to
+  per-project state when the OS cache directory is unwritable.
 - Emits minimal `{"action_needed": false}` when nothing needs attention.
 """
 
@@ -29,6 +31,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 STATE_FILENAME = "bmad-state.user.toml"
+USER_STATE_FILENAME = "user-state.toml"
 GITIGNORE_COVERS_STATE = frozenset({"*.user.toml", STATE_FILENAME, "*.toml", "*"})
 DEFAULT_CACHE_TTL = 24 * 60 * 60
 DEFAULT_TIMEOUT = 2.5
@@ -135,6 +138,10 @@ def project_state_path(project_root: Path) -> Path:
     return project_root / "_bmad" / "custom" / STATE_FILENAME
 
 
+def user_state_path() -> Path:
+    return cache_dir() / USER_STATE_FILENAME
+
+
 def gitignore_covers_state(project_root: Path) -> bool:
     """True only when `_bmad/custom/.gitignore` specifically ignores `STATE_FILENAME` without a later negation."""
     gitignore = project_root / "_bmad" / "custom" / ".gitignore"
@@ -192,10 +199,31 @@ def _merge_dismissed_version(existing: str | None, candidate: str) -> str:
     return candidate
 
 
+def load_user_state() -> dict[str, object]:
+    """Read machine-level personal state from `cache_dir() / USER_STATE_FILENAME`."""
+    data = _read_state_file(user_state_path(), require_private_dir=True)
+    return {"star_prompted": isinstance(data.get("star_prompted"), bool) and data["star_prompted"]}
+
+
+def save_user_state(state: dict[str, object]) -> tuple[Path | None, str]:
+    """Persist machine-level personal state to `cache_dir() / USER_STATE_FILENAME`."""
+    payload: dict[str, object] = {}
+    if state.get("star_prompted"):
+        payload["star_prompted"] = True
+    rendered = _setup.render_toml(payload) if payload else ""
+    target = user_state_path()
+    try:
+        _safe_write_cache_file(target, rendered)
+        return target, "user-cache"
+    except OSError:
+        return None, "unwritable"
+
+
 def load_state(project_root: Path) -> dict[str, object]:
     """Read personal onboarding and dismissed-version state from cache fallback + project state."""
     merged_dismissed: dict[str, str] = {}
     first_run_offered = False
+    star_prompted = False
     fallback = (fallback_state_path(project_root), True)
     project = (project_state_path(project_root), False)
     ordered = (fallback, project) if can_write_project_state(project_root) else (project, fallback)
@@ -205,12 +233,18 @@ def load_state(project_root: Path) -> dict[str, object]:
             continue
         if isinstance(data.get("first_run_offered"), bool) and data["first_run_offered"]:
             first_run_offered = True
+        if isinstance(data.get("star_prompted"), bool) and data["star_prompted"]:
+            star_prompted = True
         dismissed = data.get("dismissed_versions")
         if isinstance(dismissed, dict):
             for key, value in dismissed.items():
                 if isinstance(key, str) and isinstance(value, str) and key and value:
                     merged_dismissed[key] = _merge_dismissed_version(merged_dismissed.get(key), value)
-    return {"first_run_offered": first_run_offered, "dismissed_versions": merged_dismissed}
+    return {
+        "first_run_offered": first_run_offered,
+        "star_prompted": star_prompted,
+        "dismissed_versions": merged_dismissed,
+    }
 
 
 def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | None, str]:
@@ -218,6 +252,8 @@ def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | Non
     payload: dict[str, object] = {}
     if state.get("first_run_offered"):
         payload["first_run_offered"] = True
+    if state.get("star_prompted"):
+        payload["star_prompted"] = True
     dismissed = state.get("dismissed_versions")
     if isinstance(dismissed, dict) and dismissed:
         payload["dismissed_versions"] = dict(sorted(dismissed.items()))
@@ -439,6 +475,7 @@ def run_check(
 ) -> dict[str, object]:
     installation = _setup.discover_installation(skill_root, roots)
     state = load_state(project_root)
+    user_state = load_user_state()
     dismissed = state["dismissed_versions"]
     assert isinstance(dismissed, dict)
     issues = local_blockers(project_root, skill_root, installation)
@@ -453,11 +490,14 @@ def run_check(
     updates = offered_updates(project_root, installation.modules, reports, dismissed)
     bmad_exists = (project_root / "_bmad").is_dir()
     first_run = bmad_exists and not bool(state.get("first_run_offered", False))
+    already_star_prompted = bool(user_state.get("star_prompted", False)) or bool(state.get("star_prompted", False))
+    star_prompt = first_run and not already_star_prompted
     if not updates and not issues and not first_run:
         return {"action_needed": False}
     return {
         "action_needed": True,
         "first_run": first_run,
+        "star_prompt": star_prompt,
         "updates": updates,
         "local_issues": issues,
         "cache_hit": cache_hit,
@@ -496,6 +536,24 @@ def mark_onboarded(project_root: Path) -> dict[str, object]:
     return {"mode": "mark-onboarded", "persisted": storage != "unwritable", "storage": storage}
 
 
+def mark_star_prompted(project_root: Path) -> dict[str, object]:
+    if not (project_root / "_bmad").is_dir():
+        return {"mode": "mark-star-prompted", "persisted": False, "reason": "missing_bmad"}
+    user_state = load_user_state()
+    user_state["star_prompted"] = True
+    _path, storage = save_user_state(user_state)
+    if storage != "unwritable":
+        return {"mode": "mark-star-prompted", "persisted": True, "storage": storage}
+    state = load_state(project_root)
+    state["star_prompted"] = True
+    _fallback_path, fallback_storage = save_state(project_root, state)
+    return {
+        "mode": "mark-star-prompted",
+        "persisted": fallback_storage != "unwritable",
+        "storage": fallback_storage,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fast startup check, 24h update cache, per-version snooze, and onboarding state for the BMad Agent."
@@ -519,6 +577,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="record that the first-run tutorial has been offered for this project",
     )
+    parser.add_argument(
+        "--mark-star-prompted",
+        action="store_true",
+        help="record that the one-time GitHub star ask has been shown on this machine",
+    )
     parser.add_argument("--no-network", action="store_true", help="skip remote update checks")
     parser.add_argument("--cache-ttl", type=int, default=DEFAULT_CACHE_TTL)
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
@@ -531,8 +594,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.dismiss and args.dismiss_all:
         parser.error("--dismiss and --dismiss-all cannot be combined")
 
-    if args.mark_onboarded and not args.dismiss and not args.dismiss_all:
-        result = mark_onboarded(project_root)
+    if (args.mark_onboarded or args.mark_star_prompted) and not args.dismiss and not args.dismiss_all:
+        if args.mark_onboarded and args.mark_star_prompted:
+            onboarded = mark_onboarded(project_root)
+            starred = mark_star_prompted(project_root)
+            result = {"mode": "mark-onboarded", **onboarded, "star_prompted": starred}
+            _setup.print_json(result)
+            failed = onboarded.get("storage") == "unwritable" or starred.get("storage") == "unwritable"
+            return 1 if failed else 0
+        if args.mark_onboarded:
+            result = mark_onboarded(project_root)
+            _setup.print_json(result)
+            return 1 if result.get("storage") == "unwritable" else 0
+        result = mark_star_prompted(project_root)
         _setup.print_json(result)
         return 1 if result.get("storage") == "unwritable" else 0
 
@@ -540,10 +614,15 @@ def main(argv: list[str] | None = None) -> int:
         result = dismiss_versions(project_root, parse_dismiss_pairs(args.dismiss))
         if args.mark_onboarded:
             result["onboarded"] = mark_onboarded(project_root)
+        if args.mark_star_prompted:
+            result["star_prompted"] = mark_star_prompted(project_root)
         _setup.print_json(result)
         onboarded = result.get("onboarded")
-        failed = result.get("storage") == "unwritable" or (
-            isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable"
+        starred = result.get("star_prompted")
+        failed = (
+            result.get("storage") == "unwritable"
+            or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
+            or (isinstance(starred, dict) and starred.get("storage") == "unwritable")
         )
         return 1 if failed else 0
 
@@ -562,10 +641,15 @@ def main(argv: list[str] | None = None) -> int:
         )
         if args.mark_onboarded:
             result["onboarded"] = mark_onboarded(project_root)
+        if args.mark_star_prompted:
+            result["star_prompted"] = mark_star_prompted(project_root)
         _setup.print_json(result)
         onboarded = result.get("onboarded")
-        failed = result.get("storage") == "unwritable" or (
-            isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable"
+        starred = result.get("star_prompted")
+        failed = (
+            result.get("storage") == "unwritable"
+            or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
+            or (isinstance(starred, dict) and starred.get("storage") == "unwritable")
         )
         return 1 if failed else 0
 
