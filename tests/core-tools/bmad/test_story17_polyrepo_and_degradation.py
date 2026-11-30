@@ -994,18 +994,27 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         _write(
             ws_sparse / "_bmad" / "custom" / "config.toml",
             '[core.knowledge_sources.docs]\nkind = "path"\ntarget = "team-docs"\n\n'
-            '[core.artifact_destinations.site]\nkind = "path"\ntarget = "team-out"\nfor = ["*"]\n',
+            '[core.knowledge_sources.wiki]\nkind = "path"\ntarget = "team-wiki"\n\n'
+            '[core.artifact_destinations.site]\nkind = "path"\ntarget = "team-out"\nfor = ["*"]\n\n'
+            '[core.artifact_destinations.portal]\nkind = "path"\ntarget = "team-portal"\nfor = ["*"]\n',
         )
         _write(
             ws_sparse / "_bmad" / "custom" / "config.user.toml",
             '[core.knowledge_sources.docs]\ntarget = "personal-docs"\n\n'
-            '[core.artifact_destinations.site]\ntarget = "personal-out"\n',
+            '[core.knowledge_sources.wiki]\ntarget = "space=Docs"\n\n'
+            '[core.artifact_destinations.site]\ntarget = "personal-out"\n\n'
+            '[core.artifact_destinations.portal]\ntarget = "space=Portal"\n',
         )
         _write(ws_sparse / "personal-docs" / "note.md", "# Personal\n")
         _write(ws_sparse / "personal-out" / ".keep", "")
         inner_sparse = ws_sparse / "services" / "web"
         _init_git_repo(inner_sparse)
         _install_bmad_runtime(inner_sparse, project_name="web")
+        _write(
+            inner_sparse / "_bmad" / "custom" / "config.toml",
+            '[core.knowledge_sources.wiki]\nkind = "mcp"\ntool = "atlassian"\n\n'
+            '[core.artifact_destinations.portal]\nkind = "mcp"\ntool = "atlassian"\n',
+        )
         rs_sparse = _run(
             BMAD_SCRIPTS / "resolve_config.py",
             ["--project-root", str(inner_sparse), "--resolve-sources", "--resolve-destinations"],
@@ -1014,14 +1023,20 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         )
         self.assertEqual(rs_sparse.returncode, 0, rs_sparse.stderr)
         sparse_payload = json.loads(rs_sparse.stdout)
+        sources_by_id = {s["id"]: s for s in sparse_payload["knowledge_sources"]["sources"]}
+        dests_by_id = {d["id"]: d for d in sparse_payload["artifact_destinations"]["destinations"]}
         self.assertEqual(
-            sparse_payload["knowledge_sources"]["sources"][0]["target"],
+            sources_by_id["docs"]["target"],
             (ws_sparse / "personal-docs").resolve().as_posix(),
         )
+        self.assertEqual(sources_by_id["wiki"]["kind"], "mcp")
+        self.assertEqual(sources_by_id["wiki"]["target"], "space=Docs")
         self.assertEqual(
-            sparse_payload["artifact_destinations"]["destinations"][0]["target"],
+            dests_by_id["site"]["target"],
             (ws_sparse / "personal-out").resolve().as_posix(),
         )
+        self.assertEqual(dests_by_id["portal"]["kind"], "mcp")
+        self.assertEqual(dests_by_id["portal"]["target"], "space=Portal")
 
 
 if __name__ == "__main__":

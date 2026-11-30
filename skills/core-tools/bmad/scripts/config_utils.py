@@ -1149,25 +1149,29 @@ def central_config_layers_for_roots(
             layers.append(defaults_layer)
     anchor_outer = len(roots) > 1
     inner_root = roots[-1] if roots else None
-    effective_outer: dict[str, Any] = {}
+    effective_merged: dict[str, Any] = merge_layers(layers) if (anchor_outer and layers) else {}
     for root in roots:
         bmad_dir = root / "_bmad"
         for layer in (
             load_toml(bmad_dir / "config.toml", required=require_project and root == inner_root),
             load_toml(bmad_dir / "custom" / "config.toml"),
         ):
-            if anchor_outer and root != inner_root:
-                anchored = _anchor_layer_paths(layer, root, prior_merged=effective_outer)
-                effective_outer = merge_layers((effective_outer, anchored))
-                layers.append(anchored)
+            if anchor_outer:
+                resolved_layer = (
+                    _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
+                )
+                effective_merged = merge_layers((effective_merged, resolved_layer))
+                layers.append(resolved_layer)
             else:
                 layers.append(layer)
     for root in roots:
         layer = _user_layer_for_root(root)
-        if anchor_outer and root != inner_root:
-            anchored = _anchor_layer_paths(layer, root, prior_merged=effective_outer)
-            effective_outer = merge_layers((effective_outer, anchored))
-            layers.append(anchored)
+        if anchor_outer:
+            resolved_layer = (
+                _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
+            )
+            effective_merged = merge_layers((effective_merged, resolved_layer))
+            layers.append(resolved_layer)
         else:
             layers.append(layer)
     return tuple(layers)
