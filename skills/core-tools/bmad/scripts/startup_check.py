@@ -600,7 +600,7 @@ def main(argv: list[str] | None = None) -> int:
             starred = mark_star_prompted(project_root)
             result = {"mode": "mark-onboarded", **onboarded, "star_prompted": starred}
             _setup.print_json(result)
-            failed = onboarded.get("storage") == "unwritable" or starred.get("storage") == "unwritable"
+            failed = onboarded.get("storage") == "unwritable" or not starred.get("persisted")
             return 1 if failed else 0
         if args.mark_onboarded:
             result = mark_onboarded(project_root)
@@ -608,7 +608,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if result.get("storage") == "unwritable" else 0
         result = mark_star_prompted(project_root)
         _setup.print_json(result)
-        return 1 if result.get("storage") == "unwritable" else 0
+        return 0 if result.get("persisted") else 1
 
     if args.dismiss:
         result = dismiss_versions(project_root, parse_dismiss_pairs(args.dismiss))
@@ -622,7 +622,7 @@ def main(argv: list[str] | None = None) -> int:
         failed = (
             result.get("storage") == "unwritable"
             or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
-            or (isinstance(starred, dict) and starred.get("storage") == "unwritable")
+            or (isinstance(starred, dict) and not starred.get("persisted"))
         )
         return 1 if failed else 0
 
@@ -649,7 +649,7 @@ def main(argv: list[str] | None = None) -> int:
         failed = (
             result.get("storage") == "unwritable"
             or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
-            or (isinstance(starred, dict) and starred.get("storage") == "unwritable")
+            or (isinstance(starred, dict) and not starred.get("persisted"))
         )
         return 1 if failed else 0
 
