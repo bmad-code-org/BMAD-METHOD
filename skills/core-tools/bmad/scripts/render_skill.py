@@ -16,7 +16,7 @@ import shutil
 import stat
 import sys
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date, time
 from pathlib import Path
 from typing import Any
@@ -28,11 +28,15 @@ sys.dont_write_bytecode = True
 
 from config_utils import (  # noqa: E402
     ConfigError,
+    apply_worktree_path_fallbacks,
+    central_config_layers_for_roots,
+    discover_default_skill_roots,
+    find_bmad_roots,
     find_project_root,
     is_path_field,
-    load_central_config,
-    load_customization,
+    load_customization_for_roots,
     load_toml,
+    merge_layers,
     resolve_worktree_path_fallback,
     structural_merge,
 )
@@ -119,20 +123,30 @@ def _leaf_paths(table: dict[str, Any], prefix: str = "") -> set[str]:
 
 def _declares(defaults: dict[str, Any], path: str) -> bool:
     node: Any = defaults
-    for part in path.split("."):
-        if not isinstance(node, dict) or part not in node:
+    parts = path.split(".")
+    for index, part in enumerate(parts):
+        if not isinstance(node, dict):
+            return False
+        if index > 0 and len(node) == 0:
+            # Open subtable in customize.toml (an empty `{}` table): allow user-defined keys below it.
+            return True
+        if part not in node:
             return False
         node = node[part]
     return True
 
 
-def _check_persistent_layers(project_root: Path, skill_dir: Path, defaults: dict[str, Any] | None) -> None:
+def _check_persistent_layers(
+    project_roots: Iterable[Path] | Path, skill_dir: Path, defaults: dict[str, Any] | None
+) -> None:
     """A persistent override may only set keys the skill declares; a stale or misspelled key halts."""
-    custom_dir = project_root / "_bmad" / "custom"
-    for layer in (custom_dir / f"{skill_dir.name}.toml", custom_dir / f"{skill_dir.name}.user.toml"):
-        undeclared = sorted(path for path in _leaf_paths(load_toml(layer)) if not _declares(defaults or {}, path))
-        if undeclared:
-            raise RenderError(f"{layer} sets keys {skill_dir.name} does not declare: {', '.join(undeclared)}")
+    roots = (project_roots,) if isinstance(project_roots, Path) else tuple(project_roots)
+    for root in roots:
+        custom_dir = root / "_bmad" / "custom"
+        for layer in (custom_dir / f"{skill_dir.name}.toml", custom_dir / f"{skill_dir.name}.user.toml"):
+            undeclared = sorted(path for path in _leaf_paths(load_toml(layer)) if not _declares(defaults or {}, path))
+            if undeclared:
+                raise RenderError(f"{layer} sets keys {skill_dir.name} does not declare: {', '.join(undeclared)}")
 
 
 def _lookup(data: dict[str, Any], dotted_path: str, label: str) -> Any:
@@ -687,7 +701,13 @@ def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, A
 
 
 def render(
-    project_root: Path, skill_dir: Path, *, overrides: Path | None = None, assignments: list[str] | None = None
+    project_root: Path,
+    skill_dir: Path,
+    *,
+    overrides: Path | None = None,
+    assignments: list[str] | None = None,
+    skill_roots: tuple[Path, ...] = (),
+    include_workspace: bool = True,
 ) -> Path:
     project_root = project_root.resolve(strict=True)
     skill_dir = skill_dir.resolve(strict=True)
@@ -696,11 +716,18 @@ def render(
 
     sources = _load_sources(skill_dir)
     assets = _load_assets(skill_dir)
-    central = load_central_config(project_root)
+    roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
+    effective_root = roots[-1]
+    discovered = tuple(discover_default_skill_roots(roots)) if not skill_roots else ()
+    effective_skill_roots = tuple(
+        dict.fromkeys((*(root.resolve() for root in skill_roots), *discovered, skill_dir.parent))
+    )
+    central_layers = central_config_layers_for_roots(roots, require_project=True, skill_roots=effective_skill_roots)
+    central = apply_worktree_path_fallbacks(merge_layers(central_layers), effective_root)
     has_customization = bool(overrides is not None or assignments) or (skill_dir / "customize.toml").is_file()
     defaults = load_toml(skill_dir / "customize.toml", required=True) if has_customization else None
-    _check_persistent_layers(project_root, skill_dir, defaults)
-    customization = load_customization(project_root, skill_dir) if has_customization else {}
+    _check_persistent_layers(roots, skill_dir, defaults)
+    customization = load_customization_for_roots(roots, skill_dir) if has_customization else {}
     supplied: set[str] = set()
     if defaults is not None:
         file_layer, command_layer = _invocation_customization(defaults, overrides, assignments or [])
@@ -764,7 +791,7 @@ def render(
     return destination / "workflow.md"
 
 
-def _resolve_project_root(raw: str | None) -> Path:
+def _resolve_project_root(raw: str | None, *, include_workspace: bool = True) -> Path:
     """The explicit `--project-root`, else the nearest folder containing `_bmad/` via cwd walk-up or linked-worktree
     `commondir`, else the project of an installed `_bmad/scripts/` copy.
 
@@ -772,12 +799,13 @@ def _resolve_project_root(raw: str | None) -> Path:
     """
     if raw is not None:
         return Path(raw)
-    found = find_project_root()
+    found = find_project_root(include_workspace=include_workspace)
     if found is not None:
         return found
-    scripts = Path(os.path.abspath(__file__)).parent
-    if scripts.name == "scripts" and scripts.parent.name == "_bmad":
-        return scripts.parent.parent
+    if include_workspace:
+        scripts = Path(os.path.abspath(__file__)).parent
+        if scripts.name == "scripts" and scripts.parent.name == "_bmad":
+            return scripts.parent.parent
     raise RenderError("project root not found; pass --project-root pointing to the folder containing _bmad/")
 
 
@@ -897,6 +925,11 @@ def main() -> int:
         default=[],
         help="a skills root the host has active, in precedence order, project roots first (repeatable)",
     )
+    parser.add_argument(
+        "--no-workspace",
+        action="store_true",
+        help="read only the resolved repo's own _bmad/ root without inheriting an outer workspace root",
+    )
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
@@ -910,11 +943,19 @@ def main() -> int:
                     f"this skill requires render_skill.py version {args.require_version}, "
                     f"but this project has version {RENDERER_VERSION}; update the bmad skill, then run bmad setup in this project"
                 )
-        project_root = _resolve_project_root(args.project_root)
+        include_workspace = not args.no_workspace
+        project_root = _resolve_project_root(args.project_root, include_workspace=include_workspace)
         roots = tuple(args.root)
         skill_dir = _resolve_skill_dir(args.skill, project_root, roots)
         report_owed_setup(skill_dir.resolve(), project_root.resolve(), roots)
-        entry = render(project_root, skill_dir, overrides=args.overrides, assignments=args.assignments)
+        entry = render(
+            project_root,
+            skill_dir,
+            overrides=args.overrides,
+            assignments=args.assignments,
+            skill_roots=roots,
+            include_workspace=include_workspace,
+        )
         # Printed, not named: a file the model is told to read may be read only in part.
         workflow = entry.read_text(encoding="utf-8")
     except (ConfigError, RenderError, OSError, UnicodeError, ValueError) as error:

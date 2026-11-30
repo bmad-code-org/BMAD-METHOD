@@ -35,6 +35,8 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from config_utils import (  # noqa: E402
+    find_git_repo_root,
+    find_linked_workspace_root,
     find_local_bmad_root,
     find_project_root,
     find_worktree_boundary,
@@ -628,15 +630,22 @@ def _resolve_cli_project_root(raw: Path | None, *, mutating: bool = False) -> Pa
     if raw is not None:
         return raw.resolve()
     if mutating:
-        boundary = find_worktree_boundary()
+        wt_boundary = find_worktree_boundary()
+        boundary = wt_boundary or find_git_repo_root()
         local = find_local_bmad_root(stop_at=boundary)
         if local is not None:
             return local
         discovered = find_project_root()
         if discovered is not None:
+            linked_ws = find_linked_workspace_root()
+            if linked_ws is not None and discovered == linked_ws:
+                via = "outside the current repository (via bmad.workspace)"
+            elif wt_boundary is not None:
+                via = "via linked git worktree"
+            else:
+                via = "outside the current repository"
             raise RuntimeError(
-                f"found _bmad/ at {discovered} via linked git worktree; "
-                f"pass --project-root {discovered} to update its state explicitly"
+                f"found _bmad/ at {discovered} {via}; pass --project-root {discovered} to update its state explicitly"
             )
     else:
         discovered = find_project_root()

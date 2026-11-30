@@ -436,7 +436,7 @@ class DetectEnvTests(unittest.TestCase):
             written = json.loads(write.stdout)
             self.assertEqual(written["status"], "written")
             self.assertEqual(written["scope"], "project")
-            self.assertEqual(Path(written["path"]), root / "_bmad" / "custom" / "config.user.toml")
+            self.assertEqual(Path(written["path"]), (root / "_bmad" / "custom" / "config.user.toml").resolve())
 
     def test_review_edge_cases_long_inline_json_nan_utf8_partial_toggle_and_project_clis(self):
         with tempfile.TemporaryDirectory() as temp_dir:

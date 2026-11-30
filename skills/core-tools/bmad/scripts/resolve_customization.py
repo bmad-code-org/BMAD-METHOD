@@ -13,7 +13,15 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 try:
-    from config_utils import ConfigError, find_project_root, load_customization
+    from config_utils import (
+        ConfigError,
+        check_customization,
+        find_bmad_roots,
+        find_project_root,
+        has_matching_custom_rule,
+        load_customization_for_roots,
+        worktree_fallback_custom_file_path,
+    )
 except ModuleNotFoundError as error:
     if error.name != "tomllib":
         raise
@@ -40,7 +48,7 @@ def script_project_root() -> Path | None:
     return None
 
 
-def candidate_project_roots(skill_dir: Path) -> list[Path]:
+def candidate_project_roots(skill_dir: Path, *, include_workspace: bool = True) -> list[Path]:
     """Plausible project roots, most trustworthy first.
 
     The working directory leads because the project is where the user is working,
@@ -48,11 +56,16 @@ def candidate_project_roots(skill_dir: Path) -> list[Path]:
     `~`, and any `~/_bmad` there would otherwise mask the real project's overrides.
     """
     ordered: list[Path] = []
-    for root in (
-        find_project_root(fallback_to_git=True),
-        script_project_root(),
-        find_project_root(skill_dir, fallback_to_git=True),
-    ):
+    candidates = (
+        (
+            find_project_root(fallback_to_git=True),
+            script_project_root(),
+            find_project_root(skill_dir, fallback_to_git=True),
+        )
+        if include_workspace
+        else (find_project_root(fallback_to_git=False, include_workspace=False),)
+    )
+    for root in candidates:
         if root is not None and root not in ordered:
             ordered.append(root)
     return ordered
@@ -61,9 +74,13 @@ def candidate_project_roots(skill_dir: Path) -> list[Path]:
 def has_override(root: Path, skill_name: str) -> bool:
     custom_dir = root / "_bmad" / "custom"
     try:
-        return any((custom_dir / name).is_file() for name in (f"{skill_name}.toml", f"{skill_name}.user.toml"))
+        if any((custom_dir / name).is_file() for name in (f"{skill_name}.toml", f"{skill_name}.user.toml")):
+            return True
     except OSError:
         return False
+    if worktree_fallback_custom_file_path(root, f"{skill_name}.user.toml") is not None:
+        return True
+    return has_matching_custom_rule(custom_dir, skill_name, project_root=root)
 
 
 def warn_on_masked_override(chosen: Path, rejected: list[Path], skill_name: str) -> None:
@@ -120,18 +137,42 @@ def main() -> int:
         help="A skills root the host has active, in precedence order, project roots first (repeatable). "
         "Without it, the setup preflight makes no claim about other skills or the module record.",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Validate overrides and matching cross-skill rules against shipped customize.toml schema and local file: refs.",
+    )
+    parser.add_argument(
+        "--no-workspace",
+        action="store_true",
+        help="Read only the resolved repo's own _bmad/ root without inheriting an outer workspace root.",
+    )
     args = parser.parse_args()
+
+    if args.check and args.key:
+        parser.error("--check cannot be combined with --key")
 
     try:
         skill_dir = Path(args.skill).resolve()
+        include_workspace = not args.no_workspace
         if args.project_root:
             project_root = Path(args.project_root).resolve()
         else:
-            candidates = candidate_project_roots(skill_dir)
+            candidates = candidate_project_roots(skill_dir, include_workspace=include_workspace)
             project_root = candidates[0] if candidates else None
             if project_root is not None:
                 warn_on_masked_override(project_root, candidates[1:], skill_dir.name)
-        merged = load_customization(project_root, skill_dir)
+        if project_root is None:
+            roots: tuple[Path, ...] = ()
+        elif not include_workspace:
+            roots = (project_root,)
+        else:
+            roots = find_bmad_roots(project_root) or (project_root,)
+        if args.check:
+            report = check_customization(roots, skill_dir)
+            write_json_stdout(report)
+            return 0 if report["ok"] else 1
+        merged = load_customization_for_roots(roots, skill_dir)
     except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1

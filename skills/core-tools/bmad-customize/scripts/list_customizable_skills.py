@@ -30,6 +30,7 @@ produced.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import sys
 import tomllib
@@ -42,7 +43,34 @@ import frontmatter  # noqa: E402
 
 # Top-level TOML blocks that indicate a customization surface.
 SURFACE_KEYS = ("agent", "workflow")
-RESERVED_CUSTOM_FILES: frozenset[str] = frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
+_FALLBACK_RESERVED_CUSTOM_FILES: frozenset[str] = frozenset(
+    {"config.toml", "config.user.toml", "bmad-state.user.toml", "rules.toml", "rules.user.toml"}
+)
+
+
+def _load_reserved_custom_files() -> frozenset[str]:
+    """Load shared `RESERVED_CUSTOM_FILES` from sibling `bmad/scripts/config_utils.py` when present."""
+    sibling_scripts = Path(__file__).resolve().parents[2] / "bmad" / "scripts"
+    if not (sibling_scripts / "config_utils.py").is_file():
+        return _FALLBACK_RESERVED_CUSTOM_FILES
+    inserted = False
+    try:
+        if str(sibling_scripts) not in sys.path:
+            sys.path.insert(0, str(sibling_scripts))
+            inserted = True
+        from config_utils import RESERVED_CUSTOM_FILES as shared_reserved
+
+        if isinstance(shared_reserved, frozenset):
+            return shared_reserved
+    except Exception:
+        pass
+    finally:
+        if inserted and sys.path and sys.path[0] == str(sibling_scripts):
+            sys.path.pop(0)
+    return _FALLBACK_RESERVED_CUSTOM_FILES
+
+
+RESERVED_CUSTOM_FILES: frozenset[str] = _load_reserved_custom_files()
 
 
 def default_skills_root() -> Path:
@@ -88,12 +116,14 @@ def scan_skills(
     skills_roots: list[Path],
     project_root: Path,
 ) -> dict:
-    """Scan each skills root for directories that contain a customize.toml."""
+    """Scan each skills root for customizable skills, module manifests, rules, and central config surfaces."""
     agents: list[dict] = []
     workflows: list[dict] = []
+    modules: list[dict] = []
     errors: list[str] = []
     scanned_roots: list[str] = []
     seen_names: set[str] = set()
+    seen_module_codes: set[str] = set()
     custom_dir = project_root / "_bmad" / "custom"
 
     for root in skills_roots:
@@ -103,20 +133,56 @@ def scan_skills(
         scanned_roots.append(str(root))
 
         for skill_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+            skill_name = skill_dir.name
+            first_seen = skill_name not in seen_names
+
+            bmod_toml = skill_dir / "bmod.toml"
+            if first_seen and bmod_toml.is_file():
+                bmod_data = load_customize(bmod_toml)
+                if bmod_data is None:
+                    errors.append(f"failed to parse {bmod_toml}")
+                elif isinstance(bmod_data.get("bmod"), dict):
+                    bmod_table = bmod_data["bmod"]
+                    code = bmod_table.get("code")
+                    if isinstance(code, str) and code.strip() and code not in seen_module_codes:
+                        seen_module_codes.add(code)
+                        raw_defaults = bmod_table.get("config_defaults")
+                        raw_questions = bmod_table.get("config_questions")
+                        q_keys = (
+                            [
+                                q["key"]
+                                for q in raw_questions
+                                if isinstance(q, dict) and isinstance(q.get("key"), str) and q["key"]
+                            ]
+                            if isinstance(raw_questions, list)
+                            else []
+                        )
+                        modules.append(
+                            {
+                                "code": code,
+                                "name": skill_name,
+                                "manifest_path": str(bmod_toml),
+                                "defaults": copy.deepcopy(raw_defaults) if isinstance(raw_defaults, dict) else {},
+                                "question_keys": q_keys,
+                            }
+                        )
+
             customize_toml = skill_dir / "customize.toml"
             if not customize_toml.is_file():
+                if (skill_dir / "SKILL.md").is_file() or bmod_toml.is_file():
+                    seen_names.add(skill_name)
                 continue
 
             data = load_customize(customize_toml)
             if data is None:
                 errors.append(f"failed to parse {customize_toml}")
+                seen_names.add(skill_name)
                 continue
 
-            skill_name = skill_dir.name
             # If a skill with this name was already found in an earlier
             # root, skip it — roots are scanned in the order provided, so
             # the first occurrence wins.
-            if skill_name in seen_names:
+            if not first_seen:
                 continue
             seen_names.add(skill_name)
 
@@ -151,12 +217,34 @@ def scan_skills(
                 else:
                     workflows.append(entry)
 
+    setup_config = project_root / "_bmad" / "config.toml"
+    team_central = custom_dir / "config.toml"
+    user_central = custom_dir / "config.user.toml"
+    team_rules = custom_dir / "rules.toml"
+    user_rules = custom_dir / "rules.user.toml"
+
     return {
         "project_root": str(project_root),
         "scanned_roots": scanned_roots,
         "custom_dir": str(custom_dir),
         "agents": agents,
         "workflows": workflows,
+        "modules": modules,
+        "central_config": {
+            "setup_config_path": str(setup_config),
+            "team_override_path": str(team_central),
+            "user_override_path": str(user_central),
+            "has_setup_config": setup_config.is_file(),
+            "has_team_override": team_central.is_file(),
+            "has_user_override": user_central.is_file(),
+            "setup_owned_files": ["_bmad/config.toml"],
+        },
+        "rules": {
+            "team_rules_path": str(team_rules),
+            "user_rules_path": str(user_rules),
+            "has_team_rules": team_rules.is_file(),
+            "has_user_rules": user_rules.is_file(),
+        },
         "errors": errors,
     }
 

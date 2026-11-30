@@ -22,6 +22,7 @@ Run with `--status`; it writes nothing. On a first install (`bmad_exists` false)
 - `absent_skills` are skills the user opted out of or that are new to the module, and `unmet_recommendations` are suggested additions. Both are optional, not faults.
 - `newer-available` and `pinned` updates include a clickable `changelog_url` when available — show it beside the version jump so the user knows what changed.
 - `scope_warning`: project and global BMad installs are mixed, which causes partial updates and shadowing; surface the warning clearly.
+- `workspace_link`: when present with `status` other than `"ok"`, warn that `git config bmad.workspace` points to a missing, unreadable, or uninitialized workspace target.
 - `plugin-managed`: relay its `instruction`; the plugin updates the module.
 - `pinned`: the install is held at a tag, so `npx skills update` cannot raise it. Relay its `instruction`; run its `install` only if the user wants the newer version.
 - `unknown-version`: the installed copy predates module records; `npx skills update` fixes it.
@@ -73,7 +74,7 @@ If `not_removed` is non-empty, `--clean` exits 1 with the JSON report: show the 
 
 **Migrations.** Do steps 1 and 2 of `references/migrate.md`, Find and Match. Name each that applies with its `title`, `from` and `to`, and ask; on yes, continue with its steps 3 and 4.
 
-**Answers.** On a first install, note `core.output_folder` (keep `{project-root}/_bmad-output` for a single repo; for multi-repo or polyrepo, recommend a shared folder such as `../_bmad-output` or an existing sibling output folder and offer to set it). When the user asks to view or change saved settings, show the relevant `answers` (including `core.project_name`, `core.output_folder`, and module defaults/answers with each value and file) and edit `core.<key>` or `modules.<code>.<key>` in that file on confirmation.
+**Answers.** On a first install, or when the user asks to view or change saved settings, show the relevant `answers` from the setup run (including `core.project_name`, `core.output_folder`, and module defaults/answers, each with its value and file) and offer to change any. On a first install, note that planning output goes to `core.output_folder`. Keep `{project-root}/_bmad-output` for a single repo; when an answer says the workspace is one of several repos (multi-repo, polyrepo), recommend putting shared config and output in a common parent workspace folder or linking scattered repos with `git config bmad.workspace <path-to-workspace>` (or keeping a shared `../_bmad-output` sibling folder), and note that `core.standalone = true` disables outer workspace inheritance for a repo when needed. Edit `core.<key>` or `modules.<code>.<key>` in that file on confirmation.
 
 **Models, capabilities, tooling, sources, and destinations.** Run `uv run --no-cache "{skill-root}/scripts/detect_env.py" scan --project-root "{project-root}"`, adding each `--root "<folder>"` (and `--harness "<slug>"` when known). It detects local CLIs, installed tool skills, and whether `[core.models]` / `[core.capabilities]` are already saved in this project.
 

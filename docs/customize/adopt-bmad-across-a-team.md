@@ -9,10 +9,11 @@ When you roll BMad out to a team, you want every developer, designer, and PM to 
 
 Choose where a rule belongs by how broadly it applies:
 
+- Rules that span multiple skills matching a name pattern belong in `_bmad/custom/rules.toml` (`_bmad/custom/rules.user.toml` for personal rules) through `bmad-customize`.
 - Rules that apply whenever an engineer does implementation or review work belong on Amelia (`bmad-agent-dev`).
 - Rules that apply to every structured document across Mary, John, Sally, Winston, Nadia, and Clio belong on `bmad-facilitate`.
 - Rules that apply to one document type (such as every PRD or brief) belong in a template extension under `_bmad/custom/facilitate-templates/`.
-- Shared repository settings (such as output folder or a brand design system) belong in `bmad setup`.
+- Shared central or module settings belong in `bmad setup` (`_bmad/config.toml`) for initial answers, and in `_bmad/custom/config.toml` through `bmad-customize` for team overrides.
 
 :::tip[Start with `bmad-customize` for Every Recipe]
 You do not need to hand-author TOML files to roll these out. Open chat, invoke `/bmad-customize`, and paste or adapt the plain-English request at the start of each recipe. `bmad-customize` creates the right file under `_bmad/custom/` and verifies the merged result. For the full TOML schema and merge rules, see [Configuration and Customization Reference](../reference/configuration.md).
@@ -133,6 +134,23 @@ BMad customizations load when a BMad skill runs. For short, universal rules that
 | Agent customization | Every workflow that agent runs | Role focus, tool defaults, and persistent domain rules |
 | Workflow or template customization | One workflow or one document type | Review depth, required sections, editorial standards, publishing hooks |
 | Shared project config (`bmad setup`) | Whole project | Output folder, design system, and module setup answers |
+
+## Multi-Repo and Worktree Topologies
+
+You can organize `_bmad/` and your installed skills to fit single-repo or multi-repo projects on any AI harness:
+
+| Topology | Where `_bmad/` and planning live | How each repo connects |
+| --- | --- | --- |
+| **Single repository** | `<repo>/_bmad/` and `<repo>/_bmad-output/` | Automatic upward discovery from anywhere inside the repo |
+| **Shared-parent polyrepo** | `<workspace>/_bmad/` and shared planning output (`_bmad-output/` or a dedicated folder such as `_bmad-obeya/`) above sibling repos | Sibling repos automatically inherit the parent workspace; a repo with its own `_bmad/` stacks team and personal overrides on top |
+| **Scattered polyrepo** | `<workspace>/_bmad/` in a separate folder (such as a dedicated planning repo) | Run `git config bmad.workspace <path-to-workspace>` in each linked repo (and optionally point workspace `core.output_folder` at `{project-root}/_bmad-obeya`) |
+| **Out-of-tree worktrees** | Main checkout's `_bmad/` or linked `bmad.workspace` | Resolved automatically through `.git` `commondir`, reading main-checkout `*.user.toml` files read-only until worktree-local files exist |
+
+- **Per-repo opt-out:** Add `standalone = true` under `[core]` in a repo's `_bmad/config.toml` or `_bmad/custom/config*.toml` to keep workspace inheritance off for that repo, or pass `--no-workspace` to `resolve_config.py`, `resolve_customization.py`, `render_skill.py`, `tickets.py`, or `read_store.py`.
+- **Where skills live (harness discovery):** Skills remain separate from `_bmad/` so they keep working even inside repositories where `bmad setup` has not been run yet. Some AI harnesses (such as Antigravity) stop skill discovery at a repository's `.git` boundary, so skills placed only in a shared-parent folder above sibling repos can be hidden when a session opens inside a child repo:
+  - **User-global install** (`~/.agents/skills/`, `~/.claude/skills/`, `~/.codex/skills/`, etc.) works everywhere across scattered repos, shared-parent repos, and worktrees regardless of `.git` boundaries.
+  - **Repo-local install** (`.claude/skills/`, `.agents/skills/`, `.agent/skills/`, `.cline/skills/`, `.codex/skills/`, `.cursor/skills/`, `.windsurf/skills/`) pins exact skill versions inside each repository when a harness stops at `.git` or clones are scattered.
+  - **Shared-parent install** only reaches child sessions on harnesses that walk past `.git` (or when sessions open at the shared workspace root itself).
 
 ## Troubleshooting
 

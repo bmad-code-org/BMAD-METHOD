@@ -56,6 +56,9 @@ def _run_json(cmd):
     """Run a resolver script and parse its JSON stdout. None on any failure."""
     global _last_error
     _last_error = ""
+    if len(cmd) >= 2 and not Path(cmd[1]).is_file():
+        _last_error = f"shared script not found: {cmd[1]}"
+        return None
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=60)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -81,13 +84,21 @@ def _load_toml(path: Path):
         return {}
 
 
+def _scripts_dir(project_root: Path, skill_root: Path) -> Path:
+    """Locate BMad shared scripts from `_bmad/scripts`, falling back to sibling `bmad/scripts` when `_bmad` is absent."""
+    for candidate in (project_root / "_bmad" / "scripts", skill_root.parent / "bmad" / "scripts"):
+        if candidate.is_dir():
+            return candidate
+    return project_root / "_bmad" / "scripts"
+
+
 def load_roster(project_root: Path, skill_root: Path):
     """(agents, guests, groups, resolved_ok) from the skills installed beside this one.
 
     agents are {code: entry} for the default room. guests are the other
     roster members, available by name or through a group, as in party mode.
     """
-    scripts = project_root / "_bmad" / "scripts"
+    scripts = _scripts_dir(project_root, skill_root)
     data = _run_json(
         [sys.executable, str(scripts / "roster.py"), "--skill", str(skill_root), "--project-root", str(project_root)]
     )
@@ -152,7 +163,7 @@ def find_party_skill(project_root: Path, skill_root: Path):
 
 def load_party_workflow(project_root: Path, party_skill: Path):
     """Merged [workflow] table for bmad-party-mode (base + user overrides)."""
-    resolver = project_root / "_bmad" / "scripts" / "resolve_customization.py"
+    resolver = _scripts_dir(project_root, party_skill) / "resolve_customization.py"
     data = _run_json(
         [
             sys.executable,
