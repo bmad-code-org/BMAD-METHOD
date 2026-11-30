@@ -18,7 +18,7 @@ A module is a set of related skills packaged with metadata so the BMad Agent (`b
 | **[Creative](../creative/creative.md)** (`creative`) | Clio, the Creative Director: voice-grounded talks, essays, scripts, stories, characters, worlds, presentations, and studio rooms in one creative record folder | `npx skills add bmad-code-org/BMAD-METHOD/skills/creative --skill '*'` |
 | **[Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/)** (`tea`) | Murat's risk-based test strategy, automation, test review, traceability, and release-gate decisions | `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise --skill '*'` |
 | **[BMad Loop](https://github.com/bmad-code-org/bmad-loop)** | Deterministic CLI/TUI orchestrator for unattended epic builds, reviews, verification, and commits | `uv tool install "bmad-loop[tui] @ git+https://github.com/bmad-code-org/bmad-loop.git"` |
-| **[Game Dev Studio (GDS)](https://game-dev-studio-docs.bmad-method.org/)** (`gds`) | Game design documents and game-aware planning for Unity, Unreal, Godot, Roblox, and custom engines *(currently v6.12 — see its docs)* | [Game Dev Studio docs](https://game-dev-studio-docs.bmad-method.org/) |
+| **[Game Dev Studio (GDS)](https://game-dev-studio-docs.bmad-method.org/)** (`gds`) | Game design documents and game-aware planning for Unity, Unreal, Godot, Roblox, and custom engines *(currently v6.12 — v7 coming soon)* | [Game Dev Studio docs](https://game-dev-studio-docs.bmad-method.org/) |
 
 Creative replaces the older Creative Intelligence Suite (`cis`), and Toolsmith replaces BMad Builder (`bmb`); `bmad setup` offers to remove any retired skills still installed. TEA's `bmad-tea-automate` provides deeper test coverage than the built-in `bmad-qa-generate-e2e-tests`; see [Test Completed Work](../build/test-completed-work.md) to choose between them.
 
@@ -37,7 +37,7 @@ Choose your coding tool and keep the project or global installation scope consis
 
 Next, open your coding tool's chat and ask the BMad Agent to run `bmad setup <code>` (for example, `bmad setup founder` or `bmad setup tea`). Setup asks the module's configuration questions, installs any helper scripts under `_bmad/<code>/`, and offers any migrations the module ships. Ask for `bmad status` afterward to confirm the installed module and version.
 
-Any repository following the BMad module layout installs the same way, including local folders, pinned tags (`owner/repo#v1.2.0`), or the latest development branch (`bmad-code-org/BMAD-METHOD/skills/<module>#dev`).
+Any repository following the BMad module layout installs the same way, including local folders, pinned tags (`owner/repo#v1.2.0`), or a specific branch (`owner/repo#<branch>`).
 
 ## Remove a Module
 
@@ -56,11 +56,7 @@ If a module is installed globally, removing it deletes those global skill folder
 
 When you talk to the BMad Agent, it runs a fast startup check (cached for 24 hours) for missing or stale `_bmad/` scripts and newer module releases. When an update is available, it shows the version jump with a changelog link and offers to update. If you decline an update, the BMad Agent records that version as dismissed so it stays quiet until a strictly newer release ships.
 
-You can also check live at any time with `bmad status`, or run `bmad setup` to update and keep scripts and configuration in sync. To track the latest fixes and new modules between tagged releases on `BMAD-METHOD`, append `#dev` to the module path (for example, `npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools#dev --skill '*'`). When a module was installed from a pinned tag and a newer release exists, both startup notices and `bmad status` report it as `pinned` (because `npx skills update` stays on that tag) and give the exact `npx skills add owner/repo#<tag> --skill '*'` command to move to the new release.
-
-:::caution[Updating `#dev` Installs]
-Because `bmad setup` compares against released versions on `main`, it will not pull newer commits on `dev` automatically. Update `#dev` installs by running `npx skills update` directly in your terminal, then run `bmad setup` to refresh `_bmad/` and clean up renamed or removed skills.
-:::
+You can also check live at any time with `bmad status`, or run `bmad setup` to update and keep scripts and configuration in sync. When a module was installed from a pinned tag and a newer release exists, both startup notices and `bmad status` report it as `pinned` (because `npx skills update` stays on that tag) and give the exact `npx skills add owner/repo#<tag> --skill '*'` command to move to the new release. Releases land frequently on `main`; if you install from `#dev` to test unreleased work, update with `npx skills update` followed by `bmad setup` (since `bmad setup` compares against released versions on `main`).
 
 ## Create Your Own Module
 
