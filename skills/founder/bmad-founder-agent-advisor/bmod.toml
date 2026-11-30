@@ -1,6 +1,6 @@
 [bmod]
 code = "founder"
-version = "7.1.0"
+version = "7.1.1-next"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/founder"
 required_skills = [
   { skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
