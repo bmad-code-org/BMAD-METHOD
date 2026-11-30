@@ -11,7 +11,7 @@ Clio (`bmad-creative-agent-director`) works from a simple rule: anything publish
 
 Instead of describing your style with vague adjectives like `"punchy"` or `"conversational"`, Clio builds a voice bible from 3 to 5 real pieces or talk transcripts you actually wrote or spoke. She quotes your real openings, transitions, sentence rhythm, and natural filler words to keep versus cut, and calculates your real speaking speed (words per minute) when transcripts include durations.
 
-You can keep your voice bible inside one project (`creative/voice-bible.md`) or save it in your home folder (`~/.bmad/voice-bible.md`) so your personal voice carries across every project you open.
+By default your voice bible lives in your project's creative record (`creative/voice-bible.md`), or you can point `modules.creative.voice_guide` in `_bmad/custom/config.user.toml` at an existing voice guide path you maintain elsewhere.
 
 ## Braindump First, Then Weave in Your Own Words
 

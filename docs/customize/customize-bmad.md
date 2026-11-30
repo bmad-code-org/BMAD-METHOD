@@ -23,7 +23,7 @@ Other everyday requests work the same way:
 
 - "Hey BMad, tell Amelia to always check our internal component library before writing new UI primitives."
 - "Hey BMad, make Mary always include a one-line risk summary when she creates a brief, just for me."
-- "Hey BMad, set my personal writing voice guide at `~/.bmad/voice-bible.md` for facilitated documents."
+- "Hey BMad, set my personal writing voice guide at `.local/my-voice.md` for facilitated documents, just for me."
 
 `bmad-customize` handles agent behavior, workflow settings, and document templates end to end. You do not need to know which underlying skill or file owns a setting before asking.
 
@@ -47,7 +47,7 @@ Every customization falls into one of four areas:
 Every customization can apply to the whole team or to you alone:
 
 - Team overrides live in committed files such as `_bmad/custom/<skill>.toml` and `_bmad/custom/facilitate-templates/`, so anyone who pulls the repository inherits them automatically.
-- Personal overrides live in gitignored files such as `_bmad/custom/<skill>.user.toml` and `~/.bmad/facilitate-templates/`, layering on top of team defaults for preferences only you want, such as tone, extra estimates, or a personal voice guide.
+- Personal overrides live in gitignored files such as `_bmad/custom/<skill>.user.toml` and `_bmad/custom/config.user.toml`, layering on top of team defaults for preferences only you want, such as tone, extra template libraries, or a personal voice guide.
 
 When `bmad-customize` writes an override, tell it whether the rule is for your team or just for you. To undo a customization, ask `bmad-customize` to remove it or delete the file from `_bmad/custom/`.
 

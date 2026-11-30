@@ -56,7 +56,6 @@ output = "{output_folder}/{active_initiative}/{id}-{slug}"
 # overrides this skill, so point only at sources you control.
 template_libraries = [
   "{project-root}/_bmad/custom/facilitate-templates",
-  "~/.bmad/facilitate-templates",
 ]
 
 # Design guidance applied to every HTML view, over each template's own: a CSS file, a design-system
@@ -74,7 +73,7 @@ visuals = "Wherever a reader would take in a picture faster than the paragraph i
 # Otherwise a calling agent's own `view` and `visuals` win for its runs.
 view = ""
 
-# Optional path to a personal writing/speaking voice guide (e.g. ~/.bmad/voice-bible.md), set via
+# Optional path to a personal writing/speaking voice guide, set via
 # _bmad/custom/bmad-facilitate.user.toml when you want first-person author-voiced documents across modules
-# to follow your voice. Empty leaves non-Creative runs in their plain register; callers pass their own.
+# to follow your voice. Empty leaves runs in their plain register; callers pass their own.
 voice_guide = ""

@@ -70,9 +70,7 @@ def write_json_stdout(output) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Resolve BMad central config across global (~/.bmad) and project (_bmad) TOML layers."
-    )
+    parser = argparse.ArgumentParser(description="Resolve BMad central config across project (_bmad) TOML layers.")
     parser.add_argument(
         "--project-root",
         "-p",
@@ -108,7 +106,7 @@ def main() -> int:
     parser.add_argument(
         "--resolve-sources",
         action="store_true",
-        help="Resolve read-in knowledge sources ([core.knowledge_sources.<id>]) across global and project layers.",
+        help="Resolve read-in knowledge sources ([core.knowledge_sources.<id>]) across project config layers.",
     )
     parser.add_argument(
         "--scope",

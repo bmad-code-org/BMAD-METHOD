@@ -135,7 +135,10 @@ def github_files(m: re.Match) -> list[tuple[str, str]]:
 def read_source(source: str) -> list[tuple[str, str]]:
     """(file, text) for each markdown file a source holds."""
     if "://" not in source:
-        path = Path(source).expanduser()
+        try:
+            path = Path(source).expanduser()
+        except RuntimeError as e:
+            raise OSError(str(e)) from e
         files = sorted(path.glob("*.md")) if path.is_dir() else [path]
         return [(str(f), f.read_text(encoding="utf-8-sig")) for f in files]
     m = GITHUB.match(source)
@@ -148,7 +151,13 @@ def read_source(source: str) -> list[tuple[str, str]]:
 
 def beside(file: str, value: str) -> str:
     """`value`, a path relative to `file`, made usable from anywhere. A bare name stays a name."""
-    if not value or "://" in value or value.startswith("{") or Path(value).is_absolute() or not Path(value).suffix:
+    if (
+        not value
+        or "://" in value
+        or value.startswith(("{", "~"))
+        or Path(value).is_absolute()
+        or not Path(value).suffix
+    ):
         return value
     return urljoin(file, value) if "://" in file else str(Path(file).parent / value)
 
@@ -171,8 +180,11 @@ def is_lint_script_path(value: str, base_file: str = "") -> bool:
         return True
     if base_file and "://" not in base_file and (Path(base_file).parent / value).is_file():
         return True
-    if Path(value).expanduser().is_file():
-        return True
+    try:
+        if Path(value).expanduser().is_file():
+            return True
+    except (RuntimeError, OSError):
+        pass
     first = value.split(None, 1)[0].lower()
     if first in COMMAND_RUNNERS:
         return False
@@ -190,7 +202,10 @@ def module_libraries(roots: list[str], folder_name: str = MODULE_FOLDER) -> list
     """The `folder_name` folder of each module record, once each, roots in order."""
     libraries: dict[Path, str] = {}
     for root in roots:
-        base = Path(root).expanduser()
+        try:
+            base = Path(root).expanduser()
+        except (RuntimeError, OSError):
+            continue
         # A source checkout may group a module's skills in a folder of their own, such as `skills/founder/`.
         for folder in sorted(base.glob(f"*/{folder_name}")) + sorted(base.glob(f"*/*/{folder_name}")):
             try:
@@ -318,18 +333,24 @@ def scan(sources: list[str]) -> dict:
     extensions: dict[str, list[dict]] = {}
     shadowed, unreachable, tool_sources, orphaned, missing = [], [], [], [], []
     for source in sources:
-        if "://" not in source and not Path(source).expanduser().exists():
-            if any(c.isspace() for c in source.strip()) and "/" not in source and "\\" not in source:
-                tool_sources.append(source)
-            else:
-                missing.append(source)
-            continue
+        if "://" not in source:
+            try:
+                source_exists = Path(source).expanduser().exists()
+            except (RuntimeError, OSError) as e:
+                unreachable.append({"source": source, "reason": str(e)})
+                continue
+            if not source_exists:
+                if any(c.isspace() for c in source.strip()) and "/" not in source and "\\" not in source:
+                    tool_sources.append(source)
+                else:
+                    missing.append(source)
+                continue
         try:
             files = read_source(source)
         except subprocess.CalledProcessError as e:
             unreachable.append({"source": source, "reason": e.stderr.strip() or str(e)})
             continue
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
+        except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:
             unreachable.append({"source": source, "reason": str(e)})
             continue
         for file, text in files:
@@ -488,7 +509,10 @@ def absolute(value: str) -> str:
     slashes so no backslash needs escaping in YAML."""
     if not value or "://" in value or value.startswith("{") or not Path(value).suffix:
         return value
-    return Path(value).expanduser().resolve().as_posix()
+    try:
+        return Path(value).expanduser().resolve().as_posix()
+    except (RuntimeError, OSError):
+        return value
 
 
 def absolute_lint(value: str) -> str:
@@ -646,7 +670,11 @@ def main(argv: list[str]) -> int:
             )
             return 1
         if args.merge:
-            out = Path(args.merge).expanduser()
+            try:
+                out = Path(args.merge).expanduser()
+            except (RuntimeError, OSError) as e:
+                print(json.dumps({"error": f"cannot merge `{args.template}`: {e}"}, indent=2))
+                return 1
             try:
                 text = merged(result["templates"][0])
             except ValueError as e:  # frontmatter set_fields cannot rewrite, such as a flow mapping

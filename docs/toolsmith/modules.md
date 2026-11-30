@@ -109,7 +109,7 @@ Help is powered by `knowledge.py` for both the `bmad` skill and direct on-demand
 
 - **Skill-owned (`[skill.help]` in each `bmod.toml` + optional `<skill>/help/<topic>.md`):** Each skill's `phase`, concise `when`, optional `not_when`, `writes`, and `after`, plus skill-specific deep guides.
 - **Module-owned (`help/routing.toml` + cross-cutting `help/<topic>.md`):** Module `role`, `not_for`, `rules`, decision-first `[[routes]]`, optional cross-module `[[slots]]` and external `[[sources]]`, plus cross-cutting domain topics.
-- **Project/user custom knowledge:** Plain `.md` guides in `_bmad/custom/knowledge/` or `~/.bmad/knowledge/` (same frontmatter: `title`, `when`, `tags`, `related`) and `[[knowledge.sources]]` pointers (`id`, `when`, `how`, `tags`, `agents`) in `_bmad/custom/config.toml` index alongside shipped help automatically.
+- **Project custom knowledge:** Plain `.md` guides in `_bmad/custom/knowledge/` (same frontmatter: `title`, `when`, `tags`, `related`) and `[[knowledge.sources]]` pointers (`id`, `when`, `how`, `tags`, `agents`) in `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` index alongside shipped help automatically.
 
 ## Depend on Other Skills
 

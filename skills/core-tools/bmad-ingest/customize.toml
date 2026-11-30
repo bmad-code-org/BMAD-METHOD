@@ -38,5 +38,4 @@ notes_folder = "{output_folder}/notes"
 # extend (`extends: <id>`) a template, put a file in the first folder.
 template_libraries = [
   "{project-root}/_bmad/custom/ingest-templates",
-  "~/.bmad/ingest-templates",
 ]

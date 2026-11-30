@@ -52,7 +52,7 @@ def project_hash(project_root: Path) -> str:
     return hashlib.sha256(str(project_root.resolve()).encode("utf-8")).hexdigest()[:16]
 
 
-def cache_dir() -> Path:
+def cache_dir() -> Path | None:
     xdg = os.environ.get("XDG_CACHE_HOME", "").strip()
     if xdg:
         return Path(xdg) / "bmad"
@@ -60,16 +60,20 @@ def cache_dir() -> Path:
         local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
         if local_app_data:
             return Path(local_app_data) / "bmad" / "cache"
+    try:
+        home = Path.home()
+    except (RuntimeError, OSError):
+        return None
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Caches" / "bmad"
-    return Path.home() / ".cache" / "bmad"
+        return home / "Library" / "Caches" / "bmad"
+    return home / ".cache" / "bmad"
 
 
 def _is_safe_cache_dir(directory: Path) -> bool:
     """Reject missing, symlinked, or foreign-owned cache directories."""
-    if _setup.is_link(directory):
-        return False
     try:
+        if _setup.is_link(directory):
+            return False
         st = os.lstat(directory)
     except OSError:
         return False
@@ -82,9 +86,9 @@ def _is_safe_cache_dir(directory: Path) -> bool:
 
 def _ensure_private_cache_dir(directory: Path) -> bool:
     """Create a private per-user cache directory and verify it is a plain directory owned by the current user."""
-    if _setup.is_link(directory):
-        return False
     try:
+        if _setup.is_link(directory):
+            return False
         directory.mkdir(parents=True, exist_ok=True)
     except OSError:
         return False
@@ -126,20 +130,23 @@ def _safe_write_cache_file(target: Path, content: str) -> None:
     _atomic_write_file(target, content, mode=0o600)
 
 
-def updates_cache_path(project_root: Path) -> Path:
-    return cache_dir() / f"updates-{project_hash(project_root)}.json"
+def updates_cache_path(project_root: Path) -> Path | None:
+    base = cache_dir()
+    return base / f"updates-{project_hash(project_root)}.json" if base is not None else None
 
 
-def fallback_state_path(project_root: Path) -> Path:
-    return cache_dir() / f"state-{project_hash(project_root)}.toml"
+def fallback_state_path(project_root: Path) -> Path | None:
+    base = cache_dir()
+    return base / f"state-{project_hash(project_root)}.toml" if base is not None else None
 
 
 def project_state_path(project_root: Path) -> Path:
     return project_root / "_bmad" / "custom" / STATE_FILENAME
 
 
-def user_state_path() -> Path:
-    return cache_dir() / USER_STATE_FILENAME
+def user_state_path() -> Path | None:
+    base = cache_dir()
+    return base / USER_STATE_FILENAME if base is not None else None
 
 
 def gitignore_covers_state(project_root: Path) -> bool:
@@ -181,7 +188,10 @@ def can_write_project_state(project_root: Path) -> bool:
 def _read_state_file(path: Path, *, require_private_dir: bool = False) -> dict[str, object]:
     if require_private_dir and not _is_safe_cache_dir(path.parent):
         return {}
-    if not path.is_file() or _setup.is_link(path):
+    try:
+        if not path.is_file() or _setup.is_link(path):
+            return {}
+    except OSError:
         return {}
     try:
         parsed = tomllib.loads(path.read_text(encoding="utf-8-sig"))
@@ -201,7 +211,8 @@ def _merge_dismissed_version(existing: str | None, candidate: str) -> str:
 
 def load_user_state() -> dict[str, object]:
     """Read machine-level personal state from `cache_dir() / USER_STATE_FILENAME`."""
-    data = _read_state_file(user_state_path(), require_private_dir=True)
+    target = user_state_path()
+    data = _read_state_file(target, require_private_dir=True) if target is not None else {}
     return {"star_prompted": isinstance(data.get("star_prompted"), bool) and data["star_prompted"]}
 
 
@@ -212,6 +223,8 @@ def save_user_state(state: dict[str, object]) -> tuple[Path | None, str]:
         payload["star_prompted"] = True
     rendered = _setup.render_toml(payload) if payload else ""
     target = user_state_path()
+    if target is None:
+        return None, "unwritable"
     try:
         _safe_write_cache_file(target, rendered)
         return target, "user-cache"
@@ -224,9 +237,13 @@ def load_state(project_root: Path) -> dict[str, object]:
     merged_dismissed: dict[str, str] = {}
     first_run_offered = False
     star_prompted = False
-    fallback = (fallback_state_path(project_root), True)
+    fallback_path = fallback_state_path(project_root)
     project = (project_state_path(project_root), False)
-    ordered = (fallback, project) if can_write_project_state(project_root) else (project, fallback)
+    if fallback_path is None:
+        ordered: tuple[tuple[Path, bool], ...] = (project,)
+    else:
+        fallback = (fallback_path, True)
+        ordered = (fallback, project) if can_write_project_state(project_root) else (project, fallback)
     for path, require_private_dir in ordered:
         data = _read_state_file(path, require_private_dir=require_private_dir)
         if not data:
@@ -266,6 +283,8 @@ def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | Non
         except OSError:
             pass
     fallback = fallback_state_path(project_root)
+    if fallback is None:
+        return None, "unwritable"
     try:
         _safe_write_cache_file(fallback, rendered)
         return fallback, "cache"
@@ -275,9 +294,12 @@ def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | Non
 
 def _read_updates_cache(project_root: Path) -> dict[str, object] | None:
     path = updates_cache_path(project_root)
-    if not _is_safe_cache_dir(path.parent):
+    if path is None or not _is_safe_cache_dir(path.parent):
         return None
-    if not path.is_file() or _setup.is_link(path):
+    try:
+        if not path.is_file() or _setup.is_link(path):
+            return None
+    except OSError:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -298,6 +320,8 @@ def _write_updates_cache(
     now: float,
 ) -> None:
     path = updates_cache_path(project_root)
+    if path is None:
+        return
     payload = {
         "checked_at": now,
         "modules": {

@@ -71,11 +71,11 @@ release,Rollback,"How is this change undone?|Who can run the rollback?"
 
 ## Replace a Shipped Template
 
-`bmad-facilitate` searches project and personal libraries before installed modules, and the first match for an id wins. To replace a shipped template outright, copy it (plus any rubric or catalog it references) from the module's `doc-templates/` folder into `_bmad/custom/facilitate-templates/`, keep the same `template:` id, and edit the copy.
+`bmad-facilitate` searches `_bmad/custom/facilitate-templates/` and configured libraries before installed modules, and the first match for an id wins. To replace a shipped template outright, copy it (plus any rubric or catalog it references) from the module's `doc-templates/` folder into `_bmad/custom/facilitate-templates/`, keep the same `template:` id, and edit the copy.
 
 ## Use More Than One Library
 
-`template_libraries` lists template sources in search order, defaulting to `{project-root}/_bmad/custom/facilitate-templates` followed by `~/.bmad/facilitate-templates`. Ask `bmad-customize` to append extra sources (or add them to `_bmad/custom/bmad-facilitate.toml`):
+`template_libraries` lists template sources in search order, defaulting to `{project-root}/_bmad/custom/facilitate-templates`. Ask `bmad-customize` to append extra sources (or add them to `_bmad/custom/bmad-facilitate.toml`):
 
 ```toml
 # _bmad/custom/bmad-facilitate.toml
@@ -260,7 +260,7 @@ When two extensions conflict, the first in library search order wins. Rules that
 `bmad-facilitate` exposes two workflow-level content controls through `bmad-customize` (stored in `_bmad/custom/bmad-facilitate.toml` or `.user.toml`):
 
 - `visuals` holds one instruction governing how aggressively documents use tables, Mermaid diagrams, inline SVGs, and generated images. By default, `bmad-facilitate` creates a visual whenever a diagram communicates faster than prose. Replace `visuals` (for example, `"Tables and Mermaid diagrams only. No image files."`) to restrict output forms; template-specific `diagram:` and `writing` comments still win on their own sections.
-- `voice_guide` holds an optional path to a personal writing or speaking voice guide (such as `~/.bmad/voice-bible.md`), normally set in `_bmad/custom/bmad-facilitate.user.toml`. When set, first-person author-voiced documents across modules follow your voice rather than a neutral register (Creative module runs also support `modules.creative.voice_guide`).
+- `voice_guide` holds an optional path to a personal writing or speaking voice guide (such as `{project-root}/creative/voice-bible.md` or another explicit path), normally set in `_bmad/custom/bmad-facilitate.user.toml`. When set, first-person author-voiced documents across modules follow your voice rather than a neutral register (Creative module runs also support `modules.creative.voice_guide`).
 
 ## Control Self-Contained HTML Views
 
@@ -283,7 +283,7 @@ For example, adding a `layout` comment above the first heading shapes how a temp
 HTML artifacts are fidelity-checked against the finalized markdown and companions before presentation so no unsupported facts enter and no settled decisions, metrics, rules, or open questions are dropped.
 
 :::tip[Templates Bundled with an Agent]
-An agent inside a module automatically offers templates in its module's `doc-templates/` folder that list the agent in `agents`. A standalone agent outside a module ships templates in its `assets/` folder and lists that folder in its `template_libraries`. Because project and personal libraries are searched first, your local overrides still take priority.
+An agent inside a module automatically offers templates in its module's `doc-templates/` folder that list the agent in `agents`. A standalone agent outside a module ships templates in its `assets/` folder and lists that folder in its `template_libraries`. Because project and configured libraries are searched first, your local overrides still take priority.
 :::
 
 ## Verify Your Template

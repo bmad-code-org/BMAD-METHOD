@@ -5,7 +5,6 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
-from unittest import mock
 
 SKILL_DIR = Path(__file__).resolve().parents[3] / "skills/core-tools/bmad"
 SCRIPTS_DIR = SKILL_DIR / "scripts"
@@ -73,15 +72,11 @@ class DetectEnvTests(unittest.TestCase):
             {"id": "internal-router-v1", "label": "Internal Router", "tier": "router"},
         ]
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            global_dir = Path(temp_dir) / "global"
-            report = detect_env.classify_models(
-                detected,
-                harness="antigravity",
-                catalog_path=CATALOG_PATH,
-                global_dir=global_dir,
-                use_default_global=False,
-            )
+        report = detect_env.classify_models(
+            detected,
+            harness="antigravity",
+            catalog_path=CATALOG_PATH,
+        )
 
         by_id = {entry["id"]: entry for entry in report["classified"]}
         for unknown in (
@@ -150,13 +145,14 @@ class DetectEnvTests(unittest.TestCase):
 
     def test_seen_models_delta_detection(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            global_dir = Path(temp_dir) / "global"
+            root = Path(temp_dir) / "project"
+            (root / "_bmad" / "custom").mkdir(parents=True)
+            (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
             first = detect_env.classify_models(
                 ["Gemini 4 Argon", "Gemini 4 Neon"],
                 harness="antigravity",
                 catalog_path=CATALOG_PATH,
-                global_dir=global_dir,
-                use_default_global=False,
+                project_root=root,
             )
             self.assertEqual(first["new_models"], ["Gemini 4 Argon", "Gemini 4 Neon"])
 
@@ -168,9 +164,8 @@ class DetectEnvTests(unittest.TestCase):
                         "antigravity": {"seen_models": ["Gemini 4 Argon", "Gemini 4 Neon"]},
                     }
                 },
-                scope="global",
-                global_dir=global_dir,
-                use_default_global=False,
+                scope="project",
+                project_root=root,
             )
             self.assertEqual(code, 0)
 
@@ -178,8 +173,7 @@ class DetectEnvTests(unittest.TestCase):
                 ["Gemini 4 Argon", "Gemini 4 Neon"],
                 harness="antigravity",
                 catalog_path=CATALOG_PATH,
-                global_dir=global_dir,
-                use_default_global=False,
+                project_root=root,
             )
             self.assertEqual(second["new_models"], [])
             self.assertTrue(second["harness_configured"])
@@ -188,8 +182,7 @@ class DetectEnvTests(unittest.TestCase):
                 ["Gemini 4 Argon", "Gemini 4 Neon", "Gemini 4 Carbon"],
                 harness="antigravity",
                 catalog_path=CATALOG_PATH,
-                global_dir=global_dir,
-                use_default_global=False,
+                project_root=root,
             )
             self.assertEqual(third["new_models"], ["Gemini 4 Carbon"])
 
@@ -206,8 +199,6 @@ class DetectEnvTests(unittest.TestCase):
             report = detect_env.scan_environment(
                 project_root=root,
                 roots=(skills_root,),
-                global_dir=Path(temp_dir) / "empty-global",
-                use_default_global=False,
                 env={},
                 which_fn=lambda name: f"/usr/bin/{name}" if name in fake_bins else None,
             )
@@ -230,15 +221,19 @@ class DetectEnvTests(unittest.TestCase):
             found_skills = {item["skill"] for item in report["installed_tool_skills"]}
             self.assertEqual(found_skills, {"orca-cli", "hyperframes"})
             self.assertFalse(report["existing"]["models_configured"])
+            self.assertEqual(
+                set(report["target_paths"]),
+                {"project_team_config", "project_user_config"},
+            )
 
     def test_write_preserves_unrelated_keys_and_round_trips_through_resolver(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global"
-            (root / "_bmad").mkdir(parents=True)
-            global_dir.mkdir(parents=True)
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
-            (global_dir / "config.toml").write_text(
+            user_cfg = custom / "config.user.toml"
+            user_cfg.write_text(
                 '[modules.creative]\nvoice_guide = "~/voice.md"\nupdated = 2026-11-28\n',
                 encoding="utf-8",
             )
@@ -296,19 +291,17 @@ class DetectEnvTests(unittest.TestCase):
 
             code, result = detect_env.write_profile(
                 payload,
-                scope="global",
+                scope="project",
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
             )
             self.assertEqual(code, 0)
             self.assertEqual(result["status"], "written")
-            self.assertEqual(result["scope"], "global")
+            self.assertEqual(result["scope"], "project")
 
-            parsed = tomllib.loads((global_dir / "config.toml").read_text(encoding="utf-8"))
+            parsed = tomllib.loads(user_cfg.read_text(encoding="utf-8"))
             self.assertEqual(parsed["modules"]["creative"]["voice_guide"], "~/voice.md")
 
-            layers = central_config_layers(root, global_dir=global_dir)
+            layers = central_config_layers(root)
             models = resolve_models(layers, harness="antigravity")
             self.assertEqual(models["tiers"]["quick"], [{"model": "hydrogen high"}, {"model": "local-fast"}])
             self.assertEqual(models["tiers"]["standard"], [])
@@ -324,7 +317,7 @@ class DetectEnvTests(unittest.TestCase):
                 ],
             )
 
-            caps = resolve_capabilities(load_central_config(root, global_dir=global_dir), harness="antigravity")
+            caps = resolve_capabilities(load_central_config(root), harness="antigravity")
             self.assertTrue(caps["capabilities"]["inline_visuals"])
             self.assertEqual(caps["tooling"]["preferred"]["vcs"], "gh")
             self.assertEqual(caps["tooling"]["external_services"][0]["id"], "gdocs-cli")
@@ -332,54 +325,49 @@ class DetectEnvTests(unittest.TestCase):
             # Refreshing clis replaces stale entries instead of leaving uninstalled tools behind
             code2, _ = detect_env.write_profile(
                 {"tooling": {"clis": {"git": True, "uv": True}}},
-                scope="global",
+                scope="project",
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
             )
             self.assertEqual(code2, 0)
-            refreshed = resolve_capabilities(load_central_config(root, global_dir=global_dir), harness="antigravity")
+            refreshed = resolve_capabilities(load_central_config(root), harness="antigravity")
             self.assertEqual(refreshed["tooling"]["clis"], {"git": True, "uv": True})
 
-    def test_sandbox_write_fallback_to_project_user_config(self):
+    def test_global_scope_and_removed_cli_flags_are_rejected(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "blocked-global"
             (root / "_bmad" / "custom").mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
 
-            payload = {"models": {"quick": ["fast-a"]}}
+            with self.assertRaisesRegex(ConfigError, "invalid scope"):
+                detect_env.write_profile({"models": {"quick": ["a"]}}, scope="global", project_root=root)
 
-            def fail_global(target: Path, update: dict, **kwargs) -> None:
-                if target.parent == global_dir:
-                    raise PermissionError("read-only home")
-                original_write(target, update, **kwargs)
+            with self.assertRaisesRegex(ConfigError, "--project-root is required"):
+                detect_env.write_profile({"models": {"quick": ["a"]}}, scope="project", project_root=None)
 
-            original_write = detect_env._write_single_target
-            with mock.patch.object(detect_env, "_write_single_target", side_effect=fail_global):
-                blocked_code, blocked_res = detect_env.write_profile(
-                    payload,
-                    scope="global",
-                    project_root=root,
-                    global_dir=global_dir,
-                    use_default_global=False,
-                    fallback_to_project=False,
+            for bad_args in (
+                ["scan", "--global-dir", temp_dir],
+                [
+                    "classify-models",
+                    "--skill",
+                    str(SKILL_DIR),
+                    "--harness",
+                    "antigravity",
+                    "--models-json",
+                    "[]",
+                    "--global-dir",
+                    temp_dir,
+                ],
+                ["write", "--scope", "global", "--project-root", str(root), "--input", "{}"],
+                ["write", "--scope", "project", "--project-root", str(root), "--global-dir", temp_dir, "--input", "{}"],
+                ["write", "--scope", "project", "--project-root", str(root), "--fallback-to-project", "--input", "{}"],
+            ):
+                res = subprocess.run(
+                    [sys.executable, str(SCRIPT), *bad_args],
+                    text=True,
+                    capture_output=True,
+                    check=False,
                 )
-                self.assertEqual(blocked_code, 2)
-                self.assertEqual(blocked_res["status"], "sandbox_blocked")
-
-                ok_code, ok_res = detect_env.write_profile(
-                    payload,
-                    scope="global",
-                    project_root=root,
-                    global_dir=global_dir,
-                    use_default_global=False,
-                    fallback_to_project=True,
-                )
-                self.assertEqual(ok_code, 0)
-                self.assertTrue(ok_res["fallback_used"])
-                self.assertEqual(ok_res["scope"], "project")
-                self.assertTrue(Path(ok_res["path"]).is_file())
+                self.assertNotEqual(res.returncode, 0, msg=f"expected rejection for {bad_args}")
 
     def test_validation_rejects_bad_tooling_schema(self):
         with self.assertRaisesRegex(ConfigError, "invalid `media_type`"):
@@ -401,7 +389,6 @@ class DetectEnvTests(unittest.TestCase):
     def test_cli_classify_and_write_end_to_end(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global"
             (root / "_bmad").mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
 
@@ -416,8 +403,6 @@ class DetectEnvTests(unittest.TestCase):
                     "antigravity",
                     "--project-root",
                     str(root),
-                    "--global-dir",
-                    str(global_dir),
                     "--models-json",
                     json.dumps(["Project Obsidian 9", "claude-fable-5-2"]),
                 ],
@@ -436,12 +421,9 @@ class DetectEnvTests(unittest.TestCase):
                     str(SCRIPT),
                     "write",
                     "--scope",
-                    "global",
-                    "--global-dir",
-                    str(global_dir),
+                    "project",
                     "--project-root",
                     str(root),
-                    "--fallback-to-project",
                     "--input",
                     "-",
                 ],
@@ -451,26 +433,26 @@ class DetectEnvTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(write.returncode, 0, msg=write.stderr)
-            self.assertEqual(json.loads(write.stdout)["status"], "written")
+            written = json.loads(write.stdout)
+            self.assertEqual(written["status"], "written")
+            self.assertEqual(written["scope"], "project")
+            self.assertEqual(Path(written["path"]), root / "_bmad" / "custom" / "config.user.toml")
 
     def test_review_edge_cases_long_inline_json_nan_utf8_partial_toggle_and_project_clis(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global"
             skills_root = Path(temp_dir) / ".gemini" / "skills"
             skills_root.mkdir(parents=True)
             # Plain file named like a known tool skill must NOT be reported as a skill directory
             (skills_root / "orca-cli").write_text("not a dir", encoding="utf-8")
             (skills_root / "hyperframes").mkdir()
-            (root / "_bmad" / "custom").mkdir(parents=True)
-            global_dir.mkdir(parents=True)
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
 
             scan = detect_env.scan_environment(
                 project_root=root,
                 roots=(skills_root,),
-                global_dir=global_dir,
-                use_default_global=False,
                 env={},
                 which_fn=lambda _: None,
             )
@@ -481,8 +463,7 @@ class DetectEnvTests(unittest.TestCase):
                 ["claude-haiku-5", {"id": "claude-haiku-5", "tier": "deep"}],
                 harness="antigravity",
                 catalog_path=CATALOG_PATH,
-                global_dir=global_dir,
-                use_default_global=False,
+                project_root=root,
             )
             self.assertEqual(dup_report["classified"][0]["source"], "harness-metadata")
             self.assertEqual(dup_report["classified"][0]["suggested_tier"], "deep")
@@ -502,8 +483,6 @@ class DetectEnvTests(unittest.TestCase):
                     "antigravity",
                     "--project-root",
                     str(root),
-                    "--global-dir",
-                    str(global_dir),
                     "--models-json",
                     long_payload,
                 ],
@@ -518,13 +497,13 @@ class DetectEnvTests(unittest.TestCase):
             with self.assertRaisesRegex(ConfigError, "conflicts with reserved model tier"):
                 detect_env.write_profile(
                     {"models": {"quick": ["a"], "Quick": {"seen_models": ["x"]}}},
-                    scope="global",
-                    global_dir=global_dir,
-                    use_default_global=False,
+                    scope="project",
+                    project_root=root,
                 )
 
             # Existing TOML with NaN + partial toggle update + literal `|` in seen_models
-            (global_dir / "config.toml").write_text(
+            user_cfg = custom / "config.user.toml"
+            user_cfg.write_text(
                 "metric = nan\n\n"
                 "[core.capabilities]\n"
                 'browser_interaction = { enabled = true, provider = "A" }\n\n'
@@ -538,48 +517,38 @@ class DetectEnvTests(unittest.TestCase):
                     "models": {"antigravity": {"seen_models": ["vendor|preview"]}},
                     "capabilities": {"browser_interaction": {"provider": "B"}},
                 },
-                scope="global",
-                global_dir=global_dir,
-                use_default_global=False,
+                scope="project",
+                project_root=root,
             )
             self.assertEqual(code, 0)
-            caps_after = resolve_capabilities(load_central_config(root, global_dir=global_dir), harness="antigravity")
+            caps_after = resolve_capabilities(load_central_config(root), harness="antigravity")
             self.assertEqual(caps_after["capabilities"]["browser_interaction"], {"enabled": True, "provider": "B"})
-            models_after = resolve_models(central_config_layers(root, global_dir=global_dir), harness="antigravity")
+            models_after = resolve_models(central_config_layers(root), harness="antigravity")
             self.assertEqual(models_after["seen_models"], ["vendor|preview"])
 
-            # Project-scope CLI snapshot shadows stale global CLIs
+            # Project-scope CLI snapshot replaces stale project CLIs
             proj_code, _ = detect_env.write_profile(
                 {"tooling": {"clis": {"git": True}}},
                 scope="project",
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
             )
             self.assertEqual(proj_code, 0)
-            proj_caps = resolve_capabilities(load_central_config(root, global_dir=global_dir), harness="antigravity")
+            proj_caps = resolve_capabilities(load_central_config(root), harness="antigravity")
             self.assertEqual(proj_caps["tooling"]["clis"], {"git": True})
 
-            # Invalid UTF-8 target reports ConfigError (never treated as sandbox_blocked)
-            bad_utf8_dir = Path(temp_dir) / "bad-utf8"
-            bad_utf8_dir.mkdir()
-            (bad_utf8_dir / "config.toml").write_bytes(b"\xff\xfe[core]\n")
+            # Invalid UTF-8 target reports ConfigError cleanly
+            user_cfg.write_bytes(b"\xff\xfe[core]\n")
             with self.assertRaisesRegex(ConfigError, "failed to read"):
                 detect_env.write_profile(
                     {"models": {"quick": ["a"]}},
-                    scope="global",
-                    global_dir=bad_utf8_dir,
-                    use_default_global=False,
-                    fallback_to_project=True,
+                    scope="project",
                     project_root=root,
                 )
 
     def test_write_and_scan_knowledge_sources_and_artifact_destinations(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
-            global_dir = Path(temp_dir) / "global"
             (root / "_bmad" / "custom").mkdir(parents=True)
-            global_dir.mkdir(parents=True)
             (root / "_bmad" / "config.toml").write_text('[core]\noutput_folder = "out"\n', encoding="utf-8")
 
             # Write shared team knowledge source + artifact destination to _bmad/custom/config.toml
@@ -606,8 +575,6 @@ class DetectEnvTests(unittest.TestCase):
                 },
                 scope="team",
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
             )
             self.assertEqual(team_code, 0)
             self.assertEqual(team_report["scope"], "team")
@@ -625,8 +592,6 @@ class DetectEnvTests(unittest.TestCase):
                 },
                 scope="project",
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
             )
             self.assertEqual(user_code, 0)
             self.assertEqual(user_report["scope"], "project")
@@ -641,12 +606,10 @@ class DetectEnvTests(unittest.TestCase):
                     },
                     scope="team",
                     project_root=root,
-                    global_dir=global_dir,
-                    use_default_global=False,
                 )
 
-            # Global personal source written to ~/.bmad/config.toml
-            global_code, _ = detect_env.write_profile(
+            # Personal source written to _bmad/custom/config.user.toml via --scope project
+            personal_code, _ = detect_env.write_profile(
                 {
                     "knowledge_sources": {
                         "personal-vault": {
@@ -656,18 +619,14 @@ class DetectEnvTests(unittest.TestCase):
                         }
                     }
                 },
-                scope="global",
+                scope="project",
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
             )
-            self.assertEqual(global_code, 0)
+            self.assertEqual(personal_code, 0)
 
-            # Scan reports both team + global + project personal merged state and project_team_config path
+            # Scan reports both team + project personal merged state and project_team_config path
             scan = detect_env.scan_environment(
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
                 env={},
                 which_fn=lambda _: None,
             )
@@ -690,8 +649,6 @@ class DetectEnvTests(unittest.TestCase):
                     "team",
                     "--project-root",
                     str(root),
-                    "--global-dir",
-                    str(global_dir),
                     "--input",
                     "-",
                 ],
@@ -728,18 +685,14 @@ class DetectEnvTests(unittest.TestCase):
                     {"models": {"quick": ["fast"]}, "knowledge_sources": {"a": {"kind": "url", "target": "https://x"}}},
                     scope="team",
                     project_root=root,
-                    global_dir=global_dir,
-                    use_default_global=False,
                 )
 
-            # --scope team MUST NOT borrow required fields from personal ~/.bmad/config.toml
+            # --scope team MUST NOT borrow required fields from personal _bmad/custom/config.user.toml
             with self.assertRaisesRegex(ConfigError, "missing required `kind`"):
                 detect_env.write_profile(
                     {"knowledge_sources": {"personal-vault": {"guidance": "Should fail in team scope"}}},
                     scope="team",
                     project_root=root,
-                    global_dir=global_dir,
-                    use_default_global=False,
                 )
 
             # Entry named `computer_use` under knowledge_sources renders as regular subtable, not inline toggle
@@ -747,31 +700,9 @@ class DetectEnvTests(unittest.TestCase):
                 {"knowledge_sources": {"computer_use": {"kind": "url", "target": "https://docs.example.com"}}},
                 scope="team",
                 project_root=root,
-                global_dir=global_dir,
-                use_default_global=False,
             )
             self.assertEqual(cu_code, 0)
             self.assertIn("[core.knowledge_sources.computer_use]", team_path.read_text(encoding="utf-8"))
-
-            # --scope global --fallback-to-project works for knowledge_sources when global write is blocked
-            def block_global(target: Path, update: dict, **kwargs) -> None:
-                if target.parent == global_dir:
-                    raise PermissionError("sandbox blocked home")
-                original_write(target, update, **kwargs)
-
-            original_write = detect_env._write_single_target
-            with mock.patch.object(detect_env, "_write_single_target", side_effect=block_global):
-                fb_code, fb_report = detect_env.write_profile(
-                    {"knowledge_sources": {"fallback-src": {"kind": "url", "target": "https://example.org"}}},
-                    scope="global",
-                    project_root=root,
-                    global_dir=global_dir,
-                    use_default_global=False,
-                    fallback_to_project=True,
-                )
-                self.assertEqual(fb_code, 0)
-                self.assertTrue(fb_report["fallback_used"])
-                self.assertEqual(fb_report["scope"], "project")
 
             # Symlinked `_bmad/` parent is refused on team/project write
             if sys.platform != "win32":
@@ -785,8 +716,6 @@ class DetectEnvTests(unittest.TestCase):
                         {"knowledge_sources": {"s": {"kind": "url", "target": "https://example.com"}}},
                         scope="team",
                         project_root=linked_proj,
-                        global_dir=global_dir,
-                        use_default_global=False,
                     )
 
 

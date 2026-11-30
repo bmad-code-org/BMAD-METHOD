@@ -7,7 +7,7 @@ related: [bmad-customize/customization, bmad-facilitate/facilitate]
 
 # Team Adoption and Shared Rules
 
-Teams enforce shared conventions through committed overrides under `{project-root}/_bmad/custom/` and short repo rules in `AGENTS.md`, while individuals keep experiments in gitignored `.user.toml` files (and optional global `~/.bmad/` layers).
+Teams enforce shared conventions through committed overrides under `{project-root}/_bmad/custom/` and short repo rules in `AGENTS.md`, while individuals keep experiments in gitignored `.user.toml` files.
 
 ## Choose the file by scope
 
@@ -17,9 +17,9 @@ Teams enforce shared conventions through committed overrides under `{project-roo
 | Shared central paths or setup answers | `_bmad/config.toml` or `_bmad/custom/config.toml` | Yes |
 | Every workflow one agent runs | `_bmad/custom/<agent-skill>.toml` via `bmad-customize` | Yes |
 | One workflow skill | `_bmad/custom/<workflow-skill>.toml` via `bmad-customize` | Yes |
-| Personal overrides / experiments | `_bmad/custom/<skill>.user.toml` (or `~/.bmad/custom/`) | No |
+| Personal overrides / experiments | `_bmad/custom/<skill>.user.toml` | No |
 | Shared document templates / extensions | `_bmad/custom/facilitate-templates/` or `_bmad/custom/ingest-templates/` | Yes |
-| Shared team knowledge & external sources | `_bmad/custom/knowledge/*.md` (`~/.bmad/knowledge/` personal) or `[[knowledge.sources]]` in `_bmad/custom/config.toml` | Yes |
+| Team knowledge & external sources | `_bmad/custom/knowledge/*.md` or `[[knowledge.sources]]` in `_bmad/custom/config.toml` (personal pointers in gitignored `config.user.toml`) | Yes (`config.user.toml`: No) |
 
 ## What teams configure most often
 

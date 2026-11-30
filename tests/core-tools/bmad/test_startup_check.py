@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -589,6 +590,44 @@ changelog_url = "https://example.com/alpha/changelog"
                 ),
                 1,
             )
+
+    def test_hostile_home_unresolvable_and_chmod_000_succeeds(self):
+        project, skills, bmad_skill, _remote = _make_workspace(self.root)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("XDG_CACHE_HOME", None)
+            os.environ.pop("LOCALAPPDATA", None)
+            with mock.patch("pathlib.Path.home", side_effect=RuntimeError("no home")):
+                self.assertIsNone(startup_check.cache_dir())
+                first = startup_check.run_check(project, bmad_skill, roots=(skills,), no_network=True)
+                self.assertTrue(first["action_needed"])
+                self.assertTrue(first["first_run"])
+                marked = startup_check.mark_onboarded(project)
+                self.assertTrue(marked["persisted"])
+                self.assertEqual(marked["storage"], "project")
+                self.assertEqual(
+                    startup_check.run_check(project, bmad_skill, roots=(skills,), no_network=True),
+                    {"action_needed": False},
+                )
+                # Without protected .gitignore, cache fallback unavailable degrades cleanly to unwritable.
+                (project / "_bmad" / "custom" / ".gitignore").write_text("# empty\n", encoding="utf-8")
+                self.assertEqual(startup_check.save_state(project, {"first_run_offered": True}), (None, "unwritable"))
+
+            if sys.platform != "win32" and (not hasattr(os, "geteuid") or os.geteuid() != 0):
+                (project / "_bmad" / "custom" / ".gitignore").write_text("*.user.toml\n", encoding="utf-8")
+                state_file = project / "_bmad" / "custom" / "bmad-state.user.toml"
+                if state_file.exists():
+                    state_file.unlink()
+                locked_home = self.root / "locked-home"
+                locked_home.mkdir()
+                with mock.patch.dict(os.environ, {"HOME": str(locked_home), "USERPROFILE": str(locked_home)}):
+                    try:
+                        os.chmod(locked_home, 0o000)
+                        with mock.patch("pathlib.Path.home", return_value=locked_home):
+                            res = startup_check.run_check(project, bmad_skill, roots=(skills,), no_network=True)
+                            self.assertTrue(res["first_run"])
+                            self.assertEqual(startup_check.mark_onboarded(project)["storage"], "project")
+                    finally:
+                        os.chmod(locked_home, 0o700)
 
 
 if __name__ == "__main__":

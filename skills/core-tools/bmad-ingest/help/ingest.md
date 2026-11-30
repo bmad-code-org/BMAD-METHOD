@@ -18,5 +18,5 @@ related: [bmad-shard-pro/shard-pro, core-tools/team-adoption]
 
 - **Original:** Stored unchanged in `{output_folder}/raw/` (or kept in place if already inside the repo). Set `raw` outside source control via `bmad-customize` for sensitive recordings.
 - **Note:** Written into the calling workflow's `sources/` folder or `{output_folder}/notes/`, with every claim cited to timestamp, message, or section and a final completeness check against the raw.
-- **Templates:** Core tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`; installed modules may add domain templates, and teams/users can add or `extends:` templates in `_bmad/custom/ingest-templates/` or `~/.bmad/ingest-templates/`.
+- **Templates:** Core tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`; installed modules may add domain templates, and teams/users can add or `extends:` templates in `_bmad/custom/ingest-templates/` (or extra folders in `workflow.template_libraries`).
 - Supports unattended/headless invocation for automated watchers.

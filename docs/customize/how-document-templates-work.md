@@ -29,10 +29,9 @@ Readers never see the template comments. They have a conversation, and the comme
 `bmad-facilitate` searches these locations in order, and for each template id the first match wins:
 
 1. Your project's `_bmad/custom/facilitate-templates/` folder, committed so the whole team inherits it.
-2. Your personal `~/.bmad/facilitate-templates/` folder, applied across every project you work in.
-3. Any extra library your team adds to `template_libraries`, such as a shared folder or GitHub repository.
-4. Any library passed by the agent you invoked.
-5. Each installed module's `doc-templates/` folder, where the shipped templates live.
+2. Any extra library added to `workflow.template_libraries`, such as a shared folder or GitHub repository in `bmad-facilitate.toml` (team) or a gitignored project folder in `bmad-facilitate.user.toml` (personal).
+3. Any library passed by the agent you invoked.
+4. Each installed module's `doc-templates/` folder, where the shipped templates live.
 
 ## Three Ways to Change a Document
 
