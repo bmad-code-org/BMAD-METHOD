@@ -60,6 +60,9 @@ from bmod_utils import (
     UPDATE_SOURCE_PREFIXES as UPDATE_SOURCE_PREFIXES,
 )
 from bmod_utils import (
+    ConfigDefault as ConfigDefault,
+)
+from bmod_utils import (
     ConfigQuestion as ConfigQuestion,
 )
 from bmod_utils import (
@@ -103,6 +106,9 @@ from bmod_utils import (
 )
 from bmod_utils import (
     parse_bmod_table as parse_bmod_table,
+)
+from bmod_utils import (
+    parse_defaults as parse_defaults,
 )
 from bmod_utils import (
     parse_knowledge as parse_knowledge,
@@ -230,6 +236,7 @@ class InstalledModule(NamedTuple):
     members: tuple[InstalledFile, ...]
     questions: tuple[ConfigQuestion, ...]
     retired: ParsedRetired = ParsedRetired()
+    defaults: tuple[ConfigDefault, ...] = ()
 
 
 class Retired(NamedTuple):
@@ -385,10 +392,15 @@ def setup(
     user_existing_text, user_existing = existing_user_config(project_root)
     user_merged = copy.deepcopy(user_existing)
 
+    missing_defaults = find_missing_defaults(scoped, merged, project_root)
     pending = find_pending_questions(scoped, merged, user_existing, project_root)
     answers = validate_module_answers(module_answers, pending, source=module_answers_source)
-    team_added: list[tuple[tuple[str, ...], str]] = []
+    team_added: list[tuple[tuple[str, ...], object]] = []
     user_added: list[tuple[tuple[str, ...], str]] = []
+    for default in missing_defaults:
+        path = ("modules", default.module, *default.key.split("."))
+        set_missing_value(merged, path, default.value, project_root / "_bmad" / "config.toml")
+        team_added.append((path, default.value))
     for question in pending:
         path = ("modules", question.module, *question.key.split("."))
         value = answers[(question.module, question.key)]
@@ -445,8 +457,11 @@ def setup(
     unmet = unmet_requirements(installation, skill_root, module=None if selected is None else selected.module)
     recommended = unmet_recommendations(installation, skill_root, module=None if selected is None else selected.module)
     remaining = find_pending_questions(installation.modules, merged, user_merged, project_root)
-    next_command = next_step(installation.missing_records, unmet, setup_owed=bool(remaining))
-    added_modules = {question.module for question in pending}
+    remaining_defaults = find_missing_defaults(installation.modules, merged, project_root)
+    next_command = next_step(
+        installation.missing_records, unmet, setup_owed=bool(remaining) or bool(remaining_defaults)
+    )
+    added_modules = {question.module for question in pending} | {default.module for default in missing_defaults}
     problems = [*installation.problems, *custom_gitignore_problems(gitignore_state)]
     return {
         "mode": "setup",
@@ -476,6 +491,15 @@ def setup(
                 "file": scope_file(question.scope),
             }
             for question in pending
+        ],
+        "defaults_added": [
+            {
+                "module": default.module,
+                "key": default.key,
+                "scope": "team",
+                "file": TEAM_CONFIG,
+            }
+            for default in missing_defaults
         ],
         "answers": current_answers(
             scoped,
@@ -729,6 +753,18 @@ def current_answers(
                     "key": question.key,
                     "scope": question.scope,
                     "file": scope_file(question.scope),
+                    "value": value,
+                }
+            )
+        for default in installed.defaults:
+            value = lookup(team, ("modules", default.module, *default.key.split(".")))
+            if value is _MISSING:
+                continue
+            entries.append(
+                {
+                    "key": default.key,
+                    "scope": "team",
+                    "file": TEAM_CONFIG,
                     "value": value,
                 }
             )
@@ -1335,6 +1371,7 @@ def discover_installation(skill_root: Path, roots: tuple[Path, ...] = ()) -> Ins
                 tuple(members),
                 record.questions,
                 retired,
+                record.config_defaults,
             )
         )
 
@@ -1687,6 +1724,7 @@ def status_report(
     output = output_folder(base_text, project_root)
     custom = bmad / "custom"
     pending = pending_config_questions(project_root, skill_root, scoped)
+    missing_defaults = find_missing_defaults(scoped, _merged, project_root)
     unmet = unmet_requirements(installation, skill_root, module=code)
     gitignore_state = custom_gitignore_state(project_root)
     problems.extend(custom_gitignore_problems(gitignore_state))
@@ -1698,6 +1736,7 @@ def status_report(
         or not present(custom)
         or not present(output)
         or bool(pending)
+        or bool(missing_defaults)
         or gitignore_state == "missing"
         or render_gitignore_missing(project_root)
         or any(item["scripts"] in ("missing", "stale") for item in modules)
@@ -1724,6 +1763,7 @@ def status_report(
         "missing_module_records": list(installation.missing_records),
         "duplicate_skills": duplicates_json(installation.duplicates, project_root),
         "pending_questions": [question_json(question) for question in pending],
+        "pending_defaults": [{"module": default.module, "key": default.key} for default in missing_defaults],
         "unmet_requirements": unmet,
         "unmet_recommendations": unmet_recommendations(installation, skill_root, module=code),
         "problems": problems,
@@ -2021,6 +2061,27 @@ def tree_state(root: Path, expected: PlainTree) -> str:
     return "current" if tree_matches(root, expected) else "stale"
 
 
+def find_missing_defaults(
+    modules: tuple[InstalledModule, ...],
+    config: dict,
+    project_root: Path,
+) -> tuple[ConfigDefault, ...]:
+    """Module defaults not yet recorded under `_bmad/config.toml`."""
+    missing: list[ConfigDefault] = []
+    config_file = project_root / "_bmad" / "config.toml"
+    for installed in modules:
+        for default in installed.defaults:
+            path = ("modules", default.module, *default.key.split("."))
+            if not has_path(config, path, config_file):
+                resolved = (
+                    default.value.replace("{directory_name}", project_root.name)
+                    if isinstance(default.value, str)
+                    else default.value
+                )
+                missing.append(default._replace(value=resolved))
+    return tuple(missing)
+
+
 def find_pending_questions(
     modules: tuple[InstalledModule, ...],
     config: dict,
@@ -2196,7 +2257,7 @@ def header_path(line: str) -> tuple[str, ...] | None:
 def set_missing_value(
     data: dict,
     path: tuple[str, ...],
-    value: str,
+    value: object,
     source: Path,
 ) -> None:
     current = data

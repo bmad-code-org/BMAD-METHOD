@@ -77,7 +77,7 @@ def owed(skill_dir: Path, project_root: Path | None, roots: tuple[Path, ...] = (
     if record is None or project_root is None or not (project_root / "_bmad").is_dir():
         return notes
 
-    if record.questions:
+    if record.questions or record.config_defaults:
         try:
             config = load_central_config(project_root)
         except ConfigError:
@@ -88,10 +88,20 @@ def owed(skill_dir: Path, project_root: Path | None, roots: tuple[Path, ...] = (
                 for question in record.questions
                 if lookup(config, ("modules", question.module, *question.key.split("."))) is _MISSING
             ]
+            missing_defaults = [
+                default.key
+                for default in record.config_defaults
+                if lookup(config, ("modules", default.module, *default.key.split("."))) is _MISSING
+            ]
             if unanswered:
                 notes.append(
                     f"belongs to module `{record.code}`, whose setup questions were never answered "
                     f"({', '.join(unanswered)}). Offer to run `bmad setup`."
+                )
+            elif missing_defaults:
+                notes.append(
+                    f"belongs to module `{record.code}`, whose default config is not initialized yet "
+                    f"({', '.join(missing_defaults)}). Offer to run `bmad setup`."
                 )
 
     installed_scripts = project_root / "_bmad" / record.code / "scripts"

@@ -169,6 +169,20 @@ class OwedSetupTests(unittest.TestCase):
         )
         self.assertEqual(setup_check.owed(folder, self.project, self.roots), [])
 
+    def test_missing_config_defaults_are_reported_and_cleared_once_seeded(self):
+        defaults = '\n[bmod.config_defaults]\nauto_validate = true\nbrowser.mode = "auto"\n'
+        folder = self.skill(module_extra=defaults)
+        (note,) = setup_check.owed(folder, self.project, self.roots)
+        self.assertIn("auto_validate, browser.mode", note)
+        self.assertIn("default config", note)
+        self.assertIn("`bmad setup`", note)
+
+        (self.project / "_bmad" / "config.toml").write_text(
+            '[core]\n\n[modules.demo]\nauto_validate = true\n\n[modules.demo.browser]\nmode = "auto"\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(setup_check.owed(folder, self.project, self.roots), [])
+
     def test_a_user_question_is_answered_by_the_users_own_file(self):
         question = (
             '\n[[bmod.config_questions]]\nkey = "note_style"\nscope = "user"\nprompt = "Style?"\ndefault = "bullets"\n'

@@ -55,6 +55,14 @@ Each entry is one question for `bmad setup <code>`, asked in file order:
 
 No other keys are allowed.
 
+### `[bmod.config_defaults]`
+
+Optional table of silent team defaults written by `bmad setup` under `[modules.<code>]` in `_bmad/config.toml` without prompting the user (and never overwriting existing keys). Use `[bmod.config_defaults]` for settings with sensible defaults that users only adjust occasionally, reserving `[[bmod.config_questions]]` for choices every project must confirm at setup.
+
+- Accepts flat keys or nested subtables flattened into dotted keys (for example, `output.format` or `auto_validate`), keeping `{project-root}` literal and expanding `{directory_name}` like `config_questions`.
+- Values must be strings, booleans, or finite numbers (no lists, dates, or empty nested tables).
+- Keys cannot equal `<code>`, start with `<code>.`, or collide with (or prefix-overlap) any `[[bmod.config_questions]]` key.
+
 ### `[[bmod.knowledge]]`
 
 Optional. Lists extra help documents inside the record folder with `path` and `skills` (`"*"` by default, or a list of skill names).
@@ -116,6 +124,10 @@ post_install_message = ""
 key = "release_folder"
 prompt = "Where should release notes go?"
 default = "{project-root}/docs/releases"
+
+[bmod.config_defaults]
+include_drafts = false
+max_entries = 25
 ```
 
 A member skill:

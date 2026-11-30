@@ -157,6 +157,42 @@ class ScanConfigReadsTest(unittest.TestCase):
             self.assertEqual(data["unasked"], [])
             self.assertEqual(data["unread"], [{"key": "modules.acme.style"}])
 
+    def test_config_defaults_are_checked_alongside_questions(self):
+        record = (
+            '[bmod]\ncode = "acme"\nversion = "1.0.0"\nskills = ["acme-notes"]\n\n'
+            "[bmod.config_defaults]\nauto_validate = true\nunused_flag = false\n\n"
+            '[bmod.config_defaults.export]\nformat = "md"\npath = "out"\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "acme"
+            write(
+                root,
+                {
+                    "bmod-acme/SKILL.md": "---\nname: bmod-acme\ndescription: x\n---\n",
+                    "bmod-acme/bmod.toml": record,
+                    "acme-notes/SKILL.md": (
+                        f"---\nname: acme-notes\ndescription: x\n---\n\n`{RESOLVE} --key modules.acme.auto_validate`.\n"
+                        f"`{RESOLVE} --key modules.acme.export`.\n"
+                    ),
+                    "acme-notes/bmod.toml": "[skill]\n",
+                },
+            )
+            code, data, err = run(root)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(
+                data["records"],
+                [
+                    {
+                        "code": "acme",
+                        "path": "bmod-acme/bmod.toml",
+                        "questions": [],
+                        "defaults": ["auto_validate", "unused_flag", "export.format", "export.path"],
+                    }
+                ],
+            )
+            self.assertEqual(data["unasked"], [])
+            self.assertEqual(data["unread"], [{"key": "modules.acme.unused_flag"}])
+
     def test_no_record_or_bad_manifest_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "plain"
