@@ -28,6 +28,7 @@ sys.dont_write_bytecode = True
 
 from config_utils import (  # noqa: E402
     ConfigError,
+    discover_default_skill_roots,
     find_project_root,
     is_path_field,
     load_central_config,
@@ -119,8 +120,14 @@ def _leaf_paths(table: dict[str, Any], prefix: str = "") -> set[str]:
 
 def _declares(defaults: dict[str, Any], path: str) -> bool:
     node: Any = defaults
-    for part in path.split("."):
-        if not isinstance(node, dict) or part not in node:
+    parts = path.split(".")
+    for index, part in enumerate(parts):
+        if not isinstance(node, dict):
+            return False
+        if index > 0 and len(node) == 0:
+            # Open subtable in customize.toml (an empty `{}` table): allow user-defined keys below it.
+            return True
+        if part not in node:
             return False
         node = node[part]
     return True
@@ -687,7 +694,12 @@ def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, A
 
 
 def render(
-    project_root: Path, skill_dir: Path, *, overrides: Path | None = None, assignments: list[str] | None = None
+    project_root: Path,
+    skill_dir: Path,
+    *,
+    overrides: Path | None = None,
+    assignments: list[str] | None = None,
+    skill_roots: tuple[Path, ...] = (),
 ) -> Path:
     project_root = project_root.resolve(strict=True)
     skill_dir = skill_dir.resolve(strict=True)
@@ -696,7 +708,11 @@ def render(
 
     sources = _load_sources(skill_dir)
     assets = _load_assets(skill_dir)
-    central = load_central_config(project_root)
+    discovered = tuple(discover_default_skill_roots((project_root,))) if not skill_roots else ()
+    effective_skill_roots = tuple(
+        dict.fromkeys((skill_dir.parent, *(root.resolve() for root in skill_roots), *discovered))
+    )
+    central = load_central_config(project_root, skill_roots=effective_skill_roots)
     has_customization = bool(overrides is not None or assignments) or (skill_dir / "customize.toml").is_file()
     defaults = load_toml(skill_dir / "customize.toml", required=True) if has_customization else None
     _check_persistent_layers(project_root, skill_dir, defaults)
@@ -914,7 +930,9 @@ def main() -> int:
         roots = tuple(args.root)
         skill_dir = _resolve_skill_dir(args.skill, project_root, roots)
         report_owed_setup(skill_dir.resolve(), project_root.resolve(), roots)
-        entry = render(project_root, skill_dir, overrides=args.overrides, assignments=args.assignments)
+        entry = render(
+            project_root, skill_dir, overrides=args.overrides, assignments=args.assignments, skill_roots=roots
+        )
         # Printed, not named: a file the model is told to read may be read only in part.
         workflow = entry.read_text(encoding="utf-8")
     except (ConfigError, RenderError, OSError, UnicodeError, ValueError) as error:

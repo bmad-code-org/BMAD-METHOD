@@ -40,7 +40,15 @@ class SetupLifecycleEnhancementTests(unittest.TestCase):
     def test_reserved_custom_files_shared_and_preserved_by_migrate_v6(self):
         self.assertEqual(
             config_utils.RESERVED_CUSTOM_FILES,
-            frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"}),
+            frozenset(
+                {
+                    "config.toml",
+                    "config.user.toml",
+                    "rules.toml",
+                    "rules.user.toml",
+                    "bmad-state.user.toml",
+                }
+            ),
         )
         self.assertEqual(setup.RESERVED_CUSTOM_FILES, config_utils.RESERVED_CUSTOM_FILES)
         self.assertEqual(migrate_v6.RESERVED_CUSTOM_FILES, config_utils.RESERVED_CUSTOM_FILES)
@@ -63,6 +71,16 @@ skills = ["bmad"]
         custom = project / "_bmad" / "custom"
         state_file = custom / "bmad-state.user.toml"
         state_file.write_text("first_run_offered = true\n", encoding="utf-8")
+        rules_file = custom / "rules.toml"
+        rules_file.write_text(
+            '[[rules]]\nid = "team"\nmatch = "bmad-*"\n\n[rules.workflow]\npersistent_facts = ["Check docs"]\n',
+            encoding="utf-8",
+        )
+        rules_user_file = custom / "rules.user.toml"
+        rules_user_file.write_text(
+            '[[rules]]\nid = "personal"\nmatch = "bmad-*"\n\n[rules.workflow]\npersistent_facts = ["Check docs"]\n',
+            encoding="utf-8",
+        )
         stray_file = custom / "bmad-nonexistent.toml"
         stray_file.write_text('[workflow]\na = "b"\n', encoding="utf-8")
 
@@ -70,10 +88,14 @@ skills = ["bmad"]
         retirement = setup.retirement_report(project, bmad_skill, installation, ())
         unused = migrate_v6.unused_customizations(project, installation, retirement)
         self.assertNotIn("bmad-state.user.toml", unused)
+        self.assertNotIn("rules.toml", unused)
+        self.assertNotIn("rules.user.toml", unused)
         self.assertIn("bmad-nonexistent.toml", unused)
 
         cleaned = migrate_v6.clean(project, bmad_skill, roots=(skills,))
         self.assertTrue(state_file.is_file())
+        self.assertTrue(rules_file.is_file())
+        self.assertTrue(rules_user_file.is_file())
         self.assertFalse(stray_file.exists())
         self.assertEqual(cleaned["removed_customizations"], ["_bmad/custom/bmad-nonexistent.toml"])
         self.assertEqual(list_customizable.RESERVED_CUSTOM_FILES, config_utils.RESERVED_CUSTOM_FILES)

@@ -9,10 +9,11 @@ When you roll BMad out to a team, you want every developer, designer, and PM to 
 
 Choose where a rule belongs by how broadly it applies:
 
+- Rules that span multiple skills matching a name pattern belong in `_bmad/custom/rules.toml` (`_bmad/custom/rules.user.toml` for personal rules) through `bmad-customize`.
 - Rules that apply whenever an engineer does implementation or review work belong on Amelia (`bmad-agent-dev`).
 - Rules that apply to every structured document across Mary, John, Sally, Winston, Nadia, and Clio belong on `bmad-facilitate`.
 - Rules that apply to one document type (such as every PRD or brief) belong in a template extension under `_bmad/custom/facilitate-templates/`.
-- Shared repository settings (such as output folder or a brand design system) belong in `bmad setup`.
+- Shared central or module settings belong in `bmad setup` (`_bmad/config.toml`) for initial answers, and in `_bmad/custom/config.toml` through `bmad-customize` for team overrides.
 
 :::tip[Start with `bmad-customize` for Every Recipe]
 You do not need to hand-author TOML files to roll these out. Open chat, invoke `/bmad-customize`, and paste or adapt the plain-English request at the start of each recipe. `bmad-customize` creates the right file under `_bmad/custom/` and verifies the merged result. For the full TOML schema and merge rules, see [Configuration and Customization Reference](../reference/configuration.md).

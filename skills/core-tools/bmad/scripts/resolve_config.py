@@ -21,6 +21,7 @@ try:
         ConfigError,
         apply_worktree_path_fallbacks,
         central_config_layers,
+        check_central_config,
         find_project_root,
         merge_layers,
         resolve_artifact_destinations,
@@ -91,6 +92,13 @@ def main() -> int:
         "-p",
         default=None,
         help="Project root containing _bmad/ (auto-discovered from cwd or linked worktree when omitted)",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        action="append",
+        default=[],
+        help="Active skills root holding installed module defaults (`[bmod.defaults]`), repeatable, first wins.",
     )
     parser.add_argument(
         "--key",
@@ -173,7 +181,21 @@ def main() -> int:
         action="store_true",
         help='Include entries with mode = "disabled" when using --resolve-sources or --resolve-destinations.',
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Validate _bmad/custom/config*.toml keys and structured blocks against core schema and installed module manifests.",
+    )
     args = parser.parse_args()
+
+    if args.check and (
+        args.key
+        or args.resolve_models
+        or args.resolve_capabilities
+        or args.resolve_sources
+        or args.resolve_destinations
+    ):
+        parser.error("--check cannot be combined with query or resolver flags")
 
     if args.tier and not args.resolve_models:
         parser.error("--tier requires --resolve-models")
@@ -197,7 +219,12 @@ def main() -> int:
                 "error: project root not found; pass --project-root pointing to the folder containing _bmad/\n"
             )
             return 1
-        layers = central_config_layers(project_root, require_project=True)
+        skill_roots = tuple(root.resolve() for root in args.root) or None
+        if args.check:
+            report = check_central_config((project_root,), skill_roots=skill_roots)
+            write_json_stdout(report)
+            return 0 if report["ok"] else 1
+        layers = central_config_layers(project_root, require_project=True, skill_roots=skill_roots)
         merged = merge_layers(layers)
         resolved_merged = apply_worktree_path_fallbacks(merged, project_root)
     except (ConfigError, OSError) as error:
