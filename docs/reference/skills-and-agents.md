@@ -86,7 +86,7 @@ Every installation starts with the Core Tools module (`core-tools`), which provi
 
 ### bmad
 
-The BMad Agent. Ask a question in plain English and it answers from your installed modules, recommends prioritized next steps based on your active initiative and existing artifacts, and routes to or runs skills for you on request (including asking it to customize skills through `bmad-customize`). It also handles `bmad setup`, `bmad status`, `bmad migrate method`, and active initiative switching.
+The BMad Agent. Ask a question in plain English and it answers from your installed modules, recommends prioritized next steps based on your active initiative and existing artifacts, and routes to or runs skills for you on request (including asking it to customize skills through `bmad-customize`). It also handles `bmad setup`, `bmad status`, `bmad migrate method`, adding and removing modules, a tour of what is installed, and active initiative switching.
 
 **Input:** A plain-language question, a request to run or customize a skill, or a management command (`bmad setup`, `bmad status`, `bmad migrate`). **Output:** Prioritized guidance, the delegated skill run, or the command's result.
 
@@ -121,12 +121,12 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-retrospective` runs code lenses across an epic's diff, and `bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize across all facilitated documents. `bmad-build` and `bmad-code-review` use their own dedicated review layers; see [Review a Change](../build/review-a-change.md).
+`bmad-retrospective` runs code lenses across an epic's diff, and `bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-build` and `bmad-code-review` use their own dedicated review layers; see [Review a Change](../build/review-a-change.md).
 :::
 
 ### bmad-customize
 
-Translates plain-English customization requests into team or personal override files under `_bmad/custom/` and template extensions under `_bmad/custom/facilitate-templates/`, then verifies the merged output. See [Customize BMad](../customize/customize-bmad.md).
+Translates plain-English customization requests into team or personal files under `_bmad/custom/` (skill overrides, cross-skill rules, central and module settings, and template extensions), then verifies the merged output. See [Customize BMad](../customize/customize-bmad.md).
 
 ### bmad-brainstorming
 
@@ -154,7 +154,7 @@ Coaches, updates, and validates structured documents from markdown template libr
 - Founder ships 17 business templates coached by Nadia (`bmad-founder-agent-advisor`).
 - Creative ships 8 creative and thinking templates coached by Clio (`bmad-creative-agent-director`).
 
-See [Document Templates](./document-templates.md) for the complete catalog and [Write a Document Template](../customize/write-a-document-template.md) for adding or extending templates.
+See [Facilitation Templates](./document-templates.md) for the complete catalog and [Write a Facilitation Template](../customize/write-a-document-template.md) for adding or extending templates.
 
 **Output:** `<id>-<slug>.md` in its own run folder, any companion files defined by the template, and an optional self-contained HTML artifact.
 
@@ -219,4 +219,4 @@ Official BMad skills use the `bmad-` prefix (`bmad-agent-dev`, `bmad-facilitate`
 
 - If skills do not appear after install, confirm skills are enabled in your coding tool's settings, then restart or reload the window.
 - If expected skills are missing, re-run `npx skills add` with `--skill '*'` (for example, `npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'`), run `bmad setup`, and confirm the skill folders exist in your tool's skills directory.
-- If old skills from a removed module still appear, remember that `npx skills` does not delete previously installed folders automatically, so remove stale skill directories manually or run `bmad setup` to clean up retired official skills.
+- If skills from a module you no longer want still appear, ask `bmad` to [remove the module](../customize/add-modules.md#remove-a-module). `bmad setup` offers to delete retired official skills.

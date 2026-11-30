@@ -5,14 +5,14 @@ sidebar:
   order: 1
 ---
 
-Use this page when your project is bigger than a single coding session. Plan answers three questions before anyone writes code: what you are building, how separate parts will fit together, and in what order to build them.
+Use this page when your project is bigger than one story, a single behavior a person can check in one sitting. Plan answers three questions before anyone writes code: what you are building, how separate parts will fit together, and in what order to build them.
 
 | | Plan |
 | --- | --- |
 | **You start with** | A clear intent from Clarify, or material you already have: an issue, notes, a brief, or an existing PRD |
 | **You produce** | The project spec and breakdown into buildable pieces, plus a PRD, UX design, and shared architecture when the work needs them |
 | **It is done when** | Your next epic's stories are planned and you have approved them |
-| **Skip it when** | The work fits one coding session: go to [Build a Change](../build/build-a-change.md) |
+| **Skip it when** | The work is one story or bug fix: go to [Build a Change](../build/build-a-change.md) |
 | **What comes next** | [Build and Verify](../build/build-and-verify.md): build the first story that is ready |
 
 ## How BMad Organizes Larger Work
@@ -22,7 +22,7 @@ You do not need a software-process background to use BMad. Everything uses four 
 | Level | Plain meaning | When to use it |
 | --- | --- | --- |
 | **Story** | One complete behavior a user can see working and a person can verify in one sitting | One self-contained feature or bug fix |
-| **Epic** | One cohesive capability made up of a few stories (can live on its own or inside an initiative) | A single capability that needs several coding sessions |
+| **Epic** | One cohesive capability made up of a few stories (can live on its own or inside an initiative) | A single capability that needs several stories |
 | **Initiative** | Several related capabilities that share goals, rules, or data concepts | A full product, major feature area, or system redesign |
 | **Program** | Several initiatives coordinated under one portfolio *(optional)* | Multi-initiative strategy or cross-team delivery |
 

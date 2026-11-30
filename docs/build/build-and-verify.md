@@ -5,11 +5,11 @@ sidebar:
   order: 1
 ---
 
-Use this page to see how a planned story, or a direct request with no ticket, becomes reviewed, committed code. Every change follows the same loop, one focused coding session at a time.
+Use this page to see how a planned story, or a direct request with no ticket, becomes reviewed, committed code. Every change follows the same loop, one change or story at a time.
 
 | | Build and verify |
 | --- | --- |
-| **You start with** | A change one session can finish, or a ready story from your ticket tree |
+| **You start with** | One change a person can verify end to end, or a ready story from your ticket tree |
 | **You produce** | Updated code and tests, a local Git commit, and a build plan recording the run and status |
 | **It is done when** | You check the result and mark the story done; the build itself stops at `built` |
 | **Skip it when** | The edit is tiny and low risk: ask your AI coding tool directly |
@@ -68,9 +68,9 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 /bmad-build 1.2
 ```
 
-**`bmad-build`:** Investigates the codebase for Story 1.2 (Check in at the door) and drafts the plan. One open question the epic did not specify: may anyone invited to the meeting check in, or only the organizer?
+**`bmad-build`:** Investigates the codebase for Story 1.2 (Check in at the door) and drafts the plan. One open question the epic did not specify: may anyone at the door check in, or only people invited to the meeting?
 
-**You:** Anyone invited to the meeting.
+**You:** Anyone at the door.
 
 **`bmad-build`:** Updated the plan (medium risk). Approve and continue, approve and stop for a fresh chat, or review the plan first?
 

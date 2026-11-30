@@ -86,9 +86,9 @@ When work spans multiple initiatives serving a larger strategic goal or delivery
 Requirements will change during delivery. Route every mid-flight change through the same chain that created the plan:
 
 1. Ask John to update the PRD with the new requirement or constraint. He highlights any conflicts with earlier decisions before editing the file.
-2. Tell Sofia what changed. She updates the affected requirements in place while keeping existing requirement IDs stable, leaves unaffected stories untouched, and lists which stories are now stale.
-3. If the change affects a cross-epic technical decision, ask Winston to update the shared architecture. He reads the updated requirements and updates the affected contracts.
-4. For the affected epics, Sofia adjusts or re-slices the remaining unstarted stories while preserving completed plans and build history as the record.
+2. Tell Sofia what changed. She maps the epics, stories, and linked documents it touches, and you decide the scope.
+3. If UX designs or architecture no longer hold, she lists fresh chats in order, Sally then Winston, with a ready-to-paste brief for each, and waits for those updates.
+4. Sofia then updates the affected requirements with their IDs kept stable, re-slices the unstarted stories in each affected epic, and lists which stories are now stale. Unaffected stories, completed plans, and build history stay as they are.
 
 ## What You Get
 

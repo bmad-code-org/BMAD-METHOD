@@ -45,7 +45,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-agent-po split this initiative into epics
    ```
 
-   Because step 3 settled that the server frees unused rooms, Sofia has no unresolved cross-epic technical question to send to Winston (`bmad-agent-architect`).
+   Because step 3 settled that the server frees unused rooms, no cross-epic technical question is open. If Sofia still offers a shared architecture with Winston (`bmad-agent-architect`), decline it; she records that you did.
 
 5. Plan the first epic's stories and approve them. Stories use `epic.story` numbering, so `1.1` is the first story of epic 1. Story `1.1` (showing each room on its door tablet) is marked `hitl` (human-in-the-loop: a person handles part of the work outside code, confirming before building or when done) because facilities mounts and pairs the physical tablets. Once you approve the split, Sofia writes a full story file with clear acceptance criteria for each story by default. See [Plan an Epic's Stories](../plan/plan-an-epics-stories.md).
 
@@ -88,7 +88,7 @@ You finish with the cited call note, the initiative and epic specifications, a r
 ## Shorter and Longer Routes
 
 - If the note describes a single self-contained change, hand it straight to `bmad-build` as shown in [Make a Small Change](./make-a-small-change.md).
-- If the whole effort is only a few stories, ask Sofia to slice the initiative straight into stories without creating epics.
+- If the whole effort is one capability with a few stories, ask Sofia for a standalone epic instead of an initiative.
 - If the decision is already written clearly in an issue or short paragraph, skip step 1 and hand that text directly to Sofia.
 - If several stakeholders need to align before coding starts, use [Plan a Feature as a Team](./plan-a-feature-as-a-team.md).
 

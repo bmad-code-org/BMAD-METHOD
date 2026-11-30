@@ -61,7 +61,7 @@ A thin `SKILL.md` states the outcome and when to run each script, while tested s
 
 ## Document Template
 
-When a user talks through a topic and ends with a structured document (such as an appraisal report, architecture decision record, or patient intake), Smithy builds a document template for `bmad-facilitate` rather than coding a hand-rolled interview workflow. That gives you guided questioning, review, cross-session resume, and team customization automatically. Smithy proposes the smallest fit: a standalone template, an agent carrying a set of templates when domain persona matters across documents, or a custom skill only when template coaching cannot do the job. See [Write a Document Template](../customize/write-a-document-template.md).
+When a user talks through a topic and ends with a structured document (such as an appraisal report, architecture decision record, or patient intake), Smithy builds a document template for `bmad-facilitate` rather than coding a hand-rolled interview workflow. That gives you guided questioning, review, cross-session resume, and team customization automatically. Smithy proposes the smallest fit: a standalone template, an agent carrying a set of templates when domain persona matters across documents, or a custom skill only when template coaching cannot do the job. See [Write a Facilitation Template](../customize/write-a-document-template.md).
 
 ## Rendered Skills and Agents (Advanced)
 

@@ -80,7 +80,7 @@ After the conversation, part of `prd-check-in/prd-check-in.md` looks like this:
 
 ```markdown wrap
 ## Invariants
-- INV-1: A booked room nobody checks into within 15 minutes of its start is freed. [ASSUMPTION: 15 minutes; facilities to confirm]
+- **INV-1 — No-show release:** A booked room nobody checks into within 15 minutes of its start is freed. [ASSUMPTION: 15 minutes; facilities to confirm]
 
 ## Epic map
 
@@ -91,7 +91,7 @@ Saved for this epic:
 - The tablet should show the next free slot too.
 
 ### E02 Free no-show rooms
-A room nobody checks into is freed under INV-1 and can be booked by anyone; a recurring series keeps its other days. Done when a no-show room appears as free. Moves OKR-1. Needs check-ins from E01.
+A room nobody checks into is freed under no-show release (INV-1) and can be booked by anyone; a recurring series keeps its other days. Done when a no-show room appears as free. Moves OKR-1. Needs check-ins from E01.
 
 First: E01, because E02 has nothing to act on without check-ins.
 ```
@@ -145,4 +145,4 @@ Most projects need no planning document or only one of these:
 | Requirements specification | John | A regulated or contracted baseline with traceable, verifiable requirements |
 | Business requirements document (BRD) | Mary | What business stakeholders sign off on before a PRD when an external party builds, a sponsor signs, or a regulator expects it |
 
-Ask for a document by name, or describe what you are trying to decide and let John or Mary suggest the right fit. Every document they write supports creating, updating, and validating in the same way. For the full catalog and template IDs, see [Document Templates](../reference/document-templates.md#mary-and-john-analysis-and-product). To add company-specific questions or standards to every PRD, see [Customize a Document for Your Team](../customize/customize-a-document-for-your-team.md).
+Ask for a document by name, or describe what you are trying to decide and let John or Mary suggest the right fit. Every document they write supports creating, updating, and validating in the same way. For the full catalog and template IDs, see [Facilitation Templates](../reference/document-templates.md#mary-and-john-analysis-and-product). To add company-specific questions or standards to every PRD, see [Customize Facilitation for Your Team](../customize/customize-a-document-for-your-team.md).

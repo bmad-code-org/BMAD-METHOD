@@ -126,7 +126,7 @@ Step up to Sofia, John, Sally, or Winston before running `bmad-build` when:
 - The team needs shared UX specs or technical contracts written down before coding
 - Clarifying the request keeps uncovering contradictions one session cannot resolve
 
-Bigger features become an ordered chain of single-session builds. Your ticket tree tracks the shared goal and build order, each story's plan records its decisions and status, and the epic retrospective verifies the combined result. Use `bmad-build` interactively for early, risky, or pattern-setting stories; once patterns are settled, `bmad-build-auto` can run well-specified stories unattended (see [Autonomous Development Loops](./autonomous-development-loops.md)).
+Bigger features become an ordered chain of builds, one per story. Your ticket tree tracks the shared goal and build order, each story's plan records its decisions and status, and the epic retrospective verifies the combined result. Use `bmad-build` interactively for early, risky, or pattern-setting stories; once patterns are settled, `bmad-build-auto` can run well-specified stories unattended (see [Autonomous Development Loops](./autonomous-development-loops.md)).
 
 ## Implementation Skills
 

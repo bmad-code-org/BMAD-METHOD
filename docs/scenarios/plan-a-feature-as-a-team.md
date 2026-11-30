@@ -15,7 +15,7 @@ Each person works through their specialist agent, as described in [Who Does What
 
 ## For the Initiative
 
-1. John writes the PRD with the team involved: the designer, the architect, and the developers. Facilities' sign-off requirement goes into the PRD's stakeholders, risks, and rollout section. See [Write a PRD](../plan/write-a-prd.md).
+1. John writes the PRD with the team involved: the designer, the architect, and the developers. Facilities' sign-off goes into the PRD's Deferred decisions and risks section as a gate with an owner and a date. See [Write a PRD](../plan/write-a-prd.md).
 
    ```text wrap
    /bmad-agent-pm Help us work out room check-in from the rooms call note and facilities-email.md
@@ -127,7 +127,7 @@ Each epic has one owner, and the two epics proceed in parallel: you own door che
 
     Repeat steps 9 and 10 for story `1.2` and every remaining story in the epic.
 
-11. Amelia runs the retrospective once every story in the epic is marked done or dropped. The retrospective reviews the full epic's changes against its original goals and produces a verdict and follow-up actions. You can invoke it through Amelia or directly with `/bmad-retrospective 1`. See [Finish an Epic](../learn/finish-an-epic.md).
+11. Amelia runs the retrospective once every story in the epic is built, done, or dropped. The retrospective reviews the full epic's changes against its original goals and produces a verdict and follow-up actions. You can invoke it through Amelia or directly with `/bmad-retrospective 1`. See [Finish an Epic](../learn/finish-an-epic.md).
 
     ```text wrap
     /bmad-agent-dev run the retrospective on epic 1

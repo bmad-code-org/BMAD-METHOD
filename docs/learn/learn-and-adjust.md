@@ -43,12 +43,12 @@ When every epic inside an initiative finishes (or every child initiative inside 
 
 ## A Change Mid-Flight
 
-Requirements change while code is being built. Tell Sofia "this changed, what now", explaining what shifted and where the decision came from. She reads the affected spec, its history, its stories, and the work already completed, explains whether the underlying requirement changed or only how it is delivered, and proposes options: adjust remaining stories, add a follow-up story, roll back built code, or cut scope. You make the call.
+Requirements change while code is being built. Tell Sofia "this changed, what now", explaining what shifted and where the decision came from. She reads the affected spec, its history, its stories, the linked PRD, UX, and architecture files, and the work already completed. She explains whether the underlying requirement changed or only how it is delivered, names the builds to pause and the documents that no longer hold, and proposes options: adjust remaining stories, add a follow-up story, roll back built code, or cut scope. You make the call.
 
 - When requirements change, she updates them in place while keeping existing requirement IDs stable, and tells you which stories are now stale.
 - Finished stories are never silently rewritten; they stay as the historical record while a new story carries the change.
 - Work that no longer belongs is marked dropped with the reason recorded, and any dependent stories are unblocked.
-- When a change invalidates UX designs or shared architecture, Sofia flags what drifted and recommends a fresh chat with Sally (`bmad-agent-ux-designer`) or Winston (`bmad-agent-architect`); she never edits their files herself.
+- When a change invalidates a PRD, UX designs, or shared architecture, Sofia stops and lists the fresh chats you need, in order: John (`bmad-agent-pm`), then Sally (`bmad-agent-ux-designer`), then Winston (`bmad-agent-architect`). She gives you a brief for each and finishes the replan once their updates land. She never edits their files herself.
 
 Every adjustment is logged as a dated decision in the touched tickets. If the change started in an upstream document, update that document with its owning agent first (John for a PRD, Sally for UX, Winston for shared architecture), then bring it to Sofia. On a formal team workflow, follow the sequence in [Plan Inside an Organization](../plan/plan-inside-an-organization.md#when-requirements-change-mid-flight).
 

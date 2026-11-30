@@ -67,10 +67,10 @@ R1 (E01): A person checks in at their room's door tablet, which shows the room's
 R2 (E02): A room nobody checks into is freed and can be booked by anyone; freeing one day of a recurring booking leaves the rest of the series booked.
 
 ## Constraints
-- A booked room nobody checks into within 15 minutes of its start is freed (INV-1).
+- No-show release (INV-1): a booked room nobody checks into within 15 minutes of its start is freed.
 
 ## Notes
-- Assumption: the 15-minute window in INV-1 is unconfirmed; facilities to confirm.
+- Assumption: the 15-minute window in no-show release (INV-1) is unconfirmed; facilities to confirm.
 ```
 
 **You:** Facilities confirmed 15 minutes. Split this initiative into epics.

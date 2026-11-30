@@ -147,14 +147,14 @@ Open your AI coding tool in the project folder and ask the `bmad` skill to run s
 /bmad setup
 ```
 
-Setup installs BMad's runtime configuration and helper scripts under `_bmad/`. To verify your installed bundles and versions, run `/bmad status` in chat. Planning documents and tickets are stored in `_bmad-output/`, organized inside your active initiative folder once you create one.
+Setup installs BMad's runtime configuration and helper scripts under `_bmad/`. First it shows one summary to confirm: each module's settings with proposed defaults (such as a design system path), and the models, capabilities, and tools it detected. Reply with changes or accept it. After a first setup, it offers a short tour. To verify your installed bundles and versions, run `/bmad status` in chat. Planning documents and tickets are stored in `_bmad-output/`, organized inside your active initiative folder once you create one.
 
-Setup also asks whether this workspace is a single repo or one of several. For a multi-repo (polyrepo) workspace, it recommends pointing `core.output_folder` at a folder every repo can reach, such as `../_bmad-output`, and offers to set it for you. Once it finishes, run `bmad-project-context` to set up or optimize this repository's `AGENTS.md`.
+With BMad Method installed, the summary includes whether this workspace is a single repo (`monorepo`) or one of several (`polyrepo`). For several, it recommends keeping `_bmad/` and the output folder in a common parent folder, or linking scattered repos to one workspace with `git config bmad.workspace <path>`. A shared `../_bmad-output` folder also works. See [Multi-Repo and Worktree Topologies](../customize/adopt-bmad-across-a-team.md#multi-repo-and-worktree-topologies). Once it finishes, run `bmad-project-context` to set up or optimize this repository's `AGENTS.md`.
 
 From there, invoke `bmad-build` with a change you want to make, or ask `bmad` where to start. For work spanning multiple repositories, run setup at the shared workspace root so skills can reach both the output folder and the code repositories.
 
 :::tip[Working on multiple epics in parallel?]
-Builds expect a clean Git working tree on a branch that matches the epic, so teams running parallel epics often work in separate branches or Git worktrees (running `bmad setup` in each fresh worktree). See [Build and Verify](../build/build-and-verify.md) and [Plan Inside an Organization](../plan/plan-inside-an-organization.md#several-epics-at-once) for team workflow guidance.
+Builds expect a clean Git working tree on a branch that matches the epic, so teams running parallel epics often work in separate branches or Git worktrees. A linked worktree needs no setup of its own: it uses the main checkout's `_bmad/` unless it has its own. Your coding tool still has to find the skills there ([Multi-Repo and Worktree Topologies](../customize/adopt-bmad-across-a-team.md#multi-repo-and-worktree-topologies)). See [Build and Verify](../build/build-and-verify.md) and [Plan Inside an Organization](../plan/plan-inside-an-organization.md#several-epics-at-once) for team workflow guidance.
 :::
 
 ## Update an Installation
@@ -169,7 +169,7 @@ For plugin-managed installs from `bmad-plugins`, update through your coding tool
 Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. To stay on or update an existing v6.12 install without upgrading, run `npx bmad-method@6 install`. Once you install the v7 skills and run `/bmad setup`, the `bmad` agent automatically detects legacy v6 leftovers, stale configuration, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before removing old traces or migrating your planning artifacts into the v7 ticket tree. Documentation for the legacy v6 line stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12).
 :::
 
-Skills install into your coding tool's project folder by default, or into a per-user folder with `-g`; [Where Skills Live](../reference/skills-and-agents.md#where-skills-live) lists the paths. Because setup writes `_bmad/` inside the current project, run `/bmad setup` in every project that uses BMad.
+Skills install into your coding tool's project folder by default, or into a per-user folder with `-g`; [Where Skills Live](../reference/skills-and-agents.md#where-skills-live) lists the paths. Because setup writes `_bmad/` inside the current project, run `/bmad setup` once in every project that uses BMad, or once at the workspace root that several repos share.
 
 ### Pin a Release
 

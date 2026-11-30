@@ -96,7 +96,7 @@ When stakeholders need a specific decision document before committing to product
 | **Program charter** | Mandate, governance, shared guardrails, and ownership boundaries for a multi-initiative program |
 | **Business requirements document** | Formal sign-off requirements when an outside team, partner, or regulated domain requires documented business approval |
 
-See [Document Templates](../reference/document-templates.md#mary-and-john-analysis-and-product) for the full catalog shared by Mary and John.
+See [Facilitation Templates](../reference/document-templates.md#mary-and-john-analysis-and-product) for the full catalog shared by Mary and John.
 
 ## Hand On a Clear Intent
 

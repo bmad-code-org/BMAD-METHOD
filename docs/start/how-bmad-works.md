@@ -99,7 +99,7 @@ A story marked `hitl` (human-in-the-loop) means a person handles part of the wor
 ```text
 _bmad-output/initiative-check-in/
   initiative-check-in.md        # the spec for the whole initiative
-  prd-check-in/  ux-check-in/  architecture-check-in/
+  prd-check-in/  ux-system-check-in/  arch-spine-check-in/
   tickets/
     epic-door-check-in/
       epic-door-check-in.md     # the spec for this epic
@@ -112,7 +112,7 @@ Exact folder layout, IDs, and status fields are documented in [The Ticket Tree](
 
 ## The Example App
 
-Examples across these docs use one made-up app, the **room booker**: an office meeting-room app where staff book rooms by the hour. The feature most examples follow is called "Check in or lose the room". It adds a tablet at each door where people check in and frees a room nobody checks into within the no-show window so someone else can book it.
+Examples across these docs use one made-up app, the **room booker**: an office meeting-room app where staff book rooms for 15 minutes to 4 hours. The feature most examples follow is called "Check in or lose the room". It adds a tablet at each door where people check in and frees a room nobody checks into within the no-show window so someone else can book it.
 
 Agent questions and outputs are shortened in these examples, so your own sessions will phrase things differently.
 
@@ -133,7 +133,7 @@ Every size builds the same way: one build per story, over as many coding session
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |
 
-Sofia sizes stories and epics by judgment. If a story still turns out larger than expected once implementation starts, `bmad-build` offers to split it cleanly. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
+Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-build` keeps it as one ticket and works through its plan's tasks over several sessions. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
 
 ## You Make the Calls
 
