@@ -142,7 +142,7 @@ def _find_worktree_main_root(start: Path) -> Path | None:
 
 
 def find_project_root(start: Path) -> Path | None:
-    """Nearest ancestor holding `_bmad/` (walking linked-worktree `commondir` if absent), else nearest `.git`."""
+    """Nearest ancestor holding `_bmad/`, else nearest `.git` inside the active repository or worktree."""
     current = _safe_resolve(start)
     if current is None:
         return None
@@ -154,12 +154,25 @@ def find_project_root(start: Path) -> Path | None:
             return candidate
         if git_root is None and _safe_exists(candidate / ".git"):
             git_root = candidate
+    return git_root
+
+
+def find_bmad_root(start: Path) -> Path | None:
+    """Nearest ancestor holding `_bmad/`, walking linked-worktree `commondir` when absent locally."""
+    current = _safe_resolve(start)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    for candidate in (current, *current.parents):
+        if _safe_is_dir(candidate / "_bmad"):
+            return candidate
     main_root = _find_worktree_main_root(current)
     if main_root is not None:
         for candidate in (main_root, *main_root.parents):
             if _safe_is_dir(candidate / "_bmad"):
                 return candidate
-    return git_root
+    return None
 
 
 # --- harness -----------------------------------------------------------------
@@ -197,11 +210,19 @@ def resolve_harness(
         return validate_harness(read_json(explicit)), str(explicit)
     if project_root is None:
         return None, "no project root"
-    resolver = project_root / "_bmad" / "scripts" / "resolve_customization.py"
-    if not resolver.is_file():
+    bmad_root = project_root
+    resolver = bmad_root / "_bmad" / "scripts" / "resolve_customization.py"
+    if not _safe_is_file(resolver):
+        fallback_root = find_bmad_root(project_root)
+        if fallback_root is not None:
+            candidate = fallback_root / "_bmad" / "scripts" / "resolve_customization.py"
+            if _safe_is_file(candidate):
+                bmad_root = fallback_root
+                resolver = candidate
+    if not _safe_is_file(resolver):
         return None, "BMad is not set up in this project; pass --harness"
     key = HARNESSES_KEY if name else HARNESS_KEY
-    argv = [sys.executable, str(resolver), "--skill", str(SKILL_ROOT), "--project-root", str(project_root)]
+    argv = [sys.executable, str(resolver), "--skill", str(SKILL_ROOT), "--project-root", str(bmad_root)]
     proc = subprocess.run([*argv, "--key", key], capture_output=True, text=True)
     if proc.returncode != 0:
         return None, f"customization resolver failed: {proc.stderr.strip()[-300:]}"

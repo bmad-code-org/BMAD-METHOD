@@ -52,6 +52,7 @@ from config_utils import (  # noqa: E402
     ConfigError,
     central_config_layers,
     find_project_root,
+    load_cross_boundary_toml,
     load_toml,
     merge_layers,
     normalize_harness_slug,
@@ -65,6 +66,7 @@ from config_utils import (  # noqa: E402
     resolve_models,
     validate_artifact_destination_partial,
     validate_knowledge_source_partial,
+    worktree_fallback_user_config_path,
 )
 
 CLI_GROUPS: dict[str, tuple[str, ...]] = {
@@ -1018,6 +1020,7 @@ def _write_single_target(
     *,
     lower_layers: tuple[dict[str, Any], ...] = (),
     private: bool = True,
+    seed_fallback: Path | None = None,
 ) -> None:
     with _target_lock(target):
         exists = target.exists()
@@ -1037,7 +1040,7 @@ def _write_single_target(
             if not isinstance(existing, dict):
                 raise ConfigError(f"TOML layer did not parse to a table: {target}")
         else:
-            existing = {}
+            existing = load_cross_boundary_toml(seed_fallback) if seed_fallback is not None else {}
         merged = _merge_profile_into_config(existing, update)
         if "knowledge_sources" in update:
             resolve_knowledge_sources((*lower_layers, merged))
@@ -1070,6 +1073,8 @@ def write_profile(
             kwargs["lower_layers"] = _lower_layers_for_scope(target_scope, project_root=project_root)
         if target_scope == "team":
             kwargs["private"] = False
+        elif target_scope == "project" and project_root is not None:
+            kwargs["seed_fallback"] = worktree_fallback_user_config_path(project_root)
         _write_single_target(target, target_update, **kwargs)
 
     if scope == "team":

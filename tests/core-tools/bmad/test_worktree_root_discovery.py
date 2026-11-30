@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import chmod
 
@@ -276,7 +277,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_worktree_main_root(sub), repo)
         self.assertEqual(config_utils.find_project_root(sub), ws)
         self.assertEqual(tickets_mod.find_project_root(sub), ws)
-        self.assertEqual(eval_common.find_project_root(sub), ws)
+        self.assertEqual(eval_common.find_project_root(sub), wt)
+        self.assertEqual(eval_common.find_bmad_root(sub), ws)
 
         # Verify all 7 core-tools scripts work from out-of-tree worktree without --project-root.
         cust_res = _run_py(
@@ -357,7 +359,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertFalse((wt / "_bmad").exists())
         self.assertEqual(config_utils.find_project_root(wt), repo)
         self.assertEqual(tickets_mod.find_project_root(wt), repo)
-        self.assertEqual(eval_common.find_project_root(wt), repo)
+        self.assertEqual(eval_common.find_project_root(wt), wt)
+        self.assertEqual(eval_common.find_bmad_root(wt), repo)
 
         cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=wt)
         self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -390,7 +393,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
                 self.assertEqual(config_utils.find_worktree_main_root(wt), ws)
                 self.assertEqual(config_utils.find_project_root(wt), ws)
                 self.assertEqual(tickets_mod.find_project_root(wt), ws)
-                self.assertEqual(eval_common.find_project_root(wt), ws)
+                self.assertEqual(eval_common.find_project_root(wt), wt)
+                self.assertEqual(eval_common.find_bmad_root(wt), ws)
 
                 cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=wt)
                 self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -451,7 +455,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_worktree_main_root(wt_sub), hosted_repo)
         self.assertEqual(config_utils.find_project_root(wt_sub), ws)
         self.assertEqual(tickets_mod.find_project_root(wt_sub), ws)
-        self.assertEqual(eval_common.find_project_root(wt_sub), ws)
+        self.assertEqual(eval_common.find_project_root(wt_sub), wt_sub)
+        self.assertEqual(eval_common.find_bmad_root(wt_sub), ws)
 
     # 7. Branch-local committed `_bmad/` in a worktree beating main-checkout `_bmad/`
     def test_case_07_branch_local_committed_bmad_beats_main_checkout(self):
@@ -672,6 +677,9 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(write_res.returncode, 0, write_res.stderr)
         self.assertTrue(wt_user_cfg.is_file())
         self.assertEqual(main_user_cfg.read_text(encoding="utf-8"), main_user_text)
+        seeded_after_write = config_utils.load_central_config(wt)
+        self.assertEqual(seeded_after_write["core"]["main_only"], "from-main")
+        self.assertEqual(seeded_after_write["core"]["models"]["quick"], ["wt-quick"])
 
         # Once <worktree>/_bmad/custom/config.user.toml exists, it takes full precedence (no partial main leakage).
         _write(wt_user_cfg, '[core]\nc = "wt-user"\n')
@@ -776,11 +784,26 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertNotIn("Poison Topic", know_10a.stdout)
         chmod(commondir_file, 0o644)
 
-        chmod(gitdir, 0o000, deny="R,X")
-        self.addCleanup(chmod, gitdir, 0o755)
-        self.assertIsNone(config_utils.find_worktree_main_root(wt))
-        self.assertIsNone(config_utils.find_project_root(wt))
-        chmod(gitdir, 0o755)
+        # Cross-platform PermissionError probe on commondir/gitfile boundaries.
+        orig_read_text = Path.read_text
+
+        def _deny_boundary_read(self_path: Path, *args, **kwargs):
+            if self_path.name in ("commondir", ".git") or self_path.name == "config.user.toml":
+                raise PermissionError(13, "denied", str(self_path))
+            return orig_read_text(self_path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", _deny_boundary_read):
+            self.assertIsNone(config_utils.find_worktree_main_root(wt))
+            self.assertIsNone(config_utils.find_project_root(wt))
+            self.assertIsNone(tickets_mod.find_project_root(wt))
+            self.assertIsNone(eval_common.find_bmad_root(wt))
+
+        if os.name != "nt":
+            chmod(gitdir, 0o000, deny="R,X")
+            self.addCleanup(chmod, gitdir, 0o755)
+            self.assertIsNone(config_utils.find_worktree_main_root(wt))
+            self.assertIsNone(config_utils.find_project_root(wt))
+            chmod(gitdir, 0o755)
 
         # 10b. Unreadable main checkout + unreadable fallback config.user.toml
         main_user_cfg = repo / "_bmad" / "custom" / "config.user.toml"
@@ -799,80 +822,81 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(parsed["core"]["team"], "ok")
         chmod(main_user_cfg, 0o644)
 
-        # Make entire main repo unreadable (0o000) and verify Phase 2 with readable external skills degrades cleanly.
-        (wt / "_bmad" / "config.toml").unlink()
-        shutil.rmtree(wt / "_bmad")
-        chmod(repo, 0o000, deny="R,X")
-        self.addCleanup(chmod, repo, 0o755)
-        self.assertIsNone(config_utils.find_project_root(wt))
-        self.assertIsNone(tickets_mod.find_project_root(wt))
+        if os.name != "nt":
+            # Make entire main repo unreadable (0o000) and verify Phase 2 with readable external skills degrades cleanly.
+            (wt / "_bmad" / "config.toml").unlink()
+            shutil.rmtree(wt / "_bmad")
+            chmod(repo, 0o000, deny="R,X")
+            self.addCleanup(chmod, repo, 0o755)
+            self.assertIsNone(config_utils.find_project_root(wt))
+            self.assertIsNone(tickets_mod.find_project_root(wt))
 
-        cfg_10b = _run_py(SCRIPTS_DIR / "resolve_config.py", [], cwd=wt, env=no_home_env)
-        self.assertEqual(cfg_10b.returncode, 1)
-        self.assertIn("project root not found", cfg_10b.stderr)
-        self.assertNotIn("Traceback", cfg_10b.stdout + cfg_10b.stderr)
+            cfg_10b = _run_py(SCRIPTS_DIR / "resolve_config.py", [], cwd=wt, env=no_home_env)
+            self.assertEqual(cfg_10b.returncode, 1)
+            self.assertIn("project root not found", cfg_10b.stderr)
+            self.assertNotIn("Traceback", cfg_10b.stdout + cfg_10b.stderr)
 
-        cust_10b = _run_py(
-            SCRIPTS_DIR / "resolve_customization.py",
-            ["--skill", str(external_skills / "demo-skill"), "--key", "workflow"],
-            cwd=wt,
-            env=no_home_env,
-        )
-        self.assertEqual(cust_10b.returncode, 0, cust_10b.stderr)
-        self.assertEqual(json.loads(cust_10b.stdout)["workflow"]["persistent_facts"], ["shipped"])
+            cust_10b = _run_py(
+                SCRIPTS_DIR / "resolve_customization.py",
+                ["--skill", str(external_skills / "demo-skill"), "--key", "workflow"],
+                cwd=wt,
+                env=no_home_env,
+            )
+            self.assertEqual(cust_10b.returncode, 0, cust_10b.stderr)
+            self.assertEqual(json.loads(cust_10b.stdout)["workflow"]["persistent_facts"], ["shipped"])
 
-        scan_10b = _run_py(SCRIPTS_DIR / "detect_env.py", ["scan"], cwd=wt, env=no_home_env)
-        self.assertEqual(scan_10b.returncode, 0, scan_10b.stderr)
-        self.assertIsNone(json.loads(scan_10b.stdout)["target_paths"]["project_user_config"])
+            scan_10b = _run_py(SCRIPTS_DIR / "detect_env.py", ["scan"], cwd=wt, env=no_home_env)
+            self.assertEqual(scan_10b.returncode, 0, scan_10b.stderr)
+            self.assertIsNone(json.loads(scan_10b.stdout)["target_paths"]["project_user_config"])
 
-        startup_10b = _run_py(
-            SCRIPTS_DIR / "startup_check.py",
-            ["--skill", str(external_skills / "bmad"), "--no-network"],
-            cwd=wt,
-            env=no_home_env,
-        )
-        self.assertEqual(startup_10b.returncode, 0, startup_10b.stderr)
-        startup_10b_data = json.loads(startup_10b.stdout)
-        self.assertTrue(startup_10b_data["action_needed"])
-        self.assertIn("missing_bmad", {issue["kind"] for issue in startup_10b_data["local_issues"]})
+            startup_10b = _run_py(
+                SCRIPTS_DIR / "startup_check.py",
+                ["--skill", str(external_skills / "bmad"), "--no-network"],
+                cwd=wt,
+                env=no_home_env,
+            )
+            self.assertEqual(startup_10b.returncode, 0, startup_10b.stderr)
+            startup_10b_data = json.loads(startup_10b.stdout)
+            self.assertTrue(startup_10b_data["action_needed"])
+            self.assertIn("missing_bmad", {issue["kind"] for issue in startup_10b_data["local_issues"]})
 
-        know_10b = _run_py(
-            SCRIPTS_DIR / "knowledge.py",
-            ["--digest", "--skill", str(external_skills / "bmad")],
-            cwd=wt,
-            env=no_home_env,
-        )
-        self.assertEqual(know_10b.returncode, 0, know_10b.stderr)
-        self.assertIn("BMad Knowledge Digest", know_10b.stdout)
-        chmod(repo, 0o755)
+            know_10b = _run_py(
+                SCRIPTS_DIR / "knowledge.py",
+                ["--digest", "--skill", str(external_skills / "bmad")],
+                cwd=wt,
+                env=no_home_env,
+            )
+            self.assertEqual(know_10b.returncode, 0, know_10b.stderr)
+            self.assertIn("BMad Knowledge Digest", know_10b.stdout)
+            chmod(repo, 0o755)
 
-        # Explicit unreadable --project-root under 0o000 parent returns cleanly with zero tracebacks.
-        locked_parent = self.root / "locked-parent"
-        locked_parent.mkdir()
-        chmod(locked_parent, 0o000, deny="R,X")
-        self.addCleanup(chmod, locked_parent, 0o755)
-        locked_child = locked_parent / "proj"
+            # Explicit unreadable --project-root under 0o000 parent returns cleanly with zero tracebacks.
+            locked_parent = self.root / "locked-parent"
+            locked_parent.mkdir()
+            chmod(locked_parent, 0o000, deny="R,X")
+            self.addCleanup(chmod, locked_parent, 0o755)
+            locked_child = locked_parent / "proj"
 
-        for script_name, args, expect_no_writing in (
-            ("resolve_config.py", ["--project-root", str(locked_child)], False),
-            (
-                "resolve_customization.py",
-                ["--skill", str(external_skills / "demo-skill"), "--project-root", str(locked_child)],
-                False,
-            ),
-            ("detect_env.py", ["scan", "--project-root", str(locked_child)], True),
-            (
-                "setup.py",
-                ["--skill", str(external_skills / "bmad"), "--status", "--project-root", str(locked_child)],
-                True,
-            ),
-        ):
-            res = _run_py(SCRIPTS_DIR / script_name, args, cwd=wt, env=no_home_env)
-            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
-            self.assertTrue(res.stderr.startswith("error: "), res.stderr)
-            self.assertNotIn("Traceback", res.stdout + res.stderr)
-            if expect_no_writing:
-                self.assertNotIn("writing", res.stderr.lower())
+            for script_name, args, expect_no_writing in (
+                ("resolve_config.py", ["--project-root", str(locked_child)], False),
+                (
+                    "resolve_customization.py",
+                    ["--skill", str(external_skills / "demo-skill"), "--project-root", str(locked_child)],
+                    False,
+                ),
+                ("detect_env.py", ["scan", "--project-root", str(locked_child)], True),
+                (
+                    "setup.py",
+                    ["--skill", str(external_skills / "bmad"), "--status", "--project-root", str(locked_child)],
+                    True,
+                ),
+            ):
+                res = _run_py(SCRIPTS_DIR / script_name, args, cwd=wt, env=no_home_env)
+                self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+                self.assertTrue(res.stderr.startswith("error: "), res.stderr)
+                self.assertNotIn("Traceback", res.stdout + res.stderr)
+                if expect_no_writing:
+                    self.assertNotIn("writing", res.stderr.lower())
 
         # Unreadable --models-json triggers PermissionError on classify-models with "reading" wording.
         models_file = self.root / "unreadable-models.json"
@@ -899,34 +923,36 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertNotIn("Traceback", classify_denied.stderr)
         chmod(models_file, 0o644)
 
-        know_locked_with_skill = _run_py(
-            SCRIPTS_DIR / "knowledge.py",
-            ["--digest", "--skill", str(external_skills / "bmad"), "--project-root", str(locked_child)],
-            cwd=wt,
-            env=no_home_env,
-        )
-        self.assertEqual(know_locked_with_skill.returncode, 0, know_locked_with_skill.stderr)
-        self.assertIn("BMad Knowledge Digest", know_locked_with_skill.stdout)
-        self.assertNotIn("Traceback", know_locked_with_skill.stdout + know_locked_with_skill.stderr)
+        if os.name != "nt":
+            know_locked_with_skill = _run_py(
+                SCRIPTS_DIR / "knowledge.py",
+                ["--digest", "--skill", str(external_skills / "bmad"), "--project-root", str(locked_child)],
+                cwd=wt,
+                env=no_home_env,
+            )
+            self.assertEqual(know_locked_with_skill.returncode, 0, know_locked_with_skill.stderr)
+            self.assertIn("BMad Knowledge Digest", know_locked_with_skill.stdout)
+            self.assertNotIn("Traceback", know_locked_with_skill.stdout + know_locked_with_skill.stderr)
 
-        know_locked_only = _run_py(
-            SCRIPTS_DIR / "knowledge.py",
-            ["--digest", "--project-root", str(locked_child)],
-            cwd=wt,
-            env=no_home_env,
-        )
-        self.assertNotEqual(know_locked_only.returncode, 0)
-        self.assertNotIn("Traceback", know_locked_only.stdout + know_locked_only.stderr)
-        chmod(locked_parent, 0o755)
+            know_locked_only = _run_py(
+                SCRIPTS_DIR / "knowledge.py",
+                ["--digest", "--project-root", str(locked_child)],
+                cwd=wt,
+                env=no_home_env,
+            )
+            self.assertNotEqual(know_locked_only.returncode, 0)
+            self.assertNotIn("Traceback", know_locked_only.stdout + know_locked_only.stderr)
+            chmod(locked_parent, 0o755)
 
         # 10c. Write-locked target outside sandbox returns actionable error with zero tracebacks.
         locked = self.root / "locked-target"
         locked.mkdir()
         _make_full_bmad_fixture(locked, name="locked")
-        chmod(locked / "_bmad" / "custom", 0o555, deny="WD,AD")
-        self.addCleanup(chmod, locked / "_bmad" / "custom", 0o755)
         chmod(locked / "_bmad" / "custom" / "config.user.toml", 0o444, deny="W")
         self.addCleanup(chmod, locked / "_bmad" / "custom" / "config.user.toml", 0o644)
+        if os.name != "nt":
+            chmod(locked / "_bmad" / "custom", 0o555, deny="WD,AD")
+            self.addCleanup(chmod, locked / "_bmad" / "custom", 0o755)
 
         write_denied = _run_py(
             SCRIPTS_DIR / "detect_env.py",
@@ -946,33 +972,34 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertIn("permission denied writing", write_denied.stderr.lower())
         self.assertNotIn("Traceback", write_denied.stderr)
 
-        chmod(locked, 0o555, deny="WD,AD")
-        self.addCleanup(chmod, locked, 0o755)
-        chmod(locked / "_bmad", 0o555, deny="WD,AD")
-        self.addCleanup(chmod, locked / "_bmad", 0o755)
+        if os.name != "nt":
+            chmod(locked, 0o555, deny="WD,AD")
+            self.addCleanup(chmod, locked, 0o755)
+            chmod(locked / "_bmad", 0o555, deny="WD,AD")
+            self.addCleanup(chmod, locked / "_bmad", 0o755)
 
-        render_denied = _run_py(
-            SCRIPTS_DIR / "render_skill.py",
-            ["--skill", str(skills_dir / "demo-rendered"), "--project-root", str(locked)],
-            cwd=wt,
-            env=no_home_env,
-        )
-        self.assertEqual(render_denied.returncode, 1)
-        self.assertTrue(render_denied.stdout.startswith("HALT:"), render_denied.stdout)
-        self.assertIn("permission denied", render_denied.stdout.lower())
-        self.assertNotIn("Traceback", render_denied.stdout + render_denied.stderr)
+            render_denied = _run_py(
+                SCRIPTS_DIR / "render_skill.py",
+                ["--skill", str(skills_dir / "demo-rendered"), "--project-root", str(locked)],
+                cwd=wt,
+                env=no_home_env,
+            )
+            self.assertEqual(render_denied.returncode, 1)
+            self.assertTrue(render_denied.stdout.startswith("HALT:"), render_denied.stdout)
+            self.assertIn("permission denied", render_denied.stdout.lower())
+            self.assertNotIn("Traceback", render_denied.stdout + render_denied.stderr)
 
-        setup_denied = _run_py(
-            SCRIPTS_DIR / "setup.py",
-            ["--skill", str(skills_dir / "bmad"), "--project-root", str(locked)],
-            cwd=wt,
-            env=no_home_env,
-        )
-        self.assertEqual(setup_denied.returncode, 1)
-        self.assertTrue(setup_denied.stderr.startswith("error: "))
-        self.assertIn("denied", setup_denied.stderr.lower())
-        self.assertEqual(len(setup_denied.stderr.splitlines()), 1)
-        self.assertNotIn("Traceback", setup_denied.stderr)
+            setup_denied = _run_py(
+                SCRIPTS_DIR / "setup.py",
+                ["--skill", str(skills_dir / "bmad"), "--project-root", str(locked)],
+                cwd=wt,
+                env=no_home_env,
+            )
+            self.assertEqual(setup_denied.returncode, 1)
+            self.assertTrue(setup_denied.stderr.startswith("error: "))
+            self.assertIn("denied", setup_denied.stderr.lower())
+            self.assertEqual(len(setup_denied.stderr.splitlines()), 1)
+            self.assertNotIn("Traceback", setup_denied.stderr)
 
     def test_setup_reads_main_checkout_user_config_for_user_questions_without_mutating_main(self):
         repo = self.root / "setup-fallback-repo"
@@ -1146,13 +1173,19 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         gitdir_abs = Path((wt / ".git").read_text(encoding="utf-8").split(":", 1)[1].strip())
         rel_gitdir = os.path.relpath(gitdir_abs, wt)
         # CRLF + leading blank lines + relative gitdir + multiline CRLF commondir.
+        # Unlink first so Windows FILE_ATTRIBUTE_HIDDEN on git-created `.git` never raises PermissionError.
+        for path in (wt / ".git", gitdir_abs / "commondir"):
+            if path.exists():
+                os.chmod(path, 0o600)
+                path.unlink()
         (wt / ".git").write_bytes(f"\r\n\r\ngitdir: {rel_gitdir}\r\n".encode())
         (gitdir_abs / "commondir").write_bytes(b"\r\n../..\r\nextra-ignored\r\n")
 
         self.assertEqual(config_utils.find_worktree_main_root(wt), repo)
         self.assertEqual(config_utils.find_project_root(wt), repo)
         self.assertEqual(tickets_mod.find_project_root(wt), repo)
-        self.assertEqual(eval_common.find_project_root(wt), repo)
+        self.assertEqual(eval_common.find_project_root(wt), wt)
+        self.assertEqual(eval_common.find_bmad_root(wt), repo)
 
         # Malformed synthetic worktree gitfiles never raise unhandled exceptions.
         for name, dotgit_bytes in (
@@ -1370,6 +1403,183 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(ros_res.returncode, 0, ros_res.stderr)
         ros_data = json.loads(ros_res.stdout)
         self.assertIn("custom_only", ros_data["agents"])
+
+    def test_setup_seeds_worktree_user_config_from_main_checkout_fallback(self):
+        repo = self.root / "seed-setup-repo"
+        self._init_repo(
+            repo,
+            {
+                ".gitignore": "_bmad/custom/*.user.toml\n",
+                "_bmad/config.toml": '[core]\nproject_name = "seed-setup"\noutput_folder = "{project-root}/_bmad-output"\n',
+                "_bmad/custom/.gitignore": "*.user.toml\n",
+            },
+        )
+        skills_dir = _install_skills_tree(repo / ".agents" / "skills")
+        extra_src_toml = json.dumps(f"file:{(self.root / 'extra-src').as_posix()}", ensure_ascii=False)
+        # Add a second module with a user-scope question (`new_user_key`).
+        _write(
+            skills_dir / "bmod-extra" / "bmod.toml",
+            f'[bmod]\ncode = "extra"\nversion = "1.0.0"\nupdate_source = {extra_src_toml}\n'
+            'skills = ["extra-skill"]\npre_install_message = ""\npost_install_message = ""\n'
+            '[[bmod.config_questions]]\nkey = "new_user_key"\nprompt = "Personal key?"\nscope = "user"\ndefault = "default-val"\n',
+        )
+        _write(
+            skills_dir / "extra-skill" / "SKILL.md",
+            "---\nname: extra-skill\ndescription: 'Extra. Use when testing.'\n---\n\nBody.\n",
+        )
+        _write(
+            skills_dir / "extra-skill" / "bmod.toml",
+            f'[skill]\nbmod = "bmod-extra"\nsource = {extra_src_toml}\n',
+        )
+        _install_shared_scripts(repo / "_bmad")
+        _git(["add", "."], cwd=repo)
+        _git(["commit", "-m", "committed bmad with extra user question"], cwd=repo)
+
+        main_user_cfg = repo / "_bmad" / "custom" / "config.user.toml"
+        main_user_text = (
+            '[core]\nuser_marker = "keep-me"\n\n[core.models]\nquick = ["main-quick"]\n\n'
+            '[modules.demo]\nuser_pref = "inherited-pref"\n'
+        )
+        _write(main_user_cfg, main_user_text)
+
+        wt = self.root / "wt-seed-setup"
+        _git(["worktree", "add", str(wt), "-b", "feat-seed-setup"], cwd=repo)
+        wt_user_cfg = wt / "_bmad" / "custom" / "config.user.toml"
+        self.assertFalse(wt_user_cfg.exists())
+
+        answers_file = self.root / "extra-answers.toml"
+        _write(answers_file, '[modules.extra]\nnew_user_key = "custom-wt-val"\n')
+        res = _run_py(
+            SCRIPTS_DIR / "setup.py",
+            ["--skill", str(wt / ".agents" / "skills" / "bmad"), "--module-answers", str(answers_file)],
+            cwd=wt,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(wt_user_cfg.is_file())
+        self.assertEqual(main_user_cfg.read_text(encoding="utf-8"), main_user_text)
+
+        merged_wt = config_utils.load_central_config(wt)
+        self.assertEqual(merged_wt["core"]["user_marker"], "keep-me")
+        self.assertEqual(merged_wt["core"]["models"]["quick"], ["main-quick"])
+        self.assertEqual(merged_wt["modules"]["demo"]["user_pref"], "inherited-pref")
+        self.assertEqual(merged_wt["modules"]["extra"]["new_user_key"], "custom-wt-val")
+
+        wt_detect = self.root / "wt-seed-detect"
+        _git(["worktree", "add", str(wt_detect), "-b", "feat-seed-detect"], cwd=repo)
+        wt_detect_user_cfg = wt_detect / "_bmad" / "custom" / "config.user.toml"
+        self.assertFalse(wt_detect_user_cfg.exists())
+
+        detect_payload = self.root / "detect-payload.json"
+        _write(detect_payload, json.dumps({"capabilities": {"subagents": True}}))
+        detect_res = _run_py(
+            SCRIPTS_DIR / "detect_env.py",
+            ["write", "--scope", "project", "--project-root", str(wt_detect), "--input", str(detect_payload)],
+            cwd=wt_detect,
+        )
+        self.assertEqual(detect_res.returncode, 0, detect_res.stdout + detect_res.stderr)
+        self.assertTrue(wt_detect_user_cfg.is_file())
+        self.assertEqual(main_user_cfg.read_text(encoding="utf-8"), main_user_text)
+
+        merged_detect = config_utils.load_central_config(wt_detect)
+        self.assertEqual(merged_detect["core"]["user_marker"], "keep-me")
+        self.assertEqual(merged_detect["core"]["models"]["quick"], ["main-quick"])
+        self.assertEqual(merged_detect["modules"]["demo"]["user_pref"], "inherited-pref")
+        self.assertIs(merged_detect["core"]["capabilities"]["subagents"], True)
+
+    def test_eval_common_keeps_active_worktree_root_for_fixtures_and_resolves_bmad_harness(self):
+        eval_scripts_dir = str(EVAL_COMMON_SCRIPT.parent)
+        if eval_scripts_dir not in sys.path:
+            sys.path.insert(0, eval_scripts_dir)
+        run_evals = _load_module(
+            "bmad_run_evals_worktree_tests",
+            REPO_ROOT / "skills" / "toolsmith" / "bmad-eval" / "scripts" / "run_evals.py",
+        )
+        repo = self.root / "eval-repo"
+        self._init_repo(
+            repo,
+            {
+                "skills/target/SKILL.md": "---\nname: target\ndescription: 'Target. Use when testing.'\n---\n\nMain.\n",
+            },
+        )
+        skills_dir = _make_full_bmad_fixture(repo, name="eval-main")
+        _write(
+            repo / "_bmad" / "custom" / "bmad-eval.toml",
+            '[workflow.harness]\ncommand = ["echo", "{prompt}"]\n',
+        )
+        _write(skills_dir / "bmad-eval" / "customize.toml", "[workflow]\n")
+
+        wt = self.root / "eval-wt"
+        _git(["worktree", "add", str(wt), "-b", "feat-eval"], cwd=repo)
+        # Branch-only fixture and companion skill exist only in wt, not main.
+        _write(wt / "fixtures" / "branch-only.txt", "from branch\n")
+        _write(
+            wt / "skills" / "branch-companion" / "SKILL.md",
+            "---\nname: branch-companion\ndescription: 'Companion. Use when testing.'\n---\n\nCompanion.\n",
+        )
+
+        self.assertEqual(eval_common.find_project_root(wt / "skills" / "target"), wt)
+        self.assertEqual(eval_common.find_bmad_root(wt / "skills" / "target"), repo)
+
+        project_root = eval_common.find_project_root(wt / "skills" / "target")
+        assert project_root is not None
+        self.assertEqual(run_evals.fixture_problems(["fixtures/branch-only.txt"], project_root, wt / "evals"), [])
+        companions, comp_problems = run_evals.companion_skills(
+            ["skills/branch-companion"], project_root, wt / "evals", {}
+        )
+        self.assertEqual(comp_problems, [])
+        self.assertEqual(companions, [(wt / "skills" / "branch-companion").resolve()])
+
+        with mock.patch.object(eval_common, "SKILL_ROOT", skills_dir / "bmad-eval"):
+            harness, note = eval_common.resolve_harness(project_root, None)
+        self.assertIsNotNone(harness, note)
+        self.assertEqual(harness["command"], ["echo", "{prompt}"])
+
+    def test_list_templates_and_load_customization_resolve_worktree_library_fallback(self):
+        ws = self.root / "tpl-ws"
+        shared_tpl_dir = ws / "shared-templates"
+        _write(
+            shared_tpl_dir / "template-shared-doc.md",
+            '---\ntemplate: shared-doc\ndescription: "Shared sibling template"\n---\n\n# {title}\n\n## Overview\n',
+        )
+
+        repo = ws / "repo"
+        self._init_repo(
+            repo,
+            {
+                "_bmad/config.toml": '[core]\nproject_name = "tpl-wt"\noutput_folder = "{project-root}/_bmad-output"\n',
+                "_bmad/custom/bmad-facilitate.toml": '[workflow]\ntemplate_libraries = ["{project-root}/../shared-templates"]\n',
+            },
+        )
+        skill_dir = repo / ".agents" / "skills" / "bmad-facilitate"
+        _write(skill_dir / "customize.toml", '[workflow]\ntemplate_libraries = ["{skill-root}/assets"]\n')
+        _write(skill_dir / "assets" / ".gitkeep", "")
+        _git(["add", "."], cwd=repo)
+        _git(["commit", "-m", "init template repo"], cwd=repo)
+
+        wt_parent = self.root / "isolated-tpl-wts"
+        wt_parent.mkdir()
+        wt = wt_parent / "wt-tpl"
+        _git(["worktree", "add", str(wt), "-b", "feat-tpl"], cwd=repo)
+
+        custom = config_utils.load_customization(wt, wt / ".agents" / "skills" / "bmad-facilitate")
+        self.assertEqual(custom["workflow"]["template_libraries"], ["{skill-root}/assets", shared_tpl_dir.as_posix()])
+
+        # Works both with explicit `--project-root wt` and when omitted from cwd=wt.
+        for args in (
+            [
+                "--libraries-of",
+                str(wt / ".agents" / "skills" / "bmad-facilitate"),
+                "--project-root",
+                str(wt),
+                "--brief",
+            ],
+            ["--libraries-of", str(wt / ".agents" / "skills" / "bmad-facilitate"), "--brief"],
+        ):
+            res = _run_py(SCRIPTS_DIR / "list_templates.py", args, cwd=wt)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            data = json.loads(res.stdout)
+            self.assertEqual(data["missing"], [])
+            self.assertEqual([t["id"] for t in data["templates"]], ["shared-doc"])
 
 
 if __name__ == "__main__":

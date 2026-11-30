@@ -405,7 +405,17 @@ def setup(
     user_existing_text, user_existing = existing_user_config(project_root)
     local_user_present = present(user_config_path(project_root))
     user_effective = user_existing if local_user_present else effective_user_config(project_root)
-    user_merged = copy.deepcopy(user_existing)
+    user_base_text = user_existing_text
+    if local_user_present:
+        user_merged = copy.deepcopy(user_existing)
+    else:
+        user_merged = copy.deepcopy(user_effective)
+        fallback_path = worktree_fallback_user_config_path(project_root)
+        if fallback_path is not None and user_effective:
+            try:
+                user_base_text = fallback_path.read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeError):
+                user_base_text = None
 
     missing_defaults = find_missing_defaults(scoped, merged, project_root)
     pending = find_pending_questions(scoped, merged, user_effective, project_root)
@@ -426,7 +436,7 @@ def setup(
             set_missing_value(merged, path, value, project_root / "_bmad" / "config.toml")
             team_added.append((path, value))
     config_text = text_with_answers(base_text, team_added, merged) if team_added else base_text
-    user_text = text_with_answers(user_existing_text, user_added, user_merged) if user_added else None
+    user_text = text_with_answers(user_base_text, user_added, user_merged) if user_added else None
     if user_added:
         reject_unwritable_user_config(project_root)
 

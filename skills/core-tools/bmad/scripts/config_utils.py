@@ -468,13 +468,14 @@ def load_central_config(project_root: Path) -> dict[str, Any]:
 def load_customization(project_root: Path | None, skill_dir: Path) -> dict[str, Any]:
     skill_name = skill_dir.name
     custom_dir = project_root / "_bmad" / "custom" if project_root else None
-    return merge_layers(
+    merged = merge_layers(
         (
             load_toml(skill_dir / "customize.toml", required=True),
             load_toml(custom_dir / f"{skill_name}.toml") if custom_dir else {},
             load_toml(custom_dir / f"{skill_name}.user.toml") if custom_dir else {},
         )
     )
+    return apply_worktree_path_fallbacks(merged, project_root) if project_root is not None else merged
 
 
 def _dedupe_strings(items: Iterable[str]) -> list[str]:

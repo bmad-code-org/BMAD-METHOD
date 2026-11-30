@@ -555,14 +555,21 @@ def merged(template: dict) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def _load_config_utils():
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import config_utils
+
+    return config_utils
+
+
 def workflow_of(skill: str, project_root: str | None) -> dict:
     """A skill's `workflow` table after its customization layers, `{skill-root}` filled in its libraries."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from config_utils import load_customization
-
+    cu = _load_config_utils()
     skill_dir = Path(skill).expanduser().resolve()
-    root = Path(project_root).resolve() if project_root else None
-    workflow = dict(load_customization(root, skill_dir).get("workflow", {}))
+    root = Path(project_root).resolve() if project_root else cu.find_project_root(Path.cwd())
+    workflow = dict(cu.load_customization(root, skill_dir).get("workflow", {}))
     libraries = workflow.get("template_libraries", [])
     workflow["template_libraries"] = [str(lib).replace("{skill-root}", str(skill_dir)) for lib in libraries]
     return workflow
@@ -645,12 +652,31 @@ def main(argv: list[str]) -> int:
         parser.print_usage(sys.stderr)
         return 2
     try:
-        workflows = [workflow_of(skill, args.project_root) for skill in args.libraries_of]
+        cu = _load_config_utils()
+    except ImportError:
+        cu = None
+    try:
+        effective_root = Path(args.project_root).resolve() if args.project_root else None
+    except OSError as e:
+        print(json.dumps({"error": f"invalid --project-root: {e}"}, indent=2))
+        return 1
+    if effective_root is None and cu is not None:
+        effective_root = cu.find_project_root(Path.cwd())
+    project_root_str = args.project_root or (str(effective_root) if effective_root is not None else None)
+    try:
+        workflows = [workflow_of(skill, project_root_str) for skill in args.libraries_of]
     except Exception as e:  # a broken customization file names itself; the listing cannot go on without it
         print(json.dumps({"error": f"could not read the template libraries: {e}"}, indent=2))
         return 1
-    sources = [lib for w in workflows for lib in w["template_libraries"]] + args.sources
-    sources = [s.replace("{project-root}", args.project_root) if args.project_root else s for s in sources]
+    raw_sources = [lib for w in workflows for lib in w["template_libraries"]] + args.sources
+    sources: list[str] = []
+    for src in raw_sources:
+        if cu is not None and effective_root is not None and "://" not in src:
+            fallback = cu.resolve_worktree_path_fallback(src, effective_root)
+            if fallback is not None:
+                sources.append(fallback.as_posix())
+                continue
+        sources.append(src.replace("{project-root}", project_root_str) if project_root_str else src)
     result = scan(sources + module_libraries(args.root, args.folder))
     for template in result["templates"]:
         resolve(template, workflows[0] if workflows else {})
