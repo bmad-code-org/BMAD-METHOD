@@ -52,6 +52,16 @@ _CORE_CONFIG_KEYS = frozenset(
         "artifact_destinations",
     }
 )
+_STRING_LIST_CUSTOM_KEYS = frozenset(
+    {
+        "persistent_facts",
+        "activation_steps_prepend",
+        "activation_steps_append",
+        "principles",
+        "on_complete",
+        "template_libraries",
+    }
+)
 _SKIP = object()
 _FILE_REF_RE = re.compile(r"(?:^|\s)file:([^\s,;'\")]+)")
 _RULE_ENTRY_FIELDS = frozenset({"id", "match", "surface", "agent", "workflow"})
@@ -789,6 +799,38 @@ def _scalar_types_compatible(schema: Any, value: Any) -> bool:
     return type(schema) is type(value)
 
 
+def _validate_list_payload(payload: list[Any], schema: list[Any], *, leaf_key: str) -> str | None:
+    if leaf_key in _STRING_LIST_CUSTOM_KEYS:
+        if any(not isinstance(item, str) for item in payload):
+            return "expected list of str"
+        return None
+    if leaf_key == "menu":
+        if any(
+            not isinstance(item, dict) or not isinstance(item.get("code"), str) or not item["code"].strip()
+            for item in payload
+        ):
+            return "expected list of menu tables with non-empty string 'code'"
+        return None
+    if schema:
+        if all(isinstance(item, dict) for item in schema):
+            if any(not isinstance(item, dict) for item in payload):
+                return "expected list of tables"
+            try:
+                _detect_keyed_merge_field(schema + payload)
+            except ConfigError as error:
+                return str(error)
+        elif not isinstance(schema[0], (dict, list)):
+            sample = schema[0]
+            if any(not _scalar_types_compatible(sample, item) for item in payload):
+                return f"expected list of {type(sample).__name__}"
+        return None
+    try:
+        _detect_keyed_merge_field(payload)
+    except ConfigError as error:
+        return str(error)
+    return None
+
+
 def _filter_rule_against_schema(
     payload: Any,
     schema: Any,
@@ -832,6 +874,12 @@ def _filter_rule_against_schema(
         if not isinstance(payload, list):
             if mismatched_keys is not None:
                 mismatched_keys.append(f"{path_label} (expected list, got {type(payload).__name__})")
+            return _SKIP
+        leaf_key = path_label.rsplit(".", 1)[-1]
+        list_error = _validate_list_payload(payload, schema, leaf_key=leaf_key)
+        if list_error is not None:
+            if mismatched_keys is not None:
+                mismatched_keys.append(f"{path_label} ({list_error})")
             return _SKIP
         return copy.deepcopy(payload)
     if not _scalar_types_compatible(schema, payload):
@@ -1015,6 +1063,17 @@ def _validate_override_against_schema(
                     "file": str(source),
                     "key": prefix,
                     "message": f"`{prefix}` must be a list, got {type(override).__name__}",
+                }
+            )
+            return
+        list_error = _validate_list_payload(override, schema, leaf_key=prefix.rsplit(".", 1)[-1])
+        if list_error is not None:
+            errors.append(
+                {
+                    "kind": "type-mismatch",
+                    "file": str(source),
+                    "key": prefix,
+                    "message": f"`{prefix}` invalid list elements: {list_error}",
                 }
             )
         return
@@ -1441,6 +1500,24 @@ def check_central_config(
                 resolve_models(layers)
             except ConfigError as error:
                 errors.append({"kind": "invalid-core-block", "file": "", "key": "core.models", "message": str(error)})
+            model_harnesses: set[str] = set()
+            for layer in layers:
+                layer_core = layer.get("core") if isinstance(layer, dict) else None
+                layer_models = layer_core.get("models") if isinstance(layer_core, dict) else None
+                if isinstance(layer_models, dict):
+                    model_harnesses.update(str(k) for k in layer_models if k not in MODEL_TIERS and k != "seen_models")
+            for harness_key in sorted(model_harnesses):
+                try:
+                    resolve_models(layers, harness=harness_key)
+                except ConfigError as error:
+                    errors.append(
+                        {
+                            "kind": "invalid-core-block",
+                            "file": "",
+                            "key": f"core.models.{harness_key}",
+                            "message": str(error),
+                        }
+                    )
         if "capabilities" in core or "tooling" in core:
             try:
                 resolve_capabilities(merged)
@@ -1448,6 +1525,20 @@ def check_central_config(
                 errors.append(
                     {"kind": "invalid-core-block", "file": "", "key": "core.capabilities", "message": str(error)}
                 )
+            raw_caps = core.get("capabilities")
+            if isinstance(raw_caps, dict):
+                for harness_key in sorted(str(k) for k in raw_caps if k not in _CAPABILITY_KEYS):
+                    try:
+                        resolve_capabilities(merged, harness=harness_key)
+                    except ConfigError as error:
+                        errors.append(
+                            {
+                                "kind": "invalid-core-block",
+                                "file": "",
+                                "key": f"core.capabilities.{harness_key}",
+                                "message": str(error),
+                            }
+                        )
         if "knowledge_sources" in core:
             try:
                 resolve_knowledge_sources(layers, project_root=roots[-1], include_disabled=True)

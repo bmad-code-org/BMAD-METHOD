@@ -800,7 +800,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "conflicts with config question"):
             bmod_utils.read_bmod_file(bmod_path)
 
-        # 2. scan_config_reads accepts reads under empty {} [bmod.defaults] subtable.
+        # 2. scan_config_reads accepts reads under empty {} [bmod.defaults] subtable, while still flagging unknown keys.
         scan_repo = self.root / "scan-open"
         _write(
             scan_repo / "skills" / "bmod-open" / "bmod.toml",
@@ -818,11 +818,14 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         )
         _write(
             scan_repo / "skills" / "open-run" / "SKILL.md",
-            "---\nname: open-run\ndescription: 'Run. Use when testing.'\n---\n`modules.open.hooks.pre_step`\n",
+            "---\nname: open-run\ndescription: 'Run. Use when testing.'\n---\n"
+            '`uv run "{project-root}/_bmad/scripts/resolve_config.py" --key modules.open.hooks.pre_step '
+            "--key modules.open.undeclared_key`\n",
         )
         scan_res = _run(SCAN_READS_SCRIPT, [str(scan_repo / "skills")], cwd=scan_repo)
         self.assertEqual(scan_res.returncode, 0, scan_res.stderr)
-        self.assertEqual(json.loads(scan_res.stdout)["unasked"], [])
+        scan_payload = json.loads(scan_res.stdout)
+        self.assertEqual([u["key"] for u in scan_payload["unasked"]], ["modules.open.undeclared_key"])
 
         # 3. Duplicate rule ids, scalar int-vs-str per-skill mismatch, --check --key, no-root warning, malformed defaults.
         proj = self.root / "edge-proj"
@@ -865,6 +868,92 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         central_chk = config_utils.check_central_config((proj,))
         self.assertFalse(central_chk["ok"])
         self.assertIn("invalid-module-defaults", {e["kind"] for e in central_chk["errors"]})
+
+    def test_greptile_regressions_render_roots_sibling_defaults_list_elements_and_harness_checks(self):
+        # 1. render() honors explicit skill_roots before home skill_dir.parent.
+        proj = self.root / "render-prio"
+        proj_skills = proj / ".claude" / "skills"
+        home_skills = self.root / "home-skills"
+        _write(
+            proj / "_bmad" / "config.toml",
+            '[core]\nproject_name = "rp"\noutput_folder = "{project-root}/_bmad-output"\n',
+        )
+        _write(
+            proj_skills / "bmod-acme" / "bmod.toml",
+            '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
+            'skills = ["acme-home"]\npre_install_message = ""\npost_install_message = ""\n'
+            '[bmod.defaults]\ndepth = "from-project"\n',
+        )
+        _write(
+            home_skills / "bmod-acme" / "bmod.toml",
+            '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
+            'skills = ["acme-home"]\npre_install_message = ""\npost_install_message = ""\n'
+            '[bmod.defaults]\ndepth = "from-home"\n',
+        )
+        _write(
+            home_skills / "acme-home" / "SKILL.md",
+            "---\nname: acme-home\ndescription: 'Home. Use when testing.'\n---\n",
+        )
+        _write(
+            home_skills / "acme-home" / "workflow.md",
+            "DEPTH={{ config.modules.acme.depth }}\n",
+        )
+        rendered = render_skill.render(
+            proj,
+            home_skills / "acme-home",
+            skill_roots=(proj_skills, home_skills),
+        )
+        self.assertEqual(rendered.read_text(encoding="utf-8").strip(), "DEPTH=from-project")
+
+        # 2. bmod_utils.parse_defaults allows populated table siblings alongside a question, still rejects exact/empty collision.
+        sib_bmod = self.root / "bmod-sib" / "bmod.toml"
+        _write(
+            sib_bmod,
+            '[bmod]\ncode = "sib"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
+            'skills = ["sib-run"]\npre_install_message = ""\npost_install_message = ""\n'
+            '[[bmod.config_questions]]\nkey = "thresholds.mode"\nprompt = "Mode?"\ndefault = "fast"\n'
+            "[bmod.defaults.thresholds]\nmax_retries = 2\n",
+        )
+        sib_parsed = bmod_utils.read_bmod_file(sib_bmod)
+        assert sib_parsed is not None and sib_parsed.bmod is not None
+        self.assertEqual(sib_parsed.bmod.defaults, {"thresholds": {"max_retries": 2}})
+
+        exact_bmod = self.root / "bmod-exact" / "bmod.toml"
+        _write(
+            exact_bmod,
+            '[bmod]\ncode = "exact"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
+            'skills = ["exact-run"]\npre_install_message = ""\npost_install_message = ""\n'
+            '[[bmod.config_questions]]\nkey = "thresholds"\nprompt = "Thresholds?"\ndefault = "all"\n'
+            "[bmod.defaults.thresholds]\nmax_retries = 2\n",
+        )
+        with self.assertRaisesRegex(Exception, "conflicts with config question"):
+            bmod_utils.read_bmod_file(exact_bmod)
+
+        # 3. Rule list elements validate item types (skip with warning in rules; fail in per-skill overrides).
+        skill_list = self._stage_skill(proj_skills, "bmad-list-check", '[workflow]\npersistent_facts = ["ok"]\n')
+        _write(
+            proj / "_bmad" / "custom" / "rules.toml",
+            '[[rules]]\nid = "bad-elem"\nmatch = "*"\n[rules.workflow]\npersistent_facts = [1]\n',
+        )
+        loaded_rule_list = config_utils.load_customization(proj, skill_list)
+        self.assertEqual(loaded_rule_list["workflow"]["persistent_facts"], ["ok"])
+        chk_rule_list = config_utils.check_customization((proj,), skill_list)
+        self.assertTrue(chk_rule_list["ok"])
+        self.assertEqual([w["kind"] for w in chk_rule_list["warnings"]], ["rule-type-mismatch"])
+
+        _write(proj / "_bmad" / "custom" / "bmad-list-check.toml", "[workflow]\npersistent_facts = [1]\n")
+        chk_override_list = config_utils.check_customization((proj,), skill_list)
+        self.assertFalse(chk_override_list["ok"])
+        self.assertEqual([e["kind"] for e in chk_override_list["errors"]], ["type-mismatch"])
+
+        # 4. check_central_config validates per-harness models and capabilities subtables.
+        _write(
+            proj / "_bmad" / "custom" / "config.user.toml",
+            '[core.models.claude]\nstandard = 42\n[core.capabilities.claude]\nsubagents = "yes"\n',
+        )
+        harness_chk = config_utils.check_central_config((proj,))
+        self.assertFalse(harness_chk["ok"])
+        self.assertEqual({e["key"] for e in harness_chk["errors"]}, {"core.models.claude", "core.capabilities.claude"})
 
 
 if __name__ == "__main__":
