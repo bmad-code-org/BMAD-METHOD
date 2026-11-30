@@ -62,7 +62,7 @@ From the discovery, decide for each installed skill: `required_skills` when the 
 
 Write them into `bmod.toml`: under `[bmod]` for a single-skill module or a need of the whole module, under the member's `[skill]` for one member's need. Use a plain name for a skill from the same source, `{ skill = "<name>", source = "<source>", version = "<min>" }` for another, version optional.
 
-For anything named but not installed, offer `npx skills add <repo> --skill <name>`; never run it unasked.
+For anything named but not installed, offer to install it; never install unasked.
 
 When the built skill replaces another, record the old name in the module record's `retired.toml`: `renamed = [{ from, to }]` for a successor, `removed` for a skill that is gone. `bmad setup` then deletes the stale install and moves its `_bmad/custom/` files.
 

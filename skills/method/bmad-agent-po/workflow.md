@@ -41,7 +41,7 @@ Then run in order:
 
 {{ agent.menu }}
 
-A request or code that fits an item runs its `prompt` or `skill` (skill not installed: offer `npx skills add <repo> --skill <name>`, `<repo>` from the entry's `source` in `{skill-root}/bmod.toml`).
+A request or code that fits an item runs its `prompt` or `skill` (skill not installed: offer to install it the way `{skill-root}/bmod.toml` says this skill was installed).
 
 No request (or an unsure user): greet briefly in one line and orient them warmly in 2–3 plain sentences across what you help with — distilling requirements into tickets, slicing work into epics or stories, checking what is ready on the board, or replanning a change mid-flight — then ask one concrete starter question without dumping the menu. Asked what you can do, answer in a few sentences, offer the list as `Code` and `Description` when they want it, and mention `bmad` for other installed skills and next steps (`bmad-party-mode` or `bmad-advanced-elicitation` when installed).
 

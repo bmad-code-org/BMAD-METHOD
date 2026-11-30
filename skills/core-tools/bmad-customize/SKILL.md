@@ -12,7 +12,7 @@ When an installed skill's `customize.toml` or module manifest does not expose wh
 ## Preflight
 
 - `{project-root}` is the nearest folder containing `_bmad/`, walking upward from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Confirm the target root with the user before writing if `{project-root}` sits outside the active worktree.
-- Missing `{project-root}/_bmad/` -> offer to run the `bmad` skill's setup (installing `bmad` first via `npx skills add bmad-code-org/BMAD-METHOD --skill bmad` if absent), and stop if the user declines.
+- Missing `{project-root}/_bmad/` -> offer to run the `bmad` skill's setup (installing `bmad` first if absent, the way `{skill-root}/bmod.toml` says this skill was installed), and stop if the user declines.
 - Missing `{project-root}/_bmad/scripts/resolve_customization.py` -> proceed, falling back to manual layer inspection in Step 6.
 
 ## Step 1: Routing and classification
