@@ -48,7 +48,7 @@ Requirements change while code is being built. Tell Sofia "this changed, what no
 - When requirements change, she updates them in place while keeping existing requirement IDs stable, and tells you which stories are now stale.
 - Finished stories are never silently rewritten; they stay as the historical record while a new story carries the change.
 - Work that no longer belongs is marked dropped with the reason recorded, and any dependent stories are unblocked.
-- When a change invalidates a PRD, UX designs, or shared architecture, Sofia stops and lists the fresh chats you need, in order: John (`bmad-agent-pm`), then Sally (`bmad-agent-ux-designer`), then Winston (`bmad-agent-architect`). She gives you a brief for each and finishes the replan once their updates land. She never edits their files herself.
+- When a change invalidates a PRD, UX designs, or shared architecture, Sofia stops and lists the fresh chats you need, in order: John (`bmad-agent-pm`), then Sally (`bmad-agent-ux-designer`), then Winston (`bmad-agent-architect`). She gives you a brief for each and finishes the replan once their updates land; she never edits their files herself.
 
 Every adjustment is logged as a dated decision in the touched tickets. If the change started in an upstream document, update that document with its owning agent first (John for a PRD, Sally for UX, Winston for shared architecture), then bring it to Sofia. On a formal team workflow, follow the sequence in [Plan Inside an Organization](../plan/plan-inside-an-organization.md#when-requirements-change-mid-flight).
 

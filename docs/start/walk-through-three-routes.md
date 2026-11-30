@@ -260,7 +260,7 @@ In a new session, ask `/bmad What's next?`. BMad suggests Sofia, or Winston for 
 - If she finds that the documents disagree on searching by room size or capacity, say "Show capacity on each room, no filter in the first release." For other disagreements she has no recommendation on, say "For the others, leave open."
 - If she asks who owns the success numbers, say "The office managers own the adoption numbers and the stop signal." For any other open decision, accept her recommendation.
 - When she proposes epics (she starts from the epic map in the PRD), say "Yes. Make the first epic offices and rooms, because nothing can be booked until the rooms exist. Put deployment in a later epic of its own." Without that last sentence, epic 1 cannot close until the app is deployed.
-- She saves the epics and commits the plan, sometimes straight away. Check that offices and rooms comes first and deployment is an epic of its own.
+- She saves the epics and commits the plan, sometimes straight away. Check that offices and rooms comes first and deployment is an epic of its own; if not, send that reply again.
 - If she shows the epics first and asks to save them, or recommends changes, say "Looks good, save it."
 - If she offers to start the shared architecture right away, say "Not now." You will do that in a fresh session.
 
@@ -290,7 +290,7 @@ Because epics start as thin outlines, you prepare each epic just in time right b
 In a new session, ask `/bmad What's next?`. BMad suggests Sofia to adopt the architecture, and may name John for the inception after that; say "Start Sofia here." Sofia adopts it and then runs epic inception on the first epic.
 
 - If she asks whether to fix or accept each conflict, say "Accept them all and commit. Then refine the offices and rooms epic." On a real project, have Winston fix the architecture first.
-- If she asks whether to fix or ignore each one instead, say "Side with the architecture." Between the PRD and the UX documents, pick the option that leaves the UX documents unchanged.
+- If she offers to fix them herself in the plan instead, say "Side with the architecture." Between the PRD and the UX documents, pick the option that leaves the UX documents unchanged.
 - If she offers to commit the architecture and re-slice (re-split) the epics it changed, say "Both." When she shows the re-slice, or asks to commit with no re-slice, say "Yes. Then refine the offices and rooms epic."
 - If she offers an epic-level PRD with John, epic UX designs with Sally, or epic architecture with Winston in a fresh chat first, say "Skip the epic PRD and fill the epic in from the initiative and UX, keeping it light for this walkthrough. Use the simplest default for each question."
 - When she shows those defaults and asks to commit them and draft the stories, say "Yes to both."

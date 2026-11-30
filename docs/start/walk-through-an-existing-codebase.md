@@ -286,7 +286,7 @@ She saves the epic. If she suggests refining it in a fresh chat, open a new sess
 - When she shows the stories, say "Yes." She then writes the refined story files and may ask a few questions about them; take her suggestions and say "Approve them."
 - If she starts planning the first story's build in the same chat, say "Approve and stop" so you can build it in a fresh session.
 
-Sofia or BMad may advise a new branch from `main` before you build. Skip that advice: your clone has no `main`, and a branch from the original code would leave out your work from Parts 1 and 2. Build the first story just as in Part 2, step 2, including `uv run alembic upgrade head` before you restart the server; if the build offers a new branch from the one you are on, accept it.
+Sofia or BMad may advise a new branch from `main` before you build. Skip that advice: your clone has no `main`, and a branch from the original code would leave out your work from Parts 1 and 2. Build the first story as in Part 2, step 2, up to its browser checks, including `uv run alembic upgrade head` before you restart the server. If the build offers a new branch from the one you are on, accept it. You mark this story done after the door-screen checks below.
 
 To verify the door screen (allow about 20 minutes, because it follows the real clock), ask the build "How do I run the app?"; its answer names an office manager. Then:
 
