@@ -23,15 +23,16 @@ If you want to know what can be tailored on a specific agent or skill, ask `"Hey
 
 ## Central Configuration Files
 
-Project-wide setup answers and shared overrides live in three TOML layers under `_bmad/`, where higher-priority files win when the same key appears in more than one place:
+Project-wide setup answers, unasked module defaults, and shared overrides merge across four TOML layers, where higher-priority layers win when the same key appears in more than one place:
 
 ```text
-Priority 1 (wins): _bmad/custom/config.user.toml   (project personal overrides, gitignored)
-Priority 2:        _bmad/custom/config.toml        (team overrides, committed)
-Priority 3 (base): _bmad/config.toml               (setup-owned project defaults, committed)
+Priority 1 (wins): _bmad/custom/config.user.toml          (project personal overrides, gitignored)
+Priority 2:        _bmad/custom/config.toml               (team overrides, committed)
+Priority 3:        _bmad/config.toml                      (setup-owned project defaults, committed)
+Priority 4 (base): <module>/bmod.toml [bmod.config_defaults] (shipped unasked module defaults)
 ```
 
-Running `bmad setup` writes team-scope answers to `_bmad/config.toml`, and project personal answers, model tiers, harness capabilities, and detected tooling to `_bmad/custom/config.user.toml`. Setup fills in missing keys and migrates renamed skill files on upgrades, while leaving anything you set under `_bmad/custom/` untouched. You can also ask `bmad` in chat to view or update any of these settings at any time without editing TOML by hand.
+Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaults]` into `_bmad/config.toml` (and personal setup answers to `_bmad/custom/config.user.toml`) without overwriting existing keys; runtime resolution also falls back to `[bmod.config_defaults]` at Priority 4 if a key has not been written to `_bmad/config.toml` yet. Setup preserves your overrides under `_bmad/custom/` (only renaming a per-skill file if a retired skill moves to a new name), and `bmad-customize` edits `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` without mutating `_bmad/config.toml`. Inside a fresh linked worktree where gitignored personal `*.user.toml` files (`config.user.toml`, `rules.user.toml`, `<skill>.user.toml`) are absent locally, BMAD reads your main checkout's `*.user.toml` files read-only until you create a worktree-local file.
 
 | Setting | Scope | What it controls |
 | --- | --- | --- |
@@ -105,15 +106,39 @@ Three rules govern every destination:
 - **Explicit confirmation by default:** Every destination defaults to `mode = "ask"`, meaning skills must show the exact destination and payload summary before executing any external write. Use `mode = "manual"` for on-request-only targets, `mode = "auto"` only when explicitly opted in (unfinished drafts still require confirmation), and `mode = "disabled"` in a higher layer to mute an inherited entry.
 - **Layering and backward compatibility:** Shared team entries belong in `_bmad/custom/config.toml` (committed). Project personal entries and sparse overrides of team entries (such as changing `mode`, `scope`, or `for`) belong in `_bmad/custom/config.user.toml` (gitignored, highest priority). Replacing `scope` or `for` in a higher layer replaces that entry's tag list cleanly rather than appending stale tags. The central config resolver also preserves backward compatibility with existing per-skill `workflow.external_sources` and `workflow.external_handoffs` overrides as bundled skills adopt central sources and destinations.
 
-## Per-Skill Override Files
+## Cross-Skill Rules and Per-Skill Override Files
 
-Every customizable skill ships a `customize.toml` inside its installed directory defining its defaults. Never edit installed skill files, because updates overwrite them. Instead, sparse override files sit under `_bmad/custom/` using the exact skill name:
+Every customizable skill ships a `customize.toml` inside its installed directory defining its defaults. Never edit installed skill files, because updates overwrite them. Instead, shared cross-skill rules and sparse per-skill overrides sit under `_bmad/custom/` and merge in five layers:
 
 ```text
-Priority 1 (wins): _bmad/custom/<skill>.user.toml   (personal overrides, gitignored)
-Priority 2:        _bmad/custom/<skill>.toml        (team overrides, committed)
-Priority 3 (base): <skill-dir>/customize.toml       (shipped defaults)
+Priority 1 (wins): _bmad/custom/<skill>.user.toml   (personal skill overrides, gitignored)
+Priority 2:        _bmad/custom/rules.user.toml     (personal cross-skill rules, gitignored)
+Priority 3:        _bmad/custom/<skill>.toml        (team skill overrides, committed)
+Priority 4:        _bmad/custom/rules.toml          (team cross-skill rules, committed)
+Priority 5 (base): <skill-dir>/customize.toml       (shipped defaults)
 ```
+
+In `rules.toml` and `rules.user.toml`, each `[[rules]]` entry targets installed skill folders via `match` glob patterns (and optional `id` or `surface`), supplying `[rules.agent]` or `[rules.workflow]` tables. Keys not declared by a matched skill's `customize.toml` are skipped cleanly at load time unless they sit inside an open `{}` table such as `[workflow.harnesses]`.
+
+```toml
+# Team cross-skill rules: _bmad/custom/rules.toml (committed)
+[[rules]]
+id = "team-workflow-standards"
+match = "bmad-*"
+
+[rules.workflow]
+persistent_facts = ["file:{project-root}/docs/api-standards.md"]
+on_complete = "Log a one-line outcome summary to {project-root}/docs/run-log.md"
+
+[[rules]]
+id = "agent-date-format"
+match = "bmad-agent-*"
+
+[rules.agent]
+persistent_facts = ["Always format dates in ISO 8601 (YYYY-MM-DD)."]
+```
+
+Personal cross-skill rules use the exact same `[[rules]]` schema in `_bmad/custom/rules.user.toml` (gitignored).
 
 :::caution[Keep Override Files Sparse]
 Only include the settings you intentionally change. Copying an entire `customize.toml` into `_bmad/custom/` locks in old defaults and prevents future skill improvements from taking effect.

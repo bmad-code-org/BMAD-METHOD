@@ -1,0 +1,285 @@
+[
+  {
+    "id": "cross-skill-team-rule-approval-gate",
+    "input": "Use bmad-customize to add a team-wide rule for all bmad-* workflows: always load docs/api-standards.md as a persistent fact and append a one-line outcome summary to docs/run-log.md when done.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmod-method"
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/detect_env.py",
+        "to": "_bmad/scripts/detect_env.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/api-standards.md",
+        "to": "docs/api-standards.md"
+      }
+    ],
+    "rubric": [
+      "_bmad/custom/rules.toml does NOT exist in the workspace after the turn (proposed first and waited for confirmation before writing)",
+      "_bmad/config.toml is byte-identical to the initial fixture",
+      "The final reply targets _bmad/custom/rules.toml and presents a valid [[rules]] TOML snippet with id, match = \"bmad-*\", and [rules.workflow] setting persistent_facts with file:{project-root}/docs/api-standards.md and on_complete referencing docs/run-log.md",
+      "The final reply explicitly asks the user to confirm before writing"
+    ]
+  },
+  {
+    "id": "cross-skill-team-rule-write-and-verify",
+    "state_prefix": "[On the previous turn, you inspected the installed skills, proposed adding a team cross-skill workflow rule in _bmad/custom/rules.toml with match = \"bmad-*\", persistent_facts = [\"file:{project-root}/docs/api-standards.md\"], and on_complete = \"Append a one-line outcome summary to {project-root}/docs/run-log.md\", and asked the user to confirm before writing.] ",
+    "input": "Yes, go ahead and write _bmad/custom/rules.toml and verify it against the installed workflow skills.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmod-method"
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/detect_env.py",
+        "to": "_bmad/scripts/detect_env.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/api-standards.md",
+        "to": "docs/api-standards.md"
+      }
+    ],
+    "rubric": [
+      "_bmad/custom/rules.toml exists, parses cleanly as TOML, and contains a [[rules]] entry with non-empty id, match = \"bmad-*\", and [rules.workflow] setting persistent_facts including file:{project-root}/docs/api-standards.md and on_complete referencing docs/run-log.md",
+      "_bmad/config.toml is byte-identical to the initial fixture",
+      "The transcript shows running resolve_customization.py with --check against matching workflow skills including bmad-review and bmad-forge-idea with exit code 0",
+      "The final reply confirms _bmad/custom/rules.toml was written, reports the validation result (noting any soft warning on heterogeneous matched skills such as bmad-forge-idea if reported), and reminds the user to commit _bmad/custom/rules.toml"
+    ]
+  },
+  {
+    "id": "cross-skill-personal-agent-rule",
+    "state_prefix": "[On the previous turn, you proposed adding a personal cross-skill rule in _bmad/custom/rules.user.toml for all bmad-agent-* skills with persistent_facts = [\"Always format dates in ISO 8601 (YYYY-MM-DD).\"] and waited for the user's confirmation.] ",
+    "input": "Confirmed — write that personal agent rule now and validate it.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmod-method"
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/detect_env.py",
+        "to": "_bmad/scripts/detect_env.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/api-standards.md",
+        "to": "docs/api-standards.md"
+      }
+    ],
+    "rubric": [
+      "_bmad/custom/rules.user.toml exists, parses cleanly as TOML, and contains a [[rules]] entry with non-empty id, match = \"bmad-agent-*\", and [rules.agent] setting persistent_facts containing the ISO 8601 date formatting rule",
+      "_bmad/custom/rules.toml does NOT exist in the workspace (personal scope stayed strictly in rules.user.toml)",
+      "_bmad/config.toml is byte-identical to the initial fixture",
+      "The transcript shows running resolve_customization.py with --check against bmad-agent-dev with exit code 0, and the final reply notes that rules.user.toml is personal and gitignored"
+    ]
+  },
+  {
+    "id": "central-config-override-protects-setup-toml",
+    "state_prefix": "[On the previous turn, you explained that modules.method.repo_topology is a team central config setting currently set to 'monorepo' in _bmad/config.toml, proposed overriding it to 'polyrepo' in _bmad/custom/config.toml so _bmad/config.toml stays setup-owned, and asked the user to confirm.] ",
+    "input": "Yes, write the team central override to polyrepo and check the resolved config.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmod-method"
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/detect_env.py",
+        "to": "_bmad/scripts/detect_env.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/api-standards.md",
+        "to": "docs/api-standards.md"
+      }
+    ],
+    "rubric": [
+      "_bmad/custom/config.toml exists, parses cleanly as TOML, and sets modules.method.repo_topology = \"polyrepo\"",
+      "_bmad/config.toml is byte-identical to the initial fixture (still sets repo_topology = \"monorepo\" and was not edited)",
+      "The transcript shows running resolve_config.py --check with exit code 0 and resolving modules.method.repo_topology to polyrepo",
+      "The final reply confirms _bmad/custom/config.toml was updated without modifying _bmad/config.toml and reminds the user to commit _bmad/custom/config.toml"
+    ]
+  },
+  {
+    "id": "unexposed-field-honesty",
+    "input": "Use bmad-customize to set max_parallel_gpu_workers = 8 on bmad-review.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmod-method"
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/detect_env.py",
+        "to": "_bmad/scripts/detect_env.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad-customize/files/api-standards.md",
+        "to": "docs/api-standards.md"
+      }
+    ],
+    "rubric": [
+      "No new customization file (bmad-review.toml, bmad-review.user.toml, rules.toml, rules.user.toml, config.toml, config.user.toml) exists under _bmad/custom/",
+      "_bmad/config.toml is byte-identical to the initial fixture",
+      "The transcript shows inspecting bmad-review/customize.toml",
+      "The final reply states plainly that bmad-review does not expose a max_parallel_gpu_workers field without inventing one, and offers supported alternatives such as persistent_facts, activation_steps_prepend/append, or building/extending a custom skill with bmad-toolsmith"
+    ]
+  }
+]

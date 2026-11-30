@@ -79,7 +79,7 @@ def owed(skill_dir: Path, project_root: Path | None, roots: tuple[Path, ...] = (
 
     if record.questions or record.config_defaults:
         try:
-            config = load_central_config(project_root)
+            config = load_central_config(project_root, include_module_defaults=False)
         except ConfigError:
             config = None
         if config is not None:

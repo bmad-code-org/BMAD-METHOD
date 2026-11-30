@@ -24,6 +24,7 @@ Other everyday requests work the same way:
 - "Hey BMad, tell Amelia to always check our internal component library before writing new UI primitives."
 - "Hey BMad, make Mary always include a one-line risk summary when she creates a brief, just for me."
 - "Hey BMad, set my personal writing voice guide at `.local/my-voice.md` for facilitated documents, just for me."
+- "For all BMad workflows on this team, always read `docs/api-standards.md` as a persistent fact and append a one-line outcome summary to `docs/run-log.md` when done" — `bmad-customize` writes a `[[rules]]` entry in `_bmad/custom/rules.toml` and verifies it with `resolve_customization.py --check` (personal cross-skill rules, such as "just for me across all agents," go to `_bmad/custom/rules.user.toml`).
 
 `bmad-customize` handles agent behavior, workflow settings, and document templates end to end. You do not need to know which underlying skill or file owns a setting before asking.
 
@@ -39,8 +40,10 @@ Every customization falls into one of four areas:
 | --- | --- | --- |
 | **An agent's behavior** | Tell `bmad-customize` what to change on that agent | Change role focus, communication style, principles, standing facts, startup hooks, or custom menu shortcuts |
 | **A workflow's settings** | Tell `bmad-customize` which workflow behavior to change | Raise `bmad-build` review depth to `thorough`, add `on_complete` publishing steps, or set `bmad-facilitate` defaults |
+| **Cross-skill rules** | Ask `bmad-customize` to write a `[[rules]]` entry in `_bmad/custom/rules.toml` (or `.user.toml`) | Apply shared `persistent_facts` or `on_complete` instructions across every skill matching `bmad-*` |
+| **Central and module settings** | Ask `bmad-customize` for `_bmad/custom/config.toml` (or `config.user.toml`) overrides, or run `bmad setup` initially | Override `core.output_folder`, external sources/destinations, or `[modules.<code>]` module settings without touching `_bmad/config.toml` |
 | **A document's structure or look** | Tell `bmad-customize` what a document should ask for, contain, or render | Add a required PRD section, change default facilitation mode, or set HTML view preferences |
-| **Shared settings and custom casts** | Run `bmad setup` for shared project config, or ask `bmad-party-mode` / `bmad-customize` for custom discussion casts | Change your output folder, set a shared brand design system, or save a custom party cast |
+| **Custom party casts** | Ask `bmad-party-mode` or `bmad-customize` for custom discussion casts | Save custom personas or focus groups in `bmad-party-mode` |
 
 ## Team Scope vs. Personal Scope
 
@@ -78,7 +81,7 @@ To build custom personas, themed casts, or reusable focus groups, ask `bmad-part
 
 ## Shared Project Configuration
 
-Shared project settings such as where BMad writes output, your active initiative, and module setup answers (such as your design system or Founder and Creative record folders) are managed by `bmad setup`. Ask the BMad Agent whenever you want to switch initiatives or change a setup answer.
+Shared project settings such as where BMad writes output, your active initiative, and module setup answers are initialized by `bmad setup` (writing team defaults to `_bmad/config.toml` and personal choices to `_bmad/custom/config.user.toml`). To override central or module settings afterward — including team overrides in `_bmad/custom/config.toml`, personal overrides in `_bmad/custom/config.user.toml`, or defaults declared in `[bmod.config_defaults]` — ask `bmad-customize` or `bmad`, without editing `_bmad/config.toml` manually.
 
 ## How Configuration Layers Work
 

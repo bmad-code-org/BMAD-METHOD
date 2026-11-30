@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import copy
+import fnmatch
 import os
 import re
 import stat
@@ -20,7 +21,59 @@ class ConfigError(ValueError):
 
 
 _KEYED_MERGE_FIELDS = ("code", "id")
-RESERVED_CUSTOM_FILES = frozenset({"config.toml", "config.user.toml", "bmad-state.user.toml"})
+RESERVED_CUSTOM_FILES = frozenset(
+    {"config.toml", "config.user.toml", "bmad-state.user.toml", "rules.toml", "rules.user.toml"}
+)
+CUSTOM_RULES_FILES = ("rules.toml", "rules.user.toml")
+DEFAULT_SKILL_ROOT_CANDIDATES = (
+    ".agents/skills",
+    ".claude/skills",
+    ".agent/skills",
+    ".cline/skills",
+    ".codex/skills",
+    ".cursor/skills",
+    ".windsurf/skills",
+    ".bob/skills",
+    ".adal/skills",
+    "skills",
+)
+HOME_SKILL_ROOT_CANDIDATES = (
+    ".agents/skills",
+    ".claude/skills",
+    ".agent/skills",
+    ".cline/skills",
+    ".codex/skills",
+    ".cursor/skills",
+    ".windsurf/skills",
+    ".bob/skills",
+    ".adal/skills",
+)
+_CORE_CONFIG_KEYS = frozenset(
+    {
+        "project_name",
+        "output_folder",
+        "active_initiative",
+        "models",
+        "capabilities",
+        "tooling",
+        "knowledge_sources",
+        "artifact_destinations",
+    }
+)
+_STRING_LIST_CUSTOM_KEYS = frozenset(
+    {
+        "persistent_facts",
+        "activation_steps_prepend",
+        "activation_steps_append",
+        "principles",
+        "on_complete",
+        "template_libraries",
+    }
+)
+_SKIP = object()
+_FILE_REF_RE = re.compile(r"(?:^|\s)file:([^\s,;'\")]+)")
+_RULE_ENTRY_FIELDS = frozenset({"id", "match", "surface", "agent", "workflow"})
+_RULE_SURFACES = ("agent", "workflow")
 MODEL_TIERS = ("quick", "standard", "deep", "router")
 _CAPABILITY_KEYS = frozenset({"subagents", "inline_visuals", "computer_use", "browser_interaction"})
 KNOWLEDGE_SOURCE_KINDS = ("mcp", "cli", "path", "url")
@@ -355,10 +408,10 @@ def project_user_config_path(project_root: Path) -> Path:
     return project_root / "_bmad" / "custom" / "config.user.toml"
 
 
-def worktree_fallback_user_config_candidate(project_root: Path) -> Path | None:
-    """Return the main-checkout `config.user.toml` candidate when `project_root` is a linked worktree lacking one."""
-    local_user = project_user_config_path(project_root)
-    if _safe_exists(local_user) or _safe_is_symlink(local_user):
+def worktree_fallback_custom_file_candidate(project_root: Path, filename: str) -> Path | None:
+    """Return the main-checkout `_bmad/custom/<filename>` candidate when `project_root` is a linked worktree lacking it."""
+    local_file = project_root / "_bmad" / "custom" / filename
+    if _safe_exists(local_file) or _safe_is_symlink(local_file):
         return None
     resolved_root = _safe_resolve(project_root)
     if resolved_root is None:
@@ -366,13 +419,23 @@ def worktree_fallback_user_config_candidate(project_root: Path) -> Path | None:
     counterpart = _worktree_counterpart_root(resolved_root)
     if counterpart is None:
         return None
-    return project_user_config_path(counterpart)
+    return counterpart / "_bmad" / "custom" / filename
+
+
+def worktree_fallback_custom_file_path(project_root: Path, filename: str) -> Path | None:
+    """Return read-only main-checkout `_bmad/custom/<filename>` when `project_root` is a linked worktree lacking it."""
+    candidate = worktree_fallback_custom_file_candidate(project_root, filename)
+    return candidate if (candidate is not None and _safe_is_file(candidate)) else None
+
+
+def worktree_fallback_user_config_candidate(project_root: Path) -> Path | None:
+    """Return the main-checkout `config.user.toml` candidate when `project_root` is a linked worktree lacking one."""
+    return worktree_fallback_custom_file_candidate(project_root, "config.user.toml")
 
 
 def worktree_fallback_user_config_path(project_root: Path) -> Path | None:
     """Return read-only main-checkout `config.user.toml` when `project_root` is a linked worktree lacking one."""
-    candidate = worktree_fallback_user_config_candidate(project_root)
-    return candidate if (candidate is not None and _safe_is_file(candidate)) else None
+    return worktree_fallback_custom_file_path(project_root, "config.user.toml")
 
 
 def normalize_harness_slug(harness: str) -> str:
@@ -487,38 +550,152 @@ def merge_layers(layers: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return merged
 
 
-def _central_layers_for_root(
-    project_root: Path,
-    *,
-    require_project: bool = True,
-) -> tuple[dict[str, Any], ...]:
-    bmad_dir = project_root / "_bmad"
-    local_user = project_user_config_path(project_root)
+def discover_default_skill_roots(project_roots: Iterable[Path]) -> list[Path]:
+    """Discover installed skills folders across ordered project roots and home harness folders."""
+    roots = list(project_roots)
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for base in reversed(roots):
+        for rel in DEFAULT_SKILL_ROOT_CANDIDATES:
+            candidate = base / rel
+            if not _safe_is_dir(candidate):
+                continue
+            resolved = _safe_resolve(candidate)
+            if resolved is None or resolved in seen:
+                continue
+            seen.add(resolved)
+            found.append(resolved)
     try:
-        local_present = local_user.exists() or local_user.is_symlink()
+        home = Path.home()
+    except (OSError, RuntimeError):
+        home = None
+    if home is not None:
+        for rel in HOME_SKILL_ROOT_CANDIDATES:
+            candidate = home / rel
+            if not _safe_is_dir(candidate):
+                continue
+            resolved = _safe_resolve(candidate)
+            if resolved is None or resolved in seen:
+                continue
+            seen.add(resolved)
+            found.append(resolved)
+    return found
+
+
+def _iter_skill_entries(root: Path) -> Iterable[Path]:
+    """Yield skill folders under `root`, supporting flat installs and 1-level grouped `skills/<module>/<skill>` trees."""
+    try:
+        top_entries = sorted(root.iterdir(), key=lambda entry: entry.name)
+    except OSError:
+        return
+    for entry in top_entries:
+        if not _safe_is_dir(entry):
+            continue
+        if _safe_is_file(entry / "SKILL.md") or _safe_is_file(entry / "bmod.toml"):
+            yield entry
+            continue
+        try:
+            children = sorted(entry.iterdir(), key=lambda child: child.name)
+        except OSError:
+            continue
+        for child in children:
+            if _safe_is_dir(child) and (_safe_is_file(child / "SKILL.md") or _safe_is_file(child / "bmod.toml")):
+                yield child
+
+
+def load_module_defaults(
+    skill_roots: Iterable[Path] | None = None,
+    *,
+    project_roots: Iterable[Path] = (),
+) -> dict[str, Any]:
+    """Load shipped `[bmod.config_defaults]` from installed `bmod.toml` records (lowest central layer)."""
+    roots = [r for r in skill_roots] if skill_roots is not None else discover_default_skill_roots(project_roots)
+    if not roots:
+        return {}
+    seen_folders: set[str] = set()
+    modules_defaults: dict[str, dict[str, Any]] = {}
+    for root in roots:
+        for entry in _iter_skill_entries(root):
+            if entry.name in seen_folders:
+                continue
+            manifest = entry / "bmod.toml"
+            if not _safe_is_file(manifest):
+                if _safe_is_file(entry / "SKILL.md"):
+                    seen_folders.add(entry.name)
+                continue
+            seen_folders.add(entry.name)
+            try:
+                raw = manifest.read_text(encoding="utf-8-sig")
+                parsed = tomllib.loads(raw)
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+                continue
+            if not isinstance(parsed, dict):
+                continue
+            bmod_table = parsed.get("bmod")
+            if not isinstance(bmod_table, dict):
+                continue
+            code = bmod_table.get("code")
+            if not isinstance(code, str) or not code.strip():
+                continue
+            raw_defaults = bmod_table.get("config_defaults")
+            if raw_defaults is None:
+                continue
+            if not isinstance(raw_defaults, dict) or code in raw_defaults:
+                continue
+            if raw_defaults and code not in modules_defaults:
+                modules_defaults[code] = copy.deepcopy(raw_defaults)
+    return {"modules": modules_defaults} if modules_defaults else {}
+
+
+def _resolve_personal_custom_file(project_root: Path, filename: str) -> tuple[Path | None, bool]:
+    local_file = project_root / "_bmad" / "custom" / filename
+    try:
+        local_present = local_file.exists() or local_file.is_symlink()
     except OSError as error:
-        raise ConfigError(f"failed to stat {local_user}: {error}") from error
+        raise ConfigError(f"failed to stat {local_file}: {error}") from error
     if local_present:
-        user_layer = load_toml(local_user)
-    else:
-        fallback_user = worktree_fallback_user_config_path(project_root)
-        user_layer = load_cross_boundary_toml(fallback_user) if fallback_user is not None else {}
-    return (
-        load_toml(bmad_dir / "config.toml", required=require_project),
-        load_toml(bmad_dir / "custom" / "config.toml"),
-        user_layer,
-    )
+        return local_file, False
+    fallback = worktree_fallback_custom_file_path(project_root, filename)
+    return (fallback, True) if fallback is not None else (None, False)
+
+
+def _load_personal_custom_toml(project_root: Path, filename: str) -> dict[str, Any]:
+    target, is_fallback = _resolve_personal_custom_file(project_root, filename)
+    if target is None:
+        return {}
+    return load_cross_boundary_toml(target) if is_fallback else load_toml(target)
+
+
+def _user_layer_for_root(project_root: Path) -> dict[str, Any]:
+    return _load_personal_custom_toml(project_root, "config.user.toml")
 
 
 def central_config_layers_for_roots(
     project_roots: Iterable[Path],
     *,
     require_project: bool = True,
+    skill_roots: Iterable[Path] | None = None,
+    include_module_defaults: bool = True,
 ) -> tuple[dict[str, Any], ...]:
-    """Load central config layers across ordered `_bmad/` roots in ascending precedence (lowest -> highest)."""
+    """Load central config layers across ordered `_bmad/` roots in ascending precedence (lowest -> highest).
+
+    Precedence:
+      1. Shipped module `[bmod.config_defaults]` (if enabled and any installed module declares unasked defaults)
+      2. Team layers per root (`_bmad/config.toml` then `_bmad/custom/config.toml` in root order)
+      3. Personal layers per root (`_bmad/custom/config.user.toml` or read-only worktree fallback in root order)
+    """
+    roots = tuple(project_roots)
     layers: list[dict[str, Any]] = []
-    for root in project_roots:
-        layers.extend(_central_layers_for_root(root, require_project=require_project))
+    if include_module_defaults and (roots or skill_roots is not None):
+        defaults_layer = load_module_defaults(skill_roots, project_roots=roots)
+        if defaults_layer:
+            layers.append(defaults_layer)
+    for root in roots:
+        bmad_dir = root / "_bmad"
+        layers.append(load_toml(bmad_dir / "config.toml", required=require_project))
+        layers.append(load_toml(bmad_dir / "custom" / "config.toml"))
+    for root in roots:
+        layers.append(_user_layer_for_root(root))
     return tuple(layers)
 
 
@@ -526,34 +703,900 @@ def central_config_layers(
     project_root: Path | None,
     *,
     require_project: bool = True,
+    skill_roots: Iterable[Path] | None = None,
+    include_module_defaults: bool = True,
 ) -> tuple[dict[str, Any], ...]:
     """Load central config layers in ascending precedence (lowest -> highest).
 
     Precedence:
-      1. <project-root>/_bmad/config.toml             (project defaults, required unless require_project=False)
-      2. <project-root>/_bmad/custom/config.toml      (team overrides, optional)
-      3. <project-root>/_bmad/custom/config.user.toml (or read-only main-checkout fallback in a linked worktree)
+      1. Shipped module `[bmod.config_defaults]` (lowest, when present and enabled)
+      2. <project-root>/_bmad/config.toml             (project defaults, required unless require_project=False)
+      3. <project-root>/_bmad/custom/config.toml      (team overrides, optional)
+      4. <project-root>/_bmad/custom/config.user.toml (or read-only main-checkout fallback in a linked worktree)
     """
     if project_root is None:
+        if include_module_defaults and skill_roots is not None:
+            defaults_layer = load_module_defaults(skill_roots)
+            return (defaults_layer,) if defaults_layer else ()
         return ()
-    return _central_layers_for_root(project_root, require_project=require_project)
+    return central_config_layers_for_roots(
+        (project_root,),
+        require_project=require_project,
+        skill_roots=skill_roots,
+        include_module_defaults=include_module_defaults,
+    )
 
 
-def load_central_config(project_root: Path) -> dict[str, Any]:
-    return merge_layers(central_config_layers(project_root, require_project=True))
+def load_central_config(
+    project_root: Path,
+    *,
+    skill_roots: Iterable[Path] | None = None,
+    include_module_defaults: bool = True,
+) -> dict[str, Any]:
+    return merge_layers(
+        central_config_layers(
+            project_root,
+            require_project=True,
+            skill_roots=skill_roots,
+            include_module_defaults=include_module_defaults,
+        )
+    )
+
+
+def _normalize_rule_patterns(raw_match: Any, *, source: Path, index: int) -> tuple[str, ...]:
+    if raw_match is None:
+        return ("*",)
+    if isinstance(raw_match, str):
+        cleaned = raw_match.strip()
+        if not cleaned:
+            raise ConfigError(f"{source}: rules[{index}].match must not be empty")
+        return (cleaned,)
+    if isinstance(raw_match, list) and raw_match:
+        patterns: list[str] = []
+        for entry in raw_match:
+            if not isinstance(entry, str) or not entry.strip():
+                raise ConfigError(f"{source}: rules[{index}].match entries must be non-empty strings")
+            patterns.append(entry.strip())
+        return tuple(patterns)
+    raise ConfigError(f"{source}: rules[{index}].match must be a pattern string or non-empty list of strings")
+
+
+def _parse_rules_data(
+    data: dict[str, Any], *, path: Path
+) -> list[tuple[str | None, tuple[str, ...], str | None, dict[str, Any]]]:
+    if not data:
+        return []
+    unknown_top = sorted(set(data) - {"rules"})
+    if unknown_top:
+        raise ConfigError(f"{path}: unsupported top-level keys in rules file: {', '.join(unknown_top)}")
+    raw_rules = data.get("rules")
+    if not isinstance(raw_rules, list):
+        raise ConfigError(f"{path}: `rules` must be an array of tables ([[rules]])")
+    parsed: list[tuple[str | None, tuple[str, ...], str | None, dict[str, Any]]] = []
+    seen_ids: set[str] = set()
+    for index, entry in enumerate(raw_rules):
+        if not isinstance(entry, dict):
+            raise ConfigError(f"{path}: rules[{index}] must be a table")
+        unknown_fields = sorted(set(entry) - _RULE_ENTRY_FIELDS)
+        if unknown_fields:
+            raise ConfigError(f"{path}: rules[{index}] has unsupported fields: {', '.join(unknown_fields)}")
+        rule_id = entry.get("id")
+        normalized_id: str | None = None
+        if rule_id is not None:
+            if not isinstance(rule_id, str) or not rule_id.strip():
+                raise ConfigError(f"{path}: rules[{index}].id must be a non-empty string")
+            normalized_id = rule_id.strip()
+            if normalized_id in seen_ids:
+                raise ConfigError(f"{path}: duplicate rule id {normalized_id!r}")
+            seen_ids.add(normalized_id)
+        patterns = _normalize_rule_patterns(entry.get("match"), source=path, index=index)
+        surface = entry.get("surface")
+        if surface is not None and surface not in _RULE_SURFACES:
+            raise ConfigError(f"{path}: rules[{index}].surface must be 'agent' or 'workflow', got {surface!r}")
+        payload: dict[str, Any] = {}
+        for key in _RULE_SURFACES:
+            if key in entry:
+                block = entry[key]
+                if not isinstance(block, dict):
+                    raise ConfigError(f"{path}: rules[{index}].{key} must be a table")
+                if surface is not None and surface != key:
+                    raise ConfigError(f"{path}: rules[{index}] sets surface={surface!r} alongside [rules.{key}]")
+                payload[key] = block
+        if not payload:
+            raise ConfigError(f"{path}: rules[{index}] must define [rules.agent] and/or [rules.workflow]")
+        parsed.append((normalized_id, patterns, surface, payload))
+    return parsed
+
+
+def _parse_rules_file(path: Path) -> list[tuple[str | None, tuple[str, ...], str | None, dict[str, Any]]]:
+    return _parse_rules_data(load_toml(path), path=path)
+
+
+def _parse_rules_cross_boundary(path: Path) -> list[tuple[str | None, tuple[str, ...], str | None, dict[str, Any]]]:
+    return _parse_rules_data(load_cross_boundary_toml(path), path=path)
+
+
+def _scalar_types_compatible(schema: Any, value: Any) -> bool:
+    if isinstance(value, (dict, list)):
+        return False
+    if isinstance(schema, bool) or isinstance(value, bool):
+        return isinstance(schema, bool) and isinstance(value, bool)
+    if isinstance(schema, (int, float)) and isinstance(value, (int, float)):
+        return isinstance(schema, float) or isinstance(value, int)
+    return type(schema) is type(value)
+
+
+def _validate_list_payload(payload: list[Any], schema: list[Any], *, leaf_key: str) -> str | None:
+    if leaf_key in _STRING_LIST_CUSTOM_KEYS:
+        if any(not isinstance(item, str) for item in payload):
+            return "expected list of str"
+        return None
+    if leaf_key == "menu":
+        if any(
+            not isinstance(item, dict) or not isinstance(item.get("code"), str) or not item["code"].strip()
+            for item in payload
+        ):
+            return "expected list of menu tables with non-empty string 'code'"
+        return None
+    if schema:
+        if all(isinstance(item, dict) for item in schema):
+            if any(not isinstance(item, dict) for item in payload):
+                return "expected list of tables"
+            try:
+                _detect_keyed_merge_field(schema + payload)
+            except ConfigError as error:
+                return str(error)
+        elif not isinstance(schema[0], (dict, list)):
+            sample = schema[0]
+            if any(not _scalar_types_compatible(sample, item) for item in payload):
+                return f"expected list of {type(sample).__name__}"
+        return None
+    try:
+        _detect_keyed_merge_field(payload)
+    except ConfigError as error:
+        return str(error)
+    return None
+
+
+def _filter_rule_against_schema(
+    payload: Any,
+    schema: Any,
+    *,
+    source: Path,
+    path_label: str,
+    dropped_keys: list[str] | None = None,
+    mismatched_keys: list[str] | None = None,
+) -> Any:
+    if isinstance(schema, dict):
+        if not isinstance(payload, dict):
+            if mismatched_keys is not None:
+                mismatched_keys.append(f"{path_label} (expected table, got {type(payload).__name__})")
+            return _SKIP
+        if not schema:
+            # Open subtable (`{}` in customize.toml): preserve keys verbatim.
+            return copy.deepcopy(payload)
+        filtered: dict[str, Any] = {}
+        for key, value in payload.items():
+            child_label = f"{path_label}.{key}" if path_label else key
+            if key not in schema:
+                if dropped_keys is not None:
+                    dropped_keys.append(child_label)
+                continue
+            child_schema = schema[key]
+            child_val = _filter_rule_against_schema(
+                value,
+                child_schema,
+                source=source,
+                path_label=child_label,
+                dropped_keys=dropped_keys,
+                mismatched_keys=mismatched_keys,
+            )
+            if child_val is _SKIP:
+                continue
+            if isinstance(child_schema, dict) and child_schema and not child_val:
+                continue
+            filtered[key] = child_val
+        return filtered
+    if isinstance(schema, list):
+        if not isinstance(payload, list):
+            if mismatched_keys is not None:
+                mismatched_keys.append(f"{path_label} (expected list, got {type(payload).__name__})")
+            return _SKIP
+        leaf_key = path_label.rsplit(".", 1)[-1]
+        list_error = _validate_list_payload(payload, schema, leaf_key=leaf_key)
+        if list_error is not None:
+            if mismatched_keys is not None:
+                mismatched_keys.append(f"{path_label} ({list_error})")
+            return _SKIP
+        return copy.deepcopy(payload)
+    if not _scalar_types_compatible(schema, payload):
+        if mismatched_keys is not None:
+            mismatched_keys.append(f"{path_label} (expected {type(schema).__name__}, got {type(payload).__name__})")
+        return _SKIP
+    return copy.deepcopy(payload)
+
+
+def _matching_rule_layers_for_file(
+    path: Path,
+    skill_name: str,
+    defaults: dict[str, Any],
+    *,
+    cross_boundary: bool = False,
+) -> list[dict[str, Any]]:
+    layers: list[dict[str, Any]] = []
+    entries = _parse_rules_cross_boundary(path) if cross_boundary else _parse_rules_file(path)
+    for _rule_id, patterns, surface, payload in entries:
+        if not any(fnmatch.fnmatchcase(skill_name, pattern) for pattern in patterns):
+            continue
+        if surface is not None and surface not in defaults:
+            continue
+        filtered = _filter_rule_against_schema(payload, defaults, source=path, path_label="")
+        if filtered is not _SKIP and isinstance(filtered, dict) and filtered:
+            layers.append(filtered)
+    return layers
+
+
+def _rules_entries_has_match(path: Path, skill_name: str, *, cross_boundary: bool = False) -> bool:
+    try:
+        entries = _parse_rules_cross_boundary(path) if cross_boundary else _parse_rules_file(path)
+    except ConfigError:
+        return True
+    return any(any(fnmatch.fnmatchcase(skill_name, pat) for pat in patterns) for _, patterns, _, _ in entries)
+
+
+def has_matching_custom_rule(custom_dir: Path, skill_name: str, *, project_root: Path | None = None) -> bool:
+    """Return True when `_bmad/custom/rules*.toml` (or worktree fallback) matches `skill_name`."""
+    for filename in CUSTOM_RULES_FILES:
+        path = custom_dir / filename
+        if _safe_is_file(path) and _rules_entries_has_match(path, skill_name):
+            return True
+    if project_root is not None:
+        fallback = worktree_fallback_custom_file_path(project_root, "rules.user.toml")
+        if fallback is not None and _rules_entries_has_match(fallback, skill_name, cross_boundary=True):
+            return True
+    return False
+
+
+def load_customization_for_roots(project_roots: Iterable[Path], skill_dir: Path) -> dict[str, Any]:
+    """Load effective customization across ordered `_bmad/` roots and project-local cross-skill rules.
+
+    Precedence (lowest -> highest):
+      1. `<skill-dir>/customize.toml` (shipped base)
+      2. Team layers per root: `<root>/_bmad/custom/rules.toml` matching rules, then `<skill>.toml`
+      3. Personal layers per root: `<root>/_bmad/custom/rules.user.toml` (or worktree fallback) matching rules, then `<skill>.user.toml` (or worktree fallback)
+    """
+    roots = tuple(project_roots)
+    skill_name = skill_dir.name
+    defaults = load_toml(skill_dir / "customize.toml", required=True)
+    layers: list[dict[str, Any]] = [defaults]
+    for root in roots:
+        custom_dir = root / "_bmad" / "custom"
+        layers.extend(_matching_rule_layers_for_file(custom_dir / "rules.toml", skill_name, defaults))
+        layers.append(load_toml(custom_dir / f"{skill_name}.toml"))
+    for root in roots:
+        rules_user_path, rules_is_fallback = _resolve_personal_custom_file(root, "rules.user.toml")
+        if rules_user_path is not None:
+            layers.extend(
+                _matching_rule_layers_for_file(
+                    rules_user_path,
+                    skill_name,
+                    defaults,
+                    cross_boundary=rules_is_fallback,
+                )
+            )
+        layers.append(_load_personal_custom_toml(root, f"{skill_name}.user.toml"))
+    merged = merge_layers(layers)
+    return apply_worktree_path_fallbacks(merged, roots[-1]) if roots else merged
 
 
 def load_customization(project_root: Path | None, skill_dir: Path) -> dict[str, Any]:
-    skill_name = skill_dir.name
-    custom_dir = project_root / "_bmad" / "custom" if project_root else None
-    merged = merge_layers(
-        (
-            load_toml(skill_dir / "customize.toml", required=True),
-            load_toml(custom_dir / f"{skill_name}.toml") if custom_dir else {},
-            load_toml(custom_dir / f"{skill_name}.user.toml") if custom_dir else {},
+    return load_customization_for_roots((project_root,) if project_root is not None else (), skill_dir)
+
+
+def _extract_concrete_file_refs(value: Any) -> list[str]:
+    refs: list[str] = []
+    if isinstance(value, str):
+        for match in _FILE_REF_RE.finditer(value):
+            target = match.group(1).strip().rstrip(".,;:)")
+            if target.startswith("{project-root}/"):
+                target = target[len("{project-root}/") :]
+            elif target.startswith("{project-root}\\"):
+                target = target[len("{project-root}\\") :]
+            if not target or any(ch in target for ch in "*?[{"):
+                continue
+            refs.append(target)
+    elif isinstance(value, list):
+        for item in value:
+            refs.extend(_extract_concrete_file_refs(item))
+    elif isinstance(value, dict):
+        for child in value.values():
+            refs.extend(_extract_concrete_file_refs(child))
+    return refs
+
+
+def _check_missing_file_refs(
+    node: Any,
+    project_root: Path,
+    *,
+    source: Path,
+    prefix: str,
+    errors: list[dict[str, str]],
+) -> None:
+    if isinstance(node, dict):
+        for key, value in node.items():
+            child_prefix = f"{prefix}.{key}" if prefix else str(key)
+            _check_missing_file_refs(value, project_root, source=source, prefix=child_prefix, errors=errors)
+        return
+    for target in _extract_concrete_file_refs(node):
+        candidate = Path(target)
+        if candidate.is_absolute():
+            exists = _safe_exists(candidate)
+        else:
+            exists = _safe_exists(project_root / candidate) or (
+                resolve_worktree_path_fallback(target, project_root) is not None
+            )
+        if not exists:
+            errors.append(
+                {
+                    "kind": "missing-file-ref",
+                    "file": str(source),
+                    "key": prefix,
+                    "target": target,
+                    "message": f"missing `file:` target {target!r} referenced at `{prefix}` in {source}",
+                }
+            )
+
+
+def _validate_override_against_schema(
+    override: Any,
+    schema: Any,
+    *,
+    source: Path,
+    prefix: str,
+    errors: list[dict[str, str]],
+) -> None:
+    if isinstance(schema, dict):
+        if not isinstance(override, dict):
+            errors.append(
+                {
+                    "kind": "type-mismatch",
+                    "file": str(source),
+                    "key": prefix,
+                    "message": f"`{prefix}` must be a table, got {type(override).__name__}",
+                }
+            )
+            return
+        if not schema:
+            return
+        for key, value in override.items():
+            child_prefix = f"{prefix}.{key}" if prefix else str(key)
+            if key not in schema:
+                errors.append(
+                    {
+                        "kind": "unknown-key",
+                        "file": str(source),
+                        "key": child_prefix,
+                        "message": f"unknown customization key `{child_prefix}` in {source}",
+                    }
+                )
+            else:
+                _validate_override_against_schema(value, schema[key], source=source, prefix=child_prefix, errors=errors)
+        return
+    if isinstance(schema, list):
+        if not isinstance(override, list):
+            errors.append(
+                {
+                    "kind": "type-mismatch",
+                    "file": str(source),
+                    "key": prefix,
+                    "message": f"`{prefix}` must be a list, got {type(override).__name__}",
+                }
+            )
+            return
+        list_error = _validate_list_payload(override, schema, leaf_key=prefix.rsplit(".", 1)[-1])
+        if list_error is not None:
+            errors.append(
+                {
+                    "kind": "type-mismatch",
+                    "file": str(source),
+                    "key": prefix,
+                    "message": f"`{prefix}` invalid list elements: {list_error}",
+                }
+            )
+        return
+    if not _scalar_types_compatible(schema, override):
+        errors.append(
+            {
+                "kind": "type-mismatch",
+                "file": str(source),
+                "key": prefix,
+                "message": f"`{prefix}` expected {type(schema).__name__}, got {type(override).__name__}",
+            }
         )
-    )
-    return apply_worktree_path_fallbacks(merged, project_root) if project_root is not None else merged
+
+
+def _check_skill_override_file(
+    path: Path,
+    defaults: dict[str, Any],
+    root: Path,
+    *,
+    cross_boundary: bool,
+    checked_files: list[str],
+    errors: list[dict[str, str]],
+) -> None:
+    checked_files.append(str(path))
+    try:
+        data = load_cross_boundary_toml(path) if cross_boundary else load_toml(path)
+    except ConfigError as error:
+        errors.append({"kind": "invalid-toml", "file": str(path), "key": "", "message": str(error)})
+        return
+    _validate_override_against_schema(data, defaults, source=path, prefix="", errors=errors)
+    _check_missing_file_refs(data, root, source=path, prefix="", errors=errors)
+
+
+def _check_rules_file_for_skill(
+    rules_path: Path,
+    skill_name: str,
+    defaults: dict[str, Any],
+    root: Path,
+    *,
+    cross_boundary: bool,
+    checked_files: list[str],
+    errors: list[dict[str, str]],
+    warnings: list[dict[str, Any]],
+) -> None:
+    checked_files.append(str(rules_path))
+    try:
+        entries = _parse_rules_cross_boundary(rules_path) if cross_boundary else _parse_rules_file(rules_path)
+    except ConfigError as error:
+        errors.append({"kind": "invalid-rules", "file": str(rules_path), "key": "", "message": str(error)})
+        return
+    for idx, (rule_id, patterns, surface, payload) in enumerate(entries):
+        if not any(fnmatch.fnmatchcase(skill_name, pat) for pat in patterns):
+            continue
+        if surface is not None and surface not in defaults:
+            continue
+        dropped: list[str] = []
+        mismatched: list[str] = []
+        filtered = _filter_rule_against_schema(
+            payload,
+            defaults,
+            source=rules_path,
+            path_label="",
+            dropped_keys=dropped,
+            mismatched_keys=mismatched,
+        )
+        label = rule_id or f"rules[{idx}]"
+        if dropped:
+            warnings.append(
+                {
+                    "kind": "unmatched-rule-key",
+                    "file": str(rules_path),
+                    "rule": label,
+                    "keys": dropped,
+                    "message": (
+                        f"rule `{label}` in {rules_path} sets keys not in `{skill_name}` "
+                        f"customize.toml ({', '.join(dropped)})"
+                    ),
+                }
+            )
+        if mismatched:
+            warnings.append(
+                {
+                    "kind": "rule-type-mismatch",
+                    "file": str(rules_path),
+                    "rule": label,
+                    "keys": mismatched,
+                    "message": (
+                        f"rule `{label}` in {rules_path} skipped keys with incompatible types "
+                        f"for `{skill_name}` ({', '.join(mismatched)})"
+                    ),
+                }
+            )
+        if filtered is not _SKIP and isinstance(filtered, dict):
+            _check_missing_file_refs(filtered, root, source=rules_path, prefix="", errors=errors)
+
+
+def check_customization(project_roots: Iterable[Path], skill_dir: Path) -> dict[str, Any]:
+    """Validate team/user overrides and matching cross-skill rules against shipped `customize.toml`."""
+    defaults = load_toml(skill_dir / "customize.toml", required=True)
+    roots = tuple(project_roots)
+    skill_name = skill_dir.name
+    errors: list[dict[str, str]] = []
+    warnings: list[dict[str, Any]] = []
+    checked_files: list[str] = []
+
+    if not roots:
+        warnings.append(
+            {
+                "kind": "no-project-root",
+                "message": "no _bmad/ project root found; only shipped customize.toml was checked",
+            }
+        )
+
+    for root in roots:
+        custom_dir = root / "_bmad" / "custom"
+        team_path = custom_dir / f"{skill_name}.toml"
+        if _safe_is_file(team_path):
+            _check_skill_override_file(
+                team_path,
+                defaults,
+                root,
+                cross_boundary=False,
+                checked_files=checked_files,
+                errors=errors,
+            )
+        user_path, user_is_fallback = _resolve_personal_custom_file(root, f"{skill_name}.user.toml")
+        if user_path is not None and _safe_is_file(user_path):
+            _check_skill_override_file(
+                user_path,
+                defaults,
+                root,
+                cross_boundary=user_is_fallback,
+                checked_files=checked_files,
+                errors=errors,
+            )
+
+        team_rules = custom_dir / "rules.toml"
+        if _safe_is_file(team_rules):
+            _check_rules_file_for_skill(
+                team_rules,
+                skill_name,
+                defaults,
+                root,
+                cross_boundary=False,
+                checked_files=checked_files,
+                errors=errors,
+                warnings=warnings,
+            )
+        user_rules, rules_is_fallback = _resolve_personal_custom_file(root, "rules.user.toml")
+        if user_rules is not None and _safe_is_file(user_rules):
+            _check_rules_file_for_skill(
+                user_rules,
+                skill_name,
+                defaults,
+                root,
+                cross_boundary=rules_is_fallback,
+                checked_files=checked_files,
+                errors=errors,
+                warnings=warnings,
+            )
+
+    return {
+        "skill": skill_name,
+        "ok": len(errors) == 0,
+        "checked_files": checked_files,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+def _collect_table_keys_and_open_prefixes(node: dict[str, Any], prefix: str = "") -> tuple[set[str], set[str]]:
+    keys: set[str] = set()
+    open_prefixes: set[str] = set()
+    for raw_key, child in node.items():
+        dotted = f"{prefix}.{raw_key}" if prefix else str(raw_key)
+        if isinstance(child, dict):
+            if child:
+                child_keys, child_open = _collect_table_keys_and_open_prefixes(child, dotted)
+                keys.update(child_keys)
+                open_prefixes.update(child_open)
+            else:
+                keys.add(dotted)
+                open_prefixes.add(dotted)
+        else:
+            keys.add(dotted)
+    return keys, open_prefixes
+
+
+def _discover_module_schemas(
+    skill_roots: Iterable[Path] | None,
+    project_roots: tuple[Path, ...],
+    *,
+    errors: list[dict[str, str]],
+) -> dict[str, tuple[set[str], set[str]]]:
+    roots = [r for r in skill_roots] if skill_roots is not None else discover_default_skill_roots(project_roots)
+    seen_folders: set[str] = set()
+    schemas: dict[str, tuple[set[str], set[str]]] = {}
+    for root in roots:
+        for entry in _iter_skill_entries(root):
+            if entry.name in seen_folders:
+                continue
+            manifest = entry / "bmod.toml"
+            if not _safe_is_file(manifest):
+                if _safe_is_file(entry / "SKILL.md"):
+                    seen_folders.add(entry.name)
+                continue
+            seen_folders.add(entry.name)
+            try:
+                parsed = load_toml(manifest)
+            except ConfigError:
+                continue
+            bmod_table = parsed.get("bmod")
+            if not isinstance(bmod_table, dict):
+                continue
+            code = bmod_table.get("code")
+            if not isinstance(code, str) or not code.strip():
+                continue
+            q_keys: set[str] = set()
+            raw_questions = bmod_table.get("config_questions")
+            if isinstance(raw_questions, list):
+                for q in raw_questions:
+                    if isinstance(q, dict) and isinstance(q.get("key"), str) and q["key"]:
+                        q_keys.add(q["key"])
+            d_keys: set[str] = set()
+            d_open: set[str] = set()
+            raw_defaults = bmod_table.get("config_defaults")
+            if raw_defaults is not None:
+                if not isinstance(raw_defaults, dict) or code in raw_defaults:
+                    errors.append(
+                        {
+                            "kind": "invalid-module-defaults",
+                            "file": str(manifest),
+                            "key": f"modules.{code}",
+                            "message": f"invalid [bmod.config_defaults] in {manifest}",
+                        }
+                    )
+                else:
+                    d_keys, d_open = _collect_table_keys_and_open_prefixes(raw_defaults)
+            if code not in schemas:
+                schemas[code] = (q_keys | d_keys, d_open)
+    return schemas
+
+
+def check_central_config(
+    project_roots: Iterable[Path],
+    *,
+    skill_roots: Iterable[Path] | None = None,
+) -> dict[str, Any]:
+    """Validate `_bmad/custom/config*.toml` keys and structured `[core]` blocks against schemas and module manifests."""
+    roots = tuple(project_roots)
+    errors: list[dict[str, str]] = []
+    warnings: list[dict[str, Any]] = []
+    checked_files: list[str] = []
+
+    if not roots:
+        warnings.append(
+            {
+                "kind": "no-project-root",
+                "message": "no _bmad/ project root found; central configuration was not checked",
+            }
+        )
+        return {"ok": True, "checked_files": checked_files, "errors": errors, "warnings": warnings}
+
+    module_schemas = _discover_module_schemas(skill_roots, roots, errors=errors)
+    setup_core_keys: set[str] = set()
+    setup_module_keys: dict[str, set[str]] = {}
+    parse_error = False
+
+    for root in roots:
+        setup_cfg = root / "_bmad" / "config.toml"
+        if not _safe_is_file(setup_cfg):
+            continue
+        try:
+            setup_data = load_toml(setup_cfg)
+        except ConfigError as error:
+            parse_error = True
+            errors.append({"kind": "invalid-toml", "file": str(setup_cfg), "key": "", "message": str(error)})
+            continue
+        setup_core = setup_data.get("core")
+        if isinstance(setup_core, dict):
+            setup_core_keys.update(str(k) for k in setup_core)
+        setup_mods = setup_data.get("modules")
+        if isinstance(setup_mods, dict):
+            for code, mod_table in setup_mods.items():
+                if isinstance(mod_table, dict):
+                    keys, _ = _collect_table_keys_and_open_prefixes(mod_table)
+                    setup_module_keys.setdefault(str(code), set()).update(keys)
+
+    for root in roots:
+        targets: list[tuple[Path, bool]] = []
+        team_cfg = project_team_config_path(root)
+        if _safe_is_file(team_cfg):
+            targets.append((team_cfg, False))
+        user_cfg, user_is_fallback = _resolve_personal_custom_file(root, "config.user.toml")
+        if user_cfg is not None and _safe_is_file(user_cfg):
+            targets.append((user_cfg, user_is_fallback))
+
+        for path, is_fallback in targets:
+            checked_files.append(str(path))
+            try:
+                data = load_cross_boundary_toml(path) if is_fallback else load_toml(path)
+            except ConfigError as error:
+                parse_error = True
+                errors.append({"kind": "invalid-toml", "file": str(path), "key": "", "message": str(error)})
+                continue
+            for top_key in sorted(set(data) - {"core", "modules"}):
+                errors.append(
+                    {
+                        "kind": "unknown-top-level-key",
+                        "file": str(path),
+                        "key": top_key,
+                        "message": f"unsupported top-level table `{top_key}` in {path}; expected `core` or `modules`",
+                    }
+                )
+            if "core" in data:
+                core_table = data["core"]
+                if not isinstance(core_table, dict):
+                    errors.append(
+                        {
+                            "kind": "type-mismatch",
+                            "file": str(path),
+                            "key": "core",
+                            "message": f"`core` must be a table, got {type(core_table).__name__}",
+                        }
+                    )
+                else:
+                    allowed_core = _CORE_CONFIG_KEYS | setup_core_keys
+                    for key, value in core_table.items():
+                        if key not in allowed_core:
+                            errors.append(
+                                {
+                                    "kind": "unknown-core-key",
+                                    "file": str(path),
+                                    "key": f"core.{key}",
+                                    "message": f"unknown central key `core.{key}` in {path}",
+                                }
+                            )
+                        elif key in ("project_name", "output_folder", "active_initiative") and not isinstance(
+                            value, str
+                        ):
+                            errors.append(
+                                {
+                                    "kind": "type-mismatch",
+                                    "file": str(path),
+                                    "key": f"core.{key}",
+                                    "message": f"`core.{key}` must be a string, got {type(value).__name__}",
+                                }
+                            )
+            if "modules" in data:
+                mods_table = data["modules"]
+                if not isinstance(mods_table, dict):
+                    errors.append(
+                        {
+                            "kind": "type-mismatch",
+                            "file": str(path),
+                            "key": "modules",
+                            "message": f"`modules` must be a table, got {type(mods_table).__name__}",
+                        }
+                    )
+                else:
+                    for code, mod_table in mods_table.items():
+                        if not isinstance(mod_table, dict):
+                            errors.append(
+                                {
+                                    "kind": "type-mismatch",
+                                    "file": str(path),
+                                    "key": f"modules.{code}",
+                                    "message": f"`modules.{code}` must be a table, got {type(mod_table).__name__}",
+                                }
+                            )
+                            continue
+                        if code in module_schemas or code in setup_module_keys:
+                            schema_keys, open_prefixes = module_schemas.get(code, (set(), set()))
+                            allowed_mod = schema_keys | setup_module_keys.get(code, set())
+                            override_keys, _ = _collect_table_keys_and_open_prefixes(mod_table)
+                            for mod_key in sorted(override_keys):
+                                if (
+                                    mod_key in allowed_mod
+                                    or any(mod_key == p or mod_key.startswith(f"{p}.") for p in open_prefixes)
+                                    or any(ak.startswith(f"{mod_key}.") for ak in allowed_mod)
+                                ):
+                                    continue
+                                errors.append(
+                                    {
+                                        "kind": "unknown-module-key",
+                                        "file": str(path),
+                                        "key": f"modules.{code}.{mod_key}",
+                                        "message": f"unknown module setting `modules.{code}.{mod_key}` in {path}",
+                                    }
+                                )
+                        elif module_schemas:
+                            errors.append(
+                                {
+                                    "kind": "unknown-module",
+                                    "file": str(path),
+                                    "key": f"modules.{code}",
+                                    "message": f"unknown module `{code}` in {path}; not found in installed module manifests",
+                                }
+                            )
+                        else:
+                            warnings.append(
+                                {
+                                    "kind": "unverified-module",
+                                    "file": str(path),
+                                    "key": f"modules.{code}",
+                                    "message": (
+                                        f"no installed module manifests found to verify `modules.{code}`; "
+                                        "pass `--root <skills-dir>` when checking out-of-tree installs"
+                                    ),
+                                }
+                            )
+
+    if not parse_error:
+        try:
+            layers = central_config_layers_for_roots(roots, require_project=False, skill_roots=skill_roots)
+            merged = merge_layers(layers)
+        except ConfigError as error:
+            errors.append({"kind": "invalid-central-config", "file": "", "key": "", "message": str(error)})
+            merged = {}
+            layers = ()
+        core = merged.get("core") if isinstance(merged.get("core"), dict) else {}
+        if "models" in core:
+            try:
+                resolve_models(layers)
+            except ConfigError as error:
+                errors.append({"kind": "invalid-core-block", "file": "", "key": "core.models", "message": str(error)})
+            model_harnesses: set[str] = set()
+            for layer in layers:
+                layer_core = layer.get("core") if isinstance(layer, dict) else None
+                layer_models = layer_core.get("models") if isinstance(layer_core, dict) else None
+                if isinstance(layer_models, dict):
+                    model_harnesses.update(str(k) for k in layer_models if k not in MODEL_TIERS and k != "seen_models")
+            for harness_key in sorted(model_harnesses):
+                try:
+                    resolve_models(layers, harness=harness_key)
+                except ConfigError as error:
+                    errors.append(
+                        {
+                            "kind": "invalid-core-block",
+                            "file": "",
+                            "key": f"core.models.{harness_key}",
+                            "message": str(error),
+                        }
+                    )
+        if "capabilities" in core or "tooling" in core:
+            try:
+                resolve_capabilities(merged)
+            except ConfigError as error:
+                errors.append(
+                    {"kind": "invalid-core-block", "file": "", "key": "core.capabilities", "message": str(error)}
+                )
+            raw_caps = core.get("capabilities")
+            if isinstance(raw_caps, dict):
+                for harness_key in sorted(str(k) for k in raw_caps if k not in _CAPABILITY_KEYS):
+                    try:
+                        resolve_capabilities(merged, harness=harness_key)
+                    except ConfigError as error:
+                        errors.append(
+                            {
+                                "kind": "invalid-core-block",
+                                "file": "",
+                                "key": f"core.capabilities.{harness_key}",
+                                "message": str(error),
+                            }
+                        )
+        if "knowledge_sources" in core:
+            try:
+                resolve_knowledge_sources(layers, project_root=roots[-1], include_disabled=True)
+            except ConfigError as error:
+                errors.append(
+                    {
+                        "kind": "invalid-core-block",
+                        "file": "",
+                        "key": "core.knowledge_sources",
+                        "message": str(error),
+                    }
+                )
+        if "artifact_destinations" in core:
+            try:
+                resolve_artifact_destinations(layers, project_root=roots[-1], include_disabled=True)
+            except ConfigError as error:
+                errors.append(
+                    {
+                        "kind": "invalid-core-block",
+                        "file": "",
+                        "key": "core.artifact_destinations",
+                        "message": str(error),
+                    }
+                )
+
+    return {
+        "ok": len(errors) == 0,
+        "checked_files": checked_files,
+        "errors": errors,
+        "warnings": warnings,
+    }
 
 
 def _dedupe_strings(items: Iterable[str]) -> list[str]:
