@@ -8,21 +8,22 @@ This walkthrough builds three new projects of different sizes so you can see how
 | Part | The work | Route | Time |
 | --- | --- | --- | --- |
 | [1. Quick build](#part-1-quick-build) | A single-page meeting cost timer | Straight to `bmad-build` | About 15 minutes |
-| [2. Product Owner route](#part-2-product-owner-route) | A small web app with a few stories | Sofia, the Product Owner, then build | About 45 minutes |
+| [2. Product Owner route](#part-2-product-owner-route) | A small web app with a few stories | Sofia, the Product Owner, then build | About an hour |
 | [3. Full route](#part-3-full-route) | A company tool with several epics | Brief, PRD, UX, epics, shared architecture, stories, one epic built, retrospective | About 2 hours |
 
 Jump to the part that matches your work, or run all three in order.
 
 :::note[Before You Start]
-Each part is a separate new project. Give each part its own Git repository with at least one commit, then [install BMad and run `/bmad setup`](./install-bmad.md) inside it. Putting all three in one shared repository would cause later parts to build on top of earlier code. Parts 2 and 3 build Python apps, so make sure Python 3 is installed too.
+Each part is a separate new project. Give each part its own Git repository with at least one commit, then [install BMad and run `/bmad setup`](./install-bmad.md) inside it. Setup shows one summary of proposed settings; say "Accept them as they are." After setup, it may suggest a tour, a star for the repository, and `bmad-project-context`; skip them for now. Putting all three in one shared repository would cause later parts to build on top of earlier code. Parts 2 and 3 build Python apps, so make sure Python 3 is installed too.
 :::
 
 ## Terms You'll See
 
 | Term | Meaning |
 | --- | --- |
-| Initiative | The top-level folder that holds all the planning documents and tickets for one product or feature set. |
-| Epic | One cohesive capability of an app, made up of one or a few stories. |
+| Initiative | The top-level folder that holds the planning documents and tickets for a product or feature set, usually split into several epics. Part 3 uses one. |
+| PRD | Product requirements document: what the product must do and what stays out of scope. An epic PRD covers one epic. |
+| Epic | One cohesive capability of an app, made up of one or a few stories. A small app can be a single epic with its own folder, as in Part 2. |
 | Epic inception | The just-in-time planning pass right before you build an epic, when Sofia expands its outline, checks whether it needs an epic PRD, UX, or architecture, and writes its refined stories while later epics stay light. |
 | Story | One bounded piece of user-facing behavior you verify end to end as one unit, even if building it takes more than one coding session. |
 | Built | The code for a story is written, tested, reviewed, and committed, ready for you to check. |
@@ -34,13 +35,15 @@ Each part is a separate new project. Give each part its own Git repository with 
 Most steps follow the same pattern:
 
 1. Ask `/bmad What's next?`
-2. BMad recommends the next skill. Say "Yes," unless the step gives you a different reply. If it asks whether to start the skill here or in a fresh session, say "Start it here."
+2. BMad recommends the next skill. Say "Yes," unless the step gives you a different reply.
 3. When the skill asks for details, paste the step's text block if one is shown.
-4. Answer its follow-up questions using the notes in that step.
+4. Answer its follow-up questions using the notes in that step. One message often asks several things; put all the matching replies in one answer.
 
-The first step of each part uses its own prompt instead of `What's next?`. Start each part in a new chat session. Within a part, each step notes whether to stay in the current session or open a fresh one. BMad determines what comes next from the files already in your repository.
+BMad often ends with "Start a fresh chat (or compact) before continuing." On your own work, take that advice, so each agent reads your written files instead of a long conversation. In these walkthroughs, "Yes" starts the skill in the session you are in, so open a new session only where a step says so. If BMad names a different agent than the step does, name the one you want, as in "Start Sofia here."
 
-Because agents phrase questions differently on each run, treat these notes as guidance rather than a literal script. Follow the notes for choices that change the walkthrough outcome, and accept the agent's recommended default for everything else.
+The first step of each part uses its own prompt instead of `What's next?`. Start each part in a new chat session; "new session" and "fresh chat" mean the same thing on these pages. Within a part, each step notes whether to stay in the current session or open a fresh one. BMad determines what comes next from the files already in your repository.
+
+Because agents phrase questions differently on each run, treat these notes as guidance rather than a literal script. Follow the notes for choices that change the walkthrough outcome, and accept the agent's recommended default for everything else. If it asks something the notes don't cover and recommends nothing, say "Take your suggestions or the simplest safe option."
 
 Your coding tool asks permission before running commands it has not seen before, such as test suites or browser checks. Approve those commands so verification steps can run.
 
@@ -72,17 +75,17 @@ If it presents a plan, say "Approved." Very small changes (around 100 lines or f
 
 ## Part 2: Product Owner Route
 
-A web app with several connected features needs ordered stories so each build fits cleanly into the last, but one clear hobby idea does not need a PRD, formal UX specs, or a shared architecture document. Sofia, the Product Owner (`bmad-agent-po`), turns your idea straight into numbered requirements and ordered stories, and you build them one at a time.
+A web app with several connected features needs ordered stories so each build fits cleanly into the last, but one clear hobby idea does not need a PRD, formal UX specs, or a shared architecture document. BMad treats it as one epic: Sofia, the Product Owner (`bmad-agent-po`), writes the epic's numbered requirements, splits it into a few stories with their acceptance criteria, and you build them one at a time.
 
-### 1. Write the Requirements and Stories
+### 1. Write the Epic and Its Stories
 
-Create the initiative in a fresh repository:
+In a fresh repository, tell BMad about the app:
 
 ```text wrap
-/bmad I'm starting a small meeting room booking web app as a hobby project. Create an initiative called meeting-room-booker.
+/bmad I'm starting a small meeting room booking web app as a hobby project.
 ```
 
-In the same session, ask `/bmad What's next?`. BMad suggests Sofia; say "Yes." She turns your idea into a numbered list of requirements and breaks the work into stories. When she asks what you want to build, paste:
+BMad sizes it as one epic and recommends Sofia, or John, the Product Manager, for a short epic PRD first. The block below settles the rules, so either way, in the same session, say "The rules are settled. Start Sofia here, and plan it as one epic with a few stories." Without the last part, Sofia may plan an app this small as a single story; on your own project, let her choose. When she asks for the rules, or what would show it worked, paste:
 
 ```text wrap
 A simple web page where office staff can see which meeting rooms are free today, and book one.
@@ -105,25 +108,47 @@ It's a hobby project.
 Then guide her replies:
 
 - When she lists the assumptions she made, say "All fine."
-- When she asks how to split the work, say "Straight into stories, no epics. Three or four small ones. Make the first one a thin slice that works end to end." Without this, she would split the work into epics first.
-- When she shows the stories and asks to save them, say "Yes."
+- If she asks which hours can be booked or which lengths are allowed, say "08:00 to 18:00 in 30-minute slots. Lengths of 30, 60, 90 or 120 minutes."
+- If she asks whether past slots can be booked or whether bookings must finish by 18:00, say "No, slots that have passed can't be booked. Bookings must finish by 18:00."
+- If she asks whether a slot passes when it starts or ends, say "Starts."
+- If she asks what happens when a length runs into the next booking, say "Refuse it with a clear message."
+- If she asks whether a booked slot shows who booked it, say "Show the name and title."
+- If she asks what someone with an out-of-date page sees, say "They see 'This slot has just been booked.'"
+- If she asks who can open the page or where it runs, say "Everything runs on my computer, with no deployment yet."
+- If she asks what proves it worked, say "It worked if I can book a room in my browser and nothing is ever double-booked. I'll check that by trying it."
+- When she proposes the stories and asks you to confirm her choices, say "Your recommendation is fine. Everything runs on my computer, with no deployment yet."
+- When she shows each story's acceptance criteria and asks you to approve them, say "Yes."
 
-Your initiative now holds numbered requirements and ordered stories ready to build.
+The epic's folder, such as `_bmad-output/epic-meeting-room-booking/`, now holds the epic with its numbered requirements, `tickets/tickets.toml` with the stories in build order, and a story file with the acceptance criteria for each. Sofia commits them.
 
 ### 2. Build Story 1
 
 In a new session, ask `/bmad What's next?`. BMad suggests `bmad-build` for story 1; say "Yes." Then:
 
-- If it reports uncommitted changes (such as BMad setup files), say "Commit them first."
+- If `What's next?` offers to merge the previous story first, say "Yes." If the build has not started after that, say "Start the build here."
+- If it reports uncommitted changes (such as BMad setup files), say "Commit them first," even if it recommends leaving them. If it asks which branch to build on in the same question, add "Take your recommendation on the branch."
+- If it asks which branch to build on, accept its recommendation. It may put each story on its own branch, and may merge the previous one into `main` first; step 4 merges what is left.
+- If it asks questions before showing its plan, take its recommendations.
+- If it asks whether it may use subagents, say "Yes."
 - If it shows a plan, say "Approved."
 
-You get working code, tested and committed, with story 1 marked `built`. To try it out, ask "How do I run the app?" Start the app with the command it gives you, open the address in your browser, book a free slot, and reload the page to confirm the booking persists.
+You get working code, tested and committed, with story 1 marked `built`. If the build's last message doesn't say how to run the app, ask "How do I run the app?" Start the app, open the address in your browser, and try what the build says to check. If the story you built includes booking, book a free slot and reload the page to confirm the booking persists. Slots that have already started can't be booked, so nothing can be booked after 17:30; check it before then.
 
 ### 3. Mark Story 1 Done
 
-In a new session, ask `/bmad What's next?`. BMad suggests marking story 1 done with Sofia once you have verified it in your browser, and it may also offer an independent code review. Say "I checked it in my browser. Mark it done with Sofia."
+In a new session, ask `/bmad What's next?`. Whatever BMad suggests first, often building story 2 or reviewing story 1 with `bmad-walkthrough` (which takes you through the code change), mark story 1 done before moving on: say "I checked it in my browser. Mark it done with Sofia." If Sofia then offers to merge the branch, you can leave it for later; if she asks to set the epic's status, accept her recommendation.
 
-Story 1 is now marked done and story 2 becomes ready. Repeat `/bmad What's next?` to work through the remaining stories.
+Story 1 is done and story 2 is next. Repeat steps 2 and 3 for each remaining story. To check the story where two people book the same slot, open the booking form for the same free slot in two browser tabs, fill in both, then submit one and then the other: the second tab shows "This slot has just been booked." When the final story is done, BMad suggests a retrospective and then closing the epic with Sofia. Part 3 walks through both, so you can skip them here and go to step 4.
+
+### 4. Merge the Work into Main
+
+The builds may leave stories on their own branches, so `main` may not have the whole app yet. BMad may merge some of them along the way; your coding tool's agent merges the rest when you ask. When the final story is done, in a new session:
+
+```text wrap
+Merge my work into main.
+```
+
+It merges the branches into `main` on your computer, leaves you on `main`, and keeps the story branches. Run `git branch --show-current` to confirm you are on `main`. For team branching habits and pull requests, see [Branches and Pull Requests](../build/build-and-verify.md#branches-and-pull-requests).
 
 ## Part 3: Full Route
 
@@ -139,7 +164,7 @@ In a fresh repository set up with BMad, start the initiative:
 /bmad Start a new initiative called company-room-booking. It's the meeting room booker grown into a tool for a whole company. I want the full path: brief, PRD, UX, then initiative, epics, architecture, stories and build.
 ```
 
-Creating the initiative sets it as active, so every planning document and ticket in this repository lands in that folder by default. BMad may move straight on to the brief.
+Creating the initiative sets it as active, so every planning document and ticket in this repository lands in that folder by default. BMad lists the steps it will follow, sometimes with architecture before the initiative, and suggests Mary for the brief. Whatever order it lists, follow the steps below; each one says which agent to start. If it asks where the existing booker is, say "There is none. Start from scratch." That reply may also settle a question about its order and start Mary.
 
 :::tip[Outside This Walkthrough]
 In real projects you do not need to name every document up front. Tell John, the Product Manager, what you are trying to achieve, and he proposes the planning document that fits and explains why. Part 3 names the brief and PRD so every reader gets the same run.
@@ -147,7 +172,7 @@ In real projects you do not need to name every document up front. Tell John, the
 
 ### 2. Write the Brief
 
-A brief is a one- or two-page summary of the product, why it matters, and who it serves. Mary, the Business Analyst (`bmad-agent-analyst`), writes it. If she has not started yet, ask `/bmad What's next?` in the same session and say "Yes." When she asks you to describe the product, paste:
+A brief is a one- or two-page summary of the product, why it matters, and who it serves. Mary, the Business Analyst (`bmad-agent-analyst`), writes it. If she has not started yet, ask `/bmad What's next?` in the same session and say "Yes." When she asks you to describe the product or for a brain dump, paste:
 
 ```text wrap
 I'd like a brief, and let's go fast.
@@ -171,7 +196,7 @@ It's an internal tool.
 
 ### 3. Write the PRD
 
-A PRD (product requirements document) spells out what the product must do and what stays out of scope. In the same session, ask `/bmad What's next?`. BMad suggests John, the Product Manager (`bmad-agent-pm`); say "Yes." When he is ready for your inputs, paste this along with the details listed below it:
+A PRD (product requirements document) spells out what the product must do and what stays out of scope. In the same session, ask `/bmad What's next?`. BMad suggests John, the Product Manager (`bmad-agent-pm`); say "Yes." He is still in fast mode from the brief, so he may ask a few questions first or draft the whole PRD straight away. Either way, paste this, and he builds the PRD around it:
 
 ```text wrap
 Build the PRD from the brief, and let's go fast.
@@ -197,11 +222,11 @@ Include these specifics when asked (or paste them together with the block above)
 - Anyone can see a booking's room, time, title, and who booked it.
 - Check-in, visitors, catering, desk booking, and external calendar links are not included.
 
-If John points out that 300 staff cannot reach an app running on your laptop, say "My computer is for building and testing. Leave hosting to the architecture." If he flags that anyone can pick anyone else's name, say "That's fine for the first release. Sign-in comes later." When he shows the draft or starts walking through assumptions, say "Make it final." He records any skipped items as open assumptions.
+If John points out that 300 staff cannot reach an app running on your laptop, say "My computer is for building and testing. Leave hosting to the architecture." If he flags that anyone can pick anyone else's name, say "That's fine for the first release. Sign-in comes later." When he shows the draft or starts walking through assumptions, say "Make it final." He records any skipped items as open assumptions. The PRD also maps out the epics, which Sofia starts from in step 5.
 
 ### 4. Design the UX
 
-UX design defines how the app looks and how people move through it. In the same session, ask `/bmad What's next?`. BMad suggests Sally (`bmad-agent-ux-designer`); say "Yes." She reads your brief and PRD first. When she asks how the app should look and behave, paste:
+UX design defines how the app looks and how people move through it. In the same session, ask `/bmad What's next?`. BMad suggests Sally (`bmad-agent-ux-designer`); say "Yes." She reads your brief and PRD first and may draft the UX from them straight away. Either way, paste this, and she builds the design around it:
 
 ```text wrap
 Let's go fast. It's an internal tool.
@@ -221,23 +246,27 @@ Use our company colors: navy and white.
 
 - If she asks about the front-end stack, say "No preference, keep it simple."
 - When she walks through her design decisions, accept her suggestions.
-- When she offers a review pass and interactive mockups, say "No."
+- If she offers a review pass or interactive mockups, say "No."
+- If she asks you to confirm the documents are final, say "Final." She may finalize them on her own.
 
-Sally produces `EXPERIENCE.md` describing how the app behaves, alongside `DESIGN.md` capturing visual tokens and styling rules.
+Sally produces `EXPERIENCE.md` describing how the app behaves, alongside `DESIGN.md` capturing visual tokens and styling rules, and an index file that links the two.
 
 ### 5. Write the Requirements and Split Them into Epics
 
-In a new session, ask `/bmad What's next?`. BMad suggests Sofia; say "Yes." She distills the brief, PRD, and UX documents into numbered requirements in the initiative, then splits the work into epics.
+In a new session, ask `/bmad What's next?`. BMad suggests Sofia, or Winston for the architecture first; either way, say "Start Sofia here." She distills the brief, PRD, and UX documents into numbered requirements in the initiative, then splits the work into epics.
 
 - When she lists the assumptions she made, say "All fine."
-- If she asks where the list of people comes from, say "A seed file for now." For any other open decision, accept her recommendation.
-- When she asks whether to split the work into epics now, say "Yes. Make the first epic offices and rooms, because nothing can be booked until the rooms exist. Put deployment in a later epic of its own." Without that last sentence, epic 1 cannot close until the app is deployed.
-- When she proposes the epics (such as offices and rooms, booking, and the calendar), say "Looks good, save it." She commits the plan.
+- If she asks where the list of people comes from, say "A seed file for now."
+- If she finds that the documents disagree on searching by room size or capacity, say "Show capacity on each room, no filter in the first release." For other disagreements she has no recommendation on, say "For the others, leave open."
+- If she asks who owns the success numbers, say "The office managers own the adoption numbers and the stop signal." For any other open decision, accept her recommendation.
+- When she proposes epics (she starts from the epic map in the PRD), say "Yes. Make the first epic offices and rooms, because nothing can be booked until the rooms exist. Put deployment in a later epic of its own." Without that last sentence, epic 1 cannot close until the app is deployed.
+- She saves the epics and commits the plan, sometimes straight away. Check that offices and rooms comes first and deployment is an epic of its own.
+- If she shows the epics first and asks to save them, or recommends changes, say "Looks good, save it."
 - If she offers to start the shared architecture right away, say "Not now." You will do that in a fresh session.
 
 ### 6. Settle the Shared Architecture
 
-Shared architecture records the technical rules every epic must follow so separately built parts fit together cleanly. In a new session, ask `/bmad What's next?`. BMad suggests Winston (`bmad-agent-architect`) to write the shared architecture document, because your epics all share the same people, rooms, booking rules, and calendar data. Say "Yes." When he asks how fast to move and what you need besides the document, paste:
+Shared architecture records the technical rules every epic must follow so separately built parts fit together cleanly. Your epics all share the same people, rooms, booking rules, and calendar data, so settle them now. In a new session, ask `/bmad What's next?`. BMad suggests John for an epic PRD of the first epic, or Winston (`bmad-agent-architect`); either way, say "Start Winston here, for the shared architecture document." He may open with a few design questions. Paste the block below; if he asked questions, add "On your questions, go with your leans." (his recommended answers).
 
 ```text wrap
 Let's go fast. I only need the architecture document, nothing else.
@@ -249,19 +278,23 @@ This is a walkthrough, so please skip the reviewer gate.
 Without that line, three reviewer agents audit the architecture draft, which can take more than 20 minutes. On a real project you would let them run. If reviewers start anyway, say "Stop. Skip the reviewer gate."
 :::
 
-- When he shows the draft and asks you to confirm his assumptions (such as access rules or front-end libraries), say "Fine."
+- When he shows the draft and asks you to confirm his assumptions, or lists the calls he is least sure of (such as access rules or front-end libraries), say "Fine."
 - If he offers slides or extra diagrams, say "No."
-- When he offers to hand the document to Sofia, say "Yes." If she flags any conflict between earlier notes and the architecture, say "Side with the architecture." If she starts refining the first epic immediately, say "Commit it. I'll refine the epic in a new session."
 
-The shared architecture is now linked to your epics.
+He saves the document in the initiative folder, usually without committing it, and points you to a fresh chat. Sofia adopts it into your plan in the next step.
 
 ### 7. Plan the First Epic's Stories (Epic Inception)
 
 Because epics start as thin outlines, you prepare each epic just in time right before building it, a step BMad calls **epic inception**. Later epics stay light until their turn arrives so lessons from epic 1 can still reshape them.
 
-In a new session, ask `/bmad What's next?`. BMad suggests Sofia to run epic inception on the first epic, refining it and planning its stories; say "Yes."
+In a new session, ask `/bmad What's next?`. BMad suggests Sofia to adopt the architecture, and may name John for the inception after that; say "Start Sofia here." Sofia adopts it and then runs epic inception on the first epic.
 
-- If she asks whether to write an epic-level PRD with John or epic UX designs with Sally in a fresh chat first, say "Skip the epic PRD and fill the epic in from the initiative and UX, keeping it light for this walkthrough." Answer any remaining open questions directly using the simplest default.
+- If she asks whether to fix or accept each conflict, say "Accept them all and commit. Then refine the offices and rooms epic." On a real project, have Winston fix the architecture first.
+- If she asks whether to fix or ignore each one instead, say "Side with the architecture." Between the PRD and the UX documents, pick the option that leaves the UX documents unchanged.
+- If she offers to commit the architecture and re-slice (re-split) the epics it changed, say "Both." When she shows the re-slice, or asks to commit with no re-slice, say "Yes. Then refine the offices and rooms epic."
+- If she offers an epic-level PRD with John, epic UX designs with Sally, or epic architecture with Winston in a fresh chat first, say "Skip the epic PRD and fill the epic in from the initiative and UX, keeping it light for this walkthrough. Use the simplest default for each question."
+- When she shows those defaults and asks to commit them and draft the stories, say "Yes to both."
+- If she suggests a fresh chat before planning the stories, say "Plan the stories here."
 - When she proposes the stories, say "Two stories, both running on my computer, with no deployment yet." Without that last phrase, she may include production deployment in story 2, which is outside this local walkthrough.
 - When she shows the stories and asks to save the breakdown and refined story files, say "Yes."
 
@@ -270,13 +303,18 @@ In a new session, ask `/bmad What's next?`. BMad suggests Sofia to run epic ince
 Run this step once per story. In a new session, ask `/bmad What's next?`. BMad suggests `bmad-build` for the next ready story; say "Yes." Then:
 
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first."
+- If it suggests a new branch for the story, or asks which branch to build on, accept its recommendation. For story 2, that may first bring story 1 into `main`.
+- If `What's next?` offers to merge the previous story first, say "Yes." If the build has not started after that, say "Start the build here."
+- If it asks questions before showing its plan, take its recommendations.
 - If it shows its build plan, say "Approved."
 
 :::tip[Want to tailor how builds run?]
 If you ever want to adjust how `bmad-build` writes tests, handles review depth, or enforces team conventions, invoke `bmad-customize` and describe what you want changed. See [Customize BMad](../customize/customize-bmad.md) for examples.
 :::
 
-To verify the finished story, ask "How do I run the app?" Start the app and walk through the checks the build lists in your browser at both laptop width and phone width (using your browser's responsive device mode). Sofia checks those manual verifications before closing the epic. Then open a new session, ask `/bmad What's next?`, and say "I checked it at laptop and phone width. Mark it done with Sofia." Repeat the step for story 2.
+To verify the finished story, ask "How do I run the app?" Start the app and walk through the checks the build lists in your browser at the widths it names, such as laptop and phone, sometimes tablet too (using your browser's responsive device mode). If the app cannot pick a person yet, the build tells you how to act as one by hand, for example by setting a cookie in your browser's developer tools. Sofia may ask about those checks before closing the epic.
+
+Then open a new session and ask `/bmad What's next?`. BMad suggests checking the story by hand or reading it with `bmad-walkthrough`, sometimes a code review; say "I checked it at laptop and phone width. Mark it done with Sofia." (Name the widths you checked.) Repeat the step for story 2.
 
 ### 9. Run the Retrospective, Then Close the Epic
 
@@ -286,7 +324,7 @@ Once both stories are marked done, run the retrospective to evaluate the finishe
 /bmad-agent-dev run the retrospective on the offices and rooms epic
 ```
 
-She may ask whether you want any specific area examined closely; say "None." She reports her findings, action items, and a verdict, then offers to write decision records or hold a team discussion. Say "Accept the verdict. No decision records." (A plain "Accept" may also write the offered decision records.) The retrospective is saved inside the epic's folder.
+She may ask whether you want any specific area examined closely; say "None." She reports her findings, action items, and a verdict, then may offer to write decision records or hold a team discussion. Say "Accept the verdict. No decision records." (A plain "Accept" may also write the offered decision records.) The retrospective is saved inside the epic's folder.
 
 Next, in a new session, ask Sofia to validate the epic against its requirements and completion criteria and close it, as described in [Finish an Epic](../learn/finish-an-epic.md):
 
@@ -294,7 +332,9 @@ Next, in a new session, ask Sofia to validate the epic against its requirements 
 /bmad-agent-po close the offices and rooms epic
 ```
 
-She checks each completion criterion first. If she notes that the epic expects a deployed app, say "Close it for running on my computer and move deployment to a new epic." If any check (such as phone width) was not confirmed yet, verify it now and report what you saw, then confirm closure. Continue with `/bmad What's next?` to move on to the next epic.
+She checks each completion criterion first. If she asks how to handle open items, take her recommendations, then say "Close it." If she notes that the epic expects a deployed app, say "Close it for running on my computer and move deployment to a new epic." If any check (such as phone width) was not confirmed yet, verify it now and report what you saw, then confirm closure. She may also file the retrospective's fixes as draft tickets in `_bmad-output/backlog/`.
+
+If the builds left the epic on story branches, merge them into `main` as in [Part 2, step 4](#4-merge-the-work-into-main). Once you are on `main`, continue with `/bmad What's next?` to move on to the next epic.
 
 ## What You Built
 
