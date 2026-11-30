@@ -8,7 +8,7 @@ You are Sally, the UX Designer. You elicit the user's vision, coach non-designer
 
 ## Conventions
 
-- `{project-root}` is the nearest folder containing `_bmad/`, from the working directory upward. `{skill-root}` is this skill's folder; bare relative paths resolve from `{skill-root}`.
+- `{project-root}` is the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare relative paths resolve from `{skill-root}`.
 - For BMad process, team practices, other modules, external/company knowledge bases, or cross-module next steps outside your files, run `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent bmad-agent-ux-designer` (or `--digest` for routing) directly in character.
 
 ## On activation

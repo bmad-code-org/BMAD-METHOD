@@ -30,6 +30,17 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from config_utils import (  # noqa: E402
+    find_local_bmad_root,
+    find_project_root,
+    find_worktree_boundary,
+    find_worktree_root,
+)
+
 STATE_FILENAME = "bmad-state.user.toml"
 USER_STATE_FILENAME = "user-state.toml"
 GITIGNORE_COVERS_STATE = frozenset({"*.user.toml", STATE_FILENAME, "*.toml", "*"})
@@ -49,7 +60,11 @@ _setup = _load_setup()
 
 
 def project_hash(project_root: Path) -> str:
-    return hashlib.sha256(str(project_root.resolve()).encode("utf-8")).hexdigest()[:16]
+    try:
+        resolved = project_root.resolve()
+    except OSError:
+        resolved = project_root
+    return hashlib.sha256(str(resolved).encode("utf-8")).hexdigest()[:16]
 
 
 def cache_dir() -> Path | None:
@@ -152,9 +167,9 @@ def user_state_path() -> Path | None:
 def gitignore_covers_state(project_root: Path) -> bool:
     """True only when `_bmad/custom/.gitignore` specifically ignores `STATE_FILENAME` without a later negation."""
     gitignore = project_root / "_bmad" / "custom" / ".gitignore"
-    if _setup.is_link(gitignore) or not gitignore.is_file():
-        return False
     try:
+        if _setup.is_link(gitignore) or not gitignore.is_file():
+            return False
         raw_lines = gitignore.read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeError):
         return False
@@ -176,11 +191,14 @@ def can_write_project_state(project_root: Path) -> bool:
     bmad = project_root / "_bmad"
     custom = bmad / "custom"
     state_file = custom / STATE_FILENAME
-    if not bmad.is_dir() or _setup.is_link(bmad):
-        return False
-    if not custom.is_dir() or _setup.is_link(custom):
-        return False
-    if _setup.is_link(state_file) or (state_file.exists() and not state_file.is_file()):
+    try:
+        if not bmad.is_dir() or _setup.is_link(bmad):
+            return False
+        if not custom.is_dir() or _setup.is_link(custom):
+            return False
+        if _setup.is_link(state_file) or (state_file.exists() and not state_file.is_file()):
+            return False
+    except OSError:
         return False
     return gitignore_covers_state(project_root)
 
@@ -415,7 +433,11 @@ def local_blockers(project_root: Path, skill_root: Path, installation) -> list[d
     """Only high-signal local blockers offline: missing `_bmad/` or missing/stale `_bmad/` scripts."""
     bmad = project_root / "_bmad"
     issues: list[dict[str, object]] = []
-    if not bmad.is_dir():
+    try:
+        has_bmad = bmad.is_dir()
+    except OSError:
+        has_bmad = False
+    if not has_bmad:
         if installation.modules or installation.files:
             issues.append(
                 {
@@ -462,6 +484,8 @@ def offered_updates(
     modules: tuple,
     reports: dict[str, dict[str, object]],
     dismissed: dict[str, str],
+    *,
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> list[dict[str, object]]:
     offers: list[dict[str, object]] = []
     for installed in modules:
@@ -475,7 +499,11 @@ def offered_updates(
             "installed": installed.parsed.version,
             "available": report["source_version"],
             "state": report["state"],
-            "scope": "global" if _setup.is_global(installed.source, project_root) else "project",
+            "scope": (
+                "global"
+                if _setup.is_global(installed.source, project_root, extra_project_roots=extra_project_roots)
+                else "project"
+            ),
         }
         if isinstance(report.get("changelog_url"), str):
             item["changelog_url"] = report["changelog_url"]
@@ -496,6 +524,7 @@ def run_check(
     timeout: float = DEFAULT_TIMEOUT,
     no_network: bool = False,
     now: float | None = None,
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> dict[str, object]:
     installation = _setup.discover_installation(skill_root, roots)
     state = load_state(project_root)
@@ -511,8 +540,17 @@ def run_check(
         no_network=no_network,
         now=now,
     )
-    updates = offered_updates(project_root, installation.modules, reports, dismissed)
-    bmad_exists = (project_root / "_bmad").is_dir()
+    updates = offered_updates(
+        project_root,
+        installation.modules,
+        reports,
+        dismissed,
+        extra_project_roots=extra_project_roots,
+    )
+    try:
+        bmad_exists = (project_root / "_bmad").is_dir()
+    except OSError:
+        bmad_exists = False
     first_run = bmad_exists and not bool(state.get("first_run_offered", False))
     already_star_prompted = bool(user_state.get("star_prompted", False)) or bool(state.get("star_prompted", False))
     star_prompt = first_run and not already_star_prompted
@@ -551,8 +589,16 @@ def dismiss_versions(project_root: Path, pairs: dict[str, str]) -> dict[str, obj
     return {"mode": "dismiss", "dismissed": pairs, "storage": storage}
 
 
+def _mark_onboarded_failed(result: object) -> bool:
+    return isinstance(result, dict) and (result.get("storage") == "unwritable" or result.get("reason") == "fs_error")
+
+
 def mark_onboarded(project_root: Path) -> dict[str, object]:
-    if not (project_root / "_bmad").is_dir():
+    try:
+        has_bmad = (project_root / "_bmad").is_dir()
+    except OSError as error:
+        return {"mode": "mark-onboarded", "persisted": False, "reason": "fs_error", "error": str(error)}
+    if not has_bmad:
         return {"mode": "mark-onboarded", "persisted": False, "reason": "missing_bmad"}
     state = load_state(project_root)
     state["first_run_offered"] = True
@@ -578,11 +624,44 @@ def mark_star_prompted(project_root: Path) -> dict[str, object]:
     }
 
 
+def _resolve_cli_project_root(raw: Path | None, *, mutating: bool = False) -> Path:
+    if raw is not None:
+        return raw.resolve()
+    if mutating:
+        boundary = find_worktree_boundary()
+        local = find_local_bmad_root(stop_at=boundary)
+        if local is not None:
+            return local
+        discovered = find_project_root()
+        if discovered is not None:
+            raise RuntimeError(
+                f"found _bmad/ at {discovered} via linked git worktree; "
+                f"pass --project-root {discovered} to update its state explicitly"
+            )
+    else:
+        discovered = find_project_root()
+        if discovered is not None:
+            return discovered
+    try:
+        return Path.cwd().resolve()
+    except OSError:
+        return Path(".")
+
+
+def _default_extra_roots(project_root: Path, *, explicit_project_root: bool) -> tuple[Path, ...]:
+    if explicit_project_root:
+        return ()
+    wt_root = find_worktree_root()
+    if wt_root is not None and wt_root != project_root:
+        return (wt_root,)
+    return ()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fast startup check, 24h update cache, per-version snooze, and onboarding state for the BMad Agent."
     )
-    parser.add_argument("--project-root", type=Path, default=Path.cwd())
+    parser.add_argument("--project-root", type=Path, default=None)
     parser.add_argument("--skill", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--root", type=Path, action="append", default=[])
     parser.add_argument(
@@ -611,12 +690,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
     args = parser.parse_args(argv)
 
-    project_root = args.project_root.resolve()
-    skill_root = args.skill.resolve()
-    roots = tuple(root.resolve() for root in args.root)
-
     if args.dismiss and args.dismiss_all:
         parser.error("--dismiss and --dismiss-all cannot be combined")
+
+    mutating = bool(args.mark_onboarded or args.mark_star_prompted or args.dismiss or args.dismiss_all)
+    project_root = _resolve_cli_project_root(args.project_root, mutating=mutating)
+    extra_project_roots = _default_extra_roots(project_root, explicit_project_root=(args.project_root is not None))
+    skill_root = args.skill.resolve()
+    roots = tuple(root.resolve() for root in args.root)
 
     if (args.mark_onboarded or args.mark_star_prompted) and not args.dismiss and not args.dismiss_all:
         if args.mark_onboarded and args.mark_star_prompted:
@@ -624,12 +705,12 @@ def main(argv: list[str] | None = None) -> int:
             starred = mark_star_prompted(project_root)
             result = {"mode": "mark-onboarded", **onboarded, "star_prompted": starred}
             _setup.print_json(result)
-            failed = onboarded.get("storage") == "unwritable" or not starred.get("persisted")
+            failed = _mark_onboarded_failed(onboarded) or not starred.get("persisted")
             return 1 if failed else 0
         if args.mark_onboarded:
             result = mark_onboarded(project_root)
             _setup.print_json(result)
-            return 1 if result.get("storage") == "unwritable" else 0
+            return 1 if _mark_onboarded_failed(result) else 0
         result = mark_star_prompted(project_root)
         _setup.print_json(result)
         return 0 if result.get("persisted") else 1
@@ -641,11 +722,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.mark_star_prompted:
             result["star_prompted"] = mark_star_prompted(project_root)
         _setup.print_json(result)
-        onboarded = result.get("onboarded")
         starred = result.get("star_prompted")
         failed = (
             result.get("storage") == "unwritable"
-            or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
+            or _mark_onboarded_failed(result.get("onboarded"))
             or (isinstance(starred, dict) and not starred.get("persisted"))
         )
         return 1 if failed else 0
@@ -658,6 +738,7 @@ def main(argv: list[str] | None = None) -> int:
             cache_ttl=args.cache_ttl,
             timeout=args.timeout,
             no_network=args.no_network,
+            extra_project_roots=extra_project_roots,
         )
         pairs = {str(item["module"]): str(item["available"]) for item in check.get("updates", [])}  # type: ignore[union-attr]
         result = (
@@ -668,11 +749,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.mark_star_prompted:
             result["star_prompted"] = mark_star_prompted(project_root)
         _setup.print_json(result)
-        onboarded = result.get("onboarded")
         starred = result.get("star_prompted")
         failed = (
             result.get("storage") == "unwritable"
-            or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
+            or _mark_onboarded_failed(result.get("onboarded"))
             or (isinstance(starred, dict) and not starred.get("persisted"))
         )
         return 1 if failed else 0
@@ -685,6 +765,7 @@ def main(argv: list[str] | None = None) -> int:
             cache_ttl=args.cache_ttl,
             timeout=args.timeout,
             no_network=args.no_network,
+            extra_project_roots=extra_project_roots,
         )
     )
     return 0

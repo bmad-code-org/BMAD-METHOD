@@ -14,8 +14,8 @@ Conversational always; the user approves every write.
 ## Resolution rules
 
 - Bare paths and `{skill-root}` (e.g. `references/best-practices.md`) resolve from this skill's installed directory.
-- `{project-root}` → the project working directory.
-- **Target** → the repository being described, defaulting to `{project-root}`. If it resolves to more than one working tree, or to one the user cannot commit in, ask before writing.
+- `{project-root}` → the nearest folder containing `_bmad/`, walking up from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`), or the working directory when standalone.
+- **Target** → the repository being described, defaulting to the working directory's repository. If it resolves to more than one working tree, or to one the user cannot commit in, ask before writing.
 
 ## On Activation
 

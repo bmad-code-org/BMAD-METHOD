@@ -6,6 +6,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -18,7 +19,9 @@ try:
         ARTIFACT_DESTINATION_MODES,
         MODEL_TIERS,
         ConfigError,
+        apply_worktree_path_fallbacks,
         central_config_layers,
+        find_project_root,
         merge_layers,
         resolve_artifact_destinations,
         resolve_capabilities,
@@ -69,13 +72,25 @@ def write_json_stdout(output) -> None:
     sys.stdout.write(json.dumps(output, indent=2, ensure_ascii=False) + "\n")
 
 
+def _resolve_project_root(raw: str | None) -> Path | None:
+    if raw:
+        return Path(raw).resolve()
+    found = find_project_root()
+    if found is not None:
+        return found
+    scripts = Path(os.path.abspath(__file__)).parent
+    if scripts.name == "scripts" and scripts.parent.name == "_bmad":
+        return scripts.parent.parent
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Resolve BMad central config across project (_bmad) TOML layers.")
     parser.add_argument(
         "--project-root",
         "-p",
-        required=True,
-        help="Absolute project root containing _bmad/",
+        default=None,
+        help="Project root containing _bmad/ (auto-discovered from cwd or linked worktree when omitted)",
     )
     parser.add_argument(
         "--key",
@@ -175,11 +190,17 @@ def main() -> int:
     if args.legacy_external_sources == "-" and args.legacy_external_handoffs == "-":
         parser.error("--legacy-external-sources and --legacy-external-handoffs cannot both read from stdin (`-`)")
 
-    project_root = Path(args.project_root).resolve()
     try:
+        project_root = _resolve_project_root(args.project_root)
+        if project_root is None:
+            sys.stderr.write(
+                "error: project root not found; pass --project-root pointing to the folder containing _bmad/\n"
+            )
+            return 1
         layers = central_config_layers(project_root, require_project=True)
         merged = merge_layers(layers)
-    except ConfigError as error:
+        resolved_merged = apply_worktree_path_fallbacks(merged, project_root)
+    except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1
 
@@ -226,7 +247,7 @@ def main() -> int:
                 return 0
             combined: dict = {}
             for key in args.key:
-                value = extract_key(merged, key)
+                value = extract_key(resolved_merged, key)
                 if value is not _MISSING:
                     combined[key] = value
             combined.update(resolved_blocks)
@@ -236,11 +257,11 @@ def main() -> int:
         sys.stderr.write(f"error: {error}\n")
         return 1
 
-    output = merged
+    output = resolved_merged
     if args.key:
         output = {}
         for key in args.key:
-            value = extract_key(merged, key)
+            value = extract_key(resolved_merged, key)
             if value is not _MISSING:
                 output[key] = value
     write_json_stdout(output)

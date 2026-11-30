@@ -32,6 +32,317 @@ _KNOWLEDGE_SOURCE_FIELDS = frozenset({"kind", "target", "tool", "scope", "guidan
 _ARTIFACT_DESTINATION_FIELDS = frozenset({"kind", "target", "for", "tool", "format", "mode", "guidance"})
 _ENTRY_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*\Z")
 _HARNESS_SLUG_RE = re.compile(r"[^a-z0-9]+")
+_PATH_KEY_EXACT = frozenset({"output_folder", "template_libraries", "design_system"})
+_PATH_KEY_SUFFIXES = ("_folder", "_folders", "_dir", "_dirs", "_path", "_paths", "_file", "_files", "_guide")
+
+
+def _safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+def _safe_is_symlink(path: Path) -> bool:
+    try:
+        return path.is_symlink()
+    except OSError:
+        return False
+
+
+def _safe_is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _safe_is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
+def _safe_resolve(path: Path) -> Path | None:
+    try:
+        return path.resolve()
+    except OSError:
+        return None
+
+
+def _first_nonempty_line(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def _find_worktree_roots(start: Path | None = None) -> tuple[Path, Path] | None:
+    """Resolve `(worktree_root, main_root)` for a linked git worktree via `.git` -> `gitdir` -> `commondir`."""
+    try:
+        base = Path.cwd() if start is None else start
+    except OSError:
+        return None
+    current = _safe_resolve(base)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            return None
+        if not _safe_is_file(git_entry):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if not first_line or not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            continue
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None:
+            continue
+        commondir_file = gitdir / "commondir"
+        if not _safe_is_file(commondir_file):
+            # Submodules use a `.git` gitfile without `commondir`; keep walking upward.
+            continue
+        raw_common = _first_nonempty_line(commondir_file)
+        if not raw_common:
+            continue
+        common_candidate = Path(raw_common)
+        if not common_candidate.is_absolute():
+            common_candidate = gitdir / common_candidate
+        common = _safe_resolve(common_candidate)
+        if common is None or not _safe_is_dir(common):
+            continue
+        return candidate, common.parent
+    return None
+
+
+def find_worktree_root(start: Path | None = None) -> Path | None:
+    """Return the linked git worktree root containing `start`, or `None` if not in a linked worktree."""
+    roots = _find_worktree_roots(start)
+    return roots[0] if roots is not None else None
+
+
+def find_worktree_boundary(start: Path | None = None) -> Path | None:
+    """Return the enclosing linked-worktree root even when `.git` or `commondir` metadata is unreadable."""
+    try:
+        base = Path.cwd() if start is None else start
+    except OSError:
+        return None
+    current = _safe_resolve(base)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            return None
+        try:
+            st = git_entry.lstat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return candidate
+        if not (stat.S_ISREG(st.st_mode) or stat.S_ISLNK(st.st_mode)):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if first_line is None:
+            return candidate
+        if not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            return candidate
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None or not _safe_is_dir(gitdir):
+            return candidate
+        commondir_file = gitdir / "commondir"
+        try:
+            commondir_file.lstat()
+        except FileNotFoundError:
+            # Submodules use a `.git` gitfile whose readable `gitdir` has no `commondir`.
+            continue
+        except OSError:
+            return candidate
+        return candidate
+    return None
+
+
+def find_worktree_main_root(start: Path | None = None) -> Path | None:
+    """Resolve the main repository/workspace root for a linked git worktree via `.git` -> `gitdir` -> `commondir`.
+
+    Pure filesystem lookup (zero `git` subprocesses, zero home-directory config access). Cleanly skips
+    git submodules (whose `gitdir` lacks a `commondir` file) and hostile/unreadable boundaries.
+    Returns `None` for normal checkouts (`.git` directory) and non-git directories.
+    """
+    roots = _find_worktree_roots(start)
+    return roots[1] if roots is not None else None
+
+
+def _worktree_counterpart_root(resolved_root: Path) -> Path | None:
+    """Map a resolved project root inside a linked worktree to its counterpart path in the main checkout."""
+    roots = _find_worktree_roots(resolved_root)
+    if roots is None:
+        return None
+    worktree_root, main_root = roots
+    try:
+        rel_sub = resolved_root.relative_to(worktree_root)
+    except ValueError:
+        return None
+    counterpart = main_root / rel_sub if rel_sub.parts else main_root
+    return None if counterpart == resolved_root else counterpart
+
+
+def find_local_bmad_root(start: Path | None = None, *, stop_at: Path | None = None) -> Path | None:
+    """Phase 1 only: walk up `(start, *start.parents)` looking for `_bmad/`, stopping at `stop_at` if given."""
+    try:
+        base = Path.cwd() if start is None else start
+    except OSError:
+        return None
+    current = _safe_resolve(base)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    boundary = _safe_resolve(stop_at) if stop_at is not None else None
+    for candidate in (current, *current.parents):
+        if _safe_is_dir(candidate / "_bmad"):
+            return candidate
+        if boundary is not None and candidate == boundary:
+            break
+    return None
+
+
+def find_project_root(start: Path | None = None, *, fallback_to_git: bool = False) -> Path | None:
+    """Two-phase `_bmad/` project-root discovery: cwd walk-up first, then linked-worktree `commondir` fallback."""
+    try:
+        base = Path.cwd() if start is None else start
+    except OSError:
+        return None
+    current = _safe_resolve(base)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+
+    git_root: Path | None = None
+    for candidate in (current, *current.parents):
+        if _safe_is_dir(candidate / "_bmad"):
+            return candidate
+        if fallback_to_git and git_root is None and _safe_exists(candidate / ".git"):
+            git_root = candidate
+
+    roots = _find_worktree_roots(current)
+    if roots is not None:
+        wt_root, main_root = roots
+        try:
+            rel_sub = current.relative_to(wt_root)
+        except ValueError:
+            rel_sub = Path()
+        search_start = (main_root / rel_sub) if rel_sub.parts else main_root
+        for candidate in (search_start, *search_start.parents):
+            if _safe_is_dir(candidate / "_bmad"):
+                return candidate
+
+    return git_root if fallback_to_git else None
+
+
+def _extract_project_relative(raw: str) -> str | None:
+    """Extract a project-relative path suffix when `raw` is relative or `{project-root}/...`."""
+    cleaned = raw.strip()
+    if not cleaned or "\n" in cleaned or "\r" in cleaned or "\x00" in cleaned or cleaned.startswith("~"):
+        return None
+    if cleaned.startswith("{project-root}"):
+        rest = cleaned[len("{project-root}") :]
+        if not rest:
+            return None
+        if rest[0] == "/" or (os.sep != "/" and rest[0] == os.sep):
+            rel = rest[1:]
+            if not rel or "{project-root}" in rel or Path(rel).is_absolute():
+                return None
+            return rel
+        return None
+    if "{project-root}" in cleaned or Path(cleaned).is_absolute():
+        return None
+    return cleaned
+
+
+def _is_path_key(key: str) -> bool:
+    return key in _PATH_KEY_EXACT or key.endswith(_PATH_KEY_SUFFIXES)
+
+
+def is_path_field(path_parts: tuple[str, ...], parent_table: dict[str, Any] | None = None) -> bool:
+    """Return True when the scalar/list field addressed by `path_parts` holds filesystem paths."""
+    if not path_parts:
+        return False
+    if len(path_parts) == 4 and path_parts[:2] == ("core", "knowledge_sources") and path_parts[3] == "target":
+        return isinstance(parent_table, dict) and parent_table.get("kind") == "path"
+    if len(path_parts) == 4 and path_parts[:2] == ("core", "artifact_destinations") and path_parts[3] == "target":
+        return isinstance(parent_table, dict) and parent_table.get("kind") == "path"
+    return _is_path_key(path_parts[-1])
+
+
+def resolve_worktree_path_fallback(raw: str, project_root: Path) -> Path | None:
+    """If a relative path leaving `project_root` is missing at a linked worktree, resolve against main checkout."""
+    rel = _extract_project_relative(raw)
+    if not rel:
+        return None
+    resolved_root = _safe_resolve(project_root)
+    if resolved_root is None:
+        return None
+    try:
+        primary = Path(os.path.realpath(resolved_root / rel))
+    except OSError:
+        primary = Path(os.path.normpath(str(resolved_root / rel)))
+    if primary.is_relative_to(resolved_root):
+        return None
+    if _safe_exists(primary):
+        return None
+    counterpart = _worktree_counterpart_root(resolved_root)
+    if counterpart is None:
+        return None
+    fallback = Path(os.path.normpath(str(counterpart / rel)))
+    return fallback if _safe_exists(fallback) else None
+
+
+def apply_worktree_path_fallbacks(value: Any, project_root: Path) -> Any:
+    """Resolve missing worktree-escaping relative paths on path-valued fields against the linked main checkout."""
+    resolved_root = _safe_resolve(project_root)
+    if resolved_root is None:
+        return value
+    if _worktree_counterpart_root(resolved_root) is None:
+        return value
+
+    def _walk(node: Any, path: tuple[str, ...] = (), *, is_path: bool = False) -> Any:
+        if isinstance(node, dict):
+            out: dict[str, Any] = {}
+            for k, v in node.items():
+                child_path = (*path, k)
+                out[k] = _walk(v, child_path, is_path=is_path_field(child_path, node))
+            return out
+        if isinstance(node, list):
+            return [_walk(item, path, is_path=is_path) for item in node]
+        if isinstance(node, str) and is_path:
+            fallback = resolve_worktree_path_fallback(node, resolved_root)
+            if fallback is not None:
+                return fallback.as_posix()
+        return node
+
+    return _walk(value)
 
 
 def project_team_config_path(project_root: Path) -> Path:
@@ -42,6 +353,26 @@ def project_team_config_path(project_root: Path) -> Path:
 def project_user_config_path(project_root: Path) -> Path:
     """Return the project-local personal central config path."""
     return project_root / "_bmad" / "custom" / "config.user.toml"
+
+
+def worktree_fallback_user_config_candidate(project_root: Path) -> Path | None:
+    """Return the main-checkout `config.user.toml` candidate when `project_root` is a linked worktree lacking one."""
+    local_user = project_user_config_path(project_root)
+    if _safe_exists(local_user) or _safe_is_symlink(local_user):
+        return None
+    resolved_root = _safe_resolve(project_root)
+    if resolved_root is None:
+        return None
+    counterpart = _worktree_counterpart_root(resolved_root)
+    if counterpart is None:
+        return None
+    return project_user_config_path(counterpart)
+
+
+def worktree_fallback_user_config_path(project_root: Path) -> Path | None:
+    """Return read-only main-checkout `config.user.toml` when `project_root` is a linked worktree lacking one."""
+    candidate = worktree_fallback_user_config_candidate(project_root)
+    return candidate if (candidate is not None and _safe_is_file(candidate)) else None
 
 
 def normalize_harness_slug(harness: str) -> str:
@@ -68,6 +399,25 @@ def load_toml(path: Path, *, required: bool = False) -> dict[str, Any]:
         # utf-8-sig: Windows editors can save a byte-order mark, which tomllib rejects.
         raw = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError) as error:
+        raise ConfigError(f"failed to read {path}: {error}") from error
+    try:
+        parsed = tomllib.loads(raw)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"failed to parse {path}: {error}") from error
+    if not isinstance(parsed, dict):
+        raise ConfigError(f"TOML layer did not parse to a table: {path}")
+    return parsed
+
+
+def load_cross_boundary_toml(path: Path) -> dict[str, Any]:
+    """Load an optional cross-boundary TOML file, returning `{}` if unreadable in a hostile sandbox."""
+    if not _safe_is_file(path):
+        return {}
+    try:
+        raw = path.read_text(encoding="utf-8-sig")
+    except OSError:
+        return {}
+    except UnicodeError as error:
         raise ConfigError(f"failed to read {path}: {error}") from error
     try:
         parsed = tomllib.loads(raw)
@@ -137,6 +487,41 @@ def merge_layers(layers: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return merged
 
 
+def _central_layers_for_root(
+    project_root: Path,
+    *,
+    require_project: bool = True,
+) -> tuple[dict[str, Any], ...]:
+    bmad_dir = project_root / "_bmad"
+    local_user = project_user_config_path(project_root)
+    try:
+        local_present = local_user.exists() or local_user.is_symlink()
+    except OSError as error:
+        raise ConfigError(f"failed to stat {local_user}: {error}") from error
+    if local_present:
+        user_layer = load_toml(local_user)
+    else:
+        fallback_user = worktree_fallback_user_config_path(project_root)
+        user_layer = load_cross_boundary_toml(fallback_user) if fallback_user is not None else {}
+    return (
+        load_toml(bmad_dir / "config.toml", required=require_project),
+        load_toml(bmad_dir / "custom" / "config.toml"),
+        user_layer,
+    )
+
+
+def central_config_layers_for_roots(
+    project_roots: Iterable[Path],
+    *,
+    require_project: bool = True,
+) -> tuple[dict[str, Any], ...]:
+    """Load central config layers across ordered `_bmad/` roots in ascending precedence (lowest -> highest)."""
+    layers: list[dict[str, Any]] = []
+    for root in project_roots:
+        layers.extend(_central_layers_for_root(root, require_project=require_project))
+    return tuple(layers)
+
+
 def central_config_layers(
     project_root: Path | None,
     *,
@@ -147,16 +532,11 @@ def central_config_layers(
     Precedence:
       1. <project-root>/_bmad/config.toml             (project defaults, required unless require_project=False)
       2. <project-root>/_bmad/custom/config.toml      (team overrides, optional)
-      3. <project-root>/_bmad/custom/config.user.toml (project personal, optional)
+      3. <project-root>/_bmad/custom/config.user.toml (or read-only main-checkout fallback in a linked worktree)
     """
     if project_root is None:
         return ()
-    bmad_dir = project_root / "_bmad"
-    return (
-        load_toml(bmad_dir / "config.toml", required=require_project),
-        load_toml(bmad_dir / "custom" / "config.toml"),
-        load_toml(bmad_dir / "custom" / "config.user.toml"),
-    )
+    return _central_layers_for_root(project_root, require_project=require_project)
 
 
 def load_central_config(project_root: Path) -> dict[str, Any]:
@@ -166,13 +546,14 @@ def load_central_config(project_root: Path) -> dict[str, Any]:
 def load_customization(project_root: Path | None, skill_dir: Path) -> dict[str, Any]:
     skill_name = skill_dir.name
     custom_dir = project_root / "_bmad" / "custom" if project_root else None
-    return merge_layers(
+    merged = merge_layers(
         (
             load_toml(skill_dir / "customize.toml", required=True),
             load_toml(custom_dir / f"{skill_name}.toml") if custom_dir else {},
             load_toml(custom_dir / f"{skill_name}.user.toml") if custom_dir else {},
         )
     )
+    return apply_worktree_path_fallbacks(merged, project_root) if project_root is not None else merged
 
 
 def _dedupe_strings(items: Iterable[str]) -> list[str]:
@@ -537,6 +918,10 @@ def _normalize_tag_list(value: Any, *, label: str) -> list[str]:
 def expand_config_path(raw: str, *, project_root: Path | None = None) -> str:
     """Expand `{project-root}` and `~` in a path target, normalizing relative paths against `project_root`."""
     expanded = raw.strip()
+    if project_root is not None:
+        fallback = resolve_worktree_path_fallback(expanded, project_root)
+        if fallback is not None:
+            return fallback.as_posix()
     if "{project-root}" in expanded and project_root is not None:
         expanded = expanded.replace("{project-root}", project_root.as_posix())
     if expanded.startswith("~"):
