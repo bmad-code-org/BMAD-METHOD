@@ -5,10 +5,11 @@
 """scan_config_reads: compare a module's config reads with the config questions its record asks.
 
 A record is a bmod.toml whose [bmod] table has a code: `bmod-<code>/bmod.toml` in a multi-skill module, or
-the skill's own bmod.toml in a single-skill module. Its questions are the `key` of each
-[[bmod.config_questions]] entry; `bmad setup` stores each answer as modules.<code>.<key>. A member reads one
+the skill's own bmod.toml in a single-skill module. Its declared config keys are the `key` of each
+[[bmod.config_questions]] entry and each flattened key under [bmod.config_defaults]; `bmad setup` stores each
+under modules.<code>.<key>. A member reads one
 as `resolve_config.py ... --key modules.<code>.<key>` (or `-k`), in any .md, .toml, .yaml, .yml or .py file
-of its folder, tests excluded; `--key modules.<code>` reads the whole table, so every question of that code.
+of its folder, tests excluded; `--key modules.<code>` reads the whole table, so every key of that code.
 The flag and its value may sit on separate lines, as in a Python argv list (`"--key",` then
 `"modules.<code>.<key>",`). Reads of core.* keys, and of modules whose record is not in the folder, are
 not compared.
@@ -23,10 +24,11 @@ Output, one JSON object on stdout; paths are relative to the module folder:
   {"records": [{"code", "path", "questions": [key, ...]}],
    "unasked": [{"skill", "file", "line", "key"}],
    "unread": [{"key"}]}
+  (records include "defaults": [key, ...] when [bmod.config_defaults] is present.)
 
-  unasked: a member reads modules.<code>.<key> and the record for <code> asks no question with that key;
+  unasked: a member reads modules.<code>.<key> and the record for <code> declares no question or default with that key;
   line is the line of the --key flag.
-  unread: the record asks a question no member reads. key is the full modules.<code>.<key>.
+  unread: the record declares a question or default no member reads. key is the full modules.<code>.<key>.
 
 Exit 0 on success, findings included; 1 when the folder holds no record or a bmod.toml does not parse;
 2 on a usage error.
@@ -69,6 +71,20 @@ def load_manifest(path: Path) -> dict:
         raise SystemExit(f"scan_config_reads: {path} does not parse: {error}") from None
 
 
+def flatten_default_keys(value: object, prefix: tuple[str, ...] = ()) -> list[str]:
+    if not isinstance(value, dict):
+        return []
+    keys: list[str] = []
+    for part, entry in value.items():
+        if not isinstance(part, str) or not part:
+            continue
+        if isinstance(entry, dict):
+            keys.extend(flatten_default_keys(entry, (*prefix, part)))
+        else:
+            keys.append(".".join((*prefix, part)))
+    return keys
+
+
 def scan(root: Path) -> dict | None:
     records: dict[str, dict] = {}
     members: list[Path] = []
@@ -78,17 +94,22 @@ def scan(root: Path) -> dict | None:
         bmod = data.get("bmod")
         if isinstance(bmod, dict) and bmod.get("code"):
             questions = bmod.get("config_questions") if isinstance(bmod.get("config_questions"), list) else []
-            records[str(bmod["code"])] = {
+            defaults = flatten_default_keys(bmod.get("config_defaults"))
+            entry = {
                 "code": str(bmod["code"]),
                 "path": manifest.relative_to(root).as_posix(),
                 "questions": [str(q["key"]) for q in questions if isinstance(q, dict) and q.get("key")],
             }
+            if defaults:
+                entry["defaults"] = defaults
+            records[str(bmod["code"])] = entry
             if "skill" not in data:
                 continue  # a multi-skill record folder holds no member reads
         members.append(folder)
     if not records:
         return None
 
+    declared_by_code = {code: [*record["questions"], *record.get("defaults", [])] for code, record in records.items()}
     unasked = []
     read_keys: set[str] = set()
     for folder in members:
@@ -100,15 +121,16 @@ def scan(root: Path) -> dict | None:
                 code, key = match.groups()
                 if code not in records:
                     continue
+                declared = declared_by_code[code]
                 if key is None:
-                    read_keys.update(f"modules.{code}.{q}" for q in records[code]["questions"])
+                    read_keys.update(f"modules.{code}.{q}" for q in declared)
                     continue
                 full = f"modules.{code}.{key}"
                 read_keys.add(full)
-                # A read of a dotted prefix reads every question under it.
-                under = [q for q in records[code]["questions"] if q.startswith(key + ".")]
+                # A read of a dotted prefix reads every question or default under it.
+                under = [q for q in declared if q.startswith(key + ".")]
                 read_keys.update(f"modules.{code}.{q}" for q in under)
-                if key not in records[code]["questions"] and not under:
+                if key not in declared and not under:
                     unasked.append(
                         {
                             "skill": folder.name,
@@ -120,8 +142,8 @@ def scan(root: Path) -> dict | None:
 
     unread = [
         {"key": f"modules.{code}.{key}"}
-        for code, record in sorted(records.items())
-        for key in record["questions"]
+        for code, declared in sorted(declared_by_code.items())
+        for key in declared
         if f"modules.{code}.{key}" not in read_keys
     ]
     return {"records": list(records.values()), "unasked": unasked, "unread": unread}

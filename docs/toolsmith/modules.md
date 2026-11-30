@@ -95,13 +95,13 @@ Modules support two distinct override mechanisms:
 
 | | Configuration | Customization |
 | --- | --- | --- |
-| Question it answers | What project facts must the user tell this module once? | How should one skill behave differently here? |
-| Defined in | `[[bmod.config_questions]]` in the record's `bmod.toml` | `customize.toml` inside each skill |
+| Question it answers | What project facts or defaults belong to this module? | How should one skill behave differently here? |
+| Defined in | `[bmod.config_defaults]` (silent) or `[[bmod.config_questions]]` (prompted) in the record's `bmod.toml` | `customize.toml` inside each skill |
 | Set by | `bmad setup <code>` | `bmad-customize` |
 | Read as | `modules.<code>.<key>` via `resolve_config.py` | `{workflow.<key>}` or `{agent.<key>}` via `resolve_customization.py` |
-| Example | A shared workspace path read by every member | An extra activation step or custom template for one skill |
+| Example | A shared workspace path or module tuning defaults | An extra activation step or custom template for one skill |
 
-Ask a setup question only when several skills share the value and no default covers everyone, since every question adds friction to setup. Mark personal preferences `scope = "user"` so they stay out of version control, and leave team paths in team scope. See [Make a Skill Customizable](make-a-skill-customizable.md) for per-skill overrides and [Configuration](../reference/configuration.md) for full details.
+Put module settings with sensible defaults in `[bmod.config_defaults]` so `bmad setup` seeds them into `_bmad/config.toml` silently and users can adjust them anytime later without hitting setup friction. Reserve `[[bmod.config_questions]]` only for values the user must decide at setup; mark personal preferences `scope = "user"` so they stay out of version control, and leave team paths in team scope. See [Make a Skill Customizable](make-a-skill-customizable.md) for per-skill overrides and [Configuration](../reference/configuration.md) for full details.
 
 ## Write the Help
 

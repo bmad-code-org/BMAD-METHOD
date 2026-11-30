@@ -17,7 +17,7 @@ Show it whole, as tables, then wait for a yes:
 Files, old to new:
 
 - `files_to_delete`: deleted. `retired.toml` lists `setup_skill` under `removed` when there was one.
-- `module` to the record's `bmod.toml` (in `bmod-<code>/`, or the skill's own folder for one skill): `code`, `version` and `skills` as scanned; `update_source` from the user; `post_install_message` from `greeting`; one `[[bmod.config_questions]]` per entry of `config_keys`, `scope = "user"` where `user_setting` was true, its `default` rewritten by the config rules below.
+- `module` to the record's `bmod.toml` (`bmod-<code>/`, or the skill's own folder for one skill): `code`, `version`, `skills`, `update_source` (from the user), and `post_install_message` (from `greeting`). Seed sensible team defaults under `[bmod.config_defaults]`, keeping `[[bmod.config_questions]]` only for choices the user must answer at setup (`scope = "user"` where `user_setting` was true; `default` rewritten below).
 - `agents` to `roster.toml`: `code`, `skill`, `name`, `icon`, `title`, and `description` as `persona`.
 - `help_rows` to `help/routing.toml` (module rules and route table) + `[skill.help]` in each member's `bmod.toml` + optional frontmatter-indexed `help/<topic>.md` topics (`title`, `when`, `tags`, `related`) when a domain needs depth.
 - Each skill: a `bmod.toml` with `[skill]` (`bmod`, `source`) and `scripts` when it ships any.

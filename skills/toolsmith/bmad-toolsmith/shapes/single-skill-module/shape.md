@@ -6,7 +6,7 @@ A later second skill turns this into `shapes/multi-skill-module/shape.md`, whose
 
 ## Files
 
-- `bmod.toml` from `shapes/single-skill-module/assets/bmod-template.toml`: `[bmod]`, an empty `[skill]`, and `[skill.help]` in one file, both install messages empty when unused. A skill with nothing to ask drops the `[[bmod.config_questions]]` block.
+- `bmod.toml` from `shapes/single-skill-module/assets/bmod-template.toml`: `[bmod]`, an empty `[skill]`, and `[skill.help]` in one file, both install messages empty when unused. A skill with nothing to ask drops the `[[bmod.config_questions]]` block (and can use optional `[bmod.config_defaults]` for silent defaults).
 - `SKILL.md` and the rest of the skill from the skill shape the execution plan chose.
 - `help/routing.toml` from `shapes/single-skill-module/assets/routing-template.toml`: module scope, boundaries, and entry route for the `bmad` help agent (plus optional frontmatter-indexed `help/<topic>.md` guides).
 - `roster.toml` from `shapes/multi-skill-module/assets/roster-template.toml`, only when the skill is an agent.
@@ -18,7 +18,7 @@ A later second skill turns this into `shapes/multi-skill-module/shape.md`, whose
 - `code` is the config namespace and what the user types in `bmad setup <code>`: short, lowercase, not a module the user already has.
 - The folder name is free, because `bmad` finds a module by the `[bmod]` table.
 - The skill reads every answer with `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key modules.<code>.<key>`. Nothing a question could hold is hardcoded.
-- A question has only `key`, `prompt`, `default` and optional `scope = "team"|"user"`.
+- A question has only `key`, `prompt`, `default` and optional `scope = "team"|"user"`. Use `[bmod.config_defaults]` instead for silent team defaults seeded into `_bmad/config.toml` without prompting.
 - `key` is not the code and does not start with `<code>.`, since the namespace already says it.
 - `scope = "user"` is for a personal preference; a path the team shares stays team.
 - Defaults keep `{project-root}` literal.
