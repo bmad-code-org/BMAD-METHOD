@@ -1,6 +1,6 @@
 [bmod]
 code = "creative"
-version = "7.0.2-next"
+version = "7.1.0"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/creative"
 required_skills = [
   { skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
