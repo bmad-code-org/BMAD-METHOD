@@ -689,14 +689,22 @@ def _is_path_key(key: str) -> bool:
     return key in _PATH_KEY_EXACT or key.endswith(_PATH_KEY_SUFFIXES)
 
 
-def is_path_field(path_parts: tuple[str, ...], parent_table: dict[str, Any] | None = None) -> bool:
+def is_path_field(
+    path_parts: tuple[str, ...],
+    parent_table: dict[str, Any] | None = None,
+    *,
+    inherited_kind: str | None = None,
+) -> bool:
     """Return True when the scalar/list field addressed by `path_parts` holds filesystem paths."""
     if not path_parts:
         return False
-    if len(path_parts) == 4 and path_parts[:2] == ("core", "knowledge_sources") and path_parts[3] == "target":
-        return isinstance(parent_table, dict) and parent_table.get("kind") == "path"
-    if len(path_parts) == 4 and path_parts[:2] == ("core", "artifact_destinations") and path_parts[3] == "target":
-        return isinstance(parent_table, dict) and parent_table.get("kind") == "path"
+    if (
+        len(path_parts) == 4
+        and path_parts[:2] in (("core", "knowledge_sources"), ("core", "artifact_destinations"))
+        and path_parts[3] == "target"
+    ):
+        kind = parent_table.get("kind") if isinstance(parent_table, dict) and "kind" in parent_table else inherited_kind
+        return kind == "path"
     return _is_path_key(path_parts[-1])
 
 
@@ -1034,7 +1042,11 @@ def _anchor_single_path(raw: str, root: Path) -> str:
     return Path(os.path.normpath(str(root / cleaned))).as_posix()
 
 
-def _anchor_layer_paths(layer: dict[str, Any], root: Path) -> dict[str, Any]:
+def _anchor_layer_paths(
+    layer: dict[str, Any],
+    root: Path,
+    prior_merged: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Expand `{project-root}` and relative path fields on an outer layer against its own `root`."""
     resolved_root = _safe_resolve(root) or root
 
@@ -1042,23 +1054,33 @@ def _anchor_layer_paths(layer: dict[str, Any], root: Path) -> dict[str, Any]:
         node: Any,
         path_parts: tuple[str, ...] = (),
         *,
-        parent_table: dict[str, Any] | None = None,
         is_path: bool = False,
+        prior_node: Any = None,
     ) -> Any:
         if isinstance(node, dict):
-            return {
-                k: _walk(
-                    v, (*path_parts, str(k)), parent_table=node, is_path=is_path_field((*path_parts, str(k)), node)
+            out: dict[str, Any] = {}
+            for k, v in node.items():
+                child_parts = (*path_parts, str(k))
+                prior_child = prior_node.get(k) if isinstance(prior_node, dict) else None
+                inherited_kind = prior_node.get("kind") if isinstance(prior_node, dict) else None
+                out[k] = _walk(
+                    v,
+                    child_parts,
+                    is_path=is_path_field(
+                        child_parts,
+                        node,
+                        inherited_kind=inherited_kind if isinstance(inherited_kind, str) else None,
+                    ),
+                    prior_node=prior_child,
                 )
-                for k, v in node.items()
-            }
+            return out
         if isinstance(node, list):
-            return [_walk(item, path_parts, parent_table=parent_table, is_path=is_path) for item in node]
+            return [_walk(item, path_parts, is_path=is_path) for item in node]
         if isinstance(node, str) and (is_path or "{project-root}" in node):
             return _anchor_single_path(node, resolved_root)
         return node
 
-    return _walk(layer)
+    return _walk(layer, prior_node=prior_merged)
 
 
 def _anchor_customization_file_refs(layer: dict[str, Any], root: Path) -> dict[str, Any]:
@@ -1127,16 +1149,27 @@ def central_config_layers_for_roots(
             layers.append(defaults_layer)
     anchor_outer = len(roots) > 1
     inner_root = roots[-1] if roots else None
+    effective_outer: dict[str, Any] = {}
     for root in roots:
         bmad_dir = root / "_bmad"
         for layer in (
             load_toml(bmad_dir / "config.toml", required=require_project and root == inner_root),
             load_toml(bmad_dir / "custom" / "config.toml"),
         ):
-            layers.append(_anchor_layer_paths(layer, root) if anchor_outer and root != inner_root else layer)
+            if anchor_outer and root != inner_root:
+                anchored = _anchor_layer_paths(layer, root, prior_merged=effective_outer)
+                effective_outer = merge_layers((effective_outer, anchored))
+                layers.append(anchored)
+            else:
+                layers.append(layer)
     for root in roots:
         layer = _user_layer_for_root(root)
-        layers.append(_anchor_layer_paths(layer, root) if anchor_outer and root != inner_root else layer)
+        if anchor_outer and root != inner_root:
+            anchored = _anchor_layer_paths(layer, root, prior_merged=effective_outer)
+            effective_outer = merge_layers((effective_outer, anchored))
+            layers.append(anchored)
+        else:
+            layers.append(layer)
     return tuple(layers)
 
 

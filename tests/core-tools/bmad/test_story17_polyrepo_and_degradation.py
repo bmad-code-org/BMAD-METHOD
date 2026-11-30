@@ -87,7 +87,8 @@ def _git(cwd: Path, *args: str) -> str:
         ["git", *args],
         cwd=str(cwd),
         env=_isolated_env(),
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -107,7 +108,8 @@ def _run(
         [sys.executable, str(script), *args],
         cwd=str(cwd),
         env=env or _isolated_env(),
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=True,
         check=False,
     )
@@ -199,7 +201,8 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
             ["git", "-c", "protocol.file.allow=always", "submodule", "add", str(sub_seed), "mods/sub"],
             cwd=str(super_repo),
             env=_isolated_env(),
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             capture_output=True,
             check=True,
         )
@@ -952,6 +955,73 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         )
         self.assertEqual(iso_pi.returncode, 0, iso_pi.stderr)
         self.assertNotIn("can't open file", iso_pi.stdout + iso_pi.stderr)
+
+        # 6. `--no-workspace` without `--project-root` in a linked/shared repo with no local `_bmad/`
+        # isolates cleanly (never inherits the workspace root).
+        child_no_bmad = ws_target / "no-bmad-child"
+        _init_git_repo(child_no_bmad)
+        for target_dir in (src_repo, child_no_bmad):
+            rc_iso = _run(
+                BMAD_SCRIPTS / "resolve_config.py",
+                ["--no-workspace", "--key", "core.project_name"],
+                cwd=target_dir,
+                env=self.env,
+            )
+            self.assertEqual(rc_iso.returncode, 1)
+            self.assertIn("project root not found", rc_iso.stderr)
+
+            rs_iso = _run(
+                BMAD_SCRIPTS / "render_skill.py",
+                ["--no-workspace", "--skill", str(REPO_ROOT / "skills" / "core-tools" / "bmad-review")],
+                cwd=target_dir,
+                env=self.env,
+            )
+            self.assertEqual(rs_iso.returncode, 1)
+            self.assertIn("project root not found", rs_iso.stdout)
+
+            cust_iso = _run(
+                BMAD_SCRIPTS / "resolve_customization.py",
+                ["--no-workspace", "--skill", str(REPO_ROOT / "skills" / "core-tools" / "bmad-review")],
+                cwd=target_dir,
+                env=self.env,
+            )
+            self.assertEqual(cust_iso.returncode, 0, cust_iso.stderr)
+
+        # 7. Sparse outer personal override of `knowledge_sources.<id>.target` / `artifact_destinations.<id>.target`
+        # resolves relative paths against the workspace root using inherited `kind = "path"`.
+        ws_sparse = self.root / "sparse-ws"
+        _install_bmad_runtime(ws_sparse, project_name="sparse-ws")
+        _write(
+            ws_sparse / "_bmad" / "custom" / "config.toml",
+            '[core.knowledge_sources.docs]\nkind = "path"\ntarget = "team-docs"\n\n'
+            '[core.artifact_destinations.site]\nkind = "path"\ntarget = "team-out"\nfor = ["*"]\n',
+        )
+        _write(
+            ws_sparse / "_bmad" / "custom" / "config.user.toml",
+            '[core.knowledge_sources.docs]\ntarget = "personal-docs"\n\n'
+            '[core.artifact_destinations.site]\ntarget = "personal-out"\n',
+        )
+        _write(ws_sparse / "personal-docs" / "note.md", "# Personal\n")
+        _write(ws_sparse / "personal-out" / ".keep", "")
+        inner_sparse = ws_sparse / "services" / "web"
+        _init_git_repo(inner_sparse)
+        _install_bmad_runtime(inner_sparse, project_name="web")
+        rs_sparse = _run(
+            BMAD_SCRIPTS / "resolve_config.py",
+            ["--project-root", str(inner_sparse), "--resolve-sources", "--resolve-destinations"],
+            cwd=inner_sparse,
+            env=self.env,
+        )
+        self.assertEqual(rs_sparse.returncode, 0, rs_sparse.stderr)
+        sparse_payload = json.loads(rs_sparse.stdout)
+        self.assertEqual(
+            sparse_payload["knowledge_sources"]["sources"][0]["target"],
+            (ws_sparse / "personal-docs").resolve().as_posix(),
+        )
+        self.assertEqual(
+            sparse_payload["artifact_destinations"]["destinations"][0]["target"],
+            (ws_sparse / "personal-out").resolve().as_posix(),
+        )
 
 
 if __name__ == "__main__":

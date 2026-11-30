@@ -48,7 +48,7 @@ def script_project_root() -> Path | None:
     return None
 
 
-def candidate_project_roots(skill_dir: Path) -> list[Path]:
+def candidate_project_roots(skill_dir: Path, *, include_workspace: bool = True) -> list[Path]:
     """Plausible project roots, most trustworthy first.
 
     The working directory leads because the project is where the user is working,
@@ -56,11 +56,16 @@ def candidate_project_roots(skill_dir: Path) -> list[Path]:
     `~`, and any `~/_bmad` there would otherwise mask the real project's overrides.
     """
     ordered: list[Path] = []
-    for root in (
-        find_project_root(fallback_to_git=True),
-        script_project_root(),
-        find_project_root(skill_dir, fallback_to_git=True),
-    ):
+    candidates = (
+        (
+            find_project_root(fallback_to_git=True),
+            script_project_root(),
+            find_project_root(skill_dir, fallback_to_git=True),
+        )
+        if include_workspace
+        else (find_project_root(fallback_to_git=False, include_workspace=False),)
+    )
+    for root in candidates:
         if root is not None and root not in ordered:
             ordered.append(root)
     return ordered
@@ -149,16 +154,17 @@ def main() -> int:
 
     try:
         skill_dir = Path(args.skill).resolve()
+        include_workspace = not args.no_workspace
         if args.project_root:
             project_root = Path(args.project_root).resolve()
         else:
-            candidates = candidate_project_roots(skill_dir)
+            candidates = candidate_project_roots(skill_dir, include_workspace=include_workspace)
             project_root = candidates[0] if candidates else None
             if project_root is not None:
                 warn_on_masked_override(project_root, candidates[1:], skill_dir.name)
         if project_root is None:
             roots: tuple[Path, ...] = ()
-        elif args.no_workspace:
+        elif not include_workspace:
             roots = (project_root,)
         else:
             roots = find_bmad_roots(project_root) or (project_root,)

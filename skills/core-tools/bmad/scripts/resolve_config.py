@@ -74,12 +74,14 @@ def write_json_stdout(output) -> None:
     sys.stdout.write(json.dumps(output, indent=2, ensure_ascii=False) + "\n")
 
 
-def _resolve_project_root(raw: str | None) -> Path | None:
+def _resolve_project_root(raw: str | None, *, include_workspace: bool = True) -> Path | None:
     if raw:
         return Path(raw).resolve()
-    found = find_project_root()
+    found = find_project_root(include_workspace=include_workspace)
     if found is not None:
         return found
+    if not include_workspace:
+        return None
     scripts = Path(os.path.abspath(__file__)).parent
     if scripts.name == "scripts" and scripts.parent.name == "_bmad":
         return scripts.parent.parent
@@ -219,14 +221,15 @@ def main() -> int:
         parser.error("--legacy-external-sources and --legacy-external-handoffs cannot both read from stdin (`-`)")
 
     try:
-        project_root = _resolve_project_root(args.project_root)
+        include_workspace = not args.no_workspace
+        project_root = _resolve_project_root(args.project_root, include_workspace=include_workspace)
         if project_root is None:
             sys.stderr.write(
                 "error: project root not found; pass --project-root pointing to the folder containing _bmad/\n"
             )
             return 1
         skill_roots = tuple(root.resolve() for root in args.root) or None
-        roots = (project_root,) if args.no_workspace else (find_bmad_roots(project_root) or (project_root,))
+        roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
         effective_root = roots[-1]
         if args.check:
             report = check_central_config(roots, skill_roots=skill_roots)

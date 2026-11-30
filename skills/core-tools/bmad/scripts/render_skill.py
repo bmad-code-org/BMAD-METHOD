@@ -791,7 +791,7 @@ def render(
     return destination / "workflow.md"
 
 
-def _resolve_project_root(raw: str | None) -> Path:
+def _resolve_project_root(raw: str | None, *, include_workspace: bool = True) -> Path:
     """The explicit `--project-root`, else the nearest folder containing `_bmad/` via cwd walk-up or linked-worktree
     `commondir`, else the project of an installed `_bmad/scripts/` copy.
 
@@ -799,12 +799,13 @@ def _resolve_project_root(raw: str | None) -> Path:
     """
     if raw is not None:
         return Path(raw)
-    found = find_project_root()
+    found = find_project_root(include_workspace=include_workspace)
     if found is not None:
         return found
-    scripts = Path(os.path.abspath(__file__)).parent
-    if scripts.name == "scripts" and scripts.parent.name == "_bmad":
-        return scripts.parent.parent
+    if include_workspace:
+        scripts = Path(os.path.abspath(__file__)).parent
+        if scripts.name == "scripts" and scripts.parent.name == "_bmad":
+            return scripts.parent.parent
     raise RenderError("project root not found; pass --project-root pointing to the folder containing _bmad/")
 
 
@@ -942,7 +943,8 @@ def main() -> int:
                     f"this skill requires render_skill.py version {args.require_version}, "
                     f"but this project has version {RENDERER_VERSION}; update the bmad skill, then run bmad setup in this project"
                 )
-        project_root = _resolve_project_root(args.project_root)
+        include_workspace = not args.no_workspace
+        project_root = _resolve_project_root(args.project_root, include_workspace=include_workspace)
         roots = tuple(args.root)
         skill_dir = _resolve_skill_dir(args.skill, project_root, roots)
         report_owed_setup(skill_dir.resolve(), project_root.resolve(), roots)
@@ -952,7 +954,7 @@ def main() -> int:
             overrides=args.overrides,
             assignments=args.assignments,
             skill_roots=roots,
-            include_workspace=not args.no_workspace,
+            include_workspace=include_workspace,
         )
         # Printed, not named: a file the model is told to read may be read only in part.
         workflow = entry.read_text(encoding="utf-8")
