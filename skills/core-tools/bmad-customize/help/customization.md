@@ -24,7 +24,7 @@ Central config merges in four tiers:
 1. `{project-root}/_bmad/custom/config.user.toml` — personal central overrides (gitignored; read-only main-checkout fallback in linked worktrees)
 2. `{project-root}/_bmad/custom/config.toml` — team central overrides (committed)
 3. `_bmad/config.toml` — setup-owned project answers (committed)
-4. `<module>/bmod.toml` `[bmod.defaults]` — shipped unasked module defaults
+4. `<module>/bmod.toml` `[bmod.config_defaults]` — shipped module defaults (seeded into `_bmad/config.toml` by `bmad setup`, and used as a runtime fallback if absent)
 
 Use `bmad-customize` for per-skill files, `rules.toml` or `rules.user.toml`, central `_bmad/custom/config.toml` or `config.user.toml` overrides, and facilitation templates; use `bmad` for initial setup and module setup questions.
 

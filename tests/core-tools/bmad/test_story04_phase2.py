@@ -1,4 +1,4 @@
-"""Deterministic tests for Story 4 Phase 2: `[bmod.defaults]`, `_bmad/custom/rules*.toml`, and unified customization tools."""
+"""Deterministic tests for Story 4 Phase 2: `[bmod.config_defaults]`, `_bmad/custom/rules*.toml`, and unified customization tools."""
 
 from __future__ import annotations
 
@@ -113,12 +113,18 @@ class ModuleDefaultsTests(unittest.TestCase):
             path,
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
-            "[bmod.defaults]\ntimeout_seconds = 30\n[bmod.defaults.thresholds]\nmax_retries = 2\n",
+            "[bmod.config_defaults]\ntimeout_seconds = 30\n[bmod.config_defaults.thresholds]\nmax_retries = 2\n",
         )
         parsed = bmod_utils.read_bmod_file(path)
         self.assertIsNotNone(parsed)
         assert parsed is not None and parsed.bmod is not None
-        self.assertEqual(parsed.bmod.defaults, {"timeout_seconds": 30, "thresholds": {"max_retries": 2}})
+        self.assertEqual(
+            parsed.bmod.config_defaults,
+            (
+                bmod_utils.ConfigDefault("acme", "timeout_seconds", 30),
+                bmod_utils.ConfigDefault("acme", "thresholds.max_retries", 2),
+            ),
+        )
 
         # Collision with config_questions fails loudly.
         _write(
@@ -126,7 +132,7 @@ class ModuleDefaultsTests(unittest.TestCase):
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
             '[[bmod.config_questions]]\nkey = "thresholds.mode"\nprompt = "Mode?"\ndefault = "fast"\n'
-            '[bmod.defaults.thresholds]\nmode = "slow"\n',
+            '[bmod.config_defaults.thresholds]\nmode = "slow"\n',
         )
         with self.assertRaisesRegex(Exception, "conflicts with config question"):
             bmod_utils.read_bmod_file(path)
@@ -136,9 +142,19 @@ class ModuleDefaultsTests(unittest.TestCase):
             path,
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
-            "[bmod.defaults.acme]\nfoo = 1\n",
+            "[bmod.config_defaults.acme]\nfoo = 1\n",
         )
-        with self.assertRaisesRegex(Exception, "must not nest module 'acme'"):
+        with self.assertRaisesRegex(Exception, "must not start with module 'acme'"):
+            bmod_utils.read_bmod_file(path)
+
+        # Empty nested tables fail loudly.
+        _write(
+            path,
+            '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
+            'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
+            "[bmod.config_defaults.empty]\n",
+        )
+        with self.assertRaisesRegex(Exception, "must not be an empty table"):
             bmod_utils.read_bmod_file(path)
 
     def test_validate_manifests_and_scan_config_reads_accept_bmod_defaults(self):
@@ -149,7 +165,7 @@ class ModuleDefaultsTests(unittest.TestCase):
             f'[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "{src}"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
             '[[bmod.config_questions]]\nkey = "asked_key"\nprompt = "Asked?"\ndefault = "yes"\n'
-            '[bmod.defaults]\ndefault_depth = "deep"\n[bmod.defaults.limits]\nmax_items = 5\n',
+            '[bmod.config_defaults]\ndefault_depth = "deep"\n[bmod.config_defaults.limits]\nmax_items = 5\n',
         )
         _write(
             repo / "skills" / "bmod-acme" / "SKILL.md",
@@ -176,7 +192,7 @@ class ModuleDefaultsTests(unittest.TestCase):
         self.assertEqual(scan_data["unread"], [])
         self.assertEqual(scan_data["records"][0]["defaults"], ["default_depth", "limits.max_items"])
 
-    def test_four_layer_precedence_and_non_materialization_in_setup(self):
+    def test_four_layer_precedence_and_config_defaults_setup_plus_runtime_fallback(self):
         project = self.root / "project"
         skills = project / ".agents" / "skills"
         src = f"file:{(self.root / 'src').as_posix()}"
@@ -202,8 +218,8 @@ class ModuleDefaultsTests(unittest.TestCase):
             f'[bmod]\ncode = "tea"\nversion = "1.0.0"\nupdate_source = {json.dumps(src, ensure_ascii=False)}\n'
             'skills = ["tea-check"]\nrequired_skills = ["bmad"]\n'
             'pre_install_message = ""\npost_install_message = ""\n'
-            '[bmod.defaults]\na = "shipped"\nb = "shipped"\nc = "shipped"\nd = "shipped"\n'
-            '[bmod.defaults.nested]\nkeep = true\noverride = "shipped"\n',
+            '[bmod.config_defaults]\na = "shipped"\nb = "shipped"\nc = "shipped"\nd = "shipped"\n'
+            '[bmod.config_defaults.nested]\nkeep = true\noverride = "shipped"\n',
         )
         _write(
             skills / "bmod-tea" / "SKILL.md",
@@ -222,17 +238,19 @@ class ModuleDefaultsTests(unittest.TestCase):
             "A={{ config.modules.tea.a }}|B={{ config.modules.tea.b }}|C={{ config.modules.tea.c }}|D={{ config.modules.tea.d }}\n",
         )
 
-        # Run setup: must NOT materialize [bmod.defaults] into _bmad/config.toml and must report 0 pending questions.
+        # Run setup: silently seeds [bmod.config_defaults] into _bmad/config.toml with 0 pending questions.
         setup_res = bmad_setup.setup(project, skills / "bmad", roots=(skills,))
         self.assertEqual(setup_res["pending_questions"], [])
         raw_team_cfg = (project / "_bmad" / "config.toml").read_text(encoding="utf-8")
-        self.assertNotIn("modules.tea", raw_team_cfg)
+        self.assertIn("[modules.tea]", raw_team_cfg)
         self.assertEqual(setup_check.owed(skills / "tea-check", project, (skills,)), [])
 
-        # Layer overrides across all 4 tiers.
+        # Strip `modules.tea` from _bmad/config.toml and keep only `b`/`c`/`d` overrides across layers so
+        # `a` and `nested.keep` prove runtime Priority 4 fallback still supplies new/unseeded defaults.
+        minimal_core = raw_team_cfg.split("[modules.tea]")[0].rstrip()
         _write(
             project / "_bmad" / "config.toml",
-            raw_team_cfg + '\n[modules.tea]\nb = "config"\nc = "config"\nd = "config"\n',
+            minimal_core + '\n\n[modules.tea]\nb = "config"\nc = "config"\nd = "config"\n',
         )
         _write(
             project / "_bmad" / "custom" / "config.toml",
@@ -508,7 +526,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             '[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
             'skills = ["demo-flow"]\npre_install_message = ""\npost_install_message = ""\n'
             '[[bmod.config_questions]]\nkey = "workspace_dir"\nprompt = "Where?"\ndefault = "ws"\n'
-            '[bmod.defaults]\ndefault_depth = "standard"\n',
+            '[bmod.config_defaults]\ndefault_depth = "standard"\n',
         )
         self._stage_skill(skills, "demo-flow", "[workflow]\npersistent_facts = []\n")
 
@@ -587,7 +605,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             fake_home / ".agents" / "skills" / "bmod-acme" / "bmod.toml",
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
-            '[bmod.defaults]\ndepth = "deep"\nregion = "us"\n',
+            '[bmod.config_defaults]\ndepth = "deep"\nregion = "us"\n',
         )
 
         # Home-installed module default resolves with no --root flag.
@@ -605,7 +623,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             project / ".claude" / "skills" / "bmod-acme" / "bmod.toml",
             '[bmod]\ncode = "acme"\nversion = "1.1.0"\nupdate_source = "plugin:local"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
-            '[bmod.defaults]\ndepth = "project-shallow"\n',
+            '[bmod.config_defaults]\ndepth = "project-shallow"\n',
         )
         res_proj = _run(
             BMAD_SCRIPTS / "resolve_config.py",
@@ -627,7 +645,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
                 extra_proj / extra_rel / "bmod-docdir" / "bmod.toml",
                 '[bmod]\ncode = "docdir"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
                 'skills = ["docdir-run"]\npre_install_message = ""\npost_install_message = ""\n'
-                '[bmod.defaults]\ntool_dir = "discovered"\n',
+                '[bmod.config_defaults]\ntool_dir = "discovered"\n',
             )
             res_extra = _run(
                 BMAD_SCRIPTS / "resolve_config.py",
@@ -722,7 +740,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
             '[[bmod.config_questions]]\nkey = "workspace_dir"\nprompt = "Dir?"\ndefault = "ws"\n'
-            '[bmod.defaults]\ndepth = "deep"\n[bmod.defaults.hooks]\n',
+            '[bmod.config_defaults]\ndepth = "deep"\n[bmod.config_defaults.hooks]\npost_run = ""\n',
         )
         setup_text = '[core]\nproject_name = "cc"\noutput_folder = "{project-root}/_bmad-output"\n'
         _write(project / "_bmad" / "config.toml", setup_text)
@@ -791,7 +809,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             inner / ".agents" / "skills" / "bmod-acme" / "bmod.toml",
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
             'skills = ["acme-run"]\npre_install_message = ""\npost_install_message = ""\n'
-            '[bmod.defaults]\ndefault_only = "d"\nouter_beats_default = "d"\n',
+            '[bmod.config_defaults]\ndefault_only = "d"\nouter_beats_default = "d"\n',
         )
         _write(outer / "_bmad" / "config.toml", '[core]\nshared = "outer-team"\npers_vs_team = "outer-team"\n')
         _write(outer / "_bmad" / "custom" / "config.user.toml", '[core]\npers_vs_team = "outer-user"\n')
@@ -809,26 +827,26 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         self.assertEqual(merged["core"]["inner_user"], "iu")
         self.assertEqual(merged["modules"]["acme"], {"default_only": "d", "outer_beats_default": "t"})
 
-    def test_edge_cases_empty_prefix_collision_open_defaults_duplicate_rule_id_scalar_types(self):
-        # 1. bmod_utils.parse_defaults rejects empty-table prefix collisions.
+    def test_edge_cases_prefix_collision_scan_reads_duplicate_rule_id_scalar_types(self):
+        # 1. bmod_utils.parse_defaults rejects prefix collisions and empty nested tables.
         bmod_path = self.root / "bmod-edge" / "bmod.toml"
         _write(
             bmod_path,
             '[bmod]\ncode = "edge"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
             'skills = ["edge-run"]\npre_install_message = ""\npost_install_message = ""\n'
             '[[bmod.config_questions]]\nkey = "thresholds.mode"\nprompt = "Mode?"\ndefault = "fast"\n'
-            "[bmod.defaults.thresholds]\n",
+            '[bmod.config_defaults]\nthresholds = "flat"\n',
         )
         with self.assertRaisesRegex(Exception, "conflicts with config question"):
             bmod_utils.read_bmod_file(bmod_path)
 
-        # 2. scan_config_reads accepts reads under empty {} [bmod.defaults] subtable, while still flagging unknown keys.
+        # 2. scan_config_reads accepts dotted-prefix and leaf reads under [bmod.config_defaults], flagging unknown keys.
         scan_repo = self.root / "scan-open"
         _write(
             scan_repo / "skills" / "bmod-open" / "bmod.toml",
             '[bmod]\ncode = "open"\nversion = "1.0.0"\nupdate_source = "github:acme/mods/skills"\n'
             'skills = ["open-run"]\npre_install_message = ""\npost_install_message = ""\n'
-            "[bmod.defaults.hooks]\n",
+            '[bmod.config_defaults.hooks]\npre_step = ""\n',
         )
         _write(
             scan_repo / "skills" / "bmod-open" / "SKILL.md",
@@ -841,8 +859,8 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         _write(
             scan_repo / "skills" / "open-run" / "SKILL.md",
             "---\nname: open-run\ndescription: 'Run. Use when testing.'\n---\n"
-            '`uv run "{project-root}/_bmad/scripts/resolve_config.py" --key modules.open.hooks.pre_step '
-            "--key modules.open.undeclared_key`\n",
+            '`uv run "{project-root}/_bmad/scripts/resolve_config.py" --key modules.open.hooks '
+            "--key modules.open.hooks.pre_step --key modules.open.undeclared_key`\n",
         )
         scan_res = _run(SCAN_READS_SCRIPT, [str(scan_repo / "skills")], cwd=scan_repo)
         self.assertEqual(scan_res.returncode, 0, scan_res.stderr)
@@ -883,7 +901,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             skills / "bmod-bad" / "bmod.toml",
             '[bmod]\ncode = "bad"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
             'skills = ["bmad-edge"]\npre_install_message = ""\npost_install_message = ""\n'
-            'defaults = "not-a-table"\n',
+            'config_defaults = "not-a-table"\n',
         )
         # Normal central_config_layers skips bad defaults cleanly; check_central_config surfaces the manifest error.
         self.assertGreaterEqual(len(config_utils.central_config_layers(proj)), 1)
@@ -904,13 +922,13 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             proj_skills / "bmod-acme" / "bmod.toml",
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
             'skills = ["acme-home"]\npre_install_message = ""\npost_install_message = ""\n'
-            '[bmod.defaults]\ndepth = "from-project"\n',
+            '[bmod.config_defaults]\ndepth = "from-project"\n',
         )
         _write(
             home_skills / "bmod-acme" / "bmod.toml",
             '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "plugin:local"\n'
             'skills = ["acme-home"]\npre_install_message = ""\npost_install_message = ""\n'
-            '[bmod.defaults]\ndepth = "from-home"\n',
+            '[bmod.config_defaults]\ndepth = "from-home"\n',
         )
         _write(
             home_skills / "acme-home" / "SKILL.md",
@@ -927,18 +945,21 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         )
         self.assertEqual(rendered.read_text(encoding="utf-8").strip(), "DEPTH=from-project")
 
-        # 2. bmod_utils.parse_defaults allows populated table siblings alongside a question, still rejects exact/empty collision.
+        # 2. bmod_utils.parse_defaults allows populated table siblings alongside a question, still rejects exact collision.
         sib_bmod = self.root / "bmod-sib" / "bmod.toml"
         _write(
             sib_bmod,
             '[bmod]\ncode = "sib"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
             'skills = ["sib-run"]\npre_install_message = ""\npost_install_message = ""\n'
             '[[bmod.config_questions]]\nkey = "thresholds.mode"\nprompt = "Mode?"\ndefault = "fast"\n'
-            "[bmod.defaults.thresholds]\nmax_retries = 2\n",
+            "[bmod.config_defaults.thresholds]\nmax_retries = 2\n",
         )
         sib_parsed = bmod_utils.read_bmod_file(sib_bmod)
         assert sib_parsed is not None and sib_parsed.bmod is not None
-        self.assertEqual(sib_parsed.bmod.defaults, {"thresholds": {"max_retries": 2}})
+        self.assertEqual(
+            sib_parsed.bmod.config_defaults,
+            (bmod_utils.ConfigDefault("sib", "thresholds.max_retries", 2),),
+        )
 
         exact_bmod = self.root / "bmod-exact" / "bmod.toml"
         _write(
@@ -946,7 +967,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
             '[bmod]\ncode = "exact"\nversion = "1.0.0"\nupdate_source = "github:acme/mods"\n'
             'skills = ["exact-run"]\npre_install_message = ""\npost_install_message = ""\n'
             '[[bmod.config_questions]]\nkey = "thresholds"\nprompt = "Thresholds?"\ndefault = "all"\n'
-            "[bmod.defaults.thresholds]\nmax_retries = 2\n",
+            "[bmod.config_defaults.thresholds]\nmax_retries = 2\n",
         )
         with self.assertRaisesRegex(Exception, "conflicts with config question"):
             bmod_utils.read_bmod_file(exact_bmod)
