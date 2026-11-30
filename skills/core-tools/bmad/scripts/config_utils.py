@@ -126,6 +126,12 @@ def _find_worktree_roots(start: Path | None = None) -> tuple[Path, Path] | None:
     return None
 
 
+def find_worktree_root(start: Path | None = None) -> Path | None:
+    """Return the linked git worktree root containing `start`, or `None` if not in a linked worktree."""
+    roots = _find_worktree_roots(start)
+    return roots[0] if roots is not None else None
+
+
 def find_worktree_main_root(start: Path | None = None) -> Path | None:
     """Resolve the main repository/workspace root for a linked git worktree via `.git` -> `gitdir` -> `commondir`.
 
@@ -151,8 +157,8 @@ def _worktree_counterpart_root(resolved_root: Path) -> Path | None:
     return None if counterpart == resolved_root else counterpart
 
 
-def find_local_bmad_root(start: Path | None = None) -> Path | None:
-    """Phase 1 only: walk up `(start, *start.parents)` looking for a `_bmad/` directory."""
+def find_local_bmad_root(start: Path | None = None, *, stop_at: Path | None = None) -> Path | None:
+    """Phase 1 only: walk up `(start, *start.parents)` looking for `_bmad/`, stopping at `stop_at` if given."""
     try:
         base = Path.cwd() if start is None else start
     except OSError:
@@ -162,9 +168,12 @@ def find_local_bmad_root(start: Path | None = None) -> Path | None:
         return None
     if _safe_is_file(current):
         current = current.parent
+    boundary = _safe_resolve(stop_at) if stop_at is not None else None
     for candidate in (current, *current.parents):
         if _safe_is_dir(candidate / "_bmad"):
             return candidate
+        if boundary is not None and candidate == boundary:
+            break
     return None
 
 
@@ -282,8 +291,8 @@ def project_user_config_path(project_root: Path) -> Path:
     return project_root / "_bmad" / "custom" / "config.user.toml"
 
 
-def worktree_fallback_user_config_path(project_root: Path) -> Path | None:
-    """Return read-only main-checkout `config.user.toml` when `project_root` is a linked worktree lacking one."""
+def worktree_fallback_user_config_candidate(project_root: Path) -> Path | None:
+    """Return the main-checkout `config.user.toml` candidate when `project_root` is a linked worktree lacking one."""
     local_user = project_user_config_path(project_root)
     if _safe_exists(local_user) or _safe_is_symlink(local_user):
         return None
@@ -293,8 +302,13 @@ def worktree_fallback_user_config_path(project_root: Path) -> Path | None:
     counterpart = _worktree_counterpart_root(resolved_root)
     if counterpart is None:
         return None
-    candidate = project_user_config_path(counterpart)
-    return candidate if _safe_is_file(candidate) else None
+    return project_user_config_path(counterpart)
+
+
+def worktree_fallback_user_config_path(project_root: Path) -> Path | None:
+    """Return read-only main-checkout `config.user.toml` when `project_root` is a linked worktree lacking one."""
+    candidate = worktree_fallback_user_config_candidate(project_root)
+    return candidate if (candidate is not None and _safe_is_file(candidate)) else None
 
 
 def normalize_harness_slug(harness: str) -> str:

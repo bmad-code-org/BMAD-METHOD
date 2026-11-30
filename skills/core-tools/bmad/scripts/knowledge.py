@@ -203,9 +203,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.skill is not None:
                 candidates.extend(_skill_roots(args.skill))
         else:
-            candidates = discover_roots(project_root)
+            candidates = []
             if args.skill is not None:
                 candidates.extend(_skill_roots(args.skill))
+            candidates.extend(discover_roots(project_root))
         roots = _dedupe_roots(candidates)
         if not roots:
             parser.error("give --root, --skill, or --project-root holding a skills folder")

@@ -672,10 +672,17 @@ def main(argv: list[str]) -> int:
     sources: list[str] = []
     for src in raw_sources:
         if cu is not None and effective_root is not None and "://" not in src:
-            fallback = cu.resolve_worktree_path_fallback(src, effective_root)
-            if fallback is not None:
-                sources.append(fallback.as_posix())
-                continue
+            cwd_exists = False
+            if "{project-root}" not in src:
+                try:
+                    cwd_exists = Path(src).expanduser().exists()
+                except (RuntimeError, OSError):
+                    cwd_exists = False
+            if not cwd_exists:
+                fallback = cu.resolve_worktree_path_fallback(src, effective_root)
+                if fallback is not None:
+                    sources.append(fallback.as_posix())
+                    continue
         sources.append(src.replace("{project-root}", project_root_str) if project_root_str else src)
     result = scan(sources + module_libraries(args.root, args.folder))
     for template in result["templates"]:

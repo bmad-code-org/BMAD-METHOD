@@ -34,7 +34,7 @@ _SCRIPTS_DIR = str(Path(__file__).resolve().parent)
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
-from config_utils import find_local_bmad_root, find_project_root  # noqa: E402
+from config_utils import find_local_bmad_root, find_project_root, find_worktree_root  # noqa: E402
 
 STATE_FILENAME = "bmad-state.user.toml"
 USER_STATE_FILENAME = "user-state.toml"
@@ -571,11 +571,15 @@ def dismiss_versions(project_root: Path, pairs: dict[str, str]) -> dict[str, obj
     return {"mode": "dismiss", "dismissed": pairs, "storage": storage}
 
 
+def _mark_onboarded_failed(result: object) -> bool:
+    return isinstance(result, dict) and (result.get("storage") == "unwritable" or result.get("reason") == "fs_error")
+
+
 def mark_onboarded(project_root: Path) -> dict[str, object]:
     try:
         has_bmad = (project_root / "_bmad").is_dir()
-    except OSError:
-        has_bmad = False
+    except OSError as error:
+        return {"mode": "mark-onboarded", "persisted": False, "reason": "fs_error", "error": str(error)}
     if not has_bmad:
         return {"mode": "mark-onboarded", "persisted": False, "reason": "missing_bmad"}
     state = load_state(project_root)
@@ -606,7 +610,8 @@ def _resolve_cli_project_root(raw: Path | None, *, mutating: bool = False) -> Pa
     if raw is not None:
         return raw.resolve()
     if mutating:
-        local = find_local_bmad_root()
+        wt_root = find_worktree_root()
+        local = find_local_bmad_root(stop_at=wt_root)
         if local is not None:
             return local
         discovered = find_project_root()
@@ -672,12 +677,12 @@ def main(argv: list[str] | None = None) -> int:
             starred = mark_star_prompted(project_root)
             result = {"mode": "mark-onboarded", **onboarded, "star_prompted": starred}
             _setup.print_json(result)
-            failed = onboarded.get("storage") == "unwritable" or not starred.get("persisted")
+            failed = _mark_onboarded_failed(onboarded) or not starred.get("persisted")
             return 1 if failed else 0
         if args.mark_onboarded:
             result = mark_onboarded(project_root)
             _setup.print_json(result)
-            return 1 if result.get("storage") == "unwritable" else 0
+            return 1 if _mark_onboarded_failed(result) else 0
         result = mark_star_prompted(project_root)
         _setup.print_json(result)
         return 0 if result.get("persisted") else 1
@@ -689,11 +694,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.mark_star_prompted:
             result["star_prompted"] = mark_star_prompted(project_root)
         _setup.print_json(result)
-        onboarded = result.get("onboarded")
         starred = result.get("star_prompted")
         failed = (
             result.get("storage") == "unwritable"
-            or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
+            or _mark_onboarded_failed(result.get("onboarded"))
             or (isinstance(starred, dict) and not starred.get("persisted"))
         )
         return 1 if failed else 0
@@ -716,11 +720,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.mark_star_prompted:
             result["star_prompted"] = mark_star_prompted(project_root)
         _setup.print_json(result)
-        onboarded = result.get("onboarded")
         starred = result.get("star_prompted")
         failed = (
             result.get("storage") == "unwritable"
-            or (isinstance(onboarded, dict) and onboarded.get("storage") == "unwritable")
+            or _mark_onboarded_failed(result.get("onboarded"))
             or (isinstance(starred, dict) and not starred.get("persisted"))
         )
         return 1 if failed else 0

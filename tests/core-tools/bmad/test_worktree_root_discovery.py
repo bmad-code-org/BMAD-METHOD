@@ -56,6 +56,8 @@ def _git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = os.environ.copy()
     for var in _GIT_ENV_STRIP:
         env.pop(var, None)
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
     if extra:
         env.update(extra)
     return env
@@ -1170,7 +1172,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         wt = self.root / "edge-wt"
         _git(["worktree", "add", str(wt), "-b", "feat-edge"], cwd=repo)
 
-        gitdir_abs = Path((wt / ".git").read_text(encoding="utf-8").split(":", 1)[1].strip())
+        raw_gitdir = Path((wt / ".git").read_text(encoding="utf-8").split(":", 1)[1].strip())
+        gitdir_abs = raw_gitdir if raw_gitdir.is_absolute() else (wt / raw_gitdir).resolve()
         rel_gitdir = os.path.relpath(gitdir_abs, wt)
         # CRLF + leading blank lines + relative gitdir + multiline CRLF commondir.
         # Unlink first so Windows FILE_ATTRIBUTE_HIDDEN on git-created `.git` never raises PermissionError.
@@ -1580,6 +1583,277 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             data = json.loads(res.stdout)
             self.assertEqual(data["missing"], [])
             self.assertEqual([t["id"] for t in data["templates"]], ["shared-doc"])
+
+    def test_seed_read_failure_blocks_write_and_setup_creates_private_user_config(self):
+        repo = self.root / "strict-seed-repo"
+        self._init_repo(
+            repo,
+            {
+                ".gitignore": "_bmad/custom/*.user.toml\n",
+                "_bmad/config.toml": '[core]\nproject_name = "strict-seed"\noutput_folder = "{project-root}/_bmad-output"\n',
+                "_bmad/custom/.gitignore": "*.user.toml\n",
+            },
+        )
+        skills_dir = _install_skills_tree(repo / ".agents" / "skills")
+        extra_src_toml = json.dumps(f"file:{(self.root / 'strict-extra-src').as_posix()}", ensure_ascii=False)
+        _write(
+            skills_dir / "bmod-extra" / "bmod.toml",
+            f'[bmod]\ncode = "extra"\nversion = "1.0.0"\nupdate_source = {extra_src_toml}\n'
+            'skills = ["extra-skill"]\npre_install_message = ""\npost_install_message = ""\n'
+            '[[bmod.config_questions]]\nkey = "new_user_key"\nprompt = "Personal key?"\nscope = "user"\ndefault = "default-val"\n',
+        )
+        _write(
+            skills_dir / "extra-skill" / "SKILL.md",
+            "---\nname: extra-skill\ndescription: 'Extra. Use when testing.'\n---\n\nBody.\n",
+        )
+        _write(
+            skills_dir / "extra-skill" / "bmod.toml",
+            f'[skill]\nbmod = "bmod-extra"\nsource = {extra_src_toml}\n',
+        )
+        _install_shared_scripts(repo / "_bmad")
+        _git(["add", "."], cwd=repo)
+        _git(["commit", "-m", "committed bmad with user question"], cwd=repo)
+
+        main_user_cfg = repo / "_bmad" / "custom" / "config.user.toml"
+        _write(main_user_cfg, '[core]\noutput_folder = "inherited-out"\nuser_marker = "keep-me"\n')
+
+        # 1. Setup inheriting core.output_folder without adding user answers reports main file path, not local.
+        wt_inherit = self.root / "wt-inherit-report"
+        _git(["worktree", "add", str(wt_inherit), "-b", "feat-inherit-report"], cwd=repo)
+        inherit_answers = self.root / "inherit-answers.toml"
+        _write(inherit_answers, '[modules.extra]\nnew_user_key = "v"\n')
+        # Remove the user question first on wt_inherit by clearing extra module so setup writes nothing to user config.
+        _write(
+            wt_inherit / ".agents" / "skills" / "bmod-extra" / "bmod.toml",
+            f'[bmod]\ncode = "extra"\nversion = "1.0.0"\nupdate_source = {extra_src_toml}\n'
+            'skills = ["extra-skill"]\npre_install_message = ""\npost_install_message = ""\n',
+        )
+        inherit_res = _run_py(
+            SCRIPTS_DIR / "setup.py",
+            ["--skill", str(wt_inherit / ".agents" / "skills" / "bmad")],
+            cwd=wt_inherit,
+        )
+        self.assertEqual(inherit_res.returncode, 0, inherit_res.stdout + inherit_res.stderr)
+        self.assertFalse((wt_inherit / "_bmad" / "custom" / "config.user.toml").exists())
+        inherit_data = json.loads(inherit_res.stdout)
+        out_entry = next(item for item in inherit_data["answers"]["core"] if item["key"] == "output_folder")
+        self.assertEqual(out_entry["value"], "inherited-out")
+        self.assertNotEqual(out_entry["file"], "_bmad/custom/config.user.toml")
+        self.assertIn("config.user.toml", out_entry["file"])
+
+        # 2. On POSIX, setup creates seeded config.user.toml with owner-only mode 0600 (even when main was 0644).
+        wt_perm = self.root / "wt-perm-seed"
+        _git(["worktree", "add", str(wt_perm), "-b", "feat-perm-seed"], cwd=repo)
+        wt_perm_user_cfg = wt_perm / "_bmad" / "custom" / "config.user.toml"
+        perm_res = _run_py(
+            SCRIPTS_DIR / "setup.py",
+            ["--skill", str(wt_perm / ".agents" / "skills" / "bmad"), "--module-answers", str(inherit_answers)],
+            cwd=wt_perm,
+        )
+        self.assertEqual(perm_res.returncode, 0, perm_res.stdout + perm_res.stderr)
+        if os.name != "nt":
+            self.assertEqual(os.stat(wt_perm_user_cfg).st_mode & 0o777, 0o600)
+
+        # 3. Unreadable main seed aborts detect_env write and setup user write without creating partial local config,
+        # while read-only resolve_config / detect_env scan stay tolerant.
+        wt_blocked = self.root / "wt-blocked-seed"
+        _git(["worktree", "add", str(wt_blocked), "-b", "feat-blocked-seed"], cwd=repo)
+        wt_blocked_user_cfg = wt_blocked / "_bmad" / "custom" / "config.user.toml"
+        answers_file = self.root / "blocked-answers.toml"
+        _write(answers_file, '[modules.extra]\nnew_user_key = "override-attempt"\n')
+        detect_payload = self.root / "blocked-detect.json"
+        _write(detect_payload, json.dumps({"capabilities": {"subagents": True}}))
+
+        orig_read_text = Path.read_text
+
+        def _deny_seed_read(self_path: Path, *args, **kwargs):
+            if self_path.resolve() == main_user_cfg.resolve():
+                raise PermissionError(13, "denied", str(self_path))
+            return orig_read_text(self_path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", _deny_seed_read):
+            with self.assertRaises(config_utils.ConfigError):
+                detect_env.write_profile(
+                    {"capabilities": {"subagents": True}}, scope="project", project_root=wt_blocked
+                )
+            self.assertFalse(wt_blocked_user_cfg.exists())
+            with self.assertRaises(config_utils.ConfigError):
+                bmad_setup.load_seed_user_config(wt_blocked)
+            self.assertFalse(wt_blocked_user_cfg.exists())
+            ro_cfg = config_utils.load_central_config(wt_blocked)
+            self.assertEqual(ro_cfg["core"]["project_name"], "strict-seed")
+
+        if os.name != "nt":
+            chmod(main_user_cfg, 0o000, deny="R")
+            self.addCleanup(chmod, main_user_cfg, 0o644)
+            ro_cli = _run_py(SCRIPTS_DIR / "resolve_config.py", [], cwd=wt_blocked)
+            self.assertEqual(ro_cli.returncode, 0, ro_cli.stderr)
+            scan_cli = _run_py(SCRIPTS_DIR / "detect_env.py", ["scan"], cwd=wt_blocked)
+            self.assertEqual(scan_cli.returncode, 0, scan_cli.stderr)
+
+            det_fail = _run_py(
+                SCRIPTS_DIR / "detect_env.py",
+                ["write", "--scope", "project", "--project-root", str(wt_blocked), "--input", str(detect_payload)],
+                cwd=wt_blocked,
+            )
+            self.assertNotEqual(det_fail.returncode, 0)
+            self.assertFalse(wt_blocked_user_cfg.exists())
+
+            setup_fail = _run_py(
+                SCRIPTS_DIR / "setup.py",
+                ["--skill", str(wt_blocked / ".agents" / "skills" / "bmad"), "--module-answers", str(answers_file)],
+                cwd=wt_blocked,
+            )
+            self.assertNotEqual(setup_fail.returncode, 0)
+            self.assertFalse(wt_blocked_user_cfg.exists())
+            chmod(main_user_cfg, 0o644)
+
+        # 4. detect_env.py write reports unreadable --input as a read error, not a write error.
+        bad_input = self.root / "unreadable-input.json"
+        _write(bad_input, json.dumps({"capabilities": {"subagents": True}}))
+
+        def _deny_input_read(self_path: Path, *args, **kwargs):
+            if self_path.resolve() == bad_input.resolve():
+                raise PermissionError(13, "denied", str(self_path))
+            return orig_read_text(self_path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", _deny_input_read):
+            stderr_buf = self.root / "detect-err.txt"
+            with mock.patch("sys.stderr", stderr_buf.open("w", encoding="utf-8")) as err_stream:
+                rc = detect_env.main(
+                    ["write", "--scope", "project", "--project-root", str(wt_blocked), "--input", str(bad_input)]
+                )
+            err_stream.close()
+            self.assertEqual(rc, 1)
+            err_text = stderr_buf.read_text(encoding="utf-8")
+            self.assertIn("permission denied reading", err_text)
+            self.assertNotIn("permission denied writing", err_text)
+
+    def test_intree_worktree_refusal_and_worktree_precedence_for_modules_knowledge_templates_startup(self):
+        repo = self.root / "intree-repo"
+        self._init_repo(repo, {"README.md": "hello\n"})
+        skills_main = _make_full_bmad_fixture(repo, name="intree-main")
+        _write(
+            skills_main / "bmod-core-tools" / "bmod.toml",
+            '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
+            'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
+        )
+        _write(skills_main / "bmod-core-tools" / "help" / "help.md", "# Main Copy\n\nMain help.\n")
+
+        # In-tree linked worktree: <repo>/.worktrees/feat without local _bmad/.
+        wt = repo / ".worktrees" / "feat"
+        wt.parent.mkdir(parents=True)
+        _git(["worktree", "add", str(wt), "-b", "feat-intree"], cwd=repo)
+
+        # Populate worktree copy of skills with a distinct help topic and module record.
+        wt_skills = _install_skills_tree(wt / ".agents" / "skills")
+        _write(
+            wt_skills / "bmod-core-tools" / "bmod.toml",
+            '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
+            'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
+        )
+        _write(wt_skills / "bmod-core-tools" / "help" / "help.md", "# Worktree Copy\n\nWorktree help.\n")
+
+        startup_mod = _load_module("bmad_startup_worktree_tests", SCRIPTS_DIR / "startup_check.py")
+
+        # 1. Implicit mutating setup and startup_check --mark-onboarded refuse inside in-tree linked worktree.
+        setup_refused = _run_py(SCRIPTS_DIR / "setup.py", ["--skill", str(wt_skills / "bmad")], cwd=wt)
+        self.assertNotEqual(setup_refused.returncode, 0)
+        self.assertIn("via linked git worktree", setup_refused.stderr)
+        self.assertFalse((wt / "_bmad").exists())
+
+        mark_refused = _run_py(
+            SCRIPTS_DIR / "startup_check.py",
+            ["--skill", str(wt_skills / "bmad"), "--mark-onboarded"],
+            cwd=wt,
+        )
+        self.assertNotEqual(mark_refused.returncode, 0)
+        self.assertIn("via linked git worktree", mark_refused.stderr)
+
+        # Explicit --project-root <repo> still succeeds.
+        setup_ok = _run_py(
+            SCRIPTS_DIR / "setup.py",
+            ["--skill", str(skills_main / "bmad"), "--project-root", str(repo)],
+            cwd=wt,
+        )
+        self.assertEqual(setup_ok.returncode, 0, setup_ok.stdout + setup_ok.stderr)
+
+        # 2. modules.py catalog keeps install scope rooted at active worktree (never labels <wt>/.agents/skills global).
+        sub = wt / "sub"
+        sub.mkdir()
+        cat_res = _run_py(
+            SCRIPTS_DIR / "modules.py",
+            ["catalog", "--skill", str(wt_skills / "bmad")],
+            cwd=sub,
+        )
+        self.assertEqual(cat_res.returncode, 0, cat_res.stderr)
+        cat_data = json.loads(cat_res.stdout)
+        self.assertEqual(cat_data["scopes"]["default_scope"], "project")
+        self.assertEqual(cat_data["scopes"]["global"], [])
+        self.assertIn("core-tools", cat_data["scopes"]["project"])
+        self.assertTrue(all(not item["install"].endswith(" -g") for item in cat_data["available"]))
+
+        wt_oot = self.root / "oot-scope-wt"
+        _git(["worktree", "add", str(wt_oot), "-b", "feat-oot-scope"], cwd=repo)
+        wt_oot_skills = _install_skills_tree(wt_oot / ".agents" / "skills")
+        (wt_oot / "nested").mkdir()
+        cat_oot_res = _run_py(
+            SCRIPTS_DIR / "modules.py",
+            ["catalog", "--skill", str(wt_oot_skills / "bmad")],
+            cwd=wt_oot / "nested",
+        )
+        self.assertEqual(cat_oot_res.returncode, 0, cat_oot_res.stderr)
+        cat_oot_data = json.loads(cat_oot_res.stdout)
+        self.assertEqual(cat_oot_data["scopes"]["default_scope"], "project")
+        self.assertEqual(cat_oot_data["scopes"]["global"], [])
+        self.assertIn("core-tools", cat_oot_data["scopes"]["project"])
+        self.assertTrue(all(not item["install"].endswith(" -g") for item in cat_oot_data["available"]))
+
+        # 3. knowledge.py --skill <wt-skill> places worktree skills root before main checkout roots.
+        know_res = _run_py(
+            SCRIPTS_DIR / "knowledge.py",
+            ["--skill", str(wt_skills / "bmad"), "--content"],
+            cwd=wt,
+        )
+        self.assertEqual(know_res.returncode, 0, know_res.stderr)
+        know_data = json.loads(know_res.stdout)
+        self.assertEqual(Path(know_data["roots"][0]).resolve(), wt_skills.resolve())
+        doc = next(d for d in know_data["documents"] if d["module"] == "core-tools" and d["path"] == "help/help.md")
+        self.assertIn("Worktree Copy", doc["content"])
+
+        # 4. list_templates.py skips worktree fallback when source exists at its cwd-relative path.
+        _write(
+            wt / "library" / "template-wt-local.md",
+            '---\ntemplate: wt-local\ndescription: "Active worktree library template"\n---\n\n# {title}\n',
+        )
+        _write(
+            repo.parent / "library" / "template-main-other.md",
+            '---\ntemplate: main-other\ndescription: "Main parent fallback library template"\n---\n\n# {title}\n',
+        )
+        tpl_res = _run_py(
+            SCRIPTS_DIR / "list_templates.py",
+            ["../library", "--project-root", str(wt), "--brief"],
+            cwd=sub,
+        )
+        self.assertEqual(tpl_res.returncode, 0, tpl_res.stderr)
+        tpl_data = json.loads(tpl_res.stdout)
+        self.assertEqual([t["id"] for t in tpl_data["templates"]], ["wt-local"])
+
+        # 5. startup_check.mark_onboarded() returns fs_error and exits 1 when _bmad.is_dir() raises OSError.
+        orig_is_dir = Path.is_dir
+
+        def _fail_bmad_is_dir(self_path: Path):
+            if self_path == repo / "_bmad":
+                raise PermissionError(13, "stat denied", str(self_path))
+            return orig_is_dir(self_path)
+
+        with mock.patch.object(Path, "is_dir", _fail_bmad_is_dir):
+            res = startup_mod.mark_onboarded(repo)
+            self.assertEqual(res["reason"], "fs_error")
+            self.assertFalse(res["persisted"])
+            with mock.patch("builtins.print"):
+                rc = startup_mod.main(["--project-root", str(repo), "--mark-onboarded"])
+            self.assertEqual(rc, 1)
 
 
 if __name__ == "__main__":

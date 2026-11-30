@@ -167,10 +167,13 @@ from config_utils import (  # noqa: E402
     RESERVED_CUSTOM_FILES as RESERVED_CUSTOM_FILES,
 )
 from config_utils import (
+    ConfigError,
     find_local_bmad_root,
     find_project_root,
+    find_worktree_root,
     load_cross_boundary_toml,
     resolve_worktree_path_fallback,
+    worktree_fallback_user_config_candidate,
     worktree_fallback_user_config_path,
 )
 
@@ -270,7 +273,8 @@ def _resolve_cli_project_root(args: argparse.Namespace, parser: argparse.Argumen
     is_read_only = bool(args.status or args.list_config_questions or args.source_record is not None)
     if is_read_only:
         return find_project_root() or Path.cwd().resolve()
-    local = find_local_bmad_root()
+    wt_root = find_worktree_root()
+    local = find_local_bmad_root(stop_at=wt_root)
     if local is not None:
         return local
     discovered = find_project_root()
@@ -405,20 +409,19 @@ def setup(
     user_existing_text, user_existing = existing_user_config(project_root)
     local_user_present = present(user_config_path(project_root))
     user_effective = user_existing if local_user_present else effective_user_config(project_root)
-    user_base_text = user_existing_text
-    if local_user_present:
-        user_merged = copy.deepcopy(user_existing)
-    else:
-        user_merged = copy.deepcopy(user_effective)
-        fallback_path = worktree_fallback_user_config_path(project_root)
-        if fallback_path is not None and user_effective:
-            try:
-                user_base_text = fallback_path.read_text(encoding="utf-8-sig")
-            except (OSError, UnicodeError):
-                user_base_text = None
-
     missing_defaults = find_missing_defaults(scoped, merged, project_root)
     pending = find_pending_questions(scoped, merged, user_effective, project_root)
+    has_user_answers = any(q.scope == "user" for q in pending)
+    if local_user_present:
+        user_base_text = user_existing_text
+        user_merged = copy.deepcopy(user_existing)
+    elif has_user_answers:
+        user_base_text, seed_data = load_seed_user_config(project_root)
+        user_merged = copy.deepcopy(seed_data)
+    else:
+        user_base_text = None
+        user_merged = {}
+
     answers = validate_module_answers(module_answers, pending, source=module_answers_source)
     team_added: list[tuple[tuple[str, ...], object]] = []
     user_added: list[tuple[tuple[str, ...], str]] = []
@@ -481,6 +484,8 @@ def setup(
 
     unmet = unmet_requirements(installation, skill_root, module=None if selected is None else selected.module)
     recommended = unmet_recommendations(installation, skill_root, module=None if selected is None else selected.module)
+    fallback_path = None if (user_added or local_user_present) else worktree_fallback_user_config_path(project_root)
+    user_source_file = shown_path(fallback_path, project_root) if fallback_path is not None else USER_CONFIG
     remaining_user = user_merged if (user_added or local_user_present) else user_effective
     remaining = find_pending_questions(installation.modules, merged, remaining_user, project_root)
     remaining_defaults = find_missing_defaults(installation.modules, merged, project_root)
@@ -533,6 +538,7 @@ def setup(
             remaining_user,
             project_root=project_root,
             include_core=selected is None,
+            user_file=user_source_file,
         ),
         "pending_questions": [question_json(question) for question in remaining],
         "unmet_requirements": unmet,
@@ -722,7 +728,13 @@ def scope_file(scope: str) -> str:
 CORE_ANSWER_KEYS = ("project_name", "output_folder")
 
 
-def core_answers(project_root: Path | None, team: dict, user: dict) -> list[dict[str, object]]:
+def core_answers(
+    project_root: Path | None,
+    team: dict,
+    user: dict,
+    *,
+    user_file: str | None = None,
+) -> list[dict[str, object]]:
     """Effective core answers (project_name, output_folder) and the config file holding each."""
     layers: list[tuple[str, str, dict]] = [("team", TEAM_CONFIG, team)]
     if project_root is not None:
@@ -743,7 +755,7 @@ def core_answers(project_root: Path | None, team: dict, user: dict) -> list[dict
             except Exception:
                 pass
     if user:
-        layers.append(("user", USER_CONFIG, user))
+        layers.append(("user", user_file or USER_CONFIG, user))
     elif project_root is not None:
         try:
             local_present = present(user_config_path(project_root))
@@ -754,7 +766,7 @@ def core_answers(project_root: Path | None, team: dict, user: dict) -> list[dict
             if fallback is not None:
                 fallback_data = load_cross_boundary_toml(fallback)
                 if fallback_data:
-                    layers.append(("user", USER_CONFIG, fallback_data))
+                    layers.append(("user", shown_path(fallback, project_root), fallback_data))
     entries: list[dict[str, object]] = []
     for key in CORE_ANSWER_KEYS:
         found_scope: str | None = None
@@ -776,10 +788,11 @@ def current_answers(
     *,
     project_root: Path | None = None,
     include_core: bool = False,
+    user_file: str | None = None,
 ) -> dict[str, list[dict[str, object]]]:
     answers: dict[str, list[dict[str, object]]] = {}
     if include_core:
-        core_entries = core_answers(project_root, team, user)
+        core_entries = core_answers(project_root, team, user, user_file=user_file)
         if core_entries:
             answers["core"] = core_entries
     for installed in modules:
@@ -793,7 +806,7 @@ def current_answers(
                 {
                     "key": question.key,
                     "scope": question.scope,
-                    "file": scope_file(question.scope),
+                    "file": (user_file or USER_CONFIG) if question.scope == "user" else scope_file(question.scope),
                     "value": value,
                 }
             )
@@ -862,6 +875,32 @@ def effective_user_config(project_root: Path) -> dict:
         return existing_user_config(project_root)[1]
     fallback = worktree_fallback_user_config_path(project_root)
     return load_cross_boundary_toml(fallback) if fallback is not None else {}
+
+
+def load_seed_user_config(project_root: Path) -> tuple[str | None, dict]:
+    """Read main-checkout `config.user.toml` strictly before seeding a worktree copy; treat absence as empty."""
+    seed = worktree_fallback_user_config_candidate(project_root)
+    if seed is None:
+        return None, {}
+    try:
+        st = seed.stat()
+    except FileNotFoundError:
+        return None, {}
+    except OSError as error:
+        raise ConfigError(f"cannot read worktree user config seed {seed}: {error}") from error
+    if not stat.S_ISREG(st.st_mode):
+        raise ConfigError(f"cannot seed worktree user config: {seed} is not a file")
+    try:
+        raw = seed.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError) as error:
+        raise ConfigError(f"cannot read worktree user config seed {seed}: {error}") from error
+    try:
+        parsed = tomllib.loads(raw)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"cannot parse worktree user config seed {seed}: {error}") from error
+    if not isinstance(parsed, dict):
+        raise ConfigError(f"worktree user config seed did not parse to a table: {seed}")
+    return raw, parsed
 
 
 def reject_unwritable_user_config(project_root: Path) -> None:
@@ -966,9 +1005,9 @@ def skill_folders(project_root: Path, installation: Installation) -> tuple[Path,
     return tuple(folders)
 
 
-def is_global(path: Path, project_root: Path) -> bool:
+def is_global(path: Path, project_root: Path, *, extra_project_roots: tuple[Path, ...] = ()) -> bool:
     """A skill or skills folder outside the project belongs to the skills CLI's global scope."""
-    return not path.is_relative_to(project_root)
+    return not any(path.is_relative_to(root) for root in (project_root, *extra_project_roots))
 
 
 def shown_path(path: Path, project_root: Path) -> str:
@@ -1666,10 +1705,19 @@ def read_declared_script(skill_root: Path, relative: PurePosixPath, file: Path) 
         raise Exception(f"cannot read script {resolved} declared by {file}: {error}") from error
 
 
-def scope_report(modules: tuple[InstalledModule, ...], project_root: Path) -> dict[str, object]:
+def scope_report(
+    modules: tuple[InstalledModule, ...],
+    project_root: Path,
+    *,
+    extra_project_roots: tuple[Path, ...] = (),
+) -> dict[str, object]:
     """Summarize project vs. global install scopes across installed modules."""
-    project_mods = [m.module for m in modules if not is_global(m.source, project_root)]
-    global_mods = [m.module for m in modules if is_global(m.source, project_root)]
+    project_mods = [
+        m.module for m in modules if not is_global(m.source, project_root, extra_project_roots=extra_project_roots)
+    ]
+    global_mods = [
+        m.module for m in modules if is_global(m.source, project_root, extra_project_roots=extra_project_roots)
+    ]
     mixed = bool(project_mods and global_mods)
     default_scope = "global" if (global_mods and not project_mods) else "project"
     warning = (
@@ -2495,7 +2543,7 @@ def stage_bmad(
     if not present(gitignore):
         write_text(gitignore, CUSTOM_GITIGNORE)
     if user_config_text is not None:
-        write_force(custom / "config.user.toml", user_config_text)
+        write_force(custom / "config.user.toml", user_config_text, private=True)
     for old, new in custom_renames:
         (custom / old).rename(custom / new)
 
@@ -2550,10 +2598,29 @@ def write_text(path: Path, content: str) -> None:
     )
 
 
-def write_force(path: Path, content: str, *, ensure_newline: bool = True) -> None:
+def write_force(path: Path, content: str, *, ensure_newline: bool = True, private: bool = False) -> None:
     """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links."""
     text = content if (not ensure_newline or content.endswith("\n")) else content + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
+    if private and sys.platform != "win32" and not path.exists() and not is_link(path):
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        fd_owned = False
+        try:
+            try:
+                os.fchmod(fd, 0o600)
+            except OSError:
+                pass
+            fd_owned = True
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(text.encode("utf-8"))
+        except Exception:
+            if not fd_owned:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            raise
+        return
     try:
         path.write_text(text, encoding="utf-8")
     except PermissionError:
