@@ -710,7 +710,7 @@ def render(
     assets = _load_assets(skill_dir)
     discovered = tuple(discover_default_skill_roots((project_root,))) if not skill_roots else ()
     effective_skill_roots = tuple(
-        dict.fromkeys((skill_dir.parent, *(root.resolve() for root in skill_roots), *discovered))
+        dict.fromkeys((*(root.resolve() for root in skill_roots), *discovered, skill_dir.parent))
     )
     central = load_central_config(project_root, skill_roots=effective_skill_roots)
     has_customization = bool(overrides is not None or assignments) or (skill_dir / "customize.toml").is_file()
