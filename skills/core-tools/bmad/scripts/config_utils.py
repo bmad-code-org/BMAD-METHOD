@@ -28,17 +28,25 @@ CUSTOM_RULES_FILES = ("rules.toml", "rules.user.toml")
 DEFAULT_SKILL_ROOT_CANDIDATES = (
     ".agents/skills",
     ".claude/skills",
+    ".agent/skills",
+    ".cline/skills",
     ".codex/skills",
     ".cursor/skills",
     ".windsurf/skills",
+    ".bob/skills",
+    ".adal/skills",
     "skills",
 )
 HOME_SKILL_ROOT_CANDIDATES = (
     ".agents/skills",
     ".claude/skills",
+    ".agent/skills",
+    ".cline/skills",
     ".codex/skills",
     ".cursor/skills",
     ".windsurf/skills",
+    ".bob/skills",
+    ".adal/skills",
 )
 _CORE_CONFIG_KEYS = frozenset(
     {
