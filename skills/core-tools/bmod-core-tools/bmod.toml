@@ -24,32 +24,32 @@ Agile AI-Driven Development. Powered by BMad Core and a growing module ecosystem
 🐍 REQUIRED: uv (https://docs.astral.sh/uv/) runs the Python scripts BMad skills rely on (`uv run <script>`) and provisions the interpreter itself. Without it, `bmad setup` cannot run and skills that use scripts halt. If it's not set up yet, ask your AI agent to "install and set up uv for me".
 
 🌐 CONNECT:
-  Website:   https://bmadcode.com/
-  Discord:   https://discord.gg/gk8jAdXWmj
-  YouTube:   https://www.youtube.com/@BMadCode
-  X:         https://x.com/BMadCode
-  Facebook:  https://facebook.com/@BMadCode
+  Website:           https://bmadcode.com/
+  Blog & newsletter: https://blog.bmadcode.com
+  Discord:           https://discord.gg/gk8jAdXWmj
+  YouTube:           https://www.youtube.com/@BMadCode
+  X:                 https://x.com/BMadCode
+  Facebook:          https://facebook.com/@BMadCode
 
-⭐ SUPPORT THE PROJECT:
-  Star us:   https://github.com/bmad-code-org/BMAD-METHOD/
-  Donate:    https://buymeacoffee.com/bmad
-  Corporate sponsorship and speaking inquiries: contact@bmadcode.com
+🤝 TRAINING, CONSULTING & SUPPORT:
+  Team training, consulting at scale & sponsorship: https://bmadcode.com/#contact · contact@bmadcode.com
+  Donate:            https://buymeacoffee.com/bmad
 '''
 post_install_message = '''
 The BMad Agent is ready. Ask the BMad Agent for help, a quick tour, module additions, or update checks at any time.
 
 🌟 100% free. 100% open source. Always. No paywalls. No gated content. Knowledge shared, not sold.
 
-⭐ SUPPORT THE PROJECT:
-  Star us on GitHub (please!): https://github.com/bmad-code-org/BMAD-METHOD/
-  Donate:    https://buymeacoffee.com/bmad
-  Corporate sponsorship & speaking: contact@bmadcode.com
+🤝 TRAINING, CONSULTING & SUPPORT:
+  Team training, consulting at scale & sponsorship: https://bmadcode.com/#contact · contact@bmadcode.com
+  Donate:            https://buymeacoffee.com/bmad
 
 🌐 CONNECT:
-  Website:   https://bmadcode.com/
-  Discord:   https://discord.gg/gk8jAdXWmj
-  YouTube:   https://www.youtube.com/@BMadCode
-  X:         https://x.com/BMadCode
+  Website:           https://bmadcode.com/
+  Blog & newsletter: https://blog.bmadcode.com
+  Discord:           https://discord.gg/gk8jAdXWmj
+  YouTube:           https://www.youtube.com/@BMadCode
+  X:                 https://x.com/BMadCode
 '''
 tour_highlights = [
   { skills = ["bmad-facilitate"], text = "**Adaptive Facilitation Engine** — coaches you interactively (freeform, step-by-step, or fast) through any structured document or custom template, sketching live visuals and HTML previews as decisions settle" },
