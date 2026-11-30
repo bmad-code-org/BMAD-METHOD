@@ -474,6 +474,105 @@ changelog_url = "https://example.com/alpha/changelog"
                 1,
             )
 
+    def test_star_prompt_persists_globally_across_projects(self):
+        project_a, skills_a, bmad_a, _remote_a = _make_workspace(self.root / "a")
+        first_a = startup_check.run_check(project_a, bmad_a, roots=(skills_a,), no_network=True)
+        self.assertTrue(first_a["first_run"])
+        self.assertTrue(first_a["star_prompt"])
+
+        rc = startup_check.main(
+            [
+                "--project-root",
+                str(project_a),
+                "--skill",
+                str(bmad_a),
+                "--mark-onboarded",
+                "--mark-star-prompted",
+            ]
+        )
+        self.assertEqual(rc, 0)
+        user_state_file = startup_check.cache_dir() / "user-state.toml"
+        self.assertTrue(user_state_file.is_file())
+        self.assertEqual(tomllib.loads(user_state_file.read_text(encoding="utf-8")), {"star_prompted": True})
+        self.assertEqual(
+            startup_check.run_check(project_a, bmad_a, roots=(skills_a,), no_network=True),
+            {"action_needed": False},
+        )
+
+        project_b, skills_b, bmad_b, _remote_b = _make_workspace(self.root / "b")
+        first_b = startup_check.run_check(project_b, bmad_b, roots=(skills_b,), no_network=True)
+        self.assertTrue(first_b["action_needed"])
+        self.assertTrue(first_b["first_run"])
+        self.assertFalse(first_b["star_prompt"])
+
+    def test_star_prompt_falls_back_to_project_state_and_is_preserved(self):
+        project, skills, bmad_skill, _remote = _make_workspace(self.root)
+        with mock.patch.object(startup_check, "save_user_state", return_value=(None, "unwritable")):
+            marked = startup_check.mark_star_prompted(project)
+        self.assertTrue(marked["persisted"])
+        self.assertEqual(marked["storage"], "project")
+        state_file = project / "_bmad" / "custom" / "bmad-state.user.toml"
+        self.assertTrue(tomllib.loads(state_file.read_text(encoding="utf-8")).get("star_prompted"))
+
+        after_star = startup_check.run_check(project, bmad_skill, roots=(skills,), no_network=True)
+        self.assertTrue(after_star["first_run"])
+        self.assertFalse(after_star["star_prompt"])
+
+        # Subsequent project-state writes must preserve star_prompted.
+        startup_check.mark_onboarded(project)
+        startup_check.dismiss_versions(project, {"alpha": "1.1.0"})
+        saved = tomllib.loads(state_file.read_text(encoding="utf-8"))
+        self.assertTrue(saved.get("first_run_offered"))
+        self.assertTrue(saved.get("star_prompted"))
+        self.assertEqual(saved.get("dismissed_versions"), {"alpha": "1.1.0"})
+
+    def test_mark_star_prompted_requires_bmad_dir(self):
+        project, _skills, _bmad_skill, _remote = _make_workspace(self.root, with_bmad=False)
+        res = startup_check.mark_star_prompted(project)
+        self.assertEqual(res, {"mode": "mark-star-prompted", "persisted": False, "reason": "missing_bmad"})
+        self.assertFalse(startup_check.user_state_path().exists())
+
+    def test_user_state_rejects_symlink_targets(self):
+        victim = self.root / "victim-user.txt"
+        victim.write_text("untouched", encoding="utf-8")
+        user_path = startup_check.user_state_path()
+        user_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            user_path.symlink_to(victim)
+        except OSError:
+            self.skipTest("symlinks unavailable on this platform")
+
+        saved_path, storage = startup_check.save_user_state({"star_prompted": True})
+        self.assertIsNone(saved_path)
+        self.assertEqual(storage, "unwritable")
+        self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
+
+    def test_cli_mark_star_prompted_returns_nonzero_when_unwritable(self):
+        project, _skills, bmad_skill, _remote = _make_workspace(self.root, gitignore="# empty\n")
+        with (
+            mock.patch.object(startup_check, "save_user_state", return_value=(None, "unwritable")),
+            mock.patch.object(startup_check, "save_state", return_value=(None, "unwritable")),
+        ):
+            self.assertEqual(
+                startup_check.main(
+                    ["--project-root", str(project), "--skill", str(bmad_skill), "--mark-star-prompted"]
+                ),
+                1,
+            )
+            self.assertEqual(
+                startup_check.main(
+                    [
+                        "--project-root",
+                        str(project),
+                        "--skill",
+                        str(bmad_skill),
+                        "--mark-onboarded",
+                        "--mark-star-prompted",
+                    ]
+                ),
+                1,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
