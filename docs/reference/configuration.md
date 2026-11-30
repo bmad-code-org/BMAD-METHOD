@@ -23,7 +23,7 @@ If you want to know what can be tailored on a specific agent or skill, ask `"Hey
 
 ## Central Configuration Files
 
-Project-wide setup answers, unasked module defaults, and shared overrides merge across four TOML layers, where higher-priority layers win when the same key appears in more than one place:
+Project-wide setup answers, unasked module defaults, and shared overrides merge across four TOML layers in a single repository, where higher-priority layers win when the same key appears in more than one place:
 
 ```text
 Priority 1 (wins): _bmad/custom/config.user.toml          (project personal overrides, gitignored)
@@ -32,12 +32,15 @@ Priority 3:        _bmad/config.toml                      (setup-owned project d
 Priority 4 (base): <module>/bmod.toml [bmod.config_defaults] (shipped unasked module defaults)
 ```
 
-Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaults]` into `_bmad/config.toml` (and personal setup answers to `_bmad/custom/config.user.toml`) without overwriting existing keys; runtime resolution also falls back to `[bmod.config_defaults]` at Priority 4 if a key has not been written to `_bmad/config.toml` yet. Setup preserves your overrides under `_bmad/custom/` (only renaming a per-skill file if a retired skill moves to a new name), and `bmad-customize` edits `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` without mutating `_bmad/config.toml`. Inside a fresh linked worktree where gitignored personal `*.user.toml` files (`config.user.toml`, `rules.user.toml`, `<skill>.user.toml`) are absent locally, BMAD reads your main checkout's `*.user.toml` files read-only until you create a worktree-local file.
+When a repository also inherits an outer workspace `_bmad/` directory, the workspace's team and personal layers stack beneath the repository's layers (see [Multi-Repo Workspaces, Worktrees, and Layer Stacking](#multi-repo-workspaces-worktrees-and-layer-stacking)).
+
+Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaults]` into `_bmad/config.toml` (and personal setup answers to `_bmad/custom/config.user.toml`) without overwriting existing keys; runtime resolution also falls back to `[bmod.config_defaults]` at the lowest priority if a key has not been written to `_bmad/config.toml` yet. Setup preserves your overrides under `_bmad/custom/` (only renaming a per-skill file if a retired skill moves to a new name), and `bmad-customize` edits `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` without mutating `_bmad/config.toml`. Inside a fresh linked worktree where gitignored personal `*.user.toml` files (`config.user.toml`, `rules.user.toml`, `<skill>.user.toml`) are absent locally, BMAD reads your main checkout's `*.user.toml` files read-only until you create a worktree-local file.
 
 | Setting | Scope | What it controls |
 | --- | --- | --- |
 | `core.output_folder` | Team | Root folder holding initiatives, standalone epics, `backlog/`, and run folders (defaults to `_bmad-output`; for a multi-repo workspace, setup recommends a shared folder such as `../_bmad-output`) |
 | `core.active_initiative` | Personal | Active initiative, standalone epic, or child initiative under a program |
+| `core.standalone` | Team / Personal | Set to `true` in a repository's central config to ignore any outer parent or linked workspace `_bmad/` layer and resolve only that repository's own `_bmad/` |
 | `core.models` / `core.models.<harness>` | Personal | Ordered model preference lists per semantic tier (`quick`, `standard`, `deep`, optional `router` for System-1 decisioning/routing models such as Gemini Decision or Jev); entries may be plain model names or `{ model, tool }` tables for models delivered over a CLI or MCP; unlike generic list appends, a higher-priority layer or harness table replaces the list for that tier (and an explicit empty list `[]` clears it before fallback to `standard`, where empty `standard` means the active session model); tracks `seen_models` deltas per harness |
 | `core.capabilities` / `core.capabilities.<harness>` | Personal | Interactive harness flags (`subagents`, `inline_visuals`, `computer_use`, `browser_interaction`) with optional per-harness overrides |
 | `core.tooling` | Personal | Detected local CLIs (`clis`), deep-research MCPs/subscriptions (`deep_research`), media/visual tools (`media`), external doc/storage/hosting services (`external_services`), per-domain `preferred` picks, and `ignore` opt-outs |
@@ -50,6 +53,32 @@ Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaul
 | `modules.creative.voice_guide` | Personal | Optional path to an existing personal writing or speaking voice guide (defaults to empty `""`; falls back to `{record_folder}/voice-bible.md` when unset) |
 
 Custom modules you install add their own setup questions under `modules.<code>.<key>`; see [Module Files](./module-files.md).
+
+## Multi-Repo Workspaces, Worktrees, and Layer Stacking
+
+Read-only BMad config, customization, and ticket scripts discover `_bmad/` using the same three-phase lookup without requiring `--project-root` (mutating setup and onboarding commands stop at repository and worktree boundaries):
+
+1. **Walk up from the working directory** to the nearest folder containing `_bmad/` (covering single-repo and shared-parent polyrepo layouts).
+2. **Follow linked git worktrees** via `.git` -> `gitdir` -> `commondir` back to the main checkout (preserving monorepo subdirectory offsets), then walk up from there.
+3. **Follow local git workspace links** from `<common-git-dir>/config`'s `[bmad] workspace = <path>` (`git config bmad.workspace <path>`), allowing scattered repositories and their linked worktrees to share one workspace `_bmad/`. Relative `bmad.workspace` paths resolve against the repository's main checkout root (use an absolute path for git submodules or non-standard `.git` layouts); BMad parses `[bmad]` directly in `<common-git-dir>/config` without following `[include]`, `includeIf`, or `config.worktree`.
+
+When both an outer workspace root and an inner repository define `_bmad/` (stacking at most one outer workspace root beneath the inner repo), `resolve_config.py`, `resolve_customization.py`, `render_skill.py`, `tickets.py`, and `read_store.py` merge seven layers in priority order:
+
+```text
+Priority 1 (wins): <repo>/_bmad/custom/config.user.toml       (repo personal overrides)
+Priority 2:        <workspace>/_bmad/custom/config.user.toml  (workspace personal overrides)
+Priority 3:        <repo>/_bmad/custom/config.toml            (repo team overrides)
+Priority 4:        <repo>/_bmad/config.toml                   (repo setup defaults)
+Priority 5:        <workspace>/_bmad/custom/config.toml       (workspace team overrides)
+Priority 6:        <workspace>/_bmad/config.toml              (workspace setup defaults)
+Priority 7 (base): <module>/bmod.toml [bmod.config_defaults]  (shipped unasked module defaults)
+```
+
+Outer workspace layers expand `{project-root}` and relative path fields against the workspace root rather than the inner repository.
+
+- **Isolating a standalone repo:** Set `core.standalone = true` in a repo's `_bmad/config.toml`, `_bmad/custom/config.toml`, or `config.user.toml` to disable workspace inheritance, or pass `--no-workspace` for one-off isolation on `resolve_config.py`, `resolve_customization.py`, `render_skill.py`, `tickets.py`, or `read_store.py`.
+- **Write protection across boundaries:** Mutating setup and onboarding commands refuse to modify an outer parent workspace or linked `bmad.workspace` target unless you pass `--project-root <workspace>` explicitly.
+- **Standalone skill degradation:** Skills and scripts work without any `_bmad/` folder by falling back to `{skill-root}` defaults when central state is optional, or exiting cleanly with a setup prompt when central workspace state is required.
 
 ## Knowledge Sources and Artifact Destinations
 

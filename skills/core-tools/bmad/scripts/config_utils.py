@@ -53,6 +53,7 @@ _CORE_CONFIG_KEYS = frozenset(
         "project_name",
         "output_folder",
         "active_initiative",
+        "standalone",
         "models",
         "capabilities",
         "tooling",
@@ -71,7 +72,7 @@ _STRING_LIST_CUSTOM_KEYS = frozenset(
     }
 )
 _SKIP = object()
-_FILE_REF_RE = re.compile(r"(?:^|\s)file:([^\s,;'\")]+)")
+_FILE_REF_RE = re.compile(r'(?:^|\s)file:(?:"([^"]+)"|([^\s,;\'")]+))')
 _RULE_ENTRY_FIELDS = frozenset({"id", "match", "surface", "agent", "workflow"})
 _RULE_SURFACES = ("agent", "workflow")
 MODEL_TIERS = ("quick", "standard", "deep", "router")
@@ -280,8 +281,167 @@ def find_local_bmad_root(start: Path | None = None, *, stop_at: Path | None = No
     return None
 
 
-def find_project_root(start: Path | None = None, *, fallback_to_git: bool = False) -> Path | None:
-    """Two-phase `_bmad/` project-root discovery: cwd walk-up first, then linked-worktree `commondir` fallback."""
+def find_git_repo_root(start: Path | None = None) -> Path | None:
+    """Return the nearest ancestor directory holding a `.git` directory or file."""
+    try:
+        base = Path.cwd() if start is None else start
+    except OSError:
+        return None
+    current = _safe_resolve(base)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_exists(git_entry) or _safe_is_symlink(git_entry):
+            return candidate
+    return None
+
+
+def _logical_git_config_lines(text: str) -> list[str]:
+    """Join backslash-continued git-config lines while keeping `#`/`;` comments unjoined."""
+    logical: list[str] = []
+    pending: list[str] = []
+    in_quotes = False
+    for raw_line in text.splitlines():
+        line = raw_line[:-1] if raw_line.endswith("\r") else raw_line
+        in_comment = False
+        escaped_eol = False
+        i = 0
+        n = len(line)
+        while i < n:
+            ch = line[i]
+            if in_quotes:
+                if ch == "\\":
+                    if i + 1 < n:
+                        i += 2
+                        continue
+                    escaped_eol = True
+                    break
+                if ch == '"':
+                    in_quotes = False
+                i += 1
+                continue
+            if ch in ("#", ";"):
+                in_comment = True
+                break
+            if ch == '"':
+                in_quotes = True
+                i += 1
+                continue
+            if ch == "\\":
+                if i + 1 < n:
+                    i += 2
+                    continue
+                escaped_eol = True
+                break
+            i += 1
+        if escaped_eol and not in_comment:
+            pending.append(line[:-1])
+            continue
+        pending.append(line)
+        logical.append("".join(pending))
+        pending.clear()
+        in_quotes = False
+    if pending:
+        logical.append("".join(pending))
+    return logical
+
+
+def _strip_git_config_inline_comment_and_unquote(raw: str) -> str:
+    """Decode a git-config value, preserving quoted spaces and escapes in/outside quotes."""
+    out: list[str] = []
+    escapes = {"n": "\n", "t": "\t", "b": "\b"}
+    in_quotes = False
+    seen_content = False
+    last_significant = 0
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if in_quotes:
+            if ch == "\\" and i + 1 < n:
+                nxt = raw[i + 1]
+                out.append(escapes.get(nxt, nxt))
+                i += 2
+            elif ch == '"':
+                in_quotes = False
+                i += 1
+            else:
+                out.append(ch)
+                i += 1
+            seen_content = True
+            last_significant = len(out)
+            continue
+        if ch in ("#", ";"):
+            break
+        if ch == '"':
+            in_quotes = True
+            seen_content = True
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            nxt = raw[i + 1]
+            out.append(escapes.get(nxt, nxt))
+            seen_content = True
+            last_significant = len(out)
+            i += 2
+            continue
+        if ch in (" ", "\t"):
+            if seen_content:
+                out.append(ch)
+            i += 1
+            continue
+        out.append(ch)
+        seen_content = True
+        last_significant = len(out)
+        i += 1
+    return "".join(out[:last_significant])
+
+
+def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
+    """Pure-Python INI reader for local git config `[bmad] workspace = ...` (no subprocesses)."""
+    if not _safe_is_file(config_path):
+        return None
+    try:
+        text = config_path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+    in_bmad = False
+    found: str | None = None
+    for raw_line in _logical_git_config_lines(text):
+        stripped = raw_line.strip()
+        if not stripped or stripped[0] in ("#", ";"):
+            continue
+        if stripped.startswith("["):
+            end = stripped.find("]")
+            if end == -1:
+                in_bmad = False
+                continue
+            header = stripped[1:end].strip()
+            in_bmad = header.lower() == "bmad"
+            # Handle optional `[bmad] workspace = ...` trailing assignment on the header line cleanly.
+            remainder = stripped[end + 1 :].strip()
+            if not remainder or remainder[0] in ("#", ";"):
+                continue
+            stripped = remainder
+        if not in_bmad:
+            continue
+        if "=" in stripped:
+            key_part, val_part = stripped.split("=", 1)
+            if key_part.strip().lower() != "workspace":
+                continue
+            found = _strip_git_config_inline_comment_and_unquote(val_part)
+            continue
+        bare_key = stripped.split("#", 1)[0].split(";", 1)[0].strip().lower()
+        if bare_key == "workspace":
+            found = ""
+    return found
+
+
+def _find_git_common_dir(start: Path | None = None) -> tuple[Path, Path] | None:
+    """Return `(repo_root, common_git_dir)` for standard repos, linked worktrees, or linked submodules."""
     try:
         base = Path.cwd() if start is None else start
     except OSError:
@@ -292,12 +452,145 @@ def find_project_root(start: Path | None = None, *, fallback_to_git: bool = Fals
     if _safe_is_file(current):
         current = current.parent
 
+    for candidate in (current, *current.parents):
+        git_entry = candidate / ".git"
+        if _safe_is_dir(git_entry):
+            resolved_git = _safe_resolve(git_entry)
+            return (candidate, resolved_git) if resolved_git is not None else None
+        if not _safe_is_file(git_entry):
+            continue
+        first_line = _first_nonempty_line(git_entry)
+        if not first_line or not first_line.startswith("gitdir:"):
+            continue
+        raw_gitdir = first_line[len("gitdir:") :].strip()
+        if not raw_gitdir:
+            continue
+        gitdir_candidate = Path(raw_gitdir)
+        if not gitdir_candidate.is_absolute():
+            gitdir_candidate = candidate / gitdir_candidate
+        gitdir = _safe_resolve(gitdir_candidate)
+        if gitdir is None:
+            continue
+        commondir_file = gitdir / "commondir"
+        if _safe_is_file(commondir_file):
+            raw_common = _first_nonempty_line(commondir_file)
+            if not raw_common:
+                continue
+            common_candidate = Path(raw_common)
+            if not common_candidate.is_absolute():
+                common_candidate = gitdir / common_candidate
+            common = _safe_resolve(common_candidate)
+            if common is not None and _safe_is_dir(common):
+                return candidate, common
+            continue
+        if _read_raw_git_config_bmad_workspace(gitdir / "config") is not None:
+            return candidate, gitdir
+    return None
+
+
+def _resolve_workspace_link(start: Path | None = None) -> tuple[Path | None, dict[str, Any] | None]:
+    """Resolve `git config bmad.workspace` from the repository's common git config without spawning git."""
+    git_info = _find_git_common_dir(start)
+    if git_info is None:
+        return None, None
+    _repo_root, common_git_dir = git_info
+    config_path = common_git_dir / "config"
+    raw = _read_raw_git_config_bmad_workspace(config_path)
+    if raw is None:
+        return None, None
+    if not raw or "\x00" in raw or "\n" in raw or "\r" in raw:
+        return None, {"status": "invalid", "raw": raw, "config": str(config_path)}
+
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = common_git_dir.parent / candidate
+    resolved = _safe_resolve(candidate)
+    target = resolved if resolved is not None else Path(os.path.normpath(str(candidate)))
+
+    try:
+        st = target.stat()
+    except FileNotFoundError:
+        return None, {"status": "missing", "raw": raw, "resolved": str(target), "config": str(config_path)}
+    except OSError as error:
+        return None, {
+            "status": "unreadable",
+            "raw": raw,
+            "resolved": str(target),
+            "config": str(config_path),
+            "error": str(error),
+        }
+    if not stat.S_ISDIR(st.st_mode):
+        return None, {"status": "not_dir", "raw": raw, "resolved": str(target), "config": str(config_path)}
+
+    if target.name == "_bmad":
+        ws_root = target.parent
+        bmad_dir = target
+    else:
+        ws_root = target
+        bmad_dir = ws_root / "_bmad"
+
+    try:
+        bmad_st = bmad_dir.stat()
+    except FileNotFoundError:
+        return None, {
+            "status": "missing_bmad",
+            "raw": raw,
+            "resolved": str(ws_root),
+            "config": str(config_path),
+        }
+    except OSError as error:
+        return None, {
+            "status": "unreadable",
+            "raw": raw,
+            "resolved": str(ws_root),
+            "config": str(config_path),
+            "error": str(error),
+        }
+    if not stat.S_ISDIR(bmad_st.st_mode):
+        return None, {"status": "missing_bmad", "raw": raw, "resolved": str(ws_root), "config": str(config_path)}
+
+    final_root = _safe_resolve(ws_root) or ws_root
+    return final_root, {"status": "ok", "raw": raw, "resolved": str(final_root), "config": str(config_path)}
+
+
+def find_linked_workspace_root(start: Path | None = None) -> Path | None:
+    """Return the linked BMad workspace root from local `git config bmad.workspace`, if valid."""
+    ws_root, _diag = _resolve_workspace_link(start)
+    return ws_root
+
+
+def workspace_link_diagnostics(start: Path | None = None) -> dict[str, Any] | None:
+    """Return status metadata for local `git config bmad.workspace`, or `None` when unconfigured."""
+    _ws_root, diag = _resolve_workspace_link(start)
+    return diag
+
+
+def find_project_root(
+    start: Path | None = None,
+    *,
+    fallback_to_git: bool = False,
+    include_workspace: bool = True,
+) -> Path | None:
+    """Three-phase `_bmad/` discovery: cwd walk-up, linked-worktree `commondir`, then `bmad.workspace`."""
+    try:
+        base = Path.cwd() if start is None else start
+    except OSError:
+        return None
+    current = _safe_resolve(base)
+    if current is None:
+        return None
+    if _safe_is_file(current):
+        current = current.parent
+
+    stop_at = (find_worktree_boundary(current) or find_git_repo_root(current)) if not include_workspace else None
     git_root: Path | None = None
     for candidate in (current, *current.parents):
         if _safe_is_dir(candidate / "_bmad"):
             return candidate
         if fallback_to_git and git_root is None and _safe_exists(candidate / ".git"):
             git_root = candidate
+        if stop_at is not None and candidate == stop_at:
+            break
 
     roots = _find_worktree_roots(current)
     if roots is not None:
@@ -310,8 +603,66 @@ def find_project_root(start: Path | None = None, *, fallback_to_git: bool = Fals
         for candidate in (search_start, *search_start.parents):
             if _safe_is_dir(candidate / "_bmad"):
                 return candidate
+            if not include_workspace and candidate == main_root:
+                break
+
+    if include_workspace:
+        linked_ws = find_linked_workspace_root(current)
+        if linked_ws is not None:
+            return linked_ws
 
     return git_root if fallback_to_git else None
+
+
+def find_outer_workspace_root(project_root: Path, *, fallback_start: Path | None = None) -> Path | None:
+    """Return the outer workspace `_bmad/` root inherited by `project_root`, or `None`."""
+    resolved = _safe_resolve(project_root)
+    if resolved is None:
+        return None
+    if _safe_is_dir(resolved / "_bmad") and is_standalone(resolved):
+        return None
+
+    linked = find_linked_workspace_root(resolved) or (
+        find_linked_workspace_root(fallback_start) if fallback_start is not None else None
+    )
+    if linked is not None and linked != resolved:
+        return linked
+    for parent in resolved.parents:
+        if _safe_is_dir(parent / "_bmad"):
+            return parent
+    counterpart = _worktree_counterpart_root(resolved)
+    if counterpart is not None:
+        for parent in counterpart.parents:
+            if _safe_is_dir(parent / "_bmad"):
+                return parent
+    return None
+
+
+def is_standalone(project_root: Path) -> bool:
+    """Return True when `core.standalone = true` is set in central config layers for `project_root`."""
+    bmad_dir = project_root / "_bmad"
+    merged = merge_layers(
+        (
+            load_toml(bmad_dir / "config.toml"),
+            load_toml(project_team_config_path(project_root)),
+            _user_layer_for_root(project_root),
+        )
+    )
+    core = merged.get("core")
+    return isinstance(core, dict) and core.get("standalone") is True
+
+
+def find_bmad_roots(start: Path | None = None, *, include_workspace: bool = True) -> tuple[Path, ...]:
+    """Return ordered `_bmad/` roots (`(workspace_root, repo_root)` or `(single_root,)` or `()`)."""
+    inner = find_project_root(start, include_workspace=include_workspace)
+    if inner is None:
+        return ()
+    if not include_workspace or is_standalone(inner):
+        return (inner,)
+    outer = find_outer_workspace_root(inner, fallback_start=start)
+    if outer is not None and outer != inner:
+        return (outer, inner)
+    return (inner,)
 
 
 def _extract_project_relative(raw: str) -> str | None:
@@ -670,6 +1021,90 @@ def _user_layer_for_root(project_root: Path) -> dict[str, Any]:
     return _load_personal_custom_toml(project_root, "config.user.toml")
 
 
+def _anchor_single_path(raw: str, root: Path) -> str:
+    cleaned = raw.strip()
+    if not cleaned:
+        return raw
+    if "{project-root}" in cleaned:
+        return raw.replace("{project-root}", root.as_posix())
+    if cleaned.startswith("~") or "://" in cleaned or cleaned.startswith("{"):
+        return raw
+    if Path(cleaned).is_absolute():
+        return raw
+    return Path(os.path.normpath(str(root / cleaned))).as_posix()
+
+
+def _anchor_layer_paths(layer: dict[str, Any], root: Path) -> dict[str, Any]:
+    """Expand `{project-root}` and relative path fields on an outer layer against its own `root`."""
+    resolved_root = _safe_resolve(root) or root
+
+    def _walk(
+        node: Any,
+        path_parts: tuple[str, ...] = (),
+        *,
+        parent_table: dict[str, Any] | None = None,
+        is_path: bool = False,
+    ) -> Any:
+        if isinstance(node, dict):
+            return {
+                k: _walk(
+                    v, (*path_parts, str(k)), parent_table=node, is_path=is_path_field((*path_parts, str(k)), node)
+                )
+                for k, v in node.items()
+            }
+        if isinstance(node, list):
+            return [_walk(item, path_parts, parent_table=parent_table, is_path=is_path) for item in node]
+        if isinstance(node, str) and (is_path or "{project-root}" in node):
+            return _anchor_single_path(node, resolved_root)
+        return node
+
+    return _walk(layer)
+
+
+def _anchor_customization_file_refs(layer: dict[str, Any], root: Path) -> dict[str, Any]:
+    """Rewrite relative or `{project-root}` `file:` refs in an outer workspace customization layer against `root`."""
+    resolved_root = _safe_resolve(root) or root
+
+    def _rewrite_str(text: str) -> str:
+        def _sub(match: re.Match[str]) -> str:
+            quoted = match.group(1)
+            raw_target = quoted if quoted is not None else match.group(2)
+            stripped_tail = raw_target if quoted is not None else raw_target.rstrip(".,;:)")
+            trailing = "" if quoted is not None else raw_target[len(stripped_tail) :]
+            if not stripped_tail:
+                return match.group(0)
+            if stripped_tail.startswith("{project-root}/"):
+                rel = stripped_tail[len("{project-root}/") :]
+                anchored = (
+                    Path(os.path.normpath(str(resolved_root / rel))).as_posix() if rel else resolved_root.as_posix()
+                )
+            elif stripped_tail.startswith("{project-root}\\"):
+                rel = stripped_tail[len("{project-root}\\") :]
+                anchored = (
+                    Path(os.path.normpath(str(resolved_root / rel))).as_posix() if rel else resolved_root.as_posix()
+                )
+            elif stripped_tail.startswith(("{", "~")) or Path(stripped_tail).is_absolute():
+                return match.group(0)
+            else:
+                anchored = Path(os.path.normpath(str(resolved_root / stripped_tail))).as_posix()
+            prefix_ws = match.group(0)[: match.group(0).index("file:")]
+            formatted = f'file:"{anchored}"' if any(ch.isspace() for ch in anchored) else f"file:{anchored}"
+            return f"{prefix_ws}{formatted}{trailing}"
+
+        return _FILE_REF_RE.sub(_sub, text)
+
+    def _walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {k: _walk(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [_walk(item) for item in node]
+        if isinstance(node, str) and "file:" in node:
+            return _rewrite_str(node)
+        return node
+
+    return _walk(layer)
+
+
 def central_config_layers_for_roots(
     project_roots: Iterable[Path],
     *,
@@ -690,12 +1125,18 @@ def central_config_layers_for_roots(
         defaults_layer = load_module_defaults(skill_roots, project_roots=roots)
         if defaults_layer:
             layers.append(defaults_layer)
+    anchor_outer = len(roots) > 1
+    inner_root = roots[-1] if roots else None
     for root in roots:
         bmad_dir = root / "_bmad"
-        layers.append(load_toml(bmad_dir / "config.toml", required=require_project))
-        layers.append(load_toml(bmad_dir / "custom" / "config.toml"))
+        for layer in (
+            load_toml(bmad_dir / "config.toml", required=require_project and root == inner_root),
+            load_toml(bmad_dir / "custom" / "config.toml"),
+        ):
+            layers.append(_anchor_layer_paths(layer, root) if anchor_outer and root != inner_root else layer)
     for root in roots:
-        layers.append(_user_layer_for_root(root))
+        layer = _user_layer_for_root(root)
+        layers.append(_anchor_layer_paths(layer, root) if anchor_outer and root != inner_root else layer)
     return tuple(layers)
 
 
@@ -969,14 +1410,24 @@ def load_customization_for_roots(project_roots: Iterable[Path], skill_dir: Path)
     skill_name = skill_dir.name
     defaults = load_toml(skill_dir / "customize.toml", required=True)
     layers: list[dict[str, Any]] = [defaults]
+    anchor_outer = len(roots) > 1
+    inner_root = roots[-1] if roots else None
     for root in roots:
         custom_dir = root / "_bmad" / "custom"
-        layers.extend(_matching_rule_layers_for_file(custom_dir / "rules.toml", skill_name, defaults))
-        layers.append(load_toml(custom_dir / f"{skill_name}.toml"))
+        for layer in (
+            *_matching_rule_layers_for_file(custom_dir / "rules.toml", skill_name, defaults),
+            load_toml(custom_dir / f"{skill_name}.toml"),
+        ):
+            layers.append(
+                _anchor_layer_paths(_anchor_customization_file_refs(layer, root), root)
+                if anchor_outer and root != inner_root
+                else layer
+            )
     for root in roots:
         rules_user_path, rules_is_fallback = _resolve_personal_custom_file(root, "rules.user.toml")
+        root_user_layers: list[dict[str, Any]] = []
         if rules_user_path is not None:
-            layers.extend(
+            root_user_layers.extend(
                 _matching_rule_layers_for_file(
                     rules_user_path,
                     skill_name,
@@ -984,7 +1435,13 @@ def load_customization_for_roots(project_roots: Iterable[Path], skill_dir: Path)
                     cross_boundary=rules_is_fallback,
                 )
             )
-        layers.append(_load_personal_custom_toml(root, f"{skill_name}.user.toml"))
+        root_user_layers.append(_load_personal_custom_toml(root, f"{skill_name}.user.toml"))
+        for layer in root_user_layers:
+            layers.append(
+                _anchor_layer_paths(_anchor_customization_file_refs(layer, root), root)
+                if anchor_outer and root != inner_root
+                else layer
+            )
     merged = merge_layers(layers)
     return apply_worktree_path_fallbacks(merged, roots[-1]) if roots else merged
 
@@ -997,7 +1454,8 @@ def _extract_concrete_file_refs(value: Any) -> list[str]:
     refs: list[str] = []
     if isinstance(value, str):
         for match in _FILE_REF_RE.finditer(value):
-            target = match.group(1).strip().rstrip(".,;:)")
+            quoted = match.group(1)
+            target = quoted.strip() if quoted is not None else match.group(2).strip().rstrip(".,;:)")
             if target.startswith("{project-root}/"):
                 target = target[len("{project-root}/") :]
             elif target.startswith("{project-root}\\"):
@@ -1380,8 +1838,36 @@ def check_central_config(
             errors.append({"kind": "invalid-toml", "file": str(setup_cfg), "key": "", "message": str(error)})
             continue
         setup_core = setup_data.get("core")
-        if isinstance(setup_core, dict):
+        if setup_core is not None and not isinstance(setup_core, dict):
+            errors.append(
+                {
+                    "kind": "type-mismatch",
+                    "file": str(setup_cfg),
+                    "key": "core",
+                    "message": f"`core` must be a table, got {type(setup_core).__name__}",
+                }
+            )
+        elif isinstance(setup_core, dict):
             setup_core_keys.update(str(k) for k in setup_core)
+            for key, value in setup_core.items():
+                if key in ("project_name", "output_folder", "active_initiative") and not isinstance(value, str):
+                    errors.append(
+                        {
+                            "kind": "type-mismatch",
+                            "file": str(setup_cfg),
+                            "key": f"core.{key}",
+                            "message": f"`core.{key}` must be a string, got {type(value).__name__}",
+                        }
+                    )
+                elif key == "standalone" and not isinstance(value, bool):
+                    errors.append(
+                        {
+                            "kind": "type-mismatch",
+                            "file": str(setup_cfg),
+                            "key": f"core.{key}",
+                            "message": f"`core.{key}` must be a bool, got {type(value).__name__}",
+                        }
+                    )
         setup_mods = setup_data.get("modules")
         if isinstance(setup_mods, dict):
             for code, mod_table in setup_mods.items():
@@ -1447,6 +1933,15 @@ def check_central_config(
                                     "file": str(path),
                                     "key": f"core.{key}",
                                     "message": f"`core.{key}` must be a string, got {type(value).__name__}",
+                                }
+                            )
+                        elif key == "standalone" and not isinstance(value, bool):
+                            errors.append(
+                                {
+                                    "kind": "type-mismatch",
+                                    "file": str(path),
+                                    "key": f"core.{key}",
+                                    "message": f"`core.{key}` must be a bool, got {type(value).__name__}",
                                 }
                             )
             if "modules" in data:
@@ -1590,6 +2085,17 @@ def check_central_config(
                         "message": str(error),
                     }
                 )
+
+    link_diag = workspace_link_diagnostics(roots[-1])
+    if link_diag is not None and link_diag.get("status") != "ok":
+        warnings.append(
+            {
+                "kind": "broken-workspace-link",
+                "file": str(link_diag.get("config", "")),
+                "key": "bmad.workspace",
+                "message": f"git config bmad.workspace target is unusable ({link_diag.get('status')}): {link_diag.get('raw', '')}",
+            }
+        )
 
     return {
         "ok": len(errors) == 0,

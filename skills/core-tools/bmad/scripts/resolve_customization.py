@@ -16,9 +16,10 @@ try:
     from config_utils import (
         ConfigError,
         check_customization,
+        find_bmad_roots,
         find_project_root,
         has_matching_custom_rule,
-        load_customization,
+        load_customization_for_roots,
         worktree_fallback_custom_file_path,
     )
 except ModuleNotFoundError as error:
@@ -136,6 +137,11 @@ def main() -> int:
         action="store_true",
         help="Validate overrides and matching cross-skill rules against shipped customize.toml schema and local file: refs.",
     )
+    parser.add_argument(
+        "--no-workspace",
+        action="store_true",
+        help="Read only the resolved repo's own _bmad/ root without inheriting an outer workspace root.",
+    )
     args = parser.parse_args()
 
     if args.check and args.key:
@@ -150,11 +156,17 @@ def main() -> int:
             project_root = candidates[0] if candidates else None
             if project_root is not None:
                 warn_on_masked_override(project_root, candidates[1:], skill_dir.name)
+        if project_root is None:
+            roots: tuple[Path, ...] = ()
+        elif args.no_workspace:
+            roots = (project_root,)
+        else:
+            roots = find_bmad_roots(project_root) or (project_root,)
         if args.check:
-            report = check_customization((project_root,) if project_root is not None else (), skill_dir)
+            report = check_customization(roots, skill_dir)
             write_json_stdout(report)
             return 0 if report["ok"] else 1
-        merged = load_customization(project_root, skill_dir)
+        merged = load_customization_for_roots(roots, skill_dir)
     except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1

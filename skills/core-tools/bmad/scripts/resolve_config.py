@@ -20,8 +20,9 @@ try:
         MODEL_TIERS,
         ConfigError,
         apply_worktree_path_fallbacks,
-        central_config_layers,
+        central_config_layers_for_roots,
         check_central_config,
+        find_bmad_roots,
         find_project_root,
         merge_layers,
         resolve_artifact_destinations,
@@ -186,6 +187,11 @@ def main() -> int:
         action="store_true",
         help="Validate _bmad/custom/config*.toml keys and structured blocks against core schema and installed module manifests.",
     )
+    parser.add_argument(
+        "--no-workspace",
+        action="store_true",
+        help="Read only the resolved repo's own _bmad/ root without inheriting an outer workspace root.",
+    )
     args = parser.parse_args()
 
     if args.check and (
@@ -220,13 +226,15 @@ def main() -> int:
             )
             return 1
         skill_roots = tuple(root.resolve() for root in args.root) or None
+        roots = (project_root,) if args.no_workspace else (find_bmad_roots(project_root) or (project_root,))
+        effective_root = roots[-1]
         if args.check:
-            report = check_central_config((project_root,), skill_roots=skill_roots)
+            report = check_central_config(roots, skill_roots=skill_roots)
             write_json_stdout(report)
             return 0 if report["ok"] else 1
-        layers = central_config_layers(project_root, require_project=True, skill_roots=skill_roots)
+        layers = central_config_layers_for_roots(roots, require_project=True, skill_roots=skill_roots)
         merged = merge_layers(layers)
-        resolved_merged = apply_worktree_path_fallbacks(merged, project_root)
+        resolved_merged = apply_worktree_path_fallbacks(merged, effective_root)
     except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1
@@ -249,7 +257,7 @@ def main() -> int:
             resolved_blocks["knowledge_sources"] = resolve_knowledge_sources(
                 layers,
                 scopes=args.scope or None,
-                project_root=project_root,
+                project_root=effective_root,
                 include_disabled=args.include_disabled,
                 include_general=not args.no_general,
                 legacy_external_sources=legacy_sources,
@@ -263,7 +271,7 @@ def main() -> int:
                 categories=args.for_categories or None,
                 artifact_format=args.artifact_format,
                 modes=args.modes or None,
-                project_root=project_root,
+                project_root=effective_root,
                 include_disabled=args.include_disabled,
                 legacy_external_handoffs=legacy_handoffs,
             )

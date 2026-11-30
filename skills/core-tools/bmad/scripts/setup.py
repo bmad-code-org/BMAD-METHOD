@@ -168,12 +168,17 @@ from config_utils import (  # noqa: E402
 )
 from config_utils import (
     ConfigError,
+    _anchor_layer_paths,
+    find_git_repo_root,
+    find_linked_workspace_root,
     find_local_bmad_root,
+    find_outer_workspace_root,
     find_project_root,
     find_worktree_boundary,
     find_worktree_root,
     load_cross_boundary_toml,
     resolve_worktree_path_fallback,
+    workspace_link_diagnostics,
     worktree_fallback_user_config_candidate,
     worktree_fallback_user_config_path,
 )
@@ -274,15 +279,23 @@ def _resolve_cli_project_root(args: argparse.Namespace, parser: argparse.Argumen
     is_read_only = bool(args.status or args.list_config_questions or args.source_record is not None)
     if is_read_only:
         return find_project_root() or Path.cwd().resolve()
-    boundary = find_worktree_boundary()
+    wt_boundary = find_worktree_boundary()
+    boundary = wt_boundary or find_git_repo_root()
     local = find_local_bmad_root(stop_at=boundary)
     if local is not None:
         return local
     discovered = find_project_root()
     if discovered is not None:
+        linked_ws = find_linked_workspace_root()
+        if linked_ws is not None and discovered == linked_ws:
+            via = "outside the current repository (via bmad.workspace)"
+        elif wt_boundary is not None:
+            via = "via linked git worktree"
+        else:
+            via = "outside the current repository"
         raise RuntimeError(
-            f"found _bmad/ at {discovered} via linked git worktree; pass --project-root {discovered} "
-            f"to modify it explicitly, or --project-root {Path.cwd().resolve()} to set up locally"
+            f"found _bmad/ at {discovered} {via}; "
+            f"pass --project-root {discovered} to modify it explicitly, or --project-root {Path.cwd().resolve()} to set up locally"
         )
     parser.error("--project-root is required when no _bmad/ exists at or above the working directory")
     raise AssertionError("unreachable")
@@ -598,11 +611,59 @@ def payload(skill_root: Path) -> tuple[Path, Path]:
     return (scripts_src, config_src)
 
 
+def _merge_outer_dicts(base: dict, over: dict) -> dict:
+    out = copy.deepcopy(base)
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _merge_outer_dicts(out[key], value)
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def _outer_workspace_layers(project_root: Path) -> tuple[Path | None, dict, dict]:
+    """Read-only outer workspace team and user config layers inherited by `project_root`, if any."""
+    try:
+        outer_root = find_outer_workspace_root(project_root)
+    except ConfigError:
+        return None, {}, {}
+    if outer_root is None:
+        return None, {}, {}
+    outer_team: dict = {}
+    for cfg_path in (outer_root / "_bmad" / "config.toml", outer_root / "_bmad" / "custom" / "config.toml"):
+        try:
+            data = load_cross_boundary_toml(cfg_path)
+        except Exception:
+            data = {}
+        if isinstance(data, dict) and data:
+            outer_team = _merge_outer_dicts(outer_team, data)
+    outer_user: dict = {}
+    user_candidate = user_config_path(outer_root)
+    if not present(user_candidate):
+        user_candidate = worktree_fallback_user_config_path(outer_root) or user_candidate
+    try:
+        user_data = load_cross_boundary_toml(user_candidate)
+    except Exception:
+        user_data = {}
+    if isinstance(user_data, dict):
+        outer_user = user_data
+    return outer_root, outer_team, outer_user
+
+
 def team_config_plan(project_root: Path, config_src: Path) -> tuple[str | None, dict, str]:
     """The team file's text, its values with the template's new keys filled in, and the text setup would write."""
     template_text = fill_team_config(config_src.read_text(encoding="utf-8"), project_root)
     template = parse_toml(template_text, config_src)
     existing_text, existing = existing_team_config(project_root)
+    outer_root, outer_team, _outer_user = _outer_workspace_layers(project_root)
+    if (
+        outer_root is not None
+        and lookup(outer_team, ("core", "output_folder")) is not _MISSING
+        and lookup(existing, ("core", "output_folder")) is _MISSING
+        and isinstance(template.get("core"), dict)
+    ):
+        # Preserve workspace-inherited output_folder instead of stamping a repo default over it.
+        template["core"].pop("output_folder", None)
     merged = fill_keep(template, existing)
     if not isinstance(merged, dict):
         raise Exception(f"invalid team config: {project_root / '_bmad' / 'config.toml'}")
@@ -1906,6 +1967,7 @@ def status_report(
         module=code,
     )
     settled = ("current", "ahead", "plugin-managed", "pinned", "could-not-check")
+    link_diag = workspace_link_diagnostics(project_root) or workspace_link_diagnostics()
     return {
         "mode": "status",
         "module": code,
@@ -1915,6 +1977,7 @@ def status_report(
         "custom_gitignore": gitignore_state,
         "scopes": scopes,
         **({"scope_warning": scopes["warning"]} if scopes["warning"] else {}),
+        **({"workspace_link": link_diag} if link_diag is not None else {}),
         "modules": modules,
         "missing_module_records": list(installation.missing_records),
         "duplicate_skills": duplicates_json(
@@ -2266,14 +2329,19 @@ def find_pending_questions(
     project_root: Path,
 ) -> tuple[ConfigQuestion, ...]:
     """A team question is pending once per project, a user question once per person."""
+    outer_root, outer_team, outer_user = _outer_workspace_layers(project_root)
     pending: list[ConfigQuestion] = []
     for installed in modules:
         for question in installed.questions:
             path = ("modules", question.module, *question.key.split("."))
             if question.scope == "user":
-                answered = has_path(user_config, path, user_config_path(project_root))
+                answered = has_path(user_config, path, user_config_path(project_root)) or (
+                    outer_root is not None and has_path(outer_user, path, user_config_path(outer_root))
+                )
             else:
-                answered = has_path(config, path, project_root / "_bmad" / "config.toml")
+                answered = has_path(config, path, project_root / "_bmad" / "config.toml") or (
+                    outer_root is not None and has_path(outer_team, path, outer_root / "_bmad" / "config.toml")
+                )
             if not answered:
                 pending.append(
                     question._replace(default=question.default.replace("{directory_name}", project_root.name))
@@ -2458,8 +2526,12 @@ def fill_team_config(text: str, project_root: Path) -> str:
 
 
 def _output_folder_details(config_text: str, project_root: Path) -> tuple[Path, bool]:
-    """Return `(output_path, is_worktree_fallback)` from the last config layer setting `core.output_folder`."""
-    layers = [tomllib.loads(config_text)]
+    """Return `(output_path, is_external)` from the highest-precedence layer setting `core.output_folder`."""
+    outer_root, outer_team, outer_user = _outer_workspace_layers(project_root)
+    layers: list[tuple[dict, bool]] = []
+    if outer_root is not None and outer_team:
+        layers.append((_anchor_layer_paths(outer_team, outer_root), True))
+    layers.append((tomllib.loads(config_text), False))
     team_custom = project_root / "_bmad" / "custom" / "config.toml"
     try:
         has_team_custom = team_custom.is_file()
@@ -2467,9 +2539,11 @@ def _output_folder_details(config_text: str, project_root: Path) -> tuple[Path, 
         has_team_custom = False
     if has_team_custom:
         try:
-            layers.append(parse_toml(team_custom.read_text(encoding="utf-8-sig"), team_custom))
+            layers.append((parse_toml(team_custom.read_text(encoding="utf-8-sig"), team_custom), False))
         except OSError:
             pass
+    if outer_root is not None and outer_user:
+        layers.append((_anchor_layer_paths(outer_user, outer_root), True))
     local_user = project_root / "_bmad" / "custom" / "config.user.toml"
     try:
         local_user_present = present(local_user)
@@ -2479,21 +2553,26 @@ def _output_folder_details(config_text: str, project_root: Path) -> tuple[Path, 
         has_local_user = False
     if has_local_user:
         try:
-            layers.append(parse_toml(local_user.read_text(encoding="utf-8-sig"), local_user))
+            layers.append((parse_toml(local_user.read_text(encoding="utf-8-sig"), local_user), False))
         except OSError:
             pass
     elif not local_user_present:
         fallback_user = worktree_fallback_user_config_path(project_root)
         if fallback_user is not None:
-            layers.append(load_cross_boundary_toml(fallback_user))
+            layers.append((load_cross_boundary_toml(fallback_user), False))
     folder = ""
-    for layer in layers:
+    is_external = False
+    for layer, layer_external in layers:
         core = layer.get("core")
         value = core.get("output_folder") if isinstance(core, dict) else None
         if isinstance(value, str):
             folder = value
+            is_external = layer_external
     folder = folder or "_bmad-output"
     root = project_root.resolve()
+    if is_external:
+        candidate = Path(folder)
+        return (candidate if candidate.is_absolute() else (root / candidate)), True
     fallback = resolve_worktree_path_fallback(folder, root)
     if fallback is not None:
         return fallback, True

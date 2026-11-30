@@ -1,7 +1,7 @@
 ---
 title: "Team Adoption and Shared Rules"
-when: "Team _bmad/custom/, rules.toml, AGENTS.md, hooks, .user.toml"
-tags: [team, adoption, customization, config, rules, baseline, overrides, user-toml]
+when: "Team _bmad/custom/, rules.toml, AGENTS.md, hooks, .user.toml, polyrepo, worktrees, standalone, skill placement"
+tags: [team, adoption, customization, config, rules, baseline, overrides, user-toml, polyrepo, workspace, standalone, worktree]
 related: [bmad-customize/customization, bmad-facilitate/facilitate]
 ---
 
@@ -30,3 +30,14 @@ Teams share conventions through committed files under `{project-root}/_bmad/cust
 - **Completion hooks (`on_complete`):** Post-run actions such as publishing after explicit confirmation.
 - **Templates & extensions:** Extend shipped templates with `extends: <id>` in `_bmad/custom/facilitate-templates/` so upstream updates still arrive.
 - **Weekly baseline promotion:** Experiment in `.user.toml` files and promote proven rules into committed team `.toml` files.
+
+## Workspace and multi-repo layouts
+
+Choose how `_bmad/` maps to your repositories; installed skills can live in any project or global tool folder independently:
+
+- **Single repo:** Put `_bmad/` in the repository root.
+- **Shared-parent polyrepo:** Put workspace `_bmad/` in the parent folder above sibling repos so every repo inherits team/personal config and output folders, while an individual repo may still keep its own `_bmad/` layered on top.
+- **Scattered polyrepo:** When repos sit in separate folders without a common `_bmad/` parent, run `git config bmad.workspace <path-to-workspace>` inside each repo so local git config points to the shared workspace `_bmad/`.
+- **Out-of-tree worktrees:** Linked git worktrees automatically resolve their main checkout's `_bmad/` via git `commondir` (and fall back read-only to main-checkout `*.user.toml` files).
+- **Standalone opt-out:** Set `core.standalone = true` in a repo's `_bmad/config.toml`, `_bmad/custom/config.toml`, or `config.user.toml` (or pass `--no-workspace`) to block outer workspace inheritance cleanly.
+- **Harness skill placement:** Harnesses that stop skill discovery at `.git` (such as Antigravity) will not load skills placed only above sibling repos; install skills user-globally or inside each repo instead, separate from `_bmad/`.
