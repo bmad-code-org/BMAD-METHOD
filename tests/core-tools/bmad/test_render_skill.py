@@ -125,9 +125,14 @@ class PublishInternalsTests(unittest.TestCase):
         failure = FileNotFoundError(2, "No such file or directory", too_long)
         with tempfile.TemporaryDirectory() as temp_dir, mock.patch.object(Path, "write_bytes", side_effect=failure):
             with mock.patch.object(rs, "_WINDOWS", True):
-                with self.assertRaisesRegex(rs.RenderError, "enable Windows long paths"):
+                with self.assertRaisesRegex(rs.RenderError, "No such file or directory.*enable Windows long paths"):
                     rs._publish(Path(temp_dir) / "generation", {"workflow.md": b"hello\n"}, manifest)
             with mock.patch.object(rs, "_WINDOWS", False), self.assertRaises(FileNotFoundError):
+                rs._publish(Path(temp_dir) / "generation", {"workflow.md": b"hello\n"}, manifest)
+        # Another error on a long path keeps its own cause.
+        disk_full = OSError(28, "No space left on device", too_long)
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.object(Path, "write_bytes", side_effect=disk_full):
+            with mock.patch.object(rs, "_WINDOWS", True), self.assertRaisesRegex(OSError, "No space left on device"):
                 rs._publish(Path(temp_dir) / "generation", {"workflow.md": b"hello\n"}, manifest)
 
     @unittest.skipIf(sys.platform == "win32", "POSIX mode bits")
@@ -1250,7 +1255,7 @@ class RenderSkillTests(unittest.TestCase):
             home=ws.outer / "home",
         )
         linked_printed = self._entry(linked_result, ws_linked.project, linked_skill)
-        expected_ns = f"consumer-{hashlib.sha256(str(ws_linked.project.resolve()).encode('utf-8')).hexdigest()[:12]}"
+        expected_ns = _namespace_dir(ws_linked.project, linked_skill.name).name
         self.assertEqual(linked_printed.parent.parent.name, expected_ns)
 
     def test_project_root_optional_walks_up_from_cwd_or_halts_when_missing(self):

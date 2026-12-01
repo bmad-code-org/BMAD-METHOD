@@ -703,12 +703,14 @@ def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, A
             "pass --project-root pointing to a writable project directory or relax sandbox write restrictions"
         ) from error
     except OSError as error:
-        # Windows reports a path past MAX_PATH as a missing file or a bad name, which hides the cause.
+        # Windows reports a path past MAX_PATH as a missing file (WinError 2 or 3) or a name too long (206),
+        # which hides the cause; any other error keeps its own message.
         name = str(error.filename or "")
-        if _WINDOWS and len(name) >= _WINDOWS_PATH_LIMIT:
+        too_long = isinstance(error, FileNotFoundError) or getattr(error, "winerror", None) == 206
+        if _WINDOWS and too_long and len(name) >= _WINDOWS_PATH_LIMIT:
             raise RenderError(
-                f"render snapshot path is {len(name)} characters, past what Windows allows without long paths: "
-                f"{name}; enable Windows long paths (LongPathsEnabled) or move the project to a shorter path"
+                f"{error}; the path is {len(name)} characters, likely past what Windows allows without long paths: "
+                "enable Windows long paths (LongPathsEnabled) or move the project to a shorter path"
             ) from error
         raise
 
