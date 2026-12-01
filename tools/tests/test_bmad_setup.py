@@ -1916,7 +1916,8 @@ class BmadSetupRepairTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(written.returncode, 0, written.stderr)
-            self.assertIn("notion", (bmad / "custom" / "config.user.toml").read_text(encoding="utf-8"))
+            user = tomllib.loads((bmad / "custom" / "config.user.toml").read_text(encoding="utf-8"))
+            self.assertEqual(user["core"]["tooling"]["preferred"]["docs"], "notion")
 
             # Simulate an older project with leaked shared scripts and legacy module .gitkeep / pick_methods.py.
             for leaked in ("setup.py", "migrate_v6.py", "validate_manifests.py", "stamp_release.py"):
