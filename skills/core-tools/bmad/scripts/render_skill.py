@@ -55,6 +55,9 @@ _PARAMETER = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
 # Bump when a skill comes to depend on new renderer behavior, and raise the
 # `--require-version` its SKILL.md passes, so a stale project copy halts.
 RENDERER_VERSION = 2
+_WINDOWS = os.name == "nt"
+# MAX_PATH (260) less the 12 characters Windows keeps free when it creates a folder.
+_WINDOWS_PATH_LIMIT = 248
 
 
 def _hash_bytes(content: bytes) -> str:
@@ -671,7 +674,8 @@ def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, A
         # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
         # for a name collision and tries the next name, some two billion times. The render
         # would hang in a folder it cannot write to instead of halting.
-        staging = destination.parent / f".staging-{os.urandom(8).hex()}"
+        # No longer than the generation name, so staging never sets the longest path.
+        staging = destination.parent / f".staging-{os.urandom(4).hex()}"
         staging.mkdir(mode=0o700)
         try:
             for name, content in outputs.items():
@@ -698,6 +702,15 @@ def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, A
             f"permission denied writing render snapshot under {destination.parent}: {error}; "
             "pass --project-root pointing to a writable project directory or relax sandbox write restrictions"
         ) from error
+    except OSError as error:
+        # Windows reports a path past MAX_PATH as a missing file or a bad name, which hides the cause.
+        name = str(error.filename or "")
+        if _WINDOWS and len(name) >= _WINDOWS_PATH_LIMIT:
+            raise RenderError(
+                f"render snapshot path is {len(name)} characters, past what Windows allows without long paths: "
+                f"{name}; enable Windows long paths (LongPathsEnabled) or move the project to a shorter path"
+            ) from error
+        raise
 
 
 def render(
@@ -740,7 +753,9 @@ def render(
     root_hash = _hash_bytes(str(project_root).encode("utf-8"))[:12]
     slug = re.sub(r"[^a-z0-9]+", "-", project_root.name.lower()).strip("-") or "project"
     slug = slug[:80].rstrip("-") or "project"
-    namespace = project_root / "_bmad" / "render" / skill_dir.name / f"{slug}-{root_hash}"
+    # The hash alone keeps projects sharing one `_bmad/` apart: the folder already sits in the project, and
+    # repeating its name there pushed snapshots past the Windows path limit. The manifest keeps the slug.
+    namespace = project_root / "_bmad" / "render" / skill_dir.name / root_hash
 
     def render_pass(destination: Path) -> tuple[_RenderContext, dict[str, str]]:
         context = _RenderContext(

@@ -78,11 +78,8 @@ def _markdown(directory: Path) -> str:
 
 
 def _namespace_dir(project: Path, skill_name: str) -> Path:
-    root = str(project.resolve())
-    slug = re.sub(r"[^a-z0-9]+", "-", project.name.lower()).strip("-") or "project"
-    slug = slug[:80].rstrip("-") or "project"
-    root_hash = hashlib.sha256(root.encode("utf-8")).hexdigest()[:12]
-    return project / "_bmad" / "render" / skill_name / f"{slug}-{root_hash}"
+    root_hash = hashlib.sha256(str(project.resolve()).encode("utf-8")).hexdigest()[:12]
+    return project / "_bmad" / "render" / skill_name / root_hash
 
 
 class PublishInternalsTests(unittest.TestCase):
@@ -121,6 +118,17 @@ class PublishInternalsTests(unittest.TestCase):
             (dest / "manifest.json").write_text("{", encoding="utf-8")
             with self.assertRaisesRegex(rs.RenderError, "corrupt existing"):
                 rs._publish(dest, outputs, manifest)
+
+    def test_a_path_past_the_windows_limit_names_the_cause(self):
+        manifest = {"schema_version": 1, "outputs": {"workflow.md": rs._hash_bytes(b"hello\n")}}
+        too_long = "C:/" + "x" * rs._WINDOWS_PATH_LIMIT
+        failure = FileNotFoundError(2, "No such file or directory", too_long)
+        with tempfile.TemporaryDirectory() as temp_dir, mock.patch.object(Path, "write_bytes", side_effect=failure):
+            with mock.patch.object(rs, "_WINDOWS", True):
+                with self.assertRaisesRegex(rs.RenderError, "enable Windows long paths"):
+                    rs._publish(Path(temp_dir) / "generation", {"workflow.md": b"hello\n"}, manifest)
+            with mock.patch.object(rs, "_WINDOWS", False), self.assertRaises(FileNotFoundError):
+                rs._publish(Path(temp_dir) / "generation", {"workflow.md": b"hello\n"}, manifest)
 
     @unittest.skipIf(sys.platform == "win32", "POSIX mode bits")
     def test_new_generation_gets_the_umask_mode(self):
@@ -1131,11 +1139,14 @@ class RenderSkillTests(unittest.TestCase):
             with self.assertRaisesRegex(rs.RenderError, "ambiguous config value `k`"):
                 rs._resolve_short_config(differing, "k", root)
 
-    def test_long_project_basename_is_bounded_in_the_snapshot_namespace(self):
-        ws = self._workspace(name="project-" + ("x" * 220))
+    def test_the_project_name_stays_out_of_the_snapshot_path(self):
+        ws = self._workspace(name="project-" + ("x" * 100))
         skill = self._skill(ws, "bmad-build")
         workflow = rs.render(ws.project, skill)
-        self.assertLessEqual(len(workflow.parent.parent.name), 93)
+        self.assertEqual(workflow.parent.parent, _namespace_dir(ws.project, skill.name))
+        self.assertNotIn("xxx", workflow.relative_to(ws.project).as_posix())
+        manifest = json.loads((workflow.parent / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["project_slug"], "project-" + "x" * 72)
 
     def test_snapshot_paths_stay_opaque_when_the_project_name_looks_like_tokens(self):
         ws = self._workspace(name="{{ workflow.on_complete }}-{{ config.output_folder }}")
