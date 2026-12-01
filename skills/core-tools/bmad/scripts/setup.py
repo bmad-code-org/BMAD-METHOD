@@ -187,6 +187,7 @@ SHARED_SCRIPTS = frozenset(
     {
         "bmod_utils.py",
         "config_utils.py",
+        "detect_env.py",
         "frontmatter.py",
         "knowledge.py",
         "list_templates.py",

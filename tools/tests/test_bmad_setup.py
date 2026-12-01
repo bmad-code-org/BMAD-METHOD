@@ -1906,6 +1906,18 @@ class BmadSetupRepairTests(unittest.TestCase):
             self.assertFalse((bmad / "quiet").exists())
             self.assertTrue(status_report(self, project, skill)["current"])
 
+            # Another skill writes structured [core] blocks through the shared copy, as bmad-customize does.
+            written = subprocess.run(
+                [sys.executable, str(bmad / "scripts" / "detect_env.py"), "write", "--scope", "project"]
+                + ["--project-root", str(project), "--input", "-"],
+                input='{"tooling": {"preferred": {"docs": "notion"}}}',
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(written.returncode, 0, written.stderr)
+            self.assertIn("notion", (bmad / "custom" / "config.user.toml").read_text(encoding="utf-8"))
+
             # Simulate an older project with leaked shared scripts and legacy module .gitkeep / pick_methods.py.
             for leaked in ("setup.py", "migrate_v6.py", "validate_manifests.py", "stamp_release.py"):
                 write(bmad / "scripts" / leaked, "# legacy\n")
