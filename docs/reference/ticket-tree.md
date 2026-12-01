@@ -233,4 +233,6 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
 | `move <from> <ref> <to>` | Moves an entry, its leaf file, and its plan to another folder under that folder's `next_id` and rewrites every `after` pointing to it |
 
+Commands that rewrite a file keep its line endings (CRLF when most of its lines use CRLF) and its UTF-8 byte-order mark; files they create use LF on every platform.
+
 Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).

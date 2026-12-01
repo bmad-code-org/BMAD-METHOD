@@ -2304,10 +2304,11 @@ def edit_frontmatter(path: Path, values: dict) -> str:
 
 
 def encode_like(text: str, old: bytes | None) -> bytes:
-    """Text as the file held it: CRLF and a byte-order mark kept when its old bytes had them, LF for a new file on
-    every platform. Encoded before the file is opened, so a failure leaves the file as it was."""
-    data = text.encode("utf-8")
-    if old and b"\r\n" in old:
+    """Text as the file held it: CRLF when most of its old lines ended so, a byte-order mark kept when it had one, LF
+    for a new file on every platform. Encoded before the file is opened, so a failure leaves the file as it was."""
+    data = text.replace("\r\n", "\n").encode("utf-8")
+    crlf = old.count(b"\r\n") if old else 0
+    if crlf and crlf > old.count(b"\n") - crlf:
         data = data.replace(b"\n", b"\r\n")
     if old and old.startswith(codecs.BOM_UTF8):
         data = codecs.BOM_UTF8 + data

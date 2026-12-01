@@ -1842,6 +1842,22 @@ covers = ["R2", "R3"]
         self.assertNotIn(b"\r", dest)
         self.assertNotIn(b"\r", (tk(pricing) / "story-logout.md").read_bytes())
 
+        # A note on a pulled story file keeps that file's CRLF and byte-order mark.
+        leaf = tk(pricing) / "story-logout.md"
+        leaf.write_bytes(bom + leaf.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(run("note", str(pricing), str(moved), "leaf note").returncode, 0)
+        raw = leaf.read_bytes()
+        self.assertTrue(raw.startswith(bom))
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
+        self.assertIn(b"- leaf note\r\n", raw)
+
+    def test_a_write_follows_most_of_the_files_lines_and_gives_a_new_file_lf(self):
+        encode_like = load_tickets().encode_like
+        self.assertEqual(encode_like("a\nb\n", b"x\r\ny\r\nz\n"), b"a\r\nb\r\n")
+        self.assertEqual(encode_like("a\nb\n", b"x\ny\nz\r\n"), b"a\nb\n")  # one stray CRLF does not convert the file
+        self.assertEqual(encode_like("a\r\nb\n", None), b"a\nb\n")  # CRLF inside new text, such as a description
+        self.assertEqual(encode_like("a\n", b"\xef\xbb\xbfx\n"), b"\xef\xbb\xbfa\n")
+
     def test_move_takes_the_entry_its_file_and_plan_along_and_rewrites_every_after(self):
         pricing = self.pricing()
         self.breakdown_epic()
