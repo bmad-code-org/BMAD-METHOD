@@ -1817,6 +1817,31 @@ covers = ["R2", "R3"]
         r = self.mirror([{"tracker_id": "cart-e", "tracker_status": "done"}])
         self.assertEqual([c["folder"] for c in json.loads(r.stdout)["containers"]], ["epic-cart"])
 
+    def test_note_add_move_and_pull_keep_each_files_line_endings_and_byte_order_mark(self):
+        bom = b"\xef\xbb\xbf"
+        pricing = self.pricing()
+        cart_text = '[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\nnotes = ["first"]\n\n'
+        cart_text += '[[entry]]\nid = 2\ntype = "story"\ntitle = "Logout"\n'
+        (tk(self.epic) / "tickets.toml").write_bytes(bom + cart_text.replace("\n", "\r\n").encode())
+        (tk(pricing) / "tickets.toml").write_bytes((tk(pricing) / "tickets.toml").read_bytes().replace(b"\r\n", b"\n"))
+
+        self.assertEqual(run("note", str(self.epic), "1", "second").returncode, 0)
+        r = run("add", str(self.epic), stdin=json.dumps({"type": "story", "title": "Profile"}))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = run("move", str(self.epic), "2", str(pricing))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        moved = json.loads(r.stdout)["id"]
+        self.assertEqual(run("pull", str(pricing), str(moved)).returncode, 0)
+
+        cart = (tk(self.epic) / "tickets.toml").read_bytes()
+        self.assertTrue(cart.startswith(bom))
+        self.assertNotIn(b"\n", cart.replace(b"\r\n", b""))
+        self.assertIn(b"second", cart)
+        dest = (tk(pricing) / "tickets.toml").read_bytes()
+        self.assertFalse(dest.startswith(bom))
+        self.assertNotIn(b"\r", dest)
+        self.assertNotIn(b"\r", (tk(pricing) / "story-logout.md").read_bytes())
+
     def test_move_takes_the_entry_its_file_and_plan_along_and_rewrites_every_after(self):
         pricing = self.pricing()
         self.breakdown_epic()

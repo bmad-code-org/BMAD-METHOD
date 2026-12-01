@@ -2255,18 +2255,16 @@ def write_leaf(t: dict, tree: dict, root: Path | None) -> Path:
         "risk": t["risk"] or None,
         "estimate": frontmatter.Quoted(str(t["estimate"])) if t["estimate"] != "" else None,
     }
-    path.write_text(
-        PULLED.format(
-            frontmatter=frontmatter.dump({k: v for k, v in fields.items() if v is not None}, flow_lists=True),
-            heading=t["title"],
-            parent=parent,
-            description=t["description"],
-            verify=t["verify"],
-            references="".join(f"- {r}\n" for r in t["references"]),
-            notes="\n## Notes\n\n" + "".join(f"- {n}\n" for n in notes) if notes else "",
-        ),
-        encoding="utf-8",
+    text = PULLED.format(
+        frontmatter=frontmatter.dump({k: v for k, v in fields.items() if v is not None}, flow_lists=True),
+        heading=t["title"],
+        parent=parent,
+        description=t["description"],
+        verify=t["verify"],
+        references="".join(f"- {r}\n" for r in t["references"]),
+        notes="\n## Notes\n\n" + "".join(f"- {n}\n" for n in notes) if notes else "",
     )
+    path.write_bytes(encode_like(text, None))
     t["file"] = path.name
     return path
 
@@ -2301,13 +2299,19 @@ def edit_frontmatter(path: Path, values: dict) -> str:
         ok = False
     if not ok:
         raise TicketError(f"{path.name}: {', '.join(values)} cannot be edited in place; edit the frontmatter by hand")
-    data = text.encode("utf-8")  # before the file is opened, so a failure leaves the file as it was
-    if b"\r\n" in raw:
-        data = data.replace(b"\n", b"\r\n")
-    if raw.startswith(codecs.BOM_UTF8):
-        data = codecs.BOM_UTF8 + data
-    path.write_bytes(data)
+    path.write_bytes(encode_like(text, raw))
     return text
+
+
+def encode_like(text: str, old: bytes | None) -> bytes:
+    """Text as the file held it: CRLF and a byte-order mark kept when its old bytes had them, LF for a new file on
+    every platform. Encoded before the file is opened, so a failure leaves the file as it was."""
+    data = text.encode("utf-8")
+    if old and b"\r\n" in old:
+        data = data.replace(b"\n", b"\r\n")
+    if old and old.startswith(codecs.BOM_UTF8):
+        data = codecs.BOM_UTF8 + data
+    return data
 
 
 def cmd_mark(args) -> dict:
@@ -2566,7 +2570,7 @@ def cmd_note(args) -> dict:
             body = f"{section}{sep}- {note}\n" + (f"\n{body[end:]}" if nxt else "")
         else:
             body = body.rstrip("\n") + f"\n\n## Notes\n\n- {note}\n"
-        path.write_text(body, encoding="utf-8")
+        path.write_bytes(encode_like(body, path.read_bytes()))
         return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
     path = home / BREAKDOWN
     where = f"{shown(home)}/{BREAKDOWN}"
@@ -2594,7 +2598,7 @@ def cmd_note(args) -> dict:
     if not ok:
         raise TicketError(f"{where}: entry {t['id']}'s `notes` must sit on one line to be added to")
     tables[i] = new
-    path.write_text(head + "".join(tables), encoding="utf-8")
+    path.write_bytes(encode_like(head + "".join(tables), path.read_bytes()))
     return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
 
 
@@ -2669,7 +2673,7 @@ def cmd_add(args) -> dict:
     old = path.read_bytes() if path.is_file() else None
     text = read_text(path) if old is not None else ""
     # Encoded before the file is opened, so text that cannot be written leaves the file as it was.
-    data = ((text.rstrip("\n") + "\n\n" if text.strip() else "") + block).encode("utf-8")
+    data = encode_like((text.rstrip("\n") + "\n\n" if text.strip() else "") + block, old)
     made = not path.parent.is_dir()  # an epic with no breakdown yet has no tickets/ folder
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(data)
@@ -2845,7 +2849,7 @@ def cmd_move(args) -> dict:
             made.mkdir()
         for path, text in toml_writes.items():
             keep(path)
-            path.write_text(text, encoding="utf-8")
+            path.write_bytes(encode_like(text, path.read_bytes() if path.is_file() else None))
         for path, values in fm_writes:
             keep(path)
             edit_frontmatter(path, values)
