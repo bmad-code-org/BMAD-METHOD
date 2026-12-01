@@ -334,8 +334,15 @@ def backup_bmad(project_root: Path) -> Path:
         while present(backup):
             backup = project_root / f"{base}-{suffix}"
             suffix += 1
-    shutil.copytree(project_root / "_bmad", backup / "_bmad", symlinks=True)
+    # The ignore file goes first, so even a copy that fails partway is never committed.
     write_text(backup / ".gitignore", "*")
+    try:
+        shutil.copytree(project_root / "_bmad", backup / "_bmad", symlinks=True)
+    except (OSError, shutil.Error) as error:
+        rmtree_force(backup, ignore_errors=True)
+        failures = error.args[0] if isinstance(error, shutil.Error) and error.args else None
+        cause = f"{failures[0][0]}: {failures[0][2]}" if isinstance(failures, list) and failures else error
+        raise Exception(f"could not back up _bmad/ ({cause}); nothing was removed") from error
     return backup
 
 

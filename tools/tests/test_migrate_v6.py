@@ -446,6 +446,26 @@ class MigrateV6Tests(unittest.TestCase):
         self.assertFalse(any(k["file"] == "_bmad/config.toml" for k in report["moved_keys"]))
         self.assertIn("user_name", config_path.read_text(encoding="utf-8"))
 
+    def test_a_backup_that_fails_partway_is_ignored_while_it_lasts_and_then_removed(self):
+        self.write_v6_traces()
+        before = {p.relative_to(self.bmad): p.read_bytes() for p in self.bmad.rglob("*") if p.is_file()}
+        ignored_while_copying = []
+
+        def copy_then_fail(src, dst, **kwargs):
+            ignored_while_copying.append((Path(dst).parent / ".gitignore").is_file())
+            write(Path(dst) / "config.user.toml", '[core]\nuser_name = "Ann"\n')
+            raise shutil.Error([(str(Path(src) / "deep.md"), str(Path(dst) / "deep.md"), "[Errno 2] path too long")])
+
+        with mock.patch.object(migrate_v6.shutil, "copytree", copy_then_fail), self.assertRaises(Exception) as caught:
+            migrate_v6.main(["--project-root", str(self.project), "--skill", str(self.skill), "--clean"])
+
+        self.assertEqual(ignored_while_copying, [True])
+        self.assertIn("could not back up _bmad/", str(caught.exception))
+        self.assertIn("deep.md: [Errno 2] path too long", str(caught.exception))
+        self.assertIn("nothing was removed", str(caught.exception))
+        self.assertEqual(list(self.project.glob(f"{migrate_v6.BACKUP_PREFIX}*")), [])
+        self.assertEqual({p.relative_to(self.bmad): p.read_bytes() for p in self.bmad.rglob("*") if p.is_file()}, before)
+
     def test_backup_bmad_appends_numeric_suffix_when_timestamps_collide(self):
         fixed = mock.Mock()
         fixed.now.return_value = __import__("datetime").datetime(2026, 11, 27, 12, 0, 5)
