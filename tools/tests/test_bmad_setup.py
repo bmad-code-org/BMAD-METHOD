@@ -4340,6 +4340,28 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertIn("_bmad was updated, but old backup", str(caught.exception))
             self.assertTrue((root / "_bmad" / "new.txt").is_file())
 
+    def test_write_force_keeps_a_files_line_endings_and_byte_order_mark(self):
+        setup = load_setup()
+        bom = b"\xef\xbb\xbf"
+        with tempfile.TemporaryDirectory() as tmp:
+            for old, expected in (
+                (b"a = 1\nb = 2\n", b"a = 1\nc = 3\n"),
+                (b"a = 1\r\nb = 2\r\n", b"a = 1\r\nc = 3\r\n"),
+                (bom + b"a = 1\nb = 2\n", bom + b"a = 1\nc = 3\n"),
+                (bom + b"a = 1\r\nb = 2\r\n", bom + b"a = 1\r\nc = 3\r\n"),
+                (b"a = 1\nb = 2\nd = 4\r\n", b"a = 1\nc = 3\n"),  # one stray CRLF line does not convert the file
+            ):
+                with self.subTest(old=old):
+                    path = Path(tmp) / "config.toml"
+                    path.write_bytes(old)
+                    setup.write_force(path, "a = 1\nc = 3\n")
+                    self.assertEqual(path.read_bytes(), expected)
+            new = Path(tmp) / "new.toml"
+            setup.write_force(new, "a = 1\r\n")
+            self.assertEqual(new.read_bytes(), b"a = 1\n")
+            setup.write_force(path, "﻿a = 1\n")  # text read as plain utf-8 still holds the mark
+            self.assertEqual(path.read_bytes(), b"a = 1\n")
+
     def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:

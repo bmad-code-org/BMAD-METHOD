@@ -2759,9 +2759,11 @@ def write_text(path: Path, content: str) -> None:
 
 
 def write_force(path: Path, content: str, *, ensure_newline: bool = True, private: bool = False) -> None:
-    """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links."""
+    """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links. An existing
+    file keeps its line endings and byte-order mark (see `encode_like`); a new one is LF on every platform."""
     text = content if (not ensure_newline or content.endswith("\n")) else content + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
+    data = encode_like(text, path.read_bytes() if path.is_file() and not is_link(path) else None)
     if private and sys.platform != "win32" and not path.exists() and not is_link(path):
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         fd_owned = False
@@ -2772,7 +2774,7 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
                 pass
             fd_owned = True
             with os.fdopen(fd, "wb") as handle:
-                handle.write(text.encode("utf-8"))
+                handle.write(data)
         except Exception:
             if not fd_owned:
                 try:
@@ -2782,12 +2784,25 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
             raise
         return
     try:
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(data)
     except PermissionError:
         if is_link(path) or not path.exists():
             raise
         os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(data)
+
+
+def encode_like(text: str, old: bytes | None) -> bytes:
+    """Text as the file held it: CRLF when most of its old lines ended so, a byte-order mark kept when it had one,
+    LF for a new file on every platform."""
+    # A caller that read the file as plain utf-8 still holds its mark; it is added back once, from the old bytes.
+    data = text.removeprefix("﻿").replace("\r\n", "\n").encode("utf-8")
+    crlf = old.count(b"\r\n") if old else 0
+    if crlf and crlf > old.count(b"\n") - crlf:
+        data = data.replace(b"\n", b"\r\n")
+    if old and old.startswith(b"\xef\xbb\xbf"):
+        data = b"\xef\xbb\xbf" + data
+    return data
 
 
 def ensure_file(path: Path, content: str) -> None:

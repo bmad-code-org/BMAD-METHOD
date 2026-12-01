@@ -689,7 +689,10 @@ class FoldSpecsTests(unittest.TestCase):
         report = self.fold()
 
         self.assertEqual(report["problems"], [])
-        text = (epic / "epic-ball.md").read_text(encoding="utf-8")
+        self.assertTrue(
+            (epic / "epic-ball.md").read_bytes().startswith(b"\xef\xbb\xbf---")
+        )  # the ticket keeps its mark
+        text = (epic / "epic-ball.md").read_text(encoding="utf-8-sig")
         self.assertTrue(text.startswith("---\n"), msg=text)
         self.assertEqual(frontmatter.split(text)[1].count("\n---\n"), 0, msg=text)
         self.assertIn("sources: [_bmad-output/initiative-golf/prd-golf/prd-golf.md]\n", text)
