@@ -4358,7 +4358,7 @@ class WindowsHardeningTests(unittest.TestCase):
                 with mock.patch.object(setup, "WINDOWS", True), self.assertRaises(Exception) as caught:
                     setup.replace_dir(root / "staging", root / "_bmad")
                 self.assertNotIsInstance(caught.exception, PermissionError)
-                self.assertIn("inside it is in use", str(caught.exception))
+                self.assertIn("inside it may be in use", str(caught.exception))
                 self.assertIn("Access is denied", str(caught.exception))
                 with mock.patch.object(setup, "WINDOWS", False), self.assertRaises(PermissionError):
                     setup.replace_dir(root / "staging", root / "_bmad")

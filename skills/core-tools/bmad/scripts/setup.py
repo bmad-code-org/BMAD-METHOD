@@ -2671,10 +2671,11 @@ def replace_dir(src: Path, dest: Path) -> None:
     except PermissionError as error:
         if not WINDOWS:
             raise
-        # Windows refuses to move a folder while any process uses something inside it.
+        # Windows refuses to move a folder while any process uses something inside it; a missing rename
+        # permission raises the same error, so both causes are named.
         raise Exception(
-            f"cannot replace {dest.name}: a file or folder inside it is in use, such as a terminal or editor open "
-            f"there; close it and run setup again ({error})"
+            f"cannot replace {dest.name}: a file or folder inside it may be in use, such as a terminal or editor open "
+            f"there; close it and run setup again, or check that you may rename {dest.name} ({error})"
         ) from error
     try:
         src.rename(dest)
