@@ -62,6 +62,8 @@ Read-only BMad config, customization, and ticket scripts discover `_bmad/` using
 2. **Follow linked git worktrees** via `.git` -> `gitdir` -> `commondir` back to the main checkout (preserving monorepo subdirectory offsets), then walk up from there.
 3. **Follow local git workspace links** from `<common-git-dir>/config`'s `[bmad] workspace = <path>` (`git config bmad.workspace <path>`), allowing scattered repositories and their linked worktrees to share one workspace `_bmad/`. Relative `bmad.workspace` paths resolve against the repository's main checkout root (use an absolute path for git submodules or non-standard `.git` layouts); BMad parses `[bmad]` directly in `<common-git-dir>/config` without following `[include]`, `includeIf`, or `config.worktree`.
 
+A linked worktree never stacks its own main checkout as an outer workspace, even when the worktree sits inside it (such as `<repo>/.claude/worktrees/<name>`); a workspace above the main checkout still stacks.
+
 When both an outer workspace root and an inner repository define `_bmad/` (stacking at most one outer workspace root beneath the inner repo), `resolve_config.py`, `resolve_customization.py`, `render_skill.py`, `tickets.py`, and `read_store.py` merge seven layers in priority order:
 
 ```text

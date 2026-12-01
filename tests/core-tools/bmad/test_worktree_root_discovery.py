@@ -292,6 +292,20 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_bmad_roots(wt), (self.root, wt))
         self.assertEqual(tickets_mod.find_bmad_roots(wt), (self.root, wt))
 
+    # 3c. The folder holding a bare repository is a workspace, not a main checkout, for the worktrees inside it
+    def test_case_03c_bare_repository_folder_still_stacks_for_its_worktrees(self):
+        src = self.root / "src"
+        self._init_repo(src, {"_bmad/config.toml": '[core]\nproject_name = "feat"\n'})
+        ws = self.root / "ws"
+        _git(["clone", "--bare", str(src), str(ws / ".bare")])
+        _write(ws / ".git", "gitdir: ./.bare\n")
+        _write(ws / "_bmad" / "config.toml", '[core]\nproject_name = "ws"\n')
+        wt = ws / "feat"
+        _git(["worktree", "add", str(wt), "main"], cwd=ws)
+
+        self.assertEqual(config_utils.find_bmad_roots(wt), (ws, wt))
+        self.assertEqual(tickets_mod.find_bmad_roots(wt), (ws, wt))
+
     # 4. Out-of-tree linked worktree resolving both workspace one-level-up `_bmad/` and untracked repo-level `_bmad/`
     def test_case_04a_out_of_tree_worktree_resolves_workspace_bmad_across_all_scripts(self):
         ws = self.root / "oss-ws"
