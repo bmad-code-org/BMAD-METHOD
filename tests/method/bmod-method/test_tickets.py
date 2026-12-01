@@ -1562,6 +1562,18 @@ covers = ["R2", "R3"]
         self.mark(str(self.epic), "1", "in-progress")
         self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
 
+    def test_a_plan_another_mark_has_created_but_not_written_keeps_its_name(self):
+        # The first `mark` has created the plan and not yet written it when the second one looks.
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
+        tickets = load_tickets()
+        tree = tickets.load_tree(self.epic)
+        entry = next(t for t in tree["tickets"] if t["id"] == 1)
+        (tk(self.epic) / "story-login-plan.md").write_bytes(b"")
+        self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
+        r = run("mark", str(self.epic), "1", "in-progress")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertEqual(sorted(p.name for p in tk(self.epic).glob("*-plan.md")), ["story-login-plan.md"])
+
     def test_a_ticket_keeps_the_name_of_its_own_plan(self):
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
         self.mark(str(self.epic), "1", "in-progress")

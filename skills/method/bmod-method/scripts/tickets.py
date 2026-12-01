@@ -2087,10 +2087,13 @@ def leaf_stem(t: dict, tree: dict) -> str:
         if o.get("plan") == plan.name or not plan.exists():
             return False
         try:
-            owner = parse_frontmatter(read_text(plan), plan.name).get("ticket")
+            text = read_text(plan)
+            owner = parse_frontmatter(text, plan.name).get("ticket")
         except (OSError, TicketError):
             return True
-        return _id(owner) != o["id"]  # a plan that names this ticket is its own, even before the tree joins it
+        # A plan that names this ticket is its own, even before the tree joins it; an empty one is a `mark` that has
+        # created it and not yet written it, so a second `mark` meets that file and is refused rather than making two.
+        return bool(text) and _id(owner) != o["id"]
 
     for o in tree["tickets"]:
         if o["epic"] != t["epic"] or o["file"]:
