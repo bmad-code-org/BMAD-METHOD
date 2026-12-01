@@ -1087,6 +1087,44 @@ class FoldSpecsTests(unittest.TestCase):
         self.assertEqual(companion.read_text(encoding="utf-8"), "pay's own notes\n")
         self.assertEqual((ship / ".memlog.md").read_text(encoding="utf-8"), MEMLOG_BALL)
 
+    def test_a_loose_storys_extensionless_link_targets_follow_the_rename(self):
+        loose = self.store / "spec-caddie"
+        write(loose / "spec-caddie.md", spec_frontmatter(companions="[notes.md]", sources="[]") + SPEC_BODY)
+        write(loose / "notes.md", "See [the license](LICENSE) and [the assets](assets). The assets stay prose.\n")
+        write(loose / "LICENSE", "license\n")
+        write(loose / "assets" / "logo.svg", "<svg/>\n")
+
+        report = self.fold()
+
+        self.assertEqual(report["problems"], [])
+        backlog = self.store / "backlog"
+        self.assertEqual(
+            (backlog / "story-caddie-notes.md").read_text(encoding="utf-8"),
+            "See [the license](story-caddie-LICENSE) and [the assets](story-caddie-assets). The assets stay prose.\n",
+        )
+        self.assertTrue((backlog / "story-caddie-LICENSE").is_file())
+        self.assertTrue((backlog / "story-caddie-assets" / "logo.svg").is_file())
+
+    def test_a_loose_spec_whose_companion_would_take_the_storys_plan_name_is_reported(self):
+        loose = self.store / "spec-caddie"
+        write(loose / "spec-caddie.md", spec_frontmatter(companions="[plan.md]", sources="[]") + SPEC_BODY)
+        write(loose / "plan.md", "a plan\n")
+
+        report = self.fold()
+
+        self.assertEqual(report["folded"], [])
+        self.assertEqual(
+            report["problems"],
+            [
+                {
+                    "spec": "_bmad-output/spec-caddie",
+                    "problem": "plan.md would become story-caddie-plan.md, the story's build plan; rename it",
+                }
+            ],
+        )
+        self.assertEqual((loose / "plan.md").read_text(encoding="utf-8"), "a plan\n")
+        self.assertFalse((self.store / "backlog" / "story-caddie.md").exists())
+
     def test_a_loose_story_takes_the_backlog_next_id_when_it_is_higher(self):
         loose = self.store / "spec-caddie"
         write(loose / "spec-caddie.md", spec_frontmatter(companions="[]", sources="[]") + SPEC_BODY)

@@ -555,6 +555,9 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
     taken = [prefix + path.name for path in moving if (home / (prefix + path.name)).exists()]
     if taken:
         raise FoldProblem(f"{', '.join(taken)} already exist(s) beside the ticket")
+    # tickets.py writes the story's build plan to `<story>-plan.md`, so no companion may take that name.
+    if plan := next((path.name for path in moving if loose and path.name.lower() == "plan.md"), None):
+        raise FoldProblem(f"{plan} would become {ticket.stem}-plan.md, the story's build plan; rename it")
 
     existing = yaml_checked(read_for_fold(ticket, project_root), ticket, project_root) if ticket.is_file() else ""
     existing_requirements = section_body(existing, "Requirements")
@@ -772,14 +775,17 @@ def rebase_links(text: str, file: Path, folder: Path, home: Path, ticket: Path, 
     """A companion's links as they read once it moves from the spec folder to `home`: a `./` or `../` path that
     leaves the folder, or that names a sibling a `prefix` renames, is recomputed from the new place, and a path to the
     spec itself names the ticket. With a `prefix`, a bare relative path (`DESIGN.md`, `plans/plan.md`) that names a
-    file of the folder is recomputed too; a bare word with no `/` or extension is prose and stays."""
+    file of the folder is recomputed too, as is a bare name a Markdown link targets (`[license](LICENSE)`); any other
+    bare word with no `/` or extension is prose and stays."""
     spec = (folder / f"{folder.name}.md").resolve()
     new_parent = moved_path(file.resolve(), folder, home, prefix).parent
 
     def swap(match: re.Match[str]) -> str:
         path, hash_, anchor = match.group(0).partition("#")
         if not path.startswith(("./", "../")) and path != spec.name:
-            if not prefix or path.startswith("/") or not ("/" in path or "." in path.rsplit("/", 1)[-1].strip(".")):
+            linked = match.string[max(0, match.start() - 2) : match.start()] == "]("
+            pathlike = "/" in path or "." in path.rsplit("/", 1)[-1].strip(".")
+            if not prefix or path.startswith("/") or not (pathlike or linked):
                 return match.group(0)
             target = (file.parent / path).resolve()
             if not target.is_relative_to(folder.resolve()) or not target.exists():
