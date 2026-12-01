@@ -2073,11 +2073,15 @@ def resolve_ticket(tree: dict, text: str) -> dict:
 
 def leaf_stem(t: dict, tree: dict) -> str:
     """The leaf file's stem, or the one `pull` gives it: `<type>-<slug of the title>`, with `-<id>` added when a
-    file or an earlier entry in the folder already has that name."""
+    file, an earlier entry, or another ticket's plan in the folder already has that name."""
     if t["file"]:
         return t["file"][:-3]
     stem = f"{t['type']}-{title_slug(t['title'])}"
     taken = set()
+    # A plan left by a deleted entry keeps its name, so a new entry never builds on another ticket's plan.
+    plan = f"{stem}-plan.md"
+    if t.get("plan") != plan and (tickets_dir(tree["folders"][t["epic"]]) / plan).exists():
+        taken.add(stem)
     for o in tree["tickets"]:
         if o is t:
             break
