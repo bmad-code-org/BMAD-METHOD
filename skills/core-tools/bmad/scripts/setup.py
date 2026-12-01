@@ -2794,7 +2794,8 @@ def ensure_file(path: Path, content: str) -> None:
     if is_link(path):
         unlink_force(path)
     elif path.is_file():
-        existing = path.read_text(encoding="utf-8")
+        # utf-8-sig, as every config reader: PowerShell 5.1 and some editors save a byte-order mark.
+        existing = path.read_text(encoding="utf-8-sig")
         filled = fill_toml(existing, content)
         if filled == existing:
             return

@@ -4340,6 +4340,15 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertIn("_bmad was updated, but old backup", str(caught.exception))
             self.assertTrue((root / "_bmad" / "new.txt").is_file())
 
+    def test_ensure_file_fills_a_config_saved_with_a_byte_order_mark(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config.toml"
+            config.write_bytes(b'\xef\xbb\xbf[core]\nproject_name = "x"\n')  # as PowerShell 5.1 writes UTF-8
+            setup.ensure_file(config, '[core]\nproject_name = "x"\n\n[modules.method]\nrepo_topology = "monorepo"\n')
+            data = tomllib.loads(config.read_text(encoding="utf-8-sig"))
+        self.assertEqual(data, {"core": {"project_name": "x"}, "modules": {"method": {"repo_topology": "monorepo"}}})
+
     def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
