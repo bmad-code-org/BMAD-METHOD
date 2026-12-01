@@ -622,6 +622,23 @@ class FoldSpecsTests(unittest.TestCase):
         write(epic / "spec-ball" / "glossary.md", "Carry: distance in the air.\n")
         return epic
 
+    def test_a_memlog_keeps_one_line_ending_through_the_fold(self):
+        for existing, crlf in ((None, False), (b"---\r\ntopic: Ball\r\n---\r\n", True)):
+            with self.subTest(existing=existing):
+                epic = self.write_epic_with_spec()
+                try:
+                    (epic / "spec-ball" / ".memlog.md").unlink()
+                    if existing:
+                        (epic / ".memlog.md").write_bytes(existing)
+
+                    self.assertEqual(self.fold()["problems"], [])
+
+                    data = (epic / ".memlog.md").read_bytes()
+                    self.assertIn(b"(event) folded spec-ball/", data)
+                    self.assertEqual(data.count(b"\r\n"), data.count(b"\n") if crlf else 0, msg=data)
+                finally:
+                    shutil.rmtree(epic)
+
     def test_a_spec_folder_inside_a_ticket_folds_into_it(self):
         epic = self.write_epic_with_spec()
 

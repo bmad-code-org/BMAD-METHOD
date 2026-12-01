@@ -67,6 +67,7 @@ rmtree_force = _setup.rmtree_force
 skill_folders = _setup.skill_folders
 unlink_force = _setup.unlink_force
 write_force = _setup.write_force
+encode_like = _setup.encode_like
 write_text = _setup.write_text
 
 
@@ -1149,12 +1150,14 @@ def memlog_body(path: Path) -> str:
 
 
 def append_text(path: Path, text: str) -> None:
-    """Add text at the end of the file, on its own line. The memlog is append-only, so nothing above is touched."""
+    """Add text at the end of the file, on its own line, in the file's line ending. The memlog is append-only, so
+    nothing above is touched."""
     if not text:
         return
-    with path.open("r+", encoding="utf-8") as handle:
+    with path.open("r+b") as handle:
         current = handle.read()
-        handle.write(("" if not current or current.endswith("\n") else "\n") + text)
+        lead = "" if not current or current.endswith(b"\n") else "\n"
+        handle.write(encode_like(lead + text, current.removeprefix(b"\xef\xbb\xbf")))
 
 
 def append_force(path: Path, text: str) -> None:
