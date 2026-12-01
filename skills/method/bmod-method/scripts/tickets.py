@@ -2072,23 +2072,36 @@ def resolve_ticket(tree: dict, text: str) -> dict:
 
 
 def leaf_stem(t: dict, tree: dict) -> str:
-    """The leaf file's stem, or the one `pull` gives it: `<type>-<slug of the title>`, with `-<id>` added when a
-    file, an earlier entry, or another ticket's plan in the folder already has that name."""
+    """The leaf file's stem, or the one `pull` gives it: `<type>-<slug of the title>`, with `-<id>` added, as often as
+    needed, while a file, an earlier entry, or another ticket's plan in the folder has that name."""
     if t["file"]:
         return t["file"][:-3]
-    stem = f"{t['type']}-{title_slug(t['title'])}"
-    taken = set()
-    # A plan left by a deleted entry keeps its name, so a new entry never builds on another ticket's plan.
-    plan = f"{stem}-plan.md"
-    if t.get("plan") != plan and (tickets_dir(tree["folders"][t["epic"]]) / plan).exists():
-        taken.add(stem)
+    folder = tickets_dir(tree["folders"][t["epic"]])
+    taken = {o["file"][:-3] for o in tree["tickets"] if o["epic"] == t["epic"] and o["file"]}
+
+    def held(o: dict, name: str) -> bool:
+        if name in taken:
+            return True
+        # A plan left by a deleted entry keeps its name, so a new entry never builds on another ticket's plan.
+        plan = folder / f"{name}-plan.md"
+        if o.get("plan") == plan.name or not plan.exists():
+            return False
+        try:
+            owner = parse_frontmatter(read_text(plan), plan.name).get("ticket")
+        except (OSError, TicketError):
+            return True
+        return _id(owner) != o["id"]  # a plan that names this ticket is its own, even before the tree joins it
+
     for o in tree["tickets"]:
+        if o["epic"] != t["epic"] or o["file"]:
+            continue
+        stem = f"{o['type']}-{title_slug(o['title'])}"
+        while held(o, stem):
+            stem = f"{stem}-{o['id']}"
         if o is t:
-            break
-        if o["epic"] == t["epic"] and not o["file"]:
-            taken.add(f"{o['type']}-{title_slug(o['title'])}")
-    taken |= {o["file"][:-3] for o in tree["tickets"] if o["epic"] == t["epic"] and o["file"]}
-    return f"{stem}-{t['id']}" if stem in taken else stem
+            return stem
+        taken.add(stem)
+    raise TicketError(f"{ref_name(t, tree)} is not in its folder's tickets")
 
 
 def plan_path(t: dict, tree: dict) -> Path:

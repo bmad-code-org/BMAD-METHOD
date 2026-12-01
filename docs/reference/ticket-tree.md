@@ -162,7 +162,7 @@ after = [{ epic = 1, needs = "check-ins recorded by the door tablet" }]
 
 ## Status and Plan Files
 
-On the repository store, a ticket's live `status` lives in its local build plan (`<type>-<slug>-plan.md` beside `tickets.toml`). Plans always remain local and are never published to external trackers.
+On the repository store, a ticket's live `status` lives in its local build plan (`<type>-<slug>-plan.md` beside `tickets.toml`, or `<type>-<slug>-<id>-plan.md` when another ticket's file or plan already holds the name). Plans always remain local and are never published to external trackers.
 
 | Status | Written by | Board state |
 | --- | --- | --- |

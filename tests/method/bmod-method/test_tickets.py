@@ -1542,6 +1542,26 @@ covers = ["R2", "R3"]
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((tk(self.epic) / "story-login-2.md").is_file())
 
+    def test_the_fallback_plan_name_is_skipped_too_when_another_ticket_holds_it(self):
+        self.breakdown_epic(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n\n[[entry]]\nid = 2\ntype = "story"\ntitle = "Login 3"\n'
+        )
+        self.mark(str(self.epic), "1", "in-progress")
+        self.mark(str(self.epic), "2", "in-progress")
+        self.breakdown_epic('[[entry]]\nid = 3\ntype = "story"\ntitle = "Login"\n')
+
+        self.assertEqual(Path(self.mark(str(self.epic), "3", "in-progress")["plan"]).name, "story-login-3-3-plan.md")
+        self.assertIn("ticket: 2", (tk(self.epic) / "story-login-3-plan.md").read_text(encoding="utf-8"))
+
+    def test_a_plan_written_for_this_ticket_after_the_tree_was_read_keeps_its_name(self):
+        # Two marks on one ticket: the second read the tree before the first wrote the plan.
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
+        tickets = load_tickets()
+        tree = tickets.load_tree(self.epic)
+        entry = next(t for t in tree["tickets"] if t["id"] == 1)
+        self.mark(str(self.epic), "1", "in-progress")
+        self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
+
     def test_a_ticket_keeps_the_name_of_its_own_plan(self):
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
         self.mark(str(self.epic), "1", "in-progress")
