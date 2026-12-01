@@ -627,7 +627,11 @@ def find_outer_workspace_root(project_root: Path, *, fallback_start: Path | None
     )
     if linked is not None and linked != resolved:
         return linked
+    roots = _find_worktree_roots(resolved)
     for parent in resolved.parents:
+        # A worktree nested in its main checkout: that checkout is the same repository, not a workspace around it.
+        if roots is not None and parent.is_relative_to(roots[1]) and not parent.is_relative_to(roots[0]):
+            continue
         if _safe_is_dir(parent / "_bmad"):
             return parent
     counterpart = _worktree_counterpart_root(resolved)

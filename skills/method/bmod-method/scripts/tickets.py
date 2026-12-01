@@ -1309,7 +1309,11 @@ def find_bmad_roots(start: Path, *, include_workspace: bool = True) -> tuple[Pat
     if linked is not None and linked != inner:
         outer = linked
     if outer is None:
+        roots = _find_worktree_roots(inner)
         for parent in inner.parents:
+            # A worktree nested in its main checkout: that checkout is the same repository, not a workspace around it.
+            if roots is not None and parent.is_relative_to(roots[1]) and not parent.is_relative_to(roots[0]):
+                continue
             if _safe_is_dir(parent / "_bmad"):
                 outer = parent
                 break
