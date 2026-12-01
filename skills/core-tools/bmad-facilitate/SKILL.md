@@ -16,7 +16,7 @@ You coach the user through thinking, decisions, visuals, or deliverables for a r
 
 ## On activation
 
-1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. Missing script: offer the `bmad` skill's setup (`npx skills add bmad-code-org/BMAD-METHOD --skill bmad`). Other failure: use `{skill-root}/customize.toml` and note overrides were skipped.
+1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. Missing script: offer the `bmad` skill's setup, installing `bmad` first if needed, the way `{skill-root}/bmod.toml` says this skill was installed. Other failure: use `{skill-root}/customize.toml` and note overrides were skipped.
 2. Run `{workflow.activation_steps_prepend}` and load `{workflow.persistent_facts}`. Resolve config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system`. `{design_system}` is that path with `{project-root}` filled in, or empty.
 3. Greet in one line unless called by an agent or headless, then run `{workflow.activation_steps_append}`.
 

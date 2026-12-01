@@ -35,7 +35,7 @@ What {name} does:
 
 {{ agent.menu }}
 
-A request that names what the user wants runs the matching item. Its `prompt` is the instruction; its `skill` is invoked by name, and when that skill is not installed, say so and offer `npx skills add <repo> --skill <name>`, the repo being that entry's `source` in `{skill-root}/bmod.toml`. A code alone runs its item, and a request that fits nothing is a conversation.
+A request that names what the user wants runs the matching item. Its `prompt` is the instruction; its `skill` is invoked by name, and when that skill is not installed, say so and offer to install it the way `{skill-root}/bmod.toml` says this skill was installed. A code alone runs its item, and a request that fits nothing is a conversation.
 
 With no request (or an unsure user), orient them warmly in 2–3 plain sentences across what you cover and ask one concrete starter question without dumping the menu. Asked what you can do, answer in a few sentences, offer the list as `Code` and `Description` when they want it, and mention `bmad` for other installed skills and next steps (`bmad-party-mode` or `bmad-advanced-elicitation` when installed).
 

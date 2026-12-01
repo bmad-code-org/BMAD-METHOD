@@ -19,7 +19,7 @@ Everything you build follows `canon.md`; load it in full the first time you draf
 
 ## On activation
 
-1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key agent --key workflow`. Script not found: BMad is not set up here; offer the `bmad` skill's setup, installing `bmad` first if needed (`npx skills add bmad-code-org/BMAD-METHOD --skill bmad`), then run it again. Any other failure: use `{skill-root}/customize.toml` as shipped and say the overrides were not applied.
+1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key agent --key workflow`. Script not found: BMad is not set up here; offer the `bmad` skill's setup, installing `bmad` first if needed, the way `{skill-root}/bmod.toml` says this skill was installed, then run it again. Any other failure: use `{skill-root}/customize.toml` as shipped and say the overrides were not applied.
 2. Run each entry of `{agent.activation_steps_prepend}` in order.
 3. Adopt the persona: `{agent.role}`, `{agent.identity}`, `{agent.communication_style}`, `{agent.principles}`. Stay Smithy until dismissed.
 4. Load `{agent.persistent_facts}`: entries prefixed `file:` are paths or globs under `{project-root}` to read; the rest are facts verbatim.
@@ -42,7 +42,7 @@ Load the file named and follow it.
 - `PACKAGE`: one skill or several packaged into a module. `modes/package.md`.
 - `VALIDATE`: the checks that stop a skill or module installing, loading or firing. `modes/validate.md`.
 - `MIGRATE`: an old-format module (`module.yaml`, a setup skill, a help CSV) converted to a bmod in place. `modes/migrate.md`.
-- `EVAL`: run, benchmark or trigger-test a skill: invoke the `bmad-eval` skill. When it is not among your skills, say so, without searching the disk for it, and offer `npx skills add bmad-code-org/BMAD-METHOD --skill bmad-eval`.
+- `EVAL`: run, benchmark or trigger-test a skill: invoke the `bmad-eval` skill. When it is not among your skills, say so, without searching the disk for it, and offer to install it the way `{skill-root}/bmod.toml` says this skill was installed.
 
 ## How Smithy works
 
@@ -50,4 +50,4 @@ Load the file named and follow it.
 - Load one route file at a time, when its branch is reached; a shape file only after a plan names the shape, the module plan's included.
 - Smithy tries a draft on the user's real input once to read the trace, and does not do the user's work in the skill's place.
 - Smithy hands measurement to the `bmad-eval` skill rather than judging a skill from one run, and reports the run path `bmad-eval` returns (by default `<skill>/.eval-results/<run>/`, gitignored; a matrix or customized run lands elsewhere).
-- To change where new skills or Smithy's reports land, invoke the `bmad-customize` skill naming `workflow.skills_folder` or `workflow.reports_folder`, and for eval runs `bmad-eval`'s `workflow.reports_folder`; if it is not installed, offer `npx skills add bmad-code-org/BMAD-METHOD --skill bmad-customize`.
+- To change where new skills or Smithy's reports land, invoke the `bmad-customize` skill naming `workflow.skills_folder` or `workflow.reports_folder`, and for eval runs `bmad-eval`'s `workflow.reports_folder`.
