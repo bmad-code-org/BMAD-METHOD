@@ -1105,6 +1105,19 @@ class FoldSpecsTests(unittest.TestCase):
         self.assertTrue((backlog / "story-caddie-LICENSE").is_file())
         self.assertTrue((backlog / "story-caddie-assets" / "logo.svg").is_file())
 
+    def test_a_loose_storys_memlog_links_follow_the_renamed_companions_and_keep_cap_ids(self):
+        loose = self.store / "spec-caddie"
+        write(loose / "spec-caddie.md", spec_frontmatter(companions="[DESIGN.md]", sources="[]") + SPEC_BODY)
+        write(loose / ".memlog.md", MEMLOG_BALL + "- (decision) CAP-1 per [the design](./DESIGN.md)\n")
+        write(loose / "DESIGN.md", "design\n")
+
+        report = self.fold()
+
+        self.assertEqual(report["problems"], [])
+        log = (self.store / "backlog" / "story-caddie.memlog.md").read_text(encoding="utf-8")
+        self.assertIn("- (decision) CAP-1 per [the design](story-caddie-DESIGN.md)\n", log)
+        self.assertIn("- (capability) CAP-1 plausible arc\n", log)
+
     def test_a_loose_spec_whose_companion_would_take_the_storys_plan_name_is_reported(self):
         loose = self.store / "spec-caddie"
         write(loose / "spec-caddie.md", spec_frontmatter(companions="[plan.md]", sources="[]") + SPEC_BODY)

@@ -647,6 +647,11 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
             raise FoldProblem(f"{relative(path, project_root)} is a symlink or junction")
         if path.is_file():
             read_for_fold(path, project_root)
+    if loose and (folder / MEMLOG).is_file():
+        # The log lands beside the renamed companions, so its links to them follow; its CAP- ids are history and stay.
+        text = read_for_fold(folder / MEMLOG, project_root)
+        if (changed := rebase_links(text, folder / MEMLOG, folder, home, ticket, prefix)) != text:
+            writes[folder / MEMLOG] = changed
     rewritten = [relative(path, project_root) for path in writes]
 
     references, unresolved = companion_references(spec["companions"], folder, home, project_root, store, prefix)
