@@ -464,7 +464,9 @@ class MigrateV6Tests(unittest.TestCase):
         self.assertIn("deep.md: [Errno 2] path too long", str(caught.exception))
         self.assertIn("nothing was removed", str(caught.exception))
         self.assertEqual(list(self.project.glob(f"{migrate_v6.BACKUP_PREFIX}*")), [])
-        self.assertEqual({p.relative_to(self.bmad): p.read_bytes() for p in self.bmad.rglob("*") if p.is_file()}, before)
+        self.assertEqual(
+            {p.relative_to(self.bmad): p.read_bytes() for p in self.bmad.rglob("*") if p.is_file()}, before
+        )
 
     def test_backup_bmad_appends_numeric_suffix_when_timestamps_collide(self):
         fixed = mock.Mock()
