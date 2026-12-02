@@ -81,6 +81,14 @@ TICKETS = "tickets"
 TABLES = ("initiative", "epic", "entry")
 PLAN_FIELDS = ("status", "assignee", "blocked_at", "blocked_reason")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)  # a template's example sits in one
+SPEC_SECTIONS = ("Requirements", "Capabilities", "Capabilities Matrix")
+DECLARED_ID_RE = re.compile(
+    r"^(?=[A-Z0-9.-]*[0-9])(?:[A-Z][A-Z0-9]{0,5}(?:-[A-Z0-9]+)+|R[0-9]+[A-Za-z]?|(?!E2E\b)E[0-9]+[A-Za-z]?)(?:\.[0-9]+)?(?![0-9A-Za-z-])"
+)
+OKR_RE = re.compile(r"\b(OKR-\d+)\b")
+INV_RE = re.compile(r"\b(INV-\d+)\b")
+PARKED_RE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?Parked(?:\*\*)?:[ \t]*(.+)$", re.M | re.I)
+TABLE_SEP_RE = re.compile(r"^\|[\s:\-|]+\|?$")
 UNKNOWN_RE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?Unknown:[ \t]*(\S.*)$", re.M)
 OPEN_QUESTION_RE = re.compile(
     r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Open[ \t]+question|Unknown)(?:[ \t]*\*\*)?:(?:[ \t]*\*\*)?[ \t]*(\S.*)$",
@@ -220,7 +228,7 @@ def load_breakdown(folder: Path) -> dict:
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
             raise TicketError(f"{where}: write `[[{table}]]` tables, one per {table}")
         for r in rows:
-            for key in ("covers", "after", "references", "notes"):
+            for key in ("covers", "after", "references", "notes", "okrs", "invariants", "context"):
                 if not isinstance(r.get(key, []), list):
                     raise TicketError(f"{where}: `{key}` must be a list")
             r["id"] = _id(r.get("id"))
@@ -274,6 +282,8 @@ def load_container(folder: Path) -> dict:
         "tracker_id": str(fm.get("tracker_id", "") or ""),
         "status": status,
         "refined": str(fm.get("refined", "")).lower() != "false",
+        "covers": _str_list(fm.get("covers"), where, "covers") if "covers" in fm else None,
+        "okrs": _str_list(fm.get("okrs"), where, "okrs"),
         "raw_after": _list(fm.get("after"), f"{folder.name}.md"),
     }
 
@@ -320,6 +330,11 @@ def load_folder(folder: Path, problems: list[str], reserved: dict[str, list] | N
             "plan_checkpoint": _flag(e.get("plan_checkpoint", False)),
             "done_checkpoint": _flag(e.get("done_checkpoint", False)),
             "covers": [str(c) for c in e.get("covers", [])],
+            "entry_covers": [str(c) for c in e.get("covers", [])],
+            "file_covers": None,
+            "okrs": [str(v) for v in e.get("okrs", [])],
+            "invariants": [str(v) for v in e.get("invariants", [])],
+            "context": [str(v) for v in e.get("context", [])],
             "estimate": e.get("estimate", ""),
             "blocked_at": "",
             "blocked_reason": "",
@@ -346,7 +361,19 @@ def load_folder(folder: Path, problems: list[str], reserved: dict[str, list] | N
             seen[n] = path.name
         row = rows.get(n) if n is not None else None
         if row is None:
-            row = {"epic": where, "id": n, "raw_after": [], "entry_after": None, "covers": [], "title": ""}
+            row = {
+                "epic": where,
+                "id": n,
+                "raw_after": [],
+                "entry_after": None,
+                "covers": [],
+                "entry_covers": None,
+                "file_covers": None,
+                "okrs": [],
+                "invariants": [],
+                "context": [],
+                "title": "",
+            }
             row["refine"] = True
             if n is None:
                 stray.append(row)
@@ -368,7 +395,17 @@ def load_folder(folder: Path, problems: list[str], reserved: dict[str, list] | N
                 "refined": _flag(fm.get("refined", False)),
                 "refine": row["refine"] or fm.get("type") == "bug",
                 "hitl": _flag(fm.get("hitl", False)),
+                "file_covers": [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else None,
                 "covers": [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else row["covers"],
+                "okrs": [str(v) for v in fm["okrs"]] if isinstance(fm.get("okrs"), list) else row.get("okrs", []),
+                "invariants": (
+                    [str(v) for v in fm["invariants"]]
+                    if isinstance(fm.get("invariants"), list)
+                    else row.get("invariants", [])
+                ),
+                "context": (
+                    [str(v) for v in fm["context"]] if isinstance(fm.get("context"), list) else row.get("context", [])
+                ),
                 "estimate": fm.get("estimate", row.get("estimate", "")),
                 "risk": fm["risk"] if isinstance(fm.get("risk"), str) else row.get("risk", ""),
                 "blocked_at": fm.get("blocked_at", ""),
@@ -1717,7 +1754,9 @@ def container_metadata(
         raw_text = read_text(own).replace("\r\n", "\n")
         fm = parse_frontmatter(raw_text, where)
         body = COMMENT_RE.sub("", body_of(raw_text))
-        has_spec = bool(root["refined"] and any(line.strip() for line in section_lines(body, "Requirements")))
+        has_spec = bool(
+            root["refined"] and any(line.strip() for sec in SPEC_SECTIONS for line in section_lines(body, sec))
+        )
         sources = _str_list(fm.get("sources"), where, "sources")
         raw_companions = _str_list(fm.get("companions"), where, "companions")
         unadopted_runs = _unadopted_runs(folder, project_root, [*sources, *raw_companions])
@@ -1997,6 +2036,476 @@ def status_view(folder: Path, project_root: Path | None = None) -> dict:
     return out
 
 
+def _dedup(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))
+
+
+def declared_spec_items(text: str) -> list[tuple[str, str]]:
+    """Extract (id, clean_line) items from Requirements, Capabilities, or Capabilities Matrix sections."""
+    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
+    out: list[tuple[str, str]] = []
+    for sec in SPEC_SECTIONS:
+        sec_lines = section_lines(body, sec)
+        for i, raw_line in enumerate(sec_lines):
+            s = raw_line.strip()
+            if not s or s.startswith("#") or TABLE_SEP_RE.match(s):
+                continue
+            if s.startswith("|"):
+                if i + 1 < len(sec_lines) and TABLE_SEP_RE.match(sec_lines[i + 1].strip()):
+                    continue
+                cells = [c.strip() for c in s.strip("|").split("|")]
+                first_clean = re.sub(r"[`*]", "", cells[0]).strip() if cells else ""
+                first_tok = first_clean.split()[0] if first_clean else ""
+                m = DECLARED_ID_RE.match(first_tok)
+                if m:
+                    out.append((m.group(0), " | ".join(cells)))
+                continue
+            cleaned = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", s)
+            no_wrap = re.sub(r"^[`*]+", "", cleaned)
+            m = DECLARED_ID_RE.match(no_wrap)
+            if m:
+                out.append((m.group(0), cleaned))
+    return out
+
+
+def _parked_ids(text: str) -> set[str]:
+    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
+    notes = "\n".join(section_lines(body, "Notes"))
+    parked: set[str] = set()
+    for m in PARKED_RE.finditer(notes):
+        for tok in re.split(r"[\s,;()—–:]+", m.group(1)):
+            clean_tok = re.sub(r"^[`*]+|[`*.:]+$", "", tok)
+            if not clean_tok:
+                continue
+            if clean_tok.lower() in ("and", "&"):
+                continue
+            if DECLARED_ID_RE.match(clean_tok):
+                parked.add(clean_tok)
+            else:
+                break
+    return parked
+
+
+def _container_okrs(text: str, fm: dict | None = None) -> list[str]:
+    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
+    okrs_lines = "\n".join(section_lines(body, "OKRs"))
+    source = okrs_lines if okrs_lines.strip() else "\n".join(section_lines(body, "Done when"))
+    found = OKR_RE.findall(source)
+    fm_okrs = (
+        [str(x) for x in fm["okrs"] if OKR_RE.fullmatch(str(x))] if fm and isinstance(fm.get("okrs"), list) else []
+    )
+    return _dedup([*found, *fm_okrs])
+
+
+def _container_invariants(text: str) -> list[str]:
+    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
+    lines = "\n".join([*section_lines(body, "Invariants"), *section_lines(body, "Constraints")])
+    return _dedup(INV_RE.findall(lines))
+
+
+def _container_spec_meta(
+    text: str, fm: dict | None = None
+) -> tuple[list[tuple[str, str]], list[str], set[str], set[str], list[str], list[str]]:
+    if not text:
+        fm_okrs = (
+            [str(x) for x in fm["okrs"] if OKR_RE.fullmatch(str(x))] if fm and isinstance(fm.get("okrs"), list) else []
+        )
+        return [], [], set(), set(), _dedup(fm_okrs), []
+    declared_items = declared_spec_items(text)
+    declared_ids = _dedup([item_id for item_id, _ in declared_items])
+    return (
+        declared_items,
+        declared_ids,
+        set(declared_ids),
+        _parked_ids(text),
+        _container_okrs(text, fm),
+        _container_invariants(text),
+    )
+
+
+def _id_covered_by(decl_id: str, child_covers: list[str]) -> bool:
+    return any(c == decl_id or c.startswith(f"{decl_id}.") for c in child_covers)
+
+
+def _id_resolves(cover_id: str, declared: set[str]) -> bool:
+    return cover_id in declared or cover_id.split(".", 1)[0] in declared
+
+
+def _check_child_covers(
+    ref: str,
+    drift_file: str,
+    entry_covers: list[str] | None,
+    file_covers: list[str] | None,
+    declared_set: set[str],
+    covers_drift: list[dict],
+    dangling_covers: list[dict],
+) -> list[str]:
+    eff_covers = file_covers if file_covers is not None else (entry_covers or [])
+    if entry_covers is not None and file_covers is not None and sorted(entry_covers) != sorted(file_covers):
+        covers_drift.append({"ref": ref, "file": drift_file, "entry": entry_covers, "leaf": file_covers})
+    if declared_set and eff_covers:
+        missing = [x for x in eff_covers if not _id_resolves(x, declared_set)]
+        if missing:
+            dangling_covers.append({"ref": ref, "missing": missing})
+    return eff_covers
+
+
+def _context_exists(raw_path: str, folder: Path, project_root: Path | None) -> bool:
+    if raw_path.startswith(("http://", "https://")):
+        return True
+    clean = raw_path.split("#", 1)[0].strip()
+    if not clean:
+        return False
+    clean = clean.removeprefix("{project-root}/").removeprefix("{project-root}").lstrip("/")
+    if not clean:
+        return False
+    candidates = [folder / clean, tickets_dir(folder) / clean]
+    if project_root is not None:
+        candidates.insert(0, project_root / clean)
+    return any(cand.is_file() for cand in candidates)
+
+
+def _trace_scope_entries(
+    folder: Path,
+    own_text: str,
+    own_fm: dict,
+    root: dict | None,
+    tree: dict,
+    project_root: Path | None,
+) -> dict:
+    declared_items, declared_ids, declared_set, parked, declared_okrs, declared_invariants = _container_spec_meta(
+        own_text, own_fm
+    )
+
+    active = [t for t in in_scope(tree) if t["state"] != "dropped"]
+    is_unrefined_stub = bool(root and not root["refined"] and not active)
+
+    if is_unrefined_stub:
+        uncovered_ids: list[str] = []
+    else:
+        all_child_covers = [c for t in active for c in t["covers"]]
+        uncovered_ids = [d for d in declared_ids if d not in parked and not _id_covered_by(d, all_child_covers)]
+
+    dangling_covers: list[dict] = []
+    covers_drift: list[dict] = []
+    missing_context: list[dict] = []
+    plan_coverage: list[dict] = []
+
+    for t in active:
+        tref = row_ref(t, tree) or t["key"]
+        if declared_set:
+            missing = [c for c in t["covers"] if not _id_resolves(c, declared_set)]
+            if missing:
+                dangling_covers.append({"ref": tref, "missing": missing})
+        if t.get("entry_covers") is not None and t.get("file_covers") is not None:
+            if sorted(t["entry_covers"]) != sorted(t["file_covers"]):
+                covers_drift.append(
+                    {"ref": tref, "file": t["file"], "entry": t["entry_covers"], "leaf": t["file_covers"]}
+                )
+        ctx_list = t.get("context", [])
+        if ctx_list:
+            miss_ctx = [p for p in ctx_list if not _context_exists(p, folder, project_root)]
+            if miss_ctx:
+                missing_context.append({"ref": tref, "missing": miss_ctx})
+        if t.get("plan"):
+            plan_file = tickets_dir(tree["folders"][t["epic"]]) / t["plan"]
+            ptext = read_text(plan_file).replace("\r\n", "\n")
+            pfm = parse_frontmatter(ptext, plan_file.name)
+            expected_ids = _dedup([*t.get("covers", []), *t.get("invariants", []), *t.get("okrs", [])])
+            missing_ids = [
+                item
+                for item in expected_ids
+                if not re.search(rf"(?<![0-9A-Za-z-]){re.escape(item)}(?![0-9A-Za-z-])", ptext)
+            ]
+            plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
+            missing_plan_ctx = [p for p in ctx_list if p not in plan_ctx]
+            is_legacy_done = t["state"] == "done" and "context" not in pfm and "## Frozen Contract" not in ptext
+            entry_rec = {
+                "ref": tref,
+                "plan": plan_file.name,
+                "missing_ids": missing_ids,
+                "missing_context": missing_plan_ctx,
+            }
+            if is_legacy_done:
+                entry_rec["legacy_done"] = True
+            plan_coverage.append(entry_rec)
+
+    okr_coverage: dict[str, dict] = {}
+    unmapped_okrs: list[str] = []
+    for okr in declared_okrs:
+        req_ids = [req_id for req_id, line in declared_items if re.search(rf"\b{re.escape(okr)}\b", line)]
+        covering_stories = [
+            row_ref(t, tree) or t["key"] for t in active if any(_id_covered_by(r, t["covers"]) for r in req_ids)
+        ]
+        claimed_by_stories = [row_ref(t, tree) or t["key"] for t in active if okr in t.get("okrs", [])]
+        okr_coverage[okr] = {
+            "requirements": req_ids,
+            "stories": covering_stories,
+            "claimed_by_stories": claimed_by_stories,
+        }
+        if not is_unrefined_stub and not covering_stories:
+            unmapped_okrs.append(okr)
+
+    clean = (
+        not uncovered_ids
+        and not dangling_covers
+        and not covers_drift
+        and not unmapped_okrs
+        and not missing_context
+        and all(
+            item.get("legacy_done") or (not item["missing_ids"] and not item["missing_context"])
+            for item in plan_coverage
+        )
+    )
+    out = {
+        "folder": folder.name,
+        "container_type": root["type"] if root else None,
+        "declared_ids": declared_ids,
+        "parked_ids": sorted(parked),
+        "uncovered_ids": uncovered_ids,
+        "dangling_covers": dangling_covers,
+        "covers_drift": covers_drift,
+        "declared_okrs": declared_okrs,
+        "unmapped_okrs": unmapped_okrs,
+        "okr_coverage": okr_coverage,
+        "declared_invariants": declared_invariants,
+        "missing_context": missing_context,
+        "plan_coverage": plan_coverage,
+        "clean": clean,
+    }
+    if root is not None:
+        out["refined"] = root["refined"]
+    return out
+
+
+def _epic_has_okr_story_coverage(epic_folder: Path, okr: str, tree: dict) -> bool:
+    own = epic_folder / f"{epic_folder.name}.md"
+    if not own.is_file():
+        return False
+    epic_text = read_text(own).replace("\r\n", "\n")
+    req_ids = [req_id for req_id, line in declared_spec_items(epic_text) if re.search(rf"\b{re.escape(okr)}\b", line)]
+    if not req_ids:
+        return False
+    active = [t for t in tree["tickets"] if t["epic"] == epic_folder.name and t["state"] != "dropped"]
+    return any(_id_covered_by(r, t["covers"]) for t in active for r in req_ids)
+
+
+def trace_view(folder: Path, project_root: Path | None = None) -> dict:
+    tree = load_tree(folder, validate_root=True)
+    root = tree["root"]
+    own = folder / f"{folder.name}.md"
+    own_text = read_text(own).replace("\r\n", "\n") if own.is_file() else ""
+    own_fm = parse_frontmatter(own_text, f"{folder.name}/{own.name}") if own_text else {}
+
+    if tree["scope"] is not None:
+        return _trace_scope_entries(folder, own_text, own_fm, root, tree, project_root)
+
+    # Initiative holding [[epic]]s.
+    _, declared_ids, declared_set, parked, declared_okrs, declared_invariants = _container_spec_meta(own_text, own_fm)
+
+    listed = load_breakdown(folder).get("epic", [])
+    listed_by_slug = {e["slug"]: e for e in listed}
+    ordered_slugs = [e["slug"] for e in listed] + [s for s in sorted(tree["containers"]) if s not in listed_by_slug]
+
+    active_child_covers: list[str] = []
+    dangling_covers: list[dict] = []
+    covers_drift: list[dict] = []
+    epics_out: list[dict] = []
+    epic_claims: dict[str, list[dict]] = {okr: [] for okr in declared_okrs}
+
+    for slug in ordered_slugs:
+        entry = listed_by_slug.get(slug)
+        c = tree["containers"].get(slug)
+        if c is not None and c["status"] == "dropped":
+            continue
+        entry_covers = [str(x) for x in entry.get("covers", [])] if entry else None
+        file_covers = c["covers"] if c is not None else None
+        active_child_covers.extend(
+            _check_child_covers(
+                slug, f"{slug}/{slug}.md", entry_covers, file_covers, declared_set, covers_drift, dangling_covers
+            )
+        )
+
+        epic_dir = tree["folders"].get(slug)
+        epic_okrs_claimed = set(str(x) for x in entry.get("okrs", [])) if entry else set()
+        if epic_dir is not None and c is not None:
+            epic_okrs_claimed.update(c.get("okrs", []))
+            epic_raw = read_text(epic_dir / f"{slug}.md").replace("\r\n", "\n")
+            epic_body = COMMENT_RE.sub("", body_of(epic_raw))
+            epic_okrs_claimed.update(
+                OKR_RE.findall(
+                    "\n".join(
+                        [
+                            *section_lines(epic_body, "OKRs"),
+                            *section_lines(epic_body, "Done when"),
+                            *section_lines(epic_body, "Requirements"),
+                        ]
+                    )
+                )
+            )
+            epics_out.append(trace_view(epic_dir, project_root))
+
+        has_stories = any(t["epic"] == slug and t["state"] != "dropped" for t in tree["tickets"])
+        for okr in declared_okrs:
+            if okr in epic_okrs_claimed:
+                epic_claims[okr].append(
+                    {
+                        "slug": slug,
+                        "refined": bool(c["refined"]) if c is not None else False,
+                        "has_stories": has_stories,
+                        "story_covered": (
+                            _epic_has_okr_story_coverage(epic_dir, okr, tree)
+                            if epic_dir is not None and c is not None
+                            else False
+                        ),
+                    }
+                )
+
+    uncovered_ids = [d for d in declared_ids if d not in parked and not _id_covered_by(d, active_child_covers)]
+    unmapped_okrs: list[str] = []
+    okr_coverage: dict[str, dict] = {}
+    for okr in declared_okrs:
+        claims = epic_claims[okr]
+        claiming_slugs = [item["slug"] for item in claims]
+        story_covered_epics = [item["slug"] for item in claims if item["story_covered"]]
+        okr_coverage[okr] = {"epics": claiming_slugs, "story_covered_epics": story_covered_epics}
+        if not claims:
+            unmapped_okrs.append(okr)
+        else:
+            all_ready_to_check = all(item["refined"] and item["has_stories"] for item in claims)
+            if all_ready_to_check and not story_covered_epics:
+                unmapped_okrs.append(okr)
+
+    clean = (
+        not uncovered_ids
+        and not dangling_covers
+        and not covers_drift
+        and not unmapped_okrs
+        and all(e["clean"] for e in epics_out)
+    )
+    return {
+        "folder": folder.name,
+        "container_type": root["type"] if root else None,
+        "declared_ids": declared_ids,
+        "parked_ids": sorted(parked),
+        "uncovered_ids": uncovered_ids,
+        "dangling_covers": dangling_covers,
+        "covers_drift": covers_drift,
+        "declared_okrs": declared_okrs,
+        "unmapped_okrs": unmapped_okrs,
+        "okr_coverage": okr_coverage,
+        "declared_invariants": declared_invariants,
+        "epics": epics_out,
+        "clean": clean,
+    }
+
+
+def parent_trace_view(folder: Path, project_root: Path | None = None, seen: set[Path] | None = None) -> dict:
+    seen = set() if seen is None else seen
+    view, _, child_paths, root = _parent_data(folder, seen)
+    branch_seen = seen | {folder.resolve()}
+    own = folder / f"{folder.name}.md"
+    own_text = read_text(own).replace("\r\n", "\n") if own.is_file() else ""
+    own_fm = parse_frontmatter(own_text, f"{folder.name}/{own.name}") if own_text else {}
+
+    _, declared_ids, declared_set, parked, declared_okrs, declared_invariants = _container_spec_meta(own_text, own_fm)
+
+    listed = load_breakdown(folder).get("initiative", [])
+    listed_by_slug = {e["slug"]: e for e in listed}
+
+    active_child_covers: list[str] = []
+    dangling_covers: list[dict] = []
+    covers_drift: list[dict] = []
+    initiatives_out: list[dict] = []
+    okr_claims: dict[str, list[str]] = {okr: [] for okr in declared_okrs}
+    okr_claim_details: dict[str, list[tuple[bool, bool]]] = {okr: [] for okr in declared_okrs}
+
+    for r in view["initiatives"]:
+        if r.get("status") == "dropped":
+            continue
+        slug = r["slug"]
+        entry = listed_by_slug.get(slug)
+        child = child_paths.get(slug)
+        entry_covers = [str(x) for x in entry.get("covers", [])] if entry else None
+        child_fm = None
+        if child is not None and (child / f"{child.name}.md").is_file():
+            child_raw = read_text(child / f"{child.name}.md").replace("\r\n", "\n")
+            child_fm = parse_frontmatter(child_raw, f"{child.name}/{child.name}.md")
+        file_covers = (
+            _str_list(child_fm.get("covers"), f"{slug}.md", "covers")
+            if child_fm is not None and "covers" in child_fm
+            else None
+        )
+        active_child_covers.extend(
+            _check_child_covers(
+                slug, f"{slug}/{slug}.md", entry_covers, file_covers, declared_set, covers_drift, dangling_covers
+            )
+        )
+        child_okrs = set(str(x) for x in entry.get("okrs", [])) if entry else set()
+        if child_fm is not None:
+            child_okrs.update(_str_list(child_fm.get("okrs"), f"{slug}.md", "okrs"))
+        child_trace = None
+        if child is not None:
+            child_trace = (
+                parent_trace_view(child, project_root, branch_seen)
+                if is_parent(child)
+                else trace_view(child, project_root)
+            )
+            initiatives_out.append(child_trace)
+            child_okrs.update(child_trace.get("declared_okrs", []))
+        has_children = bool(child_trace and (child_trace.get("epics") or child_trace.get("initiatives")))
+        for okr in declared_okrs:
+            if okr in child_okrs:
+                okr_claims[okr].append(slug)
+                downstream_ok = False
+                if has_children and child_trace is not None:
+                    cov_entry = child_trace.get("okr_coverage", {}).get(okr)
+                    if okr not in child_trace.get("unmapped_okrs", []):
+                        if "epics" in child_trace:
+                            downstream_ok = bool(cov_entry and cov_entry.get("epics"))
+                        else:
+                            downstream_ok = bool(cov_entry)
+                okr_claim_details[okr].append((has_children, downstream_ok))
+
+    uncovered_ids = [d for d in declared_ids if d not in parked and not _id_covered_by(d, active_child_covers)]
+    unmapped_okrs: list[str] = []
+    for okr in declared_okrs:
+        details = okr_claim_details[okr]
+        if not details:
+            unmapped_okrs.append(okr)
+        elif all(has_ch for has_ch, _ in details) and not any(ds for _, ds in details):
+            unmapped_okrs.append(okr)
+    clean = (
+        not uncovered_ids
+        and not dangling_covers
+        and not covers_drift
+        and not unmapped_okrs
+        and all(c["clean"] for c in initiatives_out)
+    )
+    return {
+        "folder": folder.name,
+        "container_type": root["type"] if root else None,
+        "declared_ids": declared_ids,
+        "parked_ids": sorted(parked),
+        "uncovered_ids": uncovered_ids,
+        "dangling_covers": dangling_covers,
+        "covers_drift": covers_drift,
+        "declared_okrs": declared_okrs,
+        "unmapped_okrs": unmapped_okrs,
+        "okr_coverage": okr_claims,
+        "declared_invariants": declared_invariants,
+        "initiatives": initiatives_out,
+        "clean": clean,
+    }
+
+
+def cmd_trace(args) -> dict:
+    folder = _folder(args)
+    root = project_root_for(args, folder)
+    view = parent_trace_view if is_parent(folder) else trace_view
+    return with_backlog(args, view(folder, root), lambda b: trace_view(b, root))
+
+
 def cmd_status(args) -> dict:
     folder = _folder(args)
     root = project_root_for(args, folder)
@@ -2131,13 +2640,15 @@ def parent_file(path: Path) -> Path | None:
 
 
 def section_lines(text: str, name: str) -> list[str]:
-    """The lines under a `## <name>` heading, up to the next heading."""
+    """The lines under a `## <name>` heading, up to the next heading (case-insensitive heading match)."""
     out, inside = [], False
+    target = name.strip().lower()
     for line in text.split("\n"):
         if line.startswith("#"):
             if inside and re.match(r"#{1,2} ", line):
                 break
-            if line.strip() == f"## {name}":
+            hm = re.match(r"^##[ \t]+(.+?)[ \t]*$", line.strip())
+            if hm and hm.group(1).strip().lower() == target:
                 inside = True
                 continue
         if inside:
@@ -2165,20 +2676,26 @@ def tracker_body(path: Path) -> dict:
         parent = parent_file(path)
         if parent is None:
             raise TicketError(f"{path.name}: covers {', '.join(map(str, covers))} but no parent file holds them")
-        items = [
-            re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", line.strip())
-            for line in section_lines(read_text(parent).replace("\r\n", "\n"), "Requirements")
+        parent_text = read_text(parent).replace("\r\n", "\n")
+        spec_items = declared_spec_items(parent_text)
+        legacy_items = [
+            re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", line.strip()) for line in section_lines(parent_text, "Requirements")
         ]
         missing = []
         for c in map(str, covers):
-            hit = next((x for x in items if re.match(rf"{re.escape(c)}(?![0-9A-Za-z])", x)), None)
+            hit = next(
+                (line for item_id, line in spec_items if item_id == c),
+                None,
+            )
+            if hit is None:
+                hit = next((x for x in legacy_items if re.match(rf"{re.escape(c)}(?![0-9A-Za-z-])", x)), None)
             if hit is None:
                 missing.append(c)
             else:
                 added.append(f"- covers — {hit}")
         if missing:
             raise TicketError(
-                f"{path.name}: covers {', '.join(missing)}, which {parent.name}'s Requirements does not hold",
+                f"{path.name}: covers {', '.join(missing)}, which {parent.name}'s Requirements or Capabilities does not hold",
                 missing=missing,
             )
     if added:
@@ -2249,6 +2766,9 @@ def write_leaf(t: dict, tree: dict, root: Path | None) -> Path:
         "title": frontmatter.Quoted(t["title"]),
         "parent": t["epic"],
         "covers": t["covers"] or None,
+        "okrs": t.get("okrs") or None,
+        "invariants": t.get("invariants") or None,
+        "context": t.get("context") or None,
         "after": after,
         "refined": False if t["refine"] else None,
         "hitl": t["hitl"],
@@ -2599,10 +3119,10 @@ def cmd_note(args) -> dict:
 
 
 ENTRY_TEXT = ("title", "description", "verify", "unknown")
-ENTRY_LISTS = ("covers", "references", "notes")
+ENTRY_LISTS = ("covers", "okrs", "invariants", "context", "references", "notes")
 ENTRY_FLAGS = ("hitl", "refine", "plan_checkpoint", "done_checkpoint")
-ENTRY_KEYS = ("type", "title", "description", "verify", "covers", "after", "hitl", "risk", "estimate", "unknown",
-              "references", "notes", "refine", "plan_checkpoint", "done_checkpoint")  # fmt: skip
+ENTRY_KEYS = ("type", "title", "description", "verify", "covers", "okrs", "invariants", "context", "after", "hitl",
+              "risk", "estimate", "unknown", "references", "notes", "refine", "plan_checkpoint", "done_checkpoint")  # fmt: skip
 
 
 def entry_block(n: int, item, where: str) -> str:
@@ -2948,6 +3468,13 @@ and `counts`, its tickets by state. `order_conflict` lists an initiative after o
 `counts` aggregates all existing children, `has_spec`/`unadopted_runs`/`companions` stay container-local,
 and `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count`
 roll up across open children (`waiting_on`-blocked children excluded from `ready_entries`).""",
+    "trace": f"""Trace requirement coverage, covers drift, OKRs, context files, and plan alignment.
+
+{DIR_HELP} With no <dir>, `backlog` holds the same trace view of the backlog folder.
+
+Output: `declared_ids`, `parked_ids`, `uncovered_ids`, `dangling_covers`, `covers_drift`,
+`declared_okrs`, `unmapped_okrs`, `okr_coverage`, `declared_invariants`, `missing_context`,
+`plan_coverage`, child `epics` / `initiatives` rollups when applicable, and `clean`.""",
     "find": f"""The one ticket a reference names.
 
 {DIR_HELP}
@@ -3071,6 +3598,14 @@ def main() -> int:
     p = sub.add_parser("status", help="every ticket resolved", description=HELP["status"], formatter_class=raw)
     p.add_argument("dir", nargs="?", help="default: the active initiative")
     p.set_defaults(func=cmd_status)
+    p = sub.add_parser(
+        "trace",
+        help="requirement, OKR, context, and plan traceability report",
+        description=HELP["trace"],
+        formatter_class=raw,
+    )
+    p.add_argument("dir", nargs="?", help="default: the active initiative")
+    p.set_defaults(func=cmd_trace)
     p = sub.add_parser("find", help="the one ticket a reference names", description=HELP["find"], formatter_class=raw)
     p.add_argument("dir", nargs="?", help="default: the active initiative")
     p.add_argument("ref")

@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0.2,<7"]
+# ///
+"""Lint BMad specifications and tickets for EARS patterns and pragmatic ASD-STE100 compliance."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+_HERE = Path(__file__).resolve()
+sys.path.insert(0, str(_HERE.parent))
+if len(_HERE.parents) > 2:
+    sys.path.append(str(_HERE.parents[2] / "scripts"))
+
+import frontmatter  # noqa: E402
+
+SKIP_NAMES = {".memlog.md", "plan.md"}
+SKIP_SUFFIXES = ("-plan.md", "-retrospective.md")
+SKIP_PREFIXES = ("plan-", "review-")
+SKIP_TEMPLATES = {"prfaq", "pitch", "narrative", "brief", "brand-identity"}
+
+FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+FENCE_CLOSE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*$")
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*$")
+LIST_ITEM_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.+)$")
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+MD_LINK_TARGET_RE = re.compile(r"(\[[^\]\n]+\])\([^)\n]+\)")
+URL_RE = re.compile(r"https?://\S+")
+TABLE_SEP_RE = re.compile(r"^\|[\s:\-|]+\|?$")
+
+SPEC_SECTIONS = {
+    "requirements",
+    "invariants",
+    "functional requirements",
+    "interface requirements",
+    "quality requirements",
+    "compliance requirements",
+}
+SKIP_PROSE_SECTIONS = {"references", "microcopy", "microcopy and accessibility"}
+NOTES_META_RE = re.compile(
+    r"^(?:Assumption|Open[ \t]+question|Unknown|Parked|Decision|Source[ \t]+conflict|Waits[ \t]+on\b|Dropped)\s*:",
+    re.I,
+)
+
+ID_TOKEN_PATTERN = r"(?:[A-Z][A-Z0-9]{0,5}(?:-[A-Z0-9]+)+|R[0-9]+[A-Za-z]?|(?!E2E\b)E[0-9]+[A-Za-z]?)(?:\.[0-9]+)?"
+ID_PREFIX_RE = re.compile(
+    rf"^(?:`|\*\*)*{ID_TOKEN_PATTERN}(?:`|\*\*)*"
+    r"(?:[ \t]*\([^)]*\))?"
+    r"(?:[ \t]*(?:—|--|-)[ \t]*(?:\*\*[^*\n`]+?\*\*:|\*\*[^*\n`]+?:[ \t]*\*\*|[^:\n`]+?:(?:\*\*)*)"
+    r"|[ \t]*:[ \t]*(?:\*\*[^*\n`]+?:\*\*|[^:\n`]{1,50}:\*\*)"
+    r"|[ \t]*:"
+    r"|[ \t]+)(?:\*\*)*"
+)
+BARE_ID_LINE_RE = re.compile(
+    rf"^(?:`|\*\*)*{ID_TOKEN_PATTERN}(?:`|\*\*)*(?:[ \t]*\([^)]*\))?(?:[ \t]*(?:—|--|-)|[ \t]*:)"
+)
+TABLE_ID_RE = re.compile(rf"^{ID_TOKEN_PATTERN}$")
+
+SHALL_RE = re.compile(r"\bshall\b", re.I)
+IF_BEFORE_SHALL_RE = re.compile(r"(?:^|[,;][ \t]*)\bif\b", re.I)
+THEN_RE = re.compile(r"\bthen\b", re.I)
+
+VAGUE_QUALIFIER_RE = re.compile(
+    r"(?:(?<!-)fast(?!-)\b|\b(?:seamlessly|seamless|robust|appropriately|gracefully|user-friendly|intuitively|intuitive|etc|and\s+so\s+on|as\s+needed|as\s+appropriate)\b)",
+    re.I,
+)
+PASSIVE_SHALL_RE = re.compile(
+    r"\bshall\s+be\s+(?:created|updated|deleted|removed|saved|sent|displayed|shown|logged|validated|checked|processed|handled|stored|returned|rejected|blocked|notified|triggered|executed|run|written|read|parsed|computed|calculated|rendered|applied|enforced|verified|recorded|persisted)\b",
+    re.I,
+)
+
+
+class LintError(Exception):
+    pass
+
+
+def _should_skip_scan_file(path: Path) -> bool:
+    name = path.name
+    if name in SKIP_NAMES or name.startswith("."):
+        return True
+    if name.endswith(SKIP_SUFFIXES) or name.startswith(SKIP_PREFIXES):
+        return True
+    return False
+
+
+def _collect_files(inputs: list[str]) -> list[tuple[Path, bool]]:
+    """Collect (path, from_directory_scan) tuples without duplicates."""
+    files: list[tuple[Path, bool]] = []
+    seen: set[Path] = set()
+    for raw in inputs:
+        p = Path(raw)
+        if not p.exists():
+            raise LintError(f"path does not exist: {raw}")
+        if p.is_file():
+            rp = p.resolve()
+            if rp not in seen:
+                seen.add(rp)
+                files.append((p, False))
+        elif p.is_dir():
+            for child in sorted(p.rglob("*.md")):
+                if _should_skip_scan_file(child):
+                    continue
+                rp = child.resolve()
+                if rp not in seen:
+                    seen.add(rp)
+                    files.append((child, True))
+        else:
+            raise LintError(f"unsupported path type: {raw}")
+    return files
+
+
+def _strip_comments_from_line(line: str, in_comment: bool) -> tuple[str, bool]:
+    """Strip HTML comment segments from one line while tracking multi-line comment state."""
+    out: list[str] = []
+    pos = 0
+    n = len(line)
+    while pos < n:
+        if in_comment:
+            end = line.find("-->", pos)
+            if end == -1:
+                return "".join(out), True
+            pos = end + 3
+            in_comment = False
+        else:
+            start = line.find("<!--", pos)
+            if start == -1:
+                out.append(line[pos:])
+                break
+            out.append(line[pos:start])
+            pos = start + 4
+            in_comment = True
+    return "".join(out), in_comment
+
+
+def _mask_non_prose_lines(lines: list[str], fm_end_line: int) -> list[str | None]:
+    """Return per-line strings with frontmatter, HTML comments, and fenced code blocks masked out,
+    preserving exact 0-based indices for 1-based line reporting."""
+    masked: list[str | None] = []
+    fence_char: str | None = None
+    fence_len = 0
+    in_comment = False
+
+    for idx, line in enumerate(lines):
+        if idx < fm_end_line:
+            masked.append(None)
+            continue
+        if fence_char is not None:
+            masked.append(None)
+            cm = FENCE_CLOSE_RE.match(line)
+            if cm and cm.group(1)[0] == fence_char and len(cm.group(1)) >= fence_len:
+                fence_char = None
+                fence_len = 0
+            continue
+
+        cleaned, in_comment = _strip_comments_from_line(line, in_comment)
+        om = FENCE_OPEN_RE.match(cleaned)
+        if om:
+            tok = om.group(1)
+            # Backtick info strings cannot contain backticks in CommonMark.
+            if tok[0] != "`" or "`" not in om.group(2):
+                fence_char = tok[0]
+                fence_len = len(tok)
+                masked.append(None)
+                continue
+
+        if not cleaned.strip():
+            masked.append("")
+        else:
+            masked.append(cleaned)
+
+    return masked
+
+
+def _sanitize_for_prose_checks(text: str) -> str:
+    """Replace markdown link targets, inline code spans, and URLs so identifiers/filenames do not skew checks."""
+    text = MD_LINK_TARGET_RE.sub(r"\1(LINK)", text)
+    text = URL_RE.sub("URL", text)
+    return INLINE_CODE_RE.sub("CODE", text)
+
+
+def _strip_req_prefix(line: str) -> str:
+    m = LIST_ITEM_RE.match(line)
+    inner = m.group(1).strip() if m else line.strip()
+    stripped = ID_PREFIX_RE.sub("", inner, count=1).strip()
+    stripped = re.sub(r"^(?:\*\*)+[ \t]*", "", stripped).strip()
+    return stripped or inner
+
+
+def _word_count(text: str) -> int:
+    tokens = [tok for tok in text.split() if any(ch.isalnum() for ch in tok)]
+    return len(tokens)
+
+
+def _next_non_none_line(masked: list[str | None], start: int) -> str | None:
+    for j in range(start, len(masked)):
+        val = masked[j]
+        if val is not None:
+            return val.strip()
+    return None
+
+
+def lint_file(path: Path, max_words: int, *, skip_narrative_templates: bool = False) -> tuple[bool, list[dict]]:
+    """Lint one Markdown spec or ticket file. Return (skipped, findings)."""
+    try:
+        raw = path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise LintError(f"cannot read {path}: {exc}") from exc
+
+    fm_end_line = 0
+    try:
+        block, body = frontmatter.split(raw)
+    except ValueError as exc:
+        if raw.startswith("---"):
+            raise LintError(f"{path}: {exc}") from exc
+        fm: dict = {}
+    else:
+        try:
+            fm = frontmatter.load(block, typed=True)
+        except ValueError as exc:
+            raise LintError(f"{path}: invalid YAML frontmatter: {exc}") from exc
+        prefix_len = len(raw) - len(body)
+        fm_end_line = len(raw[:prefix_len].splitlines())
+
+    status = str(fm.get("status", "") or "").strip().lower()
+    if status in ("done", "dropped"):
+        return True, []
+    doc_type = str(fm.get("type", "") or "").strip().lower()
+    active_spec_sections = SPEC_SECTIONS | ({"acceptance criteria"} if doc_type == "bug" else set())
+    template_id = str(fm.get("template", "") or "").strip().lower()
+    if skip_narrative_templates and template_id in SKIP_TEMPLATES:
+        return True, []
+
+    lines = raw.splitlines()
+    masked = _mask_non_prose_lines(lines, fm_end_line)
+    findings: list[dict] = []
+    section = ""
+    file_label = path.as_posix()
+
+    def _add(lineno: int, rule: str, message: str) -> None:
+        findings.append(
+            {
+                "file": file_label,
+                "line": lineno,
+                "rule": rule,
+                "severity": "warning",
+                "message": message,
+            }
+        )
+
+    def _check_clause(lineno: int, clause: str) -> None:
+        sanitized_clause = _sanitize_for_prose_checks(clause)
+        shall_hits = list(SHALL_RE.finditer(sanitized_clause))
+        if not shall_hits:
+            _add(lineno, "ears-missing-pattern", "requirement line misses EARS 'shall' response")
+        else:
+            before_shall = sanitized_clause[: shall_hits[0].start()]
+            if IF_BEFORE_SHALL_RE.search(before_shall) and not THEN_RE.search(before_shall):
+                _add(lineno, "ears-missing-pattern", "EARS IF clause misses THEN before 'shall'")
+        if len(shall_hits) > 1:
+            _add(lineno, "ears-multiple-shall", "sentence contains multiple 'shall' clauses; split into atomic lines")
+        wc = _word_count(sanitized_clause)
+        if wc > max_words:
+            _add(lineno, "ste-sentence-length", f"requirement clause has {wc} words (max {max_words} under ASD-STE100)")
+
+    def _check_prose(lineno: int, text: str) -> None:
+        prose_target = _sanitize_for_prose_checks(text)
+        vague = VAGUE_QUALIFIER_RE.search(prose_target)
+        if vague:
+            _add(lineno, "ste-vague-qualifier", f"vague qualifier '{vague.group(0)}' lacks measurable precision")
+        passive = PASSIVE_SHALL_RE.search(prose_target)
+        if passive:
+            _add(
+                lineno,
+                "ste-passive-shall",
+                f"actorless passive '{passive.group(0)}'; name the acting actor or service",
+            )
+
+    for idx, line in enumerate(masked):
+        if line is None:
+            continue
+        lineno = idx + 1
+        stripped = line.strip()
+        if not stripped:
+            continue
+
+        hm = HEADING_RE.match(stripped)
+        if hm:
+            if len(hm.group(1)) <= 2:
+                section = hm.group(2).strip().lower()
+            continue
+
+        if section in SKIP_PROSE_SECTIONS:
+            continue
+        if stripped.startswith(">") or stripped.startswith("Verify:"):
+            continue
+        if stripped.startswith("*(") and stripped.endswith(")*"):
+            continue
+
+        if stripped.startswith("|"):
+            if section not in active_spec_sections or TABLE_SEP_RE.match(stripped):
+                continue
+            nxt = _next_non_none_line(masked, idx + 1)
+            if nxt is not None and TABLE_SEP_RE.match(nxt):
+                continue
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            if not cells:
+                continue
+            tokens = re.sub(r"[`*]", "", cells[0]).strip().split()
+            first_clean = tokens[0] if tokens else ""
+            if first_clean and TABLE_ID_RE.match(first_clean) and len(cells) >= 2:
+                _check_clause(lineno, cells[1])
+                _check_prose(lineno, " ".join(cells[1:]))
+            continue
+
+        list_match = LIST_ITEM_RE.match(line)
+        is_req_line = section in active_spec_sections and (bool(list_match) or bool(BARE_ID_LINE_RE.match(stripped)))
+        if is_req_line:
+            _check_clause(lineno, _strip_req_prefix(line))
+
+        if section == "notes" and NOTES_META_RE.match(list_match.group(1).strip() if list_match else stripped):
+            continue
+
+        _check_prose(lineno, stripped)
+
+    return False, findings
+
+
+def lint_paths(inputs: list[str], *, max_words: int = 25, root: Path | None = None) -> dict:
+    """Scan inputs and return the structured lint summary dict."""
+    resolved_inputs = [
+        str((root / item) if (root is not None and not Path(item).is_absolute()) else Path(item)) for item in inputs
+    ]
+    files = _collect_files(resolved_inputs)
+    files_skipped: list[str] = []
+    findings: list[dict] = []
+    checked = 0
+    for path, from_dir in files:
+        skipped, file_findings = lint_file(path, max_words, skip_narrative_templates=from_dir)
+        if skipped:
+            files_skipped.append(path.as_posix())
+        else:
+            checked += 1
+            findings.extend(file_findings)
+
+    by_rule: dict[str, int] = {}
+    for item in findings:
+        by_rule[item["rule"]] = by_rule.get(item["rule"], 0) + 1
+
+    return {
+        "files_checked": checked,
+        "files_skipped": files_skipped,
+        "findings": findings,
+        "finding_count": len(findings),
+        "summary": {
+            "total": len(findings),
+            "by_rule": by_rule,
+        },
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Lint BMad specifications and tickets for EARS patterns and ASD-STE100 compliance."
+    )
+    parser.add_argument("paths", nargs="+", help="Markdown files or directories to scan")
+    parser.add_argument("--max-words", type=int, default=25, help="Maximum words per requirement clause (default: 25)")
+    parser.add_argument(
+        "--fail-on-findings",
+        action="store_true",
+        help="Exit 1 when any lint findings are reported",
+    )
+    args = parser.parse_args()
+
+    try:
+        report = lint_paths(args.paths, max_words=args.max_words)
+        report.pop("finding_count", None)
+    except LintError as exc:
+        print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+
+    print(json.dumps(report, ensure_ascii=False))
+    if args.fail_on_findings and report["findings"]:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
+    raise SystemExit(main())

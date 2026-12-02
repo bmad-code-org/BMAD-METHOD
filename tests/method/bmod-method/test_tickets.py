@@ -3132,6 +3132,347 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(open_prog_st["counts"], {"total": 3, "planned": 3})
         self.assertEqual(open_prog_st["ready_entries"], ["initiative-mixed/3.1"])
 
+    def test_capabilities_sections_and_typed_ids_for_has_spec_and_body(self):
+        init = self.make_container(
+            self.root / "out" / "initiative-caps",
+            "initiative",
+            "# Caps Init\n\n## Capabilities Matrix\n\n"
+            "| ID | Capability | Outcome | OKRs |\n"
+            "| --- | --- | --- | --- |\n"
+            "| CAP-01 | Cart Management | Shoppers manage carts cleanly | OKR-1 |\n"
+            "| **CAP-02** | Checkout | Shoppers pay safely | OKR-1 |\n",
+        )
+        st_init = self.ok(run("status", str(init)))
+        self.assertTrue(st_init["has_spec"])
+
+        epic = self.make_container(
+            init / "tickets" / "epic-cart-flow",
+            "epic",
+            "# Cart Flow\n\n## Requirements\n\n"
+            "- E01-REQ-01: WHEN a shopper adds an item, the cart service shall store it.\n"
+            "- **E01-FR-02 — Legacy FR:** Shoppers can remove items.\n"
+            "- MEAS-01 (OKR-1): WHEN checkout finishes, telemetry shall emit `order_paid`.\n"
+            "- R3: Legacy fallback line.\n",
+            covers="[CAP-01, CAP-02]",
+        )
+        st_epic = self.ok(run("status", str(epic)))
+        self.assertTrue(st_epic["has_spec"])
+
+        epic_body = self.ok(run("body", str(epic / "epic-cart-flow.md")))["body"]
+        self.assertIn("- covers — CAP-01 | Cart Management | Shoppers manage carts cleanly | OKR-1", epic_body)
+        self.assertIn("- covers — **CAP-02** | Checkout | Shoppers pay safely | OKR-1", epic_body)
+
+        story = tk(epic) / "story-cart.md"
+        story.write_text(
+            '---\nid: 1\ntype: story\ntitle: "Cart"\nparent: epic-cart-flow\n'
+            "covers: [E01-REQ-01, E01-FR-02, MEAS-01, R3]\n---\n# Cart\n\n## Description\n\nCart.\n",
+            encoding="utf-8",
+        )
+        story_body = self.ok(run("body", str(story)))["body"]
+        self.assertIn("- covers — E01-REQ-01: WHEN a shopper adds an item", story_body)
+        self.assertIn("- covers — **E01-FR-02 — Legacy FR:** Shoppers can remove items.", story_body)
+        self.assertIn("- covers — MEAS-01 (OKR-1): WHEN checkout finishes", story_body)
+        self.assertIn("- covers — R3: Legacy fallback line.", story_body)
+
+    def test_trace_on_epic_detects_gaps_parked_drift_okrs_context_and_plans(self):
+        design = self.root / "docs" / "DESIGN.md"
+        design.parent.mkdir(parents=True, exist_ok=True)
+        design.write_text("# Design\n", encoding="utf-8")
+
+        epic = self.make_container(
+            self.root / "out" / "epic-traced",
+            "epic",
+            "# Traced Epic\n\n## OKRs\n\n"
+            "| ID | Measure |\n| --- | --- |\n"
+            "| OKR-1 | Latency |\n| OKR-2 | Adoption |\n\n"
+            "## Invariants\n\n- INV-1: Service shall enforce auth.\n\n"
+            "## Requirements\n\n"
+            "- REQ-01: WHEN user clicks save, app shall persist data.\n"
+            "- REQ-02 (OKR-1): WHEN save completes, telemetry shall log duration.\n"
+            "- REQ-03: App shall export CSV.\n"
+            "- REQ-04 (OKR-2): Telemetry shall count daily users.\n\n"
+            "## Notes\n\n- Parked: REQ-03 deferred by decision.\n",
+        )
+        (tk(epic) / "tickets.toml").write_text(
+            "[[entry]]\n"
+            "id = 1\n"
+            'type = "story"\n'
+            'title = "Save flow"\n'
+            'covers = ["REQ-01", "REQ-02"]\n'
+            'okrs = ["OKR-1"]\n'
+            'invariants = ["INV-1"]\n'
+            'context = ["docs/DESIGN.md", "docs/MISSING.md"]\n\n'
+            "[[entry]]\n"
+            "id = 2\n"
+            'type = "story"\n'
+            'title = "Extra covers"\n'
+            'covers = ["REQ-99"]\n',
+            encoding="utf-8",
+        )
+        (tk(epic) / "story-save-flow.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Save flow"\nparent: epic-traced\n'
+            "covers: [REQ-01]\nokrs: [OKR-1]\ninvariants: [INV-1]\n"
+            "context: [docs/DESIGN.md, docs/MISSING.md]\nrefined: true\n---\n# Save flow\n",
+            encoding="utf-8",
+        )
+        (tk(epic) / "story-save-flow-plan.md").write_text(
+            "---\nticket: 1\nstatus: in-progress\ncontext: [docs/DESIGN.md]\n---\n"
+            "# Plan\n\nCovers REQ-01 and OKR-1 only.\n",
+            encoding="utf-8",
+        )
+
+        # Ensure `tickets.py status` preserves legacy `drift` (after/hitl only, no covers drift key in status rows).
+        st = self.ok(run("status", str(epic)))
+        self.assertNotIn("drift", st["tickets"][0])
+
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(epic)))
+        self.assertFalse(tr["clean"])
+        self.assertEqual(tr["declared_ids"], ["REQ-01", "REQ-02", "REQ-03", "REQ-04"])
+        self.assertEqual(tr["parked_ids"], ["REQ-03"])
+        # Story 1 leaf overrode covers to [REQ-01], so REQ-02 and REQ-04 are uncovered; REQ-03 is parked.
+        self.assertEqual(tr["uncovered_ids"], ["REQ-02", "REQ-04"])
+        self.assertEqual(tr["dangling_covers"], [{"ref": "2", "missing": ["REQ-99"]}])
+        self.assertEqual(
+            tr["covers_drift"],
+            [
+                {
+                    "ref": "1",
+                    "file": "story-save-flow.md",
+                    "entry": ["REQ-01", "REQ-02"],
+                    "leaf": ["REQ-01"],
+                }
+            ],
+        )
+        self.assertEqual(tr["unmapped_okrs"], ["OKR-1", "OKR-2"])
+        self.assertEqual(tr["declared_invariants"], ["INV-1"])
+        self.assertEqual(tr["missing_context"], [{"ref": "1", "missing": ["docs/MISSING.md"]}])
+        self.assertEqual(
+            tr["plan_coverage"],
+            [
+                {
+                    "ref": "1",
+                    "plan": "story-save-flow-plan.md",
+                    "missing_ids": ["INV-1"],
+                    "missing_context": ["docs/MISSING.md"],
+                }
+            ],
+        )
+
+        # Fix gaps and re-trace to verify clean = True.
+        (tk(epic) / "story-save-flow.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Save flow"\nparent: epic-traced\n'
+            "covers: [REQ-01, REQ-02]\nokrs: [OKR-1]\ninvariants: [INV-1]\n"
+            "context: [docs/DESIGN.md]\nrefined: true\n---\n# Save flow\n",
+            encoding="utf-8",
+        )
+        (tk(epic) / "story-save-flow-plan.md").write_text(
+            "---\nticket: 1\nstatus: built\ncontext: [docs/DESIGN.md]\n---\n# Plan\n\nREQ-01, REQ-02, INV-1, OKR-1\n",
+            encoding="utf-8",
+        )
+        (tk(epic) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Save flow"\n'
+            'covers = ["REQ-01", "REQ-02"]\nokrs = ["OKR-1"]\ninvariants = ["INV-1"]\n'
+            'context = ["docs/DESIGN.md"]\n\n'
+            '[[entry]]\nid = 2\ntype = "story"\ntitle = "Usage count"\n'
+            'covers = ["REQ-04"]\nokrs = ["OKR-2"]\n',
+            encoding="utf-8",
+        )
+        clean_tr = self.ok(run("--project-root", str(self.root), "trace", str(epic)))
+        self.assertTrue(clean_tr["clean"])
+        self.assertEqual(clean_tr["uncovered_ids"], [])
+        self.assertEqual(clean_tr["unmapped_okrs"], [])
+        self.assertEqual(clean_tr["covers_drift"], [])
+        self.assertEqual(clean_tr["missing_context"], [])
+
+    def test_trace_on_initiative_supports_split_capabilities_and_legacy_trees(self):
+        init = self.make_container(
+            self.root / "out" / "initiative-cap-split",
+            "initiative",
+            "# Cap Split\n\n## OKRs\n\n- OKR-1: Core billing live.\n- OKR-2: Dunning recovery.\n\n"
+            "## Capabilities Matrix\n\n"
+            "| CAP-ID | Capability | Outcome |\n| --- | --- | --- |\n"
+            "| CAP-01 | Billing | Subscribers pay |\n"
+            "| CAP-02 | Catalog | Items render |\n",
+        )
+        ep1 = self.make_container(
+            init / "tickets" / "epic-billing-mvp",
+            "epic",
+            "# Billing MVP\n\n## Requirements\n\n"
+            "- E01-REQ-01 (OKR-1): WHEN subscription starts, billing shall create invoice.\n",
+            covers="[CAP-01, CAP-02]",
+            okrs="[OKR-1]",
+        )
+        (tk(ep1) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "MVP billing"\ncovers = ["E01-REQ-01"]\nokrs = ["OKR-1"]\n'
+        )
+        # Unrefined future epic sharing CAP-01 and claiming OKR-2.
+        self.make_container(
+            init / "tickets" / "epic-billing-dunning",
+            "epic",
+            "# Dunning\n\n## Done when\n\n- Retry failed charges (OKR-2).\n",
+            covers="[CAP-01]",
+            okrs="[OKR-2]",
+            refined="false",
+        )
+        (tk(init) / "tickets.toml").write_text(
+            '[[epic]]\nid = 1\nslug = "epic-billing-mvp"\ncovers = ["CAP-01", "CAP-02"]\nokrs = ["OKR-1"]\n\n'
+            '[[epic]]\nid = 2\nslug = "epic-billing-dunning"\ncovers = ["CAP-01"]\nokrs = ["OKR-2"]\n'
+        )
+        tr = self.ok(run("trace", str(init)))
+        self.assertTrue(tr["clean"])
+        self.assertEqual(tr["uncovered_ids"], [])
+        self.assertEqual(tr["unmapped_okrs"], [])
+        self.assertEqual(len(tr["epics"]), 2)
+
+        # Legacy v7.0/v7.1 compatibility: R1/R2 + GWT story without okrs/invariants/context works cleanly.
+        legacy_epic = self.make_container(
+            self.root / "out" / "epic-legacy",
+            "epic",
+            "# Legacy\n\n## Requirements\n\n- R1 (E01-FR-01): Add item.\n- R2: Remove item.\n",
+        )
+        (tk(legacy_epic) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Legacy story"\ncovers = ["R1", "R2"]\n'
+        )
+        (tk(legacy_epic) / "story-legacy-story.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Legacy story"\nparent: epic-legacy\ncovers: [R1, R2]\nrefined: true\n---\n'
+            "# Legacy story\n\n## Requirements\n\n1. **Add**\n   **Given** cart\n   **When** add\n   **Then** added\n",
+            encoding="utf-8",
+        )
+        for cmd in ("status", "next", "trace"):
+            out = self.ok(run(cmd, str(legacy_epic)))
+            if cmd == "trace":
+                self.assertTrue(out["clean"])
+        self.assertIn("- covers — R1 (E01-FR-01): Add item.", self.ok(run("body", str(legacy_epic), "1"))["body"])
+
+    def test_trace_review_hardening_cases(self):
+        exp = self.root / "docs" / "EXPERIENCE.md"
+        exp.parent.mkdir(parents=True, exist_ok=True)
+        exp.write_text("# Experience\n\n## cart-flow\n", encoding="utf-8")
+
+        # 1. Context resolution supports {project-root}/ and #fragment anchors; legacy done pre-S3 plans stay clean.
+        epic = self.make_container(
+            self.root / "out" / "epic-hardened",
+            "epic",
+            "# Hardened Epic\n\n## Requirements\n\n"
+            "- REQ-01: WHEN user pays, billing shall record payment.\n"
+            "- REQ-02: REQ-02 parked rationale mentions REQ-01 without parking REQ-01.\n"
+            "- E2E tests shall verify payment flow.\n\n"
+            "## Notes\n\n- Parked: REQ-02 deferred until REQ-01 ships.\n",
+        )
+        (tk(epic) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Pay"\ncovers = ["REQ-01"]\n'
+            'context = ["{project-root}/docs/EXPERIENCE.md#cart-flow"]\n'
+        )
+        (tk(epic) / "story-pay-plan.md").write_text("---\nticket: 1\nstatus: done\n---\n# Plan\n\nDone.\n")
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(epic)))
+        self.assertTrue(tr["clean"])
+        self.assertEqual(tr["declared_ids"], ["REQ-01", "REQ-02"])
+        self.assertEqual(tr["parked_ids"], ["REQ-02"])
+        self.assertEqual(tr["missing_context"], [])
+        self.assertTrue(tr["plan_coverage"][0]["legacy_done"])
+
+        # 2. Case-insensitive `## Capabilities matrix` + unrefined epic with broken active story fails initiative trace.
+        init = self.make_container(
+            self.root / "out" / "initiative-hardened",
+            "initiative",
+            "# Init\n\n## Capabilities matrix\n\n- CAP-1: Payment flow.\n",
+        )
+        bad_ep = self.make_container(
+            init / "tickets" / "epic-pay",
+            "epic",
+            "# Pay\n",
+            covers="[CAP-1]",
+            refined="false",
+        )
+        (tk(bad_ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Pay"\ncovers = ["REQ-1"]\ncontext = ["docs/MISSING.md"]\n'
+        )
+        (tk(init) / "tickets.toml").write_text('[[epic]]\nid = 1\nslug = "epic-pay"\ncovers = ["CAP-1"]\n')
+        init_tr = self.ok(run("--project-root", str(self.root), "trace", str(init)))
+        self.assertEqual(init_tr["declared_ids"], ["CAP-1"])
+        self.assertFalse(init_tr["clean"])
+
+        # 3. Program trace (`parent_trace_view`): unions child fm okrs + body okrs and catches unmapped child OKR.
+        prog = self.make_container(
+            self.root / "out" / "program-hardened",
+            "program",
+            "# Prog\n\n## OKRs\n\n- OKR-1: Speed.\n\n## Capabilities\n\n- INIT-01: Checkout init.\n",
+        )
+        ch_init = self.make_container(
+            prog / "tickets" / "initiative-checkout",
+            "initiative",
+            "# Checkout Init\n\n## OKRs\n\n- OKR-2: Conversion.\n\n## Capabilities\n\n- CAP-01: Cart.\n",
+            covers="[INIT-01]",
+            okrs="[OKR-1]",
+        )
+        ch_ep = self.make_container(
+            ch_init / "tickets" / "epic-cart",
+            "epic",
+            "# Cart\n\n## Requirements\n\n- REQ-01 (OKR-1): Cart shall save.\n- REQ-02 (OKR-2): Cart shall convert.\n",
+            covers="[CAP-01]",
+            okrs="[OKR-1, OKR-2]",
+        )
+        (tk(ch_ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Cart"\ncovers = ["REQ-01", "REQ-02"]\nokrs = ["OKR-1", "OKR-2"]\n'
+        )
+        (tk(ch_init) / "tickets.toml").write_text(
+            '[[epic]]\nid = 1\nslug = "epic-cart"\ncovers = ["CAP-01"]\nokrs = ["OKR-1", "OKR-2"]\n'
+        )
+        (tk(prog) / "tickets.toml").write_text(
+            '[[initiative]]\nid = 1\nslug = "initiative-checkout"\ncovers = ["INIT-01"]\nokrs = ["OKR-1"]\n'
+        )
+        prog_tr = self.ok(run("--project-root", str(self.root), "trace", str(prog)))
+        self.assertTrue(prog_tr["clean"])
+        self.assertEqual(prog_tr["unmapped_okrs"], [])
+
+        # False-negative check: initiative has epics that omit OKR-1 claimed at program level -> fails clean.
+        (ch_ep / "epic-cart.md").write_text(
+            '---\ntype: epic\ntitle: "Cart"\ncovers: [CAP-01]\nrefined: true\n---\n'
+            "# Cart\n\n## Requirements\n\n- REQ-02 (OKR-2): Cart shall convert.\n",
+            encoding="utf-8",
+        )
+        (ch_init / "initiative-checkout.md").write_text(
+            '---\ntype: initiative\ntitle: "Checkout Init"\ncovers: [INIT-01]\n---\n'
+            "# Checkout Init\n\n## OKRs\n\n- OKR-2: Conversion.\n\n## Capabilities\n\n- CAP-01: Cart.\n",
+            encoding="utf-8",
+        )
+        (tk(ch_init) / "tickets.toml").write_text(
+            '[[epic]]\nid = 1\nslug = "epic-cart"\ncovers = ["CAP-01"]\nokrs = ["OKR-2"]\n'
+        )
+        broken_prog_tr = self.ok(run("--project-root", str(self.root), "trace", str(prog)))
+        self.assertFalse(broken_prog_tr["clean"])
+        self.assertEqual(broken_prog_tr["unmapped_okrs"], ["OKR-1"])
+
+        # 4. cmd_trace with backlog/ + add/pull preserving okrs/invariants/context.
+        backlog = self.add_backlog()
+        (backlog / "bug-b1.md").write_text(
+            '---\nid: 1\ntype: bug\ntitle: "Backlog bug"\n---\n# Backlog bug\n\n## Requirements\n\n- REQ-01: App shall fix it.\n',
+            encoding="utf-8",
+        )
+        r_add = run(
+            "add",
+            str(epic),
+            stdin=json.dumps(
+                {
+                    "type": "story",
+                    "title": "Follow-up",
+                    "covers": ["REQ-01"],
+                    "okrs": ["OKR-1"],
+                    "invariants": ["INV-1"],
+                    "context": ["docs/EXPERIENCE.md"],
+                }
+            ),
+        )
+        self.assertEqual(r_add.returncode, 0, r_add.stderr)
+        self.assertEqual(run("pull", str(epic), "2").returncode, 0)
+        pulled = (tk(epic) / "story-follow-up.md").read_text(encoding="utf-8")
+        for key in ("okrs: [OKR-1]", "invariants: [INV-1]", "context: [docs/EXPERIENCE.md]"):
+            self.assertIn(key, pulled)
+        bl_trace = self.ok(run("--project-root", str(self.root), "trace", str(backlog)))
+        self.assertEqual(bl_trace["container_type"], None)
+        default_trace = self.ok(run("--project-root", str(self.root), "trace"))
+        self.assertIn("backlog", default_trace)
+
 
 if __name__ == "__main__":
     unittest.main()
