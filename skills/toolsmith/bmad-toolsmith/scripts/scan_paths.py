@@ -485,7 +485,7 @@ def scan_skill(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
     if customize.is_file():
         count += 1
         rel = Path("customize.toml")
-        content = strip_comments(customize.read_text(encoding="utf-8", errors="replace"))
+        content = strip_comments(customize.read_text(encoding="utf-8-sig", errors="replace"))
         findings.extend(scan_regex_rules(content, rel.as_posix()))
         findings.extend(scan_unquoted_root_paths(content, rel.as_posix()))
         findings.extend(scan_references(content, rel, skill_root))

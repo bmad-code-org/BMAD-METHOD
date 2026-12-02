@@ -221,9 +221,9 @@ class PrepassTest(unittest.TestCase):
             self.assertEqual(prepass(broken)["customize_findings"], [])
 
     def test_a_byte_order_mark_on_the_manifests_changes_nothing(self):
-        customize = '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\nenabled = false\n'
+        customize = '# See {skill-root}/missing.md\n[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\nenabled = false\n'
         record = '[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = "file:skills"\nskills = ["bmad-demo"]\n'
-        fields = ("shape_hint", "bmod_kind", "toml_errors", "customize_findings")
+        fields = ("shape_hint", "bmod_kind", "toml_errors", "customize_findings", "path_findings")
         with tempfile.TemporaryDirectory() as tmp:
             plain = make_skill(Path(tmp) / "plain", files={"customize.toml": customize, "bmod.toml": record})
             marked = make_skill(
