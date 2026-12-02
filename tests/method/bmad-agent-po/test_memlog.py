@@ -415,6 +415,7 @@ def test_parallel_appends_all_land_while_sets_run(ws):
     init(ws)
     n = 40
     cmd = [sys.executable, str(SCRIPT), "--project-root", ws]
+    alias = ws.upper() if sys.platform == "win32" else ws  # the same folder spelled another way shares the lock
     procs = []
     for i in range(n):
         procs.append(
@@ -423,7 +424,7 @@ def test_parallel_appends_all_land_while_sets_run(ws):
         if i % 2 == 0:
             procs.append(
                 subprocess.Popen(
-                    [*cmd, "set", "--workspace", ws, "--key", "goal", "--value", f"goal {i}"], stderr=subprocess.PIPE
+                    [*cmd, "set", "--workspace", alias, "--key", "goal", "--value", f"goal {i}"], stderr=subprocess.PIPE
                 )
             )
     failures = [p.stderr.read().decode() for p in procs if p.wait() != 0]

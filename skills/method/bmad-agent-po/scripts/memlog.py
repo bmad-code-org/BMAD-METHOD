@@ -132,7 +132,8 @@ def touch(meta: dict) -> None:
 def log_lock(path: Path, wait: float = 120.0) -> Iterator[None]:
     """Hold this memlog's lock: `set` keeps it from its read to its rename, and `append` waits for it, so an entry
     never lands in a file a rename is about to replace. An advisory lock in the temp folder, keyed by the path."""
-    digest = hashlib.sha256(os.path.abspath(path).encode("utf-8")).hexdigest()[:16]
+    # Keyed by the file the path names, so a symlinked folder or another letter case shares the same lock.
+    digest = hashlib.sha256(os.path.normcase(os.path.realpath(path)).encode("utf-8")).hexdigest()[:16]
     fd = os.open(Path(tempfile.gettempdir()) / f"bmad-memlog-{digest}.lock", os.O_RDWR | os.O_CREAT, 0o600)
     deadline = time.monotonic() + wait
     try:
@@ -175,7 +176,16 @@ def write_atomic(path: Path, text: str, *, eol: str = "\n", bom: bool = False) -
         f.write(encoded)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, path)
+    # Windows refuses the rename while another program (an antivirus or indexer) briefly holds the file; retry.
+    for attempt in range(20):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or attempt == 19:
+                tmp.unlink(missing_ok=True)
+                raise
+            time.sleep(0.05)
 
 
 def append_line(path: Path, text: str, *, eol: str = "\n") -> None:
@@ -283,7 +293,8 @@ def cmd_append(args) -> int:
         raw = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
         frontmatter.split(raw)  # a log without frontmatter fails here, before anything is written
         append_line(path, ("" if raw.endswith("\n") else "\n") + entry + "\n", eol=eol)
-    _, body = frontmatter.split(path.read_text(encoding="utf-8-sig"))
+        # Read for the reply while still locked: on Windows an open read would make a `set`'s rename fail.
+        _, body = frontmatter.split(path.read_text(encoding="utf-8-sig"))
     ack(path, body)
     return 0
 
