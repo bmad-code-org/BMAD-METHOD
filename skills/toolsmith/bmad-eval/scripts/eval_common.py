@@ -879,6 +879,18 @@ def account_transcript(transcript_text: str) -> dict:
     }
 
 
+# codex `exec --json` item types: the agent's message, and the work it did (tool output, not reply).
+CODEX_ITEMS = {
+    "agent_message",
+    "reasoning",
+    "command_execution",
+    "file_change",
+    "mcp_tool_call",
+    "web_search",
+    "todo_list",
+}
+
+
 def reply_text(output: str) -> str:
     """What the model said, without the tool output it saw, for a canary check.
 
@@ -899,18 +911,21 @@ def reply_text(output: str) -> str:
         if not isinstance(evt, dict):
             parts.append(raw)
             continue
-        kind, item = evt.get("type"), evt.get("item")
-        if kind in ("assistant", "user", "result") or isinstance(item, dict):
+        kind, item, message = evt.get("type"), evt.get("item"), evt.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        # Only an event whose whole envelope matches counts as known; another shape keeps the whole-output fallback.
+        if kind == "assistant" and isinstance(content, list):
             known = True
-        message = evt.get("message")
-        if kind == "assistant" and isinstance(message, dict) and isinstance(message.get("content"), list):
-            parts += [
-                str(c.get("text", "")) for c in message["content"] if isinstance(c, dict) and c.get("type") == "text"
-            ]
+            parts += [str(c.get("text", "")) for c in content if isinstance(c, dict) and c.get("type") == "text"]
+        elif kind == "user" and isinstance(content, list):
+            known = True  # stream-json tool results: what the model saw, not what it said
         elif kind == "result" and isinstance(evt.get("result"), str):
+            known = True
             parts.append(evt["result"])
-        elif isinstance(item, dict) and item.get("type") == "agent_message" and isinstance(item.get("text"), str):
-            parts.append(item["text"])
+        elif isinstance(item, dict) and item.get("type") in CODEX_ITEMS:
+            known = True
+            if item["type"] == "agent_message" and isinstance(item.get("text"), str):
+                parts.append(item["text"])
     return "\n".join(parts) if known else output
 
 

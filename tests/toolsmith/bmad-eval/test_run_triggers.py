@@ -143,6 +143,11 @@ class CanaryTest(unittest.TestCase):
             self.assertTrue(detect_load(shape(f"{token} Here are the TODOs."), token), shape.__name__)
         self.assertTrue(detect_load(f"{token} plain output", token), "plain output is the reply")
 
+    def test_a_json_shape_it_does_not_know_is_read_whole(self):
+        token = CANARY_PREFIX + "abcd1234"
+        for event in ({"type": "assistant", "text": f"{token} hi"}, {"item": {"text": f"{token} hi"}}):
+            self.assertTrue(detect_load(json.dumps(event), token), event)
+
 
 if __name__ == "__main__":
     unittest.main()
