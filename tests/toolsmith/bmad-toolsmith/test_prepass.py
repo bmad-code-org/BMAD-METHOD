@@ -252,6 +252,27 @@ class PrepassTest(unittest.TestCase):
                 [("SKILL.md:10", "workflow.missing is not declared"), ("SKILL.md:11", "workflow.gone is not declared")],
             )
 
+    def test_triple_quotes_in_comments_strings_and_escapes_do_not_open_a_string(self):
+        customize = (
+            '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\n'
+            'name = "x" # use """\n'
+            "# {workflow.after_comment}\n"
+            'tip = \'use """ here\'\n'
+            "# {workflow.after_string}\n"
+            'template = """\n'
+            '\\"""\n'
+            "# {workflow.missing}\n"
+            '"""\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                body="Use {workflow.name}, {workflow.tip} and {workflow.template}.",
+                files={"customize.toml": customize},
+            )
+            got = [(f["rule"], f["location"], f["detail"]) for f in prepass(skill)["customize_findings"]]
+            self.assertEqual(got, [("unknown-token", "customize.toml:13", "workflow.missing is not declared")])
+
     def test_a_token_on_a_hash_line_inside_a_multi_line_string_is_checked(self):
         customize = (
             '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\nname = "a"\n\n'

@@ -293,14 +293,33 @@ def uncommented_toml_lines(raw: str):
             yield ""
             continue
         yield line
-        start = 0
-        while True:
-            hits = [(line.find(q, start), q) for q in ('"""', "'''") if quote in (None, q) and line.find(q, start) >= 0]
-            if not hits:
-                break
-            position, found = min(hits)
-            quote = None if quote == found else found
-            start = position + 3
+        quote = open_quote_after(line, quote)
+
+
+def open_quote_after(line: str, quote: str | None) -> str | None:
+    """The multi-line string delimiter still open at the end of line, given the one open at its start. Single-line
+    strings, a trailing comment and backslash escapes in a basic string are skipped, as TOML reads them."""
+    i = 0
+    while i < len(line):
+        if quote:
+            if quote == '"""' and line[i] == "\\":
+                i += 2
+            elif line.startswith(quote, i):
+                quote, i = None, i + 3
+            else:
+                i += 1
+        elif line[i] == "#":
+            return None
+        elif line.startswith(('"""', "'''"), i):
+            quote, i = line[i : i + 3], i + 3
+        elif line[i] in "\"'":
+            end = i + 1
+            while end < len(line) and line[end] != line[i]:
+                end += 2 if line[i] == '"' and line[end] == "\\" else 1
+            i = end + 1
+        else:
+            i += 1
+    return quote
 
 
 def customize_findings(
