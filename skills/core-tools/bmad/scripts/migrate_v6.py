@@ -110,9 +110,9 @@ RETIRED_CUSTOM_KEYS = {
     ),
 }
 RETIRED_CUSTOM_NOTE = (
-    "{file}: {keys} are keys of retired skills and were dropped; bmad-agent-po reads ticket_template, "
-    "the one template for an initiative, epic or story, and <capability>_after (spec_after, tickets_after, ...) "
-    "in place of on_complete."
+    "{file}: {keys} are keys of retired skills and were dropped; bmad-agent-po reads initiative_ticket_template, "
+    "epic_ticket_template, and story_ticket_template (or ticket_template as a legacy single-template override for "
+    "all altitudes), and <capability>_after (spec_after, tickets_after, ...) in place of on_complete."
 )
 # `[workflow]` keys of the retired skills that the agent reads under `[agent]`; they move there, values kept.
 MOVED_CUSTOM_KEYS = {

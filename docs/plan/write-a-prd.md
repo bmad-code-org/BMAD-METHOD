@@ -126,7 +126,7 @@ Write an epic PRD when an epic's turn arrives and it still has open product ques
 
 - The document covers Context, Journeys and flows, Requirements, Rules, edge cases and failure modes, Instrumentation, Chunky story slice map, and Open questions, plus Seams, Product specifics, and Changes to the parent when they apply.
 - John inherits settled context by reading the parent PRD, the notes saved for this epic, and the code already built, playing back what is already decided and asking only what this epic adds (which OKRs it moves, which target band it aims for, and what stays out).
-- Requirements are distilled from the user journeys and edge cases you walk through and numbered with the epic's prefix (such as `E02-FR-07`) so every requirement is testable and traces back to a journey or rule.
+- Requirements are distilled from the user journeys and edge cases you walk through as flat atomic EARS clauses and numbered with the epic's prefix (such as `E02-REQ-07`; legacy `E02-FR-xx` IDs remain supported) so every requirement is testable and traces back to a journey or rule.
 - A chunky story slice map proposes right-sized, end-to-end stories for the epic along with a full coverage table mapping every functional requirement and measurement check to an owning story, which Sofia adopts directly when slicing stories.
 - If detailed epic discovery uncovers a change to a shared rule, concept, or sibling epic, interactive runs can apply agreed updates directly back to the parent PRD with your confirmation.
 - When written standalone without a parent PRD, the Context section captures a concise summary of the problem, non-goals, three-band key results, and invariants.

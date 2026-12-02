@@ -250,6 +250,9 @@ class MigrateV6Tests(unittest.TestCase):
         )
         self.assertEqual(len(cleaned["notes"]), 3)
         self.assertIn("_bmad/custom/bmad-agent-po.toml: story_template, on_complete", cleaned["notes"][0])
+        self.assertIn("initiative_ticket_template", cleaned["notes"][0])
+        self.assertIn("epic_ticket_template", cleaned["notes"][0])
+        self.assertIn("story_ticket_template", cleaned["notes"][0])
         self.assertIn("ticket_template", cleaned["notes"][0])
         self.assertIn("<capability>_after", cleaned["notes"][0])
         self.assertEqual(
