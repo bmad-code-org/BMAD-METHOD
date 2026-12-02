@@ -925,6 +925,120 @@ def render_toml_document(data: dict[str, Any]) -> str:
     return rendered
 
 
+def _direct_items(table: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
+    """The keys `render_toml_document` writes under a table's own header, not as subtables."""
+    return {
+        key: value
+        for key, value in table.items()
+        if _is_inline_toggle(path, key, value)
+        or not (isinstance(value, dict) or (key not in MODEL_TIERS and _is_table_array(value)))
+    }
+
+
+def _table_paths(table: dict[str, Any], path: tuple[str, ...] = ()) -> Iterator[tuple[str, ...]]:
+    yield path
+    for key, value in table.items():
+        if isinstance(value, dict) and not _is_inline_toggle(path, key, value):
+            yield from _table_paths(value, (*path, key))
+
+
+def _table_at(data: Any, path: tuple[str, ...]) -> dict[str, Any] | None:
+    for part in path:
+        data = data.get(part) if isinstance(data, dict) else None
+    return data if isinstance(data, dict) else None
+
+
+def _header_path(line: str) -> tuple[str, ...] | None:
+    """The path a `[table]` header line opens, or None for an array table or anything else."""
+    if not line.lstrip().startswith("[") or line.lstrip().startswith("[["):
+        return None
+    try:
+        node: Any = tomllib.loads(line)
+    except tomllib.TOMLDecodeError:
+        return None
+    path: list[str] = []
+    while isinstance(node, dict) and len(node) == 1:
+        key, node = next(iter(node.items()))
+        path.append(key)
+    return tuple(path) if node == {} else None
+
+
+def edit_toml_text(raw: str, existing: dict[str, Any], merged: dict[str, Any]) -> str | None:
+    """`raw` with only the keys that changed rewritten, comments and every other line kept; None when the file is
+    not laid out so that holds (multi-line values, dotted keys, removed keys), so the caller renders it whole."""
+    lines = raw.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    starts: dict[tuple[str, ...], int] = {(): -1}
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("["):
+            path = _header_path(line)
+            if path is not None and path not in starts:
+                starts[path] = index
+    appended: list[str] = []
+    edits: dict[int, str] = {}
+    inserts: dict[int, list[str]] = {}
+    for path in _table_paths(merged):
+        new = _direct_items(_table_at(merged, path) or {}, path)
+        old_table = _table_at(existing, path)
+        old = _direct_items(old_table, path) if old_table is not None else {}
+        if set(old) - set(new):
+            return None
+        changed = {key: value for key, value in new.items() if key not in old or not _toml_equal(old[key], value)}
+        if not changed:
+            continue
+        rendered = {key: f"{_toml_key(key)} = {_toml_value(value)}" for key, value in changed.items()}
+        if path not in starts:
+            if old_table is not None:
+                return None  # defined by dotted keys or inline, not by its own header
+            header = ".".join(_toml_key(part) for part in path)
+            appended.append("\n".join([f"[{header}]", *rendered.values()]))
+            continue
+        start = starts[path]
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        last = start
+        for index in range(start + 1, end):
+            stripped = lines[index].strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            last = index
+            try:
+                item = tomllib.loads(lines[index])
+            except tomllib.TOMLDecodeError:
+                return None
+            for key in list(rendered):
+                if key in item and len(item) == 1:
+                    edits[index] = rendered.pop(key)
+        if rendered:
+            inserts.setdefault(last, []).extend(rendered.values())
+    out: list[str] = []
+    for index in range(-1, len(lines)):
+        if index >= 0:
+            out.append(edits.get(index, lines[index]))
+        out.extend(inserts.get(index, []))
+    text = "\n".join(out).rstrip("\n")
+    for block in appended:
+        text = f"{text}\n\n{block}" if text else block
+    text += "\n"
+    try:
+        if not _toml_equal(tomllib.loads(text), merged):
+            return None
+    except tomllib.TOMLDecodeError:
+        return None
+    return text
+
+
+def _encode_like(text: str, old: bytes | None) -> bytes:
+    """Text as the file held it: CRLF when most of its old lines ended so, its byte-order mark kept, LF if new."""
+    data = text.replace("\r\n", "\n").encode("utf-8")
+    crlf = old.count(b"\r\n") if old else 0
+    if crlf and crlf > old.count(b"\n") - crlf:
+        data = data.replace(b"\n", b"\r\n")
+    if old and old.startswith(b"\xef\xbb\xbf"):
+        data = b"\xef\xbb\xbf" + data
+    return data
+
+
 @contextlib.contextmanager
 def _target_lock(target: Path) -> Iterator[None]:
     """Hold an advisory lock in the system temp dir keyed by target path across read-merge-replace."""
@@ -970,7 +1084,8 @@ def _public_file_mode(target: Path) -> int:
     return 0o666 & ~mask
 
 
-def _atomic_write_text(target: Path, content: str, *, private: bool = True) -> None:
+def _atomic_write_text(target: Path, content: str, *, private: bool = True, like: bytes | None = None) -> None:
+    """Write `content` in place of `target`, in `like`'s line ending and byte-order mark (the file's old bytes)."""
     if _is_link(target) or _is_link(target.parent):
         raise OSError(f"refusing to write through symlink or junction: {target}")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -980,8 +1095,8 @@ def _atomic_write_text(target: Path, content: str, *, private: bool = True) -> N
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     try:
         fd = os.open(tmp, flags, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(content)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(_encode_like(content, like))
         if not private and sys.platform != "win32":
             os.chmod(tmp, _public_file_mode(target))
         if _is_link(target):
@@ -1023,13 +1138,16 @@ def _write_single_target(
 ) -> None:
     with _target_lock(target):
         exists = target.exists()
+        old: bytes | None = None
+        raw = ""
         if exists:
             if _is_link(target):
                 raise OSError(f"refusing to write through symlink or junction: {target}")
             if not target.is_file():
                 raise ConfigError(f"TOML layer is not a file: {target}")
             try:
-                raw = target.read_text(encoding="utf-8-sig")
+                old = target.read_bytes()
+                raw = old.decode("utf-8-sig")
             except UnicodeError as error:
                 raise ConfigError(f"failed to read {target}: {error}") from error
             try:
@@ -1045,8 +1163,9 @@ def _write_single_target(
             resolve_knowledge_sources((*lower_layers, merged))
         if "artifact_destinations" in update:
             resolve_artifact_destinations((*lower_layers, merged))
-        rendered = render_toml_document(merged)
-        _atomic_write_text(target, rendered, private=private)
+        # An existing file is edited in place, so its comments and untouched lines stay; a whole render is the fallback.
+        edited = edit_toml_text(raw.replace("\r\n", "\n"), existing, merged) if old is not None else None
+        _atomic_write_text(target, edited or render_toml_document(merged), private=private, like=old)
 
 
 def write_profile(

@@ -226,6 +226,64 @@ class DetectEnvTests(unittest.TestCase):
                 {"project_team_config", "project_user_config"},
             )
 
+    def test_write_keeps_the_files_comments_line_endings_and_byte_order_mark(self):
+        team = (
+            "# Team overrides: ask in #platform before changing these.\n"
+            "[core]\n"
+            'output_folder = "{project-root}/out"  # where artifacts land\n'
+            "\n"
+            "# The wiki the research skills read.\n"
+            "[core.knowledge_sources.wiki]\n"
+            'kind = "url"\n'
+            'target = "https://wiki.example/old"\n'
+            'scope = ["research"]\n'
+        )
+        payload = {
+            "knowledge_sources": {
+                "wiki": {"kind": "url", "target": "https://wiki.example/handbook", "scope": ["research"]},
+                "specs": {"kind": "path", "target": "docs/specs", "scope": ["planning"]},
+            }
+        }
+        for newline, mark in ((b"\n", b""), (b"\r\n", b""), (b"\n", b"\xef\xbb\xbf")):
+            with self.subTest(newline=newline, mark=mark), tempfile.TemporaryDirectory() as temp_dir:
+                root = Path(temp_dir)
+                (root / "_bmad" / "custom").mkdir(parents=True)
+                (root / "_bmad" / "config.toml").write_text("[core]\n", encoding="utf-8")
+                target = root / "_bmad" / "custom" / "config.toml"
+                target.write_bytes(mark + team.encode().replace(b"\n", newline))
+
+                code, _result = detect_env.write_profile(payload, scope="team", project_root=root)
+
+                self.assertEqual(code, 0)
+                data = target.read_bytes()
+                self.assertTrue(data.startswith(mark + b"# Team overrides"), msg=data)
+                self.assertEqual(data.count(b"\r\n"), data.count(b"\n") if newline == b"\r\n" else 0, msg=data)
+                text = data.decode("utf-8-sig").replace("\r\n", "\n")
+                self.assertIn('output_folder = "{project-root}/out"  # where artifacts land\n', text)
+                self.assertIn("# The wiki the research skills read.\n[core.knowledge_sources.wiki]\n", text)
+                self.assertIn('target = "https://wiki.example/handbook"\n', text)
+                parsed = tomllib.loads(text)["core"]["knowledge_sources"]
+                self.assertEqual(parsed["specs"], {"kind": "path", "target": "docs/specs", "scope": ["planning"]})
+
+    def test_write_renders_the_file_whole_when_a_changed_value_spans_lines(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "_bmad" / "custom").mkdir(parents=True)
+            (root / "_bmad" / "config.toml").write_text("[core]\n", encoding="utf-8")
+            target = root / "_bmad" / "custom" / "config.toml"
+            target.write_text(
+                '[core.knowledge_sources.wiki]\nkind = "url"\ntarget = "https://wiki.example/old"\nscope = [\n  "research",\n]\n',
+                encoding="utf-8",
+            )
+            payload = {
+                "knowledge_sources": {"wiki": {"kind": "url", "target": "https://x.example", "scope": ["planning"]}}
+            }
+
+            detect_env.write_profile(payload, scope="team", project_root=root)
+
+            wiki = tomllib.loads(target.read_text(encoding="utf-8"))["core"]["knowledge_sources"]["wiki"]
+            self.assertEqual(wiki, {"kind": "url", "target": "https://x.example", "scope": ["planning"]})
+
     def test_write_preserves_unrelated_keys_and_round_trips_through_resolver(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "project"
