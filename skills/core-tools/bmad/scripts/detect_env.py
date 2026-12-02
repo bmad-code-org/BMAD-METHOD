@@ -963,6 +963,21 @@ def _header_path(line: str) -> tuple[str, ...] | None:
     return tuple(path) if node == {} else None
 
 
+def _keep_indent_and_comment(line: str, item: dict[str, Any], replacement: str) -> str:
+    """`replacement` with the old line's indent and trailing `# comment`; a `#` inside a value is not one."""
+    indent = line[: len(line) - len(line.lstrip())]
+    for index, char in enumerate(line):
+        if char != "#":
+            continue
+        try:
+            if tomllib.loads(line[:index]) == item:
+                code = line[:index].rstrip()
+                return f"{indent}{replacement}{line[len(code) : index]}{line[index:]}"
+        except tomllib.TOMLDecodeError:
+            continue
+    return f"{indent}{replacement}"
+
+
 def edit_toml_text(raw: str, existing: dict[str, Any], merged: dict[str, Any]) -> str | None:
     """`raw` with only the keys that changed rewritten, comments and every other line kept; None when the file is
     not laid out so that holds (multi-line values, dotted keys, removed keys), so the caller renders it whole."""
@@ -1008,7 +1023,7 @@ def edit_toml_text(raw: str, existing: dict[str, Any], merged: dict[str, Any]) -
                 return None
             for key in list(rendered):
                 if key in item and len(item) == 1:
-                    edits[index] = rendered.pop(key)
+                    edits[index] = _keep_indent_and_comment(lines[index], item, rendered.pop(key))
         if rendered:
             inserts.setdefault(last, []).extend(rendered.values())
     out: list[str] = []

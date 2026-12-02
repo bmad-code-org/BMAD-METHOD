@@ -235,7 +235,7 @@ class DetectEnvTests(unittest.TestCase):
             "# The wiki the research skills read.\n"
             "[core.knowledge_sources.wiki]\n"
             'kind = "url"\n'
-            'target = "https://wiki.example/old"\n'
+            'target = "https://wiki.example/old#top"  # the team handbook\n'
             'scope = ["research"]\n'
         )
         payload = {
@@ -261,7 +261,7 @@ class DetectEnvTests(unittest.TestCase):
                 text = data.decode("utf-8-sig").replace("\r\n", "\n")
                 self.assertIn('output_folder = "{project-root}/out"  # where artifacts land\n', text)
                 self.assertIn("# The wiki the research skills read.\n[core.knowledge_sources.wiki]\n", text)
-                self.assertIn('target = "https://wiki.example/handbook"\n', text)
+                self.assertIn('target = "https://wiki.example/handbook"  # the team handbook\n', text)
                 parsed = tomllib.loads(text)["core"]["knowledge_sources"]
                 self.assertEqual(parsed["specs"], {"kind": "path", "target": "docs/specs", "scope": ["planning"]})
 
