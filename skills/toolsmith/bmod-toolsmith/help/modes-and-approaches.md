@@ -5,6 +5,8 @@ tags: [modes, approaches, edit, cut, review, convert, package, validate, migrate
 related: [toolsmith/shapes, toolsmith/craft, bmad-eval/evals]
 ---
 
+<!-- scan_paths: allow old-module-format -->
+
 # Toolsmith Modes and Build Approaches
 
 Smithy coaches by default and waits for execution-plan approval before writing. Asking for speed ("in a hurry" / fast path) skips extended discovery and jumps to confirmation + execution plan.

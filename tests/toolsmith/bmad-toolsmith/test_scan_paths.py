@@ -236,6 +236,22 @@ class ScanPathsTest(unittest.TestCase):
                 self.assertEqual(set(f), {"path", "line", "rule", "text", "fix"})
                 self.assertGreater(f["line"], 0)
 
+    def test_a_page_comment_allows_rules_for_that_page_only(self):
+        mention = "Use `module.yaml` here.\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                {
+                    "SKILL.md": "---\nname: bmad-demo\n---\n" + mention,
+                    "help/guide.md": "<!-- scan_paths: allow old-module-format -->\n" + mention,
+                    "help/other.md": "<!-- scan_paths: allow retired-skill -->\n" + mention,
+                },
+            )
+            self.assertEqual(
+                rules(scan(skill)[1]),
+                [("SKILL.md", "old-module-format"), ("help/other.md", "old-module-format")],
+            )
+
     def test_allow_suppresses_a_rule(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = make_skill(

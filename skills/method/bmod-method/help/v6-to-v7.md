@@ -5,6 +5,8 @@ tags: [v6, v7, migrate, migration, deprecated, retired, sprint-status, epics-md,
 related: [method/ticketing-and-epics, method/greenfield-vs-brownfield]
 ---
 
+<!-- scan_paths: allow retired-skill -->
+
 # Upgrading from BMad v6 to v7
 
 v7 replaces fragmented v6 files and standalone workflows with the fractal Intent-Spec Tree and specialist agents on `bmad-facilitate`.

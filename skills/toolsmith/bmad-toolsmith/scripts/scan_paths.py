@@ -41,7 +41,8 @@ Usage:
   scan_paths.py <skill-folder> [--allow RULE ...]
 
 --allow suppresses a rule by name, for a skill that documents the old format on purpose
-(`--allow old-module-format`).
+(`--allow old-module-format`). A Markdown file that names old skills or files on purpose, such as a migration
+guide, suppresses rules for itself alone with a comment: `<!-- scan_paths: allow retired-skill old-module-format -->`.
 
 Output, one JSON object on stdout:
   {"skill": str, "files_scanned": int, "findings": [{"path", "line", "rule", "text", "fix"}, ...]}
@@ -85,6 +86,8 @@ OLD_FORMAT_CONTEXT_RE = re.compile(
     rf"|{_OLD_FILE}\s*\(?(?:is\s+|are\s+)?(?:the\s+)?(?:old|legacy|v6)\b",
     re.IGNORECASE,
 )
+# `<!-- scan_paths: allow retired-skill old-module-format -->` in a Markdown file suppresses those rules there.
+FILE_ALLOW_RE = re.compile(r"<!--\s*scan_paths:\s*allow\s+([a-z][a-z -]*?)\s*-->")
 SKILL_ROOT_PATH_RE = re.compile(r"\{skill-root\}/([^\s`'\"(),;|#]*)")
 PLACEHOLDER_CHARS = "<*{["
 PYTHON_CALL_RE = re.compile(r"(?<![\w/.-])(?:python3?|pip3?)\s+(?:-m\s+\S+|\S+\.py\b|install\b)")
@@ -476,11 +479,16 @@ def scan_skill(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
         count += 1
         rel = path.relative_to(skill_root)
         content = path.read_text(encoding="utf-8", errors="replace")
-        findings.extend(scan_regex_rules(content, rel.as_posix()))
-        findings.extend(scan_unquoted_root_paths(content, rel.as_posix()))
-        findings.extend(scan_references(content, rel, skill_root))
-        findings.extend(scan_skill_root_paths(content, rel, skill_root))
-        findings.extend(scan_retired(content, rel.as_posix(), retired))
+        found = [
+            *scan_regex_rules(content, rel.as_posix()),
+            *scan_unquoted_root_paths(content, rel.as_posix()),
+            *scan_references(content, rel, skill_root),
+            *scan_skill_root_paths(content, rel, skill_root),
+            *scan_retired(content, rel.as_posix(), retired),
+        ]
+        # A page that names old skills or files on purpose, such as a migration guide, says so in a comment.
+        allowed_here = {rule for match in FILE_ALLOW_RE.finditer(content) for rule in match.group(1).split()}
+        findings.extend(f for f in found if f["rule"] not in allowed_here)
     customize = skill_root / "customize.toml"
     if customize.is_file():
         count += 1
