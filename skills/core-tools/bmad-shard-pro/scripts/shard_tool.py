@@ -137,6 +137,17 @@ def write_doc(path: Path, lines: list[str], eol: str = "\n", final: bool = True)
         handle.write(eol.join(lines) + (eol if final and lines else ""))
 
 
+def write_text_in(path: Path, text: str, eol: str = "\n") -> None:
+    """Text in `eol` on every platform; `Path.write_text` would use the platform's line ending."""
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        handle.write(text.replace("\r\n", "\n").replace("\n", eol))
+
+
+def eol_of(path: Path) -> str:
+    """The line ending a generated file already uses, LF when it does not exist yet."""
+    return read_doc(path)[1] if path.is_file() else "\n"
+
+
 def frontmatter_end(lines: list[str]) -> int:
     """Number of lines taken by YAML frontmatter at the top (0 when none)."""
     text = "\n".join(lines)
@@ -611,13 +622,14 @@ def cmd_build(args) -> int:
     has_lookup = bool(plan.get("lookup"))
     text, subs = main_text(plan, front, folder, has_lookup)
     main = folder / f"{folder.name}.md"
-    main.write_text(text, encoding="utf-8")
+    # The main file and sub-maps in the shards' line ending, the manifest LF, the same on every platform.
+    write_text_in(main, text, eol)
     for name, body in subs.items():
-        (folder / name).write_text(body, encoding="utf-8")
+        write_text_in(folder / name, body, eol)
     plan["source"] = f".source/{src.name}"
     plan["frontmatter_lines"] = fm
     plan["sub_maps"] = sorted(subs)
-    (folder / MANIFEST).write_text(json.dumps(plan, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_text_in(folder / MANIFEST, json.dumps(plan, indent=1, ensure_ascii=False) + "\n")
     if src.exists() and src.resolve() != main.resolve() and src.resolve().parent != store.resolve():
         src.unlink()
     lookup = write_lookup(folder, plan) if has_lookup else None
@@ -681,7 +693,7 @@ def write_lookup(folder: Path, plan: dict, shards: list[dict] | None = None) -> 
         "| Identifier | Shard |",
         "|---|---|",
     ] + rows
-    (folder / LOOKUP_FILE).write_text("\n".join(text) + "\n", encoding="utf-8")
+    write_text_in(folder / LOOKUP_FILE, "\n".join(text) + "\n", eol_of(folder / f"{folder.name}.md"))
     return {"identifiers": len(homes), "in_several_shards": sorted(i for i, fs in homes.items() if len(fs) > 1)}
 
 
@@ -768,16 +780,17 @@ def cmd_map(args) -> int:
                 f"sub-map {name} would overwrite a file in {folder.name}/ that shard-pro did not generate; "
                 "rename the file or the group"
             )
-    main.write_text(text, encoding="utf-8")
+    eol = eol_of(main)
+    write_text_in(main, text, eol)
     subs_cf = {n.casefold() for n in subs}
     for old in owned:
         if old.casefold() not in subs_cf:
             (folder / old).unlink(missing_ok=True)
     for name, body in subs.items():
-        (folder / name).write_text(body, encoding="utf-8")
+        write_text_in(folder / name, body, eol)
     if plan:
         plan["sub_maps"] = sorted(subs)
-        (folder / MANIFEST).write_text(json.dumps(plan, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_text_in(folder / MANIFEST, json.dumps(plan, indent=1, ensure_ascii=False) + "\n")
     out = {
         "ok": not broken,
         "main": str(main),
@@ -997,7 +1010,7 @@ def cmd_toc(args) -> int:
     new = body[:at] + [""] + block + body[at:]
     write_doc(path, new, eol, final)
     side = [{"anchor": a, "title": e["title"], "group": e.get("group")} for a, e in zip(anchors, items, strict=True)]
-    sidecar(path).write_text(json.dumps(side, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_text_in(sidecar(path), json.dumps(side, indent=1, ensure_ascii=False) + "\n")
     end = at + 1 + len(block)
     out = {"ok": True, "file": str(path), "entries": len(items), "list_ends_at_line": end, "fits_window": end <= WINDOW}
     if not args.plan and added:

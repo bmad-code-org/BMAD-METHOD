@@ -4154,6 +4154,13 @@ class BmadRootTests(unittest.TestCase):
         core = next(module for module in report["modules"] if module["module"] == "core-tools")
         self.assertEqual(core["scope"], "global")
 
+    def test_write_text_creates_files_with_lf_on_every_platform(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "_bmad" / "custom" / ".gitignore"
+            setup.write_text(path, "*.user.toml\nrender/")
+            self.assertEqual(path.read_bytes(), b"*.user.toml\nrender/\n")
+
     def test_a_lock_entry_is_dropped_only_from_the_scope_the_copy_was_in(self):
         write_bmod(self.global_skills, "bmod-method", "method", skills=())
         write(self.global_skills / "bmod-method" / "retired.toml", 'removed = ["bmad-old"]\n')

@@ -2751,11 +2751,10 @@ def ensure_plain_tree(dest: Path, source: PlainTree) -> None:
 
 
 def write_text(path: Path, content: str) -> None:
+    """Write a small file setup creates, LF on every platform; `Path.write_text` would use the platform's ending."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        content if content.endswith("\n") else content + "\n",
-        encoding="utf-8",
-    )
+    text = content if content.endswith("\n") else content + "\n"
+    path.write_bytes(text.replace("\r\n", "\n").encode("utf-8"))
 
 
 def write_force(path: Path, content: str, *, ensure_newline: bool = True, private: bool = False) -> None:
