@@ -777,6 +777,30 @@ covers = ["R2", "R3"]
     def add_entry(self, folder, item):
         return run("add", str(folder), stdin=json.dumps(item))
 
+    def test_adds_run_at_once_each_keep_their_entry_and_id(self):
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Seed"\n')
+        procs = [
+            subprocess.Popen(
+                [sys.executable, str(SCRIPT), "add", str(self.epic)],
+                cwd=self.root,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                encoding="utf-8",
+            )
+            for _ in range(6)
+        ]
+        for i, p in enumerate(procs):  # every add has its entry before any is read, as a piped caller sends it
+            p.stdin.write(json.dumps({"type": "story", "title": f"Story {i}"}))
+            p.stdin.close()
+        results = [(p.stdout.read(), p.stderr.read(), p.wait())[:2] for p in procs]
+
+        self.assertEqual([p.returncode for p in procs], [0] * 6, [err for _out, err in results])
+        ids = sorted(json.loads(out)["id"] for out, _err in results)
+        self.assertEqual(ids, [2, 3, 4, 5, 6, 7])
+        entries = tomllib.loads((tk(self.epic) / "tickets.toml").read_text(encoding="utf-8"))["entry"]
+        self.assertEqual(sorted(e["id"] for e in entries), [1, *ids])
+
     def test_add_appends_an_entry_with_the_next_id_and_find_resolves_it(self):
         self.pricing()
         self.breakdown_epic()

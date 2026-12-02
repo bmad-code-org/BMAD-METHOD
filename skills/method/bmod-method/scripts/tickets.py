@@ -43,13 +43,18 @@ forbids the operation.
 
 import argparse
 import codecs
+import contextlib
+import hashlib
 import importlib.util
 import json
 import os
 import re
 import sys
+import tempfile
+import time
 import tomllib
 import unicodedata
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
@@ -1323,6 +1328,43 @@ def find_bmad_roots(start: Path, *, include_workspace: bool = True) -> tuple[Pat
     if outer is None or outer == inner or _is_standalone(inner):
         return (inner,)
     return (outer, inner)
+
+
+@contextlib.contextmanager
+def write_lock(project_root: Path, wait: float = 120.0) -> Iterator[None]:
+    """Hold the project's ticket-tree lock, so commands that read and rewrite the tree queue instead of each
+    writing over what another just wrote. An advisory lock in the temp folder, keyed by the project root."""
+    digest = hashlib.sha256(os.path.abspath(project_root).encode("utf-8")).hexdigest()[:16]
+    fd = os.open(Path(tempfile.gettempdir()) / f"bmad-tickets-{digest}.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    deadline = time.monotonic() + wait
+    try:
+        while True:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise TicketError("another tickets.py command is still writing this project; run again") from None
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            with contextlib.suppress(OSError):
+                if sys.platform == "win32":
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
 
 
 def project_root_for(args, start: Path) -> Path | None:
@@ -3135,7 +3177,12 @@ def main() -> int:
     args = parser.parse_args()
     try:
         load_shared(args)
-        print(json.dumps(args.func(args), ensure_ascii=False, default=str))
+        # Commands that rewrite the tree hold the project's lock from their first read to their last write.
+        writes = args.func in (cmd_pull, cmd_mark, cmd_mirror, cmd_note, cmd_add, cmd_move)
+        root = (project_root_for(args, Path.cwd()) or Path.cwd()) if writes else None
+        with write_lock(root) if root is not None else contextlib.nullcontext():
+            result = args.func(args)
+        print(json.dumps(result, ensure_ascii=False, default=str))
         return 0
     except StoreRefusal as e:
         print(json.dumps({"error": str(e)}), file=sys.stderr)
