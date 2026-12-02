@@ -1131,6 +1131,33 @@ def present(path: Path) -> bool:
     return path.exists() or is_link(path)
 
 
+def shipped_in(folder: Path) -> set[str]:
+    """The skills a module record in this skills folder still lists and does not retire. A record shadowed by a newer
+    copy in another root (an older global install behind a project one) still ships these to every other project
+    using that folder, so a skill the newer copy retired is not retired here."""
+    names: set[str] = set()
+    try:
+        siblings = sorted(folder.iterdir())
+    except OSError:
+        return names
+    for sibling in siblings:
+        try:
+            parsed = read_bmod_file(sibling / MANIFEST_NAME)
+            retired = read_retired_file(sibling) if parsed is not None and parsed.bmod is not None else None
+        except Exception:  # an unreadable record protects nothing; the check reports it as a problem
+            continue
+        if parsed is None or retired is None:
+            continue
+        gone = {rename.old for rename in retired.renamed} | set(retired.removed)
+        names |= set(member_names(InstalledFile(sibling.name, sibling, sibling / MANIFEST_NAME, parsed))) - gone
+    return names
+
+
+def retired_paths(folders: tuple[Path, ...], name: str) -> list[Path]:
+    """Copies of a retired skill to remove: present, and not shipped by a module record in their own folder."""
+    return [folder / name for folder in folders if present(folder / name) and name not in shipped_in(folder)]
+
+
 def retirement_report(
     project_root: Path, skill_root: Path, installation: Installation, retired: tuple[Retired, ...]
 ) -> Retirement:
@@ -1144,7 +1171,7 @@ def retirement_report(
     unused: list[tuple[str, str]] = []
     used: set[str] = set()
     for skill in retired:
-        paths = [folder / skill.name for folder in folders if present(folder / skill.name)]
+        paths = retired_paths(folders, skill.name)
         if paths:
             used.add(skill.name)
             in_use.append(
@@ -1220,7 +1247,7 @@ def remove_retired(
         if name not in retired:
             raise Exception(f"{name!r} is not a renamed or removed skill of an installed module")
     folders = skill_folders(project_root, installation)
-    targets = [(name, folder / name) for folder in folders for name in names if present(folder / name)]
+    targets = [(name, path) for name in names for path in retired_paths(folders, name)]
     return {"mode": "remove-retired", **remove_skill_paths(project_root, folders, targets)}
 
 
