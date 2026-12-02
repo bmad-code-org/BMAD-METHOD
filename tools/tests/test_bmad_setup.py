@@ -4262,6 +4262,34 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertIn("junction", str(caught.exception))
             self.assertIn(str(target), str(caught.exception))
 
+    def test_a_removal_that_fails_partway_still_drops_what_it_removed_from_the_lock(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / ".agents" / "skills"
+            for name in ("bmad-first", "bmad-held"):
+                write(folder / name / "SKILL.md", "x\n")
+            skills = {"bmad-first": {}, "bmad-held": {}, "bmad": {}}
+            write(root / "skills-lock.json", json.dumps({"version": 1, "skills": skills}) + "\n")
+            real_rmtree = setup.rmtree_force
+
+            def held_open(path: Path, **kwargs) -> None:
+                if path.name == "bmad-held":
+                    raise PermissionError(13, "in use by another process", str(path / "SKILL.md"))
+                real_rmtree(path, **kwargs)
+
+            targets = [(name, folder / name) for name in ("bmad-first", "bmad-held")]
+            with (
+                mock.patch.object(setup, "rmtree_force", held_open),
+                self.assertRaisesRegex(Exception, r"could not remove \.agents/skills/bmad-held .*close what holds it"),
+            ):
+                setup.remove_skill_paths(root, (folder,), targets)
+
+            self.assertFalse((folder / "bmad-first").exists())
+            self.assertTrue((folder / "bmad-held").is_dir())
+            lock = json.loads((root / "skills-lock.json").read_text())["skills"]
+            self.assertEqual(sorted(lock), ["bmad", "bmad-held"])
+
     def test_remove_skill_paths_unlinks_junction_without_rmtree_or_touching_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:

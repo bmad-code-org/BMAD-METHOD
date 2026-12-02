@@ -1271,13 +1271,21 @@ def remove_skill_paths(
         if lock_file not in locks:
             locks[lock_file] = read_skills_lock(lock_file)
     removed: list[str] = []
+    failure: Exception | None = None
     for _name, path in targets:
-        if is_link(path) or path.is_file():
-            unlink_force(path)
-        elif path.is_dir():
-            rmtree_force(path)
-        else:
-            continue
+        try:
+            if is_link(path) or path.is_file():
+                unlink_force(path)
+            elif path.is_dir():
+                rmtree_force(path)
+            else:
+                continue
+        except OSError as error:
+            # The locks still drop what is gone, so a skill deleted before the failure never stays listed.
+            failure = Exception(
+                f"could not remove {shown_path(path, project_root)} ({error}); close what holds it, then run again"
+            )
+            break
         removed.append(shown_path(path, project_root))
     changed: list[dict[str, object]] = []
     for lock_file, lock in locks.items():
@@ -1296,6 +1304,8 @@ def remove_skill_paths(
         ending = "\n" if lock_file.read_text(encoding="utf-8").endswith("\n") else ""
         lock_file.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + ending, encoding="utf-8")
         changed.append({"file": shown_path(lock_file, project_root), "entries_removed": dropped})
+    if failure is not None:
+        raise failure
     return {"removed": removed, "locks": changed}
 
 
