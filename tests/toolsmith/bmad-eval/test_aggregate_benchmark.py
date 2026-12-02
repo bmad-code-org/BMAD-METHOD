@@ -29,6 +29,15 @@ class AggregateTest(unittest.TestCase):
             self.assertEqual(excluded, 2)
             self.assertEqual(summarize_config(records)["metrics"]["elapsed_s"]["mean"], 11.0)
 
+    def test_unmeasured_tokens_and_the_return_code_are_not_metrics(self):
+        records = [
+            {"status": "ok", "elapsed_s": 10.0, "return_code": 0, "total_tokens": 0, "tokens_reported": False},
+            {"status": "ok", "elapsed_s": 12.0, "return_code": 0, "total_tokens": 900, "tokens_reported": True},
+        ]
+        metrics = summarize_config(records)["metrics"]
+        self.assertEqual(sorted(metrics), ["elapsed_s", "total_tokens"])
+        self.assertEqual((metrics["total_tokens"]["n"], metrics["total_tokens"]["mean"]), (1, 900.0))
+
     def test_records_without_status_count_as_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "runs.json"

@@ -42,6 +42,8 @@ import sys
 from pathlib import Path
 
 NUMERIC = (int, float)
+NOT_METRICS = {"return_code"}
+TOKEN_FIELDS = {"input_tokens", "output_tokens", "total_tokens"}
 
 
 # --- statistics -------------------------------------------------------------
@@ -72,12 +74,18 @@ def summarize_metric(values: list[float]) -> dict:
 
 
 def collect_numeric_metrics(records: list[dict]) -> dict[str, list[float]]:
-    """Group every numeric field across records by metric name."""
+    """Group every numeric field across records by metric name.
+
+    `return_code` is an outcome, not a measure. A run whose record says `tokens_reported: false`
+    measured no tokens; its zero counts are left out rather than averaged in.
+    """
     by_metric: dict[str, list[float]] = {}
     for rec in records:
         if not isinstance(rec, dict):
             continue
         for key, val in rec.items():
+            if key in NOT_METRICS or (key in TOKEN_FIELDS and rec.get("tokens_reported") is False):
+                continue
             if isinstance(val, bool):
                 continue  # bools are ints in Python; not a metric
             if isinstance(val, NUMERIC):
