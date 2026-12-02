@@ -77,7 +77,11 @@ Leave an epic with open product discovery `refined: false`, run the applicable c
 
 - Entry: a planned leaf in a `tickets.toml`; with no file and no plan its state is `planned`
 - Pull: `tickets.py pull` writes an entry's leaf file, needed to detail, review, or publish it, not to start a bare entry
-- Refined Story: a verification contract (`story-<slug>.md`) citing epic `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`) IDs, binding `INV-N`, `(OKR-N)` measurements, and `context:` paths, written in flat atomic EARS clauses and compact I/O verification. Authored at epic inception by default after the breakdown is agreed (and at pickup for any story left thin, plus bugs and standalone `backlog/` leaves); omit `refine = true` only when building straight from a bare entry. On an epic, refining settles its detail before slicing per Refining an epic in `slice.md`
+{% if workflow.ticket_template %}
+- Refined Story: a verification contract (`story-<slug>.md`) citing parent requirements, binding invariants, and `context:` paths in the configured template's criteria format (authored at epic inception, else pickup; omit `refine = true` only when building from a bare entry, and refine epics per `slice.md`)
+{% else %}
+- Refined Story: a verification contract (`story-<slug>.md`) citing epic `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), binding `INV-N`, `(OKR-N)` measures, and `context:` paths in flat atomic EARS clauses and compact I/O verification (authored at inception, else pickup; refine epics per `slice.md`)
+{% endif %}
 - Source: the parent container above (`story -> epic -> initiative -> program`); SPEC derives from `sources:` and slicing reads them when adopting PRD maps, OKRs, saved notes, and slice maps
 - hitl: boolean leaf frontmatter; part needs a person
 - State: `planned`, `backlog`, `in-progress`, `review`, `done`, `dropped`; take it from the `tickets.py` row, never derive it

@@ -59,9 +59,11 @@ class RenderAndTemplateTests(unittest.TestCase):
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
 
+        workflow_text = workflow.read_text(encoding="utf-8")
         spec = (snap / "references" / "spec.md").read_text(encoding="utf-8")
         slice_doc = (snap / "references" / "slice.md").read_text(encoding="utf-8")
         ticket = (snap / "references" / "ticket.md").read_text(encoding="utf-8")
+        validate_checks = (snap / "references" / "validate-checks.md").read_text(encoding="utf-8")
 
         init_tpl = (snap / "assets" / "initiative-template.md").as_posix()
         epic_tpl = (snap / "assets" / "epic-template.md").as_posix()
@@ -74,6 +76,7 @@ class RenderAndTemplateTests(unittest.TestCase):
         self.assertTrue((snap / "assets" / "ticket-template.md").is_file())
         self.assertTrue((snap / "assets" / "tickets-template.toml").is_file())
 
+        self.assertIn("flat atomic EARS clauses", workflow_text)
         self.assertIn(init_tpl, spec)
         self.assertIn(epic_tpl, spec)
         self.assertIn("atomic EARS", spec)
@@ -89,6 +92,8 @@ class RenderAndTemplateTests(unittest.TestCase):
             self.assertIn(path_str, ticket)
         self.assertIn("flat atomic EARS clauses", ticket)
         self.assertIn("spec_lint.py", ticket)
+        self.assertIn("flat atomic EARS clauses", validate_checks)
+        self.assertIn("spec_lint.py", validate_checks)
 
     def test_legacy_ticket_template_override_preserved(self):
         legacy_path = "_bmad/custom/my-legacy-ticket.md"
@@ -107,10 +112,19 @@ class RenderAndTemplateTests(unittest.TestCase):
             self.assertNotIn("initiative-template.md", text)
             self.assertNotIn("epic-template.md", text)
             self.assertNotIn("story-template.md", text)
+        for rel in (
+            "workflow.md",
+            "references/spec.md",
+            "references/slice.md",
+            "references/ticket.md",
+            "references/validate-checks.md",
+        ):
+            text = (snap / rel).read_text(encoding="utf-8")
             self.assertNotIn("flat atomic EARS clauses", text, f"{rel} leaked story EARS clause")
             self.assertNotIn("atomic EARS", text, f"{rel} leaked EARS requirement")
-            self.assertNotIn("spec_lint.py", text, f"{rel} leaked spec_lint.py gate")
             self.assertIn("configured template's", text, f"{rel} missed configured template rule")
+            if rel != "workflow.md":
+                self.assertNotIn("spec_lint.py", text, f"{rel} leaked spec_lint.py gate")
 
     def test_individual_split_template_overrides_render_cleanly(self):
         (self.project / "_bmad" / "custom" / "bmad-agent-po.toml").write_text(
@@ -152,7 +166,7 @@ class RenderAndTemplateTests(unittest.TestCase):
             "prd-epic": "{doc}",
             "srs": "{doc}",
             "arch-epic": "{doc}",
-            "ux-epic": "{run}",
+            "ux-epic": "{doc}",
             "decision-record": "{doc}",
         }
         for tpl_id, target in technical_targets.items():
