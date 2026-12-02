@@ -411,6 +411,27 @@ def test_parallel_appends_all_land(ws):
     assert not (Path(ws) / "_bmad" / "scripts" / "__pycache__").exists()
 
 
+def test_parallel_appends_all_land_while_sets_run(ws):
+    init(ws)
+    n = 40
+    cmd = [sys.executable, str(SCRIPT), "--project-root", ws]
+    procs = []
+    for i in range(n):
+        procs.append(
+            subprocess.Popen([*cmd, "append", "--workspace", ws, "--text", f"entry {i}"], stderr=subprocess.PIPE)
+        )
+        if i % 2 == 0:
+            procs.append(
+                subprocess.Popen(
+                    [*cmd, "set", "--workspace", ws, "--key", "goal", "--value", f"goal {i}"], stderr=subprocess.PIPE
+                )
+            )
+    failures = [p.stderr.read().decode() for p in procs if p.wait() != 0]
+    assert failures == []
+    assert sorted(entries(ws)) == sorted(f"- entry {i}" for i in range(n))
+    assert read_log(read(ws))[0]["goal"].startswith("goal ")
+
+
 def test_fields_that_clash_with_yaml_round_trip_as_yaml(ws):
     init(ws, topic="Fix #42: login", commit="0123456", flag="yes")
     run(ws, "set", "--workspace", ws, "--key", "owner: alex", "--value", "x")

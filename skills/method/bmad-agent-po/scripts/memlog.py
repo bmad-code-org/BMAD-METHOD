@@ -38,7 +38,8 @@ The frontmatter is YAML whose values all read as text, one line per field.
 Atomicity: `init` and `set` write a temp file, flush and fsync it, then atomically rename
 it over the target. `append` never rewrites the file: it adds the entry at the end of file
 in a single append write (O_APPEND on POSIX, a FILE_APPEND_DATA handle on Windows), which the
-OS places after whatever other processes appended, so parallel appends all land.
+OS places after whatever other processes appended, so parallel appends all land. `set` and
+`append` share a per-file lock, so no append lands in a file a `set` is about to replace.
 
 The file shape (.memlog.md):
 
@@ -78,9 +79,14 @@ from __future__ import annotations
 
 import argparse
 import codecs
+import contextlib
+import hashlib
 import json
 import os
 import sys
+import tempfile
+import time
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -122,12 +128,49 @@ def touch(meta: dict) -> None:
     meta["updated"] = now()
 
 
+@contextlib.contextmanager
+def log_lock(path: Path, wait: float = 120.0) -> Iterator[None]:
+    """Hold this memlog's lock: `set` keeps it from its read to its rename, and `append` waits for it, so an entry
+    never lands in a file a rename is about to replace. An advisory lock in the temp folder, keyed by the path."""
+    digest = hashlib.sha256(os.path.abspath(path).encode("utf-8")).hexdigest()[:16]
+    fd = os.open(Path(tempfile.gettempdir()) / f"bmad-memlog-{digest}.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    deadline = time.monotonic() + wait
+    try:
+        while True:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise ValueError(f"another memlog.py command is still writing {path}; run again") from None
+                time.sleep(0.02)
+        try:
+            yield
+        finally:
+            with contextlib.suppress(OSError):
+                if sys.platform == "win32":
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
 def write_atomic(path: Path, text: str, *, eol: str = "\n", bom: bool = False) -> None:
     """Temp + flush + fsync + atomic rename, so a crash never half-writes an entry."""
     encoded = text.replace("\n", eol).encode("utf-8")
     if bom:
         encoded = codecs.BOM_UTF8 + encoded
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.urandom(6).hex()}.tmp")  # unique, so two writers never share one
     with open(tmp, "wb") as f:
         f.write(encoded)
         f.flush()
@@ -228,17 +271,18 @@ def cmd_init(args) -> int:
 
 def cmd_append(args) -> int:
     path = resolve(args)
-    raw_bytes = path.read_bytes()
-    eol = detect_eol(raw_bytes)
-    raw = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
-    frontmatter.split(raw)  # a log without frontmatter fails here, before anything is written
     text = " ".join(args.text.split())  # collapse newlines/runs → one-line entry, no prose bloat
     label = args.type or ""
     if args.by:
         label = f"{label} by {args.by}".strip()  # attribution: "(idea by user)" / "(by coach)"
     tag = f"({label}) " if label else ""
     entry = f"- {tag}{text}"
-    append_line(path, ("" if raw.endswith("\n") else "\n") + entry + "\n", eol=eol)
+    with log_lock(path):
+        raw_bytes = path.read_bytes()
+        eol = detect_eol(raw_bytes)
+        raw = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+        frontmatter.split(raw)  # a log without frontmatter fails here, before anything is written
+        append_line(path, ("" if raw.endswith("\n") else "\n") + entry + "\n", eol=eol)
     _, body = frontmatter.split(path.read_text(encoding="utf-8-sig"))
     ack(path, body)
     return 0
@@ -246,15 +290,16 @@ def cmd_append(args) -> int:
 
 def cmd_set(args) -> int:
     path = resolve(args)
-    raw_bytes = path.read_bytes()
-    eol = detect_eol(raw_bytes)
-    bom = raw_bytes.startswith(codecs.BOM_UTF8)
-    raw = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
-    fields, body = frontmatter.split(raw)
-    meta = frontmatter.load(fields)
-    meta[args.key] = args.value
-    touch(meta)
-    write_log(path, meta, body, eol=eol, bom=bom)
+    with log_lock(path):  # appends wait, so none lands in the file the rename replaces
+        raw_bytes = path.read_bytes()
+        eol = detect_eol(raw_bytes)
+        bom = raw_bytes.startswith(codecs.BOM_UTF8)
+        raw = raw_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+        fields, body = frontmatter.split(raw)
+        meta = frontmatter.load(fields)
+        meta[args.key] = args.value
+        touch(meta)
+        write_log(path, meta, body, eol=eol, bom=bom)
     ack(path, body)
     return 0
 
