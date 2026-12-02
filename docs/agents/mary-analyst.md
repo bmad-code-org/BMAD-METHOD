@@ -13,7 +13,7 @@ Call Mary with `/bmad-agent-analyst` in tools that support slash commands (such 
 
 ### Explore and brainstorm ideas
 
-When you have a broad goal or feel stuck on where to start, Mary guides structured brainstorming sessions to push past the obvious first answers and uncover stronger angles.
+When you have a broad goal or feel stuck on where to start, Mary guides structured brainstorming sessions to push past the obvious first answers and uncover stronger angles. She runs the Core Tools skill `bmad-brainstorming`, which you can also invoke on its own. For creative work such as a story, a talk, a name, or a hook, [Clio](../creative/creative.md) from the Creative module runs the same skill.
 
 ### Research markets, competitors, technologies, and codebases
 

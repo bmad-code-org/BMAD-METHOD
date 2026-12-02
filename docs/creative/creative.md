@@ -78,6 +78,7 @@ Hey Clio, help me build the villain and setting rules for my sci-fi novella with
 
 - Software UI, app screens, and corporate brand kits belong with [Sally](../agents/sally-ux-designer.md).
 - Startup fundraising, investor pitch decks, and financial modeling belong with [Nadia](../founder/founder.md).
+- Brainstorming for a product or business idea belongs with [Mary](../agents/mary-analyst.md). Clio and Mary run the same `bmad-brainstorming` skill, and Clio points it at creative challenges such as a name, a hook, or an angle.
 
 See [Voice, Writing, and Studio Rooms](voice-lint-and-rooms.md) for Clio's voice pipeline, automated cliché checks, rehearsal, and creative rooms.
 

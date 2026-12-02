@@ -9,6 +9,8 @@ BMad gives you a core guide called the BMad Agent (`bmad`) plus six specialist a
 
 You do not need to talk to everyone on every project. A small, clear code change can go straight to [Amelia](amelia-dev.md), while a larger product or team effort can move through research, product planning, UX design, architecture, backlog slicing, and implementation with the right specialist at each step.
 
+Optional modules add more agents, such as Nadia for founders and Clio for creative work. They are listed in [Specialist Agents in Optional Modules](#specialist-agents-in-optional-modules).
+
 ## The BMad Agent (`bmad`)
 
 Installed with Core Tools in every BMad project, [The BMad Agent](../start/the-bmad-agent.md) is your advisor across every module you have installed. Ask it where to start, what to do next, or how BMad fits alongside any other skills in your coding tool, and it reads your installed modules and project folder to give you a direct recommendation. It also keeps BMad up to date, adds and removes modules, switches your active work, and runs or customizes skills for you when you ask (for example, `"Hey BMad, customize the build skill to always run thorough reviews"`).
@@ -46,5 +48,7 @@ Beyond software delivery, optional BMad modules add dedicated agents you can ins
 - [Nadia](../founder/founder.md) (Founder) is a startup advisor and co-founder partner for customer validation, pricing, financial models, cap tables, fundraising, and investor pitch practice.
 - [Clio](../creative/creative.md) (Creative) is a creative director for essays, talks, presentations, fiction, creative problem-solving, and structured critique in your own voice.
 - [Smithy](../toolsmith/toolsmith.md) (Toolsmith) is a skill and module builder who helps you author, review, evaluate, and package your own BMad skills, agents, and modules.
+
+Some skills are shared between agents. Brainstorming is one: Mary and Clio both run the Core Tools skill `bmad-brainstorming`, Mary for a product or business idea and Clio for a creative challenge such as a story, a talk, a name, or a hook. You can also run `bmad-brainstorming` on its own.
 
 For the full catalog of every installed skill and agent name, see [Skills and Agents](../reference/skills-and-agents.md).
