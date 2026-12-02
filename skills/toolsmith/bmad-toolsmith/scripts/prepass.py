@@ -284,6 +284,25 @@ def jinja_tokens(text: str):
                 yield construct.start() + ref.start(), ref.group(1), ref.group(2)
 
 
+def uncommented_toml_lines(raw: str):
+    """Each line of raw, a comment line blanked. A line inside a multi-line string is content, even one starting
+    with `#` (a Markdown heading in a template value)."""
+    quote = None
+    for line in raw.split("\n"):
+        if quote is None and line.lstrip().startswith("#"):
+            yield ""
+            continue
+        yield line
+        start = 0
+        while True:
+            hits = [(line.find(q, start), q) for q in ('"""', "'''") if quote in (None, q) and line.find(q, start) >= 0]
+            if not hits:
+                break
+            position, found = min(hits)
+            quote = None if quote == found else found
+            start = position + 3
+
+
 def customize_findings(
     root: Path, prompt_texts: dict[str, str], all_texts: dict[str, str], rendered: bool
 ) -> list[dict]:
@@ -301,7 +320,7 @@ def customize_findings(
     def add(rule: str, line: int, detail: str, where: str = "customize.toml") -> None:
         found.append({"rule": rule, "location": f"{where}:{line}", "detail": detail})
 
-    uncommented = "\n".join("" if line.lstrip().startswith("#") else line for line in raw.split("\n"))
+    uncommented = "\n".join(uncommented_toml_lines(raw))
     # Jinja reaches the model verbatim in a skill that is not rendered, so there it names nothing.
     for where, text in {**prompt_texts, "customize.toml": uncommented}.items():
         hits = [(m.start(), m.group(1), m.group(2)) for m in TOKEN_RE.finditer(text)]

@@ -231,6 +231,28 @@ class PrepassTest(unittest.TestCase):
             got = sorted((f["rule"], f["location"]) for f in prepass(skill)["customize_findings"])
             self.assertEqual(got, [("boolean-toggle", "customize.toml:13"), ("unread-key", "customize.toml:13")])
 
+    def test_a_token_on_a_hash_line_inside_a_multi_line_string_is_checked(self):
+        customize = (
+            '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\nname = "a"\n\n'
+            'template = """\n# Heading {workflow.missing}\nbody\n"""\n'
+            "# {workflow.commented} is a comment\n"
+            "note = '''\n# {workflow.ghost}\n'''\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                body="Use {workflow.name}, {workflow.template} and {workflow.note}.",
+                files={"customize.toml": customize},
+            )
+            got = [(f["rule"], f["location"], f["detail"]) for f in prepass(skill)["customize_findings"]]
+            self.assertEqual(
+                got,
+                [
+                    ("unknown-token", "customize.toml:10", "workflow.missing is not declared"),
+                    ("unknown-token", "customize.toml:15", "workflow.ghost is not declared"),
+                ],
+            )
+
     def test_jinja_constructs_are_scanned_whole_and_bound_names_skipped(self):
         render = 'Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.'
         with tempfile.TemporaryDirectory() as tmp:
