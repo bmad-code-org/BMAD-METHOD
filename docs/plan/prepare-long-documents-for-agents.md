@@ -64,6 +64,8 @@ prd-billing/
 └── .source/prd-billing.md  # original file, archived
 ```
 
+Every Markdown file in the folder uses the original's line endings (LF or CRLF) on every platform, and the script's JSON bookkeeping files use LF.
+
 When another skill needs the document, point it at the main file (`prd-billing.md`). It reads the index map and opens only the shards relevant to its task.
 
 ## Change a Sharded Document
