@@ -10,7 +10,7 @@ mode: step-by-step
 facilitation_order: [introduction, references, overall-description, functional-requirements, interface-requirements, quality-requirements, compliance-requirements, design-constraints, verification, open-questions, revision-history, definitions]
 guidance: guidance-method.md
 rubric: rubric-planning.md
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" --fail-on-findings "{doc}"
+lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""

@@ -47,9 +47,15 @@ Pre-sorted inputs keep their separation and verbatim IDs without minting `R<n>` 
 - `prd`: adopt `CAP-N` and `E01..` entries into `Capabilities`, EARS `INV-N` into `Invariants`, and tiered `OKR-N` rows + measurement into `OKRs` and `Done when`.
 - `prd-epic`: preserve every `E0X-REQ-xx` or `REQ-NN` (including `IF ... THEN` failure paths and `(OKR-N)` measurement clauses; accepting legacy `E0X-FR-xx`) verbatim into `Requirements` in EARS/ASD-STE100 phrasing. Adopt `INV-N` into `Invariants` and target `OKR-N` bands into `OKRs` and `Done when`.
 - `brd` / `charter`: keep `BR-N` in `Requirements` (or `Capabilities` at program/initiative altitude), `RULE-N` in `Invariants`, and `OKR-N` in `OKRs` and `Done when`.
+{% if workflow.ticket_template %}
+- Mixed input: sort load-bearing claims into `Requirements` (`REQ-01..` or `R<n>` in the configured template's format), `Constraints`, or a companion.
+
+Rich input: extract directly into the altitude's shape (Outcome, OKRs, Capabilities or Requirements, Constraints, `Done when`, Boundaries, typed `References`).
+{% else %}
 - Mixed input: sort load-bearing claims into atomic EARS `Requirements` (`REQ-01..` standalone or `E0X-REQ-01..` under an initiative), EARS `Invariants`, or a companion.
 
 Rich input: extract directly into the altitude's shape (Outcome, OKRs, Capabilities or EARS Requirements, EARS Invariants, `Done when`, Boundaries, typed `References`).
+{% endif %}
 
 Read stakes as hobby or personal use, internal, launch, or regulated or contracted. On sparse or non-PRD input with no success measure or OKR, first ask one crisp question — *"What proves this worked and how will we measure it?"* — and walk missing sections one at a time. Never invent product or UX answers or propose picks on open product questions; at regulated or contracted stakes, never invent a regulation, citation, or threshold.
 
@@ -74,9 +80,15 @@ Load-bearing content needing more than one line (tables, diagrams, mockups, deep
 
 ## Spec Law
 
+{% if workflow.ticket_template %}
+1. **Each Requirements line states a clear, testable requirement in the configured template's format.**
+2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
+3. **Invariants or Constraints bind every child as clear pass/fail rules.**
+{% else %}
 1. **Each Requirements line states an atomic EARS `shall` clause (active voice, named subject, <= 25 words, zero vague qualifiers).**
 2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
 3. **Invariants bind every child in EARS Ubiquitous or Unwanted syntax.**
+{% endif %}
 4. **Boundaries name at least one thing that is out.**
 5. **Each `Done when` check is testable or demonstrable.**
 6. **Upstream IDs (`INIT-01..`, `CAP-N`, `E01..`, `E0X-REQ-xx`, `REQ-NN`, `INV-N`, `OKR-N`, and legacy `R<n>`) stay verbatim and are never reused or renumbered.**
@@ -87,7 +99,11 @@ Load-bearing content needing more than one line (tables, diagrams, mockups, deep
 
 {{ workflow.spec_self_validate }}
 
-Run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) and resolve any EARS or ASD-STE100 findings on open containers before presenting.
+{% if workflow.ticket_template %}
+Check open containers against the configured template's requirements format before presenting.
+{% else %}
+Run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) as an advisory check on open containers: fix genuine EARS or clarity gaps while keeping intentional user-approved wording intact.
+{% endif %}
 
 ## When lines change
 

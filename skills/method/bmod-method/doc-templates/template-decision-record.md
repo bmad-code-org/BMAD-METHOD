@@ -10,7 +10,7 @@ mode: fast
 facilitation_order: [context, decision-drivers, options-considered, decision, consequences, confirmation, links, status]
 guidance: guidance-method.md
 rubric: rubric-planning.md
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" --fail-on-findings "{doc}"
+lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""

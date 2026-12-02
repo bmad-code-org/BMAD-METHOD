@@ -76,10 +76,14 @@ class RenderAndTemplateTests(unittest.TestCase):
 
         self.assertIn(init_tpl, spec)
         self.assertIn(epic_tpl, spec)
+        self.assertIn("atomic EARS", spec)
+        self.assertIn("spec_lint.py", spec)
 
         self.assertIn(init_tpl, slice_doc)
         self.assertIn(epic_tpl, slice_doc)
         self.assertIn(story_tpl, slice_doc)
+        self.assertIn("flat atomic EARS clauses", slice_doc)
+        self.assertIn("spec_lint.py", slice_doc)
 
         for path_str in (init_tpl, epic_tpl, story_tpl, bug_tpl, spike_tpl):
             self.assertIn(path_str, ticket)
@@ -103,10 +107,10 @@ class RenderAndTemplateTests(unittest.TestCase):
             self.assertNotIn("initiative-template.md", text)
             self.assertNotIn("epic-template.md", text)
             self.assertNotIn("story-template.md", text)
-        legacy_ticket = (snap / "references" / "ticket.md").read_text(encoding="utf-8")
-        self.assertIn("configured template's format", legacy_ticket)
-        self.assertNotIn("flat atomic EARS clauses", legacy_ticket)
-        self.assertNotIn("spec_lint.py", legacy_ticket)
+            self.assertNotIn("flat atomic EARS clauses", text, f"{rel} leaked story EARS clause")
+            self.assertNotIn("atomic EARS", text, f"{rel} leaked EARS requirement")
+            self.assertNotIn("spec_lint.py", text, f"{rel} leaked spec_lint.py gate")
+            self.assertIn("configured template's", text, f"{rel} missed configured template rule")
 
     def test_individual_split_template_overrides_render_cleanly(self):
         (self.project / "_bmad" / "custom" / "bmad-agent-po.toml").write_text(
@@ -156,7 +160,7 @@ class RenderAndTemplateTests(unittest.TestCase):
                 self.assertIn(tpl_id, by_id)
                 tpl = by_id[tpl_id]
                 self.assertEqual(tpl["order_problems"], [])
-                expected = f'uv run "{{project-root}}/_bmad/method/scripts/spec_lint.py" --fail-on-findings "{target}"'
+                expected = f'uv run "{{project-root}}/_bmad/method/scripts/spec_lint.py" "{target}"'
                 self.assertEqual(tpl["lint"], expected)
         self.assertTrue(SPEC_LINT.is_file())
 

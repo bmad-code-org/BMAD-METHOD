@@ -30,7 +30,7 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 - Short plain sentences in the project's vocabulary, no invented terms. Offer the user a rewrite where their text breaks this.
 - A reference is a References line, `type — location, section`; location is a path from `{project-root}` or a url, opened before citing; cite the nearest document. Before drafting, read `tickets.reference` from the store config (`read_store.py -k tickets`; the repo store has none).
 - No source-code paths or snippets unless the snippet is the decision; a path the user wants kept goes in Notes.
-- A UI ticket cites every UX artifact that exists for the work (`DESIGN.md`, `EXPERIENCE.md#<section>`, promoted mockup/wireframe paths) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `References` and `context:` while keeping criteria functional. If user-facing work has no UX design yet (at real stakes), offer Sally (`bmad-agent-ux-designer`) in a **fresh chat**; if declined, warn that the builder will guess layout and states unless Notes supplies them.
+- A UI ticket cites the UX artifacts relevant to the work (`DESIGN.md`, relevant `EXPERIENCE.md#<section>`, promoted mockup or wireframe paths) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `References` and `context:` while keeping criteria functional. If user-facing work has no UX design yet (at real stakes), offer Sally (`bmad-agent-ux-designer`) in a **fresh chat**; if declined, warn that the builder will guess layout and states unless Notes supplies them.
 - `hitl: true` only when a person does part of the work; name that step in Description and list known steps in criteria or Notes.
 - Risk on every ticket: `low`, `medium`, or `high` business impact if wrong, proposed with a one-line reason; the user decides. A high-risk ticket names in Notes one check beyond its criteria.
 - Record an `estimate` only when the user gives one, on the entry or frontmatter; never propose one.
@@ -66,9 +66,10 @@ Check its level (an entry: 1–2 outcome sentences and verification approach; Re
 ## After approval
 
 {% if workflow.ticket_template %}
-Save the approved ticket to the repo store via `write` (`board.md`), or keep it local in the tree if using a tracker until published. Once the user approves full requirements and verification, run `tickets.py trace <folder>` alongside the Ticket check in `validate.md`, then set `refined: true` before starting execution. Report the file path and invite the user to start a fresh chat for `bmad-build` (or start it per `board.md`).
+Once the user approves full requirements and verification, run `tickets.py trace <folder>` alongside the Ticket check in `validate.md`, set `refined: true`, and save via `write` (`board.md`) — or keep local until published.
 {% else %}
-Save the approved ticket to the repo store via `write` (`board.md`), or keep it local in the tree if using a tracker until published. Once the user approves full requirements and verification, run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) and `tickets.py trace <folder>` alongside the Ticket check in `validate.md`, then set `refined: true` before starting execution. Report the file path and invite the user to start a fresh chat for `bmad-build` (or start it per `board.md`).
+Once the user approves full requirements and verification, run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) as an advisory check and `tickets.py trace <folder>` alongside `validate.md`. Fix genuine EARS or clarity gaps without fighting intentional user-approved wording. Then set `refined: true` and save via `write` (`board.md`) — or keep local until published.
 {% endif %}
+Report the file path and invite the user to start a fresh chat for `bmad-build` (or start it per `board.md`).
 
 {{ workflow.refine_after }}

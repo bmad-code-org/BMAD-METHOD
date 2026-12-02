@@ -74,7 +74,11 @@ An epic with `refined: false` has its scope agreed, not its detail; refine it on
 **PRD judgment gate (never a mechanical rule):** Evaluate explicitly whether the parent ticket, its companions (`prd`, `ux-*`, `arch-*`), and saved epic notes already settle how it works for users, its business rules/edge cases/failure paths, and what proves its target OKR band. Give **one clear recommendation with reasons** (never a neutral coin toss):
 
 - **Open product discovery remains (at real stakes):** stop and recommend a **fresh chat with John (`bmad-agent-pm`)** to create or update `prd-epic`, giving him the epic file, parent PRD (if any), and `<epic-folder>/prd-epic-<slug>/` (or the existing `prd-epic` run) as output. Never load John or `bmad-facilitate` inside Sofia's chat.
-- **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `spec_lint.py` (when present) and `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` only once EARS Requirements pass with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
+{% if workflow.ticket_template %}
+- **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` once requirements pass in the configured template's format with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
+{% else %}
+- **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `spec_lint.py` (when present, as an advisory check) and `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` once EARS Requirements pass with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
+{% endif %}
 
 **Unprompted UX & Architecture offers before slicing:** Before planning stories on any refined or unrefined epic at real stakes lacking these companions for **this epic** (a parent `ux-system` does not replace `ux-epic`, and with no prior decline recorded in Notes):
 
@@ -96,20 +100,25 @@ After the epic file, read its breakdown, child tickets, `companions:`, and `unad
 Draft `tickets/tickets.toml` from `{{ workflow.tickets_template }}`, run the Dependencies and Set checks in `validate.md` on the draft, and revise with the user until the split is agreed:
 
 - **1–2 sentence `description`:** keep each entry's `description` strictly 1–2 outcome sentences — never a mini-spec (full criteria live in the Refined Story).
-- **Mandatory design & contract `references` and `context`:** every UI-bearing entry cites every UX artifact for the epic (`DESIGN.md`, `EXPERIENCE.md#<section>`, promoted mockups/wireframes) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `references` and sets `{project-root}`-relative file paths in `context`.
+- **Mandatory design & contract `references` and `context`:** every UI-bearing entry cites the UX artifacts relevant to that entry (`DESIGN.md`, relevant `EXPERIENCE.md#<section>`, promoted mockups or wireframes for its surfaces) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `references` and sets `{project-root}`-relative file paths in `context`.
 - **Closed-loop coverage:** every epic `E0X-REQ-xx` / `REQ-NN` clause (including `IF ... THEN` failure paths and `(OKR-N)` measurements, or legacy `R<n>` on existing v7.0/v7.1 trees) lands in an owning story's `covers`, `okrs`, `invariants`, and `verify`.
 - **`after`, `refine`, & checkpoints:** copy parent epic `after` providers to the entries needing them (`<epic id>.<entry id>` or `epic-<slug>`), set `refine = true` by default (omit `refine = true` only when the user explicitly asks to build straight from a bare entry), and for unattended builds ask about `plan_checkpoint` / `done_checkpoint` (proposing `plan_checkpoint` on risky entries).
 
 With the draft, name parallel work and deferred scope. A split while planning adds an epic (folder, envelope, `[[epic]]` with `after`) and moves its `covers` ids and entries without renaming files.
 
 {% if workflow.ticket_template %}
-**Detail every story by default (at epic inception):** Pull and refine each entry into `tickets/story-<slug>.md` from `{{ workflow.ticket_template }}` per `ticket.md` in this chat (suggesting a fresh chat if context grows heavy).
+**Detail every story by default (at epic inception):** Pull and refine each entry into `tickets/story-<slug>.md` from `{{ workflow.ticket_template }}` per `ticket.md` in this chat (suggesting a fresh chat if context grows heavy). Open every referenced file to confirm paths and `#section` anchors resolve.
 {% else %}
-**Detail every story by default (at epic inception):** Pull and refine each entry into `tickets/story-<slug>.md` from `{{ workflow.story_ticket_template }}` per `ticket.md` in this chat (suggesting a fresh chat if context grows heavy).
+**Detail every story by default (at epic inception):** Pull and refine each entry into `tickets/story-<slug>.md` from `{{ workflow.story_ticket_template }}` per `ticket.md` in this chat (suggesting a fresh chat if context grows heavy). Write flat atomic EARS clauses, binding `INV-N`, `context:` paths, and compact I/O verification, opening every referenced file to confirm paths and `#section` anchors resolve.
 {% endif %}
-Write flat atomic EARS clauses, binding `INV-N`, `context:` paths, and compact I/O verification, opening every referenced file to confirm paths and `#section` anchors resolve. The user approves each story (`refined: true`), or may opt to detail only the next story now and leave the rest as thin `refine = true` entries (which stay in `ready_to_refine`, not `ready_to_start`, until detailed at pickup).
+The user approves each story (`refined: true`), or may opt to detail only the next story now and leave the rest as thin `refine = true` entries (which stay in `ready_to_refine`, not `ready_to_start`, until detailed at pickup).
 
-Re-run the Set check in `validate.md`, `tickets.py status`, `tickets.py trace <epic-folder>`, and `spec_lint.py` (when present) across the approved story set so every epic `E0X-REQ-xx` / `REQ-NN`, binding `INV-N`, and `(OKR-N)` measurement passes with zero gaps and results satisfy `Done when`. Then repoint any `blocks` entries waiting on this epic to the exact entry, clear any `unpinned_after`, `undeclared_after`, or `order_conflict`, and commit — or on a tracker, offer to publish **after** the stories are approved (`board.md`) so each story is sent once and complete.
+{% if workflow.ticket_template %}
+Re-run the Set check in `validate.md`, `tickets.py status`, and `tickets.py trace <epic-folder>` across the approved story set so every epic requirement, invariant, and `(OKR-N)` measurement passes with zero gaps and results satisfy `Done when`.
+{% else %}
+Re-run the Set check in `validate.md`, `tickets.py status`, `tickets.py trace <epic-folder>`, and `spec_lint.py` (when present, as an advisory check) across the approved story set so every epic `E0X-REQ-xx` / `REQ-NN`, binding `INV-N`, and `(OKR-N)` measurement passes with zero gaps and results satisfy `Done when`.
+{% endif %}
+Then repoint any `blocks` entries waiting on this epic to the exact entry, clear any `unpinned_after`, `undeclared_after`, or `order_conflict`, and commit — or on a tracker, offer to publish **after** the stories are approved (`board.md`) so each story is sent once and complete.
 
 Report the `ready_to_start` approved stories (and any `ready_to_refine` stories left thin), inviting the user to start a fresh chat for `bmad-build`.
 

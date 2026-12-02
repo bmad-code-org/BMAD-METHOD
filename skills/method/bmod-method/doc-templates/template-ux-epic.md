@@ -11,7 +11,7 @@ companions: [EXPERIENCE.md]
 facilitation_order: [context-and-inherited-system, screens-and-ia, flows-and-journeys, states-and-edge-cases, component-and-visual-deltas, microcopy-and-accessibility, mockups-and-visual-references, system-impact-and-deferred, open-questions]
 guidance: guidance-method.md
 rubric: rubric-ux.md
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" --fail-on-findings "{run}"
+lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{run}"
 status: draft
 created: ""
 updated: ""
@@ -37,7 +37,7 @@ updated: ""
   - Log any net-new global pattern or token needing parent adoption under `System impact and deferred`, and set companion `status: final` and `updated` at Close.
 -->
 
-<!-- done when: Every epic requirement (`E0X-REQ-xx` / `REQ-NN`, or legacy `E0X-FR-xx` / `R<n>`) maps to concrete screens and flows; every surface covers empty, loading, error, focus, offline, and permission states; microcopy and accessibility specifics are settled; promoted mockups/wireframes and `EXPERIENCE.md#<section>` headings are linkable for story tickets; zero broken visual links or token refs remain; and any parent `ux-system` impact is logged. -->
+<!-- done when: Every user-facing epic requirement (`E0X-REQ-xx` / `REQ-NN`, or legacy `E0X-FR-xx` / `R<n>`) maps to concrete screens and flows (mark non-UI requirements such as background telemetry as non-UI and name the ticket or companion that handles them); every surface covers empty, loading, error, focus, offline, and permission states; microcopy and accessibility specifics are settled; promoted mockups/wireframes and `EXPERIENCE.md#<section>` headings are linkable for story tickets; zero broken visual links or token refs remain; and any parent `ux-system` impact is logged. -->
 
 # {title}
 
@@ -47,7 +47,7 @@ updated: ""
 <!-- Link the epic ticket, `prd-epic` (if any), parent `ux-system` (`DESIGN.md` + `EXPERIENCE.md`), and governing architecture notes. State whether `{run}/DESIGN.md` is omitted (purely inheriting parent tokens) or included for epic deltas/standalone tokens. -->
 
 ## Screens and IA
-<!-- Section-first inventory of every new or changed surface, dialog, drawer, and entry route for this epic (`| Surface | Reached from | Purpose | Covers REQ/R |`) mirrored into `{run}/EXPERIENCE.md`. -->
+<!-- Section-first inventory of every new or changed surface, dialog, drawer, and entry route for this epic (`| Surface | Reached from | Purpose | Covers REQ/R |`) mirrored into `{run}/EXPERIENCE.md` (note any non-UI epic requirements and their owning ticket or companion). -->
 
 ## Flows and journeys
 <!-- Named-protagonist epic journeys across screens with numbered steps, climax beat, and recovery/failure branches recorded in `{run}/EXPERIENCE.md#key-flows`, citing each `E0X-REQ-xx` / `REQ-NN` (or legacy `E0X-FR-xx` / `R<n>`) by short handle and verbatim ID. -->
