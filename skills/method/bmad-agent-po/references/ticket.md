@@ -14,11 +14,19 @@ Match its detail level, not its sample domain.
 
 A **Refined Story** (`story-<slug>.md`) — authored at epic inception by default, or at pickup for any story left thin, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose out and leave code paths and build tasks in Amelia's local `story-<slug>-plan.md`.
 
+{% if workflow.ticket_template %}
+Full acceptance criteria ("Reviewing or refining an existing ticket" says when) follow the configured template's criteria format to cover behavior changes, failure paths, binding decisions, and production measurement checks when the epic or OKR requires them; point at the epic for everything else.
+{% else %}
 Full acceptance criteria ("Reviewing or refining an existing ticket" says when) use flat atomic EARS clauses, binding invariants, and compact I/O verification to cover behavior changes, `IF ... THEN` failure paths, binding decisions, and OKR measurement checks; point at the epic for everything else.
+{% endif %}
 
 ## Rules the template cannot carry
 
+{% if workflow.ticket_template %}
+- Criteria follow the configured template's format, each provable without pointing at code, together failing any wrong build. Behavior that must not change goes under Boundaries.
+{% else %}
 - Criteria use flat atomic EARS clauses (one `shall` per line, active voice naming the acting actor or service, never bundling distinct responses with `and`, <= 25 words, zero vague qualifiers), each provable without pointing at code, together failing any wrong build. List binding invariants only by short handle (`INV-N — handle`) under `Invariants & Boundaries` rather than copying parent prose.
+{% endif %}
 - Short plain sentences in the project's vocabulary, no invented terms. Offer the user a rewrite where their text breaks this.
 - A reference is a References line, `type — location, section`; location is a path from `{project-root}` or a url, opened before citing; cite the nearest document. Before drafting, read `tickets.reference` from the store config (`read_store.py -k tickets`; the repo store has none).
 - No source-code paths or snippets unless the snippet is the decision; a path the user wants kept goes in Notes.
@@ -49,10 +57,18 @@ Preserve identity, `status`, `tracker_status`, and assignee.
 
 ## Self-review before the user sees it
 
+{% if workflow.ticket_template %}
+Check its level (an entry: 1–2 outcome sentences and verification approach; Refined Story: full criteria matching the configured template, settled prerequisites, zero copied spec prose), size (one cohesive capability a person can verify end to end), design/contract references, and consistency with the epic above. Fix gaps, then mention fixes that change intent.
+{% else %}
 Check its level (an entry: 1–2 outcome sentences and verification approach; Refined Story: atomic EARS clauses, binding `INV-N`, `context:` paths, compact I/O verification, settled prerequisites, zero copied spec prose), size (one cohesive capability a person can verify end to end), design/contract references, and consistency with the epic above. Fix gaps, then mention fixes that change intent.
+{% endif %}
 
 ## After approval
 
+{% if workflow.ticket_template %}
+Save the approved ticket to the repo store via `write` (`board.md`), or keep it local in the tree if using a tracker until published. Once the user approves full requirements and verification, run `tickets.py trace <folder>` alongside the Ticket check in `validate.md`, then set `refined: true` before starting execution. Report the file path and invite the user to start a fresh chat for `bmad-build` (or start it per `board.md`).
+{% else %}
 Save the approved ticket to the repo store via `write` (`board.md`), or keep it local in the tree if using a tracker until published. Once the user approves full requirements and verification, run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) and `tickets.py trace <folder>` alongside the Ticket check in `validate.md`, then set `refined: true` before starting execution. Report the file path and invite the user to start a fresh chat for `bmad-build` (or start it per `board.md`).
+{% endif %}
 
 {{ workflow.refine_after }}

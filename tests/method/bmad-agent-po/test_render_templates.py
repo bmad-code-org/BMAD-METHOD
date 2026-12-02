@@ -83,6 +83,8 @@ class RenderAndTemplateTests(unittest.TestCase):
 
         for path_str in (init_tpl, epic_tpl, story_tpl, bug_tpl, spike_tpl):
             self.assertIn(path_str, ticket)
+        self.assertIn("flat atomic EARS clauses", ticket)
+        self.assertIn("spec_lint.py", ticket)
 
     def test_legacy_ticket_template_override_preserved(self):
         legacy_path = "_bmad/custom/my-legacy-ticket.md"
@@ -101,6 +103,10 @@ class RenderAndTemplateTests(unittest.TestCase):
             self.assertNotIn("initiative-template.md", text)
             self.assertNotIn("epic-template.md", text)
             self.assertNotIn("story-template.md", text)
+        legacy_ticket = (snap / "references" / "ticket.md").read_text(encoding="utf-8")
+        self.assertIn("configured template's format", legacy_ticket)
+        self.assertNotIn("flat atomic EARS clauses", legacy_ticket)
+        self.assertNotIn("spec_lint.py", legacy_ticket)
 
     def test_individual_split_template_overrides_render_cleanly(self):
         (self.project / "_bmad" / "custom" / "bmad-agent-po.toml").write_text(

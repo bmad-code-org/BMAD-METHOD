@@ -29,7 +29,7 @@ Internal coding steps (migrations, endpoints, UI views, and tests) belong inside
 
 When Sofia slices an initiative into epics, she keeps the new epics thin at first so you agree on scope and boundaries before investing time in detailed edge cases. Once you are ready to work on an epic, Sofia refines its requirements (and offers John, Sally, or Winston if product, UX, or technical questions are still open) before slicing it into stories.
 
-Once you approve an epic's story breakdown, Sofia writes full story files with clear Given/When/Then acceptance criteria and verification checks by default. Giving coding agents explicit verification contracts up front prevents silent assumptions during implementation and code review. If you prefer to keep later stories lightweight until pickup, you can tell Sofia to detail only the next story now and refine the rest when you reach them.
+Once you approve an epic's story breakdown, Sofia writes full story files with flat atomic EARS requirements and verification checks by default. Giving coding agents explicit verification contracts up front prevents silent assumptions during implementation and code review. If you prefer to keep later stories lightweight until pickup, you can tell Sofia to detail only the next story now and refine the rest when you reach them.
 
 ## You Mark Work Done
 
