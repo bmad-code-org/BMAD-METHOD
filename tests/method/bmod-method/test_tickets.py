@@ -1568,11 +1568,14 @@ covers = ["R2", "R3"]
         tickets = load_tickets()
         tree = tickets.load_tree(self.epic)
         entry = next(t for t in tree["tickets"] if t["id"] == 1)
-        (tk(self.epic) / "story-login-plan.md").write_bytes(b"")
-        self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
-        r = run("mark", str(self.epic), "1", "in-progress")
-        self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertEqual(sorted(p.name for p in tk(self.epic).glob("*-plan.md")), ["story-login-plan.md"])
+        # Empty, or written only partway: no closing fence yet.
+        for partial in (b"", b'---\ntitle: "Login"\nticket: 1\n'):
+            with self.subTest(partial=partial):
+                (tk(self.epic) / "story-login-plan.md").write_bytes(partial)
+                self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
+                r = run("mark", str(self.epic), "1", "in-progress")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertEqual(sorted(p.name for p in tk(self.epic).glob("*-plan.md")), ["story-login-plan.md"])
 
     def test_a_ticket_keeps_the_name_of_its_own_plan(self):
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
