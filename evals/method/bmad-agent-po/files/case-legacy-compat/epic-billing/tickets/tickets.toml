@@ -1,0 +1,23 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Generate PDF invoice at month close"
+description = "Billing worker renders a PDF invoice at month close for paid workspaces."
+verify = "Close billing period and verify PDF artifact matches ledger totals."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Email PDF invoices with SMTP retry"
+description = "Mailer sends generated PDF invoices to billing contacts and retries transient SMTP errors."
+verify = "Trigger month-end dispatch with one simulated SMTP 421 and verify retry delivery."
+covers = ["R2"]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
