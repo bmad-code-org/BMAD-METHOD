@@ -340,6 +340,28 @@ def test_round_flags_supply_a_missing_round(tmp_path, capsys):
     assert "--pre-money" in fails(capsys, "round", "--cap-table", str(path))
 
 
+def test_a_fraction_for_a_percent_in_the_cap_table_or_a_safe_flag_is_flagged(tmp_path, capsys):
+    path = tmp_path / "cap.json"
+    data = cap_table([{"name": "S", "amount": 1_000_000, "discount": 0.2}], pool_target=0.1)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    discount = "safes[0].discount 0.2 in the cap table is read as 0.2%; for 20% write 20."
+    flag_safe = "--safe 'X' discount 0.25 is read as 0.25%; for 25% pass 25."
+
+    result = run(capsys, "round", "--cap-table", str(path), "--safe", "X:100000::0.25")
+    assert result["notes"] == [
+        discount,
+        "round.pool_target_post 0.1 in the cap table is read as 0.1%; for 10% write 10.",
+        flag_safe,
+    ]
+    result = run(capsys, "round", "--cap-table", str(path), "--pool-target", "10")
+    assert result["notes"] == [discount]
+    result = run(capsys, "safes", "--cap-table", str(path), "--safe", "X:100000:5000000:0.25")
+    assert result["notes"] == [discount, flag_safe]
+
+    path.write_text(json.dumps(cap_table([{"name": "S", "amount": 1_000_000, "discount": 20}], 10)), encoding="utf-8")
+    assert "notes" not in run(capsys, "round", "--cap-table", str(path), "--safe", "X:100000::25")
+
+
 def test_missing_cap_table_exits_2(tmp_path, capsys):
     assert "not found" in fails(capsys, "round", "--cap-table", str(tmp_path / "absent.json"), code=2)
 
