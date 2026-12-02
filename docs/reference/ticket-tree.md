@@ -121,7 +121,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `plan_checkpoint` | Signals an orchestrator to pause for human review before building (ignored by build skills themselves) |
 | `done_checkpoint` | Signals an orchestrator to pause for human sign-off after the build finishes (ignored by build skills themselves) |
 
-Optional keys include `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
+Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
 
 Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `after`, and `hitl` synced with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
 
@@ -224,6 +224,7 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
+| `trace [dir]` | Checks end-to-end coverage of declared requirements, invariants, OKRs, and story `context:` file paths (plus plan alignment) across an epic, initiative, program, or `backlog/` |
 | `find [dir] <ref>` | Resolves one ticket: its entry, epic file, leaf file (if present), `refined` state, prerequisites, and plan path |
 | `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |

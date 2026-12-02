@@ -10,6 +10,10 @@ Review a document as a clinical editor and return suggested fixes the author can
 
 The baseline style guide is `{workflow.style_guide}`; a style guide stated in the request wins over the configured one for that run. Where the style guide in effect conflicts with a generic principle here — including the reader calibration — the style guide wins. Nothing overrides content being sacrosanct.
 
+When `style_guide` names `ASD-STE100` or Simplified Technical English, enforce active voice with an explicit actor or system subject, one idea per sentence (never chaining multiple `shall` requirements in one sentence), at most 20 words for procedural steps and 25 words for descriptions, consistent domain Technical Names without synonym rotation, direct verbs, unambiguous pronouns, and zero vague qualifiers. Leave default `humans` / `Microsoft Writing Style Guide` calibration unchanged for all other runs.
+
+Keep original technical facts intact and never invent unstated rules, actors, or scoping inside **Revised Text**. When an omitted actor, bound, or condition impedes comprehension or violates the active style guide (such as an actorless passive under `ASD-STE100`), mark the missing slot with a bracketed placeholder (e.g., `[System]`) or a `Consider:` note in **Changes**.
+
 ## Setup
 
 1. Gather inputs: the content (required — a path or pasted text), plus whatever the request states: purpose, target audience, length target, reader type, style guide. If no reviewable content was provided, say so and stop. Request-level values win; `{workflow.reader_type}` and `{workflow.style_guide}` fill what the request leaves unstated. Treat `{workflow.review_guidance}` entries as standing review directives.
@@ -40,7 +44,7 @@ Calibrate every finding to the reader type — stated in the request, else `{wor
 - Consistent terminology: same word for same concept throughout
 - No hedging ("might", "could", "generally") — direct statements
 - Prefer structured formats (tables, lists, YAML) over prose
-- Unambiguous references: no unclear antecedents ("it", "this", "the above")
+- Unambiguous references: no unclear antecedents ("it", "this", "that", "the above")
 
 ## Findings shape
 
