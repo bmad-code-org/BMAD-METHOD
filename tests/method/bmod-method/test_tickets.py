@@ -3828,6 +3828,167 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(tr["initiatives"][0]["epics"][0]["unmapped_okrs"], [])
         self.assertTrue(tr["clean"])
 
+    def test_find_exposes_okrs_invariants_context_without_changing_status_keys(self):
+        ctx_file = self.root / "docs" / "contract.yaml"
+        ctx_file.parent.mkdir(parents=True, exist_ok=True)
+        ctx_file.write_text("openapi: 3.1.0\n", encoding="utf-8")
+        story_ctx = self.root / "docs" / "design.md"
+        story_ctx.write_text("# Design\n", encoding="utf-8")
+
+        ep = self.make_container(
+            self.root / "out" / "epic-find-meta",
+            "epic",
+            "# Find Meta\n\n"
+            "## OKRs\n\n| OKR-1 | Latency | 200ms | 100ms | 50ms | 20ms | metric | S1 |\n\n"
+            "## Invariants\n\n- INV-1: Service shall reject expired tokens.\n\n"
+            "## Requirements\n\n"
+            "- REQ-01 (OKR-1): WHEN called, service shall respond under 100ms.\n"
+            "- REQ-02: Service shall log errors.\n"
+            "- R3: Legacy behavior stays intact.\n",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Unpulled EARS"\n'
+            'description = "Fast endpoint"\nverify = "pytest"\n'
+            'covers = ["REQ-01"]\nokrs = ["OKR-1"]\ninvariants = ["INV-1"]\n'
+            'context = ["docs/contract.yaml"]\n\n'
+            '[[entry]]\nid = 2\ntype = "story"\ntitle = "Pulled override"\n'
+            'covers = ["REQ-02"]\nokrs = []\ninvariants = []\n'
+            'context = ["docs/contract.yaml"]\n\n'
+            '[[entry]]\nid = 3\ntype = "story"\ntitle = "Legacy entry"\n'
+            'covers = ["R3"]\n',
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-pulled-override.md").write_text(
+            '---\nid: 2\ntype: story\ntitle: "Pulled override"\nparent: epic-find-meta\n'
+            "covers: [REQ-02]\nokrs: [OKR-1]\ninvariants: [INV-1]\n"
+            "context: [docs/contract.yaml, docs/design.md]\nrefined: true\n---\n# Pulled override\n",
+            encoding="utf-8",
+        )
+
+        # Unpulled entry surfaces okrs, invariants, and context from tickets.toml.
+        f1 = self.ok(run("--project-root", str(self.root), "find", str(ep), "1"))
+        self.assertEqual(f1["okrs"], ["OKR-1"])
+        self.assertEqual(f1["invariants"], ["INV-1"])
+        self.assertEqual(f1["context"], ["docs/contract.yaml"])
+
+        # Pulled story overrides okrs, invariants, and context from frontmatter.
+        f2 = self.ok(run("--project-root", str(self.root), "find", str(ep), "2"))
+        self.assertEqual(f2["okrs"], ["OKR-1"])
+        self.assertEqual(f2["invariants"], ["INV-1"])
+        self.assertEqual(f2["context"], ["docs/contract.yaml", "docs/design.md"])
+
+        # Legacy entry defaults cleanly to empty lists; status/next rows keep original keys.
+        f3 = self.ok(run("--project-root", str(self.root), "find", str(ep), "3"))
+        self.assertEqual(f3["okrs"], [])
+        self.assertEqual(f3["invariants"], [])
+        self.assertEqual(f3["context"], [])
+
+        st = self.ok(run("--project-root", str(self.root), "status", str(ep)))
+        for row in st["tickets"]:
+            self.assertNotIn("okrs", row)
+            self.assertNotIn("invariants", row)
+            self.assertNotIn("context", row)
+
+        nxt = self.ok(run("--project-root", str(self.root), "next", str(ep)))
+        for group in ("ready_to_refine", "ready_to_start", "in_progress", "blocked"):
+            for row in nxt[group]:
+                self.assertNotIn("okrs", row)
+                self.assertNotIn("invariants", row)
+                self.assertNotIn("context", row)
+
+    def test_tickets_prefers_vendored_sibling_frontmatter_over_stale_workspace_copy(self):
+        # Simulate an older workspace _bmad/scripts/frontmatter.py lacking typed= support.
+        (self.root / "_bmad" / "scripts" / "frontmatter.py").write_text(
+            "def split(text):\n    raise RuntimeError('stale split called')\n"
+            "def load(block):\n    raise TypeError('typed not supported')\n",
+            encoding="utf-8",
+        )
+        ep = self.make_container(
+            self.root / "out" / "epic-stale-fm",
+            "epic",
+            "# Stale FM\n\n## Requirements\n\n- REQ-01: Service shall run.\n",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Run"\ncovers = ["REQ-01"]\n',
+            encoding="utf-8",
+        )
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertTrue(tr["clean"])
+
+    def test_trace_validates_aligned_build_and_auto_plans(self):
+        ctx_doc = self.root / "docs" / "spec.md"
+        ctx_doc.parent.mkdir(parents=True, exist_ok=True)
+        ctx_doc.write_text("# Spec\n", encoding="utf-8")
+
+        ep = self.make_container(
+            self.root / "out" / "epic-build-plans",
+            "epic",
+            "# Build Plans\n\n"
+            "## OKRs\n\n| OKR-1 | Coverage | 0% | 90% | 95% | 100% | CI | S1, S2 |\n\n"
+            "## Invariants\n\n- INV-1: Delivery skills shall never edit story files.\n\n"
+            "## Requirements\n\n"
+            "- REQ-01 (OKR-1): WHEN built, service shall emit metric.\n"
+            "- REQ-02 (OKR-1): WHEN auto-built, service shall verify contract.\n",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Interactive build"\n'
+            'covers = ["REQ-01"]\nokrs = ["OKR-1"]\ninvariants = ["INV-1"]\n'
+            'context = ["docs/spec.md"]\n\n'
+            '[[entry]]\nid = 2\ntype = "story"\ntitle = "Auto build"\n'
+            'covers = ["REQ-02"]\nokrs = ["OKR-1"]\ninvariants = ["INV-1"]\n'
+            'context = ["docs/spec.md"]\n',
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-interactive-build-plan.md").write_text(
+            '---\ntitle: "Interactive build"\ntype: feature\nticket: 1\nstatus: in-review\n'
+            "context: [docs/spec.md]\n---\n\n"
+            '<frozen-after-approval reason="human-owned intent">\n'
+            "## Intent\n\n**Traces:** REQ-01, INV-1, OKR-1\n\n"
+            "## Boundaries & Constraints\n\n**Always:** INV-1\n\n"
+            "## I/O & Edge-Case Matrix\n\n"
+            "| ID | Scenario | Input | Output | Error |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "| REQ-01 | Emit | ok | metric | none |\n"
+            "</frozen-after-approval>\n",
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-auto-build-plan.md").write_text(
+            '---\ntitle: "Auto build"\ntype: feature\nticket: 2\nstatus: built\n'
+            "context: [docs/spec.md]\n---\n\n"
+            "<intent-contract>\n"
+            "## Intent\n\n**Traces:** REQ-02, INV-1, OKR-1\n"
+            "</intent-contract>\n",
+            encoding="utf-8",
+        )
+
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertTrue(tr["clean"])
+        self.assertEqual(len(tr["plan_coverage"]), 2)
+        for item in tr["plan_coverage"]:
+            self.assertEqual(item["missing_ids"], [])
+            self.assertEqual(item["missing_context"], [])
+
+        # Prefixed `{project-root}/` and `./` forms in plan context normalize cleanly.
+        (tk(ep) / "story-auto-build-plan.md").write_text(
+            '---\ntitle: "Auto build"\ntype: feature\nticket: 2\nstatus: built\n'
+            'context: ["{project-root}/docs/spec.md"]\n---\n\n'
+            "<intent-contract>\n## Intent\n\n**Traces:** REQ-02, INV-1, OKR-1\n</intent-contract>\n",
+            encoding="utf-8",
+        )
+        tr_prefixed = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertTrue(tr_prefixed["clean"])
+
+        # Dropping INV-1 and context from the auto plan flags missing_ids and missing_context.
+        (tk(ep) / "story-auto-build-plan.md").write_text(
+            '---\ntitle: "Auto build"\ntype: feature\nticket: 2\nstatus: built\n'
+            "context: []\n---\n\n<intent-contract>\n## Intent\n\n**Traces:** REQ-02, OKR-1\n</intent-contract>\n",
+            encoding="utf-8",
+        )
+        tr_bad = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertFalse(tr_bad["clean"])
+        bad_row = next(x for x in tr_bad["plan_coverage"] if x["ref"] == "2")
+        self.assertEqual(bad_row["missing_ids"], ["INV-1"])
+        self.assertEqual(bad_row["missing_context"], ["docs/spec.md"])
 
 if __name__ == "__main__":
     unittest.main()

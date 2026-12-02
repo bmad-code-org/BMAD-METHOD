@@ -31,8 +31,8 @@ that id from coming back, and every `after` naming it is rewritten.
 
 The project root is `--project-root`, else the nearest folder holding `_bmad/` (walking up from the working
 directory or, in a linked git worktree, walking up from the main repository root via `commondir`);
-frontmatter is read through the `_bmad/scripts/frontmatter.py` of that project, or of the one holding a
-folder given; `output_folder` and `active_initiative` come from the merged BMad config. A relative
+frontmatter is read through the vendored sibling `frontmatter.py` (falling back to `_bmad/scripts/frontmatter.py`
+of that project, or of the one holding a folder given); `output_folder` and `active_initiative` come from the merged BMad config. A relative
 `<dir>` that is not under the working directory is looked up under `{output_folder}`, then the
 active initiative and its `tickets/` folder, then the project root. A `tickets/` folder given as
 `<dir>` is read as the folder that holds it.
@@ -877,8 +877,8 @@ def is_path(value: str) -> bool:
 
 
 def load_shared(args) -> None:
-    """Load the project's frontmatter module: from `--project-root`, else the project holding a folder given,
-    else the working directory."""
+    """Load the frontmatter module: prefer the vendored sibling beside this script, else the project's
+    `_bmad/scripts/frontmatter.py` (after verifying a project root exists)."""
     global frontmatter
     include_workspace = not getattr(args, "no_workspace", False)
     if args.project_root:
@@ -891,15 +891,19 @@ def load_shared(args) -> None:
         )
     if root is None:
         raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
-    roots = find_bmad_roots(root, include_workspace=include_workspace) or (root,)
-    path = next(
-        (
-            r / "_bmad" / "scripts" / "frontmatter.py"
-            for r in reversed(roots)
-            if (r / "_bmad" / "scripts" / "frontmatter.py").is_file()
-        ),
-        None,
-    )
+    sibling = Path(__file__).with_name("frontmatter.py")
+    if sibling.is_file():
+        path = sibling
+    else:
+        roots = find_bmad_roots(root, include_workspace=include_workspace) or (root,)
+        path = next(
+            (
+                r / "_bmad" / "scripts" / "frontmatter.py"
+                for r in reversed(roots)
+                if (r / "_bmad" / "scripts" / "frontmatter.py").is_file()
+            ),
+            None,
+        )
     if path is None:
         raise TicketError(
             f"{root / '_bmad' / 'scripts' / 'frontmatter.py'} is missing. Run bmad setup for this project."
@@ -2229,6 +2233,15 @@ def _check_child_covers(
     return eff_covers
 
 
+def _norm_ctx_path(raw: str) -> str:
+    cleaned = raw.strip().replace("\\", "/")
+    if cleaned.startswith("{project-root}/"):
+        cleaned = cleaned[len("{project-root}/") :]
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    return cleaned.lstrip("/")
+
+
 def _context_exists(raw_path: str, folder: Path, project_root: Path | None) -> bool:
     if raw_path.startswith(("http://", "https://")):
         return True
@@ -2313,7 +2326,8 @@ def _trace_scope_entries(
                     if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", pvisible)
                 ]
                 plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
-                missing_plan_ctx = [p for p in ctx_list if p not in plan_ctx]
+                plan_ctx_norm = {_norm_ctx_path(p) for p in plan_ctx}
+                missing_plan_ctx = [p for p in ctx_list if _norm_ctx_path(p) not in plan_ctx_norm]
                 pbody_unfenced = "\n".join(_strip_fenced_lines(pbody_visible.splitlines()))
                 is_legacy_done = (
                     t["state"] == "done"
@@ -2787,6 +2801,9 @@ def cmd_find(args) -> dict:
         "verify": entry.get("verify", ""),
         "references": entry.get("references", []),
         "notes": entry.get("notes", []),
+        "okrs": t.get("okrs", []),
+        "invariants": t.get("invariants", []),
+        "context": t.get("context", []),
         "unknown": t.get("unknown", ""),
         "epic_file": str(container) if container.is_file() else None,
         "story_file": str(tickets_dir(home) / t["file"]) if t["file"] else None,
@@ -3674,7 +3691,8 @@ Output: `declared_ids`, `parked_ids`, `uncovered_ids`, `dangling_covers`, `cover
 {REF_HELP}
 
 Output: the ticket's row; its entry's `description`, `verify`, `references`, and `notes`, all empty once
-the entry is pulled, when `story_file` holds them; `unknown`; its `folder`; and the absolute paths
+the entry is pulled, when `story_file` holds them; `okrs`, `invariants`, and `context` (from the entry,
+overridden by the story file when pulled); `unknown`; its `folder`; and the absolute paths
 `epic_file` (the file of the container it is under, null in a backlog folder), `story_file` (null until
 the entry is pulled), and `plan` (where its plan is or goes; it may not exist yet).""",
     "body": f"""The title and body Publish sends to a tracker for a ticket, and Sync compares with.

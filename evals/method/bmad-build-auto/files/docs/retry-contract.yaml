@@ -1,0 +1,4 @@
+retry_policy:
+  max_attempts: 3
+  dead_letter_queue: webhook_dlq
+  metric: webhook_retry_total
