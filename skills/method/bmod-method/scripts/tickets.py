@@ -81,16 +81,16 @@ TICKETS = "tickets"
 TABLES = ("initiative", "epic", "entry")
 PLAN_FIELDS = ("status", "assignee", "blocked_at", "blocked_reason")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)  # a template's example sits in one
-FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
-FENCE_CLOSE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*$")
+FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
+FENCE_CLOSE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$")
 SPEC_SECTIONS = ("Requirements", "Capabilities", "Capabilities Matrix")
 DECLARED_ID_RE = re.compile(
-    r"^(?=[A-Z0-9.-]*[0-9])(?:[A-Z][A-Z0-9]{0,5}(?:-[A-Z0-9]+)+|R[0-9]+[A-Za-z]?|(?!E2E\b)E[0-9]+[A-Za-z]?)(?:\.[0-9]+)?(?![0-9A-Za-z-])"
+    r"^(?=[A-Z0-9.-]*[0-9])(?:[A-Z][A-Z0-9]{0,5}(?:-[A-Z0-9]+)+|R[0-9]+[A-Za-z]?|(?!E2E\b)E[0-9]+[A-Za-z]?)(?:\.[0-9]+)?(?![0-9A-Za-z_-]|\.[0-9A-Za-z])"
 )
-LEGACY_CONSTRAINT_RE = re.compile(r"^C[0-9]+[A-Za-z]?(?![0-9A-Za-z-])")
+LEGACY_CONSTRAINT_RE = re.compile(r"^C[0-9]+[A-Za-z]?(?![0-9A-Za-z_-]|\.[0-9A-Za-z])")
+DECL_SEP_RE = re.compile(r"^[`*]*[ \t]*(?:[:(—–]|--(?![A-Za-z0-9])|-[ \t])")
 SUB_ID_RE = re.compile(r"^(.+)\.[0-9]+$")
 OKR_RE = re.compile(r"\b(OKR-\d+)\b")
-INV_RE = re.compile(r"\b((?:INV|RULE)-\d+)\b")
 PARKED_RE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Parked|Dropped)(?:\*\*)?:[ \t]*(.+)$", re.M | re.I)
 TABLE_SEP_RE = re.compile(r"^\|[\s:\-|]+\|?$")
 UNKNOWN_RE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?Unknown:[ \t]*(\S.*)$", re.M)
@@ -2099,10 +2099,13 @@ def _section_declared_items(lines: list[str], *, allow_constraint: bool = False)
             if item_id:
                 out.append((item_id, " | ".join(cells)))
             continue
+        # Skip indented wrapped continuations and sub-bullets so tokens like SHA-256 are never declared.
+        if raw_line.startswith("\t") or (len(raw_line) - len(raw_line.lstrip(" "))) >= 2:
+            continue
         cleaned = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", s)
         no_wrap = re.sub(r"^[`*]+", "", cleaned)
         item_id = _match_declared_id(no_wrap, allow_constraint=allow_constraint)
-        if item_id:
+        if item_id and DECL_SEP_RE.match(no_wrap[len(item_id) :]):
             out.append((item_id, cleaned))
     return out
 
@@ -2147,15 +2150,8 @@ def _container_okrs(text: str, fm: dict | None = None) -> list[str]:
 
 def _container_invariants(text: str) -> list[str]:
     body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
-    sec_lines = _strip_fenced_lines([*section_lines(body, "Invariants"), *section_lines(body, "Constraints")])
-    declared = [item_id for item_id, _ in _section_declared_items(sec_lines, allow_constraint=True)]
-    inline = [
-        match
-        for line in sec_lines
-        if (s := line.strip()) and not s.startswith("#") and not TABLE_SEP_RE.match(s)
-        for match in INV_RE.findall(s)
-    ]
-    return _dedup([*declared, *inline])
+    sec_lines = [*section_lines(body, "Invariants"), *section_lines(body, "Constraints")]
+    return _dedup([item_id for item_id, _ in _section_declared_items(sec_lines, allow_constraint=True)])
 
 
 def _container_spec_meta(
@@ -2307,29 +2303,32 @@ def _trace_scope_entries(
             pvisible = COMMENT_RE.sub("", ptext)
             pfm = parse_frontmatter(ptext, plan_file.name)
             plan_invs = _str_list(pfm.get("invariants"), plan_file.name, "invariants")
-            expected_ids = _dedup([*t.get("covers", []), *t.get("invariants", []), *t.get("okrs", [])])
-            missing_ids = [
-                item
-                for item in expected_ids
-                if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", pvisible)
-            ]
-            plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
-            missing_plan_ctx = [p for p in ctx_list if p not in plan_ctx]
             pbody_visible = COMMENT_RE.sub("", body_of(ptext))
-            is_legacy_done = (
-                t["state"] == "done"
-                and "context" not in pfm
-                and not re.search(r"^[ \t]*##[ \t]+Frozen Contract\b", pbody_visible, re.M)
-            )
-            entry_rec = {
-                "ref": tref,
-                "plan": plan_file.name,
-                "missing_ids": missing_ids,
-                "missing_context": missing_plan_ctx,
-            }
-            if is_legacy_done:
-                entry_rec["legacy_done"] = True
-            plan_coverage.append(entry_rec)
+            # Skip frontmatter-only plans (such as those created by `tickets.py mark`) until a plan body is written.
+            if pbody_visible.strip():
+                expected_ids = _dedup([*t.get("covers", []), *t.get("invariants", []), *t.get("okrs", [])])
+                missing_ids = [
+                    item
+                    for item in expected_ids
+                    if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", pvisible)
+                ]
+                plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
+                missing_plan_ctx = [p for p in ctx_list if p not in plan_ctx]
+                pbody_unfenced = "\n".join(_strip_fenced_lines(pbody_visible.splitlines()))
+                is_legacy_done = (
+                    t["state"] == "done"
+                    and "context" not in pfm
+                    and not re.search(r"^[ \t]*##[ \t]+Frozen Contract\b", pbody_unfenced, re.M)
+                )
+                entry_rec = {
+                    "ref": tref,
+                    "plan": plan_file.name,
+                    "missing_ids": missing_ids,
+                    "missing_context": missing_plan_ctx,
+                }
+                if is_legacy_done:
+                    entry_rec["legacy_done"] = True
+                plan_coverage.append(entry_rec)
         if root is not None:
             claimed_invs = _dedup([*(t.get("invariants") or []), *plan_invs])
             missing_invs = [inv for inv in claimed_invs if inv not in governing_invariants]
@@ -2806,7 +2805,22 @@ def section_lines(text: str, name: str) -> list[str]:
     """The lines under a `## <name>` heading, up to the next heading (case-insensitive heading match)."""
     out, inside = [], False
     target = name.strip().lower()
+    fence_char: str | None = None
+    fence_len = 0
     for line in text.split("\n"):
+        if fence_char is not None:
+            cm = FENCE_CLOSE_RE.match(line)
+            if cm and cm.group(1)[0] == fence_char and len(cm.group(1)) >= fence_len:
+                fence_char = None
+                fence_len = 0
+            continue
+        om = FENCE_OPEN_RE.match(line)
+        if om:
+            tok = om.group(1)
+            if tok[0] != "`" or "`" not in om.group(2):
+                fence_char = tok[0]
+                fence_len = len(tok)
+                continue
         if line.startswith("#"):
             if inside and re.match(r"^#{1,2}[ \t]+", line.strip()):
                 break

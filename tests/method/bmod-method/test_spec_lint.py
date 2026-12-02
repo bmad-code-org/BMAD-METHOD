@@ -591,6 +591,25 @@ title: "Backlog closed story"
         healthy_res = run_lint("--fail-on-findings", str(healthy_story))
         self.assertEqual(healthy_res.returncode, 0, healthy_res.stderr)
 
+    def test_indented_id_colon_continuation_does_not_split_clause(self):
+        wrapped = self.write_md(
+            "wrapped-id-colon.md",
+            """---
+type: epic
+title: "Wrapped ISO token"
+---
+
+## Requirements
+
+- REQ-01: WHEN an event arrives, service shall format timestamps in
+  ISO-8601: UTC timestamp and shall emit audit.
+""",
+        )
+        res = json.loads(run_lint(str(wrapped)).stdout)
+        rules = {(f["line"], f["rule"]) for f in res["findings"]}
+        self.assertIn((8, "ears-multiple-shall"), rules)
+        self.assertFalse(any(f["line"] == 9 for f in res["findings"]))
+
 
 if __name__ == "__main__":
     unittest.main()

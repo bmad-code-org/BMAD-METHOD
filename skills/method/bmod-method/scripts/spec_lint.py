@@ -181,7 +181,8 @@ def _is_continuation_line(nxt: str | None) -> bool:
     ns = nxt.strip()
     if not ns:
         return False
-    if HEADING_RE.match(ns) or LIST_ITEM_RE.match(nxt) or BARE_ID_LINE_RE.match(ns):
+    is_indented = nxt.startswith("\t") or (len(nxt) - len(nxt.lstrip(" "))) >= 2
+    if HEADING_RE.match(ns) or LIST_ITEM_RE.match(nxt) or (not is_indented and BARE_ID_LINE_RE.match(ns)):
         return False
     if ns.startswith(("|", ">", "Verify:")):
         return False

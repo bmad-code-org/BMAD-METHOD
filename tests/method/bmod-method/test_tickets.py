@@ -3711,6 +3711,62 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertTrue(sib_tr["clean"])
         self.assertEqual(sib_tr["initiatives"][0]["dangling_invariants"], [])
 
+    def test_trace_skips_wrapped_id_tokens_fenced_headings_and_frontmatter_only_mark_plans(self):
+        ep_wrap = self.make_container(
+            self.root / "out" / "epic-wrap-mark",
+            "epic",
+            "# Wrap Mark\n\n"
+            "## Invariants\n\n"
+            "- **INV-1 — Hash salt:** Vault shall hash tokens. See INV-99 for a proposed rule.\n\n"
+            "## Requirements\n\n"
+            "- **E01-REQ-01 — Hash:** WHEN a token is saved, vault shall hash with\n"
+            "  SHA-256 and a per-tenant salt.\n"
+            "  - AES-256: CBC mode note under item.\n"
+            "- TLS-1.3 requires forward secrecy in prose without a separator.\n"
+            "```markdown\n## Notes\n\n- Parked: E01-REQ-02 inside fence.\n```\n\n"
+            "- **E01-REQ-02 — Audit:** WHEN audited, service shall log event.\n",
+        )
+        (tk(ep_wrap) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Hash tokens"\n'
+            'covers = ["E01-REQ-01", "E01-REQ-02"]\ninvariants = ["INV-1"]\n',
+            encoding="utf-8",
+        )
+        (tk(ep_wrap) / "story-hash-tokens.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Hash tokens"\nparent: epic-wrap-mark\n'
+            "covers: [E01-REQ-01, E01-REQ-02]\ninvariants: [INV-1]\nrefined: true\n---\n# Hash tokens\n",
+            encoding="utf-8",
+        )
+
+        # Marking blocked creates a frontmatter-only plan; trace must stay clean.
+        self.ok(
+            run(
+                "--project-root",
+                str(self.root),
+                "mark",
+                str(ep_wrap),
+                "1",
+                "draft",
+                "--blocked",
+                "waiting on security review",
+            )
+        )
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(ep_wrap)))
+        self.assertEqual(tr["declared_ids"], ["E01-REQ-01", "E01-REQ-02"])
+        self.assertEqual(tr["declared_invariants"], ["INV-1"])
+        self.assertEqual(tr["uncovered_ids"], [])
+        self.assertEqual(tr["plan_coverage"], [])
+        self.assertTrue(tr["clean"])
+
+        # Prose reference INV-99 is not declared, so claiming it still fails dangling_invariants.
+        (tk(ep_wrap) / "story-hash-tokens.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Hash tokens"\nparent: epic-wrap-mark\n'
+            "covers: [E01-REQ-01, E01-REQ-02]\ninvariants: [INV-1, INV-99]\nrefined: true\n---\n# Hash tokens\n",
+            encoding="utf-8",
+        )
+        tr_dangling = self.ok(run("--project-root", str(self.root), "trace", str(ep_wrap)))
+        self.assertEqual(tr_dangling["dangling_invariants"], [{"ref": "1", "missing": ["INV-99"]}])
+        self.assertFalse(tr_dangling["clean"])
+
 
 if __name__ == "__main__":
     unittest.main()
