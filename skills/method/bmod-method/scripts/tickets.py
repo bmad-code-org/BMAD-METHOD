@@ -1367,6 +1367,21 @@ def write_lock(project_root: Path, wait: float = 120.0) -> Iterator[None]:
         os.close(fd)
 
 
+def write_roots(args) -> list[Path]:
+    """The projects a writing command writes, as each folder it names resolves (`move`: both folders), so every
+    writer of a folder takes that folder's lock wherever it runs from; sorted, so two writers never deadlock."""
+    names = [args.src, args.to] if hasattr(args, "src") else [getattr(args, "dir", None)]
+    roots: set[Path] = set()
+    for name in names:
+        try:
+            folder = locate_dir(args, name) if name else None
+        except TicketError:  # the command itself reports the bad folder
+            folder = None
+        root = project_root_for(args, folder) if folder is not None else project_root_for(args, Path.cwd())
+        roots.add((root or folder or Path.cwd()).resolve())
+    return sorted(roots, key=str)
+
+
 def project_root_for(args, start: Path) -> Path | None:
     include_workspace = not getattr(args, "no_workspace", False)
     return (
@@ -3177,10 +3192,11 @@ def main() -> int:
     args = parser.parse_args()
     try:
         load_shared(args)
-        # Commands that rewrite the tree hold the project's lock from their first read to their last write.
+        # Commands that rewrite the tree hold the lock of every project they write, from first read to last write.
         writes = args.func in (cmd_pull, cmd_mark, cmd_mirror, cmd_note, cmd_add, cmd_move)
-        root = (project_root_for(args, Path.cwd()) or Path.cwd()) if writes else None
-        with write_lock(root) if root is not None else contextlib.nullcontext():
+        with contextlib.ExitStack() as held:
+            for root in write_roots(args) if writes else ():
+                held.enter_context(write_lock(root))
             result = args.func(args)
         print(json.dumps(result, ensure_ascii=False, default=str))
         return 0

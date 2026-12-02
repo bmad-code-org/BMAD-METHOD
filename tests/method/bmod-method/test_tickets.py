@@ -1,3 +1,4 @@
+import argparse
 import importlib.util
 import json
 import re
@@ -777,18 +778,32 @@ covers = ["R2", "R3"]
     def add_entry(self, folder, item):
         return run("add", str(folder), stdin=json.dumps(item))
 
+    def test_a_move_locks_both_projects_it_writes_and_one_project_once(self):
+        tickets = load_tickets()
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        other = Path(holder.name) / "other-project"
+        (other / "_bmad").mkdir(parents=True)
+        epic = other / "out" / "initiative-x" / "tickets" / "epic-y"
+        epic.mkdir(parents=True)
+        args = argparse.Namespace(src=str(self.epic), to=str(epic), ref="1", project_root=None, no_workspace=False)
+        self.assertEqual(tickets.write_roots(args), sorted([self.root.resolve(), other.resolve()], key=str))
+        args.to = str(self.epic)
+        self.assertEqual(tickets.write_roots(args), [self.root.resolve()])
+
     def test_adds_run_at_once_each_keep_their_entry_and_id(self):
+        # Half start inside the project and half outside it: the lock follows the folder, not the working directory.
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Seed"\n')
         procs = [
             subprocess.Popen(
                 [sys.executable, str(SCRIPT), "add", str(self.epic)],
-                cwd=self.root,
+                cwd=self.root if i % 2 else self.root.parent,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 encoding="utf-8",
             )
-            for _ in range(6)
+            for i in range(6)
         ]
         for i, p in enumerate(procs):  # every add has its entry before any is read, as a piped caller sends it
             p.stdin.write(json.dumps({"type": "story", "title": f"Story {i}"}))
