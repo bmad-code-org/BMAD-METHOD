@@ -111,7 +111,7 @@ An initiative PRD lands in `prd-<slug>/prd-<slug>.md` inside the active initiati
 
 This document stays short on purpose (a ten- to fifteen-minute read) and avoids exhaustive low-level requirement lists.
 
-- The document covers eight sections: Problem and users, OKRs (Objectives and Key Results), Scope and non-goals, Invariants, Shared nouns and seams, Journeys, Epic map, and Deferred decisions and risks.
+- The document covers nine sections: Problem and users, OKRs (Objectives and Key Results), Scope and non-goals, Invariants, Shared nouns and seams, Journeys, Capabilities Matrix, Epic map, and Deferred decisions and risks.
 - Conversation order differs from document order: after your brain dump, John proposes the epics first, then settles scope, OKRs, hard rules, and shared concepts, and finishes with deferred decisions and which epic goes first.
 - Each entry in the epic map is one cohesive capability a user can see working on its own, described in three to five lines with one verifiable outcome and the OKRs it moves.
 - Details that belong to only one epic are parked under that epic's entry in your own words so nothing gets lost without cluttering the rest of the PRD.
@@ -124,7 +124,7 @@ This document stays short on purpose (a ten- to fifteen-minute read) and avoids 
 
 Write an epic PRD when an epic's turn arrives and it still has open product questions. Ask John for "the PRD for epic E02" and point him at the parent PRD if you have one.
 
-- The document covers Context, Journeys and flows, Requirements, Rules, edge cases and failure modes, Instrumentation, Chunky story slice map, and Open questions, plus Seams, Product specifics, and Changes to the parent when they apply.
+- The document covers Context, Invariants, Journeys and flows, Requirements, Rules, edge cases and failure modes, Instrumentation, Chunky story slice map, and Open questions, plus Seams, Product specifics, and Changes to the parent when they apply.
 - John inherits settled context by reading the parent PRD, the notes saved for this epic, and the code already built, playing back what is already decided and asking only what this epic adds (which OKRs it moves, which target band it aims for, and what stays out).
 - Requirements are distilled from the user journeys and edge cases you walk through as flat atomic EARS clauses and numbered with the epic's prefix (such as `E02-REQ-07`; legacy `E02-FR-xx` IDs remain supported) so every requirement is testable and traces back to a journey or rule.
 - A chunky story slice map proposes right-sized, end-to-end stories for the epic along with a full coverage table mapping every functional requirement and measurement check to an owning story, which Sofia adopts directly when slicing stories.

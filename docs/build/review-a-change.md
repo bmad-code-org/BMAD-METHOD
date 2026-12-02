@@ -27,7 +27,7 @@ run code review
 /bmad-code-review Review https://github.com/org/repo/pull/42
 ```
 
-With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. When you pick a ticket (or pass a build plan directly), it diffs every commit since that build started and uses the plan as the intent.
+With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. When you pick a ticket (or pass a build plan directly), it diffs every commit since that build started and verifies implementation and test coverage against the ticket's traced `REQ`, `INV`, and `OKR` IDs (or legacy Given/When/Then criteria) without editing any ticket files.
 
 Without a plan, the skill runs in **no-plan mode**. Reviewers still catch real bugs by checking the diff and commit messages, while triage flags any ambiguous fix as needing your decision (listing options and its recommendation) rather than guessing what you meant. Automated PR review bots often land in no-plan mode unless configured carefully; pass the PR description and the build plan whenever available so the intent-alignment check has real claims to verify.
 

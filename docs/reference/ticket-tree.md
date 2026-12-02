@@ -52,6 +52,7 @@ On a program or parent initiative container:
 - `tickets.py find`, `pull`, `mark`, `mirror`, `note`, `add`, and `move` exit with an error stating that the container holds initiatives. Point `core.active_initiative` at a child initiative (for example, `program-shop/tickets/initiative-checkout`) before building stories.
 - `tickets.py next` reports `initiatives`, `order_conflict`, and `ready`.
 - `tickets.py status` reports `initiatives[]` and recursively rolls up open child initiatives into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count` (`done` and `dropped` children contribute only to `counts`, and `waiting_on`-blocked children are omitted from `ready_entries`).
+- `tickets.py trace` rolls up child initiative traces and verifies parent declared IDs and governing invariants across children.
 
 `tickets.py` refuses older layouts where `tickets.toml` or child containers sit beside `<folder>.md` instead of inside `tickets/`; run `bmad migrate method` to upgrade.
 
@@ -62,7 +63,7 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 | Section | Holds | Written by |
 | --- | --- | --- |
 | Description, Outcome, OKRs | What the work is, what changes, and measurable key results (`OKR-N`) | Sofia |
-| Requirements | Atomic EARS requirements (`E0X-REQ-xx`, `REQ-NN`, or legacy `R<n>`) citing their source and `(OKR-N)` measurements | Sofia only |
+| Capabilities / Requirements | `CAP-N` capabilities on initiatives or atomic EARS requirements (`E0X-REQ-xx`, `REQ-NN`, or legacy `R<n>`) citing their source and `(OKR-N)` measurements | Sofia only |
 | Invariants / Constraints | Non-negotiable pass/fail rules (`INV-N`, `RULE-N`, or legacy `C<n>`) that all child work must obey | Sofia only |
 | Done when | Three to six observable completion checks evaluated at closure and retrospective | Sofia |
 | Boundaries | Explicit non-goals and adjacent units the work only touches | Sofia |
@@ -189,6 +190,7 @@ Key frontmatter fields on `<type>-<slug>-plan.md`:
 | `type` | `feature`, `bugfix`, `refactor`, or `chore` |
 | `route` | `oneshot` or `full` |
 | `risk` | `low`, `medium`, or `high` (started from the entry; Build Auto never lowers it) |
+| `context` | `{project-root}`-relative story `context:` paths and governing UX/architecture contracts |
 | `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
 | `deferred`, `followup_review_recommended` | Deferred findings and follow-up review flag written by `bmad-build-auto` |
 
@@ -214,7 +216,7 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | Field | Meaning |
 | --- | --- |
 | `container_type` | `"program"`, `"initiative"`, `"epic"`, or `null` (`backlog/`) |
-| `has_spec` | `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements` has non-empty content |
+| `has_spec` | `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements`, `## Capabilities`, or `## Capabilities Matrix` has non-empty content |
 | `unadopted_runs` | Container-local `[{path, template, status}]` entries for non-reserved run folders with frontmatter not yet listed in `sources:` or `companions:` |
 | `companions` | `[{path, template}]` entries resolved from frontmatter `companions:` |
 | `unrefined_epics` | Open epic slugs with `refined: false` (`<child>/<epic>` on program rollups) |
@@ -223,14 +225,14 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 
 ## `tickets.py` Subcommands
 
-`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` (and `next` / `status` also report `backlog/`).
+`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` (and `next`, `status`, and `trace` also report `backlog/`).
 
 | Subcommand | Purpose |
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
 | `trace [dir]` | Checks end-to-end coverage of declared requirements, invariants, OKRs, and story `context:` file paths (plus plan alignment) across an epic, initiative, program, or `backlog/` |
-| `find [dir] <ref>` | Resolves one ticket: its entry, epic file, leaf file (if present), `refined` state, prerequisites, and plan path |
+| `find [dir] <ref>` | Resolves one ticket: its entry, `okrs`, `invariants`, `context`, epic file, leaf file (if present), `refined` state, prerequisites, and plan path |
 | `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
 | `mark [dir] <ref> <status> [--assignee <who>] [--blocked <reason>]` | Writes `status` (plus optional assignee or block reason) to the ticket's plan file, creating frontmatter-only plans if needed (repo store only) |
