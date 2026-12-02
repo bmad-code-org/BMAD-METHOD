@@ -257,15 +257,22 @@ def line_of(text: str, pattern: str, nth: int = 0) -> int:
     return 1
 
 
+def header_name(header: str) -> str:
+    """A table header's dotted name without spaces or quotes: `[ "workflow" . menu ]` is workflow.menu."""
+    return re.sub(r"[\s\"']", "", header)
+
+
 def key_line(raw: str, table: str, key: str, value: str = "") -> int:
     """Line of `key =` inside [table] (top level when table is ""), from its header to the next one.
 
-    A table with no header of its own is an inline table, on the line of the key that holds it. A key not found
-    in its table falls back to the first such line anywhere.
+    A table with no header of its own is an inline table, on the line of the key that holds it (`opts = {...}`, or
+    a dotted `opts.inner = {...}`). Quoted keys and headers match their bare names. A key not found in its table
+    falls back to the first such line anywhere.
     """
-    pattern = re.compile(rf"^[ \t]*{re.escape(key)}[ \t]*={value}", re.MULTILINE)
+    tail = f"={value}" if value else r"(?:=|\.)"
+    pattern = re.compile(rf"^[ \t]*[\"']?{re.escape(key)}[\"']?[ \t]*{tail}", re.MULTILINE)
     headers = list(TOML_HEADER_RE.finditer(raw))
-    starts = [0] if not table else [h.end() for h in headers if re.sub(r"\s+", "", h.group(1)) == table]
+    starts = [0] if not table else [h.end() for h in headers if header_name(h.group(1)) == table]
     if not starts:
         parent, _, name = table.rpartition(".")
         return key_line(raw, parent, name)

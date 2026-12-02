@@ -231,6 +231,24 @@ class PrepassTest(unittest.TestCase):
             got = sorted((f["rule"], f["location"]) for f in prepass(skill)["customize_findings"])
             self.assertEqual(got, [("boolean-toggle", "customize.toml:13"), ("unread-key", "customize.toml:13")])
 
+    def test_quoted_and_dotted_keys_are_located_on_their_lines(self):
+        agent = '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n'
+        cases = {
+            '# Settings\n["workflow"]\nenabled = true\n': "customize.toml:8",
+            '[workflow]\n"opts" = { enabled = true }\n': "customize.toml:7",
+            "[workflow]\nopts.inner = { enabled = true }\n": "customize.toml:7",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for n, (workflow, location) in enumerate(cases.items()):
+                skill = make_skill(
+                    Path(tmp),
+                    name=f"bmad-demo{n}",
+                    body="Use {workflow.opts}.",
+                    files={"customize.toml": agent + workflow},
+                )
+                toggles = [f["location"] for f in prepass(skill)["customize_findings"] if f["rule"] == "boolean-toggle"]
+                self.assertEqual(toggles, [location], workflow)
+
     def test_a_boolean_in_an_inline_table_is_reported_on_its_own_line(self):
         customize = (
             '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\nname = "a"\n\nopts = { enabled = true }\n'
