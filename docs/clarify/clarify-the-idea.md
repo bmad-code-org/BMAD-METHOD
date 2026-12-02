@@ -26,6 +26,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | A recording, transcript, thread, or pile of notes | `bmad-ingest` | A clean note where every takeaway cites its exact source |
 | A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A wider set of options than you would reach alone, narrowed to the few worth keeping |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
+| A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
 | A decision that depends on markets, competitors, or vendors | Mary, or `bmad-deep-recon` | A cited research summary with an explicit recommendation |
 | Questions about how your existing codebase works | `bmad-deep-recon` on your repository | A cited factual account of how the code works and why, with zero recommendations |
 | Doubts that a concept deserves budget or engineering time | A PRFAQ from Mary, or a quick prototype | A candid verdict on the concept, or something real people can react to |

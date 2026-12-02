@@ -40,6 +40,8 @@ The stages describe the kind of help a skill gives, rather than a mandatory chec
 
 At the end of an epic, mark its stories done, run the retrospective on the finished epic, and then ask Sofia to validate and close it.
 
+To see every stage once, from the brief to the closed epic, follow [Part 3 of Walk Through Three Routes](./walk-through-three-routes.md#part-3-full-route). For the same process with a team, its sign-offs, and what to do when requirements change, see [Plan a Feature as a Team](../scenarios/plan-a-feature-as-a-team.md).
+
 ## Who Does What
 
 Each role on a software team has a specialist agent you can talk to in plain language. See [Meet the Agents](../agents/agents.md) for a fuller guide to working with them.

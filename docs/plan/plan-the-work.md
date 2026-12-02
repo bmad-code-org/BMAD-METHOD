@@ -73,4 +73,6 @@ Most projects need only Sofia's spec and its epics. Add another document only wh
 
 Run UX design before architecture, both for the whole initiative and on individual epics, so the user experience guides technical choices. UX can also happen earlier and feed the PRD directly. Shared architecture usually runs after Sofia writes and slices the initiative because Winston reads the epic boundaries to see what they share. When you are building on existing code you plan to keep, run architecture before Sofia slices so Winston records the technical decisions already living in the codebase. Either UX or architecture can also run for a single epic instead of the whole initiative. [Plan Inside an Organization](./plan-inside-an-organization.md) shows how formal approvals line up with these steps.
 
+For a planning decision with real trade-offs, or to stress-test the plan before anyone writes code, run [`bmad-party-mode`](../customize/run-multi-agent-discussions.md). Your agents discuss it in one conversation, each from its own angle, so disagreements surface before building starts.
+
 Tickets stored inside your repository need no setup. To connect an issue tracker or share one planning folder across multiple repositories, see [Set Up the Ticket Tree](./set-up-the-ticket-tree.md).
