@@ -15,13 +15,13 @@ Each person works through their specialist agent, as described in [Who Does What
 
 ## For the Initiative
 
-1. John writes the PRD with the team involved: the designer, the architect, and the developers. Facilities' sign-off goes into the PRD's Deferred decisions and risks section as a gate with an owner and a date. See [Write a PRD](../plan/write-a-prd.md).
+1. [John](../agents/john-pm.md) writes the PRD with the team involved: the designer, the architect, and the developers. Facilities' sign-off goes into the PRD's Deferred decisions and risks section as a gate with an owner and a date. See [Write a PRD](../plan/write-a-prd.md).
 
    ```text wrap
    /bmad-agent-pm Help us work out room check-in from the rooms call note and facilities-email.md
    ```
 
-   John proposes the planning document that fits best and explains why; choose a PRD for requirements the whole team builds from. If no initiative is active yet, John first offers to create one via the `bmad` skill so the PRD and Sofia's tickets live together in one folder.
+   John proposes the planning document that fits best and explains why; choose a PRD for requirements the whole team builds from. If no initiative is active yet, John first offers to create one via the `bmad` skill so the PRD and [Sofia](../agents/sofia-po.md)'s tickets live together in one folder.
 
    Validate the PRD before the sign-off meeting where facilities confirms the no-show window. John reports findings in chat and offers to update the document:
 
@@ -47,7 +47,7 @@ Each person works through their specialist agent, as described in [Who Does What
    Split this initiative into epics.
    ```
 
-   After slicing, Sofia checks whether the initiative still needs a shared UX design system or shared technical architecture and offers fresh chats with Sally and Winston when either is missing.
+   After slicing, Sofia checks whether the initiative still needs a shared UX design system or shared technical architecture and offers fresh chats with [Sally](../agents/sally-ux-designer.md) and [Winston](../agents/winston-architect.md) when either is missing.
 
 3. Sally designs what the epics share if they need a shared visual and interaction system across screens and states. If the room booker already has an established design system, this pass stays light because `DESIGN.md` references the existing tokens and records only new additions. Once Sally finishes, Sofia adopts the design into the initiative. See [Design UX and Architecture](../plan/design-ux-and-architecture.md).
 
@@ -99,7 +99,7 @@ Each epic has one owner, and the two epics proceed in parallel: you own door che
    /bmad-agent-po finish refining the door check-in epic, then plan its stories
    ```
 
-9. Amelia implements each story with `bmad-build`, starting each story in a fresh chat. Stories use `epic.story` numbering (`1.1` is epic 1, story 1). See [Build and Verify](../build/build-and-verify.md).
+9. [Amelia](../agents/amelia-dev.md) implements each story with `bmad-build`, starting each story in a fresh chat. Stories use `epic.story` numbering (`1.1` is epic 1, story 1). See [Build and Verify](../build/build-and-verify.md).
 
    ```text wrap
    /bmad-agent-dev build story 1.1
@@ -161,7 +161,7 @@ You finish with a validated PRD, the initiative and its two epic specifications,
 
 ## Where People Approve
 
-BMad defines five formal sign-offs across an organization. This route passes four of them: PRD validation in step 1, shared architecture review in step 4 (and epic architecture review in step 7 when it runs), story breakdown approval in step 8, and each epic's retrospective verdict in step 11. The fifth sign-off, the PRFAQ (Press Release and Frequently Asked Questions) verdict, applies only when Mary tests a product concept up front before committing a team. [Plan Inside an Organization](../plan/plan-inside-an-organization.md) explains the sequence and what each sign-off governs.
+BMad defines five formal sign-offs across an organization. This route passes four of them: PRD validation in step 1, shared architecture review in step 4 (and epic architecture review in step 7 when it runs), story breakdown approval in step 8, and each epic's retrospective verdict in step 11. The fifth sign-off, the PRFAQ (Press Release and Frequently Asked Questions) verdict, applies only when [Mary](../agents/mary-analyst.md) tests a product concept up front before committing a team. [Plan Inside an Organization](../plan/plan-inside-an-organization.md) explains the sequence and what each sign-off governs.
 
 ## Skip Ahead When
 

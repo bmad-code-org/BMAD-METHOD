@@ -9,7 +9,7 @@ You inherit the room booker that [Walk Through Three Routes](./walk-through-thre
 | --- | --- | --- | --- |
 | [0. Get oriented](#part-0-get-oriented) | Run the app and give agents a project context | `bmad-project-context` | About 10 minutes |
 | [1. Make a small change](#part-1-make-a-small-change) | Book a meeting again from the booking screen | Straight to `bmad-build` | About 25 minutes |
-| [2. Calendar export](#part-2-calendar-export) | Bookings in people's own calendar apps | An epic: John's epic PRD, Sofia's stories, then builds, with Winston's epic architecture before the story that needs it | About an hour |
+| [2. Calendar export](#part-2-calendar-export) | Bookings in people's own calendar apps | An epic: [John](../agents/john-pm.md)'s epic PRD, [Sofia](../agents/sofia-po.md)'s stories, then builds, with [Winston](../agents/winston-architect.md)'s epic architecture before the story that needs it | About an hour |
 | [3. Check in or lose the room](#part-3-check-in-or-lose-the-room) | A door tablet for check-in, and rooms freed when nobody turns up | Deep recon, Sofia, UX, shared architecture, stories, the first story built (freeing rooms comes in a later story) | About 2 hours |
 
 Work through the parts in order, because each part builds on the code left by the previous one.
@@ -133,7 +133,7 @@ In a new session, ask `/bmad What's next?`. BMad suggests Sofia, to write the ep
 /bmad-agent-po Write the epic from the calendar sync PRD.
 ```
 
-She checks John's PRD against the code, so she may stop before splitting it into stories: the app cannot change a booking or remove people from one, several questions are open, and she offers to go back to John, Winston, or Sally first. Answer her in one reply:
+She checks John's PRD against the code, so she may stop before splitting it into stories: the app cannot change a booking or remove people from one, several questions are open, and she offers to go back to John, Winston, or [Sally](../agents/sally-ux-designer.md) first. Answer her in one reply:
 
 ```text wrap
 I'll answer here. Leave changing bookings and removing people from them out of this epic. Picking your name is enough protection for now. Keep the feed dates as the PRD has them. Record whether outside services can reach the app and what proves it worked as open questions. Your assumptions are fine. Slice it now, as few stories as you can, and leave Winston until the feed story.
@@ -161,7 +161,7 @@ Verify each story yourself. Ask "How do I run the app?" After each build, run `u
 - Add to calendar: open a booking and click Add to calendar. A `.ics` file downloads.
 - Calendar feed: on My bookings, copy the calendar feed address and open it in a private browser window to confirm a `.ics` file downloads. Reset the address, confirming if asked, then open the old one again: it now returns a not-found error.
 
-Then open a new session, ask `/bmad What's next?`, and say "Mark it done with Sofia." BMad may suggest something else first, such as accepting the story with Amelia, a code review, or the epic's retrospective; mark the story done anyway.
+Then open a new session, ask `/bmad What's next?`, and say "Mark it done with Sofia." BMad may suggest something else first, such as accepting the story with [Amelia](../agents/amelia-dev.md), a code review, or the epic's retrospective; mark the story done anyway.
 
 Sofia may take your word that you checked it, may note that its checks in real calendar apps are still pending, and may ask to set the epic to in progress; accept her recommendation. The epic stays open, which is expected here: closing it takes a retrospective and then Sofia, as in [Three Routes, Part 3](./walk-through-three-routes.md#9-run-the-retrospective-then-close-the-epic), and this walkthrough skips both.
 

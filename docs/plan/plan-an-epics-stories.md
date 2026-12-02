@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Use Sofia, the Product Owner (`bmad-agent-po`), to run **epic inception**: the just-in-time planning pass right before you start building an epic, turning its thin outline into a refined spec, any epic-specific UX or technical design it needs, and a few complete stories that coding agents can build and a person can verify. Run epic inception only on the epic you will build next; later epics stay as thin outlines until their turn arrives, so what the first epic teaches you can still reshape them.
+Use [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), to run **epic inception**: the just-in-time planning pass right before you start building an epic, turning its thin outline into a refined spec, any epic-specific UX or technical design it needs, and a few complete stories that coding agents can build and a person can verify. Run epic inception only on the epic you will build next; later epics stay as thin outlines until their turn arrives, so what the first epic teaches you can still reshape them.
 
 - The initiative is split into epics and you are ready to start one
 - An epic's stories have not been planned yet, or a mid-flight change made them stale
@@ -21,12 +21,12 @@ Name the epic you want to prepare:
 /bmad-agent-po refine the door check-in epic
 ```
 
-Sofia reads the epic outline and the initiative requirements it covers. When the epic still has open product questions, such as how the flow behaves for users, business rules, or how to measure success, she stops and recommends opening a fresh chat with John (`bmad-agent-pm`) to write an epic PRD inside that epic's folder. She never runs John inside her own chat. When everything is already settled, or when you tell her to proceed without an epic PRD, she derives the epic's requirements directly from the initiative and any notes saved for that epic.
+Sofia reads the epic outline and the initiative requirements it covers. When the epic still has open product questions, such as how the flow behaves for users, business rules, or how to measure success, she stops and recommends opening a fresh chat with [John](../agents/john-pm.md) (`bmad-agent-pm`) to write an epic PRD inside that epic's folder. She never runs John inside her own chat. When everything is already settled, or when you tell her to proceed without an epic PRD, she derives the epic's requirements directly from the initiative and any notes saved for that epic.
 
 Before slicing stories, Sofia also checks whether the epic needs design or technical alignment and offers specialist runs automatically:
 
-- If the epic includes user-facing screens or flows without an epic UX design yet, she recommends a fresh chat with Sally (`bmad-agent-ux-designer`) to settle screen states, flows, and mockups.
-- If the epic introduces non-trivial API contracts, schemas, migrations, or state flows without an epic architecture doc yet, she recommends a fresh chat with Winston (`bmad-agent-architect`) to design them against your live codebase.
+- If the epic includes user-facing screens or flows without an epic UX design yet, she recommends a fresh chat with [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) to settle screen states, flows, and mockups.
+- If the epic introduces non-trivial API contracts, schemas, migrations, or state flows without an epic architecture doc yet, she recommends a fresh chat with [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) to design them against your live codebase.
 
 For open technical or domain questions, you can also run `bmad-deep-recon`. Each finished document lands inside the epic's folder so Sofia can link it into the stories. Once the epic's requirements are settled with no blocking open questions, Sofia marks the epic refined.
 

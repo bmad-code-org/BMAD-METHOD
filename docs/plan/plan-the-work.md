@@ -26,11 +26,11 @@ You do not need a software-process background to use BMad. Everything uses four 
 | **Initiative** | Several related capabilities that share goals, rules, or data concepts | A full product, major feature area, or system redesign |
 | **Program** | Several initiatives coordinated under one portfolio *(optional)* | Multi-initiative strategy or cross-team delivery |
 
-A **PRD** (Product Requirements Document) is an optional written agreement on what the product should do and why, written by John, the Product Manager, before work is broken down. Work always starts at the lowest level that fits and moves up only if it grows larger. To meet the specialists who help at each step, see [Meet the Agents](../agents/agents.md).
+A **PRD** (Product Requirements Document) is an optional written agreement on what the product should do and why, written by [John](../agents/john-pm.md), the Product Manager, before work is broken down. Work always starts at the lowest level that fits and moves up only if it grows larger. To meet the specialists who help at each step, see [Meet the Agents](../agents/agents.md).
 
 ## Follow the Plan's State
 
-You do not need to memorize the sequence. The next step always follows from what is already written in your project folder. Ask Sofia, the Product Owner (`bmad-agent-po`), "what's next?" at any point and she tells you.
+You do not need to memorize the sequence. The next step always follows from what is already written in your project folder. Ask [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), "what's next?" at any point and she tells you.
 
 Sofia sizes new work first: a single story or bug becomes a standalone ticket, a single capability stays a standalone epic, multiple related capabilities become an initiative, and several initiatives roll up into a program. She keeps work in one epic unless a separate user outcome, or a part people can use early, justifies splitting it.
 
@@ -54,7 +54,7 @@ Once a plan exists:
 | No plan yet, and several people must agree on the product | Optionally talk through scope, trade-offs, and product requirements with John, the Product Manager | [Write a PRD](./write-a-prd.md) |
 | Open questions or assumptions in the spec | Sofia walks through them with you | [Write and Slice the Initiative](./write-and-slice-the-initiative.md#2-settle-what-she-could-not) |
 | Not yet broken into epics | Sofia splits the initiative into ordered epics | [Write and Slice the Initiative](./write-and-slice-the-initiative.md#3-cut-it-into-epics) |
-| The interface matters, or epics must share technical decisions | Work with Sally (`bmad-agent-ux-designer`) and Winston (`bmad-agent-architect`), then have Sofia attach their files | [Design UX and Architecture](./design-ux-and-architecture.md) |
+| The interface matters, or epics must share technical decisions | Work with [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) and [Winston](../agents/winston-architect.md) (`bmad-agent-architect`), then have Sofia attach their files | [Design UX and Architecture](./design-ux-and-architecture.md) |
 | An epic is still an outline | Run **epic inception**: Sofia expands the epic just in time, offers any needed epic PRD, UX, or architecture, and settles what its stories must agree on | [Plan an Epic's Stories](./plan-an-epics-stories.md) |
 | A refined epic has no stories yet | Sofia slices it into ordered stories and writes their refined story files | [Plan an Epic's Stories](./plan-an-epics-stories.md#2-plan-the-stories) |
 | Stories are ready | Build them one session at a time | [Build and Verify](../build/build-and-verify.md) |

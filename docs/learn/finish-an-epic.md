@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Run `bmad-retrospective` when every ticket in an epic (its stories, bugs, and spikes) has finished, before asking Sofia to close the epic. Instead of relying on recollection, it inspects the evidence left behind (the epic spec, story files, build plans, Git commits, and full combined diff) and produces a written report, proposed action items, optional Architecture Decision Records (ADRs), and a clear acceptance verdict.
+Run `bmad-retrospective` when every ticket in an epic (its stories, bugs, and spikes) has finished, before asking [Sofia](../agents/sofia-po.md) to close the epic. Instead of relying on recollection, it inspects the evidence left behind (the epic spec, story files, build plans, Git commits, and full combined diff) and produces a written report, proposed action items, optional Architecture Decision Records (ADRs), and a clear acceptance verdict.
 
 ## Why Run It After an Epic
 

@@ -9,7 +9,7 @@ Use this page when your work belongs to an organization rather than a solo build
 
 ## The Scaled-Down Version First
 
-A solo builder or a small team that already agrees does not need most of what follows. A forged idea, a PRFAQ, a brainstorm summary, or a clear issue goes straight to Sofia, the Product Owner (`bmad-agent-po`), who writes the requirements into the initiative or epic and slices the work. [How BMad Works](../start/how-bmad-works.md) covers that lighter path. Sofia tells you if your input is too thin; until she does, no PRD is required.
+A solo builder or a small team that already agrees does not need most of what follows. A forged idea, a PRFAQ, a brainstorm summary, or a clear issue goes straight to [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), who writes the requirements into the initiative or epic and slices the work. [How BMad Works](../start/how-bmad-works.md) covers that lighter path. Sofia tells you if your input is too thin; until she does, no PRD is required.
 
 Use the full organizational path when any of these apply:
 
@@ -19,10 +19,10 @@ Use the full organizational path when any of these apply:
 
 ## The PRD Is What the Organization Owns
 
-The PRD is the product contract the organization owns. John, the Product Manager (`bmad-agent-pm`), writes, validates, and updates it; no downstream file claims to redefine what the product is. Brainstorming, Forge Idea, Deep Recon, a product brief, and a PRFAQ exist to get the PRD right. When governance also requires a program charter or a formal requirements specification for audited or contracted delivery, John writes those as well, while Mary (`bmad-agent-analyst`) writes a business case or business requirements document (BRD). Everything downstream derives from the PRD:
+The PRD is the product contract the organization owns. [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), writes, validates, and updates it; no downstream file claims to redefine what the product is. Brainstorming, Forge Idea, Deep Recon, a product brief, and a PRFAQ exist to get the PRD right. When governance also requires a program charter or a formal requirements specification for audited or contracted delivery, John writes those as well, while [Mary](../agents/mary-analyst.md) (`bmad-agent-analyst`) writes a business case or business requirements document (BRD). Everything downstream derives from the PRD:
 
-- Sally (`bmad-agent-ux-designer`) writes `DESIGN.md` and `EXPERIENCE.md` beside the PRD for shared product UX, and adds epic-level `EXPERIENCE.md` (plus local `DESIGN.md` overrides only when needed) for specific epics.
-- Winston (`bmad-agent-architect`) writes the shared architecture: the technical decisions that keep independently built epics compatible.
+- [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) writes `DESIGN.md` and `EXPERIENCE.md` beside the PRD for shared product UX, and adds epic-level `EXPERIENCE.md` (plus local `DESIGN.md` overrides only when needed) for specific epics.
+- [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) writes the shared architecture: the technical decisions that keep independently built epics compatible.
 - Sofia writes the initiative's requirements from the PRD and slices thin epic outlines in build order. When an epic is next up to build, Sofia runs epic inception (expanding the epic just in time, recommending fresh chats with John, Sally, or Winston if epic-level product, UX, or architecture detail is missing, slicing ordered stories with refined story files, and publishing the approved set to your tracker).
 - Sofia tracks each story's status alongside its local build plan and run log.
 

@@ -8,7 +8,7 @@ This walkthrough builds three new projects of different sizes so you can see how
 | Part | The work | Route | Time |
 | --- | --- | --- | --- |
 | [1. Quick build](#part-1-quick-build) | A single-page meeting cost timer | Straight to `bmad-build` | About 15 minutes |
-| [2. Product Owner route](#part-2-product-owner-route) | A small web app with a few stories | Sofia, the Product Owner, then build | About an hour |
+| [2. Product Owner route](#part-2-product-owner-route) | A small web app with a few stories | [Sofia](../agents/sofia-po.md), the Product Owner, then build | About an hour |
 | [3. Full route](#part-3-full-route) | A company tool with several epics | Brief, PRD, UX, epics, shared architecture, stories, one epic built, retrospective | About 2 hours |
 
 Jump to the part that matches your work, or run all three in order.
@@ -85,7 +85,7 @@ In a fresh repository, tell BMad about the app:
 /bmad I'm starting a small meeting room booking web app as a hobby project.
 ```
 
-BMad sizes it as one epic and recommends Sofia, or John, the Product Manager, for a short epic PRD first. The block below settles the rules, so either way, in the same session, say "The rules are settled. Start Sofia here, and plan it as one epic with a few stories." Without the last part, Sofia may plan an app this small as a single story; on your own project, let her choose. When she asks for the rules, or what would show it worked, paste:
+BMad sizes it as one epic and recommends Sofia, or [John](../agents/john-pm.md), the Product Manager, for a short epic PRD first. The block below settles the rules, so either way, in the same session, say "The rules are settled. Start Sofia here, and plan it as one epic with a few stories." Without the last part, Sofia may plan an app this small as a single story; on your own project, let her choose. When she asks for the rules, or what would show it worked, paste:
 
 ```text wrap
 A simple web page where office staff can see which meeting rooms are free today, and book one.
@@ -164,7 +164,7 @@ In a fresh repository set up with BMad, start the initiative:
 /bmad Start a new initiative called company-room-booking. It's the meeting room booker grown into a tool for a whole company. I want the full path: brief, PRD, UX, then initiative, epics, architecture, stories and build.
 ```
 
-Creating the initiative sets it as active, so every planning document and ticket in this repository lands in that folder by default. BMad lists the steps it will follow, sometimes with architecture before the initiative, and suggests Mary for the brief. Whatever order it lists, follow the steps below; each one says which agent to start. If it asks where the existing booker is, say "There is none. Start from scratch." That reply may also settle a question about its order and start Mary.
+Creating the initiative sets it as active, so every planning document and ticket in this repository lands in that folder by default. BMad lists the steps it will follow, sometimes with architecture before the initiative, and suggests [Mary](../agents/mary-analyst.md) for the brief. Whatever order it lists, follow the steps below; each one says which agent to start. If it asks where the existing booker is, say "There is none. Start from scratch." That reply may also settle a question about its order and start Mary.
 
 :::tip[Outside This Walkthrough]
 In real projects you do not need to name every document up front. Tell John, the Product Manager, what you are trying to achieve, and he proposes the planning document that fits and explains why. Part 3 names the brief and PRD so every reader gets the same run.
@@ -226,7 +226,7 @@ If John points out that 300 staff cannot reach an app running on your laptop, sa
 
 ### 4. Design the UX
 
-UX design defines how the app looks and how people move through it. In the same session, ask `/bmad What's next?`. BMad suggests Sally (`bmad-agent-ux-designer`); say "Yes." She reads your brief and PRD first and may draft the UX from them straight away. Either way, paste this, and she builds the design around it:
+UX design defines how the app looks and how people move through it. In the same session, ask `/bmad What's next?`. BMad suggests [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`); say "Yes." She reads your brief and PRD first and may draft the UX from them straight away. Either way, paste this, and she builds the design around it:
 
 ```text wrap
 Let's go fast. It's an internal tool.
@@ -253,7 +253,7 @@ Sally produces `EXPERIENCE.md` describing how the app behaves, alongside `DESIGN
 
 ### 5. Write the Requirements and Split Them into Epics
 
-In a new session, ask `/bmad What's next?`. BMad suggests Sofia, or Winston for the architecture first; either way, say "Start Sofia here." She distills the brief, PRD, and UX documents into numbered requirements in the initiative, then splits the work into epics.
+In a new session, ask `/bmad What's next?`. BMad suggests Sofia, or [Winston](../agents/winston-architect.md) for the architecture first; either way, say "Start Sofia here." She distills the brief, PRD, and UX documents into numbered requirements in the initiative, then splits the work into epics.
 
 - When she lists the assumptions she made, say "All fine."
 - If she asks where the list of people comes from, say "A seed file for now."
@@ -318,7 +318,7 @@ Then open a new session and ask `/bmad What's next?`. BMad suggests checking the
 
 ### 9. Run the Retrospective, Then Close the Epic
 
-Once both stories are marked done, run the retrospective to evaluate the finished epic as a whole against what it set out to deliver. In a new session, ask Amelia:
+Once both stories are marked done, run the retrospective to evaluate the finished epic as a whole against what it set out to deliver. In a new session, ask [Amelia](../agents/amelia-dev.md):
 
 ```text wrap
 /bmad-agent-dev run the retrospective on the offices and rooms epic

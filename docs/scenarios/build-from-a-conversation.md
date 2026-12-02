@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Use this route when a decision came out of a conversation or brainstorm and nobody needs a formal PRD to align on it. The call transcript or brainstorm summary is your starting input, and the initiative Sofia writes from it becomes your specification.
+Use this route when a decision came out of a conversation or brainstorm and nobody needs a formal PRD to align on it. The call transcript or brainstorm summary is your starting input, and the initiative [Sofia](../agents/sofia-po.md) writes from it becomes your specification.
 
 The example uses the [room booker](../start/how-bmad-works.md#the-example-app). On a call, the office manager and the facilities lead talked through rooms that are booked and left empty. The office manager has decision authority, and you saved the call transcript.
 
@@ -45,7 +45,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-agent-po split this initiative into epics
    ```
 
-   Because step 3 settled that the server frees unused rooms, no cross-epic technical question is open. If Sofia still offers a shared architecture with Winston (`bmad-agent-architect`), decline it; she records that you did.
+   Because step 3 settled that the server frees unused rooms, no cross-epic technical question is open. If Sofia still offers a shared architecture with [Winston](../agents/winston-architect.md) (`bmad-agent-architect`), decline it; she records that you did.
 
 5. Plan the first epic's stories and approve them. Stories use `epic.story` numbering, so `1.1` is the first story of epic 1. Story `1.1` (showing each room on its door tablet) is marked `hitl` (human-in-the-loop: a person handles part of the work outside code, confirming before building or when done) because facilities mounts and pairs the physical tablets. Once you approve the split, Sofia writes a full story file with clear acceptance criteria for each story by default. See [Plan an Epic's Stories](../plan/plan-an-epics-stories.md).
 

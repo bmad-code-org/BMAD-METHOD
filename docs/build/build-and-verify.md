@@ -37,7 +37,7 @@ Start a fresh chat with a clean Git working tree (meaning no uncommitted edits l
 /bmad-build 2.1
 ```
 
-When you name a story directly, `bmad-build` builds it even if an earlier story has not finished yet. Ask Sofia `what's next?` first to see what is ready, or run `/bmad-build` with no arguments so it offers unfinished work first and then picks the next ready story automatically. You can also describe any change without a ticket. See [Build a Change](./build-a-change.md) for how planning, routing, and review work inside a run.
+When you name a story directly, `bmad-build` builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or run `/bmad-build` with no arguments so it offers unfinished work first and then picks the next ready story automatically. You can also describe any change without a ticket. See [Build a Change](./build-a-change.md) for how planning, routing, and review work inside a run.
 
 As a story progresses, its build plan records its status so you can pause and resume in a fresh chat anytime:
 

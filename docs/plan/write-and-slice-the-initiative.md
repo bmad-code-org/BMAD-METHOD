@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Use Sofia, the Product Owner (`bmad-agent-po`), to turn your inputs into the working spec for the whole project. She distills what your documents say into clear, testable requirements, highlights what is still undecided, and breaks the initiative into epics in build order. Every later planning and coding step reads Sofia's spec instead of re-reading raw notes.
+Use [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), to turn your inputs into the working spec for the whole project. She distills what your documents say into clear, testable requirements, highlights what is still undecided, and breaks the initiative into epics in build order. Every later planning and coding step reads Sofia's spec instead of re-reading raw notes.
 
 :::note[Prerequisites]
 BMad installed. Tickets kept in your repository (the default) need no setup; to connect an issue tracker, see [Set Up the Ticket Tree](./set-up-the-ticket-tree.md).
@@ -26,7 +26,7 @@ Tell Sofia what you want and name your inputs: "write the initiative from prd-ch
 
 From your inputs, Sofia writes the initiative's description, intended outcome, completion checks, requirements, constraints, and boundaries (what is explicitly out of scope). Every requirement and constraint keeps a stable tracking ID and points back to the source material it came from. Supporting tables, diagrams, and documents from other specialists stay beside the ticket as linked references rather than being copied and duplicated.
 
-When your input is detailed, she extracts the spec without interrogating you. When your input is sparse, she names the missing pieces and walks through them with you; if you prefer to move forward and decide later, she records each unanswered point as an open question. If the idea still needs product discovery before writing requirements, she recommends starting a fresh chat with John for a PRD. For very long source documents (past about 50 KB), prepare them first with [Prepare Long Documents for Agents](./prepare-long-documents-for-agents.md).
+When your input is detailed, she extracts the spec without interrogating you. When your input is sparse, she names the missing pieces and walks through them with you; if you prefer to move forward and decide later, she records each unanswered point as an open question. If the idea still needs product discovery before writing requirements, she recommends starting a fresh chat with [John](../agents/john-pm.md) for a PRD. For very long source documents (past about 50 KB), prepare them first with [Prepare Long Documents for Agents](./prepare-long-documents-for-agents.md).
 
 ### 2. Settle What She Could Not
 
@@ -48,7 +48,7 @@ If the initiative came from a PRD with an epic map, Sofia adopts that map direct
 
 Each epic should represent one cohesive capability that a user can see working on its own. If describing an epic takes an "and" joining two independent behaviors, it belongs as two epics. External systems that your work only configures or calls do not get their own epics; Sofia lists them as touch points in the initiative's boundaries along with which epic owns the integration.
 
-After creating the epics, Sofia highlights any visual experience or shared technical decisions that span multiple epics, such as a design system, API contract, data format, or shared state rules. She offers fresh chats with Sally (`bmad-agent-ux-designer`) for UI-heavy initiatives without a UX design yet, and with Winston (`bmad-agent-architect`) to settle shared technical decisions. If you decline shared architecture, Sofia turns each shared technical decision into an explicit task in the opening epic that later epics wait on. Every slicing choice and declined recommendation is logged as a dated decision in the initiative's notes. See [Design UX and Architecture](./design-ux-and-architecture.md).
+After creating the epics, Sofia highlights any visual experience or shared technical decisions that span multiple epics, such as a design system, API contract, data format, or shared state rules. She offers fresh chats with [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) for UI-heavy initiatives without a UX design yet, and with [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) to settle shared technical decisions. If you decline shared architecture, Sofia turns each shared technical decision into an explicit task in the opening epic that later epics wait on. Every slicing choice and declined recommendation is logged as a dated decision in the initiative's notes. See [Design UX and Architecture](./design-ux-and-architecture.md).
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:

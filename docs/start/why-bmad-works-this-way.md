@@ -9,7 +9,7 @@ BMad makes specific trade-offs about where decisions live, how big a story shoul
 
 ## The Ticket Is the Spec
 
-When product specifications and engineering tickets live in separate files maintained by different workflows, they drift apart and every new coding session has to guess which document to trust. In BMad, the initiative, epic, or story ticket is the single source of truth at its level. Every skill working on a ticket reads it first and in full; only Sofia, the Product Owner, re-reads upstream sources such as briefs, PRDs, or meeting notes when she updates the ticket.
+When product specifications and engineering tickets live in separate files maintained by different workflows, they drift apart and every new coding session has to guess which document to trust. In BMad, the initiative, epic, or story ticket is the single source of truth at its level. Every skill working on a ticket reads it first and in full; only [Sofia](../agents/sofia-po.md), the Product Owner, re-reads upstream sources such as briefs, PRDs, or meeting notes when she updates the ticket.
 
 ## Start Anywhere, Right-Sized
 
@@ -27,7 +27,7 @@ Internal coding steps (migrations, endpoints, UI views, and tests) belong inside
 
 ## Agree Scope First, Write Clear Criteria Before Building
 
-When Sofia slices an initiative into epics, she keeps the new epics thin at first so you agree on scope and boundaries before investing time in detailed edge cases. Once you are ready to work on an epic, Sofia refines its requirements (and offers John, Sally, or Winston if product, UX, or technical questions are still open) before slicing it into stories.
+When Sofia slices an initiative into epics, she keeps the new epics thin at first so you agree on scope and boundaries before investing time in detailed edge cases. Once you are ready to work on an epic, Sofia refines its requirements (and offers [John](../agents/john-pm.md), [Sally](../agents/sally-ux-designer.md), or [Winston](../agents/winston-architect.md) if product, UX, or technical questions are still open) before slicing it into stories.
 
 Once you approve an epic's story breakdown, Sofia writes full story files with clear Given/When/Then acceptance criteria and verification checks by default. Giving coding agents explicit verification contracts up front prevents silent assumptions during implementation and code review. If you prefer to keep later stories lightweight until pickup, you can tell Sofia to detail only the next story now and refine the rest when you reach them.
 
@@ -45,7 +45,7 @@ When `bmad-deep-recon` investigates an existing repository, it reports how the c
 
 ## One Shared Facilitation Flow for Documents
 
-Mary, John, Sally, and Winston (as well as Nadia in Founder and Clio in Creative) all create, update, and validate structured documents through the same shared facilitation flow (`bmad-facilitate`). Instead of learning a different workflow for every document type, you get the same interactive coaching, explicit assumption tracking, and fast or step-by-step pacing across briefs, PRDs, UX designs, and shared architecture documents. Every document stays optional: a solo builder or small team that already agrees can skip straight to Sofia or `bmad-build`.
+[Mary](../agents/mary-analyst.md), John, Sally, and Winston (as well as Nadia in Founder and Clio in Creative) all create, update, and validate structured documents through the same shared facilitation flow (`bmad-facilitate`). Instead of learning a different workflow for every document type, you get the same interactive coaching, explicit assumption tracking, and fast or step-by-step pacing across briefs, PRDs, UX designs, and shared architecture documents. Every document stays optional: a solo builder or small team that already agrees can skip straight to Sofia or `bmad-build`.
 
 ## Change Goes Back to the Plan
 
