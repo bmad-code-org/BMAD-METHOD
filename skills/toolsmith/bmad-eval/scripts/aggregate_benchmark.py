@@ -123,13 +123,14 @@ def load_records(path: Path) -> tuple[list[dict], int]:
 
     Returns (completed records, number excluded). A record whose `status` is anything but
     "ok" did not finish, so its elapsed time would skew the mean; it is left out and counted.
-    A timing.json under a run's `cwd/`, the workspace copied back after it, is the skill's or a
-    fixture's file, not a run record.
+    A timing.json under a run's `cwd/`, the workspace copied back beside the run's own
+    timing.json, is the skill's or a fixture's file, not a run record. A case whose id is `cwd`
+    keeps its own record: no timing.json sits beside its folder.
     """
     if path.is_dir():
         data: list = []
         for f in sorted(path.rglob("timing.json")):
-            if "cwd" in f.relative_to(path).parts[:-1]:
+            if any(p.name == "cwd" and (p.parent / "timing.json").is_file() for p in f.parents if path in p.parents):
                 continue
             try:
                 data.append(json.loads(f.read_text(encoding="utf-8")))

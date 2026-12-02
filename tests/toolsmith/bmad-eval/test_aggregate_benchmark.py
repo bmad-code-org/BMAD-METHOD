@@ -32,7 +32,7 @@ class AggregateTest(unittest.TestCase):
     def test_a_timing_file_in_a_run_workspace_is_not_a_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for name, elapsed in (("a", 10.0), ("b", 12.0)):
+            for name, elapsed in (("a", 10.0), ("cwd", 12.0)):  # a case may be named cwd
                 (root / name / "cwd" / "fixtures").mkdir(parents=True)
                 (root / name / "timing.json").write_text(json.dumps({"status": "ok", "elapsed_s": elapsed}))
                 (root / name / "cwd" / "fixtures" / "timing.json").write_text(json.dumps({"elapsed_s": 900.0}))
