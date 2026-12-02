@@ -132,8 +132,10 @@ def touch(meta: dict) -> None:
 def log_lock(path: Path, wait: float = 120.0) -> Iterator[None]:
     """Hold this memlog's lock: `set` keeps it from its read to its rename, and `append` waits for it, so an entry
     never lands in a file a rename is about to replace. An advisory lock in the temp folder, keyed by the path."""
-    # Keyed by the file the path names, so a symlinked folder or another letter case shares the same lock.
-    digest = hashlib.sha256(os.path.normcase(os.path.realpath(path)).encode("utf-8")).hexdigest()[:16]
+    # Keyed by the real folder and the file's own name, so a symlinked folder or another letter case shares the
+    # lock, and a log that is itself a symlink keeps one key after `set` replaces the link with a plain file.
+    real = os.path.join(os.path.realpath(path.parent), path.name)
+    digest = hashlib.sha256(os.path.normcase(real).encode("utf-8")).hexdigest()[:16]
     fd = os.open(Path(tempfile.gettempdir()) / f"bmad-memlog-{digest}.lock", os.O_RDWR | os.O_CREAT, 0o600)
     deadline = time.monotonic() + wait
     try:

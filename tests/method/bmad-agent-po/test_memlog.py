@@ -394,6 +394,28 @@ def test_append_after_missing_trailing_newline_starts_new_line(ws):
     assert entries(ws) == ["- first", "- second"]
 
 
+def _can_symlink(tmp_path: Path) -> bool:
+    try:
+        (tmp_path / "probe-link").symlink_to(tmp_path / "probe-target")
+    except OSError:
+        return False
+    return True
+
+
+def test_a_symlinked_log_keeps_one_lock_after_set_replaces_the_link(tmp_path):
+    if not _can_symlink(tmp_path):
+        pytest.skip("symlinks unavailable")
+    (tmp_path / "target.md").write_text("log\n", encoding="utf-8")
+    log = tmp_path / ".memlog.md"
+    log.symlink_to(tmp_path / "target.md")
+    with memlog.log_lock(log):
+        (tmp_path / "fresh.md").write_text("log\n", encoding="utf-8")
+        os.replace(tmp_path / "fresh.md", log)  # what `set` does: the link becomes a plain file
+        with pytest.raises(ValueError, match="still writing"):
+            with memlog.log_lock(log, wait=0):
+                pass
+
+
 def test_parallel_appends_all_land(ws):
     init(ws)
     n = 40
