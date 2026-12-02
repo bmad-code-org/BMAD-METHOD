@@ -28,6 +28,7 @@ SKIP_TEMPLATES = {"prfaq", "pitch", "narrative", "brief", "brand-identity"}
 
 FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 FENCE_CLOSE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*$")
+FM_OPEN_RE = re.compile(r"^---[ \t]*(?:\r?\n|\Z)")
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*$")
 LIST_ITEM_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.+)$")
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
@@ -68,7 +69,7 @@ IF_BEFORE_SHALL_RE = re.compile(r"(?:^|[,;][ \t]*)\bif\b", re.I)
 THEN_RE = re.compile(r"\bthen\b", re.I)
 
 VAGUE_QUALIFIER_RE = re.compile(
-    r"(?:(?<!-)fast(?!-)\b|\b(?:seamlessly|seamless|robust|appropriately|gracefully|user-friendly|intuitively|intuitive|etc|and\s+so\s+on|as\s+needed|as\s+appropriate)\b)",
+    r"(?:(?<![-\w])fast(?![-\w])|\b(?:seamlessly|seamless|robust|appropriately|gracefully|user-friendly|intuitively|intuitive|etc|and\s+so\s+on|as\s+needed|as\s+appropriate)\b)",
     re.I,
 )
 PASSIVE_SHALL_RE = re.compile(
@@ -90,9 +91,9 @@ def _should_skip_scan_file(path: Path) -> bool:
     return False
 
 
-def _collect_files(inputs: list[str]) -> list[tuple[Path, bool]]:
-    """Collect (path, from_directory_scan) tuples without duplicates."""
-    files: list[tuple[Path, bool]] = []
+def _collect_files(inputs: list[str]) -> list[Path]:
+    """Collect deduplicated Markdown file paths from files and directories."""
+    files: list[Path] = []
     seen: set[Path] = set()
     for raw in inputs:
         p = Path(raw)
@@ -102,7 +103,7 @@ def _collect_files(inputs: list[str]) -> list[tuple[Path, bool]]:
             rp = p.resolve()
             if rp not in seen:
                 seen.add(rp)
-                files.append((p, False))
+                files.append(p)
         elif p.is_dir():
             for child in sorted(p.rglob("*.md")):
                 if _should_skip_scan_file(child):
@@ -110,10 +111,49 @@ def _collect_files(inputs: list[str]) -> list[tuple[Path, bool]]:
                 rp = child.resolve()
                 if rp not in seen:
                     seen.add(rp)
-                    files.append((child, True))
+                    files.append(child)
         else:
             raise LintError(f"unsupported path type: {raw}")
     return files
+
+
+def _plan_status(path: Path) -> str:
+    """Return lowercased status from sibling `<stem>-plan.md` when present."""
+    plan_path = path.with_name(f"{path.stem}-plan.md")
+    if not plan_path.is_file():
+        return ""
+    try:
+        raw_plan = plan_path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+        block, _ = frontmatter.split(raw_plan)
+        pfm = frontmatter.load(block, typed=True)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return ""
+    return str(pfm.get("status", "") or "").strip().lower()
+
+
+def _split_table_cells(stripped: str) -> list[str]:
+    """Split one Markdown table row on unescaped `|` separators."""
+    inner = stripped[1:] if stripped.startswith("|") else stripped
+    inner = re.sub(r"(?<!\\)\|$", "", inner)
+    return [cell.replace(r"\|", "|").strip() for cell in re.split(r"(?<!\\)\|", inner)]
+
+
+def _is_continuation_line(nxt: str | None) -> bool:
+    """Return True if `nxt` continues the preceding requirement paragraph."""
+    if nxt is None:
+        return False
+    ns = nxt.strip()
+    if not ns:
+        return False
+    if HEADING_RE.match(ns) or LIST_ITEM_RE.match(nxt) or BARE_ID_LINE_RE.match(ns):
+        return False
+    if ns.startswith(("|", ">", "Verify:")):
+        return False
+    if ns.startswith("*(") and ns.endswith(")*"):
+        return False
+    if NOTES_META_RE.match(ns):
+        return False
+    return True
 
 
 def _strip_comments_from_line(line: str, in_comment: bool) -> tuple[str, bool]:
@@ -206,7 +246,7 @@ def _next_non_none_line(masked: list[str | None], start: int) -> str | None:
     return None
 
 
-def lint_file(path: Path, max_words: int, *, skip_narrative_templates: bool = False) -> tuple[bool, list[dict]]:
+def lint_file(path: Path, max_words: int, *, skip_narrative_templates: bool = True) -> tuple[bool, list[dict]]:
     """Lint one Markdown spec or ticket file. Return (skipped, findings)."""
     try:
         raw = path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
@@ -217,7 +257,7 @@ def lint_file(path: Path, max_words: int, *, skip_narrative_templates: bool = Fa
     try:
         block, body = frontmatter.split(raw)
     except ValueError as exc:
-        if raw.startswith("---"):
+        if FM_OPEN_RE.match(raw):
             raise LintError(f"{path}: {exc}") from exc
         fm: dict = {}
     else:
@@ -229,7 +269,12 @@ def lint_file(path: Path, max_words: int, *, skip_narrative_templates: bool = Fa
         fm_end_line = len(raw[:prefix_len].splitlines())
 
     status = str(fm.get("status", "") or "").strip().lower()
-    if status in ("done", "dropped"):
+    tracker_status = str(fm.get("tracker_status", "") or "").strip().lower()
+    if (
+        status in ("done", "dropped")
+        or tracker_status in ("done", "dropped")
+        or _plan_status(path) in ("done", "dropped")
+    ):
         return True, []
     doc_type = str(fm.get("type", "") or "").strip().lower()
     active_spec_sections = SPEC_SECTIONS | ({"acceptance criteria"} if doc_type == "bug" else set())
@@ -282,52 +327,77 @@ def lint_file(path: Path, max_words: int, *, skip_narrative_templates: bool = Fa
                 f"actorless passive '{passive.group(0)}'; name the acting actor or service",
             )
 
-    for idx, line in enumerate(masked):
+    idx = 0
+    while idx < len(masked):
+        line = masked[idx]
         if line is None:
+            idx += 1
             continue
         lineno = idx + 1
         stripped = line.strip()
         if not stripped:
+            idx += 1
             continue
 
         hm = HEADING_RE.match(stripped)
         if hm:
             if len(hm.group(1)) <= 2:
                 section = hm.group(2).strip().lower()
+            idx += 1
             continue
 
         if section in SKIP_PROSE_SECTIONS:
+            idx += 1
             continue
         if stripped.startswith(">") or stripped.startswith("Verify:"):
+            idx += 1
             continue
         if stripped.startswith("*(") and stripped.endswith(")*"):
+            idx += 1
             continue
 
         if stripped.startswith("|"):
             if section not in active_spec_sections or TABLE_SEP_RE.match(stripped):
+                idx += 1
                 continue
             nxt = _next_non_none_line(masked, idx + 1)
             if nxt is not None and TABLE_SEP_RE.match(nxt):
+                idx += 1
                 continue
-            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            cells = _split_table_cells(stripped)
             if not cells:
+                idx += 1
                 continue
             tokens = re.sub(r"[`*]", "", cells[0]).strip().split()
             first_clean = tokens[0] if tokens else ""
             if first_clean and TABLE_ID_RE.match(first_clean) and len(cells) >= 2:
                 _check_clause(lineno, cells[1])
                 _check_prose(lineno, " ".join(cells[1:]))
+            idx += 1
             continue
 
         list_match = LIST_ITEM_RE.match(line)
         is_req_line = section in active_spec_sections and (bool(list_match) or bool(BARE_ID_LINE_RE.match(stripped)))
         if is_req_line:
-            _check_clause(lineno, _strip_req_prefix(line))
+            parts = [_strip_req_prefix(line)]
+            prose_parts = [stripped]
+            j = idx + 1
+            while j < len(masked) and _is_continuation_line(masked[j]):
+                cont = masked[j].strip()
+                parts.append(cont)
+                prose_parts.append(cont)
+                j += 1
+            _check_clause(lineno, " ".join(parts).strip())
+            _check_prose(lineno, " ".join(prose_parts))
+            idx = j
+            continue
 
         if section == "notes" and NOTES_META_RE.match(list_match.group(1).strip() if list_match else stripped):
+            idx += 1
             continue
 
         _check_prose(lineno, stripped)
+        idx += 1
 
     return False, findings
 
@@ -341,8 +411,8 @@ def lint_paths(inputs: list[str], *, max_words: int = 25, root: Path | None = No
     files_skipped: list[str] = []
     findings: list[dict] = []
     checked = 0
-    for path, from_dir in files:
-        skipped, file_findings = lint_file(path, max_words, skip_narrative_templates=from_dir)
+    for path in files:
+        skipped, file_findings = lint_file(path, max_words)
         if skipped:
             files_skipped.append(path.as_posix())
         else:

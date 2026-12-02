@@ -3473,6 +3473,85 @@ class FractalStoreAndMetadataTests(TreeCase):
         default_trace = self.ok(run("--project-root", str(self.root), "trace"))
         self.assertIn("backlog", default_trace)
 
+    def test_trace_and_body_pr_review_hardening_cases(self):
+        # 1. Invalid story/plan invariants fail trace (ancestor invariants are honored),
+        #    Dropped: waives coverage, HTML comments don't satisfy plans, {project-root} stays anchored,
+        #    and tab-separated `##\tNotes` terminates Requirements.
+        init = self.make_container(
+            self.root / "out" / "initiative-inv-cap",
+            "initiative",
+            "# Init Inv Cap\n\n## OKRs\n\n- OKR-1: Integrity.\n\n## Constraints\n\n- INV-0: Ancestor invariant.\n\n"
+            "## Capabilities\n\n- CAP-01 (OKR-1): Core billing.\n",
+        )
+        ep_ok = self.make_container(
+            init / "tickets" / "epic-inv-ok",
+            "epic",
+            "# Epic Inv\n\n## Invariants\n\n- INV-1: Tenant isolation.\n\n## Capabilities\n\n"
+            "- CAP-02 (OKR-1): Tax calculation.\n\n## Requirements\n\n"
+            "- REQ-01: WHEN user pays, payment shall capture once.\n"
+            "- REQ-02: Dropped legacy fallback.\n"
+            "##\tNotes\n\n- Dropped: REQ-02 removed in scope trim.\n- REQ-99: Example in notes must not count.\n",
+            covers="[CAP-01]",
+            okrs="[OKR-1]",
+        )
+        (tk(ep_ok) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Sub cover"\n'
+            'covers = ["REQ-01.2", "CAP-02"]\nokrs = ["OKR-1"]\ninvariants = ["INV-0", "INV-1", "INV-999"]\n'
+            'context = ["{project-root}/docs/missing-at-root.md"]\n',
+            encoding="utf-8",
+        )
+        (tk(ep_ok) / "story-sub-cover.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Sub cover"\nparent: epic-inv-ok\n'
+            "covers: [REQ-01.2, CAP-02]\nokrs: [OKR-1]\ninvariants: [INV-0, INV-1, INV-999]\n"
+            "context: ['{project-root}/docs/missing-at-root.md']\nrefined: true\n---\n# Sub cover\n",
+            encoding="utf-8",
+        )
+        (tk(ep_ok) / "story-sub-cover-plan.md").write_text(
+            "---\nticket: 1\nstatus: in-progress\ninvariants: [INV-998]\ncontext: ['{project-root}/docs/missing-at-root.md']\n---\n"
+            "# Plan\n\n<!-- INV-1 INV-998 -->\nREQ-01.2 CAP-02 OKR-1\n",
+            encoding="utf-8",
+        )
+        # Put a trap file inside epic folder — {project-root}/docs/... must NOT fall back here.
+        trap_doc = ep_ok / "docs" / "missing-at-root.md"
+        trap_doc.parent.mkdir(parents=True, exist_ok=True)
+        trap_doc.write_text("# Trap inside epic\n", encoding="utf-8")
+        (tk(init) / "tickets.toml").write_text('[[epic]]\nid = 1\nslug = "epic-inv-ok"\ncovers = ["CAP-01"]\n')
+
+        init_tr = self.ok(run("--project-root", str(self.root), "trace", str(init)))
+        self.assertFalse(init_tr["clean"])
+        # CAP-02 (OKR-1) under Capabilities counts toward initiative OKR rollup even when epic covers only CAP-01.
+        self.assertEqual(init_tr["unmapped_okrs"], [])
+        ep_tr = init_tr["epics"][0]
+        self.assertEqual(ep_tr["declared_ids"], ["REQ-01", "REQ-02", "CAP-02"])
+        self.assertEqual(ep_tr["parked_ids"], ["REQ-02"])
+        self.assertEqual(ep_tr["uncovered_ids"], [])
+        self.assertEqual(ep_tr["dangling_invariants"], [{"ref": "1.1", "missing": ["INV-999", "INV-998"]}])
+        self.assertEqual(
+            ep_tr["missing_context"], [{"ref": "1.1", "missing": ["{project-root}/docs/missing-at-root.md"]}]
+        )
+        self.assertEqual(ep_tr["plan_coverage"][0]["missing_ids"], ["INV-0", "INV-1", "INV-999"])
+
+        # Numeric sub-ID REQ-01.2 resolves through base REQ-01 in BOTH trace and tracker body.
+        body_ok = self.ok(run("body", str(ep_ok), "1"))
+        self.assertIn("- covers — REQ-01: WHEN user pays, payment shall capture once.", body_ok["body"])
+
+        # Non-numeric dotted cover (REQ-01.note) is rejected by BOTH trace and body.
+        (tk(ep_ok) / "story-sub-cover.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Sub cover"\nparent: epic-inv-ok\n'
+            "covers: [REQ-01.note, CAP-02]\nrefined: true\n---\n# Sub cover\n",
+            encoding="utf-8",
+        )
+        (tk(ep_ok) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Sub cover"\ncovers = ["REQ-01.note", "CAP-02"]\n',
+            encoding="utf-8",
+        )
+        bad_sub_tr = self.ok(run("--project-root", str(self.root), "trace", str(ep_ok)))
+        self.assertFalse(bad_sub_tr["clean"])
+        self.assertEqual(bad_sub_tr["uncovered_ids"], ["REQ-01"])
+        self.assertEqual(bad_sub_tr["dangling_covers"], [{"ref": "1.1", "missing": ["REQ-01.note"]}])
+        bad_body = run("body", str(ep_ok), "1")
+        self.assertEqual(bad_body.returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

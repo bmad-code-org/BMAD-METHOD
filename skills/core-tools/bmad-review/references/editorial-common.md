@@ -12,7 +12,7 @@ The baseline style guide is `{workflow.style_guide}`; a style guide stated in th
 
 When `style_guide` names `ASD-STE100` or Simplified Technical English, enforce active voice with an explicit actor or system subject, one idea per sentence (never chaining multiple `shall` requirements in one sentence), at most 20 words for procedural steps and 25 words for descriptions, consistent domain Technical Names without synonym rotation, direct verbs, unambiguous pronouns, and zero vague qualifiers. Leave default `humans` / `Microsoft Writing Style Guide` calibration unchanged for all other runs.
 
-When source text omits an actor, bound, or condition (such as an actorless passive or unstated unit scope), keep original technical facts intact, mark missing slots with a bracketed placeholder (e.g., `[System]`) or a `Consider:` note in **Changes**, and never invent unstated rules or scoping inside **Revised Text**.
+Keep original technical facts intact and never invent unstated rules, actors, or scoping inside **Revised Text**. When an omitted actor, bound, or condition impedes comprehension or violates the active style guide (such as an actorless passive under `ASD-STE100`), mark the missing slot with a bracketed placeholder (e.g., `[System]`) or a `Consider:` note in **Changes**.
 
 ## Setup
 

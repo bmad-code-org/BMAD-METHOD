@@ -451,6 +451,89 @@ title: "Installed Layout Check"
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
+    def test_pr_review_hardening_fixes(self):
+        # 1. Closed stories with status in sibling *-plan.md are skipped cleanly.
+        plan_done = self.write_md(
+            "tickets/story-closed-via-mark.md",
+            """---
+id: 10
+type: story
+title: "Closed in plan"
+---
+
+## Requirements
+
+- Legacy behavior runs seamlessly without EARS modal verb.
+""",
+        )
+        self.write_md("tickets/story-closed-via-mark-plan.md", "---\nticket: 10\nstatus: done\n---\n")
+        plan_done_res = json.loads(run_lint("--fail-on-findings", str(plan_done)).stdout)
+        self.assertEqual(plan_done_res["files_checked"], 0)
+        self.assertEqual(plan_done_res["files_skipped"], [plan_done.as_posix()])
+
+        # 2. Direct file scan skips narrative templates identically to directory scan.
+        prfaq = self.write_md(
+            "direct-prfaq.md",
+            """---
+template: prfaq
+title: "Direct PRFAQ"
+---
+
+# Press Release
+
+Customers get a fast, user-friendly experience that launches seamlessly.
+""",
+        )
+        direct_prfaq_res = run_lint("--fail-on-findings", str(prfaq))
+        self.assertEqual(direct_prfaq_res.returncode, 0)
+        self.assertEqual(json.loads(direct_prfaq_res.stdout)["files_skipped"], [prfaq.as_posix()])
+
+        # 3. Complete-word `fast` check avoids matching breakfast/steadfast; `----` is not bad frontmatter.
+        rules_doc = self.write_md(
+            "rules-edge.md",
+            """----
+
+## Description
+
+Order breakfast and stay steadfast with fail-fast checks, while fast remains flagged.
+""",
+        )
+        rules_res = json.loads(run_lint(str(rules_doc)).stdout)
+        fast_findings = [f for f in rules_res["findings"] if f["rule"] == "ste-vague-qualifier"]
+        self.assertEqual(len(fast_findings), 1)
+        self.assertIn("'fast'", fast_findings[0]["message"])
+
+        unterminated = self.write_md("bad-fm.md", "---\ntitle: Unterminated\n\n## Description\nHello\n")
+        bad_res = run_lint(str(unterminated))
+        self.assertEqual(bad_res.returncode, 1)
+
+        # 4. Escaped pipe inside table cell does not split clause prematurely; wrapped lines are joined cleanly.
+        table_and_wrapped = self.write_md(
+            "table-wrapped.md",
+            """---
+type: epic
+title: "Table and wrapped"
+---
+
+## Requirements
+
+| ID | Requirement | Source | Verification |
+| --- | --- | --- | --- |
+| REQ-01 | WHEN the input contains `left \\| right`, the parser shall reject it. | BR-1 | Test |
+
+- REQ-02: WHEN checkout validates carts, the pricing service shall save the order
+  and shall send a confirmation email with invoice totals.
+  Verify: tests/checkout.py
+- REQ-03: WHEN checkout runs, the checkout service shall reject every submitted cart
+  whose item prices differ from current regional catalog prices at confirmation time and compute totals cleanly now.
+""",
+        )
+        tw_res = json.loads(run_lint(str(table_and_wrapped)).stdout)
+        tw_rules = {(f["line"], f["rule"]) for f in tw_res["findings"]}
+        self.assertFalse(any(line == 10 for line, _ in tw_rules))
+        self.assertIn((12, "ears-multiple-shall"), tw_rules)
+        self.assertIn((15, "ste-sentence-length"), tw_rules)
+
 
 if __name__ == "__main__":
     unittest.main()
