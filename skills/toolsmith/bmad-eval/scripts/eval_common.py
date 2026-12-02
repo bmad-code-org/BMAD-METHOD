@@ -44,6 +44,7 @@ HARNESS_KEY = "workflow.harness"
 HARNESSES_KEY = "workflow.harnesses"
 DEFAULT_SKILL_DIR = ".agents/skills"
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+PLACEHOLDER_RE = re.compile(r"\{(?:prompt|query|cwd)\}")
 # A subprocess on Windows cannot start without these; nothing else crosses uninvited.
 PLATFORM_ENV = ("SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP") if sys.platform == "win32" else ()
 
@@ -498,10 +499,9 @@ def run_each_harness(main: Callable[[list[str]], int], argv: list[str], names: l
 
 
 def build_argv(harness: Mapping, prompt: str, cwd: str) -> list[str]:
-    """The command with its placeholders filled."""
-    return [
-        str(t).replace("{prompt}", prompt).replace("{query}", prompt).replace("{cwd}", cwd) for t in harness["command"]
-    ]
+    """The command with its placeholders filled in one pass, so a prompt that mentions `{cwd}` reaches the CLI as written."""
+    values = {"{prompt}": prompt, "{query}": prompt, "{cwd}": cwd}
+    return [PLACEHOLDER_RE.sub(lambda m: values[m.group(0)], str(t)) for t in harness["command"]]
 
 
 def build_case_env(harness: Mapping | None, home_dir: Path, host_env: Mapping[str, str]) -> dict[str, str]:
