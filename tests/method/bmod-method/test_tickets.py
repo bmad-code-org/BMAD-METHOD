@@ -3552,6 +3552,165 @@ class FractalStoreAndMetadataTests(TreeCase):
         bad_body = run("body", str(ep_ok), "1")
         self.assertEqual(bad_body.returncode, 1)
 
+    def test_trace_round2_bugs_and_edge_cases(self):
+        # 1. RULE-N, BR-N, C<n> invariants are collected; fenced examples are ignored; REQ-01 vs REQ-01.2
+        #    crediting stays exact-first; REQ-01.note doesn't satisfy plan_coverage; HTML comments don't disable legacy_done.
+        ep = self.make_container(
+            self.root / "out" / "epic-round2",
+            "epic",
+            "# Round 2\n\n## OKRs\n\n- OKR-1: Core.\n- OKR-2: Sub.\n\n"
+            "## Invariants\n\n- **RULE-1:** Never mutate closed ledgers.\n- **BR-1:** Round cents half-even.\n\n"
+            "## Constraints\n\n- C1: Preserve legacy CSV header.\n\n"
+            "## Requirements\n\n"
+            "```markdown\n- REQ-99: Example only inside fence.\n```\n\n"
+            "- REQ-01 (OKR-1): Parent requirement.\n"
+            "- REQ-01.2 (OKR-2): Numeric child requirement.\n",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Only sub"\n'
+            'covers = ["REQ-01.2"]\nokrs = ["OKR-2"]\ninvariants = ["RULE-1", "BR-1", "C1"]\n\n'
+            '[[entry]]\nid = 2\ntype = "story"\ntitle = "Commented done"\ncovers = ["REQ-01.2"]\n',
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-only-sub.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Only sub"\ncovers: [REQ-01.2]\n'
+            "invariants: [RULE-1, BR-1, C1]\nrefined: true\n---\n# Only sub\n",
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-only-sub-plan.md").write_text(
+            "---\nticket: 1\nstatus: in-progress\n---\n# Plan\n\nCovers REQ-01.2.note OKR-2 RULE-1 BR-1 C1\n",
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-commented-done-plan.md").write_text(
+            "---\nticket: 2\nstatus: done\n---\n# Plan\n\n<!-- ## Frozen Contract -->\nDone.\n",
+            encoding="utf-8",
+        )
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertEqual(tr["declared_ids"], ["REQ-01", "REQ-01.2"])
+        self.assertEqual(tr["uncovered_ids"], ["REQ-01"])
+        self.assertEqual(tr["unmapped_okrs"], ["OKR-1"])
+        self.assertEqual(tr["dangling_invariants"], [])
+        self.assertEqual(tr["plan_coverage"][0]["missing_ids"], ["REQ-01.2"])
+        self.assertTrue(tr["plan_coverage"][1]["legacy_done"])
+
+        # Numeric cover still credits base when only base is declared, and REQ-01. satisfies plan check.
+        (ep / "epic-round2.md").write_text(
+            '---\ntype: epic\ntitle: "Round 2"\n---\n# Round 2\n\n'
+            "## OKRs\n\n- OKR-1: Core.\n\n## Invariants\n\n- RULE-1: Keep ledger.\n\n"
+            "## Requirements\n\n- REQ-01 (OKR-1): Parent requirement.\n",
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-only-sub.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Only sub"\ncovers: [REQ-01.2]\ninvariants: [RULE-1]\nrefined: true\n---\n# Only sub\n',
+            encoding="utf-8",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Only sub"\ncovers = ["REQ-01.2"]\ninvariants = ["RULE-1"]\n',
+            encoding="utf-8",
+        )
+        (tk(ep) / "story-only-sub-plan.md").write_text(
+            "---\nticket: 1\nstatus: in-progress\n---\n# Plan\n\nCovers REQ-01.2. RULE-1\n",
+            encoding="utf-8",
+        )
+        tr_base = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertTrue(tr_base["clean"])
+
+        # 2. Scalar `context:` on an unlisted story raises TicketError (exit 1).
+        (tk(ep) / "story-scalar-ctx.md").write_text(
+            '---\nid: 99\ntype: story\ntitle: "Scalar ctx"\ncontext: docs/MISSING.md\n---\n# Bad\n',
+            encoding="utf-8",
+        )
+        self.fails(run("--project-root", str(self.root), "trace", str(ep)), "context must be a list of strings")
+        (tk(ep) / "story-scalar-ctx.md").unlink()
+
+        # 3. tracker_body legacy fallback must NOT match R3 to declared R3.1.
+        r3_ep = self.make_container(
+            self.root / "out" / "epic-r3",
+            "epic",
+            "# R3\n\n## Requirements\n\n- R3.1: Only sub-requirement.\n",
+        )
+        (tk(r3_ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Bad R3"\ncovers = ["R3"]\n',
+            encoding="utf-8",
+        )
+        (tk(r3_ep) / "story-bad-r3.md").write_text(
+            '---\nid: 1\ntype: story\ntitle: "Bad R3"\ncovers: [R3]\nrefined: true\n---\n# Bad R3\n',
+            encoding="utf-8",
+        )
+        self.fails(run("body", str(r3_ep), "1"), "does not hold")
+
+        # 4. Program skips dropped child initiative (even with broken deps) and validates direct-story initiative OKRs.
+        prog = self.make_container(
+            self.root / "out" / "program-direct-story",
+            "program",
+            "# Prog\n\n## OKRs\n\n- OKR-1: Retention.\n\n## Capabilities\n\n- INIT-01: Direct.\n",
+        )
+        dropped_init = self.make_container(
+            prog / "tickets" / "initiative-dropped",
+            "initiative",
+            "# Dropped\n\n## Capabilities\n\n- CAP-9: Dropped.\n",
+            status="dropped",
+        )
+        (tk(dropped_init) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Broken"\nafter = [999]\n',
+            encoding="utf-8",
+        )
+        direct_init = self.make_container(
+            prog / "tickets" / "initiative-direct",
+            "initiative",
+            "# Direct\n\n## Requirements\n\n- REQ-01 (OKR-1): Measured flow.\n- REQ-02: Other flow.\n",
+            covers="[INIT-01]",
+            okrs="[OKR-1]",
+        )
+        (tk(direct_init) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Direct"\ncovers = ["REQ-02"]\n',
+            encoding="utf-8",
+        )
+        (tk(prog) / "tickets.toml").write_text(
+            '[[initiative]]\nid = 1\nslug = "initiative-direct"\ncovers = ["INIT-01"]\nokrs = ["OKR-1"]\n\n'
+            '[[initiative]]\nid = 2\nslug = "initiative-dropped"\nafter = []\n',
+            encoding="utf-8",
+        )
+        prog_unmapped = self.ok(run("--project-root", str(self.root), "trace", str(prog)))
+        self.assertFalse(prog_unmapped["clean"])
+        self.assertEqual(prog_unmapped["unmapped_okrs"], ["OKR-1"])
+
+        # Stub direct-story initiative (0 active stories) stays unpenalized; covering REQ-01 passes cleanly.
+        (tk(direct_init) / "tickets.toml").write_text("", encoding="utf-8")
+        prog_stub = self.ok(run("--project-root", str(self.root), "trace", str(prog)))
+        self.assertEqual(prog_stub["unmapped_okrs"], [])
+
+        (tk(direct_init) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Direct"\ncovers = ["REQ-01", "REQ-02"]\n',
+            encoding="utf-8",
+        )
+        prog_mapped = self.ok(run("--project-root", str(self.root), "trace", str(prog)))
+        self.assertTrue(prog_mapped["clean"])
+
+        # 5. Legacy sibling initiative inherits logical parent's governing invariants.
+        par_init = self.make_container(
+            self.root / "out" / "initiative-logical-parent",
+            "initiative",
+            "# Logical Parent\n\n## Invariants\n\n- **RULE-1:** Enforce tenant check.\n\n## Capabilities\n\n- CAP-1: Core.\n",
+        )
+        sib_init = self.make_container(
+            self.root / "out" / "initiative-logical-sibling",
+            "initiative",
+            "# Sibling\n\n## Requirements\n\n- REQ-01: Child uses parent invariant.\n",
+            covers="[CAP-1]",
+        )
+        (tk(sib_init) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Sib"\ncovers = ["REQ-01"]\ninvariants = ["RULE-1"]\n',
+            encoding="utf-8",
+        )
+        (tk(par_init) / "tickets.toml").write_text(
+            '[[initiative]]\nid = 1\nslug = "initiative-logical-sibling"\ncovers = ["CAP-1"]\n',
+            encoding="utf-8",
+        )
+        sib_tr = self.ok(run("--project-root", str(self.root), "trace", str(par_init)))
+        self.assertTrue(sib_tr["clean"])
+        self.assertEqual(sib_tr["initiatives"][0]["dangling_invariants"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

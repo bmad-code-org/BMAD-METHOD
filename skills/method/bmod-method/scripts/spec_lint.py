@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
-"""Lint BMad specifications and tickets for EARS patterns and pragmatic ASD-STE100 compliance."""
+"""Advisory linter for BMad specifications and tickets checking EARS patterns and pragmatic ASD-STE100 compliance."""
 
 from __future__ import annotations
 
@@ -117,18 +117,54 @@ def _collect_files(inputs: list[str]) -> list[Path]:
     return files
 
 
-def _plan_status(path: Path) -> str:
-    """Return lowercased status from sibling `<stem>-plan.md` when present."""
-    plan_path = path.with_name(f"{path.stem}-plan.md")
-    if not plan_path.is_file():
-        return ""
+def _read_plan_frontmatter(plan_path: Path, *, strict: bool) -> dict:
+    """Read and parse YAML frontmatter from a sibling plan file."""
     try:
         raw_plan = plan_path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+    except (OSError, UnicodeDecodeError) as exc:
+        if strict:
+            raise LintError(f"cannot read {plan_path}: {exc}") from exc
+        return {}
+    try:
         block, _ = frontmatter.split(raw_plan)
-        pfm = frontmatter.load(block, typed=True)
-    except (OSError, UnicodeDecodeError, ValueError):
-        return ""
-    return str(pfm.get("status", "") or "").strip().lower()
+    except ValueError as exc:
+        if strict and FM_OPEN_RE.match(raw_plan):
+            raise LintError(f"{plan_path}: {exc}") from exc
+        return {}
+    try:
+        return frontmatter.load(block, typed=True)
+    except ValueError as exc:
+        if strict:
+            raise LintError(f"{plan_path}: invalid YAML frontmatter: {exc}") from exc
+        return {}
+
+
+def _plan_status(path: Path, fm: dict) -> str:
+    """Return lowercased status from sibling `<stem>-plan.md` or a sibling plan matching `ticket:`."""
+    plan_path = path.with_name(f"{path.stem}-plan.md")
+    if plan_path.is_file():
+        pfm = _read_plan_frontmatter(plan_path, strict=True)
+        return str(pfm.get("status", "") or "").strip().lower()
+
+    doc_type = str(fm.get("type", "") or "").strip().lower()
+    if doc_type in ("story", "spike", "bug") or path.name.startswith(("story-", "spike-", "bug-")):
+        match_keys: set[str] = {path.stem}
+        raw_id = fm.get("id")
+        if raw_id is not None and not isinstance(raw_id, bool) and str(raw_id).strip():
+            match_keys.add(str(raw_id).strip())
+        for cand in sorted(path.parent.iterdir()):
+            if (
+                not cand.is_file()
+                or cand == path
+                or cand.suffix != ".md"
+                or not (cand.name.endswith("-plan.md") or cand.name.startswith("plan-") or cand.name == "plan.md")
+            ):
+                continue
+            pfm = _read_plan_frontmatter(cand, strict=False)
+            raw_ticket = pfm.get("ticket")
+            if raw_ticket is not None and not isinstance(raw_ticket, bool) and str(raw_ticket).strip() in match_keys:
+                return str(pfm.get("status", "") or "").strip().lower()
+    return ""
 
 
 def _split_table_cells(stripped: str) -> list[str]:
@@ -273,7 +309,7 @@ def lint_file(path: Path, max_words: int, *, skip_narrative_templates: bool = Tr
     if (
         status in ("done", "dropped")
         or tracker_status in ("done", "dropped")
-        or _plan_status(path) in ("done", "dropped")
+        or _plan_status(path, fm) in ("done", "dropped")
     ):
         return True, []
     doc_type = str(fm.get("type", "") or "").strip().lower()
@@ -437,7 +473,7 @@ def lint_paths(inputs: list[str], *, max_words: int = 25, root: Path | None = No
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Lint BMad specifications and tickets for EARS patterns and ASD-STE100 compliance."
+        description="Advisory linter for BMad specifications and tickets checking EARS patterns and ASD-STE100 compliance."
     )
     parser.add_argument("paths", nargs="+", help="Markdown files or directories to scan")
     parser.add_argument("--max-words", type=int, default=25, help="Maximum words per requirement clause (default: 25)")

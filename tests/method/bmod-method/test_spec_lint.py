@@ -534,6 +534,63 @@ title: "Table and wrapped"
         self.assertIn((12, "ears-multiple-shall"), tw_rules)
         self.assertIn((15, "ste-sentence-length"), tw_rules)
 
+    def test_closed_story_sibling_plan_fallback_and_malformed_plan_errors(self):
+        # 1. Renamed/truncated closed story resolved via sibling *-plan.md `ticket: <id>` is skipped.
+        renamed = self.write_md(
+            "epic-a/tickets/story-renamed-slug.md",
+            """---
+id: 4
+type: story
+title: "Renamed closed story"
+---
+
+## Requirements
+
+- Legacy text without EARS modal verb.
+""",
+        )
+        self.write_md("epic-a/tickets/story-4-plan.md", "---\nticket: 4\nstatus: done\n---\n")
+        renamed_res = json.loads(run_lint("--fail-on-findings", str(renamed)).stdout)
+        self.assertEqual(renamed_res["files_checked"], 0)
+        self.assertEqual(renamed_res["files_skipped"], [renamed.as_posix()])
+
+        # 2. Backlog story matched by file stem via `plan-<stem>.md` is skipped.
+        backlog_story = self.write_md(
+            "backlog/story-backlog-task.md",
+            """---
+type: story
+title: "Backlog closed story"
+---
+
+## Requirements
+
+- Legacy text without EARS modal verb.
+""",
+        )
+        self.write_md("backlog/plan-backlog-task.md", "---\nticket: story-backlog-task\nstatus: dropped\n---\n")
+        backlog_res = json.loads(run_lint("--fail-on-findings", str(backlog_story)).stdout)
+        self.assertEqual(backlog_res["files_checked"], 0)
+        self.assertEqual(backlog_res["files_skipped"], [backlog_story.as_posix()])
+
+        # 3. Malformed YAML in sibling `<stem>-plan.md` exits 1 with JSON error.
+        broken_story = self.write_md(
+            "epic-b/tickets/story-broken-plan.md",
+            '---\nid: 7\ntype: story\ntitle: "Broken plan"\n---\n\n## Requirements\n\n- REQ-01: App shall log errors.\n',
+        )
+        self.write_md("epic-b/tickets/story-broken-plan-plan.md", "---\nticket: [unclosed\nstatus: done\n---\n")
+        broken_res = run_lint(str(broken_story))
+        self.assertEqual(broken_res.returncode, 1)
+        self.assertIn("story-broken-plan-plan.md", json.loads(broken_res.stderr)["error"])
+
+        # 4. Unrelated malformed sibling plan does NOT block linting another open story.
+        healthy_story = self.write_md(
+            "epic-c/tickets/story-healthy.md",
+            '---\nid: 8\ntype: story\ntitle: "Healthy"\n---\n\n## Requirements\n\n- REQ-01: App shall save state.\n',
+        )
+        self.write_md("epic-c/tickets/other-plan.md", "---\nticket: [unclosed\n---\n")
+        healthy_res = run_lint("--fail-on-findings", str(healthy_story))
+        self.assertEqual(healthy_res.returncode, 0, healthy_res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

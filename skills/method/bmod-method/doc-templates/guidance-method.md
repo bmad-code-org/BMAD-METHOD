@@ -45,6 +45,8 @@ Apply EARS and pragmatic ASD-STE100 to requirements and invariant specifications
 - Concrete measurable bounds: ban vague qualifiers (`fast`, `seamlessly`, `robust`, `appropriately`, `gracefully`, `user-friendly`, `intuitive`, `etc.`).
 - Explicit noun references: avoid ambiguous `it`, `this`, `that`, or `the above` when multiple nouns are in scope.
 
+Treat `spec_lint.py` findings as an advisory nudge: fix genuine EARS or clarity gaps, and keep intentional user-approved wording or domain terms rather than rewriting clear prose to satisfy a heuristic.
+
 ## The level below
 
 Push detail that belongs at a lower altitude down to the level below or split it out rather than padding this document. A review finding that would grow the agreed scope, or add detail the level below should decide, goes to that level or the open questions unless the user asks for it by name. Defer each open item with an owner and a revisit condition.

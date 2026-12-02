@@ -11,7 +11,7 @@ To customize a shipped template for your team without losing future updates, ext
 
 ## BMad Method Templates
 
-BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`.
+BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`. Technical specification templates (`prd-program`, `prd`, `prd-epic`, `srs`, `ux-epic`, `arch-epic`, and `decision-record`) follow `guidance-method.md`'s EARS patterns and pragmatic ASD-STE100 clarity rules (checked by the advisory `spec_lint.py` hook), while persuasive and narrative templates (`prfaq`, `pitch`, `narrative`, `brief`, and `brand-identity`) keep a natural human voice.
 
 ### Mary and John (Analysis and Product)
 
