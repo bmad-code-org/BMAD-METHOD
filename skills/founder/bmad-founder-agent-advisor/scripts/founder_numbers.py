@@ -136,7 +136,10 @@ CAP_TABLE_SCHEMA = """\
    "round": {"pre_money": 12000000, "new_money": 3000000, "pool_target_post": 10}}"""
 
 
-SAFE_HELP = "repeatable 'name:amount[:cap[:discount]]', a SAFE added to the file's, such as one on offer"
+SAFE_HELP = (
+    "repeatable 'name:amount[:cap[:discount]]', discount in percent, 20 for 20%%; "
+    "a SAFE added to the file's, such as one on offer"
+)
 
 
 class InputError(Exception):
@@ -548,7 +551,9 @@ def safes_at_cap(data: dict) -> dict:
     if unpriced:
         assumptions.append("An uncapped SAFE has no price until a priced round, so it is left out here.")
 
-    return {
+    notes = [_fraction_note(f"safes[{i}].discount", s["discount"]) for i, s in enumerate(safes) if 0 < s["discount"] < 1]
+
+    result = {
         "inputs": data,
         "assumptions": assumptions,
         "safes": [
@@ -577,6 +582,9 @@ def safes_at_cap(data: dict) -> dict:
             for name, cls, before, after in table
         ],
     }
+    if notes:
+        result["notes"] = notes
+    return result
 
 
 def run_safes(args: argparse.Namespace) -> dict:
@@ -592,7 +600,8 @@ def priced_round(data: dict) -> dict:
     require(isinstance(terms, dict), "cap table needs a `round` object, or pass --pre-money and --new-money")
     pre = _number(terms.get("pre_money"), "round.pre_money", positive=True)
     new = _number(terms.get("new_money"), "round.new_money")
-    target = _number(terms.get("pool_target_post", 0), "round.pool_target_post") / 100
+    raw_target = _number(terms.get("pool_target_post", 0), "round.pool_target_post")
+    target = raw_target / 100
     post = pre + new
     require(
         target < pre / post,
@@ -660,7 +669,11 @@ def priced_round(data: dict) -> dict:
             1, "The pool top-up is created before the round and counted in the pre-money (the option pool shuffle)."
         )
 
-    return {
+    notes = [_fraction_note(f"safes[{i}].discount", s["discount"]) for i, s in enumerate(safes) if 0 < s["discount"] < 1]
+    if 0 < raw_target < 1:
+        notes.append(_fraction_note("round.pool_target_post", raw_target))
+
+    result = {
         "inputs": data,
         "assumptions": assumptions,
         "price_per_share": round(price, 4) + 0.0,
@@ -697,6 +710,9 @@ def priced_round(data: dict) -> dict:
             for name, cls, before, after in table
         ],
     }
+    if notes:
+        result["notes"] = notes
+    return result
 
 
 def run_round(args: argparse.Namespace) -> dict:
@@ -708,6 +724,11 @@ def run_round(args: argparse.Namespace) -> dict:
         require(isinstance(terms, dict), "`round` must be an object")
         data["round"] = {**terms, **overrides}
     result = priced_round(data)
+    if args.pool_target is not None and "notes" in result:
+        # fraction_warnings(args) already emits the --pool-target note.
+        result["notes"] = [n for n in result["notes"] if not n.startswith("round.pool_target_post ")]
+        if not result["notes"]:
+            del result["notes"]
     result["inputs"] = {"cap_table": args.cap_table, **result["inputs"]}
     return result
 
@@ -919,14 +940,18 @@ def build_parser() -> Parser:
     return parser
 
 
+def _fraction_note(name: str, value: float) -> str:
+    meant = f"{100 * value:g}"
+    return f"{name} {value:g} is read as {value:g}%; for {meant}% pass {meant}."
+
+
 def fraction_warnings(args: argparse.Namespace) -> list[str]:
     """A note for each percent flag strictly between 0 and 1."""
     notes = []
     for dest in PERCENT_FLAGS:
         value = getattr(args, dest, None)
         if value is not None and 0 < value < 1:
-            flag, meant = dest.replace("_", "-"), f"{100 * value:g}"
-            notes.append(f"--{flag} {value:g} is read as {value:g}%; for {meant}% pass {meant}.")
+            notes.append(_fraction_note(f"--{dest.replace('_', '-')}", value))
     return notes
 
 

@@ -517,3 +517,33 @@ def test_bad_safe_flag_exits_1(tmp_path, capsys, spec):
     path = tmp_path / "cap.json"
     path.write_text(json.dumps({"holders": [{"name": "A", "shares": 1000}]}))
     fails(capsys, "safes", "--cap-table", str(path), "--safe", spec)
+
+
+def test_fraction_warnings_for_safe_discount_and_pool_target(tmp_path, capsys):
+    path = tmp_path / "cap.json"
+    path.write_text(
+        json.dumps(
+            {
+                "holders": [{"name": "F", "shares": 9_000_000}],
+                "safes": [{"name": "S", "amount": 1_000_000, "discount": 0.2}],
+                "round": {"pre_money": 20_000_000, "new_money": 5_000_000, "pool_target_post": 0.1},
+            }
+        )
+    )
+    res = run(capsys, "round", "--cap-table", str(path), "--safe", "X:100000::0.2")
+    assert res["notes"] == [
+        "safes[0].discount 0.2 is read as 0.2%; for 20% pass 20.",
+        "safes[1].discount 0.2 is read as 0.2%; for 20% pass 20.",
+        "round.pool_target_post 0.1 is read as 0.1%; for 10% pass 10.",
+    ]
+
+    # Passing --pool-target on CLI should not duplicate the pool_target_post warning.
+    cli_res = run(capsys, "round", "--cap-table", str(path), "--pool-target", "0.1")
+    assert cli_res["notes"] == [
+        "--pool-target 0.1 is read as 0.1%; for 10% pass 10.",
+        "safes[0].discount 0.2 is read as 0.2%; for 20% pass 20.",
+    ]
+
+    # safes subcommand also warns for fractional SAFE discount.
+    safes_res = run(capsys, "safes", "--cap-table", str(path))
+    assert safes_res["notes"] == ["safes[0].discount 0.2 is read as 0.2%; for 20% pass 20."]
