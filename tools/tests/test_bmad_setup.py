@@ -4262,6 +4262,33 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertIn("junction", str(caught.exception))
             self.assertIn(str(target), str(caught.exception))
 
+    def test_remove_skill_paths_unlinks_junction_without_rmtree_or_touching_target(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / ".agents" / "skills" / "bmad-old"
+            write(target / "SKILL.md", "keep me\n")
+            link = root / ".claude" / "skills" / "bmad-old"
+            link.mkdir(parents=True)
+            write(root / "skills-lock.json", json.dumps({"version": 1, "skills": {"bmad-old": {}}}) + "\n")
+            unlinked: list[Path] = []
+
+            def fake_unlink(p: Path) -> None:
+                unlinked.append(p)
+                p.rmdir()
+
+            with (
+                mock.patch.object(setup, "is_junction", side_effect=lambda p: p == link and p not in unlinked),
+                mock.patch.object(setup, "unlink_force", side_effect=fake_unlink),
+                mock.patch.object(setup, "rmtree_force", side_effect=AssertionError("should not rmtree a junction")),
+            ):
+                result = setup.remove_skill_paths(root, (link.parent,), [("bmad-old", link)])
+            self.assertEqual(unlinked, [link])
+            self.assertFalse(link.exists())
+            self.assertTrue((target / "SKILL.md").is_file())
+            self.assertEqual(result["locks"], [{"file": "skills-lock.json", "entries_removed": ["bmad-old"]}])
+            self.assertEqual(json.loads((root / "skills-lock.json").read_text())["skills"], {})
+
     def test_a_removal_that_fails_partway_still_drops_what_it_removed_from_the_lock(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
@@ -4289,33 +4316,6 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertTrue((folder / "bmad-held").is_dir())
             lock = json.loads((root / "skills-lock.json").read_text())["skills"]
             self.assertEqual(sorted(lock), ["bmad", "bmad-held"])
-
-    def test_remove_skill_paths_unlinks_junction_without_rmtree_or_touching_target(self):
-        setup = load_setup()
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            target = root / ".agents" / "skills" / "bmad-old"
-            write(target / "SKILL.md", "keep me\n")
-            link = root / ".claude" / "skills" / "bmad-old"
-            link.mkdir(parents=True)
-            write(root / "skills-lock.json", json.dumps({"version": 1, "skills": {"bmad-old": {}}}) + "\n")
-            unlinked: list[Path] = []
-
-            def fake_unlink(p: Path) -> None:
-                unlinked.append(p)
-                p.rmdir()
-
-            with (
-                mock.patch.object(setup, "is_junction", side_effect=lambda p: p == link and p not in unlinked),
-                mock.patch.object(setup, "unlink_force", side_effect=fake_unlink),
-                mock.patch.object(setup, "rmtree_force", side_effect=AssertionError("should not rmtree a junction")),
-            ):
-                result = setup.remove_skill_paths(root, (link.parent,), [("bmad-old", link)])
-            self.assertEqual(unlinked, [link])
-            self.assertFalse(link.exists())
-            self.assertTrue((target / "SKILL.md").is_file())
-            self.assertEqual(result["locks"], [{"file": "skills-lock.json", "entries_removed": ["bmad-old"]}])
-            self.assertEqual(json.loads((root / "skills-lock.json").read_text())["skills"], {})
 
     def test_materialize_bmad_preserves_custom_junction_and_skips_copying_it(self):
         setup = load_setup()
