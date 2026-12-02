@@ -1293,8 +1293,12 @@ def remove_skill_paths(
             continue
         for name in dropped:
             del lock["skills"][name]
-        ending = "\n" if lock_file.read_text(encoding="utf-8").endswith("\n") else ""
-        lock_file.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + ending, encoding="utf-8")
+        # The lock keeps its own line ending and byte-order mark, so the diff is the dropped entries alone.
+        old = lock_file.read_bytes()
+        data = (json.dumps(lock, indent=2, ensure_ascii=False) + ("\n" if old.endswith(b"\n") else "")).encode("utf-8")
+        if old.count(b"\r\n") * 2 > old.count(b"\n"):
+            data = data.replace(b"\n", b"\r\n")
+        lock_file.write_bytes((b"\xef\xbb\xbf" if old.startswith(b"\xef\xbb\xbf") else b"") + data)
         changed.append({"file": shown_path(lock_file, project_root), "entries_removed": dropped})
     return {"removed": removed, "locks": changed}
 
@@ -1304,7 +1308,7 @@ def read_skills_lock(path: Path) -> dict | None:
     if not path.is_file():
         return None
     try:
-        lock = json.loads(path.read_text(encoding="utf-8"))
+        lock = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise Exception(f"cannot read {path}: {error}") from error
     if not isinstance(lock, dict) or not isinstance(lock.get("skills"), dict):

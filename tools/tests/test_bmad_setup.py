@@ -4262,6 +4262,23 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertIn("junction", str(caught.exception))
             self.assertIn(str(target), str(caught.exception))
 
+    def test_remove_skill_paths_keeps_the_locks_line_endings_and_byte_order_mark(self):
+        setup = load_setup()
+        bom = b"\xef\xbb\xbf"
+        for newline, mark in ((b"\n", b""), (b"\r\n", b""), (b"\n", bom), (b"\r\n", bom)):
+            with self.subTest(newline=newline, mark=mark), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder = root / ".agents" / "skills"
+                write(folder / "bmad-old" / "SKILL.md", "x\n")
+                lock = json.dumps({"version": 1, "skills": {"bmad-old": {}, "bmad": {}}}, indent=2) + "\n"
+                (root / "skills-lock.json").write_bytes(mark + lock.encode().replace(b"\n", newline))
+
+                setup.remove_skill_paths(root, (folder,), [("bmad-old", folder / "bmad-old")])
+
+                data = (root / "skills-lock.json").read_bytes()
+                expected = json.dumps({"version": 1, "skills": {"bmad": {}}}, indent=2) + "\n"
+                self.assertEqual(data, mark + expected.encode().replace(b"\n", newline))
+
     def test_remove_skill_paths_unlinks_junction_without_rmtree_or_touching_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
