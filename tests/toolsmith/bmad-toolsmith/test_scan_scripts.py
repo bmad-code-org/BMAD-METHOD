@@ -75,6 +75,9 @@ class ScanScriptsTest(unittest.TestCase):
                 owned = skill.rename(Path(tmp) / owner)
                 code, data = scan(owned)
                 self.assertEqual((code, data["findings"]), (0, []), owner)
+                # Run from inside the owner as `.`, whose name is empty until resolved.
+                here = subprocess.run([sys.executable, str(SCRIPT), "."], capture_output=True, text=True, cwd=owned)
+                self.assertEqual((here.returncode, json.loads(here.stdout)["findings"]), (0, []), owner)
                 skill = owned
 
     def test_clean_script(self):

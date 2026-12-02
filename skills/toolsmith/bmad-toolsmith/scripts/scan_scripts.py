@@ -228,7 +228,7 @@ def scan_scripts(skill_root: Path) -> dict:
         copies = shape_scripts()
         for path in sorted(scripts_dir.glob("*.py")):
             info, found = scan_script(
-                path, scripts_dir, copies, tests_dir, tests_rel, skill_root.name not in CUSTOMIZATION_OWNERS
+                path, scripts_dir, copies, tests_dir, tests_rel, skill_root.resolve().name not in CUSTOMIZATION_OWNERS
             )
             scripts.append(info)
             findings.extend(found)
