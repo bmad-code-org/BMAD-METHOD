@@ -1,6 +1,6 @@
 ---
 title: Learn and Adjust
-description: 'The Learn and adjust stage: wrap up finished epics, handle mid-flight scope changes, triage deferred findings, and turn recurring lessons into permanent team rules.'
+description: 'The Learn and adjust activity: wrap up finished epics, handle mid-flight scope changes, triage deferred findings, and turn recurring lessons into permanent team rules.'
 sidebar:
   order: 1
 ---
@@ -14,6 +14,16 @@ Use this page when an epic finishes, when requirements change mid-flight, or whe
 | **It is done when** | The verdict is recorded, the work is closed, and action items or findings are filed, turned into rules, or explicitly dropped |
 | **Skip it when** | Rarely at an epic boundary, since this is the check no single story review performs. Mid-epic, run it only when a change or deferred finding calls for it |
 | **What comes next** | Plan the next epic in [Plan the Work](../plan/plan-the-work.md), or close the initiative once its epics finish |
+
+Pick the step that matches what you have:
+
+| You have | Use | See |
+| --- | --- | --- |
+| An epic whose stories are all built, done, or dropped | `bmad-retrospective`, then Sofia validates and closes the epic | [Finish an Epic](#finish-an-epic-or-initiative) |
+| A requirement that changed while you were building | Sofia: "this changed, what now" | [A Change Mid-Flight](#a-change-mid-flight) |
+| A change that breaks a PRD, UX design, or shared architecture | The owning agent first (John, Sally, or Winston), then Sofia | [A Change Mid-Flight](#a-change-mid-flight) |
+| Deferred findings from builds | Review `deferred-work.md` with Sofia before the next epic | [Deferred Findings](#deferred-findings) |
+| The same agent mistake in two stories or reviews | `bmad-project-context`, to record it in `AGENTS.md` | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
 
 ## Finish an Epic (or Initiative)
 

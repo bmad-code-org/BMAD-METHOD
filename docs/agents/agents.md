@@ -1,6 +1,6 @@
 ---
 title: 'Meet the Agents'
-description: 'Meet the BMad Agent and the six BMad Method specialist agents, see who to talk to at each stage of your project, and find agents in optional modules.'
+description: 'Meet the BMad Agent and the six BMad Method specialist agents, see who to talk to in each activity of your project, and find agents in optional modules.'
 sidebar:
   order: 1
 ---

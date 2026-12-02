@@ -1,11 +1,11 @@
 ---
 title: Clarify the Idea
-description: "The Clarify stage: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-ingest, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
+description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-ingest, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
 sidebar:
   order: 1
 ---
 
-Use this stage when you are not yet sure what to build, or whether an idea is worth building at all. Clarify answers two questions: why build it, and is it worth the effort? Its skills and agents work independently, so pick only the ones your current gap calls for, in any order. Nothing in this stage creates engineering tickets.
+Use this activity when you are not yet sure what to build, or whether an idea is worth building at all. Clarify answers two questions: why build it, and is it worth the effort? Its skills and agents work independently, so pick only the ones your current gap calls for, in any order. Nothing in this stage creates engineering tickets.
 
 | | Clarify |
 | --- | --- |

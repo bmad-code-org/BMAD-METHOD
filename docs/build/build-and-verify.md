@@ -1,6 +1,6 @@
 ---
 title: Build and Verify
-description: 'The Build and verify stage: work with Amelia or individual build skills to turn planned stories and direct requests into reviewed, committed code.'
+description: 'The Build and verify activity: work with Amelia or individual build skills to turn planned stories and direct requests into reviewed, committed code.'
 sidebar:
   order: 1
 ---

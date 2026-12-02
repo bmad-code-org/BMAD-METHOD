@@ -13,7 +13,7 @@ When product specifications and engineering tickets live in separate files maint
 
 ## Start Anywhere, Right-Sized
 
-The four stages (Clarify, Plan, Build and verify, Learn and adjust) describe the kind of help a skill provides rather than a mandatory pipeline. BMad recommends the smallest route that safely fits your scope and risk. Every skill works independently, so work finishes when your goal is met and your chosen checks pass, even if most skills never ran.
+The four activities (Clarify, Plan, Build and verify, Learn and adjust) describe the kind of help a skill provides rather than a mandatory pipeline. BMad recommends the smallest route that safely fits your scope and risk. Every skill works independently, so work finishes when your goal is met and your chosen checks pass, even if most skills never ran.
 
 ## Size the Work Before Planning It
 

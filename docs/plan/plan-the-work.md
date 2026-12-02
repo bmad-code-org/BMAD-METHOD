@@ -1,6 +1,6 @@
 ---
 title: Plan the Work
-description: 'The Plan stage: from a clear intent to stories ready to build. Follow the state of the initiative and its epics; John, Sofia, Sally, and Winston each handle one step.'
+description: 'The Plan activity: from a clear intent to stories ready to build. Follow the state of the initiative and its epics; John, Sofia, Sally, and Winston each handle one step.'
 sidebar:
   order: 1
 ---
