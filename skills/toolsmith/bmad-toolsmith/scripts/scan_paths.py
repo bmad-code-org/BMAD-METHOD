@@ -42,7 +42,8 @@ Usage:
 
 --allow suppresses a rule by name, for a skill that documents the old format on purpose
 (`--allow old-module-format`). A Markdown file that names old skills or files on purpose, such as a migration
-guide, suppresses rules for itself alone with a comment: `<!-- scan_paths: allow retired-skill old-module-format -->`.
+guide, suppresses rules for itself alone with a comment on a line of its own, outside code fences:
+`<!-- scan_paths: allow retired-skill old-module-format -->`.
 
 Output, one JSON object on stdout:
   {"skill": str, "files_scanned": int, "findings": [{"path", "line", "rule", "text", "fix"}, ...]}
@@ -87,7 +88,9 @@ OLD_FORMAT_CONTEXT_RE = re.compile(
     re.IGNORECASE,
 )
 # `<!-- scan_paths: allow retired-skill old-module-format -->` in a Markdown file suppresses those rules there.
-FILE_ALLOW_RE = re.compile(r"<!--\s*scan_paths:\s*allow\s+([a-z][a-z -]*?)\s*-->")
+FILE_ALLOW_RE = re.compile(
+    r"^[ \t]*<!--[ \t]*scan_paths:[ \t]*allow[ \t]+([a-z][a-z -]*?)[ \t]*-->[ \t]*$", re.MULTILINE
+)
 SKILL_ROOT_PATH_RE = re.compile(r"\{skill-root\}/([^\s`'\"(),;|#]*)")
 PLACEHOLDER_CHARS = "<*{["
 PYTHON_CALL_RE = re.compile(r"(?<![\w/.-])(?:python3?|pip3?)\s+(?:-m\s+\S+|\S+\.py\b|install\b)")
@@ -486,8 +489,9 @@ def scan_skill(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
             *scan_skill_root_paths(content, rel, skill_root),
             *scan_retired(content, rel.as_posix(), retired),
         ]
-        # A page that names old skills or files on purpose, such as a migration guide, says so in a comment.
-        allowed_here = {rule for match in FILE_ALLOW_RE.finditer(content) for rule in match.group(1).split()}
+        # A page that names old skills or files on purpose, such as a migration guide, says so in a comment on a
+        # line of its own; one shown in inline code or a code fence is an example, not the page's own.
+        allowed_here = {rule for m in FILE_ALLOW_RE.finditer(blank_fences(content)) for rule in m.group(1).split()}
         findings.extend(f for f in found if f["rule"] not in allowed_here)
     customize = skill_root / "customize.toml"
     if customize.is_file():

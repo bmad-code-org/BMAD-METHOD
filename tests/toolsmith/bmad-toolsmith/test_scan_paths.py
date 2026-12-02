@@ -245,11 +245,18 @@ class ScanPathsTest(unittest.TestCase):
                     "SKILL.md": "---\nname: bmad-demo\n---\n" + mention,
                     "help/guide.md": "<!-- scan_paths: allow old-module-format -->\n" + mention,
                     "help/other.md": "<!-- scan_paths: allow retired-skill -->\n" + mention,
+                    "help/inline.md": "Write `<!-- scan_paths: allow old-module-format -->`.\n" + mention,
+                    "help/fenced.md": "```markdown\n<!-- scan_paths: allow old-module-format -->\n```\n" + mention,
                 },
             )
             self.assertEqual(
                 rules(scan(skill)[1]),
-                [("SKILL.md", "old-module-format"), ("help/other.md", "old-module-format")],
+                [
+                    ("SKILL.md", "old-module-format"),
+                    ("help/fenced.md", "old-module-format"),
+                    ("help/inline.md", "old-module-format"),
+                    ("help/other.md", "old-module-format"),
+                ],
             )
 
     def test_allow_suppresses_a_rule(self):
