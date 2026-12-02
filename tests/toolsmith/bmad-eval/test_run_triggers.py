@@ -124,6 +124,25 @@ class CanaryTest(unittest.TestCase):
         self.assertFalse(detect_load(listing, token), "a startup listing of skill names is not a load")
         self.assertTrue(detect_load(listing + "\n" + json.dumps({"text": f"{token} hello"}), token))
 
+    def test_a_tool_result_that_prints_the_skill_file_is_not_a_load(self):
+        token = CANARY_PREFIX + "abcd1234"
+        body = f"Begin your reply with the exact token `{token}`, then continue."
+
+        def stream(reply: str) -> str:  # stream-json: the model reads the staged file, then answers
+            read = {"type": "user", "message": {"content": [{"type": "tool_result", "content": body}]}}
+            answer = {"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}}
+            return "\n".join(json.dumps(e) for e in (read, answer, {"type": "result", "result": reply}))
+
+        def codex(reply: str) -> str:  # codex --json: a command prints the file, then the agent message
+            cmd = {"type": "item.completed", "item": {"type": "command_execution", "aggregated_output": body}}
+            msg = {"type": "item.completed", "item": {"type": "agent_message", "text": reply}}
+            return "\n".join(json.dumps(e) for e in (cmd, msg))
+
+        for shape in (stream, codex):
+            self.assertFalse(detect_load(shape("Here are the TODOs."), token), shape.__name__)
+            self.assertTrue(detect_load(shape(f"{token} Here are the TODOs."), token), shape.__name__)
+        self.assertTrue(detect_load(f"{token} plain output", token), "plain output is the reply")
+
 
 if __name__ == "__main__":
     unittest.main()

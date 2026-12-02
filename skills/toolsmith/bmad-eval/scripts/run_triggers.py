@@ -12,8 +12,8 @@ harness in a clean room, and checks whether the skill loaded. Each query runs se
 (--runs-per-query) so the rate is stable, not a coin flip.
 
 Detection is a canary, the same on every harness. The synthetic skill's body asks the model
-to begin its reply with a token unique to that attempt; the token appearing in what the
-harness printed is the load. The skill's name and description never contain the token, so a
+to begin its reply with a token unique to that attempt; the token in the model's reply is the
+load, never the token in a tool result, where a model that reads the staged file would print it. The skill's name and description never contain the token, so a
 harness that lists its discovered skills at startup cannot fake a hit.
 
 A query whose attempts did not all complete (command failed, timed out) is unmeasured, never
@@ -54,6 +54,7 @@ from eval_common import (  # noqa: E402
     find_project_root,
     make_run_dir,
     read_json,
+    reply_text,
     resolve_harness,
     results_dir_for,
     run_each_harness,
@@ -99,8 +100,8 @@ def write_synthetic_skill(skills_dir: Path, skill_name: str, description: str, t
 
 
 def detect_load(output: str, token: str) -> bool:
-    """Did the synthetic skill load? Its canary token in the output says so."""
-    return token in output
+    """Did the synthetic skill load? Its canary token in what the model said, not in a file it read, says so."""
+    return token in reply_text(output)
 
 
 # --- per-attempt execution ----------------------------------------------------

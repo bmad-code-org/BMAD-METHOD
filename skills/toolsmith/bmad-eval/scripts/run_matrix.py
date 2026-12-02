@@ -56,6 +56,7 @@ from eval_common import (
     find_project_root,
     make_run_dir,
     read_json,
+    reply_text,
     resolve_harness,
     run_each_harness,
     run_in_clean_room,
@@ -137,7 +138,8 @@ def stage_all(skills_dir: Path, skills: dict[str, str]) -> dict[str, str]:
 
 
 def loaded_skills(output: str, canaries: dict[str, str]) -> list[str]:
-    return sorted(name for token, name in canaries.items() if token in output)
+    reply = reply_text(output)  # what the model said: a skill file it read is not a load
+    return sorted(name for token, name in canaries.items() if token in reply)
 
 
 def score(query: dict, runs: list[list[str]], expected_runs: int, threshold: float) -> dict:

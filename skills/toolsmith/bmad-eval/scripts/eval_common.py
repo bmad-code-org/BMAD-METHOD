@@ -879,6 +879,41 @@ def account_transcript(transcript_text: str) -> dict:
     }
 
 
+def reply_text(output: str) -> str:
+    """What the model said, without the tool output it saw, for a canary check.
+
+    A load is the model writing the canary, not reading the staged SKILL.md that holds it (a file
+    read or search prints it back as a tool result). In line-delimited JSON this keeps an
+    assistant event's text items and the final `result` (stream-json) and `agent_message` items
+    (codex `--json`); a line that is not JSON is the reply itself. Output in a JSON shape neither
+    of these is read whole, so a harness this does not know keeps its detection.
+    """
+    parts: list[str] = []
+    known = False
+    for raw in output.splitlines():
+        line = raw.strip()
+        try:
+            evt = json.loads(line) if line.startswith("{") else None
+        except json.JSONDecodeError:
+            evt = None
+        if not isinstance(evt, dict):
+            parts.append(raw)
+            continue
+        kind, item = evt.get("type"), evt.get("item")
+        if kind in ("assistant", "user", "result") or isinstance(item, dict):
+            known = True
+        message = evt.get("message")
+        if kind == "assistant" and isinstance(message, dict) and isinstance(message.get("content"), list):
+            parts += [
+                str(c.get("text", "")) for c in message["content"] if isinstance(c, dict) and c.get("type") == "text"
+            ]
+        elif kind == "result" and isinstance(evt.get("result"), str):
+            parts.append(evt["result"])
+        elif isinstance(item, dict) and item.get("type") == "agent_message" and isinstance(item.get("text"), str):
+            parts.append(item["text"])
+    return "\n".join(parts) if known else output
+
+
 # --- containment and run folders ----------------------------------------------
 
 

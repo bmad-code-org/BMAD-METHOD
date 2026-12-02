@@ -11,7 +11,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-eval/
 RUNNER = SCRIPTS_DIR / "run_matrix.py"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from run_matrix import discover, frontmatter, score, stage_all  # noqa: E402
+from run_matrix import discover, frontmatter, loaded_skills, score, stage_all  # noqa: E402
 
 FAKE = Path(__file__).resolve().parent / "fake_harness.py"
 RESOLVER = Path(__file__).resolve().parents[3] / "skills/core-tools/bmad/scripts"
@@ -94,6 +94,13 @@ class MatrixTest(unittest.TestCase):
         self.assertIn("Does alpha things.", body)
         self.assertNotIn("Real body.", body)
         self.assertEqual(json.loads((attempt / "timing.json").read_text())["loaded"], ["alpha"])
+
+    def test_a_skill_file_the_model_read_is_not_a_load(self):
+        canaries = {"TOK-A": "skill-a", "TOK-B": "skill-b"}
+        listing = {"type": "user", "message": {"content": [{"type": "tool_result", "content": "TOK-A TOK-B"}]}}
+        answer = {"type": "assistant", "message": {"content": [{"type": "text", "text": "TOK-B done"}]}}
+        output = "\n".join(json.dumps(e) for e in (listing, answer))
+        self.assertEqual(loaded_skills(output, canaries), ["skill-b"])
 
     def test_a_query_naming_a_skill_that_is_not_staged_is_a_usage_error(self):
         code, _, err = self.run_matrix([{"query": "x", "expect": "delta"}])

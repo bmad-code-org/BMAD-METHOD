@@ -35,4 +35,4 @@ Generic stability practices for recorded harnesses:
 - Pass `--read-only` to `run_evals.py` separately for non-mutating Q&A suites so pooled workers reuse warm `HOME` and sandbox checkouts (without `--read-only`, each trial gets a fresh `HOME` and workspace).
 - Keep `workers` modest (3–4) for CLIs backed by `Library/Keychains` to avoid concurrent keychain read contention, and record a separate no-tools judge harness (`[workflow.harnesses.<judge>]`) with tool execution disabled when the CLI supports it.
 
-Trigger mode detects a load with a canary: the staged skill's body asks for a token at the start of the reply, and the token in the output is the load, on any CLI. Token counts are read when the output is line-delimited JSON with usage blocks; otherwise elapsed time is the measure.
+Trigger mode detects a load with a canary: the staged skill's body asks for a token at the start of the reply, and the token in the model's reply is the load, on any CLI; a tool result that prints the staged file is not. Token counts are read when the output is line-delimited JSON with usage blocks; otherwise elapsed time is the measure.
