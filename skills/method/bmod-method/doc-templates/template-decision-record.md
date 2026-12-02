@@ -1,7 +1,7 @@
 ---
 title: ""
 template: decision-record
-version: 1.3.0
+version: 1.4.0
 category: decisions
 description: "Recording any decision: context, options, choice and consequences."
 not_for: "Asking someone to approve the choice (`proposal`)."
@@ -10,6 +10,7 @@ mode: fast
 facilitation_order: [context, decision-drivers, options-considered, decision, consequences, confirmation, links, status]
 guidance: guidance-method.md
 rubric: rubric-planning.md
+lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""
@@ -25,8 +26,10 @@ updated: ""
 
 <!-- writing:
   - One page.
+  - Follow `guidance-method.md` ASD-STE100 rules (active voice, explicit subject, exact Shared Nouns, <= 25 words per sentence).
+  - Cite governing `REQ`, `CAP`, `INV`, and `OKR` IDs verbatim without renumbering.
   - Context states facts and forces without arguing for the outcome.
-  - The decision is one active sentence: "We will ...".
+  - Decision opens with one active-voice sentence: "We will ..." or "<Subject> will ...".
   - A changed decision gets a new record that supersedes this one; this one is not rewritten beyond its status.
 -->
 
@@ -38,16 +41,16 @@ updated: ""
 <!-- The user must pick exactly one of: proposed, accepted, rejected, deprecated, superseded. Superseded names the record that replaces this one. Then who decided and when. -->
 
 ## Context
-<!-- The situation and the forces that make a decision necessary now. Keep the chosen option out of it; when the user argues for it here, note it for the Decision and ask what forces would be true whatever was chosen. Done when a reader could see why a decision was needed without guessing the outcome. -->
+<!-- The situation, governing `REQ` / `CAP` / `INV` / `OKR` IDs, and forces that make a decision necessary now. Keep the chosen option out of it; when the user argues for it here, note it for the Decision and ask what forces would hold under any choice. Done when a reader sees why a decision was needed without guessing the outcome. -->
 
 ## Decision drivers
 <!-- optional. The criteria that separated the options, most important first. -->
 
 ## Options considered
-<!-- Each real option, including doing nothing, with its main pros and cons against the drivers. You are the advocate for every option not chosen: make the best case for each before the user rules it out. If only one option is named, ask what else was considered and what tipped it. With three or more options or drivers, show them as a table of options against drivers. Done when each option is stated as fairly as its supporters would. -->
+<!-- Each real option, including doing nothing, with its main pros and cons against the drivers. Advocate fairly for every option before the user rules it out, asking what else was considered when only one is named. Use a table when three or more options or drivers interact. -->
 
 ## Decision
-<!-- The chosen option and the reason it won. -->
+<!-- One active-voice sentence ("We will ..." or "<Subject> will ..."), the chosen option, and why it won against governing `REQ` / `CAP` / `INV` / `OKR` constraints. -->
 
 ## Consequences
 <!-- What becomes easier, what becomes harder, what it costs, and the follow-up work it creates. You are the person who inherits this decision in a year: ask what they will wish had been written down. If only upsides come back, ask what the team gives up. Done when the costs are as specific as the benefits. -->

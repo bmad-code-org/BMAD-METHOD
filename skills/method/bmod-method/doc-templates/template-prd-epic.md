@@ -2,13 +2,14 @@
 title: ""
 template: prd-epic
 label: "Epic PRD"
-version: 1.1.0
-description: "One capability's requirements, with or without a parent PRD: journeys, FRs, rules, measures."
+version: 1.2.0
+description: "One capability's requirements, with or without a parent PRD: journeys, EARS requirements, rules, measures."
 not_for: "Work with several capabilities, which needs its outcomes and epic map first (`prd`); a hobby project, or an idea to try before committing (`prototype-plan`); a single story, which is a story ticket from Sofia (`bmad-agent-po`); a regulated or contracted baseline (`srs`)."
 agents: [bmad-agent-pm]
-facilitation_order: [context, journeys-and-flows, rules-edge-cases-and-failure-modes, requirements, instrumentation, seams, product-specifics, changes-to-the-parent, chunky-story-slice-map, open-questions]
+facilitation_order: [context, invariants, journeys-and-flows, rules-edge-cases-and-failure-modes, requirements, instrumentation, seams, product-specifics, changes-to-the-parent, chunky-story-slice-map, open-questions]
 guidance: guidance-method.md
 rubric: rubric-planning.md
+lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""
@@ -22,28 +23,31 @@ updated: ""
 
 <!-- inputs: The parent PRD and its entry for this epic; the architecture document or the live code; tracker comments on the epic. Only the user knows the band to aim for and what this slice leaves out. -->
 
-<!-- writing: Ids carry the epic when a parent names one — such as E02-FR-01, E02-UJ-1, and E02-OQ-1 — so cross-file checks never collide with the parent; with no parent, use FR-1, UJ-1, and OQ-1. If requirements sprawl across multiple independent capabilities, split into separate epics rather than bloating one document. Each FR is one testable statement, "[Actor] can [capability] [under conditions]", with its result. Behavior, not implementation: no schema, endpoint or file, which the technical design owns. -->
+<!-- writing: IDs carry the epic prefix when a parent names one (`E02-REQ-01`, `E02-UJ-1`, `E02-OQ-1`; standalone `REQ-01`, `UJ-1`, `OQ-1`) so cross-file checks never collide. If requirements sprawl across multiple independent capabilities, split into separate epics rather than bloating one document. Write every requirement using `guidance-method.md` EARS patterns (one `shall`) and ASD-STE100 rules. Promote failure modes and OKR instrumentation into atomic `E0X-REQ-xx` clauses, tagging OKR measurement lines with `(OKR-N)`. Behavior, not implementation: no schema, endpoint or file, which the technical design owns. -->
 
-<!-- done when: Every FR can be checked and traces to a journey or a rule; every journey step that needs the product has an FR; the failure cases a builder would otherwise guess are written down; what proves the target band is named; Chunky story slice map covers 100% of FRs and instrumentation requirements; on interactive runs, any agreed Changes to the parent have been applied inline to the parent PRD with user confirmation and re-linted (headless runs leave deltas recorded in Changes to the parent); nothing restates the parent; and the user remembers making every decision in it. -->
+<!-- done when: Every REQ passes EARS and ASD-STE100 rules and traces to a journey, rule, or OKR; failure modes builders would otherwise guess sit as `IF ... THEN` REQ clauses; every target OKR band has a tagged `(OKR-N)` measurement REQ; Chunky story slice map covers 100% of REQs, `(OKR-N)` measurements, and binding `INV-N`s; on interactive runs, agreed Changes to the parent are applied inline with user confirmation and re-linted (headless runs leave deltas here); nothing restates the parent; and the user remembers making every decision in it. -->
 
 # {title}
 
 ## Table of Contents
 
 ## Context
-<!-- Half a page at most. With a parent: a relative markdown link to it, this epic's objective in a sentence, the OKRs it moves by short handle and id with the band it aims for now (such as `activation rate (OKR-2 -> Good)`), the invariants that bear hardest on it by short handle and id, and what is out for this epic. Nothing of the parent is restated in full. With no parent: the problem and who has it; what is out; one to three key results, for which you ask what the user wants proven, then propose Passable, Good and Excellent bands marked as yours, each with how production measures it; the invariants, each pass or fail; and the nouns and systems this epic touches. -->
+<!-- Half a page at most. With a parent: a relative markdown link to it, this epic's objective in one sentence, owned `CAP-N` IDs, `OKR-N` IDs it moves with target band (such as `activation rate (OKR-2 -> Good)`), binding `INV-N` invariants cited verbatim by short handle and ID, and what is out for this epic. Nothing of the parent is restated in full. With no parent: the problem and who has it, what is out, one to three key results (Passable, Good, Excellent bands plus how production measures each), and the nouns and systems this epic touches; place binary invariants under `## Invariants`. -->
+
+## Invariants
+<!-- include when: no parent PRD exists, or this epic adds binding local invariants. Binary rules in EARS Ubiquitous (`- **INV-N — <short handle>:** <Subject> shall <rule>.`) or Unwanted (`- **INV-N — <short handle>:** IF <unwanted condition>, THEN <Subject> shall <response>.`) syntax. -->
 
 ## Journeys and flows
-<!-- Journeys (E0X-UJ-N with a parent, UJ-N standalone), each titled with what the person gets: a named protagonist with their situation in a line, where they start, three to five beats that each say what they do and what the product shows them, the moment the value lands with the real values they see, and the resolution. Then the alternate flows that matter, and where a role or permission changes what someone sees. Use the user's own people and product, and structure what they narrate. Each beat forces a choice the team would otherwise leave implicit: who is signed in, what comes first, what tells the user it worked. diagram: a flowchart for a journey that branches or passes between people or systems, in place of walking those beats in prose. -->
+<!-- Journeys (`E0X-UJ-N` with a parent, `UJ-N` standalone), each titled with what the person gets: a named protagonist, where they start, three to five beats saying what they do and what the product shows, the value moment with real values, and the resolution. Add alternate flows and role/permission differences. Cite each realized `E0X-REQ-xx` (or `REQ-NN`) at the end of its journey beat. diagram: flowchart when a journey branches or crosses systems. -->
 
 ## Requirements
-<!-- Worked after the journeys and the rules are settled, from what they imply; ask nothing for it cold. By feature, numbered FRs with a short bold handle (`**E02-FR-01 — <short handle>:** "[Actor] can [capability] [under conditions]"`), each with a result someone could check. Add each FR's id to the end of the journey steps it realizes. Show the list and ask what is missing, what is unclear and what crept in that this epic does not need. Parity features from research are candidates for the user to keep, cut or change. -->
+<!-- Worked after journeys and rules settle; ask nothing cold. Numbered atomic EARS clauses with a short bold handle (`- **E02-REQ-01 — <short handle>:** <EARS clause>`, or `REQ-01` standalone) covering happy-path behavior, explicit `IF ... THEN` failure paths, and `(OKR-N)` measurement clauses (`- **E02-REQ-07 (OKR-1) — <short handle>:** <EARS clause>`). One `shall`, active voice, explicit subject, <= 25 words, exact Shared Nouns, zero vague qualifiers. Add each REQ id to the journey steps it realizes, and ask what is missing, unclear, or out of scope. -->
 
 ## Rules, edge cases and failure modes
-<!-- A table: the case, and what the product does. Validation rules, permission edges, empty and error states, retries, what happens when two people act at once, and what happens when a system it depends on is down. Take each journey step and ask what could go wrong there and what the user sees; include what the user saved for this epic in the parent. Leave out what the codebase's conventions already settle. diagram: state, when the epic moves something through states. -->
+<!-- Compact table: the case and what the product does (validation, permission edges, empty/error states, retries, concurrency, dependency outages). Promote every behavioral or failure rule builders must enforce into an `IF <condition>, THEN <System> shall <response>` clause in `## Requirements`. diagram: state, when the epic moves something through states. -->
 
 ## Instrumentation
-<!-- What will prove the target band: the events, metrics, logs or benchmarks needed for each OKR this epic moves, where each is read and by whom. Ask how someone would know, a week after it ships, which band it reached. A measure with nothing to record it becomes a requirement here. -->
+<!-- Events, metrics, logs, or benchmarks proving each target `OKR-N` band, where each is read, and by whom. Give each OKR measurement requirement its own `E0X-REQ-xx (OKR-N)` (or `REQ-NN (OKR-N)`) clause in `## Requirements`. -->
 
 ## Seams
 <!-- include when: this epic takes from or gives to another epic, another team's system or an outside service. A table: the other side, what this epic needs from it or offers it, who owns it, and what happens here when it is unavailable. The public surface with its breaking-change policy, and service objectives with their window and budget, when other software depends on this epic. diagram: sequence, for an exchange of more than two steps. -->
@@ -55,7 +59,7 @@ updated: ""
 <!-- include when: a parent PRD exists. Ask before finalizing the slice map: did anything found here change a shared noun, an invariant, an OKR, another epic's entry, or a Contract Index row, or impact an architectural decision (`AD-n`)? "None" is the usual answer and is written as that. Otherwise list the exact changes, impacted sibling epics, Contract Index rows, and flagged `AD-n`s; on interactive runs, apply agreed parent PRD edits inline with user confirmation, bump its `updated:` date, verify the parent's TOC, placeholders, and cross-references stay clean, and note if an existing initiative ticket needs Sofia to sync it (on headless runs, leave deltas recorded here without editing the parent). -->
 
 ## Chunky story slice map
-<!-- Propose right-sized, journey-shaped chunky stories for this epic, sized by end-to-end verifiability, journey cohesion, and clean review fit — never a fixed story quota. Fold validation, error handling, setup or scaffolding, and rollout work into user journeys rather than cutting standalone setup or go-live stories unless explicitly requested. For each story give a one-line outcome and the journey beats (E0X-UJ-N or UJ-N) it delivers. Follow with a **100% FR Coverage Matrix** table mapping every E0X-FR-xx (or FR-N) and every instrumentation or measurement requirement from Instrumentation to its owning chunky story, confirming zero uncovered FRs or measurements. -->
+<!-- Propose right-sized, journey-shaped chunky stories for this epic, sized by end-to-end verifiability, journey cohesion, and clean review fit — never a fixed story quota. Fold validation, error handling, setup or scaffolding, and rollout work into user journeys rather than cutting standalone setup or go-live stories unless explicitly requested. For each story give a one-line outcome and the journey beats (`E0X-UJ-N` or `UJ-N`) it delivers. Follow with a **100% REQ Coverage Matrix** table mapping every `E0X-REQ-xx` (or `REQ-NN`), every `(OKR-N)` measurement requirement, and every binding `INV-N` to its owning chunky story, confirming zero uncovered items. -->
 
 ## Open questions
-<!-- Open questions (E0X-OQ-N with a parent, OQ-N standalone), each with an owner, when it is needed and the FRs it blocks. A detail that belongs to another epic is listed under that epic's name, in the user's words. -->
+<!-- Open questions (`E0X-OQ-N` with a parent, `OQ-N` standalone), each with an owner, when it is needed and the REQs it blocks. A detail that belongs to another epic is listed under that epic's name, in the user's words. -->
