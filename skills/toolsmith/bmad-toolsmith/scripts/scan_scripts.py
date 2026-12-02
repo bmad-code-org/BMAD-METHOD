@@ -16,7 +16,9 @@ Rules, each a `rule` value in the findings:
   model-id         a string literal naming a model id (claude-*, gpt-*, gemini-*); users run any model,
                    so a script never hardcodes or validates against one
   custom-io        a string literal naming `_bmad/custom` or a `.user.toml` file; resolve_customization.py reads
-                   overrides and the bmad-customize skill writes them, so a skill's own script touches neither
+                   overrides and the bmad-customize skill writes them, so a skill's own script touches neither.
+                   Not flagged in those two owners (the `bmad` and `bmad-customize` skills), nor in a literal
+                   with whitespace, a message that names the path for the user
   argparse-missing a script with an `if __name__ == "__main__":` entry point that imports none of argparse,
                    click or typer, so it has no --help for the agent to read; a module only imported by its
                    siblings is not flagged, nor one whose entry point only refuses to run
@@ -57,6 +59,8 @@ VERSION_RE = re.compile(r">=\s*(\d+)\.(\d+)")
 # Pieces are joined so this file's own literals do not match the rule.
 CUSTOM_IO_RE = re.compile("|".join([r"_bmad/" + "custom", r"\.user\." + "toml"]))
 NETWORK_MODULES = {"urllib.request", "requests", "httpx", "socket", "http.client", "aiohttp"}
+# The skills that read and write customization overrides, so custom-io is their job, not a finding.
+CUSTOMIZATION_OWNERS = {"bmad", "bmad-customize"}
 # A model id carries a version digit; "claude-code" is a product name, not a model.
 MODEL_ID_RE = re.compile(r"\b(?:claude|gpt|gemini)-(?:[a-z]+-)*\d[a-z0-9.-]*\b", re.IGNORECASE)
 
@@ -79,7 +83,7 @@ def floor_ok(requires: str) -> bool:
     return bool(match) and (int(match.group(1)), int(match.group(2))) >= FLOOR
 
 
-def scan_ast(tree: ast.AST, rel: str) -> list[dict]:
+def scan_ast(tree: ast.AST, rel: str, custom_io: bool = True) -> list[dict]:
     findings = []
     docstring = tree.body[0].value if tree.body and isinstance(tree.body[0], ast.Expr) else None
     for node in ast.walk(tree):
@@ -97,7 +101,7 @@ def scan_ast(tree: ast.AST, rel: str) -> list[dict]:
                 )
                 break
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if CUSTOM_IO_RE.search(node.value):
+            if custom_io and CUSTOM_IO_RE.search(node.value) and not any(c.isspace() for c in node.value):
                 findings.append(
                     finding(
                         rel,
@@ -158,7 +162,12 @@ def shape_scripts() -> dict[bytes, str]:
 
 
 def scan_script(
-    path: Path, scripts_dir: Path, copies: dict[bytes, str], tests_dir: Path | None, tests_rel: str = ""
+    path: Path,
+    scripts_dir: Path,
+    copies: dict[bytes, str],
+    tests_dir: Path | None,
+    tests_rel: str = "",
+    custom_io: bool = True,
 ) -> tuple[dict, list[dict]]:
     rel = f"scripts/{path.name}"
     content = path.read_text(encoding="utf-8", errors="replace")
@@ -192,7 +201,7 @@ def scan_script(
     info["has_argparse"] = imports_any(tree, {"argparse"})
     if not imports_any(tree, {"argparse", "click", "typer"}) and has_entry_point(tree):
         findings.append(finding(rel, 1, "argparse-missing", path.name, "parse arguments with argparse"))
-    findings.extend(scan_ast(tree, rel))
+    findings.extend(scan_ast(tree, rel, custom_io))
     return info, findings
 
 
@@ -218,7 +227,9 @@ def scan_scripts(skill_root: Path) -> dict:
     if scripts_dir.is_dir():
         copies = shape_scripts()
         for path in sorted(scripts_dir.glob("*.py")):
-            info, found = scan_script(path, scripts_dir, copies, tests_dir, tests_rel)
+            info, found = scan_script(
+                path, scripts_dir, copies, tests_dir, tests_rel, skill_root.name not in CUSTOMIZATION_OWNERS
+            )
             scripts.append(info)
             findings.extend(found)
     findings.sort(key=lambda f: (f["path"], f["line"], f["rule"]))

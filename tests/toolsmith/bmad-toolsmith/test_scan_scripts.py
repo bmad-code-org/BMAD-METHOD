@@ -65,6 +65,18 @@ class ScanScriptsTest(unittest.TestCase):
             hits = sorted((f["rule"], f["text"]) for f in data["findings"])
             self.assertEqual(hits, [("custom-io", "_bmad/custom"), ("custom-io", "demo.user.toml")])
 
+    def test_custom_io_skips_the_owning_skills_and_messages_that_name_the_path(self):
+        message = CUSTOM_IO + 'print("set core.name in _bmad/custom/config.user.toml, or pass --name")\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(Path(tmp), {"formats.py": message}, ("test_formats.py",))
+            hits = sorted((f["rule"], f["text"]) for f in scan(skill)[1]["findings"])
+            self.assertEqual(hits, [("custom-io", "_bmad/custom"), ("custom-io", "demo.user.toml")])
+            for owner in ("bmad", "bmad-customize"):
+                owned = skill.rename(Path(tmp) / owner)
+                code, data = scan(owned)
+                self.assertEqual((code, data["findings"]), (0, []), owner)
+                skill = owned
+
     def test_clean_script(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = make_skill(Path(tmp), {"good.py": GOOD}, ("test_good.py",))
