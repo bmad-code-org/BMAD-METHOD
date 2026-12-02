@@ -4088,6 +4088,22 @@ class BmadRootTests(unittest.TestCase):
         self.assertFalse((self.project_skills / "alpha-old").exists())
         self.assertTrue((self.global_skills / "alpha-old" / "SKILL.md").is_file())
 
+    def test_a_module_replaced_whole_in_the_same_folder_does_not_protect_its_skills(self):
+        write_bmod(self.project_skills, "bmod-new", "new", skills=("new-agent",))
+        write(self.project_skills / "bmod-new" / "retired.toml", 'removed = ["bmod-old", "old-agent"]\n')
+        write_skill(self.project_skills, "new-agent", "bmod-new")
+        write_bmod(self.project_skills, "bmod-old", "old", skills=("old-agent",))
+        write_skill(self.project_skills, "old-agent", "bmod-old")
+        roots = ("--root", str(self.project_skills), "--root", str(self.global_skills))
+
+        status = setup_report(self, self.project, self.skill, *roots, "--status")
+        retired = {entry["skill"]: entry["paths"] for entry in status["retired_skills"]}
+        self.assertEqual(retired.get("old-agent"), [".claude/skills/old-agent"])
+
+        removal = setup_report(self, self.project, self.skill, *roots, "--remove-retired", "old-agent")
+        self.assertEqual(removal["removed"], [".claude/skills/old-agent"])
+        self.assertFalse((self.project_skills / "old-agent").exists())
+
     def test_a_skill_in_two_roots_is_a_duplicate_and_the_first_root_wins(self):
         write_bmod(self.global_skills, "bmod-alpha", "alpha", skills=("alpha-skill",), version="1.0.0")
         write_skill(self.global_skills, "alpha-skill", "bmod-alpha")

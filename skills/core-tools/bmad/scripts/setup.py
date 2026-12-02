@@ -1134,28 +1134,44 @@ def present(path: Path) -> bool:
 def shipped_in(folder: Path) -> set[str]:
     """The skills a module record in this skills folder still lists and does not retire. A record shadowed by a newer
     copy in another root (an older global install behind a project one) still ships these to every other project
-    using that folder, so a skill the newer copy retired is not retired here."""
-    names: set[str] = set()
+    using that folder, so a skill the newer copy retired is not retired here. A record another record in the folder
+    retired was replaced whole and ships nothing, as in `retired_skills()`."""
+    records: list[tuple[InstalledFile, set[str]]] = []
     try:
         siblings = sorted(folder.iterdir())
     except OSError:
-        return names
+        return set()
     for sibling in siblings:
         try:
             parsed = read_bmod_file(sibling / MANIFEST_NAME)
             retired = read_retired_file(sibling) if parsed is not None and parsed.bmod is not None else None
         except Exception:  # an unreadable record protects nothing; the check reports it as a problem
             continue
-        if parsed is None or retired is None:
+        if parsed is not None and retired is not None:
+            gone = {rename.old for rename in retired.renamed} | set(retired.removed)
+            records.append((InstalledFile(sibling.name, sibling, sibling / MANIFEST_NAME, parsed), gone))
+    replaced = set().union(*(gone for _, gone in records))
+    return {
+        name
+        for record, gone in records
+        if record.folder not in replaced
+        for name in member_names(record)
+        if name not in gone
+    }
+
+
+def retired_paths(folders: tuple[Path, ...], name: str, shipped: dict[Path, set[str]]) -> list[Path]:
+    """Copies of a retired skill to remove: present, and not shipped by a module record in their own folder.
+    `shipped` caches `shipped_in()` per folder for one report or removal."""
+    paths = []
+    for folder in folders:
+        if not present(folder / name):
             continue
-        gone = {rename.old for rename in retired.renamed} | set(retired.removed)
-        names |= set(member_names(InstalledFile(sibling.name, sibling, sibling / MANIFEST_NAME, parsed))) - gone
-    return names
-
-
-def retired_paths(folders: tuple[Path, ...], name: str) -> list[Path]:
-    """Copies of a retired skill to remove: present, and not shipped by a module record in their own folder."""
-    return [folder / name for folder in folders if present(folder / name) and name not in shipped_in(folder)]
+        if folder not in shipped:
+            shipped[folder] = shipped_in(folder)
+        if name not in shipped[folder]:
+            paths.append(folder / name)
+    return paths
 
 
 def retirement_report(
@@ -1163,6 +1179,7 @@ def retirement_report(
 ) -> Retirement:
     """Where the retired skills are still installed or customized, and what setup does about it."""
     folders = skill_folders(project_root, installation)
+    shipped: dict[Path, set[str]] = {}
     custom = project_root / "_bmad" / "custom"
     plain_custom = custom.is_dir() and not is_link(custom)
     in_use: list[dict[str, object]] = []
@@ -1171,7 +1188,7 @@ def retirement_report(
     unused: list[tuple[str, str]] = []
     used: set[str] = set()
     for skill in retired:
-        paths = retired_paths(folders, skill.name)
+        paths = retired_paths(folders, skill.name, shipped)
         if paths:
             used.add(skill.name)
             in_use.append(
@@ -1247,7 +1264,8 @@ def remove_retired(
         if name not in retired:
             raise Exception(f"{name!r} is not a renamed or removed skill of an installed module")
     folders = skill_folders(project_root, installation)
-    targets = [(name, path) for name in names for path in retired_paths(folders, name)]
+    shipped: dict[Path, set[str]] = {}
+    targets = [(name, path) for name in names for path in retired_paths(folders, name, shipped)]
     return {"mode": "remove-retired", **remove_skill_paths(project_root, folders, targets)}
 
 
