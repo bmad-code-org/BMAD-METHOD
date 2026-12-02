@@ -231,6 +231,17 @@ class PrepassTest(unittest.TestCase):
             got = sorted((f["rule"], f["location"]) for f in prepass(skill)["customize_findings"])
             self.assertEqual(got, [("boolean-toggle", "customize.toml:13"), ("unread-key", "customize.toml:13")])
 
+    def test_a_boolean_in_an_inline_table_is_reported_on_its_own_line(self):
+        customize = (
+            '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\nname = "a"\n\nopts = { enabled = true }\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp), body="Use {workflow.name} and {workflow.opts}.", files={"customize.toml": customize}
+            )
+            got = [(f["rule"], f["location"]) for f in prepass(skill)["customize_findings"]]
+            self.assertEqual(got, [("boolean-toggle", "customize.toml:9")])
+
     def test_jinja_constructs_are_scanned_whole_and_bound_names_skipped(self):
         render = 'Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.'
         with tempfile.TemporaryDirectory() as tmp:

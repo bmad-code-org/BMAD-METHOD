@@ -260,11 +260,15 @@ def line_of(text: str, pattern: str, nth: int = 0) -> int:
 def key_line(raw: str, table: str, key: str, value: str = "") -> int:
     """Line of `key =` inside [table] (top level when table is ""), from its header to the next one.
 
-    Falls back to the first such line anywhere, for a key set by a dotted key or an inline table.
+    A table with no header of its own is an inline table, on the line of the key that holds it. A key not found
+    in its table falls back to the first such line anywhere.
     """
     pattern = re.compile(rf"^[ \t]*{re.escape(key)}[ \t]*={value}", re.MULTILINE)
     headers = list(TOML_HEADER_RE.finditer(raw))
     starts = [0] if not table else [h.end() for h in headers if re.sub(r"\s+", "", h.group(1)) == table]
+    if not starts:
+        parent, _, name = table.rpartition(".")
+        return key_line(raw, parent, name)
     for start in starts:
         end = next((h.start() for h in headers if h.start() >= start), len(raw))
         match = pattern.search(raw, start, end)
