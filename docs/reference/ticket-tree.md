@@ -233,6 +233,6 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
 | `move <from> <ref> <to>` | Moves an entry, its leaf file, and its plan to another folder under that folder's `next_id` and rewrites every `after` pointing to it |
 
-`pull`, `mark`, `mirror`, `note`, `add`, and `move` hold a lock on the project that owns each folder they write (both projects for a `move` between projects), so concurrent writers queue instead of overwriting each other. A writer that cannot get the lock within two minutes exits with `another tickets.py command is still writing this project; run again`. The read-only subcommands take no lock.
-
 Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).
+
+`pull`, `mark`, `mirror`, `note`, `add`, and `move` hold a lock on the project that owns each folder they write (both projects for a `move` between projects), so concurrent writers queue instead of overwriting each other. A writer that cannot get the lock within two minutes exits `1` with `another tickets.py command is still writing this project; run again`. The read-only subcommands take no lock.
