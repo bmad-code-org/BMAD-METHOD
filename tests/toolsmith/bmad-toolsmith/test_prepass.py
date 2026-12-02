@@ -220,6 +220,20 @@ class PrepassTest(unittest.TestCase):
             broken = make_skill(Path(tmp), name="bmad-broken", files={"customize.toml": "[agent\n"})
             self.assertEqual(prepass(broken)["customize_findings"], [])
 
+    def test_a_byte_order_mark_on_the_manifests_changes_nothing(self):
+        customize = '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n[workflow]\nenabled = false\n'
+        record = '[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = "file:skills"\nskills = ["bmad-demo"]\n'
+        fields = ("shape_hint", "bmod_kind", "toml_errors", "customize_findings")
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = make_skill(Path(tmp) / "plain", files={"customize.toml": customize, "bmod.toml": record})
+            marked = make_skill(
+                Path(tmp) / "marked", files={"customize.toml": "\ufeff" + customize, "bmod.toml": "\ufeff" + record}
+            )
+            expected = {key: prepass(plain)[key] for key in fields}
+            self.assertEqual(expected["toml_errors"], [])
+            self.assertEqual(expected["bmod_kind"], "record")
+            self.assertEqual({key: prepass(marked)[key] for key in fields}, expected)
+
     def test_customize_key_lines_come_from_their_own_table(self):
         customize = (
             '[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n\n'

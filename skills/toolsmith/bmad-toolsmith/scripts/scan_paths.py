@@ -387,7 +387,7 @@ def own_module_skills(skill_root: Path) -> set[str]:
 
     def load(path: Path) -> dict:
         try:
-            return tomllib.loads(path.read_text(encoding="utf-8"))
+            return tomllib.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeError, tomllib.TOMLDecodeError):
             return {}
 
@@ -418,7 +418,7 @@ def retired_names(skill_root: Path) -> dict[str, str]:
         records = sorted([*root.glob("*/retired.toml"), *root.glob("*/*/retired.toml")], key=lambda p: p.as_posix())
         for record in records:
             try:
-                data = tomllib.loads(record.read_text(encoding="utf-8"))
+                data = tomllib.loads(record.read_text(encoding="utf-8-sig"))
             except (OSError, UnicodeError, tomllib.TOMLDecodeError):
                 continue
             for entry in data.get("renamed") or []:
