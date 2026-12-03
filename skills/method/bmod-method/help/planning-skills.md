@@ -11,7 +11,7 @@ related: [method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-i
 
 Sofia owns the **Minimal Altitude SOT** (`program-*.md`, `initiative-*.md`, `epic-*.md`), slicing, Epic Inception orchestration, Refined Story authoring, and board management (`method/ticketing-and-epics`).
 
-- **Reconciles & arbitrates:** Distills upstream inputs into EARS requirements (`E0X-REQ-xx` / `REQ-NN`), `CAP-N` capabilities, and `INV-N` invariants in pragmatic ASD-STE100 phrasing — preserving upstream IDs verbatim without `R<n>` renumbering (while still reading legacy `R<n>`/`FR` trees cleanly), adopting `companions:` in one pass, and running `tickets.py trace` plus advisory `spec_lint.py`.
+- **Reconciles & arbitrates:** Distills upstream inputs into atomic EARS requirements (`E0X-REQ-xx` / `REQ-NN`), `CAP-N` capabilities, and `INV-N` invariants, preserving upstream IDs verbatim and adopting `companions:` in one pass (legacy `R<n>`/`FR` trees stay readable).
 - **Verbatim maps & closed-loop OKRs:** Adopts `prd-program`, `prd`, and `prd-epic` Capabilities Matrix and Epic maps verbatim; on non-PRD inputs lacking a success measure, asks how production will measure success and maps every `OKR-N` to an owning epic and story measurement requirement or flags unmapped gaps.
 - **Writes:** `<type>-<slug>.md` (dedicated initiative, epic, and chunky EARS story templates; legacy `ticket_template` overrides still work), `.memlog.md`, `tickets/tickets.toml`, nested containers, `story-<slug>.md`, and `{output_folder}/backlog/`.
 
