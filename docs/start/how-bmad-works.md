@@ -1,13 +1,13 @@
 ---
 title: How BMad Works
-description: The four stages of BMad's loop, the key terms, the ticket that serves as the spec at each level, and how to tell where your work starts.
+description: BMad's four activities and the artifacts they share, the key terms, the ticket that serves as the spec at each level, and how to tell where your work starts.
 sidebar:
   order: 1
 ---
 
 Read this page to see how BMad's skills fit together before you pick one. If you already have BMad installed, the fastest way to learn what to run next is to ask [The BMad Agent](./the-bmad-agent.md) (`bmad`) directly in your coding tool chat.
 
-BMad takes an intent of any size through four stages and keeps what you decide in one place, the ticket, so every new coding session builds from the same specification. You start where your inputs are and skip what does not apply.
+BMad works on an intent of any size in four activities and keeps what you decide in one place, the ticket, so every new coding session builds from the same specification. You start where your inputs are and skip what does not apply.
 
 Depending on your AI coding tool (such as Claude Code, Codex, or Cursor), you invoke a skill by typing its name with a prefix or in plain text, such as `/bmad`, `$bmad`, or `bmad`. Examples in these guides use `/bmad` syntax, and plain skill names work in chat when your tool supports them.
 
@@ -25,20 +25,33 @@ Depending on your AI coding tool (such as Claude Code, Codex, or Cursor), you in
 | **PRD** | Product Requirements Document: a shared written agreement on what a product or feature must do, who it serves, and what is out of scope. |
 | **Ticket tree** | The folder structure inside your project where BMad stores initiatives, epics, stories, and their linked planning documents. |
 
-## The Loop
+## The Four Activities
 
-![BMad v7 overview: the BMad Agent coordinates everything as your Chief of Staff across both the Fast Lane (small changes straight to Amelia for Build and Verify) and Full Depth (Mary to clarify, John, Sally, and Winston to plan and design, Sofia to slice, and Amelia to build and verify), expanding with optional and custom modules](/diagrams/bmad-delivery-loop.svg)
+![BMad's four activities in a row, each with its own starting point, writing to shared project artifacts that bmad reads to name the next step; Build repeats for the next story, a blocked story or changed requirement goes to Learn and adjust, and Learn and adjust returns to Plan](/diagrams/activity-map.svg)
 
-| Stage | Question it answers | It ends with | Main skills and agents |
+| Activity | Question it answers | It ends with | Main skills and agents |
 | --- | --- | --- | --- |
 | [Clarify](../clarify/clarify-the-idea.md) | Why build it, and is it worth it? | A clear intent: what should be true, what must not change, and what is out of scope | Mary (`bmad-agent-analyst`) for briefs, business cases, PRFAQs, `bmad-brainstorming`, and `bmad-deep-recon`; also `bmad-ingest` and `bmad-forge-idea` |
 | [Plan](../plan/plan-the-work.md) | What exactly, how, and in what order? | Requirements in the ticket, any shared UX or technical decisions, and stories ready to build | John (`bmad-agent-pm`), Sofia (`bmad-agent-po`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`) |
 | [Build and verify](../build/build-and-verify.md) | Does it work as intended? | Reviewed, tested, committed code that a person has marked done | Amelia (`bmad-agent-dev`), `bmad-build`, `bmad-build-auto`, `bmad-code-review`, `bmad-walkthrough`, and `bmad-qa-generate-e2e-tests` |
 | [Learn and adjust](../learn/learn-and-adjust.md) | What should we change? | Each finished epic reviewed with a verdict and closed, and mid-flight changes routed back into the plan | Amelia (`bmad-retrospective`), then Sofia (`bmad-agent-po`) to validate and close or replan |
 
-The stages describe the kind of help a skill gives, rather than a mandatory checklist. A small fix enters at Build and verify, while a rough idea starts at Clarify, and most work never touches every skill.
+The activities are not a sequence. A small fix starts at Build and verify, a rough idea at Clarify, and a change mid-flight at Learn and adjust. You can go back to any activity and repeat it at each level, and most work never touches every skill.
+
+A few skills help in any activity:
+
+| You want | Use |
+| --- | --- |
+| To know what to run next | `bmad`: ask "What's next?" |
+| A draft challenged before you accept it | `bmad-advanced-elicitation` |
+| Several viewpoints on one decision | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) |
+| Agents that follow your repository's conventions | [`bmad-project-context`](../existing-codebases/set-and-maintain-project-context.md) |
+| A skill that behaves differently for your team | [`bmad-customize`](../customize/customize-bmad.md) |
+| A skill for a workflow BMad does not cover | Smithy, in the [Toolsmith](../toolsmith/toolsmith.md) module |
 
 At the end of an epic, mark its stories done, run the retrospective on the finished epic, and then ask Sofia to validate and close it.
+
+To see every activity once, from the brief to the closed epic, follow [Part 3 of Walk Through Three Routes](./walk-through-three-routes.md#part-3-full-route). For the same process with a team, its sign-offs, and what to do when requirements change, see [Plan a Feature as a Team](../scenarios/plan-a-feature-as-a-team.md).
 
 ## Who Does What
 
@@ -99,7 +112,7 @@ A story marked `hitl` (human-in-the-loop) means a person handles part of the wor
 ```text
 _bmad-output/initiative-check-in/
   initiative-check-in.md        # the spec for the whole initiative
-  prd-check-in/  ux-check-in/  architecture-check-in/
+  prd-check-in/  ux-system-check-in/  arch-spine-check-in/
   tickets/
     epic-door-check-in/
       epic-door-check-in.md     # the spec for this epic
@@ -112,7 +125,7 @@ Exact folder layout, IDs, and status fields are documented in [The Ticket Tree](
 
 ## The Example App
 
-Examples across these docs use one made-up app, the **room booker**: an office meeting-room app where staff book rooms by the hour. The feature most examples follow is called "Check in or lose the room". It adds a tablet at each door where people check in and frees a room nobody checks into within the no-show window so someone else can book it.
+Examples across these docs use one made-up app, the **room booker**: an office meeting-room app where staff book rooms for 15 minutes to 4 hours. The feature most examples follow is called "Check in or lose the room". It adds a tablet at each door where people check in and frees a room nobody checks into within the no-show window so someone else can book it.
 
 Agent questions and outputs are shortened in these examples, so your own sessions will phrase things differently.
 
@@ -133,7 +146,7 @@ Every size builds the same way: one build per story, over as many coding session
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |
 
-Sofia sizes stories and epics by judgment. If a story still turns out larger than expected once implementation starts, `bmad-build` offers to split it cleanly. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
+Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-build` keeps it as one ticket and works through its plan's tasks over several sessions. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
 
 ## You Make the Calls
 

@@ -54,7 +54,7 @@ To add a rule to just one document type (for example, requiring a Compliance sec
 Scope capturing the owner, target release, and security review status.
 ```
 
-`bmad-customize` writes a small template extension in `_bmad/custom/facilitate-templates/` rather than copying the whole template, so future updates to the shipped brief still reach your team. See [Customize a Document for Your Team](./customize-a-document-for-your-team.md) for a full walkthrough.
+`bmad-customize` writes a small template extension in `_bmad/custom/facilitate-templates/` rather than copying the whole template, so future updates to the shipped brief still reach your team. See [Customize Facilitation for Your Team](./customize-a-document-for-your-team.md) for a full walkthrough.
 
 ## Recipe 3: Publish Finished Documents to External Systems
 
@@ -80,7 +80,7 @@ BMad separates project-wide visual branding from individual document templates:
 
 - To apply a shared brand or design system, run `bmad setup` in chat and point the core tools `design_system` setting at your team's brand guide, CSS, or design-system doc so every facilitated HTML view across the project inherits it automatically unless a specific template overrides the look.
 - To set a custom visual style or HTML default, ask `bmad-customize` to set `style` or `view` (`offer`, `always`, or `never`) on `bmad-facilitate` for your team.
-- To use a custom template format when your organization already has a strict postmortem or PRD layout that differs sharply from the shipped version, ask `bmad-customize` to replace that template or create a dedicated variant (such as `prd-billing`) in `_bmad/custom/facilitate-templates/`. See [Write a Document Template](./write-a-document-template.md).
+- To use a custom template format when your organization already has a strict postmortem or PRD layout that differs sharply from the shipped version, ask `bmad-customize` to replace that template or create a dedicated variant (such as `prd-billing`) in `_bmad/custom/facilitate-templates/`. See [Write a Facilitation Template](./write-a-document-template.md).
 
 ## Recipe 5: Build Shared Custom Discussion Casts
 
@@ -109,7 +109,7 @@ To wire external context, publishing targets, and strict editorial guidelines in
 | --- | --- |
 | `external_sources` | Tells `bmad-facilitate` where to look up external context (such as a Confluence space, competitive database, or sibling repo) when specific topics come up during a session. |
 | `external_handoffs` | Defines per-skill publishing targets after a document is finalized, keeping local files intact if an external tool is unavailable. |
-| `doc_standards` | Points `bmad-facilitate` at your organization's writing guide (for example, `docs/enterprise/voice-and-tone.md`) or adds specific rules such as ISO 8601 dates, stacked on top of the default structural and prose review passes. |
+| `doc_standards` | Points `bmad-facilitate` at your organization's writing guide (for example, `docs/enterprise/voice-and-tone.md`) or adds specific rules such as ISO 8601 dates, stacked on top of the structural and prose review passes that thorough runs use. |
 
 Example prompt:
 

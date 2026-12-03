@@ -138,6 +138,10 @@ Standard blocking conditions recorded in `blocked_reason` and `## Auto Run Resul
 - `version-control metadata not writable`
 - `plan failed ready-for-development standard`
 - `missing plan_file before implementation`
+- `plan file disappeared before implementation`
+- `handoff conflicts with plan`
+- `matrix ambiguity`
+- `matrix test audit failed`
 - `implementation verification failed`
 - `patch verification failed`
 - `review repair loop exceeded 5 iterations (non-convergence)`

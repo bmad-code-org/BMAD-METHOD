@@ -172,7 +172,7 @@ Each `##` section carries one comment describing what goes in the section. Add `
 
 Every section is resolved before Finalize in every mode: required sections are filled, optional sections are offered to the user, and `include when:` sections are checked against their condition. Omitted sections are listed at the end with reasons.
 
-Keep section comments focused on what belongs in the section and what to press on rather than pasting sample text that the model might imitate verbatim. A comment can also enforce fixed choices directly ("The user must pick a team from `docs/teams.md`"). See [Document Templates](../reference/document-templates.md) for shipped templates that demonstrate each pattern.
+Keep section comments focused on what belongs in the section and what to press on rather than pasting sample text that the model might imitate verbatim. A comment can also enforce fixed choices directly ("The user must pick a team from `docs/teams.md`"). See [Facilitation Templates](../reference/document-templates.md) for shipped templates that demonstrate each pattern.
 
 ### Choose How a Run Walks the Sections
 
@@ -283,7 +283,7 @@ For example, adding a `layout` comment above the first heading shapes how a temp
 HTML artifacts are fidelity-checked against the finalized markdown and companions before presentation so no unsupported facts enter and no settled decisions, metrics, rules, or open questions are dropped.
 
 :::tip[Templates Bundled with an Agent]
-An agent inside a module automatically offers templates in its module's `doc-templates/` folder that list the agent in `agents`. A standalone agent outside a module ships templates in its `assets/` folder and lists that folder in its `template_libraries`. Because project and configured libraries are searched first, your local overrides still take priority.
+An agent inside a module automatically offers templates in its module's `doc-templates/` folder that list the agent in `agents`. A standalone agent outside a module ships templates in its `assets/` folder and passes that folder to `bmad-facilitate` as a template library; `template_libraries` is only for templates kept elsewhere. Because project and configured libraries are searched first, your local overrides still take priority.
 :::
 
 ## Verify Your Template

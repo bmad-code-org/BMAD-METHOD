@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Use John, the Product Manager (`bmad-agent-pm`), when people must agree on what a product should do before anyone starts coding. A PRD (Product Requirements Document) answers what to build and why without dictating how engineers should implement it. It works at two main levels: a concise PRD for work spanning several capabilities that maps out the epics, and a detailed epic PRD written when a specific epic's turn arrives. Write a PRD when:
+Use [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), when people must agree on what a product should do before anyone starts coding. A PRD (Product Requirements Document) answers what to build and why without dictating how engineers should implement it. It works at two main levels: a concise PRD for work spanning several capabilities that maps out the epics, and a detailed epic PRD written when a specific epic's turn arrives. Write a PRD when:
 
 - Several people or teams must agree on the product
 - Several epics must stay aligned with one shared definition
@@ -18,7 +18,7 @@ The right document depends on the size of the work, not on team size or deadline
 
 | The work is | Level | Written as |
 | --- | --- | --- |
-| One end-to-end user behavior | Story | A story ticket from Sofia |
+| One end-to-end user behavior | Story | A story ticket from [Sofia](../agents/sofia-po.md) |
 | Several stories for one capability | Epic | An epic PRD |
 | Several capabilities sharing outcomes, rules, or concepts | Initiative | A concise initiative PRD with its epic map |
 | Several coordinated initiatives | Program | A program PRD, or a program charter for governance |
@@ -80,7 +80,7 @@ After the conversation, part of `prd-check-in/prd-check-in.md` looks like this:
 
 ```markdown wrap
 ## Invariants
-- INV-1: A booked room nobody checks into within 15 minutes of its start is freed. [ASSUMPTION: 15 minutes; facilities to confirm]
+- **INV-1 — No-show release:** A booked room nobody checks into within 15 minutes of its start is freed. [ASSUMPTION: 15 minutes; facilities to confirm]
 
 ## Epic map
 
@@ -91,7 +91,7 @@ Saved for this epic:
 - The tablet should show the next free slot too.
 
 ### E02 Free no-show rooms
-A room nobody checks into is freed under INV-1 and can be booked by anyone; a recurring series keeps its other days. Done when a no-show room appears as free. Moves OKR-1. Needs check-ins from E01.
+A room nobody checks into is freed under no-show release (INV-1) and can be booked by anyone; a recurring series keeps its other days. Done when a no-show room appears as free. Moves OKR-1. Needs check-ins from E01.
 
 First: E01, because E02 has nothing to act on without check-ins.
 ```
@@ -141,8 +141,8 @@ Most projects need no planning document or only one of these:
 | Initiative PRD | John | Outcomes, guardrails, and epic map for work spanning several capabilities |
 | Epic PRD | John | Detailed requirements and story slice map for one capability when its turn arrives |
 | Prototype plan | John | A personal project or an idea to test before committing |
-| Product brief | Mary, the Business Analyst (`bmad-agent-analyst`) | Explaining why to build a product, or pitching it, in one or two pages |
+| Product brief | [Mary](../agents/mary-analyst.md), the Business Analyst (`bmad-agent-analyst`) | Explaining why to build a product, or pitching it, in one or two pages |
 | Requirements specification | John | A regulated or contracted baseline with traceable, verifiable requirements |
 | Business requirements document (BRD) | Mary | What business stakeholders sign off on before a PRD when an external party builds, a sponsor signs, or a regulator expects it |
 
-Ask for a document by name, or describe what you are trying to decide and let John or Mary suggest the right fit. Every document they write supports creating, updating, and validating in the same way. For the full catalog and template IDs, see [Document Templates](../reference/document-templates.md#mary-and-john-analysis-and-product). To add company-specific questions or standards to every PRD, see [Customize a Document for Your Team](../customize/customize-a-document-for-your-team.md).
+Ask for a document by name, or describe what you are trying to decide and let John or Mary suggest the right fit. Every document they write supports creating, updating, and validating in the same way. For the full catalog and template IDs, see [Facilitation Templates](../reference/document-templates.md#mary-and-john-analysis-and-product). To add company-specific questions or standards to every PRD, see [Customize Facilitation for Your Team](../customize/customize-a-document-for-your-team.md).

@@ -171,7 +171,7 @@ On the repository store, a ticket's live `status` lives in its local build plan 
 | `in-progress` | Build | `in-progress` |
 | `blocked` | `bmad-build-auto` when it halts, with `blocked_reason` | `in-progress` |
 | `in-review`, `built` | Build (`built` is the final status any build writes) | `review` |
-| `done` | You or an orchestrator via `tickets.py mark` (or Sofia on a tracker store) | `done` |
+| `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 
 Key frontmatter fields on `<type>-<slug>-plan.md`:

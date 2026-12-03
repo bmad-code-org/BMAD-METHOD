@@ -11,6 +11,8 @@ If you came from [Build a Change](build-a-change.md), you have already seen this
 
 To review anything outside a single `bmad-build` run (a pull request, another developer's branch, a commit range, or a file), use `bmad-code-review`.
 
+To review a document, ticket, or plan instead of code, or to run only the lenses you name (such as the prose lens on a README), use [`bmad-review`](../reference/skills-and-agents.md#bmad-review). It reports findings and leaves the fixes to you, while `bmad-code-review` also verifies each finding against the code and fixes the clear ones.
+
 ## Run `bmad-code-review`
 
 Start a fresh chat and invoke the skill with whatever target you want checked: a pull request URL, commit, branch, file, or your current uncommitted changes.

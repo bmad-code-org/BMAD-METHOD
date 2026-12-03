@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-Sofia, the Product Owner (`bmad-agent-po`), plans and tracks work in a shared folder called the ticket tree: requirements, epics, stories, and their build plans. `bmad-build`, `bmad-build-auto`, `bmad-code-review`, and `bmad-retrospective` all read from that tree.
+[Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), plans and tracks work in a shared folder called the ticket tree: requirements, epics, stories, and their build plans. `bmad-build`, `bmad-build-auto`, `bmad-code-review`, and `bmad-retrospective` all read from that tree.
 
 With BMad installed and tickets stored inside your repository (the default), nothing needs to be configured: go straight to [Write and Slice the Initiative](./write-and-slice-the-initiative.md). Read on if you want to install only Sofia's skills, keep planning files in a separate folder shared across multiple repos, migrate from an older BMad version, or connect an external issue tracker.
 

@@ -18,7 +18,7 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
 npx skills add bmad-code-org/BMAD-METHOD/skills/founder --skill '*'
 ```
 
-Open your AI tool in that folder and ask the `bmad` skill to run `bmad setup`. Setup installs the shared runtime and asks where to store your business record (defaulting to `company/` inside that folder).
+Open your AI tool in that folder and ask the `bmad` skill to run `bmad setup`. Setup installs the shared runtime and asks you to confirm its proposed settings, including where to store your business record (`company/` inside that folder by default).
 
 ## One Shared Business Record
 
@@ -50,7 +50,7 @@ For a seed round (an early outside investment round), SAFEs (Simple Agreements f
 
 ### Run and grow the company
 
-Nadia helps with the human and operational side of building a business: drafting a co-founder agreement on roles, decisions, and equity before paying lawyers, deciding when to make a first hire (with a scorecard and cost check), setting focused 90-day plans, mapping out launch plans, and writing honest investor updates and board packs. See [Document Templates](../reference/document-templates.md) for the full list of Founder templates.
+Nadia helps with the human and operational side of building a business: drafting a co-founder agreement on roles, decisions, and equity before paying lawyers, deciding when to make a first hire (with a scorecard and cost check), setting focused 90-day plans, mapping out launch plans, and writing honest investor updates and board packs. See [Facilitation Templates](../reference/document-templates.md) for the full list of Founder templates.
 
 ### Make hard calls and practice tough conversations
 

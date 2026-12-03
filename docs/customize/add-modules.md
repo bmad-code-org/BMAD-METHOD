@@ -56,7 +56,7 @@ If a module is installed globally, removing it deletes those global skill folder
 
 When you talk to the BMad Agent, it runs a fast startup check (cached for 24 hours) for missing or stale `_bmad/` scripts and newer module releases. When an update is available, it shows the version jump with a changelog link and offers to update. If you decline an update, the BMad Agent records that version as dismissed so it stays quiet until a strictly newer release ships.
 
-You can also check live at any time with `bmad status`, or run `bmad setup` to update and keep scripts and configuration in sync. When a module was installed from a pinned tag and a newer release exists, both startup notices and `bmad status` report it as `pinned` (because `npx skills update` stays on that tag) and give the exact `npx skills add owner/repo#<tag> --skill '*'` command to move to the new release. Releases land frequently on `main`; if you install from `#dev` to test unreleased work, update with `npx skills update` followed by `bmad setup` (since `bmad setup` compares against released versions on `main`).
+You can also check live at any time with `bmad status`, or run `bmad setup` to update and keep scripts and configuration in sync. When a module was installed from a pinned tag and a newer release exists, both startup notices and `bmad status` report it as `pinned` (because `npx skills update` stays on that tag) and tell you how to move to the new release once it is tagged (usually an exact `npx skills add` command). Releases land frequently on `main`; if you install from `#dev` to test unreleased work, update with `npx skills update` followed by `bmad setup` (since `bmad setup` compares against released versions on `main`).
 
 ## Create Your Own Module
 

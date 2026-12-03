@@ -115,7 +115,7 @@ All 17 Founder templates (coached by Nadia) and all 8 Creative templates (coache
 | Always build a self-contained HTML artifact | `brief`, `pitch`, `prfaq`, `ux-audit`, `brand-identity`, `agent-readiness`, and all Founder and Creative templates | `view: always` in frontmatter |
 | Apply project brand and design systems | `modules.core-tools.design_system` (via `bmad setup`) plus template `layout` / `style` | Project design system sets default visual tokens, while template `layout` comments or `style` references guide domain-specific composition without mechanical field injection |
 | Propose options instead of only asking | `character` (`stance`) | The comment invites concrete proposals the user can accept or reshape |
-| Track companion files | `ux-system`, `ux-epic`, `arch-epic`, `postmortem` | Frontmatter `companions: [...]` tracks sibling files across progress checks, review, and finalize |
+| Track companion files | `ux-system`, `ux-epic`, `ux-quick`, `website-design`, `brand-identity`, `design-direction` | Frontmatter `companions: [...]` tracks sibling files across progress checks, review, and finalize |
 | Prevent cross-altitude id leaks | Multi-altitude templates | `forbid_id_prefixes: [...]` flags disallowed id prefixes during Finalize |
 | Run a custom Finalize lint script | Any domain template | Frontmatter `lint:` names a relative script or command executed in Finalize step 1 |
 
