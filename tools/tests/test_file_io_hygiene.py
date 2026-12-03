@@ -46,14 +46,26 @@ class FileIoHygieneTest(unittest.TestCase):
                 if not (isinstance(node.func.value, ast.Name) and node.func.value.id == "tomllib"):
                     continue
                 for sub in ast.walk(node):
-                    if (
-                        isinstance(sub, ast.keyword)
-                        and sub.arg == "encoding"
-                        and isinstance(sub.value, ast.Constant)
-                        and sub.value.value == "utf-8"
+                    if not (
+                        isinstance(sub, ast.Call)
+                        and isinstance(sub.func, ast.Attribute)
+                        and sub.func.attr in ("read_text", "decode")
                     ):
+                        continue
+                    encoding = None
+                    if sub.args and isinstance(sub.args[0], ast.Constant) and isinstance(sub.args[0].value, str):
+                        encoding = sub.args[0].value
+                    for kw in sub.keywords:
+                        if (
+                            kw.arg == "encoding"
+                            and isinstance(kw.value, ast.Constant)
+                            and isinstance(kw.value.value, str)
+                        ):
+                            encoding = kw.value.value
+                    if encoding != "utf-8-sig":
                         violations.append(
-                            f'{rel}:{node.lineno}: tomllib.loads() reads with encoding="utf-8"; use "utf-8-sig"'
+                            f"{rel}:{sub.lineno}: tomllib.loads() uses {sub.func.attr}() with encoding={encoding!r}; "
+                            'require "utf-8-sig"'
                         )
         self.assertEqual(violations, [], "\n".join(violations))
 

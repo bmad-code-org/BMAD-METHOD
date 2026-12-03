@@ -469,7 +469,7 @@ def module_migrations(module: Module, problems: list[dict[str, object]]) -> list
     migrations: list[dict[str, object]] = []
     for path in found:
         try:
-            data = tomllib.loads(read_document(path, folder).decode("utf-8"))
+            data = tomllib.loads(read_document(path, folder).decode("utf-8-sig"))
         except (OSError, ValueError) as error:
             problems.append(migration_problem(folder, path, str(error)))
             continue

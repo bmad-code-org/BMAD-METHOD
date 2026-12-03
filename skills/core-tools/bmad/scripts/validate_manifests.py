@@ -129,7 +129,7 @@ def check_repo(project_root: Path) -> RepoReport:
         try:
             raw_bytes = manifest.read_bytes()
             files[name] = setup.parse_bmod_file(manifest, raw_bytes)
-            raw_manifests[name] = tomllib.loads(raw_bytes.decode("utf-8"))
+            raw_manifests[name] = tomllib.loads(raw_bytes.decode("utf-8-sig"))
         except Exception as error:
             problems.append(f"{rel(name)}: the runtime parser rejects this file: {error}")
 
@@ -474,7 +474,7 @@ def routing_problems(name: str, folder: Path, all_topic_ids: set[str]) -> list[s
         return []
     where = f"{place(name)}/{knowledge.ROUTING_NAME}"
     try:
-        data = tomllib.loads(knowledge.read_document(routing_path, folder).decode("utf-8"))
+        data = tomllib.loads(knowledge.read_document(routing_path, folder).decode("utf-8-sig"))
     except (OSError, UnicodeError, ValueError, tomllib.TOMLDecodeError) as error:
         return [f"{where}: cannot read routing.toml: {error}"]
 
