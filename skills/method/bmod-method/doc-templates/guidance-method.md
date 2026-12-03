@@ -14,7 +14,7 @@ When an upstream or parent document exists (`sources:`, `companions:`, or a pare
 
 Read the stakes as one of: hobby or personal use, internal, pitch or investor, publication, public launch, regulated or contracted.
 
-- At hobby stakes, one line fills a section. Skip reconciliation unless the user wants it, and run no reviewers and no `skill:` doc standard.
+- At hobby or exploratory stakes, keep process and prose light (one line can fill a section, skip reconciliation unless asked, and run no reviewers or `skill:` doc standards) — never mistake low stakes for low product ambition; lean into bold ideas rather than prematurely trimming them down to a bare-bones MVP.
 - Below regulated or contracted stakes, default and tag. At them, ask instead, and invent no regulation, citation, or threshold. An obligation the user did not name, from you or a reviewer, is an open question; headless, so is anything you would have asked.
 - Only at launch, regulated, or contracted stakes may a review fix make the document longer.
 
