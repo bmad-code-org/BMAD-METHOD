@@ -78,8 +78,9 @@ def _markdown(directory: Path) -> str:
 
 
 def _namespace_dir(project: Path, skill_name: str) -> Path:
-    root_hash = hashlib.sha256(str(project.resolve()).encode("utf-8")).hexdigest()[:12]
-    return project / "_bmad" / "render" / skill_name / root_hash
+    resolved = project.resolve()
+    root_hash = hashlib.sha256(str(resolved).encode("utf-8")).hexdigest()[:12]
+    return resolved / "_bmad" / "render" / skill_name / root_hash
 
 
 class PublishInternalsTests(unittest.TestCase):
@@ -1149,7 +1150,7 @@ class RenderSkillTests(unittest.TestCase):
         skill = self._skill(ws, "bmad-build")
         workflow = rs.render(ws.project, skill)
         self.assertEqual(workflow.parent.parent, _namespace_dir(ws.project, skill.name))
-        self.assertNotIn("xxx", workflow.relative_to(ws.project).as_posix())
+        self.assertNotIn("xxx", workflow.relative_to(ws.project.resolve()).as_posix())
         manifest = json.loads((workflow.parent / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["project_slug"], "project-" + "x" * 72)
 
