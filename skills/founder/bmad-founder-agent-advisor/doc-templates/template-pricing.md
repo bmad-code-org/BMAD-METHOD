@@ -30,8 +30,6 @@ updated: ""
 
 <!-- done when: The founder could quote the price to a new customer tomorrow, each piece of evidence names who and what they did, and the next price test has a date and the signal that would change the price. -->
 
-<!-- layout: The price and the reason for it up top; packages as side-by-side tiers when there are several; the price set against the value to the buyer and what they spend today as a visual; the evidence ranked beneath. -->
-
 # {title}
 
 ## Price

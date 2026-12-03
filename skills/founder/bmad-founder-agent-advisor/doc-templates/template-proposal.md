@@ -29,7 +29,7 @@ updated: ""
 
 <!-- done when: The ask is explicit and sized, every criterion the reader stated is answered where a reviewer will look, and budget, plan and timeline agree. -->
 
-<!-- layout: Laid out for the person who decides: the ask and summary first, the budget as a table with a breakdown visual, and the reader's own headings in their order. -->
+<!-- layout: Preserve the decision-maker's required headings and order, leading with the ask and summary so budget, plan, and criteria align at a glance. -->
 
 # {title}
 

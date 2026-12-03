@@ -31,7 +31,7 @@ updated: ""
 
 <!-- done when: Someone new to the product could say from the one-liner what it is and who it is for, and from the positioning statement why it beats what they use now, and every claim traces to the sections it draws on. -->
 
-<!-- layout: A page a new hire reads in a minute: the one-liner large, the alternatives against this company as a comparison, then the best-fit customer and the market category. -->
+<!-- layout: One-page reference a new hire absorbs in a minute, leading prominently with the one-liner before alternatives, best-fit customer, and category. -->
 
 # {title}
 

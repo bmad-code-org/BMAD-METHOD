@@ -30,8 +30,6 @@ updated: ""
 
 <!-- done when: Anyone in the company could name the goals, the metric and owner of each, what is off the list, and when progress is checked. -->
 
-<!-- layout: The plan on one page: the goals as large cards with their measures, the weeks as a timeline, and what is not being done listed plainly. -->
-
 # {title}
 
 ## Starting point

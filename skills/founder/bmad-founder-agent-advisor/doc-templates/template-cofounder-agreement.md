@@ -32,7 +32,7 @@ updated: ""
 
 <!-- done when: Every co-founder would sign each section as written, every disagreement is named with a date to settle it, and the questions for the lawyer are listed. -->
 
-<!-- layout: A summary the co-founders read together: each person's answers side by side, agreements and open differences marked, equity drawn as a split and vesting as a timeline, and the questions for the lawyer at the end. -->
+<!-- layout: Co-founder summary comparing each person's positions side by side with agreements and open differences clearly distinguished, equity and vesting visualized, and open questions for the lawyer at the end. -->
 
 # {title}
 

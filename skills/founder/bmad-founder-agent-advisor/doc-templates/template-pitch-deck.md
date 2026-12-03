@@ -25,7 +25,7 @@ view: always
 
 <!-- done when: The headlines read in order tell the whole story, the speaker notes fill the time slot, and the last slide says what the audience should do. -->
 
-<!-- layout: The deck is the deliverable: a designed slide deck written for this talk or pitch, not text on cards. Give each slide the treatment that lands its point fastest: a hero number for traction, a chart from the slide's figures, a before and after for the problem, the bottom-up market as nested rings, faces or initials for the team, the amount and what it buys for the ask. Images where they carry the point. Arrow keys and click to move, each slide's blockquote as speaker notes on a key, one slide per page in print. The company's colours and fonts when the document names them; otherwise a look that fits its market. -->
+<!-- layout: Full-viewport interactive slide deck driven by arrow keys and click, with each slide's blockquote in a toggleable speaker-notes view and one-slide-per-page print — giving each slide its own tailored visual treatment rather than repetitive text cards. -->
 
 # {title}
 <!-- The title slide: speaker and the one idea in a sentence. -->

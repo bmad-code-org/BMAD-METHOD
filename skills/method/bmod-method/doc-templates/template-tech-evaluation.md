@@ -34,8 +34,6 @@ updated: ""
 
 <!-- done when: Disqualifiers and weights were locked before scoring; all serious candidates (including build/keep-current) were web-verified and scored; TCO and exit cost are explicit; and the recommendation names clear spike or adoption criteria. -->
 
-<!-- layout: Decision Scorecard layout with an Executive Summary banner, locked criteria weights, color-coded comparison matrix, and TCO/exit-cost breakdown. -->
-
 # {title}
 
 ## Table of Contents

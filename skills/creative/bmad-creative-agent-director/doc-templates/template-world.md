@@ -27,7 +27,7 @@ updated: ""
 
 <!-- done when: Another creator could set a new scene inside these rules without breaking continuity or flattening the factions. -->
 
-<!-- layout: World Almanac HTML for another creator about to set a scene here: an explorer in the world's own palette and typography. Centerpiece: a map or SVG faction tension web showing alliances and rifts. Places, rules and their price tags, daily customs, and the uncharted edges sit in tabs or regions a reader can browse. -->
+<!-- layout: Interactive World Almanac styled in the world's own palette and typography, anchored by a map or faction-tension visual with places, rules and their price tags, daily customs, and uncharted edges easy to explore. -->
 
 # {title}
 
