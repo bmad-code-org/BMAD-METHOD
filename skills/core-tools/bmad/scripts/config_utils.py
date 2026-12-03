@@ -261,6 +261,13 @@ def _worktree_counterpart_root(resolved_root: Path) -> Path | None:
     return None if counterpart == resolved_root else counterpart
 
 
+def _holds_checkout(main_root: Path) -> bool:
+    """True when `main_root` is a repository's own working tree, not the folder holding a bare repository."""
+    git_dir = main_root / ".git"
+    bare = _read_raw_git_config_bmad_workspace(git_dir / "config", "core", "bare")
+    return _safe_is_dir(git_dir) and (bare is None or bare.lower() not in ("", "true", "yes", "on", "1"))
+
+
 def find_local_bmad_root(start: Path | None = None, *, stop_at: Path | None = None) -> Path | None:
     """Phase 1 only: walk up `(start, *start.parents)` looking for `_bmad/`, stopping at `stop_at` if given."""
     try:
@@ -400,8 +407,8 @@ def _strip_git_config_inline_comment_and_unquote(raw: str) -> str:
     return "".join(out[:last_significant])
 
 
-def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
-    """Pure-Python INI reader for local git config `[bmad] workspace = ...` (no subprocesses)."""
+def _read_raw_git_config_bmad_workspace(config_path: Path, section: str = "bmad", key: str = "workspace") -> str | None:
+    """Pure-Python INI reader for one local git config value, `[bmad] workspace` by default (no subprocesses)."""
     if not _safe_is_file(config_path):
         return None
     try:
@@ -420,7 +427,7 @@ def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
                 in_bmad = False
                 continue
             header = stripped[1:end].strip()
-            in_bmad = header.lower() == "bmad"
+            in_bmad = header.lower() == section
             # Handle optional `[bmad] workspace = ...` trailing assignment on the header line cleanly.
             remainder = stripped[end + 1 :].strip()
             if not remainder or remainder[0] in ("#", ";"):
@@ -430,12 +437,12 @@ def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
             continue
         if "=" in stripped:
             key_part, val_part = stripped.split("=", 1)
-            if key_part.strip().lower() != "workspace":
+            if key_part.strip().lower() != key:
                 continue
             found = _strip_git_config_inline_comment_and_unquote(val_part)
             continue
         bare_key = stripped.split("#", 1)[0].split(";", 1)[0].strip().lower()
-        if bare_key == "workspace":
+        if bare_key == key:
             found = ""
     return found
 
@@ -627,7 +634,12 @@ def find_outer_workspace_root(project_root: Path, *, fallback_start: Path | None
     )
     if linked is not None and linked != resolved:
         return linked
+    roots = _find_worktree_roots(resolved)
+    nested = roots is not None and _holds_checkout(roots[1]) and roots[0].is_relative_to(roots[1])
     for parent in resolved.parents:
+        # A worktree nested in its main checkout: that checkout is the same repository, not a workspace around it.
+        if nested and parent.is_relative_to(roots[1]) and not parent.is_relative_to(roots[0]):
+            continue
         if _safe_is_dir(parent / "_bmad"):
             return parent
     counterpart = _worktree_counterpart_root(resolved)
