@@ -444,7 +444,7 @@ def resolve_harness(
         return None, "BMad is not set up in this project; pass --harness"
     key = HARNESSES_KEY if name else HARNESS_KEY
     argv = [sys.executable, str(resolver), "--skill", str(SKILL_ROOT), "--project-root", str(bmad_root)]
-    proc = subprocess.run([*argv, "--key", key], capture_output=True, text=True)
+    proc = subprocess.run([*argv, "--key", key], capture_output=True, text=True, encoding="utf-8")
     if proc.returncode != 0:
         return None, f"customization resolver failed: {proc.stderr.strip()[-300:]}"
     found = json.loads(proc.stdout or "{}").get(key)

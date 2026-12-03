@@ -1024,7 +1024,7 @@ def format_human_readable(
                     )
             summary += "\n"
         summary += f"**{total_skills} skills scanned, {total_findings} findings**\n"
-        with open(step_summary, "a", encoding="utf-8") as fh:
+        with open(step_summary, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(summary)
 
     return "\n".join(output), has_high_plus

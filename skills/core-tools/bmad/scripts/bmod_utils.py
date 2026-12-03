@@ -131,7 +131,7 @@ def parse_bmod_file(path: Path, raw: bytes) -> ParsedFile:
     version predates. Neither may stop a skill from installing.
     """
     try:
-        source = raw.decode("utf-8")
+        source = raw.decode("utf-8-sig")
     except UnicodeError as error:
         raise Exception(f"invalid bmod file {path}: {error}") from error
     data = parse_toml(source, path)

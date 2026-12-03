@@ -1,12 +1,12 @@
-"""Every shipped and tooling script maintains Windows-safe file I/O, BOM tolerance, and UTF-8 stdout hygiene.
+"""Repo-wide deterministic file-I/O and cross-platform hygiene checks over `skills/` and `tools/`.
 
-Guards against recurring cross-platform regressions:
-- `Path.write_text()` defaults to CRLF on Windows unless `newline=` is explicit.
-- `tomllib.load()` (binary) and `tomllib.loads()` / `json.loads()` with `encoding="utf-8"` fail on UTF-8 BOM
-  files saved by Windows editors or PowerShell 5.1; require `utf-8-sig`.
-- Printing `json.dumps(..., ensure_ascii=False)` to stdout without reconfiguring UTF-8 crashes on Windows
-  `cp1252` pipes when output contains em-dashes or non-ASCII text.
-- Fixed `.with_suffix("*.tmp")` names collide on concurrent atomic writes.
+Each check enforces a context-free invariant (no cross-variable dataflow heuristics):
+- `Path.write_text()` and text-mode write `open()` specify `newline=` so Windows writes LF/controlled EOLs.
+- Text-mode `open()` and `subprocess.*(..., text=True)` specify explicit `encoding=` (no Windows `cp1252` default).
+- No binary `tomllib.load()`, and inline `tomllib.loads()` / `json.loads()` reads decode with `utf-8-sig`.
+- Every shipped CLI entry point (`if __name__ == "__main__":`) reconfigures stdout for UTF-8 on Windows
+  while preserving its `errors=` handler.
+- No fixed `.with_suffix("*.tmp")` temp filenames in `skills/`.
 """
 
 import ast
@@ -26,14 +26,30 @@ def _production_py_files() -> list[Path]:
     return files
 
 
-def _call_encoding(call: ast.Call) -> str | None:
-    encoding = None
-    if call.args and isinstance(call.args[0], ast.Constant) and isinstance(call.args[0].value, str):
-        encoding = call.args[0].value
+def _call_str_arg(call: ast.Call, pos: int, kw_name: str) -> str | None:
+    if len(call.args) > pos and isinstance(call.args[pos], ast.Constant) and isinstance(call.args[pos].value, str):
+        return call.args[pos].value
     for kw in call.keywords:
-        if kw.arg == "encoding" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
-            encoding = kw.value.value
-    return encoding
+        if kw.arg == kw_name and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+            return kw.value.value
+    return None
+
+
+def _has_main_guard(tree: ast.Module) -> bool:
+    for node in tree.body:
+        if not isinstance(node, ast.If):
+            continue
+        test = node.test
+        if (
+            isinstance(test, ast.Compare)
+            and isinstance(test.left, ast.Name)
+            and test.left.id == "__name__"
+            and len(test.comparators) == 1
+            and isinstance(test.comparators[0], ast.Constant)
+            and test.comparators[0].value == "__main__"
+        ):
+            return True
+    return False
 
 
 class FileIoHygieneTest(unittest.TestCase):
@@ -49,10 +65,61 @@ class FileIoHygieneTest(unittest.TestCase):
                     and isinstance(node.func, ast.Attribute)
                     and node.func.attr == "write_text"
                 ):
-                    kw_names = {kw.arg for kw in node.keywords}
-                    if "newline" not in kw_names:
+                    if "newline" not in {kw.arg for kw in node.keywords}:
                         violations.append(f"{rel}:{node.lineno}: Path.write_text() missing explicit newline=")
         self.assertGreater(len(files), 0, "no scripts found")
+        self.assertEqual(violations, [], "\n".join(violations))
+
+    def test_scripts_set_encoding_and_newline_on_text_open(self):
+        violations: list[str] = []
+        for path in _production_py_files():
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                is_builtin_open = isinstance(node.func, ast.Name) and node.func.id == "open"
+                is_path_open = (
+                    isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "open"
+                    and not (
+                        isinstance(node.func.value, ast.Name)
+                        and node.func.value.id in ("os", "tarfile", "zipfile", "gzip")
+                    )
+                )
+                if not (is_builtin_open or is_path_open):
+                    continue
+                mode = _call_str_arg(node, 1 if is_builtin_open else 0, "mode") or "r"
+                if "b" in mode:
+                    continue
+                kw_names = {kw.arg for kw in node.keywords}
+                if "encoding" not in kw_names:
+                    violations.append(f"{rel}:{node.lineno}: open(mode={mode!r}) missing explicit encoding=")
+                if any(ch in mode for ch in ("w", "a", "x", "+")) and "newline" not in kw_names:
+                    violations.append(f"{rel}:{node.lineno}: open(mode={mode!r}) missing explicit newline=")
+        self.assertEqual(violations, [], "\n".join(violations))
+
+    def test_scripts_set_encoding_on_subprocess_text_mode(self):
+        violations: list[str] = []
+        for path in _production_py_files():
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            for node in ast.walk(tree):
+                if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+                    continue
+                if not (isinstance(node.func.value, ast.Name) and node.func.value.id == "subprocess"):
+                    continue
+                if node.func.attr not in ("run", "Popen", "check_output"):
+                    continue
+                kws = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+                text_mode = any(
+                    isinstance(kws.get(flag), ast.Constant) and kws[flag].value is True
+                    for flag in ("text", "universal_newlines")
+                )
+                if text_mode and "encoding" not in kws:
+                    violations.append(
+                        f"{rel}:{node.lineno}: subprocess.{node.func.attr}(text=True) missing explicit encoding="
+                    )
         self.assertEqual(violations, [], "\n".join(violations))
 
     def test_scripts_read_toml_and_json_with_utf8_sig(self):
@@ -85,7 +152,7 @@ class FileIoHygieneTest(unittest.TestCase):
                         and sub.func.attr in ("read_text", "decode")
                     ):
                         continue
-                    encoding = _call_encoding(sub)
+                    encoding = _call_str_arg(sub, 0, "encoding")
                     if encoding != "utf-8-sig":
                         violations.append(
                             f"{rel}:{sub.lineno}: {module}.loads() uses {sub.func.attr}() with encoding={encoding!r}; "
@@ -93,18 +160,34 @@ class FileIoHygieneTest(unittest.TestCase):
                         )
         self.assertEqual(violations, [], "\n".join(violations))
 
-    def test_shipped_scripts_reconfigure_stdout_when_printing_non_ascii_json(self):
+    def test_shipped_cli_scripts_reconfigure_stdout_with_errors_preserved(self):
         violations: list[str] = []
         for path in sorted(SKILLS_DIR.rglob("*.py")):
-            raw = path.read_text(encoding="utf-8-sig")
-            if "ensure_ascii=False" not in raw:
+            if "assets/test-template.py" in path.as_posix():
                 continue
-            prints_json = any("print(" in line and "ensure_ascii=False" in line for line in raw.splitlines())
-            if prints_json and "reconfigure(" not in raw:
-                rel = path.relative_to(REPO_ROOT).as_posix()
-                violations.append(
-                    f"{rel}: prints json.dumps(..., ensure_ascii=False) without sys.stdout.reconfigure(encoding='utf-8') for Windows"
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+            if not _has_main_guard(tree):
+                continue
+            rel = path.relative_to(REPO_ROOT).as_posix()
+            reconfig_calls = [
+                node
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Call)
+                and (
+                    (isinstance(node.func, ast.Attribute) and node.func.attr == "reconfigure")
+                    or (isinstance(node.func, ast.Name) and node.func.id == "reconfigure")
                 )
+            ]
+            if not reconfig_calls:
+                violations.append(
+                    f"{rel}: CLI script missing sys.stdout.reconfigure(encoding='utf-8', errors=...) for Windows pipes"
+                )
+                continue
+            for call in reconfig_calls:
+                if "errors" not in {kw.arg for kw in call.keywords}:
+                    violations.append(
+                        f"{rel}:{call.lineno}: reconfigure() should pass errors=getattr(stream, 'errors', None) or 'strict'"
+                    )
         self.assertEqual(violations, [], "\n".join(violations))
 
     def test_shipped_scripts_do_not_use_fixed_tmp_suffix(self):
