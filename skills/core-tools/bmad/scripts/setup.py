@@ -205,6 +205,7 @@ CUSTOM_GITIGNORE = "*.user.toml\n"
 # Rendered skills are regenerated on demand, so only this ignore file is committed, and a fresh clone
 # that renders before running setup still has a clean tree.
 RENDER_GITIGNORE = "*\n!.gitignore\n"
+WINDOWS = sys.platform == "win32"
 GITIGNORE_COVERS_USER_CONFIG = frozenset({"*.user.toml", "config.user.toml", "*.toml", "*"})
 SOURCE_READ_LIMIT = 1024 * 1024
 PARALLEL_UPDATE_TIMEOUT = 3.0
@@ -2666,7 +2667,17 @@ def replace_dir(src: Path, dest: Path) -> None:
         return
     # Not mkdtemp: Windows refuses a rename onto an existing directory.
     backup = dest.with_name(f"_bmad.old-{datetime.datetime.now():%Y%m%d-%H%M%S}")
-    dest.rename(backup)
+    try:
+        dest.rename(backup)
+    except PermissionError as error:
+        if not WINDOWS:
+            raise
+        # Windows refuses to move a folder while any process uses something inside it; a missing rename
+        # permission raises the same error, so both causes are named.
+        raise Exception(
+            f"cannot replace {dest.name}: a file or folder inside it may be in use, such as a terminal or editor open "
+            f"there; close it and run setup again, or check that you may rename {dest.name} ({error})"
+        ) from error
     try:
         src.rename(dest)
     except Exception:

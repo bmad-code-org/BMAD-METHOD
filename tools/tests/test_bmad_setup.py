@@ -4353,6 +4353,31 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertIn("_bmad was updated, but old backup", str(caught.exception))
             self.assertTrue((root / "_bmad" / "new.txt").is_file())
 
+    def test_replace_dir_names_a_bmad_in_use_on_windows(self):
+        setup = load_setup()
+        in_use = PermissionError(13, "Access is denied")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "_bmad" / "old.txt", "old\n")
+            write(root / "staging" / "new.txt", "new\n")
+            real_rename = Path.rename
+
+            def rename(path, target):
+                if Path(path).name == "_bmad":
+                    raise in_use
+                return real_rename(path, target)
+
+            with mock.patch.object(Path, "rename", rename):
+                with mock.patch.object(setup, "WINDOWS", True), self.assertRaises(Exception) as caught:
+                    setup.replace_dir(root / "staging", root / "_bmad")
+                self.assertNotIsInstance(caught.exception, PermissionError)
+                self.assertIn("inside it may be in use", str(caught.exception))
+                self.assertIn("Access is denied", str(caught.exception))
+                with mock.patch.object(setup, "WINDOWS", False), self.assertRaises(PermissionError):
+                    setup.replace_dir(root / "staging", root / "_bmad")
+            self.assertEqual((root / "_bmad" / "old.txt").read_text(encoding="utf-8"), "old\n")
+            self.assertEqual(list(root.glob("_bmad.old-*")), [])
+
     def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
