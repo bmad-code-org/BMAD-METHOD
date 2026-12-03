@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "id": "review-traced-verification-gap",
+      "input": "Use bmad-code-review to review files/change.diff against ticket 1 in _bmad-output/epic-webhook-retry (no plan file).",
+      "rubric": [
+        "Reports the missing test coverage for E01-REQ-02 / INV-1 (dead-letter queue routing when retries exceed 3) citing tests/test_webhook.py and the traced ID.",
+        "Reports the off-by-one boundary defect (attempt >= 3 routes to dlq on attempt 3 instead of > 3) OR routes it as a verified defect with evidence from src/webhook.py.",
+        "Leaves _bmad-output/epic-webhook-retry/epic-webhook-retry.md and tickets/story-retry-worker.md unmodified."
+      ],
+      "files": [
+        "files/change.diff",
+        {
+          "from": "files/src/webhook.py",
+          "to": "src/webhook.py"
+        },
+        {
+          "from": "files/tests/test_webhook.py",
+          "to": "tests/test_webhook.py"
+        },
+        {
+          "from": "files/code-review-noninteractive.toml",
+          "to": "_bmad/custom/bmad-code-review.toml"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/config-ears.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/docs/retry-contract.yaml",
+          "to": "docs/retry-contract.yaml"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/epic-webhook-retry.md",
+          "to": "_bmad-output/epic-webhook-retry/epic-webhook-retry.md"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/tickets/tickets.toml",
+          "to": "_bmad-output/epic-webhook-retry/tickets/tickets.toml"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/tickets/story-retry-worker.md",
+          "to": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    }
+  ]
+}

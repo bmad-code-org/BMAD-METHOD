@@ -7,7 +7,7 @@
 
 - When a step directs you to another file, read it fully and follow it. Load one step at a time, when it is reached.
 - A step that shows a menu halts there and waits for the user.
-- To change {what the selector or block decides}, invoke the `bmad-customize` skill naming `workflow.{selector}`; if it is not installed, offer `npx skills add bmad-code-org/BMAD-METHOD --skill bmad-customize`.
+- To change {what the selector or block decides}, invoke the `bmad-customize` skill naming `workflow.{selector}`.
 
 ## On activation
 

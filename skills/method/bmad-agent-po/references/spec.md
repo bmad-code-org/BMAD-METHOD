@@ -1,6 +1,6 @@
 # Requirements
 
-Turns any intent input (PRD, BRD, charter, brief, UX, transcript, `intent.md`, or notes) into a concise container ticket (`program-<slug>.md`, `initiative-<slug>.md`, `epic-<slug>.md`) with `Requirements`, `Constraints`, `Assumption:`, and `Open question:` lines plus backlinked companions. Sofia stays off `bmad-facilitate` and never invents product or UX discovery decisions.
+Turns any intent input (PRD, BRD, charter, brief, UX, transcript, `intent.md`, or notes) into a concise container ticket (`program-<slug>.md`, `initiative-<slug>.md`, `epic-<slug>.md`) with verbatim IDs, `Capabilities` or EARS `Requirements`, EARS `Invariants`, `OKRs`, `Assumption:`, and `Open question:` lines plus backlinked companions. Sofia stays off `bmad-facilitate` and never invents product or UX discovery decisions.
 
 {{ workflow.spec_before }}
 
@@ -8,15 +8,22 @@ Turns any intent input (PRD, BRD, charter, brief, UX, transcript, `intent.md`, o
 
 The workspace is the container the user or calling skill names, else the active container; resolve an id or title as Dispatch in `workflow.md` says.
 
-A missing container file is created first from `{{ workflow.ticket_template }}`, filling Description, Outcome, `Done when` (at this altitude), Boundaries (non-goals), and typed `References` from the input, with open questions in Notes; a later slice revises them. A new top-level container (`program-<slug>/`, `initiative-<slug>/`, or standalone `epic-<slug>/`), named from the input's title, is created and set active per On activation in `workflow.md`.
+{% if workflow.ticket_template %}
+A missing container file is created first from `{{ workflow.ticket_template }}`, filling Description, Outcome, `Done when` (at this altitude), Boundaries (non-goals), and typed `References` from the input, with open questions in Notes; a later slice revises them.
+{% else %}
+A missing program or initiative file is created first from `{{ workflow.initiative_ticket_template }}`, and a missing epic file from `{{ workflow.epic_ticket_template }}`, filling Description, Outcome, OKRs, Invariants, `Done when` (at this altitude), Boundaries (non-goals), and typed `References` from the input, with open questions in Notes; a later slice revises them.
+{% endif %}
+A new top-level container (`program-<slug>/`, `initiative-<slug>/`, or standalone `epic-<slug>/`), named from the input's title, is created and set active per On activation in `workflow.md`.
+
+When loose pre-commitment run folders directly under `{{ config.core.output_folder }}/` (such as `brief-*`, `prfaq-*`, `opportunity-*`, `forge-*`, `brainstorm-*`, or dedicated `research-*`) seeded that new container, offer to move them inside it and cite their moved paths in `sources:` so the work lives and archives together; leave shared or external files in place.
 
 **No input.** Ask for a file path, pasted content, an explanation, or a source.
 
 ## Memory and derivation
 
-`.memlog.md` is append-only, one line per entry; requirements carry their stable `R<n>`. Each run derives the derived lines (`Requirements`, `Constraints`, `Assumption:`, and `Open question:` lines) and every spec-authored companion from the memlog plus the sources it cites.
+`.memlog.md` is append-only, one line per entry; requirements and capabilities keep stable verbatim IDs (`INIT-01..`, `CAP-N`, `E01..`, `E0X-REQ-xx`, `REQ-NN`, or legacy `R<n>` on existing trees). Each run derives the derived lines (`Capabilities`, `Requirements`, `Invariants`, `Assumption:`, and `Open question:` lines; keeping `Constraints` on legacy trees) and every spec-authored companion from the memlog plus cited sources.
 
-On a container, SPEC is the only writer of those derived lines; a change goes to the memlog, never into them by hand. A derive replaces those lines, updates `Done when` from source OKRs or targets, sets `sources:` and `companions:`, adds a References line per companion, and sets `refined: true` on a settled epic.
+On a container, SPEC is the only writer of those derived lines; a change goes to the memlog, never into them by hand. A derive replaces those lines, updates `OKRs` and `Done when` from source OKRs or targets, sets `sources:` and `companions:`, adds a References line per companion, and sets `refined: true` on a settled epic.
 
 It leaves the title, outcome, boundaries, and non-derived Notes (`Decision:`, `Parked:`, `Source conflict:`) untouched. A source id on a line must exist in `sources:`; neither list names the memlog, README files, or process records.
 
@@ -32,19 +39,27 @@ Run `tickets.py status` on the container first when a container file exists; whe
 
 When adopting a `prd-epic` whose `Changes to the parent` is not `None`, update the parent container ticket in the same pass (or name syncing the parent as the immediate next step).
 
-With a `.memlog.md`, this is an update: read the memlog (authority on decisions and requirement ids) and re-read every file in `sources:`; preserve existing ids and give new requirements the next unused `R<n>`. A container with Requirements lines and no memlog is also an update: run `init`, then append each existing derived line keeping its ids.
+With a `.memlog.md`, this is an update: read the memlog (authority on decisions and IDs) and re-read every file in `sources:`; preserve existing IDs (including `R<n>` or `E0X-FR-xx` on legacy v7.0/v7.1 trees, keeping done or dropped tickets untouched) and give new standalone requirements the next unused `REQ-NN` (or next `R<n>` on an existing `R<n>` container). A container with Requirements or Capabilities lines and no memlog is also an update: run `init`, then append each existing derived line keeping its IDs.
 
-An epic whose refinement settled that its parent's lines are its only input (the ids its `covers` names) gets one line per parent id, `R<n> (parent R<m>)`, in the parent's words, with no elicitation, self-validate, or memlog. When the parent changes, re-render those lines from the parent with ids kept.
+An epic whose refinement settled that its parent's lines are its only input (the IDs its `covers` names) keeps those parent IDs verbatim in scope, with no elicitation, self-validate, or memlog. When the parent changes, re-render those lines from the parent with IDs kept.
 
-Pre-sorted inputs keep their separation and stable ids (`R<n>` citing source ids in parentheses), with long tables or details placed in companions:
+Pre-sorted inputs keep their separation and verbatim IDs without minting `R<n>` wrappers, with long tables or details placed in companions:
 
-- `prd-program`: each `INIT-01`.. entry becomes a Requirements line from its outcome; `INV-N` becomes Constraints; wave OKRs set `Done when`.
-- `prd`: each `E01`.. entry becomes a Requirements line from its outcome; `INV-N` becomes Constraints; tiered OKRs + measurement set `Done when`.
-- `prd-epic`: group cohesive `E0X-FR-xx` (or `FR-N`) items into crisp capability `R<n>` lines listing every covered FR id explicitly in parentheses (no vague ranges; keep standalone FRs on their own line, and split when stories would divide one). Give each `Instrumentation` requirement its own `R<n>` line so stories own it via `covers`. Rules and invariants become Constraints; target OKR band and end checks set `Done when`.
-- `brd` / `charter`: `BR-N` becomes Requirements, `RULE-N` becomes Constraints, and `OKR-N` sets `Done when`.
-- Mixed input: sort each claim by the test in Load-bearing into Requirements, Constraints, or a companion.
+- `prd-program`: adopt each `INIT-01..` outcome into `Capabilities`, `INV-N` into `Invariants`, and wave `OKR-N` rows/gates into `OKRs` and `Done when`.
+- `prd`: adopt `CAP-N` and `E01..` entries into `Capabilities`, `INV-N` into `Invariants`, and tiered `OKR-N` rows + measurement into `OKRs` and `Done when`.
+{% if workflow.ticket_template %}
+- `prd-epic`: preserve every `E0X-REQ-xx`, `REQ-NN`, or legacy `E0X-FR-xx` (including failure paths and `(OKR-N)` measurement clauses) verbatim into the configured template's requirements or criteria format; adopt `INV-N` and target `OKR-N` bands.
+- `brd` / `charter`: keep `BR-N`, `RULE-N`, and `OKR-N` verbatim in the configured template's sections.
+- Mixed input: sort load-bearing claims into `Requirements` (`REQ-01..` or `R<n>` in the configured template's format), `Constraints`, or a companion.
 
-Rich input: extract directly into the altitude's shape (Outcome, Requirements, Constraints, `Done when`, Boundaries, typed `References`).
+Rich input: extract directly into the altitude's shape (Outcome, OKRs, Capabilities or Requirements, Constraints, `Done when`, Boundaries, typed `References`).
+{% else %}
+- `prd-epic`: preserve every `E0X-REQ-xx` or `REQ-NN` (including `IF ... THEN` failure paths and `(OKR-N)` measurement clauses; accepting legacy `E0X-FR-xx`) verbatim into `Requirements` in EARS/ASD-STE100 phrasing. Adopt `INV-N` into `Invariants` and target `OKR-N` bands into `OKRs` and `Done when`.
+- `brd` / `charter`: keep `BR-N` in `Requirements` (or `Capabilities` at program/initiative altitude), `RULE-N` in `Invariants`, and `OKR-N` in `OKRs` and `Done when`.
+- Mixed input: sort load-bearing claims into atomic EARS `Requirements` (`REQ-01..` standalone or `E0X-REQ-01..` under an initiative), EARS `Invariants`, or a companion.
+
+Rich input: extract directly into the altitude's shape (Outcome, OKRs, Capabilities or EARS Requirements, EARS Invariants, `Done when`, Boundaries, typed `References`).
+{% endif %}
 
 Read stakes as hobby or personal use, internal, launch, or regulated or contracted. On sparse or non-PRD input with no success measure or OKR, first ask one crisp question — *"What proves this worked and how will we measure it?"* — and walk missing sections one at a time. Never invent product or UX answers or propose picks on open product questions; at regulated or contracted stakes, never invent a regulation, citation, or threshold.
 
@@ -69,18 +84,30 @@ Load-bearing content needing more than one line (tables, diagrams, mockups, deep
 
 ## Spec Law
 
-1. **Each Requirements line says what is possible and what shows it was met.**
+{% if workflow.ticket_template %}
+1. **Each Requirements line states a clear, testable requirement in the configured template's format.**
 2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
-3. **Constraints bend design decisions.**
+3. **Invariants or Constraints bind every child as clear pass/fail rules.**
+{% else %}
+1. **Each Requirements line states an atomic EARS `shall` clause (active voice, named subject, <= 25 words, zero vague qualifiers).**
+2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
+3. **Invariants bind every child in EARS Ubiquitous or Unwanted syntax.**
+{% endif %}
 4. **Boundaries name at least one thing that is out.**
 5. **Each `Done when` check is testable or demonstrable.**
-6. **Requirement ids are never reused or renumbered.**
+6. **Upstream IDs (`INIT-01..`, `CAP-N`, `E01..`, `E0X-REQ-xx`, `REQ-NN`, `INV-N`, `OKR-N`, and legacy `R<n>`) stay verbatim and are never reused or renumbered.**
 7. **Every load-bearing source claim lands in the ticket or a companion.**
 8. **Every sentence in the ticket, companions, and `.memlog.md` carries load-bearing content.**
 
 ## Self-validate
 
 {{ workflow.spec_self_validate }}
+
+{% if workflow.ticket_template %}
+Check open containers against the configured template's requirements format before presenting.
+{% else %}
+Run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) as an advisory check on open containers: fix genuine EARS or clarity gaps while keeping intentional user-approved wording intact.
+{% endif %}
 
 ## When lines change
 

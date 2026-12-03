@@ -129,7 +129,7 @@ def check_repo(project_root: Path) -> RepoReport:
         try:
             raw_bytes = manifest.read_bytes()
             files[name] = setup.parse_bmod_file(manifest, raw_bytes)
-            raw_manifests[name] = tomllib.loads(raw_bytes.decode("utf-8"))
+            raw_manifests[name] = tomllib.loads(raw_bytes.decode("utf-8-sig"))
         except Exception as error:
             problems.append(f"{rel(name)}: the runtime parser rejects this file: {error}")
 
@@ -265,7 +265,7 @@ def with_version(data: dict, version: str) -> dict:
 
 def message_problems(name: str, manifest: Path) -> list[str]:
     """Records in this repo carry both install messages, empty or not, so authors see the fields exist."""
-    table = tomllib.loads(manifest.read_text(encoding="utf-8"))["bmod"]
+    table = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))["bmod"]
     return [
         f"{rel(name)}: [bmod] is missing {key!r}; add it, empty if the module has no message"
         for key in MESSAGE_KEYS
@@ -474,7 +474,7 @@ def routing_problems(name: str, folder: Path, all_topic_ids: set[str]) -> list[s
         return []
     where = f"{place(name)}/{knowledge.ROUTING_NAME}"
     try:
-        data = tomllib.loads(knowledge.read_document(routing_path, folder).decode("utf-8"))
+        data = tomllib.loads(knowledge.read_document(routing_path, folder).decode("utf-8-sig"))
     except (OSError, UnicodeError, ValueError, tomllib.TOMLDecodeError) as error:
         return [f"{where}: cannot read routing.toml: {error}"]
 
@@ -714,7 +714,7 @@ def roster_file_problems(name: str, record: setup.ParsedBmod, folder: Path, fold
     if problem is not None:
         return [f"{where} {problem}"]
     try:
-        party = tomllib.loads(path.read_text(encoding="utf-8"))
+        party = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
         return [f"{where}: cannot read roster: {error}"]
     return [f"{where}: {problem}" for problem in roster_problems(party, folders)]

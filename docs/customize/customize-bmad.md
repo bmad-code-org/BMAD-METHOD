@@ -34,7 +34,7 @@ You need BMad installed and set up in your project (see [Install BMad](../start/
 
 ## What You Can Customize
 
-Every customization falls into one of four areas:
+Every customization falls into one of these areas:
 
 | What you want to change | How to do it | Examples |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Changes to an agent apply whenever that agent is active. Changes to a single wor
 
 Every structured document across BMad Method (Mary, John, Sally, and Winston), [Founder](../founder/founder.md) (Nadia), and [Creative](../creative/creative.md) (Clio) runs through one shared facilitation skill (`bmad-facilitate`) and a markdown template per document type.
 
-- To change one document type (for example, adding a Support Readiness section to every PRD), tell `bmad-customize` what the document needs. It writes a small template extension in `_bmad/custom/facilitate-templates/` so future updates to the shipped template still reach you. See [Customize a Document for Your Team](./customize-a-document-for-your-team.md).
+- To change one document type (for example, adding a Support Readiness section to every PRD), tell `bmad-customize` what the document needs. It writes a small template extension in `_bmad/custom/facilitate-templates/` so future updates to the shipped template still reach you. See [Customize Facilitation for Your Team](./customize-a-document-for-your-team.md).
 - To change settings across every facilitated document (such as default review standards, external handoffs, visuals, HTML views, or a personal voice guide), ask `bmad-customize` to update `bmad-facilitate`.
 - To configure a project-wide brand or design system for HTML outputs, run `bmad setup` to set the core tools design system path.
 
@@ -81,7 +81,7 @@ To build custom personas, themed casts, or reusable focus groups, ask `bmad-part
 
 ## Shared Project Configuration
 
-Shared project settings such as where BMad writes output, your active initiative, and module setup answers are initialized by `bmad setup` (writing team defaults to `_bmad/config.toml` and personal choices to `_bmad/custom/config.user.toml`). To override central or module settings afterward — including team overrides in `_bmad/custom/config.toml`, personal overrides in `_bmad/custom/config.user.toml`, or defaults declared in `[bmod.config_defaults]` — ask `bmad-customize` or `bmad`, without editing `_bmad/config.toml` manually.
+Shared project settings, such as the output folder and module setup answers, are initialized by `bmad setup` (writing team defaults to `_bmad/config.toml` and personal choices to `_bmad/custom/config.user.toml`). To set or switch your active initiative, ask the BMad Agent. To override central or module settings afterward — including team overrides in `_bmad/custom/config.toml`, personal overrides in `_bmad/custom/config.user.toml`, or defaults declared in `[bmod.config_defaults]` — ask `bmad-customize` or `bmad`, without editing `_bmad/config.toml` manually.
 
 ## How Configuration Layers Work
 

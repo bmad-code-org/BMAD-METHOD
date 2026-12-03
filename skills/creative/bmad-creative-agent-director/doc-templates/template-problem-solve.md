@@ -27,7 +27,7 @@ updated: ""
 
 <!-- done when: The root contradiction is explicit, solutions address leverage points rather than symptoms, and a small cheap validation test is defined. -->
 
-<!-- layout: Causal & Contradiction Map HTML for whoever owns the fix. Centerpiece: an interactive SVG causal map with its feedback loops and the bottleneck lit up, beside a Contradiction Breaker panel showing the trade-off and how it breaks. Ranked resolution cards carry their first test. -->
+<!-- layout: Causal and contradiction map for whoever owns the fix — highlighting feedback loops and the bottleneck alongside how the core contradiction breaks and the ranked resolutions with their first test. -->
 
 # {title}
 

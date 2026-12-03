@@ -40,7 +40,7 @@ Scalars override, arrays append, arrays of tables merge by `code` or `id`. No bo
 
 Reading is the resolver's job; writing is the `bmad-customize` skill's, which authors the override files under `_bmad/custom/` for any skill with a `customize.toml`. A skill never writes there, never merges its own TOML, and never carries a second code path for when `_bmad/` is absent: it offers setup. The one exception: a memory agent writes its own `[[agent.dominion]]` entries, each restated whole, to its own `_bmad/custom/<skill>.toml` or `.user.toml`, because First Breath settles them in character.
 
-When users will change a value, the body says so in one line: invoke the `bmad-customize` skill naming the key, and if it is not installed offer `npx skills add bmad-code-org/BMAD-METHOD --skill bmad-customize`.
+When users will change a value, the body says so in one line: invoke the `bmad-customize` skill naming the key.
 
 ## bmod.toml
 

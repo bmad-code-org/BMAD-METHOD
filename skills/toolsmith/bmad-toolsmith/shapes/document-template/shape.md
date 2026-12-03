@@ -29,7 +29,7 @@ The agent adds a persona and domain knowledge; the engine does the facilitation,
   - every template of its that fits, not its pick unless the user named one: `uv run "{project-root}/_bmad/scripts/list_templates.py" --libraries-of "<bmad-facilitate's folder>" <its libraries> --project-root "{project-root}" --root "<each skills folder the host has active>" --agent <skill> --brief`;
   - its libraries: its `assets/` and resolved `[workflow] template_libraries`, when it has either;
   - headless when it is, and the next steps to name at close.
-- With a `bmod.toml`, `bmad-facilitate` is in `required_skills`; not installed, the agent offers `npx skills add bmad-code-org/BMAD-METHOD --skill bmad-facilitate`.
+- With a `bmod.toml`, `bmad-facilitate` is in `required_skills`.
 - `[workflow] template_libraries` only for an agent shared beyond the project whose templates may live elsewhere.
 - A rendered agent passes no output path; the engine's default puts each document in its own folder under the initiative's. A memory agent hands off from one capability file, its persona from the sanctum.
 

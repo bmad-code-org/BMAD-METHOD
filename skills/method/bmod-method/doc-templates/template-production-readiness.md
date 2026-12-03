@@ -32,7 +32,7 @@ updated: ""
 
 <!-- done when: Criticality and SLOs are stated; every applicable resilience failure mode has a verified status; capacity ceiling and first bottleneck are named; alerts and tested recovery exist; and every blocker has an owner or blocks launch. -->
 
-<!-- layout: Launch Readiness Gate dashboard highlighting the Go / Conditional Go / No-Go verdict banner, SLO targets, resilience status matrix, and launch-blocker tracker. -->
+<!-- layout: Lead with the Go / Conditional Go / No-Go verdict so a release owner reads the gate call first, followed by SLO targets, resilience readiness, and open launch blockers. -->
 
 # {title}
 

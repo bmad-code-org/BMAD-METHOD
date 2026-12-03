@@ -25,7 +25,7 @@ updated: ""
 
 <!-- inputs: Shipped frontend components/routes/styles, screenshots or recordings in `imports/`, support complaints/user feedback, and governing `DESIGN.md`/`EXPERIENCE.md` (if any). -->
 
-<!-- layout: Interactive Executive UX Audit Scorecard with clickable 6-dimension health ratings (`Strong`, `Adequate`, `Friction`, `Broken`), severity filters across findings, and copyable bounded `bmad-build` remediation cards. -->
+<!-- layout: Interactive UX audit scorecard with clickable 6-dimension health ratings (`Strong`, `Adequate`, `Friction`, `Broken`), severity filters across findings, and copyable bounded `bmad-build` remediation prompts. -->
 
 <!-- writing:
   - Score every dimension cleanly: `Strong`, `Adequate`, `Friction`, or `Broken` with concrete `file:line`, screen, or screenshot citations.

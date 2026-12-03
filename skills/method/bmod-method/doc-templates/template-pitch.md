@@ -26,7 +26,7 @@ updated: ""
 
 <!-- done when: A builder could start without asking what is in or out, and every known rabbit hole has a patch or a no-go. -->
 
-<!-- layout: Shape Up pitch sheet: header paired with a prominent Appetite badge card, focused story flow for problem and solution (including any fat-marker visuals), a warning callout for rabbit holes, and a clear boundary panel for no-gos. -->
+<!-- layout: Keep the Shape Up reading flow — Appetite prominent up front alongside the problem and solution story (with fat-marker visuals), and rabbit holes and no-gos clearly separated as boundaries. -->
 
 # {title}
 

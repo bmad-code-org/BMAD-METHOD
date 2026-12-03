@@ -66,7 +66,7 @@ def skill_folders(root: Path) -> list[Path]:
 
 def load_manifest(path: Path) -> dict:
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise SystemExit(f"scan_config_reads: {path} does not parse: {error}") from None
 

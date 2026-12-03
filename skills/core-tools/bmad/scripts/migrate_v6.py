@@ -25,6 +25,7 @@ import argparse
 import contextlib
 import datetime
 import importlib.util
+import itertools
 import os
 import re
 import shutil
@@ -67,6 +68,7 @@ rmtree_force = _setup.rmtree_force
 skill_folders = _setup.skill_folders
 unlink_force = _setup.unlink_force
 write_force = _setup.write_force
+encode_like = _setup.encode_like
 write_text = _setup.write_text
 
 
@@ -110,9 +112,9 @@ RETIRED_CUSTOM_KEYS = {
     ),
 }
 RETIRED_CUSTOM_NOTE = (
-    "{file}: {keys} are keys of retired skills and were dropped; bmad-agent-po reads ticket_template, "
-    "the one template for an initiative, epic or story, and <capability>_after (spec_after, tickets_after, ...) "
-    "in place of on_complete."
+    "{file}: {keys} are keys of retired skills and were dropped; bmad-agent-po reads initiative_ticket_template, "
+    "epic_ticket_template, and story_ticket_template (or ticket_template as a legacy single-template override for "
+    "all altitudes), and <capability>_after (spec_after, tickets_after, ...) in place of on_complete."
 )
 # `[workflow]` keys of the retired skills that the agent reads under `[agent]`; they move there, values kept.
 MOVED_CUSTOM_KEYS = {
@@ -326,16 +328,31 @@ def backup_bmad(project_root: Path) -> Path:
     """Copy `_bmad/` into a new `.v6-v7-migration-backup-<datetime>/`, which the method migration reuses.
     Its `.gitignore` keeps the copy, personal settings included, out of every commit."""
     now = datetime.datetime.now()
-    backup = project_root / f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M}"
-    if present(backup):
-        base = f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M%S}"
-        backup = project_root / base
-        suffix = 1
-        while present(backup):
-            backup = project_root / f"{base}-{suffix}"
-            suffix += 1
-    shutil.copytree(project_root / "_bmad", backup / "_bmad", symlinks=True)
+    base = f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M%S}"
+    names = itertools.chain((f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M}", base), (f"{base}-{n}" for n in itertools.count(1)))
+    for name in names:
+        backup = project_root / name
+        try:
+            backup.mkdir()  # exclusive, so a run that overlaps another never shares, or removes, its backup
+        except FileExistsError:
+            continue
+        break
+    # The ignore file goes first, so even a copy that fails partway is never committed.
     write_text(backup / ".gitignore", "*")
+    try:
+        shutil.copytree(project_root / "_bmad", backup / "_bmad", symlinks=True)
+    except (OSError, shutil.Error) as error:
+        failures = error.args[0] if isinstance(error, shutil.Error) and error.args else None
+        cause = f"{failures[0][0]}: {failures[0][2]}" if isinstance(failures, list) and failures else error
+        # The copy goes before the ignore file, so a removal that stops partway leaves nothing unignored.
+        try:
+            if present(backup / "_bmad"):
+                rmtree_force(backup / "_bmad")
+            rmtree_force(backup)
+            left = ""
+        except OSError:
+            left = f"; the partial copy left in {backup.name}/ is ignored by git and can be deleted"
+        raise Exception(f"could not back up _bmad/ ({cause}); nothing was removed{left}") from error
     return backup
 
 
@@ -1149,12 +1166,14 @@ def memlog_body(path: Path) -> str:
 
 
 def append_text(path: Path, text: str) -> None:
-    """Add text at the end of the file, on its own line. The memlog is append-only, so nothing above is touched."""
+    """Add text at the end of the file, on its own line, in the file's line ending. The memlog is append-only, so
+    nothing above is touched."""
     if not text:
         return
-    with path.open("r+", encoding="utf-8") as handle:
+    with path.open("r+b") as handle:
         current = handle.read()
-        handle.write(("" if not current or current.endswith("\n") else "\n") + text)
+        lead = "" if not current or current.endswith(b"\n") else "\n"
+        handle.write(encode_like(lead + text, current.removeprefix(b"\xef\xbb\xbf")))
 
 
 def append_force(path: Path, text: str) -> None:

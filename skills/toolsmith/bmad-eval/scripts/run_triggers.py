@@ -94,6 +94,7 @@ def write_synthetic_skill(skills_dir: Path, skill_name: str, description: str, t
         f"# {skill_name}\n\nThis skill handles: {description}\n\n"
         f"Begin your reply with the exact token `{token}`, then continue.\n",
         encoding="utf-8",
+        newline="\n",
     )
     return clean_name
 

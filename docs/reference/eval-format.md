@@ -157,7 +157,7 @@ home_files = [".codex/auth.json"]
 
 ## Run Folders
 
-Each run creates a dated folder under the skill's own `.eval-results/` folder (`<skill>/.eval-results/`; matrix runs use `<project>/.eval-results/`, or `~/bmad-evals/` outside a project, and `workflow.reports_folder` overrides both). `.eval-results/` writes its own `.gitignore` and is never staged into a clean room with `run.json` recording the harness command. Each case or trigger attempt folder contains:
+Each run creates a dated folder under the skill's own `.eval-results/` folder (`<skill>/.eval-results/`; matrix runs use `<project>/.eval-results/`, or `~/bmad-evals/` outside a project, and `workflow.reports_folder` overrides both). `.eval-results/` writes its own `.gitignore` and is never staged into a clean room. Each run folder has a `run.json` recording the harness command. Each case or trigger attempt folder contains:
 
 | File | Holds |
 | --- | --- |

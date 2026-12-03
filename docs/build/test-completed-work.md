@@ -41,7 +41,7 @@ The skill follows whatever test framework your repository already uses. If no te
 ### What a run does
 
 1. The skill chooses what to test from your prompt, a ticket awaiting review, or the changes on your current branch, asking only if none of those makes the target clear.
-2. It proposes one-sentence test scenarios and waits for your confirmation before writing code.
+2. It proposes one-sentence test scenarios — tagged with verbatim `REQ`, `INV`, and `OKR` IDs (or legacy `R<n>` / `FR` IDs from Given/When/Then stories) when derived from a ticket — and waits for your confirmation before writing code.
 3. It inspects how your project already writes tests and runs the current suite once first.
 4. It writes one test per scenario, exercising the app the way a real user or API client does, with each test managing its own setup data so tests pass in any order.
 5. It runs the new tests twice to verify they are deterministic and not flaky, and if a new test catches a real bug in your app, it reports the bug and keeps the failing test rather than weakening the assertion.

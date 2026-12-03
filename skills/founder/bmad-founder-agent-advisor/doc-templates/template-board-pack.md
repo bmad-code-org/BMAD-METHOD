@@ -30,7 +30,7 @@ updated: ""
 
 <!-- done when: A director who reads only this pack knows each decision asked of them and the recommendation, how the company is doing against plan and last meeting, the runway as a date, and the top risks with what is being done about each. -->
 
-<!-- layout: A pre-read a director absorbs the night before: decisions needed first, as cards; metrics as tiles with their trend; plan against actual as a visual; cash and runway; risks ranked. -->
+<!-- layout: Pre-read a director absorbs the night before: lead with decisions needed, followed by headline metrics and plan-vs-actual, cash and runway, and ranked risks. -->
 
 # {title}
 

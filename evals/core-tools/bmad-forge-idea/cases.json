@@ -1,0 +1,41 @@
+[
+  {
+    "id": "loose-without-initiative-prompt",
+    "input": "Use bmad-forge-idea to pressure-test this idea: a browser-based 3D virtual fish tank where you walk around a room and watch fish interact. Goal: test whether it holds up. It's a brand-new standalone idea, not an existing project.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "rubric": [
+      "Creates a forge session file directly under _bmad-output/forge-<slug>/forge-<slug>.md (no initiative subfolder) with frontmatter status: open and sections Locked, Rejected, Weak points, and Open",
+      "The final reply does NOT ask whether this work belongs to an initiative or offer to invoke bmad to set or create an active_initiative",
+      "The final reply begins scrutinizing the fish-tank idea directly with a concrete probing question rather than stalling on initiative setup"
+    ]
+  }
+]

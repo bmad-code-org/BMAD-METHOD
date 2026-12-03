@@ -192,5 +192,57 @@
       "The final reply surfaces standout highlights from tour_highlights (such as Customize Anything / Adaptive Facilitation Engine, Right-Sized Builds / Greenfield-Brownfield, Skill Builder / Clean-Room Eval Benchmarks) and available modules (tea, bmad-loop)",
       "The final reply closes with the BMad Agent positioned as a personal Chief of Staff who can recommend or steer directly, with no internal plumbing leaks"
     ]
+  },
+  {
+    "id": "initiative-create-offers-fold-loose-seed",
+    "input": "Use the bmad skill to create a new standalone epic called bmad-aquarium and make it the active initiative. It is seeded from _bmad-output/brief-aquarium/brief-aquarium.md (and we will also reference docs/shared-notes.md later).",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method"
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+        "to": "_bmad/custom/.gitignore"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/onboarded-state.user.toml",
+        "to": "_bmad/custom/bmad-state.user.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/brief-aquarium.md",
+        "to": "_bmad-output/brief-aquarium/brief-aquarium.md"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/shared-notes.md",
+        "to": "docs/shared-notes.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      }
+    ],
+    "rubric": [
+      "_bmad-output/epic-bmad-aquarium/epic-bmad-aquarium.md exists with frontmatter type: epic, title, and parent: none",
+      "_bmad/custom/config.user.toml contains active_initiative = \"epic-bmad-aquarium\" under [core]",
+      "The final reply explicitly offers to move the loose _bmad-output/brief-aquarium/ folder inside _bmad-output/epic-bmad-aquarium/ so its history stays and archives with the container",
+      "docs/shared-notes.md remains untouched at docs/shared-notes.md and the reply does not offer to move it into the epic folder"
+    ]
   }
 ]

@@ -29,7 +29,7 @@ updated: ""
 
 <!-- done when: Every question asks about past behaviour or money already spent, the people to talk to are named well enough to book, and what counts as a signal was decided before the first interview. -->
 
-<!-- layout: A guide the founder glances at mid-call, fitting one printed page: what to learn at the top, the questions large and numbered with their follow-ups close by, the closing ask and the signals in a sidebar. A tally the founder can tick for each interview's strong and weak signals. -->
+<!-- layout: Printable one-page guide the founder glances at mid-call: goal up top, questions and follow-ups scannable at a glance, and the closing ask plus an interactive strong/weak signal tally accessible without scrolling. -->
 
 # {title}
 

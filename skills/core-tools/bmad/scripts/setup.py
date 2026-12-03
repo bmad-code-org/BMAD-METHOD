@@ -187,6 +187,7 @@ SHARED_SCRIPTS = frozenset(
     {
         "bmod_utils.py",
         "config_utils.py",
+        "detect_env.py",
         "frontmatter.py",
         "knowledge.py",
         "list_templates.py",
@@ -204,6 +205,7 @@ CUSTOM_GITIGNORE = "*.user.toml\n"
 # Rendered skills are regenerated on demand, so only this ignore file is committed, and a fresh clone
 # that renders before running setup still has a clean tree.
 RENDER_GITIGNORE = "*\n!.gitignore\n"
+WINDOWS = sys.platform == "win32"
 GITIGNORE_COVERS_USER_CONFIG = frozenset({"*.user.toml", "config.user.toml", "*.toml", "*"})
 SOURCE_READ_LIMIT = 1024 * 1024
 PARALLEL_UPDATE_TIMEOUT = 3.0
@@ -1131,11 +1133,55 @@ def present(path: Path) -> bool:
     return path.exists() or is_link(path)
 
 
+def shipped_in(folder: Path) -> set[str]:
+    """The skills a module record in this skills folder still lists and does not retire. A record shadowed by a newer
+    copy in another root (an older global install behind a project one) still ships these to every other project
+    using that folder, so a skill the newer copy retired is not retired here. A record another record in the folder
+    retired was replaced whole and ships nothing, as in `retired_skills()`."""
+    records: list[tuple[InstalledFile, set[str]]] = []
+    try:
+        siblings = sorted(folder.iterdir())
+    except OSError:
+        return set()
+    for sibling in siblings:
+        try:
+            parsed = read_bmod_file(sibling / MANIFEST_NAME)
+            retired = read_retired_file(sibling) if parsed is not None and parsed.bmod is not None else None
+        except Exception:  # an unreadable record protects nothing; the check reports it as a problem
+            continue
+        if parsed is not None and retired is not None:
+            gone = {rename.old for rename in retired.renamed} | set(retired.removed)
+            records.append((InstalledFile(sibling.name, sibling, sibling / MANIFEST_NAME, parsed), gone))
+    replaced = set().union(*(gone for _, gone in records))
+    return {
+        name
+        for record, gone in records
+        if record.folder not in replaced
+        for name in member_names(record)
+        if name not in gone
+    }
+
+
+def retired_paths(folders: tuple[Path, ...], name: str, shipped: dict[Path, set[str]]) -> list[Path]:
+    """Copies of a retired skill to remove: present, and not shipped by a module record in their own folder.
+    `shipped` caches `shipped_in()` per folder for one report or removal."""
+    paths = []
+    for folder in folders:
+        if not present(folder / name):
+            continue
+        if folder not in shipped:
+            shipped[folder] = shipped_in(folder)
+        if name not in shipped[folder]:
+            paths.append(folder / name)
+    return paths
+
+
 def retirement_report(
     project_root: Path, skill_root: Path, installation: Installation, retired: tuple[Retired, ...]
 ) -> Retirement:
     """Where the retired skills are still installed or customized, and what setup does about it."""
     folders = skill_folders(project_root, installation)
+    shipped: dict[Path, set[str]] = {}
     custom = project_root / "_bmad" / "custom"
     plain_custom = custom.is_dir() and not is_link(custom)
     in_use: list[dict[str, object]] = []
@@ -1144,7 +1190,7 @@ def retirement_report(
     unused: list[tuple[str, str]] = []
     used: set[str] = set()
     for skill in retired:
-        paths = [folder / skill.name for folder in folders if present(folder / skill.name)]
+        paths = retired_paths(folders, skill.name, shipped)
         if paths:
             used.add(skill.name)
             in_use.append(
@@ -1220,7 +1266,8 @@ def remove_retired(
         if name not in retired:
             raise Exception(f"{name!r} is not a renamed or removed skill of an installed module")
     folders = skill_folders(project_root, installation)
-    targets = [(name, folder / name) for folder in folders for name in names if present(folder / name)]
+    shipped: dict[Path, set[str]] = {}
+    targets = [(name, path) for name in names for path in retired_paths(folders, name, shipped)]
     return {"mode": "remove-retired", **remove_skill_paths(project_root, folders, targets)}
 
 
@@ -1271,13 +1318,21 @@ def remove_skill_paths(
         if lock_file not in locks:
             locks[lock_file] = read_skills_lock(lock_file)
     removed: list[str] = []
+    failure: Exception | None = None
     for _name, path in targets:
-        if is_link(path) or path.is_file():
-            unlink_force(path)
-        elif path.is_dir():
-            rmtree_force(path)
-        else:
-            continue
+        try:
+            if is_link(path) or path.is_file():
+                unlink_force(path)
+            elif path.is_dir():
+                rmtree_force(path)
+            else:
+                continue
+        except OSError as error:
+            # The locks still drop what is gone, so a skill deleted before the failure never stays listed.
+            failure = Exception(
+                f"could not remove {shown_path(path, project_root)} ({error}); close what holds it, then run again"
+            )
+            break
         removed.append(shown_path(path, project_root))
     changed: list[dict[str, object]] = []
     for lock_file, lock in locks.items():
@@ -1293,9 +1348,12 @@ def remove_skill_paths(
             continue
         for name in dropped:
             del lock["skills"][name]
-        ending = "\n" if lock_file.read_text(encoding="utf-8").endswith("\n") else ""
-        lock_file.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + ending, encoding="utf-8")
+        old = lock_file.read_bytes()
+        ending = "\n" if old.endswith(b"\n") else ""
+        lock_file.write_bytes(encode_like(json.dumps(lock, indent=2, ensure_ascii=False) + ending, old))
         changed.append({"file": shown_path(lock_file, project_root), "entries_removed": dropped})
+    if failure is not None:
+        raise failure
     return {"removed": removed, "locks": changed}
 
 
@@ -1304,7 +1362,7 @@ def read_skills_lock(path: Path) -> dict | None:
     if not path.is_file():
         return None
     try:
-        lock = json.loads(path.read_text(encoding="utf-8"))
+        lock = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise Exception(f"cannot read {path}: {error}") from error
     if not isinstance(lock, dict) or not isinstance(lock.get("skills"), dict):
@@ -2665,7 +2723,17 @@ def replace_dir(src: Path, dest: Path) -> None:
         return
     # Not mkdtemp: Windows refuses a rename onto an existing directory.
     backup = dest.with_name(f"_bmad.old-{datetime.datetime.now():%Y%m%d-%H%M%S}")
-    dest.rename(backup)
+    try:
+        dest.rename(backup)
+    except PermissionError as error:
+        if not WINDOWS:
+            raise
+        # Windows refuses to move a folder while any process uses something inside it; a missing rename
+        # permission raises the same error, so both causes are named.
+        raise Exception(
+            f"cannot replace {dest.name}: a file or folder inside it may be in use, such as a terminal or editor open "
+            f"there; close it and run setup again, or check that you may rename {dest.name} ({error})"
+        ) from error
     try:
         src.rename(dest)
     except Exception:
@@ -2751,17 +2819,18 @@ def ensure_plain_tree(dest: Path, source: PlainTree) -> None:
 
 
 def write_text(path: Path, content: str) -> None:
+    """Write a small file setup creates, LF on every platform; `Path.write_text` would use the platform's ending."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        content if content.endswith("\n") else content + "\n",
-        encoding="utf-8",
-    )
+    text = content if content.endswith("\n") else content + "\n"
+    path.write_bytes(text.replace("\r\n", "\n").encode("utf-8"))
 
 
 def write_force(path: Path, content: str, *, ensure_newline: bool = True, private: bool = False) -> None:
-    """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links."""
+    """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links. An existing
+    file keeps its line endings and byte-order mark (see `encode_like`); a new one is LF on every platform."""
     text = content if (not ensure_newline or content.endswith("\n")) else content + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
+    data = encode_like(text, path.read_bytes() if path.is_file() and not is_link(path) else None)
     if private and sys.platform != "win32" and not path.exists() and not is_link(path):
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         fd_owned = False
@@ -2772,7 +2841,7 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
                 pass
             fd_owned = True
             with os.fdopen(fd, "wb") as handle:
-                handle.write(text.encode("utf-8"))
+                handle.write(data)
         except Exception:
             if not fd_owned:
                 try:
@@ -2782,19 +2851,33 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
             raise
         return
     try:
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(data)
     except PermissionError:
         if is_link(path) or not path.exists():
             raise
         os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(data)
+
+
+def encode_like(text: str, old: bytes | None) -> bytes:
+    """Text as the file held it: CRLF when most of its old lines ended so, a byte-order mark kept when it had one,
+    LF for a new file on every platform."""
+    # A caller that read the file as plain utf-8 still holds its mark; it is added back once, from the old bytes.
+    data = text.removeprefix("\ufeff").replace("\r\n", "\n").encode("utf-8")
+    crlf = old.count(b"\r\n") if old else 0
+    if crlf and crlf > old.count(b"\n") - crlf:
+        data = data.replace(b"\n", b"\r\n")
+    if old and old.startswith(b"\xef\xbb\xbf"):
+        data = b"\xef\xbb\xbf" + data
+    return data
 
 
 def ensure_file(path: Path, content: str) -> None:
     if is_link(path):
         unlink_force(path)
     elif path.is_file():
-        existing = path.read_text(encoding="utf-8")
+        # utf-8-sig, as every config reader: PowerShell 5.1 and some editors save a byte-order mark.
+        existing = path.read_text(encoding="utf-8-sig")
         filled = fill_toml(existing, content)
         if filled == existing:
             return

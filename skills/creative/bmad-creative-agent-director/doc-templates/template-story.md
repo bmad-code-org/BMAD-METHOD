@@ -27,7 +27,7 @@ updated: ""
 
 <!-- done when: The central want faces irreversible turns, sensory details cash every abstract theme, and every section is settled cleanly. -->
 
-<!-- layout: Beat Board HTML for the writer who drafts from it. Centerpiece: an SVG tension curve across the arc with each beat card hung on it at its height and the turning points marked. A sensory and motif rail runs alongside. Styled to the story's own tone, and printable as a beat sheet. -->
+<!-- layout: Printable Beat Board styled to the story's own tone, anchored by a visual tension curve across the arc with turning points marked and a sensory/motif companion track. -->
 
 # {title}
 

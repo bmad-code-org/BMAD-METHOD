@@ -27,7 +27,7 @@ updated: ""
 
 <!-- done when: Reading only slide assertion headlines tells the complete arc, no frame falls back to a bullet dump, and speaker notes match the slot. -->
 
-<!-- layout: Interactive HTML deck for the presenter in the room: full-viewport slides driven by arrow keys and clicks, an `N` key notes drawer synced to each slide's blockquote, and one-slide-per-page print. Each slide gets its own visual treatment (hero number, staged SVG diagram, split comparison, timeline, illustration, or a generated image when an image tool is available) in the deck's palette, or the project's design system when one is set. -->
+<!-- layout: Full-viewport interactive slide deck driven by arrow keys and click, with an `N`-key speaker-notes drawer synced to each slide's blockquote and one-slide-per-page print — giving each slide its own tailored visual treatment rather than repetitive text cards. -->
 
 # {title}
 

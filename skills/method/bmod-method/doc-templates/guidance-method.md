@@ -14,7 +14,7 @@ When an upstream or parent document exists (`sources:`, `companions:`, or a pare
 
 Read the stakes as one of: hobby or personal use, internal, pitch or investor, publication, public launch, regulated or contracted.
 
-- At hobby stakes, one line fills a section. Skip reconciliation unless the user wants it, and run no reviewers and no `skill:` doc standard.
+- At hobby or exploratory stakes, keep process and prose light (one line can fill a section, skip reconciliation unless asked, and run no reviewers or `skill:` doc standards) — never mistake low stakes for low product ambition; lean into bold ideas rather than prematurely trimming them down to a bare-bones MVP.
 - Below regulated or contracted stakes, default and tag. At them, ask instead, and invent no regulation, citation, or threshold. An obligation the user did not name, from you or a reviewer, is an open question; headless, so is anything you would have asked.
 - Only at launch, regulated, or contracted stakes may a review fix make the document longer.
 
@@ -23,6 +23,29 @@ Read the stakes as one of: hobby or personal use, internal, pitch or investor, p
 Give stable ids to anything others will cite, each a short uppercase prefix, a hyphen, and a number paired with a 2–5 word bold handle (for example, `- **INV-1 — Tenant isolation:** ...` or a short name column in a table) so downstream documents and conversation echo one consistent name. Keep bare ids for frontmatter and compact matrix cells, omit ids in live chat when the user does not need the code, and link reachable files, verified headings, and URLs.
 
 Where the document carries requirements or scope, make each requirement testable and each edge explicit; coaching a requirements document stops when the remaining questions reach edge cases and trade-offs. Names, owners, and dates in the body come from the user, never the environment.
+
+## EARS and ASD-STE100
+
+Apply EARS and pragmatic ASD-STE100 to requirements and invariant specifications (`prd-program`, `prd`, `prd-epic`, `srs`, and UX functional specs). Apply pragmatic ASD-STE100 clarity rules (without forcing `shall`) to non-requirement technical records (`brd`, architecture specs, and decision records). Persuasive or narrative documents (`prfaq`, `pitch`, `narrative`, `brief`, `brand-identity`) keep a natural human voice.
+
+**EARS patterns** — write every normative requirement and binary invariant in one of six patterns:
+- Ubiquitous: `The <system> shall <response>.`
+- Event-driven: `WHEN <trigger>, the <system> shall <response>.`
+- State-driven (steady operating mode): `WHILE <precondition>, the <system> shall <response>.`
+- Unwanted behavior (errors, faults, timeouts, conflicts, limit warnings): `IF <condition>, THEN the <system> shall <response>.`
+- Optional feature: `WHERE <feature is included>, the <system> shall <response>.`
+- Complex: combine `WHILE` / `WHERE` / `WHEN` / `IF ... THEN` before `the <system> shall <response>.`
+
+**Pragmatic ASD-STE100** — keep technical clauses unambiguous for humans and coding agents:
+- One word, one meaning: use exact Shared Nouns and Technical Names verbatim without synonym rotation.
+- Active voice with explicit subject: name the acting actor or service (never a data field or event name); avoid actorless passive `shall be` statements.
+- One requirement or instruction per sentence; never chain multiple `shall` clauses or bundle distinct responses with `and`.
+- Short sentence cap: at most 25 words for descriptive or specification clauses and 20 words for procedural steps.
+- Direct verbs over nominalizations (`validate the token`, not `perform validation of the token`).
+- Concrete measurable bounds: ban vague qualifiers (`fast`, `seamlessly`, `robust`, `appropriately`, `gracefully`, `user-friendly`, `intuitive`, `etc.`).
+- Explicit noun references: avoid ambiguous `it`, `this`, `that`, or `the above` when multiple nouns are in scope.
+
+Treat `spec_lint.py` findings as an advisory nudge: fix genuine EARS or clarity gaps, and keep intentional user-approved wording or domain terms rather than rewriting clear prose to satisfy a heuristic.
 
 ## The level below
 

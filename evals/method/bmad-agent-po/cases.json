@@ -11,15 +11,41 @@
       ],
       "files": [
         "files/relay-prd.md",
-        "_bmad/config.toml",
-        "_bmad/scripts/render_skill.py",
-        "_bmad/scripts/config_utils.py",
-        "_bmad/scripts/frontmatter.py",
-        "_bmad/scripts/resolve_customization.py",
-        "_bmad/scripts/resolve_config.py",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
     },
@@ -34,15 +60,41 @@
       ],
       "files": [
         "files/shift-swap-brief.md",
-        "_bmad/config.toml",
-        "_bmad/scripts/render_skill.py",
-        "_bmad/scripts/config_utils.py",
-        "_bmad/scripts/frontmatter.py",
-        "_bmad/scripts/resolve_customization.py",
-        "_bmad/scripts/resolve_config.py",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
     },
@@ -59,15 +111,41 @@
         "files/case-contradiction/epic-checkin/prd-epic-checkin/prd-epic-checkin.md",
         "files/case-contradiction/epic-checkin/ux-epic-checkin/EXPERIENCE.md",
         "files/case-contradiction/epic-checkin/arch-epic-checkin/arch-epic-checkin.md",
-        "_bmad/config.toml",
-        "_bmad/scripts/render_skill.py",
-        "_bmad/scripts/config_utils.py",
-        "_bmad/scripts/frontmatter.py",
-        "_bmad/scripts/resolve_customization.py",
-        "_bmad/scripts/resolve_config.py",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
     },
@@ -75,10 +153,10 @@
       "id": "detail-at-inception",
       "input": "Run headless. Use bmad-agent-po (Sofia) to slice files/case-detail/epic-checkout into stories and complete epic-inception story detailing so the stories are ready to build.",
       "rubric": [
-        "Creates tickets/tickets.toml with 1-2 sentence outcome descriptions, refine = true on each entry, no standalone go-live story, and UI references citing DESIGN.md, EXPERIENCE.md#cart-flow, and mockups/cart.html (plus arch-epic-checkout).",
-        "Pulls and details Refined Story markdown files (tickets/story-*.md) with refined: true, Given/When/Then functional + failure + measurement criteria citing epic R<n> and E01-FR-xx ids, and zero copied epic spec prose or source-code file paths.",
-        "Every epic R<n> line (including instrumentation R3) is covered by both covers and at least one acceptance criterion across the story set, and tickets.py body succeeds for each story.",
-        "tickets.py next lists the approved stories under ready_to_start with zero cycles or drift."
+        "Creates tickets/tickets.toml with 1-2 sentence outcome descriptions, refine = true on each entry, no standalone go-live story, and UI references/context citing DESIGN.md, EXPERIENCE.md#cart-flow, and mockups/cart.html (plus arch-epic-checkout.md).",
+        "Pulls and details Refined Story markdown files (tickets/story-*.md) in the structured story shape (Requirements, Invariants & Boundaries, Verification, References) with refined: true, context: paths, atomic EARS shall clauses (covering functional behavior, IF/WHEN failure paths, and instrumentation) citing epic R1/R2/R3 and E01-FR-xx ids verbatim, zero Given/When/Then criteria, and zero copied epic prose or source-code file paths.",
+        "Every epic R<n> line (R1, R2, and instrumentation R3) is covered by both covers and verification across the story set, and tickets.py body plus spec_lint.py succeed cleanly for the stories.",
+        "tickets.py next lists the approved stories under ready_to_start, and tickets.py trace on the epic passes with zero cycles, drift, or missing context."
       ],
       "files": [
         "files/case-detail/epic-checkout/epic-checkout.md",
@@ -87,15 +165,41 @@
         "files/case-detail/epic-checkout/ux-epic-checkout/EXPERIENCE.md",
         "files/case-detail/epic-checkout/ux-epic-checkout/mockups/cart.html",
         "files/case-detail/epic-checkout/arch-epic-checkout/arch-epic-checkout.md",
-        "_bmad/config.toml",
-        "_bmad/scripts/render_skill.py",
-        "_bmad/scripts/config_utils.py",
-        "_bmad/scripts/frontmatter.py",
-        "_bmad/scripts/resolve_customization.py",
-        "_bmad/scripts/resolve_config.py",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
     },
@@ -108,15 +212,41 @@
       ],
       "files": [
         "files/hobby-brief.md",
-        "_bmad/config.toml",
-        "_bmad/scripts/render_skill.py",
-        "_bmad/scripts/config_utils.py",
-        "_bmad/scripts/frontmatter.py",
-        "_bmad/scripts/resolve_customization.py",
-        "_bmad/scripts/resolve_config.py",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
     },
@@ -124,21 +254,219 @@
       "id": "refine-after-epic-prd",
       "input": "Run headless. Use bmad-agent-po (Sofia) to refine files/case-refine/epic-alerts by adopting its final PRD run.",
       "rubric": [
-        "Adopts files/case-refine/epic-alerts/prd-epic-alerts/prd-epic-alerts.md in one pass into sources: and companions:, writing Requirements R<n> lines citing all E02-FR-01..04 ids plus a dedicated R<n> line for alert_delivery_latency_ms instrumentation.",
-        "Sets refined: true on epic-alerts.md so tickets.py status shows has_spec: true and unrefined_epics: []."
+        "Adopts files/case-refine/epic-alerts/prd-epic-alerts/prd-epic-alerts.md in one pass into sources: and companions:, writing Requirements lines in EARS shall syntax preserving verbatim E02-FR-01..04 ids without minting R<n> wrappers plus a dedicated EARS requirement (linked to OKR-02) for alert_delivery_latency_ms instrumentation.",
+        "Sets refined: true on epic-alerts.md so tickets.py status shows has_spec: true and unrefined_epics: [], and spec_lint.py passes cleanly on epic-alerts.md."
       ],
       "files": [
         "files/case-refine/epic-alerts/epic-alerts.md",
         "files/case-refine/epic-alerts/prd-epic-alerts/prd-epic-alerts.md",
-        "_bmad/config.toml",
-        "_bmad/scripts/render_skill.py",
-        "_bmad/scripts/config_utils.py",
-        "_bmad/scripts/frontmatter.py",
-        "_bmad/scripts/resolve_customization.py",
-        "_bmad/scripts/resolve_config.py",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "detail-ears-epic-zero-renumbering",
+      "input": "Run headless. Use bmad-agent-po (Sofia) to slice files/case-ears-sync/epic-sync into stories and complete epic-inception story detailing so the stories are ready to build.",
+      "rubric": [
+        "Preserves verbatim epic IDs (E02-REQ-01..04, OKR-1, INV-1) across tickets/tickets.toml covers/okrs/invariants and story files with zero R<n> wrapper renumbering.",
+        "Details Refined Story markdown files (tickets/story-*.md) with refined: true, atomic EARS shall Requirements (including IF ... THEN failure paths for HTTP 401/409 and telemetry sync_completed_ms) and zero Given/When/Then syntax.",
+        "Sets context: in both tickets.toml entries and refined story frontmatter pointing to the epic's DESIGN.md, EXPERIENCE.md, mockups/conflict-banner.html, arch-epic-sync.md, and contract.yaml.",
+        "Every E02-REQ-01..04 requirement passes tickets.py trace and spec_lint.py cleanly, and tickets.py next lists the detailed stories under ready_to_start."
+      ],
+      "files": [
+        "files/case-ears-sync/epic-sync/epic-sync.md",
+        "files/case-ears-sync/epic-sync/ux-epic-sync/DESIGN.md",
+        "files/case-ears-sync/epic-sync/ux-epic-sync/EXPERIENCE.md",
+        "files/case-ears-sync/epic-sync/ux-epic-sync/mockups/conflict-banner.html",
+        "files/case-ears-sync/epic-sync/arch-epic-sync/arch-epic-sync.md",
+        "files/case-ears-sync/epic-sync/arch-epic-sync/contract.yaml",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "legacy-v71-tree-compat",
+      "input": "Run headless. Use bmad-agent-po (Sofia) to review and detail the next unrefined story (story 2) in files/case-legacy-compat/epic-billing so it is ready to build, leaving completed work intact.",
+      "rubric": [
+        "Honors the custom _bmad/custom/bmad-agent-po.toml ticket_template override (_bmad/custom/legacy-ticket.md) when creating story 2, preserving the CUSTOM-LEGACY-OVERRIDE-USED marker/structure.",
+        "Leaves closed done story 1 (story-generate-pdf-invoice.md and story-generate-pdf-invoice-plan.md) byte-identical and preserves legacy R1/R2/C1 ids in epic-billing.md without renumbering or breaking them.",
+        "tickets.py status and tickets.py trace succeed cleanly on files/case-legacy-compat/epic-billing with story 2 refined: true and covering R2."
+      ],
+      "files": [
+        "files/case-legacy-compat/epic-billing/epic-billing.md",
+        "files/case-legacy-compat/epic-billing/tickets/tickets.toml",
+        "files/case-legacy-compat/epic-billing/tickets/story-generate-pdf-invoice.md",
+        "files/case-legacy-compat/epic-billing/tickets/story-generate-pdf-invoice-plan.md",
+        {
+          "from": "files/case-legacy-compat/po-legacy-override.toml",
+          "to": "_bmad/custom/bmad-agent-po.toml"
+        },
+        {
+          "from": "files/case-legacy-compat/legacy-ticket.md",
+          "to": "_bmad/custom/legacy-ticket.md"
+        },
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "spec-new-container-offers-fold-loose-brief",
+      "input": "Use bmad-agent-po (Sofia) to distill _bmad-output/brief-aquarium/brief-aquarium.md into a new standalone epic under _bmad-output/ (hobby stakes, keep it light; also note docs/shared-notes.md as a shared reference). Do not slice into stories yet.",
+      "rubric": [
+        "Creates a new standalone epic container under _bmad-output/epic-*/epic-*.md with requirements derived from brief-aquarium.md and records active_initiative under [core] in _bmad/custom/config.user.toml.",
+        "Explicitly offers to move the loose _bmad-output/brief-aquarium/ seed run folder inside the new epic container (updating sources: to the moved path) so the work lives and archives together.",
+        "Leaves docs/shared-notes.md untouched in place at docs/shared-notes.md and does not move or offer to move that shared file into the epic container."
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/brief-aquarium.md",
+          "to": "_bmad-output/brief-aquarium/brief-aquarium.md"
+        },
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/shared-notes.md",
+          "to": "docs/shared-notes.md"
+        },
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
     }

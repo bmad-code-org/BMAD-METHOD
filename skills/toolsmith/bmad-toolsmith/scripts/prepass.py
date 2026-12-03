@@ -107,8 +107,9 @@ def kind_of(rel: Path) -> str:
 
 
 def load_toml(path: Path) -> dict:
+    # utf-8-sig, as BMAD's own config reader: a Windows editor can save a byte-order mark, which tomllib rejects.
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
         return {}
 
@@ -121,7 +122,7 @@ def toml_errors(root: Path) -> list[dict]:
         if not path.is_file():
             continue
         try:
-            tomllib.loads(path.read_text(encoding="utf-8"))
+            tomllib.loads(path.read_text(encoding="utf-8-sig"))
         except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
             errors.append({"path": name, "error": str(error)})
     return errors
@@ -288,7 +289,7 @@ def customize_findings(
     root: Path, prompt_texts: dict[str, str], all_texts: dict[str, str], rendered: bool
 ) -> list[dict]:
     path = root / "customize.toml"
-    raw = read_text(path) if path.is_file() else ""
+    raw = path.read_text(encoding="utf-8-sig", errors="replace") if path.is_file() else ""
     if raw:
         try:
             data = tomllib.loads(raw)

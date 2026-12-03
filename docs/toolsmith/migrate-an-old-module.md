@@ -33,7 +33,7 @@ Smithy presents the complete migration plan as tables and waits for your approva
 | Old | New |
 | --- | --- |
 | The setup skill, merge scripts, and any `bmad-manifest.json` | Deleted, with the setup skill recorded under `removed` in `retired.toml` |
-| `module.yaml` | `bmod-<code>/bmod.toml`, with one `[[bmod.config_questions]]` entry per config key and `greeting` moved to `post_install_message` |
+| `module.yaml` | `bmod-<code>/bmod.toml`, with sensible team defaults under `[bmod.config_defaults]`, a `[[bmod.config_questions]]` entry for each choice the user must make, and `greeting` moved to `post_install_message` |
 | Agents | `roster.toml` |
 | `module-help.csv` | `help/routing.toml`, `[skill.help]` in each member `bmod.toml`, and optional frontmatter-indexed `help/<topic>.md` files |
 | Each skill | A `bmod.toml` with a `[skill]` table |

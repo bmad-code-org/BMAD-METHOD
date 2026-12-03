@@ -592,6 +592,14 @@
       {
         "from": "skills/method/bmod-method/scripts/tickets.py",
         "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/spec_lint.py",
+        "to": "_bmad/method/scripts/spec_lint.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/frontmatter.py",
+        "to": "_bmad/method/scripts/frontmatter.py"
       }
     ],
     "skills": [

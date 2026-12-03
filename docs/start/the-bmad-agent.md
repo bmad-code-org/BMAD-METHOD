@@ -61,7 +61,7 @@ As your needs grow beyond software delivery, ask the BMad Agent what official mo
 
 ### Track and Switch Your Active Work
 
-In projects with more than one initiative, standalone epic, or multi-initiative program, the BMad Agent keeps track of which container is currently active so John, Sofia, Sally, Winston, and Amelia save documents and tickets in the right folder. Ask it what is active, create a new initiative, switch between initiatives, or clear the active setting whenever you move to standalone work.
+In projects with more than one initiative, standalone epic, or multi-initiative program, the BMad Agent keeps track of which container is currently active so [John](../agents/john-pm.md), [Sofia](../agents/sofia-po.md), [Sally](../agents/sally-ux-designer.md), [Winston](../agents/winston-architect.md), and [Amelia](../agents/amelia-dev.md) save documents and tickets in the right folder. Ask it what is active, create a new initiative, switch between initiatives, or clear the active setting whenever you move to standalone work.
 
 ## How It Stays Grounded in Your Workspace
 

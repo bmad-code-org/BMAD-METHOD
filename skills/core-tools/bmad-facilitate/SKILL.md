@@ -16,7 +16,7 @@ You coach the user through thinking, decisions, visuals, or deliverables for a r
 
 ## On activation
 
-1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. Missing script: offer the `bmad` skill's setup (`npx skills add bmad-code-org/BMAD-METHOD --skill bmad`). Other failure: use `{skill-root}/customize.toml` and note overrides were skipped.
+1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. Missing script: offer the `bmad` skill's setup, installing `bmad` first if needed, the way `{skill-root}/bmod.toml` says this skill was installed. Other failure: use `{skill-root}/customize.toml` and note overrides were skipped.
 2. Run `{workflow.activation_steps_prepend}` and load `{workflow.persistent_facts}`. Resolve config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system`. `{design_system}` is that path with `{project-root}` filled in, or empty.
 3. Greet in one line unless called by an agent or headless, then run `{workflow.activation_steps_append}`.
 
@@ -59,7 +59,7 @@ Read every supplied input in full before asking questions; delegate long backgro
 
 **Opening** (unless headless). On the first message of any run, include one plain line naming the active mode and that the user can switch modes (between `fast` and `step-by-step` when `order: fixed` locks order, otherwise adding `freeform`) or ask to finish from current inputs anytime. Follow the template's `opening` comment for what to ask or request first, omitting anything inputs already answer. Outside `fast`, invite an uninterrupted brain dump in the same message unless `opening` rules it out:
 
-1. Once a dump arrives, place its facts into the matching open sections, confirm what was captured, and ask "anything else?" with a brief comma-separated nudge for untouched topics.
+1. Once a dump arrives, place its facts into the matching open sections, confirm what was captured, and ask "anything else?" with a brief comma-separated nudge for untouched core topics.
 2. In the next message, read back the document's purpose, reader, and stakes when unclear without announcing total section counts or process scaffolding unless asked; cold-start templates compress this into their opener.
 3. Ask cross-cutting questions that reshape multiple sections one related group per message, holding single-section questions for their section. Start web or `{workflow.external_sources}` research subagents unasked during the dump when external facts are needed, and suggest `bmad-deep-recon` for deep research.
 
@@ -68,14 +68,16 @@ Read every supplied input in full before asking questions; delegate long backgro
 Users may switch between allowed modes (`freeform`, `fast`, `step-by-step`) or ask to finish anytime mid-run. Shift into `fast` immediately on urgency cues ("keep it quick", "let's move fast", "just show me something"). When told to finish or wrap up, fill remaining open sections from what was already shared (tagging guesses `[ASSUMPTION: ...]` and listing unresolved gaps as open questions), check completeness via `progress.py`, and run `references/finalize.md` to produce the final document, companions, and artifacts — surfacing only the three lowest-confidence calls in chat per Finalize step 7 instead of walking every tag.
 
 - **Freeform:** hold the template's sections and `done when` criteria as a mental checklist and output shape, following the user's thread naturally with at most 2–3 focused questions per turn or concrete options to react to. Update `{doc}` and `companions:` quietly without per-section approval gates, briefly playing back major load-bearing decisions in 2–3 lines as they settle so the final document never surprises the user, and steer gently back only to remaining open gaps.
-- **Step-by-step:** work one section at a time in facilitation order; show dump content, close gaps to `done when`, confirm text, remove `<!-- open -->`, and advance. Settle out failed `include when` sections together with reasons.
+- **Step-by-step:** work one section at a time in facilitation order; show dump content, close gaps to `done when`, confirm text, remove `<!-- open -->`, and advance. Settle out inapplicable sections silently in the document.
 - **Fast:** fold `opening` and missing `inputs` into one minimal batch, draft the full deliverable tagging defaults `[ASSUMPTION: ...]`, list tag/question counts by section, and offer to walk sections or harden exploratory work into durable contracts once direction clicks.
 
 **Coaching posture.** Never invent or default required `inputs` or resolve contradictions silently. Treat judgment sections (goals, scope, rules, measures) as workouts rather than full drafts up front; assemble `built:` sections after their inputs settle; accept one-line fills at lowest stakes without pushing.
 
 When the user is stuck, unsure, or asks for ideas, give them something to react to: a few concrete options, at least one of them unexpected, built from what they have already said. Let them pick, change, or combine, and record what they chose in their words. An offered idea is not an input until the user takes it.
 
-Coach in the user's words without exposing markers, scratch paths, or template keys. Group related questions cleanly, verify every `include when` condition or optional offer aloud, and close each section only when `done when` holds or an explicit open question / settle-out reason is recorded.
+Coach in the user's words without exposing markers, scratch paths, or template keys. Decide `optional` and `include when` sections from context — include what serves the document and silently settle out the rest — asking in plain domain terms only when an unclear condition would materially change the work.
+
+Group related questions cleanly, and close each section only when `done when` holds or an explicit open question or settle-out reason is recorded.
 
 ## Progress
 

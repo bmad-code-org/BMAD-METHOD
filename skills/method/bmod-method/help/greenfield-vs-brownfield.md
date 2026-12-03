@@ -32,7 +32,7 @@ BMad uses the same fractal loop for both new apps and legacy repos, but **what a
 1. **`bmad-project-context`** (recommended): creates or adopts a small verified `AGENTS.md` block; skipping it won't break builds, but agents may repeat repo-specific mistakes.
 2. **`bmad-walkthrough`** or **`bmad-deep-recon`**: learn unfamiliar code interactively (`bmad-walkthrough`) or generate cited factual research for `bmad-build` (`bmad-deep-recon`).
 3. **Winston (`agent-readiness` or `arch-epic`)**: run `agent-readiness` only when inconsistent patterns or missing tests slow builds; otherwise have Winston ratify existing conventions once a ticket exists.
-4. **`bmad-build`**: pick one bounded change first; `bmad-build` scans the codebase on every run and matches existing conventions automatically.
+4. **`bmad-build` (brownfield single-story flow):** pick one bounded change first — run `bmad-build` directly or write one standalone `backlog/story-<slug>.md` leaf (atomic EARS clauses, binding invariants, and `{project-root}`-relative `context:` paths) without creating an initiative or epic; `bmad-build` scans the codebase on every run and matches existing conventions automatically.
 5. **`bmad-qa-generate-e2e-tests`**: add API/E2E coverage for critical existing flows before large refactors.
 
 Size alone never pushes a brownfield change up a tier — escalate to Sofia (`epic-*`) or Winston only when a change introduces new cross-component boundaries, schema migrations, or auth rules.

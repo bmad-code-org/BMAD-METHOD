@@ -27,7 +27,7 @@ updated: ""
 
 <!-- done when: HMW questions tie directly to observed friction, concepts explore the surprising tail, and a cheap test isolates the riskiest belief. -->
 
-<!-- layout: Empathy & Concept Board HTML for the people running the next test: a Say/Think/Do/Feel board, an SVG journey map with the peak friction moments lit up, and How Might We cards linked to the friction they came from. Centerpiece: the provotype and its test protocol. -->
+<!-- layout: Empathy and concept board for the team running the next test: Say/Think/Do/Feel insights and peak journey friction linked to How Might We prompts, centered on the provotype and its test protocol. -->
 
 # {title}
 

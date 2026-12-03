@@ -21,8 +21,8 @@ In AI-native teams, the **epic** is the unit of delivery owned by **one engineer
 
 | Altitude | Who decides | Deliverable |
 |---|---|---|
-| **Above Epic Inception** | PM (John) + Design (Sally) + Stakeholders | Thin `prd` / `ux-system` / `arch-spine` settling `OKR-N`, `INV-N`, nouns, and thin epic stubs (`refined: false`). |
-| **At Epic Inception** | PM, Designer (when UI-bearing), and owning engineer/pod with Sofia | Fresh-chat `prd-epic`, `ux-epic`, `arch-epic` (when open), agreed `E0X-FR-xx`, `Done when`, and approved chunky story list. |
+| **Above Epic Inception** | PM (John) + Design (Sally) + Stakeholders | Thin `prd` / `ux-system` / `arch-spine` settling `OKR-N`, `INV-N`, `CAP-N` Capabilities Matrix, nouns, and thin epic stubs (`refined: false`). |
+| **At Epic Inception** | PM, Designer (when UI-bearing), and owning engineer/pod with Sofia | Fresh-chat `prd-epic`, `ux-epic`, `arch-epic` (when open), agreed EARS `E0X-REQ-xx`, `INV-N`, `Done when`, and approved chunky story list. |
 | **Below Epic Inception** | Owning engineer / pod | Story-by-story `bmad-build`, review, `bmad-retrospective`, and production delivery. |
 
 - **Avoiding AI waterfall:** Generating a 200-page PRD and 60 story files upfront creates mass stale rework. Keep initiatives thin, leave future epics `refined: false`, and refine each epic just in time at its own Epic Inception.

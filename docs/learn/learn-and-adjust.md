@@ -1,6 +1,6 @@
 ---
 title: Learn and Adjust
-description: 'The Learn and adjust stage: wrap up finished epics, handle mid-flight scope changes, triage deferred findings, and turn recurring lessons into permanent team rules.'
+description: 'The Learn and adjust activity: wrap up finished epics, handle mid-flight scope changes, triage deferred findings, and turn recurring lessons into permanent team rules.'
 sidebar:
   order: 1
 ---
@@ -15,9 +15,19 @@ Use this page when an epic finishes, when requirements change mid-flight, or whe
 | **Skip it when** | Rarely at an epic boundary, since this is the check no single story review performs. Mid-epic, run it only when a change or deferred finding calls for it |
 | **What comes next** | Plan the next epic in [Plan the Work](../plan/plan-the-work.md), or close the initiative once its epics finish |
 
+Pick the step that matches what you have:
+
+| You have | Use | See |
+| --- | --- | --- |
+| An epic whose stories are all built, done, or dropped | `bmad-retrospective`, then Sofia validates and closes the epic | [Finish an Epic](#finish-an-epic-or-initiative) |
+| A requirement that changed while you were building | Sofia: "this changed, what now" | [A Change Mid-Flight](#a-change-mid-flight) |
+| A change that breaks a PRD, UX design, or shared architecture | The owning agent first (John, Sally, or Winston), then Sofia | [A Change Mid-Flight](#a-change-mid-flight) |
+| Deferred findings from builds | Review `deferred-work.md` with Sofia before the next epic | [Deferred Findings](#deferred-findings) |
+| The same agent mistake in two stories or reviews | `bmad-project-context`, to record it in `AGENTS.md` | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
+
 ## Finish an Epic (or Initiative)
 
-Before closing an epic, confirm all of its tickets (stories, bugs, and spikes) have finished. Stories left at `built` already count as finished for a retrospective, and you can verify them and ask Sofia to mark several done in one plain-English message:
+Before closing an epic, confirm all of its tickets (stories, bugs, and spikes) have finished. Stories left at `built` already count as finished for a retrospective, and you can verify them and ask [Sofia](../agents/sofia-po.md) to mark several done in one plain-English message:
 
 ```text wrap
 /bmad-agent-po mark stories 1.1, 1.2, and 1.3 done
@@ -43,12 +53,12 @@ When every epic inside an initiative finishes (or every child initiative inside 
 
 ## A Change Mid-Flight
 
-Requirements change while code is being built. Tell Sofia "this changed, what now", explaining what shifted and where the decision came from. She reads the affected spec, its history, its stories, and the work already completed, explains whether the underlying requirement changed or only how it is delivered, and proposes options: adjust remaining stories, add a follow-up story, roll back built code, or cut scope. You make the call.
+Requirements change while code is being built. Tell Sofia "this changed, what now", explaining what shifted and where the decision came from. She reads the affected spec, its history, its stories, the linked PRD, UX, and architecture files, and the work already completed. She explains whether the underlying requirement changed or only how it is delivered, names the builds to pause and the documents that no longer hold, and proposes options: adjust remaining stories, add a follow-up story, roll back built code, or cut scope. You make the call.
 
 - When requirements change, she updates them in place while keeping existing requirement IDs stable, and tells you which stories are now stale.
 - Finished stories are never silently rewritten; they stay as the historical record while a new story carries the change.
 - Work that no longer belongs is marked dropped with the reason recorded, and any dependent stories are unblocked.
-- When a change invalidates UX designs or shared architecture, Sofia flags what drifted and recommends a fresh chat with Sally (`bmad-agent-ux-designer`) or Winston (`bmad-agent-architect`); she never edits their files herself.
+- When a change invalidates a PRD, UX designs, or shared architecture, Sofia stops and lists the fresh chats you need, in order: [John](../agents/john-pm.md) (`bmad-agent-pm`), then [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`), then [Winston](../agents/winston-architect.md) (`bmad-agent-architect`). She gives you a brief for each and finishes the replan once their updates land; she never edits their files herself.
 
 Every adjustment is logged as a dated decision in the touched tickets. If the change started in an upstream document, update that document with its owning agent first (John for a PRD, Sally for UX, Winston for shared architecture), then bring it to Sofia. On a formal team workflow, follow the sequence in [Plan Inside an Organization](../plan/plan-inside-an-organization.md#when-requirements-change-mid-flight).
 

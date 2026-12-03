@@ -1,11 +1,11 @@
 ---
 title: Clarify the Idea
-description: "The Clarify stage: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-ingest, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
+description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-ingest, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
 sidebar:
   order: 1
 ---
 
-Use this stage when you are not yet sure what to build, or whether an idea is worth building at all. Clarify answers two questions: why build it, and is it worth the effort? Its skills and agents work independently, so pick only the ones your current gap calls for, in any order. Nothing in this stage creates engineering tickets.
+Use this activity when you are not yet sure what to build, or whether an idea is worth building at all. Clarify answers two questions: why build it, and is it worth the effort? Its skills and agents work independently, so pick only the ones your current gap calls for, in any order. Nothing in this stage creates engineering tickets.
 
 | | Clarify |
 | --- | --- |
@@ -26,6 +26,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | A recording, transcript, thread, or pile of notes | `bmad-ingest` | A clean note where every takeaway cites its exact source |
 | A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A wider set of options than you would reach alone, narrowed to the few worth keeping |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
+| A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
 | A decision that depends on markets, competitors, or vendors | Mary, or `bmad-deep-recon` | A cited research summary with an explicit recommendation |
 | Questions about how your existing codebase works | `bmad-deep-recon` on your repository | A cited factual account of how the code works and why, with zero recommendations |
 | Doubts that a concept deserves budget or engineering time | A PRFAQ from Mary, or a quick prototype | A candid verdict on the concept, or something real people can react to |
@@ -81,7 +82,7 @@ A **PRFAQ** (Press Release and Frequently Asked Questions, Amazon's Working Back
 
 Mary walks through four parts in sequence: the press release, the customer FAQ, the internal FAQ covering feasibility, viability, resourcing, and risk, and finally a narrative verdict. Her stance shifts with each part, moving from editor to skeptical customer to executive review panel. The verdict explains what holds up, what still needs work before writing a PRD, and what could sink the concept alongside what it would take to fix each gap.
 
-A throwaway prototype does not need a formal workflow; prompt your AI coding tool directly when you just want to try something fast. When you want a structured run with a clear outcome recorded, ask [John, Product Manager](../agents/john-pm.md) (`bmad-agent-pm`), for a prototype plan (which can hand off to `bmad-build-auto` and then asks you to keep the code, throw it away, or drop the idea) or an experiment card with pass and fail thresholds agreed before running. Make the keep-or-discard choice deliberately: throwing away prototype code while handing its lessons to Sofia is often the cleanest path, whereas keeping the code turns it into an existing codebase that needs normal planning and tests.
+A throwaway prototype does not need a formal workflow; prompt your AI coding tool directly when you just want to try something fast. When you want a structured run with a clear outcome recorded, ask [John, Product Manager](../agents/john-pm.md) (`bmad-agent-pm`), for a prototype plan (which can hand off to `bmad-build-auto` and then asks you to keep the code, throw it away, or drop the idea) or an experiment card with pass and fail thresholds agreed before running. Make the keep-or-discard choice deliberately: throwing away prototype code while handing its lessons to [Sofia](../agents/sofia-po.md) is often the cleanest path, whereas keeping the code turns it into an existing codebase that needs normal planning and tests.
 
 ### Business and Strategic Documents
 
@@ -96,7 +97,7 @@ When stakeholders need a specific decision document before committing to product
 | **Program charter** | Mandate, governance, shared guardrails, and ownership boundaries for a multi-initiative program |
 | **Business requirements document** | Formal sign-off requirements when an outside team, partner, or regulated domain requires documented business approval |
 
-See [Document Templates](../reference/document-templates.md#mary-and-john-analysis-and-product) for the full catalog shared by Mary and John.
+See [Facilitation Templates](../reference/document-templates.md#mary-and-john-analysis-and-product) for the full catalog shared by Mary and John.
 
 ## Hand On a Clear Intent
 

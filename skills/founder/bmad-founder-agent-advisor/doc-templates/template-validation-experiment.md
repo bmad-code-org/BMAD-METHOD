@@ -31,7 +31,7 @@ updated: ""
 
 <!-- next: Once it has run, write Result through an Update, against the pass mark as written; a pass mark moved after the results is a new test. -->
 
-<!-- layout: A test card: the assumption, the test, the pass mark drawn as a visible threshold, and the date. Once results are in, the result plotted against the pass mark so pass or fail reads in a second. -->
+<!-- layout: Compact test sheet highlighting the assumption, test, pass-mark threshold, and date — plotting results against the pass mark once run so pass or fail reads instantly. -->
 
 # {title}
 

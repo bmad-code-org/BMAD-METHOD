@@ -22,7 +22,7 @@ class ScriptTest(unittest.TestCase):
 
     def test_reports_the_result(self) -> None:
         fixture = self.root / "input.txt"
-        fixture.write_text("{fixture contents}\n", encoding="utf-8")
+        fixture.write_text("{fixture contents}\n", encoding="utf-8", newline="\n")
         result = run(str(fixture))
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout)

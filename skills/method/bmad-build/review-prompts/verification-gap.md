@@ -42,6 +42,8 @@ Stop a path when a test there would catch a regression, when the consumer does n
 
 ### Step 4: Name the regression, then check the test
 
+When `Traced intent:` is provided and cites requirement, invariant, or measurement IDs (`REQ`, `CAP`, `INV`, `OKR`, or legacy `R<n>` / `FR` / Given/When/Then criteria), verify each changed behavior or measurement check has a test observing its outcome. Report an uncovered traced ID whose changed behavior could regress silently as a regression gap citing that ID.
+
 For each consumer, name the smallest realistic regression it would see: the branch inverted, the default dropped, the field omitted, the old error code returned, the integration call skipped. This is the Demonstration. It describes what goes wrong for the consumer. "This line could be removed without a test failing" is not a regression. If there is no regression (the state is unreachable, the branch is defensive, the code repeats what another line already guarantees), drop the path. There is no finding and nowhere else to file it.
 
 A missing-adoption gap needs two things: evidence the change means the new behavior to replace the local one (PR intent, naming or docs, a replaced sibling site, deleted duplicate logic, a test defining the new rule), and the same observable contract at both sites. Without both, it is a refactor suggestion, not a finding. With both, missing coverage of the non-adoption is the gap.
