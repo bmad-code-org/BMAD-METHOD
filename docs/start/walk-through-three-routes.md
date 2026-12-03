@@ -57,7 +57,7 @@ The project is a single web page that shows how much a meeting is costing in rea
 /bmad I want a fun web page that shows how much a meeting is costing while it runs. What's next?
 ```
 
-BMad recommends `bmad-build` because this is one self-contained build. Say "Yes." If `bmad-build` asks whether the work belongs to an initiative or has no active initiative, tell it there is no initiative for this standalone change. Paste these details with your first reply so it plans from your requirements:
+BMad recommends `bmad-build` because this is one self-contained build. Say "Yes." Paste these details with your first reply so it plans from your requirements:
 
 ```text wrap
 I type how many people are in the meeting and their average hourly pay.
