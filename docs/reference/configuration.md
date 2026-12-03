@@ -91,7 +91,7 @@ BMad splits external integrations cleanly by direction under `[core]` so teams a
 - **`[core.artifact_destinations.<id>]`** *(write-out / projection)*: Declares where finished deliverables project (`kind = "mcp" | "cli" | "path" | "host"`, `target`, `for` artifact category tags or `["*"]`, optional `tool`, `format = "markdown" | "html" | "both"`, `mode = "ask" | "manual" | "auto" | "disabled"`, and `guidance`).
 
 :::note[Rollout Status and Updating Settings]
-Configuring central `knowledge_sources` and `artifact_destinations` is available now and will soon be integrated across all bundled skills and services. Until individual skills adopt central resolution, per-skill `workflow.external_sources`, `workflow.external_handoffs`, and `on_complete` overrides remain what `bmad-facilitate` executes directly. You can use `bmad` to configure or update these values at any time just by asking.
+Central `core.models`, `core.capabilities`, `core.tooling`, `core.knowledge_sources`, and `core.artifact_destinations` schemas and resolvers are available now and are not prompted during `bmad setup` while bundled skills adopt them. Until individual skills adopt central resolution, per-skill `workflow.external_sources`, `workflow.external_handoffs`, and `on_complete` overrides remain what `bmad-facilitate` executes directly. You can use `bmad-customize` to configure or update these values at any time.
 :::
 
 ```toml

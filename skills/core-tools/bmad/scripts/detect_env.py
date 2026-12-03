@@ -111,12 +111,6 @@ HARNESS_ROOT_HINTS: tuple[tuple[str, str], ...] = (
     (".opencode", "opencode"),
 )
 
-HARNESS_PRIMARY_PROVIDER: dict[str, str] = {
-    "antigravity": "google",
-    "claude-code": "anthropic",
-    "codex": "openai",
-}
-
 KNOWN_PUBLIC_NAMESPACES = frozenset(
     {
         "anthropic",
@@ -276,28 +270,6 @@ def _catalog_match_order(catalog: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(catalog, key=lambda entry: len(entry["tokens"]), reverse=True)
 
 
-def catalog_suggestions_for_harness(
-    harness: str | None,
-    catalog_path: Path,
-) -> dict[str, Any]:
-    """Return optional starting catalog suggestions for a harness's primary provider (plus System-1 routers)."""
-    if not catalog_path.is_file():
-        return {"provider": None, "tiers": {tier: [] for tier in MODEL_TIERS}, "router_options": []}
-    catalog = load_model_catalog(catalog_path)
-    provider = HARNESS_PRIMARY_PROVIDER.get(harness) if harness else None
-    tiers: dict[str, list[str]] = {tier: [] for tier in MODEL_TIERS}
-    if provider is not None:
-        for entry in catalog:
-            if entry["provider"] == provider and not tiers[entry["tier"]]:
-                tiers[entry["tier"]].append(entry["name"])
-    router_options = [entry["name"] for entry in catalog if entry["tier"] == "router"]
-    return {
-        "provider": provider,
-        "tiers": tiers,
-        "router_options": router_options,
-    }
-
-
 def _lookup_catalog_entry(model_id: str, catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Match a detected model against explicit version-agnostic public families by whole-token subset.
 
@@ -434,7 +406,6 @@ def scan_environment(
     project_root: Path | None = None,
     harness: str | None = None,
     roots: tuple[Path, ...] = (),
-    catalog_path: Path | None = None,
     env: Mapping[str, str] | None = None,
     which_fn=shutil.which,
 ) -> dict[str, Any]:
@@ -446,18 +417,12 @@ def scan_environment(
     caps = resolve_capabilities(merged, harness=harness_hint)
     sources = resolve_knowledge_sources(layers, project_root=project_root)
     destinations = resolve_artifact_destinations(layers, project_root=project_root)
-    default_catalog = (
-        catalog_path
-        if catalog_path is not None
-        else (Path(__file__).resolve().parent.parent / "assets" / "model-catalog.toml")
-    )
 
     project_team_path = project_team_config_path(project_root) if project_root is not None else None
     project_user_path = project_user_config_path(project_root) if project_root is not None else None
 
     return {
         "harness_hint": harness_hint,
-        "catalog_suggestions": catalog_suggestions_for_harness(harness_hint, default_catalog),
         "clis": scan_clis(which_fn=which_fn),
         "installed_tool_skills": scan_tool_skills(roots),
         "existing": {
