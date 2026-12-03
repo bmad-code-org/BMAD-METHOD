@@ -75,7 +75,6 @@ Starting with one self-contained change shows how `bmad-build` respects code it 
 ```
 
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first."
-- If it asks whether this work belongs to an initiative or has no active initiative, say there is no active initiative for this standalone change.
 - If it asks whether it may use subagents, say "Yes." If it asks a design question, take its recommendation.
 - If it presents a plan, say "Approved."
 

@@ -15,6 +15,8 @@ A missing program or initiative file is created first from `{{ workflow.initiati
 {% endif %}
 A new top-level container (`program-<slug>/`, `initiative-<slug>/`, or standalone `epic-<slug>/`), named from the input's title, is created and set active per On activation in `workflow.md`.
 
+When loose pre-commitment run folders directly under `{{ config.core.output_folder }}/` (such as `brief-*`, `prfaq-*`, `opportunity-*`, `forge-*`, `brainstorm-*`, or dedicated `research-*`) seeded that new container, offer to move them inside it and cite their moved paths in `sources:` so the work lives and archives together; leave shared or external files in place.
+
 **No input.** Ask for a file path, pasted content, an explanation, or a source.
 
 ## Memory and derivation
