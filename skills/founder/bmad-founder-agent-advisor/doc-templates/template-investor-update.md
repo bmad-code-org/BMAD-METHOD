@@ -29,7 +29,7 @@ updated: ""
 
 <!-- done when: A reader knows in the first lines how the period went, sees every headline metric against last period, knows the runway in months and as a date, and can act on each ask with one reply. -->
 
-<!-- layout: An update an investor reads in two minutes: the headline numbers as tiles with their change since last time, small trend lines where several periods exist, cash and runway prominent, and the asks as a short list. It should still read well pasted into an email. -->
+<!-- layout: Two-minute investor read leading with headline metrics (and trend where periods exist), cash and runway, and concise asks — clean enough to copy straight into an email. -->
 
 # {title}
 

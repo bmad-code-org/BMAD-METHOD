@@ -28,8 +28,6 @@ updated: ""
 
 <!-- done when: The founder knows the amount and how it was built, the milestones it buys with dates, the instrument, the first investors to contact and the route to each, the close date, and the date and signal that change the plan. -->
 
-<!-- layout: The raise at a glance: the amount and instrument up top, the milestones it buys on a timeline to the next round with the stop date marked, and the investor list as a pipeline by stage. -->
-
 # {title}
 
 ## Summary

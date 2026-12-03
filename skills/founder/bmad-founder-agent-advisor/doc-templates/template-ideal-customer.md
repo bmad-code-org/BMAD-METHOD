@@ -28,8 +28,6 @@ updated: ""
 
 <!-- done when: The beachhead is narrow enough to list names in, the reason for choosing it rests on evidence, the exclusions are explicit, and the first approach names who will be contacted and how. -->
 
-<!-- layout: A profile of the customer the founder can hand to anyone doing outreach: who they are, the moment it becomes urgent, where to find them, with the groups that were weighed shown side by side and the chosen one leading. -->
-
 # {title}
 
 ## Beachhead

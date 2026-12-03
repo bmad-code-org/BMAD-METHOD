@@ -31,8 +31,6 @@ updated: ""
 
 <!-- done when: A reader can say whether to hire now and why, and what the hire would cost in cash, equity and runway; when the decision is to hire, also what this person must deliver by day 90 and how a candidate will be tested against the scorecard. -->
 
-<!-- layout: The case for the hire up top, its cost in runway shown before and after, and the role laid out as a job description the founder can share. -->
-
 # {title}
 
 ## Decision

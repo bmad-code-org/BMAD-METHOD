@@ -45,7 +45,7 @@ FINALIZE_SEQUENCE = [
     "4. Triage [ASSUMPTION] tags and open questions: resolve blockers one at a time, defer the rest.",
     "5. Polish: apply file: and plain-text doc_standards in all tiers; run skill: passes per depth tier.",
     "6. Rebuild Table of Contents (if present), re-verify links, placeholders, forbid_id_prefixes, and any custom lint: hook.",
-    "7. User read: report settled-out sections, polish changes, and three lowest-confidence decisions; wait for edits (rerun step 6 if headings moved).",
+    "7. User read: share polish changes, three lowest-confidence decisions, and any judgment-call omitted sections; wait for edits (rerun step 6 if headings moved).",
     "8. External handoffs: run workflow.external_handoffs.",
     "9. Close: set status: final on doc and produced companions (unless blocked), remove settled-out markers, render view if configured, delete {scratch}, run bmad next-step lookup, and run workflow.on_complete.",
 ]

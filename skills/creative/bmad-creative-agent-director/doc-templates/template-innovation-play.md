@@ -27,7 +27,7 @@ updated: ""
 
 <!-- done when: The ERRC curve clearly diverges from category incumbents, horizons stay clean, and observable signals define when to scale or kill. -->
 
-<!-- layout: Strategy Canvas HTML for the people deciding whether to make the play. Centerpiece: an interactive SVG value curve of the category baseline against the proposed play, with the ERRC grid beside it and a Three Horizons timeline marking early signals and kill gates. -->
+<!-- layout: Strategy Canvas for decision-makers anchored by an interactive value curve comparing the category baseline against the proposed play, alongside the ERRC trade-offs and Three Horizons signals and kill gates. -->
 
 # {title}
 
