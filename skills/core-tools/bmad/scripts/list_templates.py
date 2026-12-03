@@ -209,7 +209,7 @@ def module_libraries(roots: list[str], folder_name: str = MODULE_FOLDER) -> list
         # A source checkout may group a module's skills in a folder of their own, such as `skills/founder/`.
         for folder in sorted(base.glob(f"*/{folder_name}")) + sorted(base.glob(f"*/*/{folder_name}")):
             try:
-                record = tomllib.loads((folder.parent / "bmod.toml").read_text(encoding="utf-8"))
+                record = tomllib.loads((folder.parent / "bmod.toml").read_text(encoding="utf-8-sig"))
             except (OSError, ValueError):
                 continue
             if "bmod" in record:
@@ -714,7 +714,7 @@ def main(argv: list[str]) -> int:
                 print(json.dumps({"error": f"cannot merge `{args.template}`: {e}"}, indent=2))
                 return 1
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(text, encoding="utf-8")
+            out.write_text(text, encoding="utf-8", newline="\n")
             result["merged"] = str(out)
     for template in result["templates"]:
         for key in [k for k in template if k.startswith("_")]:

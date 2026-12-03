@@ -42,6 +42,8 @@ import sys
 from pathlib import Path
 
 NUMERIC = (int, float)
+NOT_METRICS = {"return_code"}
+TOKEN_FIELDS = {"input_tokens", "output_tokens", "total_tokens"}
 
 
 # --- statistics -------------------------------------------------------------
@@ -72,12 +74,18 @@ def summarize_metric(values: list[float]) -> dict:
 
 
 def collect_numeric_metrics(records: list[dict]) -> dict[str, list[float]]:
-    """Group every numeric field across records by metric name."""
+    """Group every numeric field across records by metric name.
+
+    `return_code` is an outcome, not a measure. A run whose record says `tokens_reported: false`
+    measured no tokens; its zero counts are left out rather than averaged in.
+    """
     by_metric: dict[str, list[float]] = {}
     for rec in records:
         if not isinstance(rec, dict):
             continue
         for key, val in rec.items():
+            if key in NOT_METRICS or (key in TOKEN_FIELDS and rec.get("tokens_reported") is False):
+                continue
             if isinstance(val, bool):
                 continue  # bools are ints in Python; not a metric
             if isinstance(val, NUMERIC):
@@ -123,10 +131,15 @@ def load_records(path: Path) -> tuple[list[dict], int]:
 
     Returns (completed records, number excluded). A record whose `status` is anything but
     "ok" did not finish, so its elapsed time would skew the mean; it is left out and counted.
+    A timing.json under a run's `cwd/`, the workspace copied back beside the run's own
+    timing.json, is the skill's or a fixture's file, not a run record. A case whose id is `cwd`
+    keeps its own record: no timing.json sits beside its folder.
     """
     if path.is_dir():
         data: list = []
         for f in sorted(path.rglob("timing.json")):
+            if any(p.name == "cwd" and (p.parent / "timing.json").is_file() for p in f.parents if path in p.parents):
+                continue
             try:
                 data.append(json.loads(f.read_text(encoding="utf-8")))
             except (OSError, json.JSONDecodeError):

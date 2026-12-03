@@ -4204,6 +4204,13 @@ class BmadRootTests(unittest.TestCase):
         core = next(module for module in report["modules"] if module["module"] == "core-tools")
         self.assertEqual(core["scope"], "global")
 
+    def test_write_text_creates_files_with_lf_on_every_platform(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "_bmad" / "custom" / ".gitignore"
+            setup.write_text(path, "*.user.toml\nrender/")
+            self.assertEqual(path.read_bytes(), b"*.user.toml\nrender/\n")
+
     def test_a_lock_entry_is_dropped_only_from_the_scope_the_copy_was_in(self):
         write_bmod(self.global_skills, "bmod-method", "method", skills=())
         write(self.global_skills / "bmod-method" / "retired.toml", 'removed = ["bmad-old"]\n')
@@ -4312,6 +4319,23 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertIn("junction", str(caught.exception))
             self.assertIn(str(target), str(caught.exception))
 
+    def test_remove_skill_paths_keeps_the_locks_line_endings_and_byte_order_mark(self):
+        setup = load_setup()
+        bom = b"\xef\xbb\xbf"
+        for newline, mark in ((b"\n", b""), (b"\r\n", b""), (b"\n", bom), (b"\r\n", bom)):
+            with self.subTest(newline=newline, mark=mark), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder = root / ".agents" / "skills"
+                write(folder / "bmad-old" / "SKILL.md", "x\n")
+                lock = json.dumps({"version": 1, "skills": {"bmad-old": {}, "bmad": {}}}, indent=2) + "\n"
+                (root / "skills-lock.json").write_bytes(mark + lock.encode().replace(b"\n", newline))
+
+                setup.remove_skill_paths(root, (folder,), [("bmad-old", folder / "bmad-old")])
+
+                data = (root / "skills-lock.json").read_bytes()
+                expected = json.dumps({"version": 1, "skills": {"bmad": {}}}, indent=2) + "\n"
+                self.assertEqual(data, mark + expected.encode().replace(b"\n", newline))
+
     def test_remove_skill_paths_unlinks_junction_without_rmtree_or_touching_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
@@ -4338,6 +4362,34 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertTrue((target / "SKILL.md").is_file())
             self.assertEqual(result["locks"], [{"file": "skills-lock.json", "entries_removed": ["bmad-old"]}])
             self.assertEqual(json.loads((root / "skills-lock.json").read_text())["skills"], {})
+
+    def test_a_removal_that_fails_partway_still_drops_what_it_removed_from_the_lock(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / ".agents" / "skills"
+            for name in ("bmad-first", "bmad-held"):
+                write(folder / name / "SKILL.md", "x\n")
+            skills = {"bmad-first": {}, "bmad-held": {}, "bmad": {}}
+            write(root / "skills-lock.json", json.dumps({"version": 1, "skills": skills}) + "\n")
+            real_rmtree = setup.rmtree_force
+
+            def held_open(path: Path, **kwargs) -> None:
+                if path.name == "bmad-held":
+                    raise PermissionError(13, "in use by another process", str(path / "SKILL.md"))
+                real_rmtree(path, **kwargs)
+
+            targets = [(name, folder / name) for name in ("bmad-first", "bmad-held")]
+            with (
+                mock.patch.object(setup, "rmtree_force", held_open),
+                self.assertRaisesRegex(Exception, r"could not remove \.agents/skills/bmad-held .*close what holds it"),
+            ):
+                setup.remove_skill_paths(root, (folder,), targets)
+
+            self.assertFalse((folder / "bmad-first").exists())
+            self.assertTrue((folder / "bmad-held").is_dir())
+            lock = json.loads((root / "skills-lock.json").read_text())["skills"]
+            self.assertEqual(sorted(lock), ["bmad", "bmad-held"])
 
     def test_materialize_bmad_preserves_custom_junction_and_skips_copying_it(self):
         setup = load_setup()
@@ -4414,6 +4466,37 @@ class WindowsHardeningTests(unittest.TestCase):
                     setup.replace_dir(root / "staging", root / "_bmad")
             self.assertEqual((root / "_bmad" / "old.txt").read_text(encoding="utf-8"), "old\n")
             self.assertEqual(list(root.glob("_bmad.old-*")), [])
+
+    def test_ensure_file_fills_a_config_saved_with_a_byte_order_mark(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config.toml"
+            config.write_bytes(b'\xef\xbb\xbf[core]\nproject_name = "x"\n')  # as PowerShell 5.1 writes UTF-8
+            setup.ensure_file(config, '[core]\nproject_name = "x"\n\n[modules.method]\nrepo_topology = "monorepo"\n')
+            data = tomllib.loads(config.read_text(encoding="utf-8-sig"))
+        self.assertEqual(data, {"core": {"project_name": "x"}, "modules": {"method": {"repo_topology": "monorepo"}}})
+
+    def test_write_force_keeps_a_files_line_endings_and_byte_order_mark(self):
+        setup = load_setup()
+        bom = b"\xef\xbb\xbf"
+        with tempfile.TemporaryDirectory() as tmp:
+            for old, expected in (
+                (b"a = 1\nb = 2\n", b"a = 1\nc = 3\n"),
+                (b"a = 1\r\nb = 2\r\n", b"a = 1\r\nc = 3\r\n"),
+                (bom + b"a = 1\nb = 2\n", bom + b"a = 1\nc = 3\n"),
+                (bom + b"a = 1\r\nb = 2\r\n", bom + b"a = 1\r\nc = 3\r\n"),
+                (b"a = 1\nb = 2\nd = 4\r\n", b"a = 1\nc = 3\n"),  # one stray CRLF line does not convert the file
+            ):
+                with self.subTest(old=old):
+                    path = Path(tmp) / "config.toml"
+                    path.write_bytes(old)
+                    setup.write_force(path, "a = 1\nc = 3\n")
+                    self.assertEqual(path.read_bytes(), expected)
+            new = Path(tmp) / "new.toml"
+            setup.write_force(new, "a = 1\r\n")
+            self.assertEqual(new.read_bytes(), b"a = 1\n")
+            setup.write_force(path, "\ufeffa = 1\n")  # text read as plain utf-8 still holds the mark
+            self.assertEqual(path.read_bytes(), b"a = 1\n")
 
     def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
         setup = load_setup()

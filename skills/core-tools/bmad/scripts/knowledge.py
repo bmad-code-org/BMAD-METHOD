@@ -1039,7 +1039,7 @@ def build_index(
         manifest = folder / MANIFEST_NAME
         if manifest.is_file():
             try:
-                manifests[name] = tomllib.loads(manifest.read_text(encoding="utf-8"))
+                manifests[name] = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))
             except (OSError, UnicodeError, tomllib.TOMLDecodeError):
                 manifests[name] = {}
 

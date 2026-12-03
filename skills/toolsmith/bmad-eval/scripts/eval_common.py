@@ -44,6 +44,7 @@ HARNESS_KEY = "workflow.harness"
 HARNESSES_KEY = "workflow.harnesses"
 DEFAULT_SKILL_DIR = ".agents/skills"
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+PLACEHOLDER_RE = re.compile(r"\{(?:prompt|query|cwd)\}")
 # A subprocess on Windows cannot start without these; nothing else crosses uninvited.
 PLATFORM_ENV = ("SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP") if sys.platform == "win32" else ()
 
@@ -58,7 +59,7 @@ def utc_now_iso() -> str:
 
 def write_json(path: Path, data: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def read_json(path: Path) -> object:
@@ -498,10 +499,9 @@ def run_each_harness(main: Callable[[list[str]], int], argv: list[str], names: l
 
 
 def build_argv(harness: Mapping, prompt: str, cwd: str) -> list[str]:
-    """The command with its placeholders filled."""
-    return [
-        str(t).replace("{prompt}", prompt).replace("{query}", prompt).replace("{cwd}", cwd) for t in harness["command"]
-    ]
+    """The command with its placeholders filled in one pass, so a prompt that mentions `{cwd}` reaches the CLI as written."""
+    values = {"{prompt}": prompt, "{query}": prompt, "{cwd}": cwd}
+    return [PLACEHOLDER_RE.sub(lambda m: values[m.group(0)], str(t)) for t in harness["command"]]
 
 
 def build_case_env(harness: Mapping | None, home_dir: Path, host_env: Mapping[str, str]) -> dict[str, str]:
@@ -578,7 +578,7 @@ def run_in_clean_room(
     status ("ok", "error", "timeout", "harness-missing"), return_code, elapsed_s, stdout, stderr.
     """
     case_dir.mkdir(parents=True, exist_ok=True)
-    (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+    (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8", newline="\n")
     with tempfile.TemporaryDirectory(prefix="bmad-eval-", ignore_cleanup_errors=True) as tmp:
         room = Path(tmp)
         cwd = room / "cwd"
@@ -607,8 +607,8 @@ def run_in_clean_room(
         shutil.copytree(cwd, case_dir / "cwd", symlinks=True, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
     stdout_text = stdout.decode("utf-8", errors="replace")
     stderr_text = stderr.decode("utf-8", errors="replace")
-    (case_dir / "transcript.jsonl").write_text(stdout_text, encoding="utf-8")
-    (case_dir / "stderr.txt").write_text(stderr_text, encoding="utf-8")
+    (case_dir / "transcript.jsonl").write_text(stdout_text, encoding="utf-8", newline="\n")
+    (case_dir / "stderr.txt").write_text(stderr_text, encoding="utf-8", newline="\n")
     return {
         "status": status,
         "return_code": return_code,
@@ -727,7 +727,7 @@ class CleanRoomPool:
     ) -> dict:
         """Run one prompt in a leased warm clean room, asserting read-only state via `git status` and `HEAD`."""
         case_dir.mkdir(parents=True, exist_ok=True)
-        (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+        (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8", newline="\n")
         slot = self._slots.get()
         try:
             cwd, baseline_sha, baseline_ignored = self._get_workspace(slot, fingerprint, stage)
@@ -801,8 +801,8 @@ class CleanRoomPool:
 
         stdout_text = stdout.decode("utf-8", errors="replace")
         stderr_text = stderr.decode("utf-8", errors="replace")
-        (case_dir / "transcript.jsonl").write_text(stdout_text, encoding="utf-8")
-        (case_dir / "stderr.txt").write_text(stderr_text, encoding="utf-8")
+        (case_dir / "transcript.jsonl").write_text(stdout_text, encoding="utf-8", newline="\n")
+        (case_dir / "stderr.txt").write_text(stderr_text, encoding="utf-8", newline="\n")
         return {
             "status": status,
             "return_code": return_code,

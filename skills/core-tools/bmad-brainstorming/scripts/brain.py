@@ -793,7 +793,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(html_doc(rows), encoding="utf-8")
+        out.write_text(html_doc(rows), encoding="utf-8", newline="\n")
         print(f"wrote {out} ({len(rows)} techniques, {len(categories(rows))} categories)")
     return 0
 

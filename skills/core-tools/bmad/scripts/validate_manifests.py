@@ -265,7 +265,7 @@ def with_version(data: dict, version: str) -> dict:
 
 def message_problems(name: str, manifest: Path) -> list[str]:
     """Records in this repo carry both install messages, empty or not, so authors see the fields exist."""
-    table = tomllib.loads(manifest.read_text(encoding="utf-8"))["bmod"]
+    table = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))["bmod"]
     return [
         f"{rel(name)}: [bmod] is missing {key!r}; add it, empty if the module has no message"
         for key in MESSAGE_KEYS
@@ -714,7 +714,7 @@ def roster_file_problems(name: str, record: setup.ParsedBmod, folder: Path, fold
     if problem is not None:
         return [f"{where} {problem}"]
     try:
-        party = tomllib.loads(path.read_text(encoding="utf-8"))
+        party = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
         return [f"{where}: cannot read roster: {error}"]
     return [f"{where}: {problem}" for problem in roster_problems(party, folders)]

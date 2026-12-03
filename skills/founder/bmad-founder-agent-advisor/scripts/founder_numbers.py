@@ -106,7 +106,8 @@ Subcommands:
     ending_cash.
 
 A percent flag given strictly between 0 and 1 adds a warning to `notes`, since it is usually a
-fraction given for a percent.
+fraction given for a percent; so does a SAFE's discount, from the cap table or `--safe`, and the cap
+table's `pool_target_post` when `--pool-target` does not override it.
 
 Prints one JSON object on stdout. Errors print `error: <message>` on stderr and exit 1;
 a missing cap-table file exits 2.
@@ -136,7 +137,10 @@ CAP_TABLE_SCHEMA = """\
    "round": {"pre_money": 12000000, "new_money": 3000000, "pool_target_post": 10}}"""
 
 
-SAFE_HELP = "repeatable 'name:amount[:cap[:discount]]', a SAFE added to the file's, such as one on offer"
+SAFE_HELP = (
+    "repeatable 'name:amount[:cap[:discount]]', a SAFE added to the file's, such as one on offer; "
+    "discount in percent, 20 for 20%%"
+)
 
 
 class InputError(Exception):
@@ -510,6 +514,33 @@ def parse_safe(text: str) -> dict:
     return entry
 
 
+def fraction_note(label: str, value: float, where: str = "", verb: str = "pass") -> str:
+    meant = f"{100 * value:g}"
+    return f"{label} {value:g}{where} is read as {value:g}%; for {meant}% {verb} {meant}."
+
+
+def is_fraction(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < 1
+
+
+def cap_table_fraction_notes(data: dict, specs: list[str] | None, *, pool: bool) -> list[str]:
+    """A note for each percent in the cap table or a `--safe` strictly between 0 and 1; `pool` checks
+    `round.pool_target_post`, unless a flag replaces it."""
+    notes = []
+    safes = data.get("safes")
+    for i, s in enumerate(safes if isinstance(safes, list) else []):
+        if isinstance(s, dict) and is_fraction(s.get("discount")):
+            notes.append(fraction_note(f"safes[{i}].discount", s["discount"], " in the cap table", "write"))
+    terms = data.get("round")
+    if pool and isinstance(terms, dict) and is_fraction(terms.get("pool_target_post")):
+        notes.append(fraction_note("round.pool_target_post", terms["pool_target_post"], " in the cap table", "write"))
+    for spec in specs or []:
+        entry = parse_safe(spec)
+        if is_fraction(entry.get("discount")):
+            notes.append(fraction_note(f"--safe {entry['name']!r} discount", entry["discount"]))
+    return notes
+
+
 def with_flag_safes(data: dict, specs: list[str] | None) -> dict:
     if specs:
         existing = data.get("safes") or []
@@ -580,9 +611,12 @@ def safes_at_cap(data: dict) -> dict:
 
 
 def run_safes(args: argparse.Namespace) -> dict:
-    data = with_flag_safes(load_cap_table(args.cap_table), args.safe)
-    result = safes_at_cap(data)
+    data = load_cap_table(args.cap_table)
+    notes = cap_table_fraction_notes(data, args.safe, pool=False)
+    result = safes_at_cap(with_flag_safes(data, args.safe))
     result["inputs"] = {"cap_table": args.cap_table, **result["inputs"]}
+    if notes:
+        result["notes"] = notes
     return result
 
 
@@ -700,7 +734,9 @@ def priced_round(data: dict) -> dict:
 
 
 def run_round(args: argparse.Namespace) -> dict:
-    data = with_flag_safes(load_cap_table(args.cap_table), args.safe)
+    data = load_cap_table(args.cap_table)
+    notes = cap_table_fraction_notes(data, args.safe, pool=args.pool_target is None)
+    data = with_flag_safes(data, args.safe)
     flags = {"pre_money": args.pre_money, "new_money": args.new_money, "pool_target_post": args.pool_target}
     overrides = {key: value for key, value in flags.items() if value is not None}
     if overrides:
@@ -709,6 +745,8 @@ def run_round(args: argparse.Namespace) -> dict:
         data["round"] = {**terms, **overrides}
     result = priced_round(data)
     result["inputs"] = {"cap_table": args.cap_table, **result["inputs"]}
+    if notes:
+        result["notes"] = notes
     return result
 
 
@@ -881,8 +919,8 @@ def build_parser() -> Parser:
         "round",
         "cap table after a priced round with post-money SAFEs converting",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="cap table JSON (options_pool, safes, round optional; SAFE cap and discount optional):\n"
-        + CAP_TABLE_SCHEMA,
+        epilog="cap table JSON (options_pool, safes, round optional; SAFE cap and discount optional; "
+        "discount and pool_target_post in percent, 20 for 20%):\n" + CAP_TABLE_SCHEMA,
     )
     p.add_argument("--cap-table", required=True, help="path to the cap table JSON")
     p.add_argument("--pre-money", type=finite, help="pre-money valuation; overrides round.pre_money")
@@ -899,7 +937,8 @@ def build_parser() -> Parser:
         "safes",
         "ownership once post-money SAFEs convert at their caps, before any priced round",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="cap table JSON (options_pool, safes optional; round ignored):\n" + CAP_TABLE_SCHEMA,
+        epilog="cap table JSON (options_pool, safes optional; round ignored; discount in percent, 20 for 20%):\n"
+        + CAP_TABLE_SCHEMA,
     )
     p.add_argument("--cap-table", required=True, help="path to the cap table JSON")
     p.add_argument("--safe", action="append", help=SAFE_HELP)
@@ -925,8 +964,7 @@ def fraction_warnings(args: argparse.Namespace) -> list[str]:
     for dest in PERCENT_FLAGS:
         value = getattr(args, dest, None)
         if value is not None and 0 < value < 1:
-            flag, meant = dest.replace("_", "-"), f"{100 * value:g}"
-            notes.append(f"--{flag} {value:g} is read as {value:g}%; for {meant}% pass {meant}.")
+            notes.append(fraction_note(f"--{dest.replace('_', '-')}", value))
     return notes
 
 

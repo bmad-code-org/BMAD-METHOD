@@ -180,7 +180,7 @@ def create(args) -> dict:
     if args.bmod or args.shape in ("single-skill-module", "multi-skill-module"):
         emitted.append(("bmod.toml", bmod_toml(args.shape, name, args.bmod, args.source)))
     for rel, text in emitted:
-        (skill_dir / rel).write_text(text, encoding="utf-8")
+        (skill_dir / rel).write_text(text, encoding="utf-8", newline="\n")
         created.append(rel)
     for d in dirs:
         (skill_dir / d).mkdir()
@@ -201,7 +201,7 @@ def read_bmod(skill_dir: Path, findings: list[dict]) -> tuple[dict | None, str]:
     if not path.is_file():
         return None, "absent"
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
         findings.append(finding("bmod.toml", 1, "bmod-invalid", str(err), "fix the TOML"))
         return None, "invalid"
@@ -262,7 +262,7 @@ def check_customize(skill_dir: Path, findings: list[dict]) -> None:
     if not path.is_file():
         return
     try:
-        tomllib.loads(path.read_text(encoding="utf-8"))
+        tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
         findings.append(finding("customize.toml", error_line(err), "customize-invalid", str(err), "fix the TOML"))
 

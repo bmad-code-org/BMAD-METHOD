@@ -95,7 +95,7 @@ def main() -> int:
             if target.exists():
                 continue
             content = substitute_vars(template_path.read_text(encoding="utf-8"), variables)
-            target.write_text(content, encoding="utf-8")
+            target.write_text(content, encoding="utf-8", newline="\n")
             created.append(output_name)
     except OSError as error:
         print(f"Cannot write the sanctum at {sanctum_path}: {error.strerror or error}", file=sys.stderr)
