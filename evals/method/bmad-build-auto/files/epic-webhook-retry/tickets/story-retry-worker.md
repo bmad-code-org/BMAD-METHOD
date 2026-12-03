@@ -21,8 +21,8 @@ Add bounded retry scheduling and dead-letter routing to `src/webhook.py` per `do
 
 ## Requirements
 
-- E01-REQ-01 (OKR-1): WHEN a webhook delivery returns HTTP 5xx, the worker shall increment `webhook_retry_total` and schedule a retry.
-- E01-REQ-02: IF retry count exceeds 3, THEN the worker shall route the payload to `webhook_dlq`.
+- E01-REQ-01 (OKR-1): WHEN a webhook delivery returns HTTP 5xx while retries remain (`attempt <= 3`), the worker shall increment `webhook_retry_total` and schedule a retry.
+- E01-REQ-02: IF a webhook delivery returns HTTP 5xx after 3 retries (`attempt > 3`), THEN the worker shall route the payload to `webhook_dlq`.
 
 ## Invariants & Boundaries
 

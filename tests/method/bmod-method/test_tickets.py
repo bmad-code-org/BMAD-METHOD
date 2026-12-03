@@ -3990,5 +3990,6 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(bad_row["missing_ids"], ["INV-1"])
         self.assertEqual(bad_row["missing_context"], ["docs/spec.md"])
 
+
 if __name__ == "__main__":
     unittest.main()
