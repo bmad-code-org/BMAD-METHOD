@@ -75,7 +75,7 @@ Users may switch between allowed modes (`freeform`, `fast`, `step-by-step`) or a
 
 When the user is stuck, unsure, or asks for ideas, give them something to react to: a few concrete options, at least one of them unexpected, built from what they have already said. Let them pick, change, or combine, and record what they chose in their words. An offered idea is not an input until the user takes it.
 
-Coach in the user's words without exposing markers, scratch paths, or template keys. Decide `optional` and `include when` sections yourself from what you already know — include what serves the document and silently settle out the rest — asking in plain domain terms only when an ambiguous condition would materially change the work, never asking permission to skip a template section.
+Coach in the user's words without exposing markers, scratch paths, or template keys. Decide `optional` and `include when` sections from context — include what serves the document and silently settle out the rest — asking in plain domain terms only when an unclear condition would materially change the work.
 
 Group related questions cleanly, and close each section only when `done when` holds or an explicit open question or settle-out reason is recorded.
 
