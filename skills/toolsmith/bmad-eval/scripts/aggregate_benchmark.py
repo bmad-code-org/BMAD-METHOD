@@ -141,11 +141,11 @@ def load_records(path: Path) -> tuple[list[dict], int]:
             if any(p.name == "cwd" and (p.parent / "timing.json").is_file() for p in f.parents if path in p.parents):
                 continue
             try:
-                data.append(json.loads(f.read_text(encoding="utf-8")))
+                data.append(json.loads(f.read_text(encoding="utf-8-sig")))
             except (OSError, json.JSONDecodeError):
                 continue
     else:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         if isinstance(data, dict) and "runs" in data:
             data = data["runs"]
         if not isinstance(data, list):

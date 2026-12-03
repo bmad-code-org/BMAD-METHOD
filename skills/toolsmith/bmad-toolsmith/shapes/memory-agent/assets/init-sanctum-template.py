@@ -54,7 +54,7 @@ def substitute_vars(content: str, variables: dict) -> str:
 def shipped_name(skill_path: Path) -> str:
     """The agent name customize.toml ships; empty when the agent names itself at First Breath."""
     try:
-        text = (skill_path / "customize.toml").read_text(encoding="utf-8")
+        text = (skill_path / "customize.toml").read_text(encoding="utf-8-sig")
     except OSError:
         return ""
     agent = tomllib.loads(text).get("agent", {})

@@ -141,9 +141,8 @@ def load_workflow(project_root: Path, skill_root: Path, *, strict: bool = False)
     toml_path = skill_root / "customize.toml"
     if toml_path.exists():
         try:
-            with toml_path.open("rb") as f:
-                return tomllib.load(f).get("workflow", {})
-        except (OSError, tomllib.TOMLDecodeError):
+            return tomllib.loads(toml_path.read_text(encoding="utf-8-sig")).get("workflow", {})
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
             pass
     return {}
 

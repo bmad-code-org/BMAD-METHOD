@@ -69,7 +69,7 @@ CANARY_PREFIX = "TRIGGER-LOADED-"
 
 def parse_skill_md(skill_path: Path) -> tuple[str, str]:
     """Return (name, description) from SKILL.md frontmatter."""
-    text = (skill_path / "SKILL.md").read_text(encoding="utf-8")
+    text = (skill_path / "SKILL.md").read_text(encoding="utf-8-sig")
     try:
         block, _ = frontmatter.split(text)
     except ValueError:

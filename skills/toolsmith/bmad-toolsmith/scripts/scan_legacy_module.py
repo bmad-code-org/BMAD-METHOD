@@ -145,7 +145,7 @@ def config_key(key: str, spec: dict) -> dict:
 def read_help_rows(path: Path | None) -> list[dict]:
     if path is None:
         return []
-    with path.open(encoding="utf-8", newline="") as handle:
+    with path.open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     return [
         {"skill": row.get("skill", ""), **{k: v for k, v in row.items() if k != "skill" and k is not None}}

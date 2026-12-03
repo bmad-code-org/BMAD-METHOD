@@ -63,7 +63,7 @@ def write_json(path: Path, data: object) -> None:
 
 
 def read_json(path: Path) -> object:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def _safe_exists(path: Path) -> bool:

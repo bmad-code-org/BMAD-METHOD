@@ -127,7 +127,7 @@ def write_atomic(path: Path, text: str, *, eol: str = "\n", bom: bool = False) -
     encoded = text.replace("\n", eol).encode("utf-8")
     if bom:
         encoded = codecs.BOM_UTF8 + encoded
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
     with open(tmp, "wb") as f:
         f.write(encoded)
         f.flush()

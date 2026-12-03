@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--skill-name", default=None, help="skill_name for --to skill-creator")
     args = p.parse_args(argv)
 
-    data = json.loads(args.input.read_text(encoding="utf-8"))
+    data = json.loads(args.input.read_text(encoding="utf-8-sig"))
     if args.to == "runner":
         if not isinstance(data, dict) or "evals" not in data:
             print("error: skill-creator input must be an object with an 'evals' list", file=sys.stderr)

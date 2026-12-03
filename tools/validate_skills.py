@@ -393,8 +393,8 @@ def collect_skill_files(skill_dir: str, findings: list[dict]) -> list[str]:
 
 def is_module_record(skill_dir: str) -> bool:
     try:
-        with open(os.path.join(skill_dir, "bmod.toml"), "rb") as handle:
-            data = tomllib.load(handle)
+        with open(os.path.join(skill_dir, "bmod.toml"), encoding="utf-8-sig") as handle:
+            data = tomllib.loads(handle.read())
     except (OSError, UnicodeError, tomllib.TOMLDecodeError):
         return False
     return "bmod" in data and "skill" not in data
