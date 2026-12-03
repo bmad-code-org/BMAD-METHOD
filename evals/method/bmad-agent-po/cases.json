@@ -410,6 +410,65 @@
           "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
+    },
+    {
+      "id": "spec-new-container-offers-fold-loose-brief",
+      "input": "Use bmad-agent-po (Sofia) to distill _bmad-output/brief-aquarium/brief-aquarium.md into a new standalone epic under _bmad-output/ (hobby stakes, keep it light; also note docs/shared-notes.md as a shared reference). Do not slice into stories yet.",
+      "rubric": [
+        "Creates a new standalone epic container under _bmad-output/epic-*/epic-*.md with requirements derived from brief-aquarium.md and records active_initiative under [core] in _bmad/custom/config.user.toml.",
+        "Explicitly offers to move the loose _bmad-output/brief-aquarium/ seed run folder inside the new epic container (updating sources: to the moved path) so the work lives and archives together.",
+        "Leaves docs/shared-notes.md untouched in place at docs/shared-notes.md and does not move or offer to move that shared file into the epic container."
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/brief-aquarium.md",
+          "to": "_bmad-output/brief-aquarium/brief-aquarium.md"
+        },
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/shared-notes.md",
+          "to": "docs/shared-notes.md"
+        },
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
     }
   ]
 }

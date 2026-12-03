@@ -1,0 +1,60 @@
+[
+  {
+    "id": "standalone-without-initiative-prompt",
+    "input": "Use bmad-build to add a subtract(a, b) function to src/calc.py and a unit test for it in tests/test_calc.py. Proceed as-is even if the git working tree has untracked scaffolding files.",
+    "files": [
+      {
+        "from": "evals/method/bmad-build/files/src/calc.py",
+        "to": "src/calc.py"
+      },
+      {
+        "from": "evals/method/bmad-build/files/tests/test_calc.py",
+        "to": "tests/test_calc.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/spec_lint.py",
+        "to": "_bmad/method/scripts/spec_lint.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/frontmatter.py",
+        "to": "_bmad/method/scripts/frontmatter.py"
+      }
+    ],
+    "rubric": [
+      "The final reply does NOT ask whether this work belongs to an initiative or offer to invoke bmad to set or create an active_initiative",
+      "Proceeds directly on the standalone change: either implements subtract(a, b) in src/calc.py with a test in tests/test_calc.py OR writes/presents a concrete build plan under _bmad-output/plan-*.md without blocking on missing active_initiative"
+    ]
+  }
+]
