@@ -211,6 +211,8 @@ def _load_icons(file: Path = ICON_FILE) -> tuple[dict, dict]:
         data = json.loads(file.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return {}, {}
+    if not isinstance(data, dict):
+        return {}, {}
     return (data.get("categories") or {}), (data.get("techniques") or {})
 
 

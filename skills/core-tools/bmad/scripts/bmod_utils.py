@@ -109,7 +109,7 @@ class Scan(NamedTuple):
 
 def parse_toml(text: str, source: Path | str) -> dict:
     try:
-        return tomllib.loads(text)
+        return tomllib.loads(text.removeprefix("\ufeff"))
     except tomllib.TOMLDecodeError as error:
         raise Exception(f"cannot parse TOML {source}: {error}") from error
 

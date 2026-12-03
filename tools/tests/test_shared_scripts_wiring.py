@@ -10,14 +10,14 @@ import ast
 import re
 import tomllib
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = REPO_ROOT / "skills"
 BMAD_SCRIPTS_DIR = SKILLS_DIR / "core-tools" / "bmad" / "scripts"
 SETUP_PY = BMAD_SCRIPTS_DIR / "setup.py"
 SHARED_SCRIPT_REF_RE = re.compile(r"_bmad/scripts/([A-Za-z0-9_.-]+\.py)\b")
-MODULE_SCRIPT_REF_RE = re.compile(r"_bmad/([a-z0-9-]+)/scripts/([A-Za-z0-9_.-]+\.py)\b")
+MODULE_SCRIPT_REF_RE = re.compile(r"_bmad/([a-z0-9-]+)/scripts/([A-Za-z0-9_./-]+\.py)\b")
 
 
 def load_shared_scripts() -> set[str]:
@@ -31,16 +31,49 @@ def load_shared_scripts() -> set[str]:
     raise AssertionError("SHARED_SCRIPTS not found in setup.py")
 
 
-def load_module_scripts() -> dict[str, tuple[set[str], Path]]:
-    modules: dict[str, tuple[set[str], Path]] = {}
-    for bmod_path in sorted(SKILLS_DIR.rglob("bmod.toml")):
-        data = tomllib.loads(bmod_path.read_text(encoding="utf-8-sig"))
+def _record_declared_scripts(dest_map: dict[str, Path], source_root: Path, entries: list[str] | None) -> None:
+    for entry in entries or []:
+        rel = PurePosixPath(entry)
+        if len(rel.parts) < 2 or rel.parts[0] != "scripts":
+            continue
+        dest = PurePosixPath(*rel.parts[1:]).as_posix()
+        dest_map[dest] = source_root / Path(*rel.parts)
+
+
+def load_module_scripts() -> dict[str, dict[str, Path]]:
+    """Map module code -> {installed relative path under _bmad/<code>/scripts/: source path on disk}.
+
+    Matches `setup.py:read_module_scripts()` by including both `[bmod].scripts` and member `[skill].scripts`
+    declarations, preserving full destination-relative paths rather than collapsing to basenames.
+    """
+    parsed = [
+        (bmod_path, tomllib.loads(bmod_path.read_text(encoding="utf-8-sig")))
+        for bmod_path in sorted(SKILLS_DIR.rglob("bmod.toml"))
+    ]
+    modules: dict[str, dict[str, Path]] = {}
+    record_name_to_code: dict[str, str] = {}
+
+    for bmod_path, data in parsed:
         bmod = data.get("bmod")
         if not isinstance(bmod, dict) or not bmod.get("code"):
             continue
         code = str(bmod["code"])
-        declared = {Path(entry).name for entry in (bmod.get("scripts") or [])}
-        modules[code] = (declared, bmod_path.parent / "scripts")
+        dest_map = modules.setdefault(code, {})
+        record_name_to_code[bmod_path.parent.name] = code
+        _record_declared_scripts(dest_map, bmod_path.parent, bmod.get("scripts"))
+        skill = data.get("skill")
+        if isinstance(skill, dict):
+            _record_declared_scripts(dest_map, bmod_path.parent, skill.get("scripts"))
+
+    for bmod_path, data in parsed:
+        skill = data.get("skill")
+        if not isinstance(skill, dict) or not skill.get("scripts"):
+            continue
+        parent_record = skill.get("bmod")
+        code = record_name_to_code.get(str(parent_record)) if parent_record else None
+        if code is not None:
+            _record_declared_scripts(modules[code], bmod_path.parent, skill.get("scripts"))
+
     return modules
 
 
@@ -74,18 +107,18 @@ class SharedScriptsWiringTest(unittest.TestCase):
                 text = path.read_text(encoding="utf-8-sig")
                 for match in MODULE_SCRIPT_REF_RE.finditer(text):
                     code, name = match.group(1), match.group(2)
-                    info = modules.get(code)
-                    if info is None:
+                    declared = modules.get(code)
+                    if declared is None:
                         missing.append(f"{rel}: references _bmad/{code}/scripts/{name} (unknown module {code!r})")
                         continue
-                    declared, scripts_dir = info
-                    if name not in declared:
+                    source_path = declared.get(name)
+                    if source_path is None:
                         missing.append(
                             f"{rel}: references _bmad/{code}/scripts/{name} (missing from bmod.toml scripts)"
                         )
-                    elif not (scripts_dir / name).is_file():
+                    elif not source_path.is_file():
                         missing.append(
-                            f"{rel}: references _bmad/{code}/scripts/{name} (missing on disk in {scripts_dir})"
+                            f"{rel}: references _bmad/{code}/scripts/{name} (missing on disk at {source_path})"
                         )
         self.assertEqual(missing, [], "\n".join(missing))
 

@@ -153,6 +153,47 @@ class Utf8BomBehaviorTests(unittest.TestCase):
             self.assertEqual(roster_problems, [])
             self.assertEqual(roster_files[("demo", "roster.toml")]["data"]["members"][0]["name"], "Ada")
 
+    def test_brain_icons_and_setup_bom_edge_cases(self):
+        brain = _load_module("brain_bom_test", REPO_ROOT / "skills/core-tools/bmad-brainstorming/scripts/brain.py")
+        setup = _load_module("setup_bom_test", REPO_ROOT / "skills/core-tools/bmad/scripts/setup.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bad_icons = root / "icons-array.json"
+            bad_icons.write_bytes(BOM + b"[]\n")
+            self.assertEqual(brain._load_icons(bad_icons), ({}, {}))
+
+            good_icons = root / "icons-dict.json"
+            good_icons.write_bytes(BOM + b'{"categories": {"core": {"hue": 200}}, "techniques": {"a": "<svg/>"}}\n')
+            cats, techs = brain._load_icons(good_icons)
+            self.assertEqual(cats["core"]["hue"], 200)
+            self.assertEqual(techs["a"], "<svg/>")
+
+            retired_dir = root / "mod"
+            retired_dir.mkdir()
+            (retired_dir / "retired.toml").write_bytes(BOM + b'removed = ["bmad-old"]\n')
+            retired = setup.read_retired_file(retired_dir)
+            self.assertEqual(retired.removed, ("bmad-old",))
+
+            version, msg, url = setup.parse_source_record_details(
+                "remote/bmod.toml",
+                BOM + b'[bmod]\nversion = "7.2.0"\npre_install_message = "Hi"\nchangelog_url = "https://example.com"\n',
+            )
+            self.assertEqual((version, msg, url), ("7.2.0", "Hi", "https://example.com"))
+
+    def test_atomic_writes_clean_up_temp_file_on_replace_failure(self):
+        from unittest.mock import patch
+
+        ideas = _load_module("ideas_cleanup_test", REPO_ROOT / "skills/core-tools/bmad-brainstorming/scripts/ideas.py")
+        memlog = _load_module("memlog_cleanup_test", REPO_ROOT / "skills/method/bmad-agent-po/scripts/memlog.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch("os.replace", side_effect=OSError("simulated replace failure")):
+                with self.assertRaises(OSError):
+                    ideas.write(root / "ideas.md", {"topic": "test"}, "- idea")
+                with self.assertRaises(OSError):
+                    memlog.write_atomic(root / "memlog.md", "hello\n")
+            self.assertEqual(list(root.iterdir()), [])
+
 
 class WindowsCp1252StdoutTests(unittest.TestCase):
     def test_scripts_emit_non_ascii_json_under_cp1252_pipe(self):

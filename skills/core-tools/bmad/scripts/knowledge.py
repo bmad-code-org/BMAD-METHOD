@@ -1076,7 +1076,7 @@ def build_index(
             help_path = module.folder / HELP_NAME
             if help_path.is_file():
                 try:
-                    legacy_help = read_document(help_path, module.folder).decode("utf-8").strip()
+                    legacy_help = read_document(help_path, module.folder).decode("utf-8-sig").strip()
                 except (OSError, UnicodeError, ValueError) as error:
                     problems.append(
                         {
