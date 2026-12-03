@@ -106,7 +106,8 @@ def _collect_files(inputs: list[str]) -> list[Path]:
                 files.append(p)
         elif p.is_dir():
             for child in sorted(p.rglob("*.md")):
-                if _should_skip_scan_file(child):
+                rel_parts = child.relative_to(p).parts
+                if any(part.startswith(".") for part in rel_parts[:-1]) or _should_skip_scan_file(child):
                     continue
                 rp = child.resolve()
                 if rp not in seen:

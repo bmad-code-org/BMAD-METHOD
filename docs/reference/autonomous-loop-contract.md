@@ -39,8 +39,9 @@ One invocation accepts exactly one of four input shapes:
 
 | Interaction | Behavior |
 | --- | --- |
-| Resolution | Named tickets run `tickets.py find <ref>` (passing `<dir> <file>` for ticket files); any non-zero exit halts `blocked` with `ticket not resolved`. |
+| Resolution | Named tickets run `tickets.py find <ref>` (passing `<dir> <file>` for ticket files), returning `covers`, `okrs`, `invariants`, `context`, entry fields, and paths; any non-zero exit halts `blocked` with `ticket not resolved`. |
 | Read-only ticket files | Build Auto reads `story_file` (when present) or the entry fields from `tickets.toml`, plus `epic_file`, relevant `References` and `companions:`, and same-epic prerequisite plans for continuity. It never edits ticket files and never runs `tickets.py pull`. |
+| Traceability verification | Orchestrators can run `tickets.py trace <dir>` before and after builds to verify requirement coverage, `OKR-N` closed-loop mappings, `INV-N` claims, `context:` path existence, and plan coverage without mutating the tree. |
 | Forward handoff notes | On the repo store only, Build Auto may append a one-line note to an unstarted later ticket in the same epic via `tickets.py note <folder> <entry id> "<note>"`. |
 | Status writes | Build Auto never moves a ticket to `done`. Only its HALT protocol calls `tickets.py mark <ticket_args> blocked --blocked <reason>` on the repo store. On tracker stores (where `tickets.py mark` exits with code `2`), status transitions on the tracker happen through Sofia (`bmad-agent-po`). |
 | Checkpoints (`plan_checkpoint` and `done_checkpoint`) | Build Auto ignores both entry fields; the orchestrator enforces them. To honor `plan_checkpoint` on a refined story (`refined: true`), require human approval of the story file before dispatch; on an unrefined entry, include `Halt after planning.` in the invocation prompt so the run stops at `ready-for-dev`, then re-dispatch after human approval. To honor `done_checkpoint`, pause after `built` until a human approves continuing. |
@@ -80,14 +81,14 @@ For a ticket from the tree, the plan lives at the `plan` path returned by `ticke
 | `lenses_ran` | String array | Review lens ids executed in launch order |
 | `review_loop_iteration` | Integer | Incremented before each `bad_plan` repair loopback (halts above `5`) |
 | `followup_review_recommended` | Boolean | Set at finalize when another review pass is warranted |
-| `context` | String array | `{project-root}/`-prefixed contract paths loaded directly by implementer and reviewer |
+| `context` | String array | `{project-root}`-relative paths (story `context:` paths plus governing UX/architecture contracts) loaded directly by implementer and reviewer |
 | `warnings` | String array | Machine-readable orchestration warnings (for example, `oversized`, `multiple-goals`) |
 | `deferred` | YAML list of mappings | Append-only deferred review findings (see [Deferred Findings Schema](#deferred-findings-schema)) |
 | `assignee`, `blocked_at`, `blocked_reason` | Strings | Optional ownership and block metadata written by `tickets.py mark` |
 
 ### Immutable `<intent-contract>` Block
 
-Every plan encloses its settled intent in `<intent-contract> ... </intent-contract>` containing `## Intent` (`Problem`, `Approach`), and on `full` routes `## Boundaries & Constraints` (`Always`, `Never`) and `## I/O & Edge-Case Matrix`. During review repair loopbacks (`bad_plan`), the workflow may amend tasks, code map, and design notes outside `<intent-contract>` (recording each amendment in `## Plan Change Log`), but it never modifies content inside `<intent-contract>`. Any defect whose root cause lies inside `<intent-contract>` halts as `intent gap`.
+Every plan encloses its settled intent in `<intent-contract> ... </intent-contract>` containing `## Intent` (`Traces` copying verbatim `REQ`/`CAP`/`FR`/`R<n>`, `INV`, and `OKR` IDs from the ticket, plus `Problem` and `Approach`), and on `full` routes `## Boundaries & Constraints` (`Always` carrying binding `INV-N` IDs and rules, `Never`) and `## I/O & Edge-Case Matrix` (with a traced `ID` column). During review repair loopbacks (`bad_plan`), the workflow may amend `## Code Map`, `## Tasks & Acceptance` (which holds flat atomic EARS `**Acceptance Criteria:**` on `full` routes while reading legacy Given/When/Then stories cleanly), and `## Design Notes` outside `<intent-contract>` (recording each amendment in `## Plan Change Log`), but it never modifies content inside `<intent-contract>`. Any defect whose root cause lies inside `<intent-contract>` halts as `intent gap`.
 
 ### `## Auto Run Result` Section
 

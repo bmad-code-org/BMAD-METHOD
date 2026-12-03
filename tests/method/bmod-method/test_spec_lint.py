@@ -610,6 +610,28 @@ title: "Wrapped ISO token"
         self.assertIn((8, "ears-multiple-shall"), rules)
         self.assertFalse(any(f["line"] == 9 for f in res["findings"]))
 
+    def test_directory_scan_skips_hidden_subdirectories_only_below_root(self):
+        self.write_md(
+            "epic-hidden/epic-hidden.md",
+            '---\ntype: epic\ntitle: "Clean"\n---\n\n## Requirements\n\n- REQ-01: App shall save state.\n',
+        )
+        self.write_md(
+            "epic-hidden/.eval-runs/run-1/bad.md",
+            '---\ntype: story\ntitle: "Noise"\n---\n\n## Requirements\n\n- REQ-01: App should run fast and smoothly.\n',
+        )
+        res = json.loads(run_lint(str(self.root / "epic-hidden")).stdout)
+        self.assertEqual(res["files_checked"], 1)
+        self.assertEqual(res["summary"]["total"], 0)
+
+        # Scanning a directory whose own ancestor is hidden still scans its visible files.
+        hidden_root = self.write_md(
+            ".hidden-workspace/epic-ok/epic-ok.md",
+            '---\ntype: epic\ntitle: "OK"\n---\n\n## Requirements\n\n- REQ-01: App shall save state.\n',
+        ).parent
+        res_hidden = json.loads(run_lint(str(hidden_root)).stdout)
+        self.assertEqual(res_hidden["files_checked"], 1)
+        self.assertEqual(res_hidden["summary"]["total"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
