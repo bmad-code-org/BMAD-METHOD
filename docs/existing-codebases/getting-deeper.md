@@ -123,7 +123,7 @@ You have added a tested feature to a large open-source codebase in a single atte
 
 ## 8. Write a Spec for the Larger Change
 
-The next change spans three Build runs. Normally you might use `/bmad-forge-idea` to stress-test an unclear idea or `/bmad-advanced-elicitation` to sharpen a draft, but here the requirements are already settled. Send them straight to Sofia, the Product Owner:
+The next change spans three Build runs. Normally you might use `/bmad-forge-idea` to stress-test an unclear idea or `/bmad-advanced-elicitation` to sharpen a draft, but here the requirements are already settled. Send them straight to [Sofia](../agents/sofia-po.md), the Product Owner:
 
 ```text
 /bmad-agent-po Create an epic named diffsettings-audit and break it into

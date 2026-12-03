@@ -46,7 +46,7 @@ A full plan is "Ready for Development" when:
 
 - **Actionable**: Every task has a file path and specific action.
 - **Logical**: Tasks ordered by dependency.
-- **Testable**: All ACs use Given/When/Then, and each is a check the implementer can prove it met without pointing at code.
+- **Testable**: All ACs use atomic EARS clauses, citing traced `REQ`, `INV`, and `OKR` IDs when the input supplies them (or preserving legacy Given/When/Then criteria when reading older stories), and each is a check the implementer can prove it met without pointing at code.
 - **Surface-anchored**: ACs observe the outermost surface the intent references — never a more internal proxy for it.
 - **Complete**: No placeholders or TBDs.
 - **Sufficient**: No known requirement, acceptance, dependency, or implementation gaps remain unresolved.

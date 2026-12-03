@@ -11,6 +11,8 @@ If you came from [Build a Change](build-a-change.md), you have already seen this
 
 To review anything outside a single `bmad-build` run (a pull request, another developer's branch, a commit range, or a file), use `bmad-code-review`.
 
+To review a document, ticket, or plan instead of code, or to run only the lenses you name (such as the prose lens on a README), use [`bmad-review`](../reference/skills-and-agents.md#bmad-review). It reports findings and leaves the fixes to you, while `bmad-code-review` also verifies each finding against the code and fixes the clear ones.
+
 ## Run `bmad-code-review`
 
 Start a fresh chat and invoke the skill with whatever target you want checked: a pull request URL, commit, branch, file, or your current uncommitted changes.
@@ -25,7 +27,7 @@ run code review
 /bmad-code-review Review https://github.com/org/repo/pull/42
 ```
 
-With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. When you pick a ticket (or pass a build plan directly), it diffs every commit since that build started and uses the plan as the intent.
+With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. When you pick a ticket (or pass a build plan directly), it diffs every commit since that build started and verifies implementation and test coverage against the ticket's traced `REQ`, `INV`, and `OKR` IDs (or legacy Given/When/Then criteria) without editing any ticket files.
 
 Without a plan, the skill runs in **no-plan mode**. Reviewers still catch real bugs by checking the diff and commit messages, while triage flags any ambiguous fix as needing your decision (listing options and its recommendation) rather than guessing what you meant. Automated PR review bots often land in no-plan mode unless configured carefully; pass the PR description and the build plan whenever available so the intent-alignment check has real claims to verify.
 

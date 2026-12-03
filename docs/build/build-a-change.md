@@ -9,7 +9,7 @@ The core implementation skill is `bmad-build`. Give it any expression of what yo
 
 ## Size the Work
 
-Use the smallest amount of process that safely fits the change. A typical session handles one goal: up to roughly 500 lines of code added or changed (not counting tests) across a small handful of files. If your work fits, hand it to `bmad-build`. If it spans multiple goals or capabilities, plan it first with Sofia or John; see [How BMad Works](../start/how-bmad-works.md). If you are unsure, ask `bmad` or [Amelia](../agents/amelia-dev.md).
+Use the smallest amount of process that safely fits the change. A typical session handles one goal: up to roughly 500 lines of code added or changed (not counting tests) across a small handful of files. If your work fits, hand it to `bmad-build`. If it spans multiple goals or capabilities, plan it first with [Sofia](../agents/sofia-po.md) or [John](../agents/john-pm.md); see [How BMad Works](../start/how-bmad-works.md). If you are unsure, ask `bmad` or [Amelia](../agents/amelia-dev.md).
 
 For a tiny edit you are comfortable reviewing yourself (like fixing a typo), skip `bmad-build` and ask your coding agent directly. When a mistake could break production or waste review time, `bmad-build` pays for itself.
 
@@ -119,14 +119,14 @@ Each run stays focused on a single goal. When your original prompt bundled multi
 
 ## When to Plan First
 
-Step up to Sofia, John, Sally, or Winston before running `bmad-build` when:
+Step up to Sofia, John, [Sally](../agents/sally-ux-designer.md), or [Winston](../agents/winston-architect.md) before running `bmad-build` when:
 
 - The work spans multiple systems or needs coordinated changes across many files
 - Scope is still fuzzy and stakeholders need to align on requirements first
 - The team needs shared UX specs or technical contracts written down before coding
 - Clarifying the request keeps uncovering contradictions one session cannot resolve
 
-Bigger features become an ordered chain of single-session builds. Your ticket tree tracks the shared goal and build order, each story's plan records its decisions and status, and the epic retrospective verifies the combined result. Use `bmad-build` interactively for early, risky, or pattern-setting stories; once patterns are settled, `bmad-build-auto` can run well-specified stories unattended (see [Autonomous Development Loops](./autonomous-development-loops.md)).
+Bigger features become an ordered chain of builds, one per story. Your ticket tree tracks the shared goal and build order, each story's plan records its decisions and status, and the epic retrospective verifies the combined result. Use `bmad-build` interactively for early, risky, or pattern-setting stories; once patterns are settled, `bmad-build-auto` can run well-specified stories unattended (see [Autonomous Development Loops](./autonomous-development-loops.md)).
 
 ## Implementation Skills
 

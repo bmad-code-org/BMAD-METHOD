@@ -101,6 +101,6 @@ This Mars Rover run showed how `bmad-build` turns a short request into working s
 ## Keep Building
 
 1. [Install BMad in your own repository](./install-bmad.md), then run `bmad-build` with a short description of a single clear change. See [Build a Change](../build/build-a-change.md) for the interactive path.
-2. [Walk through three routes](./walk-through-three-routes.md) on new projects (a quick build, Sofia's route, and the full planning route), then [walk through an existing codebase](./walk-through-an-existing-codebase.md) to see how BMad handles inherited code.
+2. [Walk through three routes](./walk-through-three-routes.md) on new projects (a quick build, [Sofia](../agents/sofia-po.md)'s route, and the full planning route), then [walk through an existing codebase](./walk-through-an-existing-codebase.md) to see how BMad handles inherited code.
 3. Continue to [Getting Deeper](../existing-codebases/getting-deeper.md) for a small change in a mature codebase followed by a larger change backed by a written specification.
 4. Read [How BMad Works](./how-bmad-works.md) when your next project spans multiple connected features or epics.

@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Use Sofia, the Product Owner (`bmad-agent-po`), to turn your inputs into the working spec for the whole project. She distills what your documents say into clear, testable requirements, highlights what is still undecided, and breaks the initiative into epics in build order. Every later planning and coding step reads Sofia's spec instead of re-reading raw notes.
+Use [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), to turn your inputs into the working spec for the whole project. She distills what your documents say into clear, testable requirements, highlights what is still undecided, and breaks the initiative into epics in build order. Every later planning and coding step reads Sofia's spec instead of re-reading raw notes.
 
 :::note[Prerequisites]
 BMad installed. Tickets kept in your repository (the default) need no setup; to connect an issue tracker, see [Set Up the Ticket Tree](./set-up-the-ticket-tree.md).
@@ -24,13 +24,13 @@ Sofia sizes new work before creating folders so you never get more hierarchy tha
 
 Tell Sofia what you want and name your inputs: "write the initiative from prd-check-in/", "distill this PRD", or "write the requirements from these notes". She accepts a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph, and she can combine multiple inputs at once. When no active initiative is set yet, she creates the folder and records it as active.
 
-From your inputs, Sofia writes the initiative's description, intended outcome, completion checks, requirements, constraints, and boundaries (what is explicitly out of scope). Every requirement and constraint keeps a stable tracking ID and points back to the source material it came from. Supporting tables, diagrams, and documents from other specialists stay beside the ticket as linked references rather than being copied and duplicated.
+From your inputs, Sofia writes the initiative's description, intended outcome, completion checks, capabilities or EARS (structured `WHEN`/`IF ... shall`) requirements, binary invariants, and boundaries (what is explicitly out of scope). Every capability (`CAP-N`), requirement (`E0X-REQ-xx` / `REQ-NN`), invariant (`INV-N`), and key result (`OKR-N`) keeps its upstream tracking ID verbatim without renumbering (legacy `R<n>` trees remain supported). Supporting tables, diagrams, and documents from other specialists stay beside the ticket as linked references rather than being copied and duplicated.
 
-When your input is detailed, she extracts the spec without interrogating you. When your input is sparse, she names the missing pieces and walks through them with you; if you prefer to move forward and decide later, she records each unanswered point as an open question. If the idea still needs product discovery before writing requirements, she recommends starting a fresh chat with John for a PRD. For very long source documents (past about 50 KB), prepare them first with [Prepare Long Documents for Agents](./prepare-long-documents-for-agents.md).
+When your input is detailed, she extracts the spec without interrogating you. When your input is sparse, she names the missing pieces and walks through them with you; if you prefer to move forward and decide later, she records each unanswered point as an open question. If the idea still needs product discovery before writing requirements, she recommends starting a fresh chat with [John](../agents/john-pm.md) for a PRD. For very long source documents (past about 50 KB), prepare them first with [Prepare Long Documents for Agents](./prepare-long-documents-for-agents.md).
 
 ### 2. Settle What She Could Not
 
-After writing or updating the spec, Sofia reports how many requirements she captured, which companion documents are linked beside the ticket, and the result of her own consistency check. That check verifies that every requirement has a testable outcome and that no important claim from your source documents was dropped.
+After writing or updating the spec, Sofia reports how many capabilities or requirements she captured, which companion documents are linked beside the ticket, and the result of her consistency check plus advisory `spec_lint.py` warnings. Those checks verify that every requirement is testable and nudge EARS and pragmatic ASD-STE100 (Simplified Technical English) wording without hard-blocking human edits.
 
 Next, she lists every assumption she had to make and every open question still unresolved. Walk through them with her and say whether each answer should update your source document, the ticket, or both. Every answer you confirm is recorded as a dated decision in the ticket's notes so future sessions know why the call was made. Read the requirement lines carefully yourself as well: fixing wording now, before epics and stories branch from it, is much faster than correcting downstream work later.
 
@@ -44,11 +44,11 @@ Ask Sofia to split the initiative into epics, and mention your own preferred bre
 /bmad-agent-po split this initiative into epics
 ```
 
-If the initiative came from a PRD with an epic map, Sofia adopts that map directly and shows it once for your confirmation. Otherwise, she confirms the overall scope and proposes the epics, their build order, and what each epic depends on from earlier ones. Once you approve, she saves the ordered list in `tickets/tickets.toml` and creates an initial outline file for each epic (holding its description, outcome, boundaries, and known completion checks, marked as not yet refined). Detailed epic requirements wait until that epic's turn arrives: an epic with open product questions gets an epic PRD from John, while a straightforward epic is refined directly by Sofia.
+If the initiative came from a PRD with an epic map, Sofia adopts that map directly and shows it once for your confirmation. Otherwise, she confirms the overall scope and proposes the epics, their build order, and what each epic depends on from earlier ones. Once you approve, she saves the ordered list in `tickets/tickets.toml`, creates an initial outline file for each epic (holding its description, outcome, boundaries, and known completion checks, marked as not yet refined), and runs `tickets.py trace` to verify every parent capability and OKR traces cleanly to an epic. Detailed epic requirements wait until that epic's turn arrives: an epic with open product questions gets an epic PRD from John, while a straightforward epic is refined directly by Sofia.
 
 Each epic should represent one cohesive capability that a user can see working on its own. If describing an epic takes an "and" joining two independent behaviors, it belongs as two epics. External systems that your work only configures or calls do not get their own epics; Sofia lists them as touch points in the initiative's boundaries along with which epic owns the integration.
 
-After creating the epics, Sofia highlights any visual experience or shared technical decisions that span multiple epics, such as a design system, API contract, data format, or shared state rules. She offers fresh chats with Sally (`bmad-agent-ux-designer`) for UI-heavy initiatives without a UX design yet, and with Winston (`bmad-agent-architect`) to settle shared technical decisions. If you decline shared architecture, Sofia turns each shared technical decision into an explicit task in the opening epic that later epics wait on. Every slicing choice and declined recommendation is logged as a dated decision in the initiative's notes. See [Design UX and Architecture](./design-ux-and-architecture.md).
+After creating the epics, Sofia highlights any visual experience or shared technical decisions that span multiple epics, such as a design system, API contract, data format, or shared state rules. She offers fresh chats with [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) for UI-heavy initiatives without a UX design yet, and with [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) to settle shared technical decisions. If you decline shared architecture, Sofia turns each shared technical decision into an explicit task in the opening epic that later epics wait on. Every slicing choice and declined recommendation is logged as a dated decision in the initiative's notes. See [Design UX and Architecture](./design-ux-and-architecture.md).
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:
@@ -59,18 +59,18 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 /bmad-agent-po write the initiative from prd-check-in/
 ```
 
-**Sofia:** Wrote `initiative-check-in.md`: 2 requirements and 1 constraint, and my consistency check passed. One assumption is still open: the 15-minute no-show window needs confirmation from facilities.
+**Sofia:** Wrote `initiative-check-in.md`: 2 capabilities and 1 invariant, and my consistency check plus advisory `spec_lint.py` passed. One assumption is still open: the 15-minute no-show window needs confirmation from facilities.
 
 ```markdown wrap
-## Requirements
-R1 (E01): A person checks in at their room's door tablet, which shows the room's bookings for the day.
-R2 (E02): A room nobody checks into is freed and can be booked by anyone; freeing one day of a recurring booking leaves the rest of the series booked.
+## Capabilities
+- CAP-1 (E01): Door tablet check-in showing the room's bookings for the day.
+- CAP-2 (E02): Automatic no-show release for unchecked bookings while keeping remaining recurring occurrences booked.
 
-## Constraints
-- A booked room nobody checks into within 15 minutes of its start is freed (INV-1).
+## Invariants
+- INV-1: IF no attendee checks in within 15 minutes of a booking's start, THEN the room booker shall free the room for new bookings.
 
 ## Notes
-- Assumption: the 15-minute window in INV-1 is unconfirmed; facilities to confirm.
+- Assumption: the 15-minute window in no-show release (INV-1) is unconfirmed; facilities to confirm.
 ```
 
 **You:** Facilities confirmed 15 minutes. Split this initiative into epics.

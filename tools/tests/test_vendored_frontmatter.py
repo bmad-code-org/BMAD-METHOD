@@ -20,6 +20,7 @@ VENDORED_PATHS = (
     ROOT / "skills/core-tools/bmad-shard-pro/scripts/frontmatter.py",
     ROOT / "skills/creative/bmad-creative-agent-director/scripts/frontmatter.py",
     ROOT / "skills/method/bmad-agent-po/scripts/frontmatter.py",
+    ROOT / "skills/method/bmod-method/scripts/frontmatter.py",
     ROOT / "skills/toolsmith/bmad-eval/scripts/frontmatter.py",
     ROOT / "skills/toolsmith/bmad-toolsmith/scripts/frontmatter.py",
     ROOT / "skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py",
@@ -189,3 +190,15 @@ class VendoredFrontmatterTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("MODE: FIRST_BREATH", res.stdout)
+
+            # spec_lint.py
+            spec_dir = base / "spec_pkg"
+            spec_dir.mkdir()
+            shutil.copy2(ROOT / "skills/method/bmod-method/scripts/spec_lint.py", spec_dir)
+            shutil.copy2(CANONICAL, spec_dir)
+            res = subprocess.run(
+                [sys.executable, str(spec_dir / "spec_lint.py"), str(doc)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)

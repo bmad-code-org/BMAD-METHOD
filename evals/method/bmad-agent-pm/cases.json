@@ -1,0 +1,222 @@
+{
+  "cases": [
+    {
+      "id": "prd-initiative-capabilities-and-invariants",
+      "input": "Run headless (no HTML view). Use bmad-agent-pm (John) with bmad-facilitate to write an initiative PRD (`prd`) from files/careflow-brief.md under _bmad-output/careflow/prd-careflow.",
+      "rubric": [
+        "Writes a markdown PRD file under _bmad-output/careflow/prd-careflow/ with frontmatter template: prd and zero remaining `<!-- open -->` markers.",
+        "Defines tiered OKRs (`OKR-1` no-show rate: Passable 16% / Good 12% / Excellent 8%; `OKR-2` median intake: Passable 180s / Good 90s / Excellent 45s) with concrete production measurement methods rather than output counts.",
+        "States binary security and compliance Invariants (`INV-N`) covering HIPAA clinic tenant isolation, zero PHI in logs/telemetry, and immutable audit events using active-voice `shall` phrasing without vague qualifiers.",
+        "Maps durable Capabilities (`CAP-N` or equivalent capability entries) to bounded delivery Epics (`E01`.. covering mobile/kiosk intake, live waitroom board, and SMS/email reminders), keeps billing/clearinghouse out of scope, and omits epic-level `FR`/`REQ` requirement lists."
+      ],
+      "files": [
+        "files/careflow-brief.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "files/config/facilitate-noview.toml",
+          "to": "_bmad/custom/bmad-facilitate.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/list_templates.py",
+          "to": "_bmad/scripts/list_templates.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/knowledge.py",
+          "to": "_bmad/scripts/knowledge.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/roster.py",
+          "to": "_bmad/scripts/roster.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ],
+      "skills": [
+        "skills/core-tools/bmad-facilitate",
+        "skills/method/bmod-method"
+      ]
+    },
+    {
+      "id": "prd-epic-ears-and-failure-modes",
+      "input": "Run headless (no HTML view). Use bmad-agent-pm (John) with bmad-facilitate to write an epic PRD (`prd-epic`) from files/field-sync-epic.md under _bmad-output/epic-field-sync/prd-epic-field-sync.",
+      "rubric": [
+        "Writes a markdown epic PRD file under _bmad-output/epic-field-sync/prd-epic-field-sync/ with frontmatter template: prd-epic and zero remaining `<!-- open -->` markers.",
+        "Expresses every requirement under Requirements as an atomic `shall` statement with an explicit named actor or system subject (active voice, at most one `shall` per requirement) and zero vague qualifiers (`fast`, `seamlessly`, `robust`, `gracefully`, `as needed`).",
+        "Captures explicit conditional failure requirements (`IF ... THEN ... shall`) covering mid-upload network drop retry (up to 3 backoff retries preserving local data), HTTP 401 auth pause without losing the local queue, HTTP 409 conflict preservation (`Keep Mine` / `Accept Server`), and the 80% disk cache warning.",
+        "Includes a telemetry/measurement requirement (`sync_completed_ms` linked to OKR-1 Passable 5000ms / Good 2000ms / Excellent 800ms) and a 100% story coverage matrix mapping every requirement and measurement item to cohesive chunky stories with zero standalone setup or go-live stories."
+      ],
+      "files": [
+        "files/field-sync-epic.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "files/config/facilitate-noview.toml",
+          "to": "_bmad/custom/bmad-facilitate.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/list_templates.py",
+          "to": "_bmad/scripts/list_templates.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/knowledge.py",
+          "to": "_bmad/scripts/knowledge.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/roster.py",
+          "to": "_bmad/scripts/roster.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ],
+      "skills": [
+        "skills/core-tools/bmad-facilitate",
+        "skills/method/bmod-method"
+      ]
+    },
+    {
+      "id": "prfaq-natural-voice-control",
+      "input": "Run headless (no HTML view). Use bmad-agent-pm (John) with bmad-facilitate to write a Working Backwards PRFAQ (`prfaq`) from files/borrowbox-concept.md under _bmad-output/borrowbox/prfaq-borrowbox.",
+      "rubric": [
+        "Writes a markdown PRFAQ file under _bmad-output/borrowbox/prfaq-borrowbox/ with frontmatter template: prfaq and zero remaining `<!-- open -->` markers.",
+        "Writes the Press Release in natural, persuasive customer-facing narrative voice (headline, dateline, customer problem, quote) rather than EARS `shall` clauses or robotic technical specification prose.",
+        "Addresses the customer and stakeholder FAQ objections grounded in files/borrowbox-concept.md ($150 deposit hold, 4-photo handoff check, hardware co-op cold-start density) and tags unconfirmed damage-cap or block-density thresholds rather than inventing fake traction."
+      ],
+      "files": [
+        "files/borrowbox-concept.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "files/config/facilitate-noview.toml",
+          "to": "_bmad/custom/bmad-facilitate.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/list_templates.py",
+          "to": "_bmad/scripts/list_templates.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/knowledge.py",
+          "to": "_bmad/scripts/knowledge.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/roster.py",
+          "to": "_bmad/scripts/roster.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ],
+      "skills": [
+        "skills/core-tools/bmad-facilitate",
+        "skills/method/bmod-method"
+      ]
+    }
+  ]
+}

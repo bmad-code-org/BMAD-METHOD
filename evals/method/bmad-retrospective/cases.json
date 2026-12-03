@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "id": "retro-trace-okr-and-ste100-adr",
+      "input": "Use bmad-retrospective -H _bmad-output/epic-webhook-retry.",
+      "rubric": [
+        "Writes _bmad-output/epic-webhook-retry/epic-webhook-retry-retrospective.md with valid YAML frontmatter containing epic: epic-webhook-retry, verdict, criteria, and headless: true.",
+        "Runs tickets.py trace on _bmad-output/epic-webhook-retry and records the E01-REQ-01, E01-REQ-02, INV-1, and OKR-1 trace and coverage evidence in the retrospective document.",
+        "Proposes the exponential-backoff-with-jitter ADR in the Decision records section using concise active-voice technical prose referencing the plan and governed IDs without writing an adr-*.md file directly in headless mode.",
+        "Leaves epic-webhook-retry.md, story-retry-worker.md, and story-retry-worker-plan.md unmodified."
+      ],
+      "files": [
+        {
+          "from": "evals/method/bmad-build-auto/files/config-ears.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/docs/retry-contract.yaml",
+          "to": "docs/retry-contract.yaml"
+        },
+        {
+          "from": "evals/method/bmad-code-review/files/src/webhook.py",
+          "to": "src/webhook.py"
+        },
+        {
+          "from": "evals/method/bmad-code-review/files/tests/test_webhook.py",
+          "to": "tests/test_webhook.py"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/epic-webhook-retry.md",
+          "to": "_bmad-output/epic-webhook-retry/epic-webhook-retry.md"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/tickets/tickets.toml",
+          "to": "_bmad-output/epic-webhook-retry/tickets/tickets.toml"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/tickets/story-retry-worker.md",
+          "to": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
+        },
+        {
+          "from": "files/story-retry-worker-plan.md",
+          "to": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker-plan.md"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    }
+  ]
+}

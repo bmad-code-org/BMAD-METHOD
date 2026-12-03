@@ -1,15 +1,15 @@
 ---
 title: Build and Verify
-description: 'The Build and verify stage: work with Amelia or individual build skills to turn planned stories and direct requests into reviewed, committed code.'
+description: 'The Build and verify activity: work with Amelia or individual build skills to turn planned stories and direct requests into reviewed, committed code.'
 sidebar:
   order: 1
 ---
 
-Use this page to see how a planned story, or a direct request with no ticket, becomes reviewed, committed code. Every change follows the same loop, one focused coding session at a time.
+Use this page to see how a planned story, or a direct request with no ticket, becomes reviewed, committed code. Every change follows the same loop, one change or story at a time.
 
 | | Build and verify |
 | --- | --- |
-| **You start with** | A change one session can finish, or a ready story from your ticket tree |
+| **You start with** | One change a person can verify end to end, or a ready story from your ticket tree |
 | **You produce** | Updated code and tests, a local Git commit, and a build plan recording the run and status |
 | **It is done when** | You check the result and mark the story done; the build itself stops at `built` |
 | **Skip it when** | The edit is tiny and low risk: ask your AI coding tool directly |
@@ -37,7 +37,7 @@ Start a fresh chat with a clean Git working tree (meaning no uncommitted edits l
 /bmad-build 2.1
 ```
 
-When you name a story directly, `bmad-build` builds it even if an earlier story has not finished yet. Ask Sofia `what's next?` first to see what is ready, or run `/bmad-build` with no arguments so it offers unfinished work first and then picks the next ready story automatically. You can also describe any change without a ticket. See [Build a Change](./build-a-change.md) for how planning, routing, and review work inside a run.
+When you name a story directly, `bmad-build` builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or run `/bmad-build` with no arguments so it offers unfinished work first and then picks the next ready story automatically. You can also describe any change without a ticket. See [Build a Change](./build-a-change.md) for how planning, routing, and review work inside a run.
 
 As a story progresses, its build plan records its status so you can pause and resume in a fresh chat anytime:
 
@@ -68,9 +68,9 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 /bmad-build 1.2
 ```
 
-**`bmad-build`:** Investigates the codebase for Story 1.2 (Check in at the door) and drafts the plan. One open question the epic did not specify: may anyone invited to the meeting check in, or only the organizer?
+**`bmad-build`:** Investigates the codebase for Story 1.2 (Check in at the door) and drafts the plan. One open question the epic did not specify: may anyone at the door check in, or only people invited to the meeting?
 
-**You:** Anyone invited to the meeting.
+**You:** Anyone at the door.
 
 **`bmad-build`:** Updated the plan (medium risk). Approve and continue, approve and stop for a fresh chat, or review the plan first?
 

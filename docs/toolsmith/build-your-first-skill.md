@@ -85,7 +85,7 @@ Next, Smithy runs his built-in review pass over what he wrote. For a small plain
 
 ## Step 5: Set Up and Try the Skill
 
-Ask the `bmad` skill to run `bmad setup acme`. Setup registers the module, creates its folder under `_bmad/`, and asks any setup questions the module defines.
+Ask the `bmad` skill to run `bmad setup acme`. Setup registers the module, installs any scripts it declares under `_bmad/<code>/scripts/`, and asks any setup questions the module defines.
 
 Start a fresh chat so your AI tool picks up the new skill, then try one of your real trigger phrases:
 
