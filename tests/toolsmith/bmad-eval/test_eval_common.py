@@ -23,6 +23,7 @@ from eval_common import (  # noqa: E402
     PLATFORM_ENV,
     CleanRoomPool,
     account_transcript,
+    build_argv,
     build_case_env,
     run_each_harness,
     run_in_clean_room,
@@ -43,6 +44,14 @@ HOME = Path("/tmp/eval-case/.home")
 
 def keys(env: dict) -> set[str]:
     return set(env) - set(PLATFORM_ENV) - {"USERPROFILE"}
+
+
+class BuildArgvTest(unittest.TestCase):
+    def test_placeholders_in_the_prompt_reach_the_cli_as_written(self):
+        harness = {"command": ["agent", "--cd={cwd}", "-p", "{prompt}"]}
+        prompt = "Record the harness as claude -p {prompt} in {cwd}; ask for {query}."
+        self.assertEqual(build_argv(harness, prompt, "/room/cwd"), ["agent", "--cd=/room/cwd", "-p", prompt])
+        self.assertEqual(build_argv({"command": ["agent", "{query}"]}, "hi", "/room/cwd"), ["agent", "hi"])
 
 
 class EnvIsolationTest(unittest.TestCase):

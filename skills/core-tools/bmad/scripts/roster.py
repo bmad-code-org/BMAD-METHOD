@@ -155,7 +155,7 @@ def record_file(
     folder = module.folder
     path = folder / ROSTER_NAME
     try:
-        data = tomllib.loads(read_document(path, folder).decode("utf-8"))
+        data = tomllib.loads(read_document(path, folder).decode("utf-8-sig"))
     except (OSError, ValueError, UnicodeError, tomllib.TOMLDecodeError) as error:
         problems.append({"kind": "roster", "skill": folder.name, "problem": f"{path}: {error}"})
         return

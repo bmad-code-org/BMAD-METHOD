@@ -120,6 +120,24 @@ def test_build_moves_source_and_rebuilds_exactly(built):
     assert code == 0, out
 
 
+@pytest.mark.parametrize("eol", [b"\n", b"\r\n"])
+def test_every_generated_file_takes_the_sources_line_ending_and_json_is_lf(tmp_path, eol):
+    src = tmp_path / "sample.md"
+    src.write_bytes(doc().encode().replace(b"\n", eol))
+    lines = doc().splitlines()
+    heads = [i for i, x in enumerate(lines, 1) if x.startswith("## Section")]
+    plan = faithful_plan(tmp_path, src, len(lines), heads[1:4], {"lookup": r"FR-AB-\d+"})
+    assert run("build", str(plan))[0] == 0
+    folder = tmp_path / "doc-sample"
+    assert run("map", str(folder))[0] == 0
+
+    for path in [*folder.glob("*.md"), folder / ".shards.json"]:
+        data = path.read_bytes()
+        crlf = data.count(b"\r\n")
+        expected = data.count(b"\n") if eol == b"\r\n" and path.suffix == ".md" else 0
+        assert crlf == expected, (path.name, crlf, data.count(b"\n"))
+
+
 def test_build_rejects_gaps(tmp_path):
     src = tmp_path / "s.md"
     src.write_text(doc(), encoding="utf-8")

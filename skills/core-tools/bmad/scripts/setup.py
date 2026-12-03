@@ -1318,13 +1318,21 @@ def remove_skill_paths(
         if lock_file not in locks:
             locks[lock_file] = read_skills_lock(lock_file)
     removed: list[str] = []
+    failure: Exception | None = None
     for _name, path in targets:
-        if is_link(path) or path.is_file():
-            unlink_force(path)
-        elif path.is_dir():
-            rmtree_force(path)
-        else:
-            continue
+        try:
+            if is_link(path) or path.is_file():
+                unlink_force(path)
+            elif path.is_dir():
+                rmtree_force(path)
+            else:
+                continue
+        except OSError as error:
+            # The locks still drop what is gone, so a skill deleted before the failure never stays listed.
+            failure = Exception(
+                f"could not remove {shown_path(path, project_root)} ({error}); close what holds it, then run again"
+            )
+            break
         removed.append(shown_path(path, project_root))
     changed: list[dict[str, object]] = []
     for lock_file, lock in locks.items():
@@ -1340,9 +1348,12 @@ def remove_skill_paths(
             continue
         for name in dropped:
             del lock["skills"][name]
-        ending = "\n" if lock_file.read_text(encoding="utf-8").endswith("\n") else ""
-        lock_file.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + ending, encoding="utf-8")
+        old = lock_file.read_bytes()
+        ending = "\n" if old.endswith(b"\n") else ""
+        lock_file.write_bytes(encode_like(json.dumps(lock, indent=2, ensure_ascii=False) + ending, old))
         changed.append({"file": shown_path(lock_file, project_root), "entries_removed": dropped})
+    if failure is not None:
+        raise failure
     return {"removed": removed, "locks": changed}
 
 
@@ -1351,7 +1362,7 @@ def read_skills_lock(path: Path) -> dict | None:
     if not path.is_file():
         return None
     try:
-        lock = json.loads(path.read_text(encoding="utf-8"))
+        lock = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise Exception(f"cannot read {path}: {error}") from error
     if not isinstance(lock, dict) or not isinstance(lock.get("skills"), dict):
@@ -2808,17 +2819,18 @@ def ensure_plain_tree(dest: Path, source: PlainTree) -> None:
 
 
 def write_text(path: Path, content: str) -> None:
+    """Write a small file setup creates, LF on every platform; `Path.write_text` would use the platform's ending."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        content if content.endswith("\n") else content + "\n",
-        encoding="utf-8",
-    )
+    text = content if content.endswith("\n") else content + "\n"
+    path.write_bytes(text.replace("\r\n", "\n").encode("utf-8"))
 
 
 def write_force(path: Path, content: str, *, ensure_newline: bool = True, private: bool = False) -> None:
-    """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links."""
+    """Write text, clearing a read-only flag on an existing regular file if needed; never chmods links. An existing
+    file keeps its line endings and byte-order mark (see `encode_like`); a new one is LF on every platform."""
     text = content if (not ensure_newline or content.endswith("\n")) else content + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
+    data = encode_like(text, path.read_bytes() if path.is_file() and not is_link(path) else None)
     if private and sys.platform != "win32" and not path.exists() and not is_link(path):
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         fd_owned = False
@@ -2829,7 +2841,7 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
                 pass
             fd_owned = True
             with os.fdopen(fd, "wb") as handle:
-                handle.write(text.encode("utf-8"))
+                handle.write(data)
         except Exception:
             if not fd_owned:
                 try:
@@ -2839,19 +2851,33 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
             raise
         return
     try:
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(data)
     except PermissionError:
         if is_link(path) or not path.exists():
             raise
         os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
-        path.write_text(text, encoding="utf-8")
+        path.write_bytes(data)
+
+
+def encode_like(text: str, old: bytes | None) -> bytes:
+    """Text as the file held it: CRLF when most of its old lines ended so, a byte-order mark kept when it had one,
+    LF for a new file on every platform."""
+    # A caller that read the file as plain utf-8 still holds its mark; it is added back once, from the old bytes.
+    data = text.removeprefix("\ufeff").replace("\r\n", "\n").encode("utf-8")
+    crlf = old.count(b"\r\n") if old else 0
+    if crlf and crlf > old.count(b"\n") - crlf:
+        data = data.replace(b"\n", b"\r\n")
+    if old and old.startswith(b"\xef\xbb\xbf"):
+        data = b"\xef\xbb\xbf" + data
+    return data
 
 
 def ensure_file(path: Path, content: str) -> None:
     if is_link(path):
         unlink_force(path)
     elif path.is_file():
-        existing = path.read_text(encoding="utf-8")
+        # utf-8-sig, as every config reader: PowerShell 5.1 and some editors save a byte-order mark.
+        existing = path.read_text(encoding="utf-8-sig")
         filled = fill_toml(existing, content)
         if filled == existing:
             return

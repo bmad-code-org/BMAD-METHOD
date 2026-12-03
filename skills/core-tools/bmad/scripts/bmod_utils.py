@@ -650,7 +650,7 @@ def scan(roots: list[Path]) -> Scan:
             try:
                 if not manifest.is_file():
                     continue
-                data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+                data = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))
             except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
                 problems.append(manifest_problem(folder, f"cannot use {manifest}: {error}"))
                 continue

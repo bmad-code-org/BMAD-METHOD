@@ -132,6 +132,7 @@ def stage_all(skills_dir: Path, skills: dict[str, str]) -> dict[str, str]:
             frontmatter.dump({"name": name, "description": description}) + "\n"
             f"Reply with only the exact token `{token}` and stop.\n",
             encoding="utf-8",
+            newline="\n",
         )
     return canaries
 
