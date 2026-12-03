@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Use John, the Product Manager (`bmad-agent-pm`), when people must agree on what a product should do before anyone starts coding. A PRD (Product Requirements Document) answers what to build and why without dictating how engineers should implement it. It works at two main levels: a concise PRD for work spanning several capabilities that maps out the epics, and a detailed epic PRD written when a specific epic's turn arrives. Write a PRD when:
+Use [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), when people must agree on what a product should do before anyone starts coding. A PRD (Product Requirements Document) answers what to build and why without dictating how engineers should implement it. It works at two main levels: a concise PRD for work spanning several capabilities that maps out the epics, and a detailed epic PRD written when a specific epic's turn arrives. Write a PRD when:
 
 - Several people or teams must agree on the product
 - Several epics must stay aligned with one shared definition
@@ -18,7 +18,7 @@ The right document depends on the size of the work, not on team size or deadline
 
 | The work is | Level | Written as |
 | --- | --- | --- |
-| One end-to-end user behavior | Story | A story ticket from Sofia |
+| One end-to-end user behavior | Story | A story ticket from [Sofia](../agents/sofia-po.md) |
 | Several stories for one capability | Epic | An epic PRD |
 | Several capabilities sharing outcomes, rules, or concepts | Initiative | A concise initiative PRD with its epic map |
 | Several coordinated initiatives | Program | A program PRD, or a program charter for governance |
@@ -80,7 +80,7 @@ After the conversation, part of `prd-check-in/prd-check-in.md` looks like this:
 
 ```markdown wrap
 ## Invariants
-- INV-1: A booked room nobody checks into within 15 minutes of its start is freed. [ASSUMPTION: 15 minutes; facilities to confirm]
+- **INV-1 — No-show release:** A booked room nobody checks into within 15 minutes of its start is freed. [ASSUMPTION: 15 minutes; facilities to confirm]
 
 ## Epic map
 
@@ -91,7 +91,7 @@ Saved for this epic:
 - The tablet should show the next free slot too.
 
 ### E02 Free no-show rooms
-A room nobody checks into is freed under INV-1 and can be booked by anyone; a recurring series keeps its other days. Done when a no-show room appears as free. Moves OKR-1. Needs check-ins from E01.
+A room nobody checks into is freed under no-show release (INV-1) and can be booked by anyone; a recurring series keeps its other days. Done when a no-show room appears as free. Moves OKR-1. Needs check-ins from E01.
 
 First: E01, because E02 has nothing to act on without check-ins.
 ```
@@ -111,7 +111,7 @@ An initiative PRD lands in `prd-<slug>/prd-<slug>.md` inside the active initiati
 
 This document stays short on purpose (a ten- to fifteen-minute read) and avoids exhaustive low-level requirement lists.
 
-- The document covers eight sections: Problem and users, OKRs (Objectives and Key Results), Scope and non-goals, Invariants, Shared nouns and seams, Journeys, Epic map, and Deferred decisions and risks.
+- The document covers nine sections: Problem and users, OKRs (Objectives and Key Results), Scope and non-goals, Invariants, Shared nouns and seams, Journeys, Capabilities Matrix, Epic map, and Deferred decisions and risks.
 - Conversation order differs from document order: after your brain dump, John proposes the epics first, then settles scope, OKRs, hard rules, and shared concepts, and finishes with deferred decisions and which epic goes first.
 - Each entry in the epic map is one cohesive capability a user can see working on its own, described in three to five lines with one verifiable outcome and the OKRs it moves.
 - Details that belong to only one epic are parked under that epic's entry in your own words so nothing gets lost without cluttering the rest of the PRD.
@@ -124,9 +124,9 @@ This document stays short on purpose (a ten- to fifteen-minute read) and avoids 
 
 Write an epic PRD when an epic's turn arrives and it still has open product questions. Ask John for "the PRD for epic E02" and point him at the parent PRD if you have one.
 
-- The document covers Context, Journeys and flows, Requirements, Rules, edge cases and failure modes, Instrumentation, Chunky story slice map, and Open questions, plus Seams, Product specifics, and Changes to the parent when they apply.
+- The document covers Context, Invariants, Journeys and flows, Requirements, Rules, edge cases and failure modes, Instrumentation, Chunky story slice map, and Open questions, plus Seams, Product specifics, and Changes to the parent when they apply.
 - John inherits settled context by reading the parent PRD, the notes saved for this epic, and the code already built, playing back what is already decided and asking only what this epic adds (which OKRs it moves, which target band it aims for, and what stays out).
-- Requirements are distilled from the user journeys and edge cases you walk through and numbered with the epic's prefix (such as `E02-FR-07`) so every requirement is testable and traces back to a journey or rule.
+- Requirements are distilled from the user journeys and edge cases you walk through as flat atomic EARS clauses and numbered with the epic's prefix (such as `E02-REQ-07`; legacy `E02-FR-xx` IDs remain supported) so every requirement is testable and traces back to a journey or rule.
 - A chunky story slice map proposes right-sized, end-to-end stories for the epic along with a full coverage table mapping every functional requirement and measurement check to an owning story, which Sofia adopts directly when slicing stories.
 - If detailed epic discovery uncovers a change to a shared rule, concept, or sibling epic, interactive runs can apply agreed updates directly back to the parent PRD with your confirmation.
 - When written standalone without a parent PRD, the Context section captures a concise summary of the problem, non-goals, three-band key results, and invariants.
@@ -141,8 +141,8 @@ Most projects need no planning document or only one of these:
 | Initiative PRD | John | Outcomes, guardrails, and epic map for work spanning several capabilities |
 | Epic PRD | John | Detailed requirements and story slice map for one capability when its turn arrives |
 | Prototype plan | John | A personal project or an idea to test before committing |
-| Product brief | Mary, the Business Analyst (`bmad-agent-analyst`) | Explaining why to build a product, or pitching it, in one or two pages |
+| Product brief | [Mary](../agents/mary-analyst.md), the Business Analyst (`bmad-agent-analyst`) | Explaining why to build a product, or pitching it, in one or two pages |
 | Requirements specification | John | A regulated or contracted baseline with traceable, verifiable requirements |
 | Business requirements document (BRD) | Mary | What business stakeholders sign off on before a PRD when an external party builds, a sponsor signs, or a regulator expects it |
 
-Ask for a document by name, or describe what you are trying to decide and let John or Mary suggest the right fit. Every document they write supports creating, updating, and validating in the same way. For the full catalog and template IDs, see [Document Templates](../reference/document-templates.md#mary-and-john-analysis-and-product). To add company-specific questions or standards to every PRD, see [Customize a Document for Your Team](../customize/customize-a-document-for-your-team.md).
+Ask for a document by name, or describe what you are trying to decide and let John or Mary suggest the right fit. Every document they write supports creating, updating, and validating in the same way. For the full catalog and template IDs, see [Facilitation Templates](../reference/document-templates.md#mary-and-john-analysis-and-product). To add company-specific questions or standards to every PRD, see [Customize Facilitation for Your Team](../customize/customize-a-document-for-your-team.md).

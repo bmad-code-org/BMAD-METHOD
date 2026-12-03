@@ -13,8 +13,8 @@ Call Sofia with `/bmad-agent-po` in tools that support slash commands (such as C
 
 If you are unsure whether to start with Sofia or jump straight into coding with [Amelia](amelia-dev.md) (`bmad-build`), use this rule:
 
-- Go straight to building when you want one small, clear change that a coding agent can finish and verify in one go, such as a bug fix, a new helper, or a single self-contained feature.
-- Start with Sofia when the work has multiple parts that depend on each other, spans several sessions, needs designs or technical decisions attached so builds stay consistent, or involves a team tracking progress on a board.
+- Go straight to building when you want one clear change you can verify end to end, even if it takes more than one session, such as a bug fix, a new helper, or a single self-contained feature.
+- Start with Sofia when the work has multiple parts that depend on each other, needs designs or technical decisions attached so builds stay consistent, or involves a team tracking progress on a board.
 
 If you are still not sure, ask `bmad` or describe your goal to Sofia and she will tell you whether you even need a plan or can build right away.
 

@@ -16,7 +16,7 @@
 
    Then score the change's `risk` for `{plan_file}` frontmatter: `low`, `medium`, or `high`, the business impact if this change is wrong. For a ticket from the tree, start from `risk` in `tickets.py find`'s output and raise it when the investigation shows more; go below it only when the user says so. Write `risk` wherever this step writes `{plan_file}`.
 {% if workflow.route == "oneshot" %}
-3. Read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`.
+3. Read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`, copying story `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `**Traces:**` and story `context:` paths into frontmatter `context:`.
    Set `route: oneshot`, `route_source: pinned`, and `status: in-progress`, resolving `date` to the current system date.
    If `preserved_intent` is non-empty, use it as the frozen block.
    **EARLY EXIT** → `{{ rendered("step-oneshot.md") }}`.
@@ -25,7 +25,7 @@
 {% else %}
 3. {{ workflow.route_selection }}
 
-   For oneshot: read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`.
+   For oneshot: read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`, copying story `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `**Traces:**` and story `context:` paths into frontmatter `context:`.
    Set `route: oneshot`, `route_source: auto`, and `status: in-progress`, resolving `date` to the current system date.
    If `preserved_intent` is non-empty, use it as the frozen block.
    **EARLY EXIT** → `{{ rendered("step-oneshot.md") }}`.
@@ -35,7 +35,8 @@
 {% if workflow.route != "oneshot" %}
 4. Read `{{ rendered("plan-template.md") }}` fully and fill it out from the intent and investigation, resolving `date` to the current system date. Write the result to `{plan_file}`:
    - Put the investigation into `## Code Map`: paths, symbols or lines, what to reuse, and what not to change so implementation works from the plan without re-investigating.
-   - List any governing UX or architecture contract files the implementer needs to read directly (such as `DESIGN.md`, `EXPERIENCE.md`, mockups, or `contract.yaml`) in frontmatter `context:`. Keep every acceptance criterion from a refined story (including measurement checks) covered in the plan.
+   - For a ticket from the tree, copy its `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `<frozen-after-approval>` (`**Traces:**`, `**Always:**`, and the I/O & Edge-Case Matrix `ID` column) and copy its `context:` paths plus any governing UX or architecture contracts (`DESIGN.md`, `EXPERIENCE.md`, mockups, `contract.yaml`) into frontmatter `context:`.
+   - Keep every requirement, invariant, and measurement check from a refined story covered in atomic EARS clauses (reading legacy Given/When/Then stories cleanly without rewriting the ticket).
    - When starting from free text with no ticket, state a one-line success signal (what proves this worked) in `## Intent`, or add an `## Open Questions` entry if unclear.
    - Choose the simplest design that does this change's job; add no speculative structure. When adding to code that already repeats, say in Design Notes whether to keep repeating or consolidate, and why. When a later ticket in the epic covers work this change could reach into, name it with its ref under **Never**.
    - Add an `## Open Questions` entry for each intent gap (the choice, options, and what each means) — never write an intent gap into the frozen block as an assumption. If `preserved_intent` is non-empty, replace `<frozen-after-approval>` with it before writing.

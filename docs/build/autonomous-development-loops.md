@@ -19,10 +19,10 @@ Unattended runs succeed when the codebase and tickets leave no product guesswork
 
 | Mode | Best fit |
 | --- | --- |
-| Unattended with `bmad-build-auto` | Follow-on stories after foundational patterns are already in the repository, stories with clear Given/When/Then acceptance criteria written by Sofia, and well-scoped refactors or bug fixes |
+| Unattended with `bmad-build-auto` | Follow-on stories after foundational patterns are already in the repository, stories with atomic EARS (structured `WHEN`/`IF ... shall`) requirements, invariants, and verification checks written by [Sofia](../agents/sofia-po.md) (legacy Given/When/Then stories also work cleanly), and well-scoped refactors or bug fixes |
 | Interactive with `bmad-build` | The opening story of a new epic (which establishes patterns later stories copy), high-risk architectural changes, UI work where you want to steer the visual feel, and any story marked as requiring a human step |
 
-Before starting an unattended batch, ask Sofia to double-check the epic's stories (`/bmad-agent-po review the stories`) so open questions are settled before nobody is at the keyboard.
+Before starting an unattended batch, ask Sofia to double-check the epic's stories (`/bmad-agent-po review the stories`) so traceability, linked context files, and open questions are settled before nobody is at the keyboard (see [The Ticket Tree](../reference/ticket-tree.md)).
 
 ## Prerequisites and Safety Guardrails
 

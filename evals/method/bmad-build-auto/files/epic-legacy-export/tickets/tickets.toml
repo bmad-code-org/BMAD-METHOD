@@ -1,0 +1,8 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Export orders to CSV"
+covers = ["R1", "R2"]
+after = []
+risk = "low"
+refine = true

@@ -20,7 +20,7 @@ Both Sally and Winston also work standalone whenever you want design or architec
 
 ## When to Run Them and in What Order
 
-At both the initiative and epic levels, run UX design before architecture so the user experience shapes the technical choices. Architecture normally runs after Sofia writes and slices the initiative because Winston reads the epic boundaries to see what they share. UX can run right after slicing or even earlier to inform a PRD. BMad does not lock you into one sequence: swap the order whenever a hard technical constraint determines what the interface can do, and if you are building on existing code you plan to keep, run architecture before Sofia slices so Winston records the technical decisions already in the codebase.
+At both the initiative and epic levels, run UX design before architecture so the user experience shapes the technical choices. Architecture normally runs after [Sofia](../agents/sofia-po.md) writes and slices the initiative because Winston reads the epic boundaries to see what they share. UX can run right after slicing or even earlier to inform a PRD. BMad does not lock you into one sequence: swap the order whenever a hard technical constraint determines what the interface can do, and if you are building on existing code you plan to keep, run architecture before Sofia slices so Winston records the technical decisions already in the codebase.
 
 Sofia prompts you at the right moments automatically:
 

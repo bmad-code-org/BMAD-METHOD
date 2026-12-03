@@ -11,7 +11,7 @@ To customize a shipped template for your team without losing future updates, ext
 
 ## BMad Method Templates
 
-BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`.
+BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`. Technical specification templates (`prd-program`, `prd`, `prd-epic`, `srs`, `ux-epic`, `arch-epic`, and `decision-record`) follow `guidance-method.md`'s EARS patterns and pragmatic ASD-STE100 clarity rules (checked by the advisory `spec_lint.py` hook), while persuasive and narrative templates (`prfaq`, `pitch`, `narrative`, `brief`, and `brand-identity`) keep a natural human voice.
 
 ### Mary and John (Analysis and Product)
 
@@ -115,7 +115,7 @@ All 17 Founder templates (coached by Nadia) and all 8 Creative templates (coache
 | Always build a self-contained HTML artifact | `brief`, `pitch`, `prfaq`, `ux-audit`, `brand-identity`, `agent-readiness`, and all Founder and Creative templates | `view: always` in frontmatter |
 | Apply project brand and design systems | `modules.core-tools.design_system` (via `bmad setup`) plus template `layout` / `style` | Project design system sets default visual tokens, while template `layout` comments or `style` references guide domain-specific composition without mechanical field injection |
 | Propose options instead of only asking | `character` (`stance`) | The comment invites concrete proposals the user can accept or reshape |
-| Track companion files | `ux-system`, `ux-epic`, `arch-epic`, `postmortem` | Frontmatter `companions: [...]` tracks sibling files across progress checks, review, and finalize |
+| Track companion files | `ux-system`, `ux-epic`, `ux-quick`, `website-design`, `brand-identity`, `design-direction` | Frontmatter `companions: [...]` tracks sibling files across progress checks, review, and finalize |
 | Prevent cross-altitude id leaks | Multi-altitude templates | `forbid_id_prefixes: [...]` flags disallowed id prefixes during Finalize |
 | Run a custom Finalize lint script | Any domain template | Frontmatter `lint:` names a relative script or command executed in Finalize step 1 |
 

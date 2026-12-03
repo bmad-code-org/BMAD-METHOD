@@ -18,7 +18,7 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
 npx skills add bmad-code-org/BMAD-METHOD/skills/creative --skill '*'
 ```
 
-Open your AI tool in that folder and ask the `bmad` skill to run `bmad setup`. Setup asks two quick questions:
+Open your AI tool in that folder and ask the `bmad` skill to run `bmad setup`. Setup shows its proposed settings in one summary and asks whether to change any, including:
 
 - Where to keep your creative record, which defaults to `creative/` in that folder.
 - Whether to link an optional personal voice guide path (stored in `_bmad/custom/config.user.toml`); leave it empty to use `<record folder>/voice-bible.md` (by default, `creative/voice-bible.md`).
@@ -58,7 +58,7 @@ Design narrative slide decks with speaker notes and custom visual slide treatmen
 
 When you are stuck on a tough non-software challenge, designing a workshop, service, or physical experience, or exploring bold strategic moves outside startup fundraising, Clio coaches structured creative problem-solving, human-centered design, and strategic innovation plays.
 
-Clio includes eight built-in creative formats covering stories, characters, worlds, talk scripts, presentations, root-cause problem solving, non-software design thinking, and innovation plays; see [Document Templates](../reference/document-templates.md) for the full list.
+Clio includes eight built-in creative formats covering stories, characters, worlds, talk scripts, presentations, root-cause problem solving, non-software design thinking, and innovation plays; see [Facilitation Templates](../reference/document-templates.md) for the full list.
 
 ### Convene creative rooms
 

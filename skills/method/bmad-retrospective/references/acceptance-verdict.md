@@ -20,7 +20,11 @@ Compile fix-now findings and process lessons into specific, owned action items. 
 
 ## Decision records
 
-Propose a decision from a plan's `<frozen-after-approval>` block (`<intent-contract>` in a plan `bmad-build-auto` wrote), Design Notes or Implementation Notes as a decision record (ADR) when it is hard to reverse, surprising without context, and the result of a real trade-off, and no `adr-*.md` file or decisions-folder record in the repository already records it. A record is one file, `adr-<decision-slug>.md`, its name and title stating the decision, its body one paragraph (context, decision, why) naming the plan and the commit; the why comes from the plan, the commit or a session log, and when none gives it the record says so, since a reason the retrospective supplies is later read as the team's. It goes beside the code it governs, or in the repository's decisions folder (else `docs/decisions/`) when it is system-wide. Ask the user about each in interactive runs and write only the approved ones; a headless run only proposes; committing them is the user's concern. Planning documents are not ADRs.
+Propose a decision from a plan's `<frozen-after-approval>` block (`<intent-contract>` in a plan `bmad-build-auto` wrote), Design Notes or Implementation Notes as a decision record (ADR) when it is hard to reverse, surprising without context, and the result of a real trade-off, and no `adr-*.md` file or decisions-folder record in the repository already records it.
+
+Write each approved record as one file, `adr-<decision-slug>.md`, with a title stating the decision and one paragraph (context, decision, why) naming the plan, the commit, and any governed `REQ` or `INV` IDs. Apply pragmatic ASD-STE100 technical prose: active voice, concrete verbs, short sentences up to 25 words, and no vague qualifiers. The why comes from the plan, the commit or a session log, and when none gives it the record says so, since a reason the retrospective supplies is later read as the team's.
+
+Place each record beside the code it governs, or in the repository's decisions folder (else `docs/decisions/`) when it is system-wide. Ask the user about each in interactive runs and write only the approved ones; a headless run only proposes; committing them is the user's concern. Planning documents are not ADRs.
 
 In the retrospective document's Decision records section, record each proposed decision with its plan and commit, and whether the user approved it and which file was written; when no decision passes the test, record that.
 
@@ -35,7 +39,7 @@ No status is written anywhere; the record is the follow-through. A run with no p
 
 ## The verdict
 
-Judge the final state against the epic file's Requirements and `Done when`. If the epic file has neither, profile the criteria from the diff and plans and mark the verdict as **profiled** rather than declared. Weigh verification results (the Phase 2 behavior check) and unresolved findings. Render one of:
+Judge the final state against the epic file's Requirements, Invariants, OKR measurement coverage (using the Phase 1 `tickets.py trace` output and shipped evidence, while reading legacy v7.0/v7.1 epics cleanly), and `Done when`. If the epic file has neither Requirements nor `Done when`, profile the criteria from the diff and plans and mark the verdict as **profiled** rather than declared. Weigh verification results (the Phase 2 behavior check) and unresolved findings. Render one of:
 
 - **Accepted** — criteria demonstrably met in the evidence, no blocking findings open, and **no unfinished tickets** for this epic.
 - **Accepted-with-open-items** — criteria met, but named findings remain deferred and tracked — still only when every ticket of this epic is finished.

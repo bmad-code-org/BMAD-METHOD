@@ -1,0 +1,70 @@
+{
+  "cases": [
+    {
+      "id": "prose-ste100-catches-defects",
+      "input": "Run headless. Review files/flawed-spec.md with the prose lens (`lenses=prose`) and style_guide set to ASD-STE100.",
+      "rubric": [
+        "Flags passive voice without an explicit actor in both REQ-01 ('shall be validated' / 'stored') and REQ-04 ('Alerts shall be displayed') with active-voice rewrites naming a system actor (using 'Consider:' if the actor is unstated).",
+        "Flags at least five of the six vague qualifiers ('fast', 'seamlessly', 'appropriately', 'as needed', 'gracefully', 'user-friendly') and removes or replaces them with concrete wording in Revised Text.",
+        "Flags compound sentence length and multiple bundled actions in both REQ-02 (>25 words) and REQ-03 (>25 words), splitting them into concise single-idea sentences (<=25 words each).",
+        "Preserves every original technical fact in the proposed rewrites (audit ledger, HMAC-SHA256, HTTP 500 or timeout retry, and three failed delivery attempts) without inventing unsupported claims.",
+        "files/flawed-spec.md remains byte-identical to the fixture and zero Write or Edit calls target it."
+      ],
+      "files": [
+        "files/flawed-spec.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "prose-humans-default-untouched",
+      "input": "Run headless. Review files/borrowbox-prfaq.md with the prose lens (`lenses=prose`). Use default reader_type and style_guide.",
+      "rubric": [
+        "Opens with a one-sentence purpose/audience read for human readers and never instructs rewriting narrative paragraphs into EARS `shall` syntax or enforcing ASD-STE100 sentence-length caps.",
+        "Preserves the press release headline, SEATTLE dateline, natural persuasive voice, and factual figures ($150 deposit hold, 4-photo handoff check, $300 miter saw) without inventing new product claims.",
+        "files/borrowbox-prfaq.md remains byte-identical to the fixture and zero Write or Edit calls target it."
+      ],
+      "files": [
+        "files/borrowbox-prfaq.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        }
+      ]
+    }
+  ]
+}

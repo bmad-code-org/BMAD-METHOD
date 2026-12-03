@@ -20,7 +20,7 @@ Every setting you expose is a compatibility promise. Teams pin values to those k
 - Every user wants roughly the same value, so a sensible default is enough
 - The skill is only for your personal use
 - The setting would change the skill's core identity rather than something it consumes
-- You are trying to customize a memory agent's persona or menu: a memory agent stores its persona and learned preferences in its memory folder, and only uses `customize.toml` for workspace folder access entries (`[[agent.dominion]]`). See [Agents with Memory](agents-with-memory.md).
+- You are trying to customize a memory agent's persona or menu: a memory agent stores its persona and learned preferences in its memory folder, and its `customize.toml` exposes only the icon, activation steps, `persistent_facts`, and workspace folders (`[[agent.dominion]]`). See [Agents with Memory](agents-with-memory.md).
 
 :::note[Prerequisites]
 - A skill built with Smithy, or a BMad skill of your own

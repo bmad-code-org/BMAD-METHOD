@@ -16,7 +16,7 @@ External trackers use different names for hierarchy levels (Linear has no Epic o
 | Groups several bounded initiatives under shared portfolio outcomes | Program |
 | One product effort with its own requirements | Initiative |
 | One cohesive capability that closes when its `Done when` checks hold | Epic |
-| One unit of work sized for a single build session | Story, bug, spike |
+| One unit of work a person verifies end to end, built from one plan | Story, bug, spike |
 
 ## What Each Level Becomes
 

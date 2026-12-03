@@ -1906,6 +1906,19 @@ class BmadSetupRepairTests(unittest.TestCase):
             self.assertFalse((bmad / "quiet").exists())
             self.assertTrue(status_report(self, project, skill)["current"])
 
+            # Another skill writes structured [core] blocks through the shared copy, as bmad-customize does.
+            written = subprocess.run(
+                [sys.executable, str(bmad / "scripts" / "detect_env.py"), "write", "--scope", "project"]
+                + ["--project-root", str(project), "--input", "-"],
+                input='{"tooling": {"preferred": {"docs": "notion"}}}',
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(written.returncode, 0, written.stderr)
+            user = tomllib.loads((bmad / "custom" / "config.user.toml").read_text(encoding="utf-8"))
+            self.assertEqual(user["core"]["tooling"]["preferred"]["docs"], "notion")
+
             # Simulate an older project with leaked shared scripts and legacy module .gitkeep / pick_methods.py.
             for leaked in ("setup.py", "migrate_v6.py", "validate_manifests.py", "stamp_release.py"):
                 write(bmad / "scripts" / leaked, "# legacy\n")
@@ -4067,6 +4080,43 @@ class BmadRootTests(unittest.TestCase):
         self.assertEqual((self.project / "_bmad" / "extra" / "scripts" / "tool.py").read_bytes(), b"extra\n")
         self.assertEqual(report["duplicate_skills"], [])
 
+    def test_a_skill_a_shadowed_global_module_still_ships_is_not_retired_there(self):
+        # An older global copy of the module still ships alpha-old; the newer project copy retired it.
+        write_bmod(self.global_skills, "bmod-alpha", "alpha", skills=("alpha-skill", "alpha-old"), version="1.0.0")
+        write_skill(self.global_skills, "alpha-skill", "bmod-alpha")
+        write_skill(self.global_skills, "alpha-old", "bmod-alpha")
+        write_bmod(self.project_skills, "bmod-alpha", "alpha", skills=("alpha-skill",), version="2.0.0")
+        write(self.project_skills / "bmod-alpha" / "retired.toml", 'removed = ["alpha-old"]\n')
+        write_skill(self.project_skills, "alpha-skill", "bmod-alpha")
+        write_skill(self.project_skills, "alpha-old", "bmod-alpha")
+        roots = ("--root", str(self.project_skills), "--root", str(self.global_skills))
+
+        status = setup_report(self, self.project, self.skill, *roots, "--status")
+        (retired,) = [entry for entry in status["retired_skills"] if entry["skill"] == "alpha-old"]
+        self.assertEqual(retired["paths"], [".claude/skills/alpha-old"])
+        self.assertFalse(retired["global"])
+
+        removal = setup_report(self, self.project, self.skill, *roots, "--remove-retired", "alpha-old")
+        self.assertEqual(removal["removed"], [".claude/skills/alpha-old"])
+        self.assertFalse((self.project_skills / "alpha-old").exists())
+        self.assertTrue((self.global_skills / "alpha-old" / "SKILL.md").is_file())
+
+    def test_a_module_replaced_whole_in_the_same_folder_does_not_protect_its_skills(self):
+        write_bmod(self.project_skills, "bmod-new", "new", skills=("new-agent",))
+        write(self.project_skills / "bmod-new" / "retired.toml", 'removed = ["bmod-old", "old-agent"]\n')
+        write_skill(self.project_skills, "new-agent", "bmod-new")
+        write_bmod(self.project_skills, "bmod-old", "old", skills=("old-agent",))
+        write_skill(self.project_skills, "old-agent", "bmod-old")
+        roots = ("--root", str(self.project_skills), "--root", str(self.global_skills))
+
+        status = setup_report(self, self.project, self.skill, *roots, "--status")
+        retired = {entry["skill"]: entry["paths"] for entry in status["retired_skills"]}
+        self.assertEqual(retired.get("old-agent"), [".claude/skills/old-agent"])
+
+        removal = setup_report(self, self.project, self.skill, *roots, "--remove-retired", "old-agent")
+        self.assertEqual(removal["removed"], [".claude/skills/old-agent"])
+        self.assertFalse((self.project_skills / "old-agent").exists())
+
     def test_a_skill_in_two_roots_is_a_duplicate_and_the_first_root_wins(self):
         write_bmod(self.global_skills, "bmod-alpha", "alpha", skills=("alpha-skill",), version="1.0.0")
         write_skill(self.global_skills, "alpha-skill", "bmod-alpha")
@@ -4339,6 +4389,31 @@ class WindowsHardeningTests(unittest.TestCase):
                     setup.replace_dir(root / "staging", root / "_bmad")
             self.assertIn("_bmad was updated, but old backup", str(caught.exception))
             self.assertTrue((root / "_bmad" / "new.txt").is_file())
+
+    def test_replace_dir_names_a_bmad_in_use_on_windows(self):
+        setup = load_setup()
+        in_use = PermissionError(13, "Access is denied")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "_bmad" / "old.txt", "old\n")
+            write(root / "staging" / "new.txt", "new\n")
+            real_rename = Path.rename
+
+            def rename(path, target):
+                if Path(path).name == "_bmad":
+                    raise in_use
+                return real_rename(path, target)
+
+            with mock.patch.object(Path, "rename", rename):
+                with mock.patch.object(setup, "WINDOWS", True), self.assertRaises(Exception) as caught:
+                    setup.replace_dir(root / "staging", root / "_bmad")
+                self.assertNotIsInstance(caught.exception, PermissionError)
+                self.assertIn("inside it may be in use", str(caught.exception))
+                self.assertIn("Access is denied", str(caught.exception))
+                with mock.patch.object(setup, "WINDOWS", False), self.assertRaises(PermissionError):
+                    setup.replace_dir(root / "staging", root / "_bmad")
+            self.assertEqual((root / "_bmad" / "old.txt").read_text(encoding="utf-8"), "old\n")
+            self.assertEqual(list(root.glob("_bmad.old-*")), [])
 
     def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
         setup = load_setup()
