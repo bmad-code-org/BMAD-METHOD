@@ -63,7 +63,7 @@ When invoked with an existing plan path or a ticket whose plan file already exis
 
 ## Plan Artifact Schema
 
-For a ticket from the tree, the plan lives at the `plan` path returned by `tickets.py find` (`<type>-<slug>-plan.md` inside the epic's `tickets/` folder or `backlog/`). For standalone work, it lives at `{output_folder}/{active_initiative}/plan-<slug>.md` (or `{output_folder}/plan-<slug>.md` when no initiative is active).
+For a ticket from the tree, the plan lives at the `plan` path returned by `tickets.py find` (`<type>-<slug>-plan.md` inside the epic's `tickets/` folder or `backlog/`, with `-<id>` after the slug when another ticket's file or plan already holds that name). For standalone work, it lives at `{output_folder}/{active_initiative}/plan-<slug>.md` (or `{output_folder}/plan-<slug>.md` when no initiative is active).
 
 ### Frontmatter Keys
 

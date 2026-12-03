@@ -1527,6 +1527,64 @@ covers = ["R2", "R3"]
             (2, "backlog", "ready-for-dev", "ann"),
         )
 
+    def test_a_plan_left_by_a_deleted_entry_is_not_given_to_a_new_one_of_the_same_title(self):
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
+        self.mark(str(self.epic), "1", "in-progress")
+        old = (tk(self.epic) / "story-login-plan.md").read_text(encoding="utf-8")
+        self.breakdown_epic('[[entry]]\nid = 2\ntype = "story"\ntitle = "Login"\n')
+
+        r = run("find", str(self.epic), "2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(Path(json.loads(r.stdout)["plan"]).name, "story-login-2-plan.md")
+        self.assertEqual(Path(self.mark(str(self.epic), "2", "in-progress")["plan"]).name, "story-login-2-plan.md")
+        self.assertEqual((tk(self.epic) / "story-login-plan.md").read_text(encoding="utf-8"), old)
+        r = run("pull", str(self.epic), "2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((tk(self.epic) / "story-login-2.md").is_file())
+
+    def test_the_fallback_plan_name_is_skipped_too_when_another_ticket_holds_it(self):
+        self.breakdown_epic(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n\n[[entry]]\nid = 2\ntype = "story"\ntitle = "Login 3"\n'
+        )
+        self.mark(str(self.epic), "1", "in-progress")
+        self.mark(str(self.epic), "2", "in-progress")
+        self.breakdown_epic('[[entry]]\nid = 3\ntype = "story"\ntitle = "Login"\n')
+
+        self.assertEqual(Path(self.mark(str(self.epic), "3", "in-progress")["plan"]).name, "story-login-3-3-plan.md")
+        self.assertIn("ticket: 2", (tk(self.epic) / "story-login-3-plan.md").read_text(encoding="utf-8"))
+
+    def test_a_plan_written_for_this_ticket_after_the_tree_was_read_keeps_its_name(self):
+        # Two marks on one ticket: the second read the tree before the first wrote the plan.
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
+        tickets = load_tickets()
+        tree = tickets.load_tree(self.epic)
+        entry = next(t for t in tree["tickets"] if t["id"] == 1)
+        self.mark(str(self.epic), "1", "in-progress")
+        self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
+
+    def test_a_plan_another_mark_has_created_but_not_written_keeps_its_name(self):
+        # The first `mark` has created the plan and not yet written it when the second one looks.
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
+        tickets = load_tickets()
+        tree = tickets.load_tree(self.epic)
+        entry = next(t for t in tree["tickets"] if t["id"] == 1)
+        # Empty, or written only partway: no closing fence yet.
+        for partial in (b"", b'---\ntitle: "Login"\nticket: 1\n'):
+            with self.subTest(partial=partial):
+                (tk(self.epic) / "story-login-plan.md").write_bytes(partial)
+                self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
+                r = run("mark", str(self.epic), "1", "in-progress")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertEqual(sorted(p.name for p in tk(self.epic).glob("*-plan.md")), ["story-login-plan.md"])
+
+    def test_a_ticket_keeps_the_name_of_its_own_plan(self):
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
+        self.mark(str(self.epic), "1", "in-progress")
+        self.assertEqual(Path(self.mark(str(self.epic), "1", "in-review")["plan"]).name, "story-login-plan.md")
+        r = run("pull", str(self.epic), "1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((tk(self.epic) / "story-login.md").is_file())
+
     def test_mark_blocked_writes_the_design_notes_plan(self):
         self.breakdown_epic()
         self.mark(str(self.epic), "UI shell", "blocked", "--blocked", 'waiting on legal: "terms"')
@@ -1563,14 +1621,16 @@ covers = ["R2", "R3"]
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertEqual(path.read_bytes(), before)
 
-    def test_mark_refuses_a_plan_name_taken_by_another_file(self):
+    def test_mark_leaves_a_plan_name_taken_by_another_file_and_takes_the_next(self):
         self.breakdown_epic()
         for text in (plan(3), "# notes, not a plan\n"):
-            self.add("story-ui-shell-plan.md", text)
-            r = run("mark", str(self.epic), "2", "done")
-            self.assertEqual(r.returncode, 1, r.stdout)
-            self.assertIn("story-ui-shell-plan.md", json.loads(r.stderr)["error"])
-            self.assertEqual((tk(self.epic) / "story-ui-shell-plan.md").read_text(encoding="utf-8"), text)
+            with self.subTest(text=text):
+                (tk(self.epic) / "story-ui-shell-2-plan.md").unlink(missing_ok=True)
+                self.add("story-ui-shell-plan.md", text)
+                r = run("mark", str(self.epic), "2", "done")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(Path(json.loads(r.stdout)["plan"]).name, "story-ui-shell-2-plan.md")
+                self.assertEqual((tk(self.epic) / "story-ui-shell-plan.md").read_text(encoding="utf-8"), text)
 
     def test_project_root_flag_finds_the_store_for_tickets_outside_the_project(self):
         self.write_store("jira")

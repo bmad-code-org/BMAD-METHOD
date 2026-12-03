@@ -204,17 +204,7 @@ class DetectEnvTests(unittest.TestCase):
             )
 
             self.assertEqual(report["harness_hint"], "antigravity")
-            self.assertEqual(report["catalog_suggestions"]["provider"], "google")
-            self.assertEqual(
-                report["catalog_suggestions"]["tiers"],
-                {
-                    "quick": ["Gemini Hydrogen"],
-                    "standard": ["Gemini Neon"],
-                    "deep": ["Gemini Carbon"],
-                    "router": ["Gemini Decision"],
-                },
-            )
-            self.assertEqual(report["catalog_suggestions"]["router_options"], ["Gemini Decision", "Jev"])
+            self.assertNotIn("catalog_suggestions", report)
             self.assertEqual(report["clis"]["by_group"]["vcs"], ["git", "gh"])
             self.assertTrue(report["clis"]["available"]["ffmpeg"])
             self.assertNotIn("glab", report["clis"]["available"])

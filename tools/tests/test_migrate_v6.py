@@ -449,6 +449,69 @@ class MigrateV6Tests(unittest.TestCase):
         self.assertFalse(any(k["file"] == "_bmad/config.toml" for k in report["moved_keys"]))
         self.assertIn("user_name", config_path.read_text(encoding="utf-8"))
 
+    def test_a_backup_that_fails_partway_is_ignored_while_it_lasts_and_then_removed(self):
+        self.write_v6_traces()
+        before = {p.relative_to(self.bmad): p.read_bytes() for p in self.bmad.rglob("*") if p.is_file()}
+        ignored_while_copying = []
+
+        def copy_then_fail(src, dst, **kwargs):
+            ignored_while_copying.append((Path(dst).parent / ".gitignore").is_file())
+            write(Path(dst) / "config.user.toml", '[core]\nuser_name = "Ann"\n')
+            raise shutil.Error([(str(Path(src) / "deep.md"), str(Path(dst) / "deep.md"), "[Errno 2] path too long")])
+
+        with mock.patch.object(migrate_v6.shutil, "copytree", copy_then_fail), self.assertRaises(Exception) as caught:
+            migrate_v6.main(["--project-root", str(self.project), "--skill", str(self.skill), "--clean"])
+
+        self.assertEqual(ignored_while_copying, [True])
+        self.assertIn("could not back up _bmad/", str(caught.exception))
+        self.assertIn("deep.md: [Errno 2] path too long", str(caught.exception))
+        self.assertIn("nothing was removed", str(caught.exception))
+        self.assertEqual(list(self.project.glob(f"{migrate_v6.BACKUP_PREFIX}*")), [])
+        self.assertEqual(
+            {p.relative_to(self.bmad): p.read_bytes() for p in self.bmad.rglob("*") if p.is_file()}, before
+        )
+
+    def test_a_partial_backup_that_cannot_be_removed_stays_ignored(self):
+        def copy_then_fail(src, dst, **kwargs):
+            write(Path(dst) / "config.user.toml", '[core]\nuser_name = "Ann"\n')
+            raise shutil.Error([(str(src), str(dst), "path too long")])
+
+        real_rmtree = migrate_v6.rmtree_force
+
+        def locked_copy(path, **kwargs):
+            if Path(path).name == "_bmad":
+                raise PermissionError("in use")
+            real_rmtree(path, **kwargs)
+
+        with (
+            mock.patch.object(migrate_v6.shutil, "copytree", copy_then_fail),
+            mock.patch.object(migrate_v6, "rmtree_force", locked_copy),
+            self.assertRaises(Exception) as caught,
+        ):
+            migrate_v6.backup_bmad(self.project)
+
+        [backup] = self.project.glob(f"{migrate_v6.BACKUP_PREFIX}*")
+        self.assertEqual((backup / ".gitignore").read_text(encoding="utf-8"), "*\n")
+        self.assertIn(f"the partial copy left in {backup.name}/ is ignored by git", str(caught.exception))
+
+    def test_a_backup_never_shares_or_removes_a_folder_another_run_holds(self):
+        fixed = mock.Mock()
+        fixed.now.return_value = __import__("datetime").datetime(2026, 11, 27, 12, 0, 5)
+        other = self.project / f"{migrate_v6.BACKUP_PREFIX}20261127-1200"
+        write(other / ".gitignore", "*\n")
+        write(other / "_bmad" / "config.toml", "[core]\n")
+
+        # The other run created its folder just after this one looked: any check for a free name says yes.
+        with (
+            mock.patch.object(migrate_v6.datetime, "datetime", fixed),
+            mock.patch.object(migrate_v6, "present", lambda path: False),
+        ):
+            backup = migrate_v6.backup_bmad(self.project)
+
+        self.assertNotEqual(backup, other)
+        self.assertEqual((other / "_bmad" / "config.toml").read_text(encoding="utf-8"), "[core]\n")
+        self.assertTrue((backup / "_bmad" / "config.toml").is_file())
+
     def test_backup_bmad_appends_numeric_suffix_when_timestamps_collide(self):
         fixed = mock.Mock()
         fixed.now.return_value = __import__("datetime").datetime(2026, 11, 27, 12, 0, 5)

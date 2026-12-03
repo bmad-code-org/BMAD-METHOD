@@ -55,6 +55,10 @@ Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaul
 
 Custom modules you install add their own setup questions under `modules.<code>.<key>`; see [Module Files](./module-files.md).
 
+:::note[Environment and Integration Settings Rollout]
+`core.models`, `core.capabilities`, `core.tooling`, `core.knowledge_sources`, and `core.artifact_destinations` schemas and resolvers are in place but are not prompted during `bmad setup` while bundled skills adopt them. Use `bmad-customize` if you want to configure or update them early.
+:::
+
 ## Multi-Repo Workspaces, Worktrees, and Layer Stacking
 
 Read-only BMad config, customization, and ticket scripts discover `_bmad/` using the same three-phase lookup without requiring `--project-root` (`read_store.py` still needs it; mutating setup and onboarding commands stop at repository and worktree boundaries):
@@ -62,6 +66,8 @@ Read-only BMad config, customization, and ticket scripts discover `_bmad/` using
 1. **Walk up from the working directory** to the nearest folder containing `_bmad/` (covering single-repo and shared-parent polyrepo layouts).
 2. **Follow linked git worktrees** via `.git` -> `gitdir` -> `commondir` back to the main checkout (preserving monorepo subdirectory offsets), then walk up from there.
 3. **Follow local git workspace links** from `<common-git-dir>/config`'s `[bmad] workspace = <path>` (`git config bmad.workspace <path>`), allowing scattered repositories and their linked worktrees to share one workspace `_bmad/`. Relative `bmad.workspace` paths resolve against the repository's main checkout root (use an absolute path for git submodules or non-standard `.git` layouts); BMad parses `[bmad]` directly in `<common-git-dir>/config` without following `[include]`, `includeIf`, or `config.worktree`.
+
+When walking up parent folders for an outer workspace, a linked worktree skips its own main checkout, even when the worktree sits inside it (such as `<repo>/.claude/worktrees/<name>`); a workspace above the main checkout, or one set with `bmad.workspace`, still stacks.
 
 When both an outer workspace root and an inner repository define `_bmad/` (stacking at most one outer workspace root beneath the inner repo), `resolve_config.py`, `render_skill.py`, and `tickets.py` merge seven layers in priority order:
 
@@ -91,7 +97,7 @@ BMad splits external integrations cleanly by direction under `[core]` so teams a
 - **`[core.artifact_destinations.<id>]`** *(write-out / projection)*: Declares where finished deliverables project (`kind = "mcp" | "cli" | "path" | "host"`, `target`, `for` artifact category tags or `["*"]`, optional `tool`, `format = "markdown" | "html" | "both"`, `mode = "ask" | "manual" | "auto" | "disabled"`, and `guidance`).
 
 :::note[Rollout Status and Updating Settings]
-Configuring central `knowledge_sources` and `artifact_destinations` is available now and will soon be integrated across all bundled skills and services. Until individual skills adopt central resolution, per-skill `workflow.external_sources`, `workflow.external_handoffs`, and `on_complete` overrides remain what `bmad-facilitate` executes directly. You can use `bmad` to configure or update these values at any time just by asking.
+Configuring central `knowledge_sources` and `artifact_destinations` is available now and will soon be integrated across all bundled skills and services. Until individual skills adopt central resolution, per-skill `workflow.external_sources`, `workflow.external_handoffs`, and `on_complete` overrides remain what `bmad-facilitate` executes directly. You can use `bmad-customize` to configure or update these values at any time.
 :::
 
 ```toml

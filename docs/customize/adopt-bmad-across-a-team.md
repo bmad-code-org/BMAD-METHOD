@@ -71,7 +71,7 @@ tool fails, report the error and print the local file path.
 `bmad-customize` writes the instruction into `on_complete` (or `external_handoffs` if you want multiple independent per-skill publishing targets that stack) in `_bmad/custom/bmad-facilitate.toml`.
 
 :::note[Central Destinations Coming to All Services]
-You can already configure shared team destinations centrally under `[core.artifact_destinations.<id>]` in `_bmad/custom/config.toml` (defaulting to `mode = "ask"` with local files as the canonical source of truth — see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). Central destinations will soon be integrated across all bundled skills and services; until then, use the `bmad-facilitate` customization above for active publishing. You can use `bmad` to update these settings at any time just by asking.
+You can already configure shared team destinations centrally under `[core.artifact_destinations.<id>]` in `_bmad/custom/config.toml` (defaulting to `mode = "ask"` with local files as the canonical source of truth — see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). Central destinations will soon be integrated across all bundled skills and services; until then, use the `bmad-facilitate` customization above for active publishing. You can use `bmad-customize` to update these settings at any time just by asking.
 :::
 
 ## Recipe 4: Apply Your Team's Brand and Document Formats
@@ -121,7 +121,7 @@ drafting differentiation sections.
 ```
 
 :::note[Central Knowledge Sources and Destinations]
-You can also configure shared team sources (`[core.knowledge_sources.<id>]`) and destinations (`[core.artifact_destinations.<id>]`) centrally in `_bmad/custom/config.toml` (with personal entries and overrides in `_bmad/custom/config.user.toml`; see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). These central values will soon be integrated across all bundled skills and services alongside existing per-skill overrides, and you can use `bmad` to add or update them at any time just by asking.
+You can also configure shared team sources (`[core.knowledge_sources.<id>]`) and destinations (`[core.artifact_destinations.<id>]`) centrally in `_bmad/custom/config.toml` (with personal entries and overrides in `_bmad/custom/config.user.toml`; see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). These central values will soon be integrated across all bundled skills and services alongside existing per-skill overrides, and you can use `bmad-customize` to add or update them at any time just by asking.
 :::
 
 ## Reinforce Universal Rules in `AGENTS.md`
@@ -145,6 +145,7 @@ You can organize `_bmad/` and your installed skills to fit single-repo or multi-
 | **Shared-parent polyrepo** | `<workspace>/_bmad/` and shared planning output (`_bmad-output/` or a dedicated folder such as `_bmad-obeya/`) above sibling repos | Sibling repos automatically inherit the parent workspace; a repo with its own `_bmad/` stacks team and personal overrides on top |
 | **Scattered polyrepo** | `<workspace>/_bmad/` in a separate folder (such as a dedicated planning repo) | Run `git config bmad.workspace <path-to-workspace>` in each linked repo (and optionally point workspace `core.output_folder` at `{project-root}/_bmad-obeya`) |
 | **Out-of-tree worktrees** | Main checkout's `_bmad/` or linked `bmad.workspace` | Resolved automatically through `.git` `commondir`, reading main-checkout `*.user.toml` files read-only until worktree-local files exist |
+| **Nested worktrees** (such as `<repo>/.claude/worktrees/<name>`) | The worktree's own `_bmad/`, or the main checkout's through `commondir` | Resolved like out-of-tree worktrees; the parent-folder walk skips the main checkout around the worktree, so it stacks only when `bmad.workspace` names it |
 
 - **Per-repo opt-out:** Add `standalone = true` under `[core]` in a repo's `_bmad/config.toml` or `_bmad/custom/config*.toml` to keep workspace inheritance off for that repo, or pass `--no-workspace` to `resolve_config.py`, `resolve_customization.py`, `render_skill.py`, `tickets.py`, or `read_store.py`.
 - **Where skills live (harness discovery):** Skills remain separate from `_bmad/` so they keep working even inside repositories where `bmad setup` has not been run yet. Some AI harnesses (such as Antigravity) stop skill discovery at a repository's `.git` boundary, so skills placed only in a shared-parent folder above sibling repos can be hidden when a session opens inside a child repo:

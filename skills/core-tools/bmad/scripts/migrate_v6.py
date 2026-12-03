@@ -25,6 +25,7 @@ import argparse
 import contextlib
 import datetime
 import importlib.util
+import itertools
 import os
 import re
 import shutil
@@ -326,16 +327,31 @@ def backup_bmad(project_root: Path) -> Path:
     """Copy `_bmad/` into a new `.v6-v7-migration-backup-<datetime>/`, which the method migration reuses.
     Its `.gitignore` keeps the copy, personal settings included, out of every commit."""
     now = datetime.datetime.now()
-    backup = project_root / f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M}"
-    if present(backup):
-        base = f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M%S}"
-        backup = project_root / base
-        suffix = 1
-        while present(backup):
-            backup = project_root / f"{base}-{suffix}"
-            suffix += 1
-    shutil.copytree(project_root / "_bmad", backup / "_bmad", symlinks=True)
+    base = f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M%S}"
+    names = itertools.chain((f"{BACKUP_PREFIX}{now:%Y%m%d-%H%M}", base), (f"{base}-{n}" for n in itertools.count(1)))
+    for name in names:
+        backup = project_root / name
+        try:
+            backup.mkdir()  # exclusive, so a run that overlaps another never shares, or removes, its backup
+        except FileExistsError:
+            continue
+        break
+    # The ignore file goes first, so even a copy that fails partway is never committed.
     write_text(backup / ".gitignore", "*")
+    try:
+        shutil.copytree(project_root / "_bmad", backup / "_bmad", symlinks=True)
+    except (OSError, shutil.Error) as error:
+        failures = error.args[0] if isinstance(error, shutil.Error) and error.args else None
+        cause = f"{failures[0][0]}: {failures[0][2]}" if isinstance(failures, list) and failures else error
+        # The copy goes before the ignore file, so a removal that stops partway leaves nothing unignored.
+        try:
+            if present(backup / "_bmad"):
+                rmtree_force(backup / "_bmad")
+            rmtree_force(backup)
+            left = ""
+        except OSError:
+            left = f"; the partial copy left in {backup.name}/ is ignored by git and can be deleted"
+        raise Exception(f"could not back up _bmad/ ({cause}); nothing was removed{left}") from error
     return backup
 
 

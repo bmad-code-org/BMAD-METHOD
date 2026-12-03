@@ -147,7 +147,7 @@ Open your AI coding tool in the project folder and ask the `bmad` skill to run s
 /bmad setup
 ```
 
-Setup installs BMad's runtime configuration and helper scripts under `_bmad/`. First it shows one summary to confirm: each module's settings with proposed defaults (such as a design system path), and the models, capabilities, and tools it detected. Reply with changes or accept it. After a first setup, it offers a short tour. To verify your installed bundles and versions, run `/bmad status` in chat. Planning documents and tickets are stored in `_bmad-output/`, organized inside your active initiative folder once you create one.
+Setup installs BMad's runtime configuration and helper scripts under `_bmad/`. First it shows one summary to confirm each module's settings with proposed defaults (such as a design system path). Reply with changes or accept it. After a first setup, it offers a short tour. To verify your installed bundles and versions, run `/bmad status` in chat. Planning documents and tickets are stored in `_bmad-output/`, organized inside your active initiative folder once you create one.
 
 With BMad Method installed, the summary includes whether this workspace is a single repo (`monorepo`) or one of several (`polyrepo`). For several, it recommends keeping `_bmad/` and the output folder in a common parent folder, or linking scattered repos to one workspace with `git config bmad.workspace <path>`. A shared `../_bmad-output` folder also works. See [Multi-Repo and Worktree Topologies](../customize/adopt-bmad-across-a-team.md#multi-repo-and-worktree-topologies). Once it finishes, run `bmad-project-context` to set up or optimize this repository's `AGENTS.md`.
 

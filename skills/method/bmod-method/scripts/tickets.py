@@ -1149,7 +1149,7 @@ def _strip_git_config_inline_comment_and_unquote(raw: str) -> str:
     return "".join(out[:last_significant])
 
 
-def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
+def _read_raw_git_config_bmad_workspace(config_path: Path, section: str = "bmad", key: str = "workspace") -> str | None:
     if not _safe_is_file(config_path):
         return None
     try:
@@ -1167,7 +1167,7 @@ def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
             if end == -1:
                 in_bmad = False
                 continue
-            in_bmad = stripped[1:end].strip().lower() == "bmad"
+            in_bmad = stripped[1:end].strip().lower() == section
             remainder = stripped[end + 1 :].strip()
             if not remainder or remainder[0] in ("#", ";"):
                 continue
@@ -1176,12 +1176,12 @@ def _read_raw_git_config_bmad_workspace(config_path: Path) -> str | None:
             continue
         if "=" in stripped:
             key_part, val_part = stripped.split("=", 1)
-            if key_part.strip().lower() != "workspace":
+            if key_part.strip().lower() != key:
                 continue
             found = _strip_git_config_inline_comment_and_unquote(val_part)
             continue
         bare_key = stripped.split("#", 1)[0].split(";", 1)[0].strip().lower()
-        if bare_key == "workspace":
+        if bare_key == key:
             found = ""
     return found
 
@@ -1294,6 +1294,13 @@ def find_project_root(start: Path, *, include_workspace: bool = True) -> Path | 
     return _find_linked_workspace_root(current) if include_workspace else None
 
 
+def _holds_checkout(main_root: Path) -> bool:
+    """True when `main_root` is a repository's own working tree, not the folder holding a bare repository."""
+    git_dir = main_root / ".git"
+    bare = _read_raw_git_config_bmad_workspace(git_dir / "config", "core", "bare")
+    return _safe_is_dir(git_dir) and (bare is None or bare.lower() not in ("", "true", "yes", "on", "1"))
+
+
 def _worktree_counterpart_root(resolved_root: Path) -> Path | None:
     roots = _find_worktree_roots(resolved_root)
     if roots is None:
@@ -1354,7 +1361,12 @@ def find_bmad_roots(start: Path, *, include_workspace: bool = True) -> tuple[Pat
     if linked is not None and linked != inner:
         outer = linked
     if outer is None:
+        roots = _find_worktree_roots(inner)
+        nested = roots is not None and _holds_checkout(roots[1]) and roots[0].is_relative_to(roots[1])
         for parent in inner.parents:
+            # A worktree nested in its main checkout: that checkout is the same repository, not a workspace around it.
+            if nested and parent.is_relative_to(roots[1]) and not parent.is_relative_to(roots[0]):
+                continue
             if _safe_is_dir(parent / "_bmad"):
                 outer = parent
                 break
@@ -2760,19 +2772,46 @@ def resolve_ticket(tree: dict, text: str) -> dict:
 
 
 def leaf_stem(t: dict, tree: dict) -> str:
-    """The leaf file's stem, or the one `pull` gives it: `<type>-<slug of the title>`, with `-<id>` added when a
-    file or an earlier entry in the folder already has that name."""
+    """The leaf file's stem, or the one `pull` gives it: `<type>-<slug of the title>`, with `-<id>` added, as often as
+    needed, while a file, an earlier entry, or another ticket's plan in the folder has that name."""
     if t["file"]:
         return t["file"][:-3]
-    stem = f"{t['type']}-{title_slug(t['title'])}"
-    taken = set()
+    folder = tickets_dir(tree["folders"][t["epic"]])
+    taken = {o["file"][:-3] for o in tree["tickets"] if o["epic"] == t["epic"] and o["file"]}
+
+    def held(o: dict, name: str) -> bool:
+        if name in taken:
+            return True
+        # A plan left by a deleted entry keeps its name, so a new entry never builds on another ticket's plan.
+        plan = folder / f"{name}-plan.md"
+        if o.get("plan") == plan.name or not plan.exists():
+            return False
+        try:
+            text = read_text(plan)
+            frontmatter.split(text)
+        except ValueError:
+            # Empty, or frontmatter begun and not closed: a `mark` that has created the plan and not finished writing
+            # it, so a second `mark` meets that file and is refused rather than making two. Other text is a file.
+            return not "---\n".startswith(text[:4])
+        except OSError:
+            return True
+        try:
+            owner = parse_frontmatter(text, plan.name).get("ticket")
+        except TicketError:
+            return True
+        # A plan that names this ticket is its own, even before the tree joins it.
+        return _id(owner) != o["id"]
+
     for o in tree["tickets"]:
+        if o["epic"] != t["epic"] or o["file"]:
+            continue
+        stem = f"{o['type']}-{title_slug(o['title'])}"
+        while held(o, stem):
+            stem = f"{stem}-{o['id']}"
         if o is t:
-            break
-        if o["epic"] == t["epic"] and not o["file"]:
-            taken.add(f"{o['type']}-{title_slug(o['title'])}")
-    taken |= {o["file"][:-3] for o in tree["tickets"] if o["epic"] == t["epic"] and o["file"]}
-    return f"{stem}-{t['id']}" if stem in taken else stem
+            return stem
+        taken.add(stem)
+    raise TicketError(f"{ref_name(t, tree)} is not in its folder's tickets")
 
 
 def plan_path(t: dict, tree: dict) -> Path:
