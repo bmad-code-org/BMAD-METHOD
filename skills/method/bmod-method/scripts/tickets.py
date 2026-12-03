@@ -2350,7 +2350,7 @@ def _trace_scope_entries(
             "stories": covering_stories,
             "claimed_by_stories": claimed_by_stories,
         }
-        if not is_unrefined_stub and not covering_stories:
+        if not is_unrefined_stub and okr not in parked and not covering_stories:
             unmapped_okrs.append(okr)
 
     clean = (
@@ -2500,12 +2500,13 @@ def trace_view(folder: Path, project_root: Path | None = None, *, inherited_inva
         claiming_slugs = [item["slug"] for item in claims]
         story_covered_epics = [item["slug"] for item in claims if item["story_covered"]]
         okr_coverage[okr] = {"epics": claiming_slugs, "story_covered_epics": story_covered_epics}
-        if not claims:
-            unmapped_okrs.append(okr)
-        else:
-            all_ready_to_check = all(item["refined"] and item["has_stories"] for item in claims)
-            if all_ready_to_check and not story_covered_epics:
+        if okr not in parked:
+            if not claims:
                 unmapped_okrs.append(okr)
+            else:
+                all_ready_to_check = all(item["refined"] and item["has_stories"] for item in claims)
+                if all_ready_to_check and not story_covered_epics:
+                    unmapped_okrs.append(okr)
 
     clean = (
         not uncovered_ids
@@ -2632,6 +2633,8 @@ def parent_trace_view(
     uncovered_ids = [d for d in declared_ids if d not in parked and d not in covered_set]
     unmapped_okrs: list[str] = []
     for okr in declared_okrs:
+        if okr in parked:
+            continue
         details = okr_claim_details[okr]
         if not details:
             unmapped_okrs.append(okr)

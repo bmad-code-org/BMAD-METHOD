@@ -1,0 +1,2 @@
+[workflow]
+ticket_template = "_bmad/custom/legacy-ticket.md"

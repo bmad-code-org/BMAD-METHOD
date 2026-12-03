@@ -1,0 +1,5 @@
+openapi: 3.1.0
+
+info:
+  title: Field Sync Outbox API
+  version: 1.0.0

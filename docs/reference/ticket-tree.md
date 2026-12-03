@@ -41,7 +41,7 @@ _bmad-output/
   backlog/                            # standalone tickets with no epic, and their plans
 ```
 
-**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A **Refined Story** is a leaf file containing full Given/When/Then acceptance criteria, boundaries, and verified references, marked `refined: true` once approved by the user.
+**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
 
 ### Program Container Rules
 
@@ -61,9 +61,9 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 
 | Section | Holds | Written by |
 | --- | --- | --- |
-| Description, Outcome | What the work is and what is true when it finishes | Sofia |
-| Requirements | Numbered lines with stable `R<n>` ids citing their source (`R1 (E01)` or `R1 (parent R1)`) | Sofia only |
-| Constraints | Rules the work must obey, citing their source id without creating new `R<n>` ids | Sofia only |
+| Description, Outcome, OKRs | What the work is, what changes, and measurable key results (`OKR-N`) | Sofia |
+| Requirements | Atomic EARS requirements (`E0X-REQ-xx`, `REQ-NN`, or legacy `R<n>`) citing their source and `(OKR-N)` measurements | Sofia only |
+| Invariants / Constraints | Non-negotiable pass/fail rules (`INV-N`, `RULE-N`, or legacy `C<n>`) that all child work must obey | Sofia only |
 | Done when | Three to six observable completion checks evaluated at closure and retrospective | Sofia |
 | Boundaries | Explicit non-goals and adjacent units the work only touches | Sofia |
 | References | Companion documents downstream skills read beside the ticket (such as UX docs and `arch-spine` / `arch-epic`) | Sofia |
@@ -71,7 +71,7 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 
 Frontmatter lists `sources:` (upstream documents Sofia distilled into the ticket; only Sofia re-reads them during updates) and `companions:` (downstream specs read alongside the ticket). An unrefined epic carries `refined: false` until Sofia refines its requirements; an epic without a `refined` key counts as refined.
 
-A **Refined Story** file (`tickets/story-<slug>.md`) uses the story template: Description, `Verify:` or numbered Given/When/Then acceptance criteria, Boundaries, References, Notes, and `refined: true` once approved (or `refined: false` while still unapproved). A bug leaf file adds Reproduction, Cause Hypothesis, Acceptance Criteria, and `severity` (`P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.
+A **Refined Story** file (`tickets/story-<slug>.md`) uses `story-template.md` by default: Description, flat atomic EARS `Requirements`, `Invariants & Boundaries`, `Verification` I/O matrix, References, Notes, `okrs`/`invariants`/`context` frontmatter, and `refined: true` once approved (or `refined: false` while unapproved). By default, `bmad-agent-po` uses `initiative_ticket_template`, `epic_ticket_template`, and `story_ticket_template`; setting a non-empty `ticket_template` in `_bmad/custom/bmad-agent-po.toml` overrides all altitudes (`program`, `initiative`, `epic`, `story`) to that single legacy Given/When/Then template. A bug leaf file adds Reproduction, Cause Hypothesis, and EARS Acceptance Criteria (`severity`: `P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.
 
 :::note[Example: Refined Epic]
 ```markdown wrap
@@ -79,16 +79,21 @@ A **Refined Story** file (`tickets/story-<slug>.md`) uses the story template: De
 type: epic
 title: "Door check-in: people check in at the door"
 parent: initiative-check-in
-covers: [R1]
+covers: [CAP-01]
+okrs: [OKR-1]
 risk: medium
 ---
 
 # Door check-in: people check in at the door
 
+## Invariants
+
+- INV-1 — Tablet pairing: The kiosk service shall bind each tablet to one room before check-in.
+
 ## Requirements
 
-R1 (parent R1): A person checks in at their room's door tablet.
-R2 (parent R1): A door tablet shows its room's bookings for the day.
+- E01-REQ-01 (OKR-1) — Door check-in: WHEN a visitor taps check-in, the kiosk service shall record attendance for the room's active booking.
+- E01-REQ-02 — Daily schedule: WHILE a tablet stays paired, the kiosk display shall list today's room bookings.
 
 ## Done when
 
@@ -112,7 +117,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `type` | `story`, `spike`, or `bug` |
 | `title`, `description` | Short title and 1 to 2 outcome sentences (full criteria live in the Refined Story file) |
 | `verify` | How completion is verified |
-| `covers` | Epic `R<n>` requirement ids delivered by this entry |
+| `covers` | Verbatim epic requirement/capability IDs (`E0X-REQ-xx`, `REQ-NN`, `CAP-N`, or legacy `E0X-FR-xx` / `R<n>`) delivered by this entry |
 | `after` | Real prerequisites: a sibling id, `"<epic id>.<entry id>"` in another epic, or `"epic-<slug>"` for a whole epic |
 | `hitl` | `true` when a human performs part of the work |
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |
@@ -123,7 +128,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 
 Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
 
-Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `after`, and `hitl` synced with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
+Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `covers`, `after`, and `hitl` aligned with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
 
 ## Epic and Initiative Tables
 
@@ -135,7 +140,7 @@ An initiative's `tickets/tickets.toml` holds `[[epic]]` tables in build order (o
 | `slug` | Child folder name inside `tickets/` |
 | `title` | Display title of the epic or initiative |
 | `description` | Observable outcome when finished |
-| `covers` | Parent `R<n>` ids delivered by this child |
+| `covers` | Verbatim parent capability/requirement IDs (`CAP-N`, `INIT-NN`, or legacy `R<n>`) delivered by this child |
 | `after` | Dependencies as `[{ epic = 1, needs = "..." }]` (or `initiative = 1` inside a program). Child entries pin specific prerequisites with their own `after`, or the epic file's `after` gates all stories until that epic is done |
 
 `next_id` at the top of `tickets.toml` tracks the next unused integer id (maintained by `tickets.py add` and `tickets.py move`).
@@ -146,7 +151,7 @@ id = 2
 slug = "epic-free-no-show-rooms"
 title = "Free no-show rooms"
 description = "A booked room nobody checks in to is freed, and anyone can book it."
-covers = ["R2"]
+covers = ["CAP-02"]
 after = [{ epic = 1, needs = "check-ins recorded by the door tablet" }]
 ```
 

@@ -4,6 +4,7 @@ type: spike
 title: "[The question this answers]"
 parent: [folder name of the epic, or of the initiative when there are no epics; none for a standalone ticket in backlog/]
 covers: []
+context: []   # optional: {project-root}-relative paths to background specs, contracts, or benchmarks
 after: []   # prerequisites only: a sibling's id; "<epic id>.<entry id>" in another epic; epic-<slug> for that whole epic
 assignee: ""   # a tracker's assignee, written by `tickets.py mirror`; otherwise assignee, blocked_at, and blocked_reason live in the plan
 # status lives in the plan beside this file; tracker_status is written by a tracker sync
@@ -12,28 +13,28 @@ hitl: true
 risk: [low|medium|high]
 ---
 
-<!-- The refined shape. Leave a done or dropped ticket as written. Fill each slot concretely: named people, file paths, numbers. -->
+<!-- Refined spike shape in pragmatic ASD-STE100. Leave a done or dropped ticket as written. Fill each slot concretely: named people, file paths, numbers. -->
 
 # [Title]
 
 ## Description
 
-[The question, why it is open, and which tickets wait on the answer.]
+[State the open technical question, why it blocks work, and which tickets wait on the answer.]
 
 ## Approach
 
-[Numbered steps: what to research, design and prototype, and who signs off. The time box. What good enough looks like.]
+[Numbered active-voice steps (<= 20 words each): research scope, prototype target, sign-off owner, time box, and exit threshold.]
 
 ## Acceptance Criteria
 
-1. **[The candidates are compared on the criteria that decide]**
-   Verify: [where the comparison is recorded]
-2. **[The prototype shows the chosen answer works for the cases that matter]**
-   Verify: [where the prototype and its results live]
-3. **[The answer is recorded, with its consequences, where the waiting tickets can find it]**
-   Verify: [where]
-4. **[The people who must accept it have]**
-   Verify: [who, recorded where]
+1. **Candidate comparison:** Compare candidates against the deciding criteria.
+   Verify: [Path where the comparison table is recorded.]
+2. **Working prototype:** Prove the selected option handles all critical cases.
+   Verify: [Path where the prototype and results live.]
+3. **Recorded decision:** Write the decision and its consequences where waiting tickets can link it.
+   Verify: [Path to the decision record or ticket Notes.]
+4. **Owner sign-off:** Confirm acceptance with the named decision owner.
+   Verify: [Named owner and sign-off location.]
 
 ## References
 
