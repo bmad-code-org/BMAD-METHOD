@@ -4,7 +4,7 @@ id: 0   # tickets.toml entry id, or the folder's next_id if none
 type: story
 title: "[What works when done]"
 parent: ""   # epic folder name, or initiative folder when there are no epics; cut on standalone backlog/ story
-covers: []   # parent epic E0X-REQ-xx / REQ-NN IDs (or legacy R<n>); cut on standalone backlog/ story
+covers: []   # parent epic E0X-REQ-xx / REQ-NN IDs, initiative CAP-N IDs when no epics exist, or legacy R<n>; cut on standalone backlog/ story
 okrs: []   # OKR-N IDs this story advances or measures
 invariants: []   # binding INV-N IDs enforced by this story
 context: []   # {project-root}-relative paths to DESIGN.md, EXPERIENCE.md, arch-epic, contract.yaml, etc.

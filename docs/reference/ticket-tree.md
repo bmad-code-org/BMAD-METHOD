@@ -117,7 +117,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `type` | `story`, `spike`, or `bug` |
 | `title`, `description` | Short title and 1 to 2 outcome sentences (full criteria live in the Refined Story file) |
 | `verify` | How completion is verified |
-| `covers` | Verbatim epic requirement/capability IDs (`E0X-REQ-xx`, `REQ-NN`, `CAP-N`, or legacy `R<n>`) delivered by this entry |
+| `covers` | Verbatim epic requirement/capability IDs (`E0X-REQ-xx`, `REQ-NN`, `CAP-N`, or legacy `E0X-FR-xx` / `R<n>`) delivered by this entry |
 | `after` | Real prerequisites: a sibling id, `"<epic id>.<entry id>"` in another epic, or `"epic-<slug>"` for a whole epic |
 | `hitl` | `true` when a human performs part of the work |
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |

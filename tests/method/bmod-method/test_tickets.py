@@ -3767,6 +3767,67 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(tr_dangling["dangling_invariants"], [{"ref": "1", "missing": ["INV-99"]}])
         self.assertFalse(tr_dangling["clean"])
 
+    def test_trace_excludes_parked_okrs_across_altitudes(self):
+        prog = self.make_container(
+            self.root / "out" / "program-parked-okr",
+            "program",
+            "# Program Parked OKR\n\n"
+            "## OKRs\n\n"
+            "- OKR-1: Active launch metric\n"
+            "- OKR-2: Deferred 12-month retention metric\n\n"
+            "## Capabilities\n\n"
+            "- INIT-01: Core sync\n\n"
+            "## Notes\n\n"
+            "- Parked: OKR-2 deferred to phase 2.\n",
+        )
+        init = self.make_container(
+            prog / "tickets" / "initiative-core-sync",
+            "initiative",
+            "# Core Sync\n\n"
+            "## OKRs\n\n"
+            "- OKR-1: Active launch metric\n"
+            "- OKR-3: Deferred enterprise SLA metric\n\n"
+            "## Capabilities\n\n"
+            "- CAP-1: Sync engine\n\n"
+            "## Notes\n\n"
+            "- Parked: OKR-3 deferred to later release.\n",
+            parent="program-parked-okr",
+            covers="[INIT-01]",
+        )
+        ep = self.make_container(
+            init / "tickets" / "epic-sync-engine",
+            "epic",
+            "# Sync Engine\n\n"
+            "## OKRs\n\n"
+            "- OKR-1: Active launch metric\n"
+            "- OKR-4: Deferred cold-start benchmark\n\n"
+            "## Requirements\n\n"
+            "- E01-REQ-01 (OKR-1): WHEN sync finishes, telemetry shall emit `sync_ms`.\n\n"
+            "## Notes\n\n"
+            "- Parked: OKR-4 deferred pending load lab.\n",
+            parent="initiative-core-sync",
+            covers="[CAP-1]",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Emit sync telemetry"\n'
+            'covers = ["E01-REQ-01"]\nokrs = ["OKR-1"]\n',
+            encoding="utf-8",
+        )
+        (tk(init) / "tickets.toml").write_text(
+            '[[epic]]\nid = 1\nslug = "epic-sync-engine"\ncovers = ["CAP-1"]\nokrs = ["OKR-1"]\n',
+            encoding="utf-8",
+        )
+        (tk(prog) / "tickets.toml").write_text(
+            '[[initiative]]\nid = 1\nslug = "initiative-core-sync"\ncovers = ["INIT-01"]\nokrs = ["OKR-1"]\n',
+            encoding="utf-8",
+        )
+
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(prog)))
+        self.assertEqual(tr["unmapped_okrs"], [])
+        self.assertEqual(tr["initiatives"][0]["unmapped_okrs"], [])
+        self.assertEqual(tr["initiatives"][0]["epics"][0]["unmapped_okrs"], [])
+        self.assertTrue(tr["clean"])
+
 
 if __name__ == "__main__":
     unittest.main()

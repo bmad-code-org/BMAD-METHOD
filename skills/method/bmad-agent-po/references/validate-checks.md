@@ -77,7 +77,7 @@ An item is a set entry, a tree epic, or a program's or parent initiative's child
 
 ## Closure
 
-- Verify the container's `Done when`, requirements or capabilities, invariants, OKRs, and companions against implementation evidence, not child status; explain dropped work and confirm remaining scope with the user.
+- Verify the container's `Done when`, requirements or capabilities, invariants (or legacy Constraints), OKRs, and companions against implementation evidence, not child status; explain dropped work and confirm remaining scope with the user.
 
 {% if workflow.checks.closure %}
 {{ workflow.checks.closure }}

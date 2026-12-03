@@ -43,15 +43,17 @@ An epic whose refinement settled that its parent's lines are its only input (the
 
 Pre-sorted inputs keep their separation and verbatim IDs without minting `R<n>` wrappers, with long tables or details placed in companions:
 
-- `prd-program`: adopt each `INIT-01..` outcome into `Capabilities`, EARS `INV-N` into `Invariants`, and wave `OKR-N` rows/gates into `OKRs` and `Done when`.
-- `prd`: adopt `CAP-N` and `E01..` entries into `Capabilities`, EARS `INV-N` into `Invariants`, and tiered `OKR-N` rows + measurement into `OKRs` and `Done when`.
-- `prd-epic`: preserve every `E0X-REQ-xx` or `REQ-NN` (including `IF ... THEN` failure paths and `(OKR-N)` measurement clauses; accepting legacy `E0X-FR-xx`) verbatim into `Requirements` in EARS/ASD-STE100 phrasing. Adopt `INV-N` into `Invariants` and target `OKR-N` bands into `OKRs` and `Done when`.
-- `brd` / `charter`: keep `BR-N` in `Requirements` (or `Capabilities` at program/initiative altitude), `RULE-N` in `Invariants`, and `OKR-N` in `OKRs` and `Done when`.
+- `prd-program`: adopt each `INIT-01..` outcome into `Capabilities`, `INV-N` into `Invariants`, and wave `OKR-N` rows/gates into `OKRs` and `Done when`.
+- `prd`: adopt `CAP-N` and `E01..` entries into `Capabilities`, `INV-N` into `Invariants`, and tiered `OKR-N` rows + measurement into `OKRs` and `Done when`.
 {% if workflow.ticket_template %}
+- `prd-epic`: preserve every `E0X-REQ-xx`, `REQ-NN`, or legacy `E0X-FR-xx` (including failure paths and `(OKR-N)` measurement clauses) verbatim into the configured template's requirements or criteria format; adopt `INV-N` and target `OKR-N` bands.
+- `brd` / `charter`: keep `BR-N`, `RULE-N`, and `OKR-N` verbatim in the configured template's sections.
 - Mixed input: sort load-bearing claims into `Requirements` (`REQ-01..` or `R<n>` in the configured template's format), `Constraints`, or a companion.
 
 Rich input: extract directly into the altitude's shape (Outcome, OKRs, Capabilities or Requirements, Constraints, `Done when`, Boundaries, typed `References`).
 {% else %}
+- `prd-epic`: preserve every `E0X-REQ-xx` or `REQ-NN` (including `IF ... THEN` failure paths and `(OKR-N)` measurement clauses; accepting legacy `E0X-FR-xx`) verbatim into `Requirements` in EARS/ASD-STE100 phrasing. Adopt `INV-N` into `Invariants` and target `OKR-N` bands into `OKRs` and `Done when`.
+- `brd` / `charter`: keep `BR-N` in `Requirements` (or `Capabilities` at program/initiative altitude), `RULE-N` in `Invariants`, and `OKR-N` in `OKRs` and `Done when`.
 - Mixed input: sort load-bearing claims into atomic EARS `Requirements` (`REQ-01..` standalone or `E0X-REQ-01..` under an initiative), EARS `Invariants`, or a companion.
 
 Rich input: extract directly into the altitude's shape (Outcome, OKRs, Capabilities or EARS Requirements, EARS Invariants, `Done when`, Boundaries, typed `References`).

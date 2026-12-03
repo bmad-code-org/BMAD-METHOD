@@ -25,7 +25,7 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 {% if workflow.ticket_template %}
 - Criteria follow the configured template's format, each provable without pointing at code, together failing any wrong build. Behavior that must not change goes under Boundaries.
 {% else %}
-- Criteria use flat atomic EARS clauses (one `shall` per line, active voice naming the acting actor or service, never bundling distinct responses with `and`, <= 25 words, zero vague qualifiers), each provable without pointing at code, together failing any wrong build. List binding invariants only by short handle (`INV-N — handle`) under `Invariants & Boundaries` rather than copying parent prose.
+- Story and bug criteria use flat atomic EARS clauses (one `shall` per line, active voice naming the acting actor or service, never bundling distinct responses with `and`, <= 25 words, zero vague qualifiers), each provable without pointing at code, together failing any wrong build; spikes follow `spike-template.md`'s numbered criteria and `Verify:` lines. List binding invariants only by short handle (`INV-N — handle`) under `Invariants & Boundaries` rather than copying parent prose.
 {% endif %}
 - Short plain sentences in the project's vocabulary, no invented terms. Offer the user a rewrite where their text breaks this.
 - A reference is a References line, `type — location, section`; location is a path from `{project-root}` or a url, opened before citing; cite the nearest document. Before drafting, read `tickets.reference` from the store config (`read_store.py -k tickets`; the repo store has none).
