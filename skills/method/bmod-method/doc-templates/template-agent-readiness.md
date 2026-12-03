@@ -39,8 +39,6 @@ updated: ""
 
 <!-- done when: All six diagnostic dimensions are scored against verified code evidence; every competing pattern in hot code names a single canonical `AD-n` winner; doc/comment pruning targets and prose-to-check promotions are concrete; and the remediation backlog is ordered with test gates before refactors. -->
 
-<!-- layout: Executive Agent-Readiness Scorecard with a six-dimension health grid, churn-by-size hotspot table, canonical-vs-legacy pattern matrix, and sequenced test-first cleanup cards. -->
-
 # {title}
 
 ## Table of Contents

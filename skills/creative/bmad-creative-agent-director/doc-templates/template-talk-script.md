@@ -27,7 +27,7 @@ updated: ""
 
 <!-- done when: The opening hook cashes what the body delivers, `creative_lint.py` passes cleanly for spoken delivery, and measured runtime fits the slot. -->
 
-<!-- layout: Teleprompter & Beat Timeline HTML for the speaker on the day: a high-contrast teleprompter that scrolls at their measured pace with `[VISUAL]` cues that fold away. Centerpiece: a beat timeline strip showing where loops open and close and where attention resets. Includes a printable cue sheet. -->
+<!-- layout: High-contrast teleprompter scrolling at measured speaking pace with foldable `[VISUAL]` cues, paired with a beat timeline strip marking open/closed loops and a printable cue sheet. -->
 
 # {title}
 

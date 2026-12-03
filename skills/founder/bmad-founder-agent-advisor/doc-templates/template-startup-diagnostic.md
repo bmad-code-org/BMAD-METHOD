@@ -31,7 +31,7 @@ updated: ""
 
 <!-- done when: Each answer names a real person, behaviour or amount, or says plainly that the founder does not know yet; the read says where the evidence is strong and where it is missing; and the assignment is one task with a date and a result that would change the plan. -->
 
-<!-- layout: A one-page read for the founder. What the answers show leads; the stage sits as a marker on the line from no product to paying customers; each answer is a card showing how strong its evidence is; the assignment closes the page as the call to action, with its date. -->
+<!-- layout: One-page diagnostic for the founder leading with what the answers show and current stage, distinguishing evidence strength across answers, and closing with the dated assignment as the clear call to action. -->
 
 # {title}
 

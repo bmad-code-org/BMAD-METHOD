@@ -28,7 +28,7 @@ updated: ""
 
 <!-- done when: A stranger could write or play this character from the sheet, the character wants something hard to get, and the user would change nothing in it. -->
 
-<!-- layout: The sheet is the deliverable: a self-contained, printable one-page character sheet for someone writing or playing this character, who glances at it mid-scene for how they talk, what they want, and what they hide. Centerpiece: the character's face or silhouette (a generated portrait when an image tool is available, else an SVG illustration) beside their want and contradiction, set large. Let this character's world set the typography, palette, motifs, and card geometry, so a harbor smuggler and a Victorian detective look nothing alike. -->
+<!-- layout: Printable one-page character sheet a writer glances at mid-scene for voice, want, and hidden contradiction, anchored by a character portrait (generated when an image tool is available, else SVG) and styled to the character's own world rather than a generic design system. -->
 
 # {title}
 

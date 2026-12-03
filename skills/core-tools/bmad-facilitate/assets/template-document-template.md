@@ -84,7 +84,7 @@ Write 3 to 5 numbered dimensions rated strong, adequate, thin, or broken against
 <!-- optional. Frontmatter `companions: [...]` declares expected sibling files tracked at Resume, Progress, and Finalize; add a `companions` comment explaining when each file is written and what it holds. -->
 
 ## View
-<!-- optional. How the HTML artifact looks: by default Close authors a creative, full-fidelity self-contained HTML view tailored to the document. Add a `layout` comment to set layout guidelines, or set `layout:`/`style:` to a reference HTML file, design-system doc, CSS, screenshot, or verbal style preference; `view: always` when the artifact is the primary deliverable. -->
+<!-- optional. Close projects `{doc}` into a creative, interactive self-contained HTML view honoring `{design_system}` and `{workflow.style}` by default. Omit `layout` unless this document type has a structural or reading-flow invariant (such as ordered standalone parts, a slide deck, or a one-page grid); when adding one, state the reading-flow goal rather than dictating visual widgets or colors. Set `view: always` when the projection is the primary deliverable. -->
 
 ## Next
 <!-- optional. The `next` comment: what the coach offers or does once a document is done, such as the template or skill that comes after it. -->

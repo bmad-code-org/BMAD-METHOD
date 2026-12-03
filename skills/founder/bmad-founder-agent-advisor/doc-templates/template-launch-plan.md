@@ -30,8 +30,6 @@ updated: ""
 
 <!-- done when: Someone helping could see what happens each week and who does it, and the founder knows the number, the date it is read, and what they will do if it is missed. -->
 
-<!-- layout: The launch as a timeline of weeks with each channel and owner, the success number as a visible target, and the message the launch carries. -->
-
 # {title}
 
 ## Who it is for

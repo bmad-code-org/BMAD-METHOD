@@ -34,8 +34,6 @@ updated: ""
 
 <!-- done when: Problem and constraints are grounded; at least two realistic alternatives are fairly weighed; end-to-end flows, failure/security posture, rollout/rollback, and cost/effort are concrete; and an approver can sign off or reject cleanly. -->
 
-<!-- layout: Clean technical RFC layout with a crisp Executive Summary callout, side-by-side option trade-off matrix, prominent architecture and sequence diagrams, and a highlighted Rollout & Sign-off section. -->
-
 # {title}
 
 ## Table of Contents

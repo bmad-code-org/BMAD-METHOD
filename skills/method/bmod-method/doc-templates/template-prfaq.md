@@ -30,7 +30,7 @@ updated: ""
 
 <!-- next: Sofia (`bmad-agent-po`) writes the initiative's requirements from it, or John (`bmad-agent-pm`) comes first when the requirements still need drawing out. A verdict with serious cracks is addressed before either. -->
 
-<!-- layout: Wire-service press-release masthead and serif editorial column for the announcement, followed by distinct Customer FAQ and Internal FAQ sections with scannable Q&A cards and a highlighted verdict callout. -->
+<!-- layout: Keep the four parts distinct and in order — Press Release standing first as a standalone announcement, followed by Customer FAQ, Internal FAQ, and Verdict — while executing the visual presentation and interaction creatively. -->
 
 # {title}
 
