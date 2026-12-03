@@ -111,7 +111,7 @@ Ask `bmad-customize` to create a dedicated billing template:
 The billing team needs its own PRD for changes to pricing, invoices and payments.
 Start from John's PRD. Add a section that walks through what each customer pays
 the day the change lands, with a worked example, and a Finance sign-off section.
-Drop Users and journeys.
+Drop Journeys.
 ```
 
 `bmad-customize` copies John's PRD to `_bmad/custom/facilitate-templates/prd-billing.md`, assigns a new `template` id, and adds the billing sections:
@@ -125,7 +125,7 @@ agents: [bmad-agent-pm]
 ---
 
 ## What each customer pays
-<!-- After Features and requirements. Walk the user through the day the change lands: mid-cycle upgrades, downgrades, refunds and annual plans. Ask for one worked example with real numbers, and push until every case names who absorbs the difference. -->
+<!-- After Scope and non-goals. Walk the user through the day the change lands: mid-cycle upgrades, downgrades, refunds and annual plans. Ask for one worked example with real numbers, and push until every case names who absorbs the difference. -->
 ```
 
 Three frontmatter fields control how John routes to it:
@@ -171,7 +171,7 @@ No. Updates never touch `_bmad/custom/`. Your extensions continue applying, and 
 
 ### Can I write template files by hand?
 
-Yes. [Write a Document Template](./write-a-document-template.md) documents the complete format, and `bmad-customize` can validate any file you edit by hand.
+Yes. [Write a Facilitation Template](./write-a-document-template.md) documents the complete format, and `bmad-customize` can validate any file you edit by hand.
 
 ### Who gets the change?
 
@@ -179,7 +179,7 @@ Everyone who pulls the repository gets files committed in `_bmad/custom/facilita
 
 ### Does this work for other agents' documents too?
 
-Yes. The same extension and template workflow works for every structured document written by Mary (`bmad-agent-analyst`), John (`bmad-agent-pm`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`), as well as Nadia (`bmad-founder-agent-advisor`) in Founder and Clio (`bmad-creative-agent-director`) in Creative. See [Document Templates](../reference/document-templates.md) for the full list of template ids.
+Yes. The same extension and template workflow works for every structured document written by Mary (`bmad-agent-analyst`), John (`bmad-agent-pm`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`), as well as Nadia (`bmad-founder-agent-advisor`) in Founder and Clio (`bmad-creative-agent-director`) in Creative. See [Facilitation Templates](../reference/document-templates.md) for the full list of template ids.
 
 ## Getting Help
 

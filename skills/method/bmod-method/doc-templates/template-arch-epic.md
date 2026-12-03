@@ -2,7 +2,7 @@
 title: ""
 template: arch-epic
 label: "Epic Technical Design"
-version: 1.0.0
+version: 1.1.0
 category: delivery
 description: "Epic tech design against live code: story contracts, schemas, migrations and state flows."
 not_for: "Multi-epic system spine (`arch-spine`); enterprise platform topology (`arch-enterprise`); a single story that fits existing patterns (`bmad-build`)."
@@ -10,6 +10,7 @@ agents: [bmad-agent-architect]
 facilitation_order: [context-and-inherited-spine, codebase-grounding, story-seam-contracts, data-schema-and-migrations, component-and-state-flows, ai-and-probabilistic-boundaries, invariants-and-decisions, stack, spine-impact-and-deferred, open-questions]
 guidance: guidance-method.md
 rubric: rubric-architecture.md
+lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""
@@ -21,11 +22,13 @@ updated: ""
 
 <!-- opening: Read the epic ticket (`epic-*.md`), `prd-epic` (if any), parent `arch-spine` (if any), UX companions, and live codebase modules touched by this epic before asking anything. Play back what the live code and parent spine already settle, then focus on the concrete seams and contracts this epic introduces. -->
 
-<!-- inputs: Epic container, `prd-epic`, parent `arch-spine`, live repo code, UX `DESIGN.md` / `EXPERIENCE.md`, and standing persistent facts. Only the user knows local performance budgets, rollout constraints, and trade-offs. -->
+<!-- inputs: Epic container (`E0X-REQ-xx` / `REQ-NN`, or legacy `E0X-FR-xx` / `R<n>`), `prd-epic`, parent `prd` (`CAP-N`, `INV-N`, `OKR-N`), parent `arch-spine`, live repo code, UX `DESIGN.md` / `EXPERIENCE.md`, and standing persistent facts. Only the user knows local performance budgets, rollout constraints, and trade-offs. -->
 
 <!-- writing:
-  - Cite inherited parent `AD-n`s by short title and original ID (never renumber); local decisions allocate `AD-n` IDs above the highest ID already used across the parent spine and any sibling `arch-epic` documents (or start at `AD-1` when standalone) with `Binds`, `Prevents`, `Rule`, and optional one-line `Why`.
-  - On updates, keep existing `AD-n` IDs stable (amend in place, never renumber or reuse retired IDs), allocate any new `AD-n` IDs above the highest ID in play across parent and siblings so no ID is allocated twice across the hierarchy, and flag any decision overriding the driving epic ticket so it can be updated.
+  - Cite upstream `CAP-N`, `E0X-REQ-xx` / `REQ-NN` (accepting legacy `E0X-FR-xx` / `R<n>`), `INV-N`, `OKR-N`, and parent `AD-n` IDs verbatim by short handle without renumbering.
+  - Allocate local `AD-n` IDs above the highest ID across the parent spine and sibling `arch-epic` documents (or start at `AD-1` when standalone) with `Binds`, `Prevents`, `Rule`, and optional one-line `Why`.
+  - Write interface contracts and `AD-n` `Rule:` lines following `guidance-method.md` ASD-STE100 rules.
+  - On updates, keep existing `AD-n` IDs stable (amend in place, never renumber or reuse retired IDs), allocate any new `AD-n` IDs above the highest ID in play across parent and siblings, and flag any decision overriding the driving epic ticket so it can be updated.
   - Verify every proposed `AD-n` against epic and parent numeric `Passable` / `Good` `OKR-N` bounds and `INV-N` invariants before settling.
   - Flag any conflict with a parent `AD-n` as a spine impact rather than overriding silently.
 -->
@@ -39,7 +42,7 @@ updated: ""
 ## Table of Contents
 
 ## Context and inherited spine
-<!-- Link the epic ticket, `prd-epic`, and parent `arch-spine` (if any) with relative markdown links, citing target `OKR-N` bands and `INV-N` invariants by short handle and ID. List binding parent `AD-n`s by short title and original ID; for standalone epics with no parent spine, state the compact paradigm, operational boundary, and telemetry hook inline. -->
+<!-- Link the epic ticket, `prd-epic`, and parent `arch-spine` (if any) with relative markdown links, citing owned `CAP-N`, driving `E0X-REQ-xx` / `REQ-NN` (or legacy `E0X-FR-xx` / `R<n>`), target `OKR-N` bands, and `INV-N` invariants by short handle and verbatim ID. List binding parent `AD-n`s by short title and original ID; for standalone epics with no parent spine, state the compact paradigm, operational boundary, and telemetry hook inline. -->
 
 ## Codebase grounding
 <!-- Live modules, existing data models, APIs, auth/telemetry conventions, and test patterns inspected in the repo that this epic builds on or extends. -->

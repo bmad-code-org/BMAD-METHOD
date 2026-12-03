@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Run `bmad-retrospective` when every ticket in an epic (its stories, bugs, and spikes) has finished, before asking Sofia to close the epic. Instead of relying on recollection, it inspects the evidence left behind (the epic spec, story files, build plans, Git commits, and full combined diff) and produces a written report, proposed action items, optional Architecture Decision Records (ADRs), and a clear acceptance verdict.
+Run `bmad-retrospective` when every ticket in an epic (its stories, bugs, and spikes) has finished, before asking [Sofia](../agents/sofia-po.md) to close the epic. Instead of relying on recollection, it inspects the evidence left behind (the epic spec, story files, build plans, Git commits, and full combined diff) and produces a written report, proposed action items, optional Architecture Decision Records (ADRs), and a clear acceptance verdict.
 
 ## Why Run It After an Epic
 
@@ -15,7 +15,7 @@ An epic ships as a sequence of stories, each built and reviewed in isolation. Is
 
 - Aggregate defects across stories, including architecture drift, duplicated helpers, oversized modules, and inconsistent patterns that no single story diff exposed.
 - A whole-epic diff review that passes the combined epic diff to [`bmad-review`](../reference/skills-and-agents.md#bmad-review), focusing especially on seams between stories where no single coding session saw both sides.
-- Spec reconciliation that identifies places where implemented behavior diverged from the epic's or initiative's stated requirements.
+- Spec reconciliation that runs `tickets.py trace` and checks shipped code and tests against every traced `REQ`, `INV`, and `OKR` measurement check (while reading legacy v7.0/v7.1 epics cleanly) to spot dropped requirements, violated invariants, or drifted behavior.
 - An end-to-end behavior check that exercises changed runtime flows end to end whenever the epic changed runtime behavior, because passing unit tests alone do not prove the live system works together.
 - Follow-through on previous action items to check whether commitments agreed in the prior epic's retrospective actually landed.
 - An acceptance verdict judging the completed epic directly against its requirements and completion criteria.
@@ -72,7 +72,7 @@ The retrospective proposes; you decide what changes. Nothing alters your codebas
 
 - Take fix-now action items straight into `bmad-build`, or ask Sofia to file follow-up stories or backlog bugs.
 - Bring documented spec reconciliations to Sofia ("this changed, what now") so she updates the spec cleanly instead of letting code and docs drift apart.
-- Review any proposed Architecture Decision Records (ADRs), which capture significant technical choices made during implementation. Only the ADRs you approve get written (beside the code they govern or in your decisions folder), and committing them stays up to you.
+- Review any proposed Architecture Decision Records (ADRs), which capture significant technical choices made during implementation. Only the ADRs you approve get written (each one concise ASD-STE100 Simplified Technical English paragraph citing the plan, commit, and governed IDs beside the code it governs or in your decisions folder), and committing them stays up to you.
 
 ### When the Verdict Is `rejected`
 

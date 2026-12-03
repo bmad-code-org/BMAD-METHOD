@@ -37,7 +37,7 @@ This illustrative scenario uses a two-year-old version of the [room booker](../s
    Where does the booking expiry timer run today, and what depends on it?
    ```
 
-   Pass that cited report to Sofia when she writes the initiative so your tickets cite verified codebase facts; standalone builds also read it from your planning folder.
+   Pass that cited report to [Sofia](../agents/sofia-po.md) when she writes the initiative so your tickets cite verified codebase facts; standalone builds also read it from your planning folder.
 
 3. Make one small, self-contained change first to see how `bmad-build` adapts to the repository. Adding a characterization test that pins current behavior is a safe first run before a larger feature modifies that path:
 

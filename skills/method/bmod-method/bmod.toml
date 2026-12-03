@@ -18,7 +18,7 @@ skills = [
   "bmad-walkthrough",
 ]
 required_skills = [{ skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
-scripts = ["scripts/tickets.py"]
+scripts = ["scripts/tickets.py", "scripts/spec_lint.py", "scripts/frontmatter.py"]
 pre_install_message = ""
 post_install_message = '''
 BMad Method is ready — the AI SDLC framework combining Spec-Driven Development at every altitude with compound engineering that learns and evolves with your project, powered by Mary, John, Sofia, Sally, Winston, and Amelia to help you ideate, analyze, plan, design, build, validate, and release. Planning artifacts and tickets live in your configured output folder by default; if you prefer an external tracker (Linear, Jira, GitHub Issues), customize the PO agent or ask the BMad Agent to help configure it.

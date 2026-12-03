@@ -2,14 +2,15 @@
 title: ""
 template: prd-program
 label: "Program PRD"
-version: 1.0.0
+version: 1.1.0
 description: "Outcomes, guardrails, rollout strategy and initiative map for a program."
 not_for: "One initiative with several capabilities (`prd`); one capability's requirements (`prd-epic`); program mandate and governance (`charter`); contracted business baseline (`brd`)."
 agents: [bmad-agent-pm]
 facilitation_order: [problem-and-vision, scope-and-non-goals, okrs, invariants, shared-nouns-and-seams, initiative-map, rollout-and-integration-strategy, deferred-decisions-and-risks]
 guidance: guidance-method.md
 rubric: rubric-planning.md
-forbid_id_prefixes: [FR]
+forbid_id_prefixes: [FR, REQ]
+lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""
@@ -23,7 +24,7 @@ updated: ""
 
 <!-- inputs: Read any charter, BRD, strategy doc or enterprise architecture first before asking anything it answers. Keep any upstream document ids and cite them by short handle and id rather than copying their full text or reusing them for different items, and continue numbering above its highest id when adding new items in the same prefix. Only the user knows sponsor outcomes, priorities, risk appetite and constraints. -->
 
-<!-- writing: Outcomes, guardrails, seams and initiative boundaries — zero child epic maps and zero requirement lists (`FR` belongs in each epic's `prd-epic`, never here). Global ids: OKR-N, INV-N, OQ-N, and INIT-01, INIT-02 onward for initiatives (never E01, which belongs to epics). Give each id a short bold handle where it is defined. Shared nouns and cross-domain contract names are used exactly as defined. Shape cues: Problem and vision half a page, each initiative three to five lines. Padding to look thorough is the failure. -->
+<!-- writing: Outcomes, guardrails, seams and initiative boundaries — zero child epic maps and zero requirement lists (`FR` and `REQ` belong in each epic's `prd-epic`, never here). Global ids: `OKR-N`, `INV-N`, `OQ-N`, and `INIT-01`, `INIT-02` onward for initiatives (never `E01`, which belongs to epics). Give each id a short bold handle where defined. Write invariants in EARS Ubiquitous/Unwanted syntax and follow `guidance-method.md` ASD-STE100 rules across prose. Shape cues: Problem and vision half a page, each initiative three to five lines. Padding to look thorough is the failure. -->
 
 <!-- done when: Portfolio and wave OKRs are agreed with Passable / Good / Excellent bands and how production measures each; enterprise invariants and cross-domain seams are settled enough that Initiative 1 will not corner Initiative 2; the Initiative map (INIT-01..) is agreed and Wave 1 is chosen; the rollout and integration strategy matches legacy, greenfield or hybrid reality; every deferred decision names an owner or initiative; and nothing was invented to fill a section. -->
 
@@ -41,7 +42,7 @@ updated: ""
 <!-- Crisp bullets, settled before metrics and seams drift: in now (Wave 1), later waves (each with the trigger or wave OKR gate that brings it in), and never (what this program will not take on). Ask what delivery leads or stakeholders will assume is included or will push into Wave 1. When modernizing a legacy estate or running hybrid, add a table of what stays as it is, what changes, what is added and what retires, and ask what users or downstream consumers rely on that nobody wrote down. Weigh the initiative map against team capacity and target dates: make the case for launching Wave 1 small enough to finish, integrate cleanly and prove value. Headless, list candidates as open questions and cut nothing. -->
 
 ## Invariants
-<!-- `- **INV-N — <short handle>:** <rule>`, one line each, binary pass or fail rules inherited by every initiative: security, tenant isolation, data sovereignty, audit trail, regulatory or contractual obligations. Coach it as a workout: ask what must always or never hold before proposing any, and never open with a drafted list. A quality that can be better or worse is an OKR, not an invariant; when it also needs a hard floor, the invariant cites the OKR by handle and id and takes its Passable band so numbers live in one place. A rule from a `brd` or `charter` keeps its BR-N or RULE-N id. No generic non-functional checklist. -->
+<!-- Binary pass or fail rules inherited by every initiative, written in EARS Ubiquitous or Unwanted syntax: `- **INV-N — <short handle>:** <Subject> shall <rule>.` or `- **INV-N — <short handle>:** IF <unwanted condition>, THEN <Subject> shall <response>.` Coach it as a workout: ask what must always or never hold before proposing any, and never open with a drafted list. A quality that can be better or worse is an OKR, not an invariant; when it also needs a hard floor, the invariant cites the OKR by handle and id and takes its Passable band so numbers live in one place. A rule from a `brd` or `charter` keeps its `BR-N` or `RULE-N` id. No generic non-functional checklist. -->
 
 ## Shared nouns and seams
 <!-- A table of the canonical nouns shared across more than one initiative: what each is, its major states, and which bounded domain owns its system of record. Draft from what the user said and ask what is wrong, missing or owned elsewhere; a noun inside one initiative stays out. `diagram: er` when three or more nouns relate. Then cross-domain and external seams: each interface between initiatives or external systems, what crosses, the versioned contract boundary, and who owns each side. `diagram: flowchart` showing the domains/systems and what moves between them. -->

@@ -13,7 +13,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
 
 ## Steps
 
-1. Decide deliberately what happens to the prototype: discard the code and keep its lessons, keep the code and formalize it, or drop the idea. If you used John's prototype plan (a short plan recording what the prototype tests, built with `bmad-build-auto`), John asks you to make this call as soon as the run reports back. In this example, the throwaway code is discarded. See [Clarify the Idea](../clarify/clarify-the-idea.md#decide-whether-it-is-worth-building).
+1. Decide deliberately what happens to the prototype: discard the code and keep its lessons, keep the code and formalize it, or drop the idea. If you used [John](../agents/john-pm.md)'s prototype plan (a short plan recording what the prototype tests, built with `bmad-build-auto`), John asks you to make this call as soon as the run reports back. In this example, the throwaway code is discarded. See [Clarify the Idea](../clarify/clarify-the-idea.md#decide-whether-it-is-worth-building).
 2. Capture what the prototype taught you in a short note beside the prototype, such as `floor-plan-notes.md`, or read those takeaways from its Outcome section if you planned the prototype with John.
 
    ```markdown wrap
@@ -24,7 +24,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    - Decision: throw the code away, keep these lessons.
    ```
 
-3. Have Sofia, the Product Owner, write the initiative and slice it into epics, letting her open questions surface the edge cases the quick prototype never had to solve. See [Write and Slice the Initiative](../plan/write-and-slice-the-initiative.md).
+3. Have [Sofia](../agents/sofia-po.md), the Product Owner, write the initiative and slice it into epics, letting her open questions surface the edge cases the quick prototype never had to solve. See [Write and Slice the Initiative](../plan/write-and-slice-the-initiative.md).
 
    ```text wrap
    /bmad-agent-po write the initiative from floor-plan-notes.md
@@ -34,7 +34,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-agent-po split this initiative into epics
    ```
 
-4. Design what the prototype skipped by running Sally and Winston in separate fresh chats, then have Sofia adopt both documents so the shared architecture settles the technical boundaries the prototype bypassed (such as reading the bookings table directly instead of going through the booking service). See [Design UX and Architecture](../plan/design-ux-and-architecture.md).
+4. Design what the prototype skipped by running [Sally](../agents/sally-ux-designer.md) and [Winston](../agents/winston-architect.md) in separate fresh chats, then have Sofia adopt both documents so the shared architecture settles the technical boundaries the prototype bypassed (such as reading the bookings table directly instead of going through the booking service). See [Design UX and Architecture](../plan/design-ux-and-architecture.md).
 
    ```text wrap
    /bmad-agent-ux-designer design the floor-plan view and its states

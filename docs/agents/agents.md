@@ -1,6 +1,6 @@
 ---
 title: 'Meet the Agents'
-description: 'Meet the BMad Agent and the six BMad Method specialist agents, see who to talk to at each stage of your project, and find agents in optional modules.'
+description: 'Meet the BMad Agent and the six BMad Method specialist agents, see who to talk to in each activity of your project, and find agents in optional modules.'
 sidebar:
   order: 1
 ---
@@ -18,7 +18,7 @@ Installed with Core Tools in every BMad project, [The BMad Agent](../start/the-b
 | Agent | Role | Call when you want to | Typical outputs |
 | ----- | ---- | --------------------- | --------------- |
 | [Mary](mary-analyst.md) | Business Analyst | Brainstorm ideas, run market, competitor, or codebase research, pressure-test a concept, make a business case, or keep `AGENTS.md` current | Research briefs, business cases, experiment plans, `AGENTS.md` |
-| [John](john-pm.md) | Product Manager | Shape what to build at any scale, plan a prototype or time-boxed cycle, write a PRD, or coordinate a launch | Product briefs, PRDs (product requirements documents), launch plans |
+| [John](john-pm.md) | Product Manager | Shape what to build at any scale, plan a prototype or time-boxed cycle, write a PRD, or coordinate a launch | PRDs (product requirements documents), pitches, prototype plans, launch plans |
 | [Sofia](sofia-po.md) | Product Owner | Turn notes or plans into an organized tree of initiatives, epics, and stories, track what is ready next, replan mid-project changes, or sync with an issue tracker | Ticket tree in `_bmad-output/`, acceptance criteria, synced tracker issues |
 | [Sally](sally-ux-designer.md) | UX Designer | Build a brand identity, find visual direction, design app flows or websites, bridge Figma or Stitch, or audit an existing UI | `DESIGN.md`, `EXPERIENCE.md`, `BRAND.md`, interactive HTML mockups |
 | [Winston](winston-architect.md) | System Architect | Choose a tech stack, align shared technical decisions across features, design AI or agent systems, plan migrations, or review security and repo readiness | Shared architecture docs, ADRs (architecture decision records), API contracts, migration plans |

@@ -16,6 +16,7 @@ hitl: false   # true when a person does part of the work; story only, cut on a c
 risk: [low|medium|high; container: a best guess until sliced, then its children's highest]
 ---
 
+<!-- Default PO templates are split into `initiative-template.md`, `epic-template.md`, and `story-template.md`; this combined file remains for legacy compatibility and custom `ticket_template` overrides. -->
 <!-- Container contract: `program`, `initiative`, and `epic` files hold only the reconciled contract — Outcome, concise `R<n>`, `C<n>`, `Done when`, Boundaries, typed `References`, and `Notes`. Full PRD prose, journeys, seed lots, ADs, and UX mockups stay backlinked in `companions:` or `sources:`, never copied in. -->
 <!-- Unrefined epic (`refined: false`): Description, Outcome, Boundaries, known `Done when`, parent References; Requirements and Constraints land on refine. Pulled story: Description, `Verify:`, References, local Notes. Refined Story (authored at epic inception by default, or at pickup if left thin): verification contract adding boundaries and numbered Given/When/Then functional + measurement ACs pointing to the epic ticket when one exists. Done/dropped tickets stay as written. -->
 

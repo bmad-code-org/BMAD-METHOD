@@ -9,7 +9,7 @@ Use this page when your work belongs to an organization rather than a solo build
 
 ## The Scaled-Down Version First
 
-A solo builder or a small team that already agrees does not need most of what follows. A forged idea, a PRFAQ, a brainstorm summary, or a clear issue goes straight to Sofia, the Product Owner (`bmad-agent-po`), who writes the requirements into the initiative or epic and slices the work. [How BMad Works](../start/how-bmad-works.md) covers that lighter path. Sofia tells you if your input is too thin; until she does, no PRD is required.
+A solo builder or a small team that already agrees does not need most of what follows. A forged idea, a PRFAQ, a brainstorm summary, or a clear issue goes straight to [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), who writes the requirements into the initiative or epic and slices the work. [How BMad Works](../start/how-bmad-works.md) covers that lighter path. Sofia tells you if your input is too thin; until she does, no PRD is required.
 
 Use the full organizational path when any of these apply:
 
@@ -19,10 +19,10 @@ Use the full organizational path when any of these apply:
 
 ## The PRD Is What the Organization Owns
 
-The PRD is the product contract the organization owns. John, the Product Manager (`bmad-agent-pm`), writes, validates, and updates it; no downstream file claims to redefine what the product is. Brainstorming, Forge Idea, Deep Recon, a product brief, and a PRFAQ exist to get the PRD right. When governance also requires a program charter or a formal requirements specification for audited or contracted delivery, John writes those as well, while Mary (`bmad-agent-analyst`) writes a business case or business requirements document (BRD). Everything downstream derives from the PRD:
+The PRD is the product contract the organization owns. [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), writes, validates, and updates it; no downstream file claims to redefine what the product is. Brainstorming, Forge Idea, Deep Recon, a product brief, and a PRFAQ exist to get the PRD right. When governance also requires a program charter or a formal requirements specification for audited or contracted delivery, John writes those as well, while [Mary](../agents/mary-analyst.md) (`bmad-agent-analyst`) writes a business case or business requirements document (BRD). Everything downstream derives from the PRD:
 
-- Sally (`bmad-agent-ux-designer`) writes `DESIGN.md` and `EXPERIENCE.md` beside the PRD for shared product UX, and adds epic-level `EXPERIENCE.md` (plus local `DESIGN.md` overrides only when needed) for specific epics.
-- Winston (`bmad-agent-architect`) writes the shared architecture: the technical decisions that keep independently built epics compatible.
+- [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) writes `DESIGN.md` and `EXPERIENCE.md` beside the PRD for shared product UX, and adds epic-level `EXPERIENCE.md` (plus local `DESIGN.md` overrides only when needed) for specific epics.
+- [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) writes the shared architecture: the technical decisions that keep independently built epics compatible.
 - Sofia writes the initiative's requirements from the PRD and slices thin epic outlines in build order. When an epic is next up to build, Sofia runs epic inception (expanding the epic just in time, recommending fresh chats with John, Sally, or Winston if epic-level product, UX, or architecture detail is missing, slicing ordered stories with refined story files, and publishing the approved set to your tracker).
 - Sofia tracks each story's status alongside its local build plan and run log.
 
@@ -86,9 +86,9 @@ When work spans multiple initiatives serving a larger strategic goal or delivery
 Requirements will change during delivery. Route every mid-flight change through the same chain that created the plan:
 
 1. Ask John to update the PRD with the new requirement or constraint. He highlights any conflicts with earlier decisions before editing the file.
-2. Tell Sofia what changed. She updates the affected requirements in place while keeping existing requirement IDs stable, leaves unaffected stories untouched, and lists which stories are now stale.
-3. If the change affects a cross-epic technical decision, ask Winston to update the shared architecture. He reads the updated requirements and updates the affected contracts.
-4. For the affected epics, Sofia adjusts or re-slices the remaining unstarted stories while preserving completed plans and build history as the record.
+2. Tell Sofia what changed. She maps the epics, stories, and linked documents it touches, and you decide the scope.
+3. If UX designs or architecture no longer hold, she lists fresh chats in order, Sally then Winston, with a ready-to-paste brief for each, and waits for those updates.
+4. Sofia then updates the affected requirements with their IDs kept stable, re-slices the unstarted stories in each affected epic, and lists which stories are now stale. Unaffected stories, completed plans, and build history stay as they are.
 
 ## What You Get
 

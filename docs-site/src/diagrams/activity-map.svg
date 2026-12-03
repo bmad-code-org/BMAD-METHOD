@@ -1,0 +1,66 @@
+<svg class="bmad-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 374" role="img" aria-labelledby="activity-map-title activity-map-desc">
+<title id="activity-map-title">BMad's four activities and the artifacts they share</title>
+<desc id="activity-map-desc">Clarify, Plan, Build and verify, and Learn and adjust sit in a row, and each has its own starting point: a rough idea or notes, clear work with several parts, one story or a small change, or a built epic or a change. Work usually moves left to right, Build repeats for the next story, and Learn and adjust returns to Plan for the next epic or a replan. A blocked story or a changed requirement goes to Learn and adjust, and Clarify can end by dropping the idea. Every activity writes to the shared project artifacts, which bmad reads to name the next step.</desc>
+<defs>
+<marker id="activity-map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="activity-map-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="activity-map-arrow-entry" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head accent" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<rect class="chip" x="1" y="1" width="170" height="26" rx="13"/>
+<text class="sub mid" x="86" y="18">a rough idea or notes</text>
+<path class="edge entry" d="M86 27 V55" marker-end="url(#activity-map-arrow-entry)"/>
+<rect class="chip" x="197" y="1" width="170" height="26" rx="13"/>
+<text class="sub mid" x="282" y="18">clear, with several parts</text>
+<path class="edge entry" d="M282 27 V55" marker-end="url(#activity-map-arrow-entry)"/>
+<rect class="chip" x="393" y="1" width="170" height="26" rx="13"/>
+<text class="sub mid" x="478" y="18">one story or a small change</text>
+<path class="edge entry" d="M478 27 V55" marker-end="url(#activity-map-arrow-entry)"/>
+<rect class="chip" x="589" y="1" width="170" height="26" rx="13"/>
+<text class="sub mid" x="674" y="18">a built epic or a change</text>
+<path class="edge entry" d="M674 27 V55" marker-end="url(#activity-map-arrow-entry)"/>
+<rect class="node" x="1" y="56" width="170" height="80" rx="2"/>
+<text class="n" x="86" y="80">Clarify</text>
+<text class="sub mid" x="86" y="98">whether to build, and why</text>
+<text class="sub mid" x="86" y="113">Mary, forge, deep recon</text>
+<text class="k" x="86" y="128" text-anchor="middle">any level</text>
+<rect class="node" x="197" y="56" width="170" height="80" rx="2"/>
+<text class="n" x="282" y="80">Plan</text>
+<text class="sub mid" x="282" y="98">what, how, in what order</text>
+<text class="sub mid" x="282" y="113">Sofia, John, Sally, Winston</text>
+<text class="k" x="282" y="128" text-anchor="middle">initiative · epic</text>
+<path class="edge" d="M171 96 H196" marker-end="url(#activity-map-arrow)"/>
+<rect class="node" x="393" y="56" width="170" height="80" rx="2"/>
+<text class="n" x="478" y="80">Build and verify</text>
+<text class="sub mid" x="478" y="98">make one change work</text>
+<text class="sub mid" x="478" y="113">Amelia, build, review</text>
+<text class="k" x="478" y="128" text-anchor="middle">story</text>
+<path class="edge" d="M367 96 H392" marker-end="url(#activity-map-arrow)"/>
+<rect class="node" x="589" y="56" width="170" height="80" rx="2"/>
+<text class="n" x="674" y="80">Learn and adjust</text>
+<text class="sub mid" x="674" y="98">judge work, replan changes</text>
+<text class="sub mid" x="674" y="113">retrospective, Sofia</text>
+<text class="k" x="674" y="128" text-anchor="middle">epic · any change</text>
+<path class="edge" d="M563 96 H588" marker-end="url(#activity-map-arrow)"/>
+<path class="edge soft" d="M40 136 V160" marker-end="url(#activity-map-arrow-soft)"/>
+<text class="sub" x="48" y="156">or drop the idea</text>
+<path class="edge" d="M430 136 V152 H470 V138" marker-end="url(#activity-map-arrow)"/>
+<text class="sub mid" x="450" y="169">next story</text>
+<path class="edge soft" d="M526 136 V152 H640 V138" marker-end="url(#activity-map-arrow-soft)"/>
+<text class="sub mid" x="583" y="169">blocked or changed</text>
+<path class="edge" d="M720 136 V186 H300 V138" marker-end="url(#activity-map-arrow)"/>
+<text class="sub mid" x="510" y="202">next epic, or a replan</text>
+<rect class="band" x="1" y="218" width="758" height="88" rx="2"/>
+<text class="k" x="13" y="237">Project artifacts · every activity writes here</text>
+<text class="sub mid" x="86" y="263">decision document</text>
+<text class="sub mid" x="86" y="280">or a clear intent</text>
+<text class="sub mid" x="282" y="263">initiative, epics, stories</text>
+<text class="sub mid" x="282" y="280">PRD, UX, architecture</text>
+<text class="sub mid" x="478" y="263">code, tests, commit</text>
+<text class="sub mid" x="478" y="280">build plan, deferred work</text>
+<text class="sub mid" x="674" y="263">retrospective, verdict</text>
+<text class="sub mid" x="674" y="280">closed epic, AGENTS.md rules</text>
+<path class="edge" d="M380 306 V325" marker-end="url(#activity-map-arrow)"/>
+<rect class="node hot" x="270" y="326" width="220" height="46" rx="2"/>
+<text class="n" x="380" y="346">bmad: What's next?</text>
+<text class="sub mid" x="380" y="362">reads these, names the next step</text>
+</svg>

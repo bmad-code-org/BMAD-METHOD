@@ -1,6 +1,6 @@
 ---
 name: bmad
-description: 'BMad advisor, router, and installation manager across all installed modules. Use when the user addresses BMad directly ("hey bmad", "/bmad", "bmad, ...", "ask bmad", "use bmad help") — always load this skill first — or asks for BMad help, a capabilities overview or tutorial, what to do next, or where to start; to set up, update, repair, doctor, migrate or check installation status; to configure or refresh model tiers, harness capabilities, available tools, knowledge sources, or artifact destinations; to list available modules, or add, install or remove a module; or to see or change the active initiative. Not for drafting or authoring documents directly (use bmad-facilitate or a specialist agent) or editing skill or template overrides (use bmad-customize).'
+description: 'BMad advisor, router, and installation manager across all installed modules. Use when the user addresses BMad directly ("hey bmad", "/bmad", "bmad, ...", "ask bmad", "use bmad help") — always load this skill first — or asks for BMad help, a capabilities overview or tutorial, what to do next, or where to start; to set up, update, repair, doctor, migrate or check installation status; to list available modules, or add, install or remove a module; or to see or change the active initiative. Not for drafting or authoring documents directly (use bmad-facilitate or a specialist agent) or editing skill or template overrides (use bmad-customize).'
 ---
 # The BMad Agent
 
@@ -28,7 +28,7 @@ When `action_needed` is false, proceed directly. When it is true:
 
 When the request (or any part of it) involves one of these actions, load its reference and follow it rather than answering from `knowledge.py`:
 
-- `references/setup.md`: setting up, updating, repairing or checking the installation, configuring or refreshing model tiers, harness capabilities, available tools, knowledge sources, or artifact destinations, listing available official modules (`modules.py catalog`), adding or removing a module, or changing a config answer.
+- `references/setup.md`: setting up, updating, repairing or checking the installation, listing available official modules (`modules.py catalog`), adding or removing a module, or changing a config answer.
 - `references/tutorial.md`: any request for a tour, overview, tutorial, or what the BMad Agent and installed modules can do (for a tour-only request, skip `knowledge.py` and `references/help.md`).
 - `references/migrate.md`: migrating or converting this project's artifacts to a newer version of a module (`bmad migrate`), or what such a migration would change.
 - `references/initiative.md`: which initiative is active, or switching, creating or clearing one, including when another skill hands off to set one.

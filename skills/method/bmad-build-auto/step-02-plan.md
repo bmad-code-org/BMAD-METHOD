@@ -19,10 +19,10 @@
 
    `route_source` is `auto`.
 {% endif %}
-4. Read `{{ rendered("plan-template.md") }}` fully, preserving all frontmatter fields and resolving `date` to the current system date.
+4. Read `{{ rendered("plan-template.md") }}` fully, preserving all frontmatter fields and resolving `date` to the current system date. For a ticket from the tree, copy its `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `<intent-contract>` (`**Traces:**`, and on full plans `**Always:**` and the I/O & Edge-Case Matrix `ID` column) and copy its `context:` paths into frontmatter `context:`.
    - **Oneshot:** set `route: oneshot`.
    - **Full:** set `route: full`. Put what you learned into `## Code Map`: paths, symbols or lines, what to reuse, and what not to change so the subagent can work from the plan without re-investigating.
-     - List any governing UX or architecture contract files the implementer needs to read directly (such as `DESIGN.md`, `EXPERIENCE.md`, mockups, or `contract.yaml`) in frontmatter `context:`. Keep every acceptance criterion from a refined story (including measurement checks) covered in the plan.
+     - Add any governing UX or architecture contract files the implementer needs to read directly (such as `DESIGN.md`, `EXPERIENCE.md`, mockups, or `contract.yaml`) to frontmatter `context:`. Keep every requirement, invariant, and measurement check from a refined story covered in atomic EARS clauses (reading legacy Given/When/Then stories cleanly without rewriting the ticket).
      - Choose the simplest design that does this change's job; add no speculative structure. When adding to code that already repeats, say in Design Notes whether to keep repeating or consolidate, and why. When a later ticket in the epic covers work this change could reach into, name it with its ref under **Never**.
 
    Set `route_source` from step 3 and `risk` from step 2.

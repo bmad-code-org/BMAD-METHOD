@@ -1,11 +1,10 @@
-# Curated lookup of well-known public model families for optional tier suggestions during `bmad setup`.
+# Curated lookup of well-known public model families used strictly to classify live harness-detected model IDs.
 #
 # Rules:
 # - Version-agnostic family names (`name` + `id` + `tier` + `provider`) only, avoiding version-number churn.
 # - Every token in `id` (e.g. `claude-fable` -> `claude` + `fable`) must appear as whole tokens
 #   in the model string; more specific families match before broader ones.
-# - Within each provider, the first entry per tier is the default catalog suggestion when a harness
-#   does not expose a live list of real model names.
+# - Used only by `classify-models` against live detected model strings — never to suggest unprobed defaults.
 # - Never authoritative over user choices, and never guesses unknown, codename, or private models:
 #   anything not matching an explicit family below stays `unclassified` for the user's neutral picker.
 

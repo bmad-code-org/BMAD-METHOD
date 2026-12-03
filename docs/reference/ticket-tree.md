@@ -41,7 +41,7 @@ _bmad-output/
   backlog/                            # standalone tickets with no epic, and their plans
 ```
 
-**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A **Refined Story** is a leaf file containing full Given/When/Then acceptance criteria, boundaries, and verified references, marked `refined: true` once approved by the user.
+**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
 
 ### Program Container Rules
 
@@ -52,6 +52,7 @@ On a program or parent initiative container:
 - `tickets.py find`, `pull`, `mark`, `mirror`, `note`, `add`, and `move` exit with an error stating that the container holds initiatives. Point `core.active_initiative` at a child initiative (for example, `program-shop/tickets/initiative-checkout`) before building stories.
 - `tickets.py next` reports `initiatives`, `order_conflict`, and `ready`.
 - `tickets.py status` reports `initiatives[]` and recursively rolls up open child initiatives into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count` (`done` and `dropped` children contribute only to `counts`, and `waiting_on`-blocked children are omitted from `ready_entries`).
+- `tickets.py trace` rolls up child initiative traces and verifies parent declared IDs and governing invariants across children.
 
 `tickets.py` refuses older layouts where `tickets.toml` or child containers sit beside `<folder>.md` instead of inside `tickets/`; run `bmad migrate method` to upgrade.
 
@@ -61,9 +62,9 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 
 | Section | Holds | Written by |
 | --- | --- | --- |
-| Description, Outcome | What the work is and what is true when it finishes | Sofia |
-| Requirements | Numbered lines with stable `R<n>` ids citing their source (`R1 (E01)` or `R1 (parent R1)`) | Sofia only |
-| Constraints | Rules the work must obey, citing their source id without creating new `R<n>` ids | Sofia only |
+| Description, Outcome, OKRs | What the work is, what changes, and measurable key results (`OKR-N`) | Sofia |
+| Capabilities / Requirements | `CAP-N` capabilities on initiatives or atomic EARS requirements (`E0X-REQ-xx`, `REQ-NN`, or legacy `R<n>`) citing their source and `(OKR-N)` measurements | Sofia only |
+| Invariants / Constraints | Non-negotiable pass/fail rules (`INV-N`, `RULE-N`, or legacy `C<n>`) that all child work must obey | Sofia only |
 | Done when | Three to six observable completion checks evaluated at closure and retrospective | Sofia |
 | Boundaries | Explicit non-goals and adjacent units the work only touches | Sofia |
 | References | Companion documents downstream skills read beside the ticket (such as UX docs and `arch-spine` / `arch-epic`) | Sofia |
@@ -71,7 +72,7 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 
 Frontmatter lists `sources:` (upstream documents Sofia distilled into the ticket; only Sofia re-reads them during updates) and `companions:` (downstream specs read alongside the ticket). An unrefined epic carries `refined: false` until Sofia refines its requirements; an epic without a `refined` key counts as refined.
 
-A **Refined Story** file (`tickets/story-<slug>.md`) uses the story template: Description, `Verify:` or numbered Given/When/Then acceptance criteria, Boundaries, References, Notes, and `refined: true` once approved (or `refined: false` while still unapproved). A bug leaf file adds Reproduction, Cause Hypothesis, Acceptance Criteria, and `severity` (`P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.
+A **Refined Story** file (`tickets/story-<slug>.md`) uses `story-template.md` by default: Description, flat atomic EARS `Requirements`, `Invariants & Boundaries`, `Verification` I/O matrix, References, Notes, `okrs`/`invariants`/`context` frontmatter, and `refined: true` once approved (or `refined: false` while unapproved). By default, `bmad-agent-po` uses `initiative_ticket_template`, `epic_ticket_template`, and `story_ticket_template`; setting a non-empty `ticket_template` in `_bmad/custom/bmad-agent-po.toml` overrides all altitudes (`program`, `initiative`, `epic`, `story`) to that single legacy Given/When/Then template. A bug leaf file adds Reproduction, Cause Hypothesis, and EARS Acceptance Criteria (`severity`: `P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.
 
 :::note[Example: Refined Epic]
 ```markdown wrap
@@ -79,16 +80,21 @@ A **Refined Story** file (`tickets/story-<slug>.md`) uses the story template: De
 type: epic
 title: "Door check-in: people check in at the door"
 parent: initiative-check-in
-covers: [R1]
+covers: [CAP-01]
+okrs: [OKR-1]
 risk: medium
 ---
 
 # Door check-in: people check in at the door
 
+## Invariants
+
+- INV-1 — Tablet pairing: The kiosk service shall bind each tablet to one room before check-in.
+
 ## Requirements
 
-R1 (parent R1): A person checks in at their room's door tablet.
-R2 (parent R1): A door tablet shows its room's bookings for the day.
+- E01-REQ-01 (OKR-1) — Door check-in: WHEN a visitor taps check-in, the kiosk service shall record attendance for the room's active booking.
+- E01-REQ-02 — Daily schedule: WHILE a tablet stays paired, the kiosk display shall list today's room bookings.
 
 ## Done when
 
@@ -112,7 +118,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `type` | `story`, `spike`, or `bug` |
 | `title`, `description` | Short title and 1 to 2 outcome sentences (full criteria live in the Refined Story file) |
 | `verify` | How completion is verified |
-| `covers` | Epic `R<n>` requirement ids delivered by this entry |
+| `covers` | Verbatim epic requirement/capability IDs (`E0X-REQ-xx`, `REQ-NN`, `CAP-N`, or legacy `E0X-FR-xx` / `R<n>`) delivered by this entry |
 | `after` | Real prerequisites: a sibling id, `"<epic id>.<entry id>"` in another epic, or `"epic-<slug>"` for a whole epic |
 | `hitl` | `true` when a human performs part of the work |
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |
@@ -121,9 +127,9 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `plan_checkpoint` | Signals an orchestrator to pause for human review before building (ignored by build skills themselves) |
 | `done_checkpoint` | Signals an orchestrator to pause for human sign-off after the build finishes (ignored by build skills themselves) |
 
-Optional keys include `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
+Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
 
-Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `after`, and `hitl` synced with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
+Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `covers`, `after`, and `hitl` aligned with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
 
 ## Epic and Initiative Tables
 
@@ -135,7 +141,7 @@ An initiative's `tickets/tickets.toml` holds `[[epic]]` tables in build order (o
 | `slug` | Child folder name inside `tickets/` |
 | `title` | Display title of the epic or initiative |
 | `description` | Observable outcome when finished |
-| `covers` | Parent `R<n>` ids delivered by this child |
+| `covers` | Verbatim parent capability/requirement IDs (`CAP-N`, `INIT-NN`, or legacy `R<n>`) delivered by this child |
 | `after` | Dependencies as `[{ epic = 1, needs = "..." }]` (or `initiative = 1` inside a program). Child entries pin specific prerequisites with their own `after`, or the epic file's `after` gates all stories until that epic is done |
 
 `next_id` at the top of `tickets.toml` tracks the next unused integer id (maintained by `tickets.py add` and `tickets.py move`).
@@ -146,7 +152,7 @@ id = 2
 slug = "epic-free-no-show-rooms"
 title = "Free no-show rooms"
 description = "A booked room nobody checks in to is freed, and anyone can book it."
-covers = ["R2"]
+covers = ["CAP-02"]
 after = [{ epic = 1, needs = "check-ins recorded by the door tablet" }]
 ```
 
@@ -171,7 +177,7 @@ On the repository store, a ticket's live `status` lives in its local build plan 
 | `in-progress` | Build | `in-progress` |
 | `blocked` | `bmad-build-auto` when it halts, with `blocked_reason` | `in-progress` |
 | `in-review`, `built` | Build (`built` is the final status any build writes) | `review` |
-| `done` | You or an orchestrator via `tickets.py mark` (or Sofia on a tracker store) | `done` |
+| `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 
 Key frontmatter fields on `<type>-<slug>-plan.md`:
@@ -184,6 +190,7 @@ Key frontmatter fields on `<type>-<slug>-plan.md`:
 | `type` | `feature`, `bugfix`, `refactor`, or `chore` |
 | `route` | `oneshot` or `full` |
 | `risk` | `low`, `medium`, or `high` (started from the entry; Build Auto never lowers it) |
+| `context` | `{project-root}`-relative story `context:` paths and governing UX/architecture contracts |
 | `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
 | `deferred`, `followup_review_recommended` | Deferred findings and follow-up review flag written by `bmad-build-auto` |
 
@@ -209,7 +216,7 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | Field | Meaning |
 | --- | --- |
 | `container_type` | `"program"`, `"initiative"`, `"epic"`, or `null` (`backlog/`) |
-| `has_spec` | `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements` has non-empty content |
+| `has_spec` | `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements`, `## Capabilities`, or `## Capabilities Matrix` has non-empty content |
 | `unadopted_runs` | Container-local `[{path, template, status}]` entries for non-reserved run folders with frontmatter not yet listed in `sources:` or `companions:` |
 | `companions` | `[{path, template}]` entries resolved from frontmatter `companions:` |
 | `unrefined_epics` | Open epic slugs with `refined: false` (`<child>/<epic>` on program rollups) |
@@ -218,13 +225,14 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 
 ## `tickets.py` Subcommands
 
-`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` (and `next` / `status` also report `backlog/`).
+`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` (and `next`, `status`, and `trace` also report `backlog/`).
 
 | Subcommand | Purpose |
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
-| `find [dir] <ref>` | Resolves one ticket: its entry, epic file, leaf file (if present), `refined` state, prerequisites, and plan path |
+| `trace [dir]` | Checks end-to-end coverage of declared requirements, invariants, OKRs, and story `context:` file paths (plus plan alignment) across an epic, initiative, program, or `backlog/` |
+| `find [dir] <ref>` | Resolves one ticket: its entry, `okrs`, `invariants`, `context`, epic file, leaf file (if present), `refined` state, prerequisites, and plan path |
 | `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
 | `mark [dir] <ref> <status> [--assignee <who>] [--blocked <reason>]` | Writes `status` (plus optional assignee or block reason) to the ticket's plan file, creating frontmatter-only plans if needed (repo store only) |

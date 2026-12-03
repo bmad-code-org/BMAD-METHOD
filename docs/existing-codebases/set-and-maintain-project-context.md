@@ -25,7 +25,7 @@ bmad-project-context
 
 Describe what you want in plain language, such as "set up AGENTS.md", "adopt the AGENTS.md we already have", "refresh the context", "audit our context", or "the agent keeps using the wrong test runner". The skill routes to setup, adopt, refresh, record, or audit based on what it finds and what you ask.
 
-If you are not already inside the repository, pass its path. When a path resolves to multiple working trees or to a tree where you cannot commit, the skill asks before writing.
+If you are not already inside the repository, pass its path. It also looks for sibling repositories and offers each in turn, unless setup recorded the repository you are describing as a single repo. When a path resolves to multiple working trees or to a tree where you cannot commit, the skill asks before writing.
 
 ## Step 2: Share the Rules You Bring
 

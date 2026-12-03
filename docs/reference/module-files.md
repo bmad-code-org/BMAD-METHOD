@@ -35,8 +35,10 @@ A file holds a `[bmod]` table, a `[skill]` table, or both.
 | `required_skills` | No | Skills the module needs; see [Dependencies](#dependencies) |
 | `recommended_skills` | No | Skills that help beside it; setup reports them without insisting |
 | `scripts` | No | Relative paths such as `scripts/foo.py` owned by the module record and installed by setup into `_bmad/<code>/scripts/` |
+| `changelog_url` | No | `https://` release-notes link shown beside an update; without it, a `github:` source links to the repository's releases page |
+| `tour_highlights` | No | Lines `bmad` shows in its tour (strings or `{ skills = [...], text = "…" }` tables), hidden when none of the skills they name is installed |
 | `pre_install_message` | For validation | Shown before an update or before `bmad` installs the record itself (empty string if unused) |
-| `post_install_message` | For validation | Shown after installing (empty string if unused) |
+| `post_install_message` | For validation | Shown after the module's first setup and after its version changes (empty string if unused) |
 
 Setup accepts a record without install messages, whereas `validate_manifests.py` requires both keys (empty if unused).
 
@@ -44,7 +46,7 @@ A `github:` source is `github:<owner>/<repo>/<path>`, where `<path>` is the fold
 
 ### `[[bmod.config_questions]]`
 
-Each entry is one question for `bmad setup <code>`, asked in file order:
+Each entry is one question for `bmad setup <code>`, listed in file order in setup's summary:
 
 | Key | Required | Meaning |
 | --- | --- | --- |
@@ -85,7 +87,7 @@ Optional compact Turn-1 help metadata rendered by `knowledge.py --digest`:
 
 | Key | Required | Meaning |
 | --- | --- | --- |
-| `phase` | No | Lifecycle stage such as `analyze`, `plan`, `implement`, `validate`, or `anytime` |
+| `phase` | No | One of `analyze`, `plan`, `implement`, `validate`, or `anytime` |
 | `summary` | No | Short 1-line digest summary overriding the first sentence of the `SKILL.md` description |
 | `when` | Recommended | Crisp 1-line summary of when to recommend the skill |
 | `not_when` | No | Boundary exclusions and where to route instead |
@@ -158,7 +160,7 @@ Skills read saved setup answers through BMad's config resolver using dotted keys
 
 ## `roster.toml`
 
-Required whenever a module includes an agent so `bmad`, `bmad-party-mode`, `bmad-forge-idea`, and `bmad-advanced-elicitation` know who is available. A member with `skill` is an installed agent; a member without `skill` is a guest available only inside groups:
+Required whenever a module includes an agent so `bmad`, `bmad-party-mode`, `bmad-forge-idea`, and `bmad-advanced-elicitation` know who is available. A member with `skill` is an installed agent; a member without `skill` is a guest available only inside groups. `intro` is the line the agent says in the tour:
 
 ```toml
 [[members]]
@@ -167,6 +169,7 @@ skill = "acme-agent-scout"
 name = "Scout"
 icon = "🔭"
 title = "Release Scout"
+intro = "I'm Scout. Ask me what is ready to release."
 persona = "Two sentences describing how this agent thinks and speaks."
 
 [[groups]]

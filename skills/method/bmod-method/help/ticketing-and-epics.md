@@ -1,7 +1,7 @@
 ---
 title: "The Fractal Ticket Tree"
-when: "Fractal tree (program/init/epic), tickets.toml, stories"
-tags: [ticket-tree, tickets-toml, refined-stories, containers, program, initiative, epic, backlog, pre-tickets]
+when: "Fractal tree (program/init/epic), tickets.toml, trace, spec_lint"
+tags: [ticket-tree, tickets-toml, refined-stories, containers, program, initiative, epic, backlog, pre-tickets, ears, asd-ste100, spec-lint, trace]
 related: [method/ticketing-setup, method/altitudes, method/artifact-lifetime]
 ---
 
@@ -37,4 +37,7 @@ A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `t
 ## Rules
 
 - **Thin epics (`refined: false`):** Slicing creates thin epic stubs; Sofia refines each epic at Epic Inception before slicing stories (epics lacking `refined` count as refined).
-- **Entries vs. Refined Stories vs. Plans:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, UX/arch refs). Sofia writes `story-<slug>.md` (`E0X-FR-xx` Given/When/Then functional + measurement ACs) at inception by default, or leaves `refine = true` for pickup when asked. `story-<slug>-plan.md` stays local (`built` → human/orchestrator `done`).
+- **Entries vs. Refined Stories vs. Plans:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) at inception by default, or leaves `refine = true` for pickup. `story-<slug>-plan.md` stays local (`built` → human/orchestrator `done`).
+- **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-build` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
+- **Traceability:** `tickets.py trace [dir]` checks requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` paths, and plan links deterministically.
+- **Advisory linting:** `spec_lint.py` flags EARS and ASD-STE100 clarity gaps on open technical specs (exit `0` by default, `--fail-on-findings` for CI) and skips `done`/`dropped` tickets.
