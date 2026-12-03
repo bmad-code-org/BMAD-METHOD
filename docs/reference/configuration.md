@@ -55,6 +55,10 @@ Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaul
 
 Custom modules you install add their own setup questions under `modules.<code>.<key>`; see [Module Files](./module-files.md).
 
+:::note[Environment and Integration Settings Rollout]
+`core.models`, `core.capabilities`, `core.tooling`, `core.knowledge_sources`, and `core.artifact_destinations` schemas and resolvers are in place but are not prompted during `bmad setup` while bundled skills adopt them. Use `bmad-customize` if you want to configure or update them early.
+:::
+
 ## Multi-Repo Workspaces, Worktrees, and Layer Stacking
 
 Read-only BMad config, customization, and ticket scripts discover `_bmad/` using the same three-phase lookup without requiring `--project-root` (`read_store.py` still needs it; mutating setup and onboarding commands stop at repository and worktree boundaries):
@@ -91,7 +95,7 @@ BMad splits external integrations cleanly by direction under `[core]` so teams a
 - **`[core.artifact_destinations.<id>]`** *(write-out / projection)*: Declares where finished deliverables project (`kind = "mcp" | "cli" | "path" | "host"`, `target`, `for` artifact category tags or `["*"]`, optional `tool`, `format = "markdown" | "html" | "both"`, `mode = "ask" | "manual" | "auto" | "disabled"`, and `guidance`).
 
 :::note[Rollout Status and Updating Settings]
-Central `core.models`, `core.capabilities`, `core.tooling`, `core.knowledge_sources`, and `core.artifact_destinations` schemas and resolvers are available now and are not prompted during `bmad setup` while bundled skills adopt them. Until individual skills adopt central resolution, per-skill `workflow.external_sources`, `workflow.external_handoffs`, and `on_complete` overrides remain what `bmad-facilitate` executes directly. You can use `bmad-customize` to configure or update these values at any time.
+Configuring central `knowledge_sources` and `artifact_destinations` is available now and will soon be integrated across all bundled skills and services. Until individual skills adopt central resolution, per-skill `workflow.external_sources`, `workflow.external_handoffs`, and `on_complete` overrides remain what `bmad-facilitate` executes directly. You can use `bmad-customize` to configure or update these values at any time.
 :::
 
 ```toml

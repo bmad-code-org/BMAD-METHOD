@@ -49,7 +49,7 @@ Effective central config merges four layers in ascending priority:
 
 - **Inspect available module keys:** run `uv run "{skill-root}/scripts/list_customizable_skills.py" --project-root "{project-root}"` and inspect `modules[]` (`defaults` and `question_keys`) and `central_config` before composing `[core]` or `[modules.<code>]` entries.
 - **Scalars and lists under `[core]` and `[modules.<code>]`:** edit `{project-root}/_bmad/custom/config.toml` or `{project-root}/_bmad/custom/config.user.toml` directly via `bmad-customize`, keeping `_bmad/config.toml` untouched for `bmad` setup upgrades.
-- **Structured `[core]` blocks (`models`, `capabilities`, `tooling`, `knowledge_sources`, `artifact_destinations`):** write atomically via `uv run "{project-root}/_bmad/scripts/detect_env.py" write --scope <team|project> --project-root "{project-root}" --input -` or edit `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` directly.
+- **Structured `[core]` blocks (`models`, `capabilities`, `tooling`, `knowledge_sources`, `artifact_destinations`):** edit `{project-root}/_bmad/custom/config.toml` (team) or `{project-root}/_bmad/custom/config.user.toml` (personal; `models`, `capabilities`, and `tooling` are personal-only) directly and validate with `resolve_config.py --check`.
 
 ### Verify central config
 
