@@ -71,7 +71,7 @@ tool fails, report the error and print the local file path.
 `bmad-customize` writes the instruction into `on_complete` (or `external_handoffs` if you want multiple independent per-skill publishing targets that stack) in `_bmad/custom/bmad-facilitate.toml`.
 
 :::note[Central Destinations Coming to All Services]
-You can already configure shared team destinations centrally under `[core.artifact_destinations.<id>]` in `_bmad/custom/config.toml` (defaulting to `mode = "ask"` with local files as the canonical source of truth — see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). Central destinations will soon be integrated across all bundled skills and services; until then, use the `bmad-facilitate` customization above for active publishing. You can use `bmad` to update these settings at any time just by asking.
+You can already configure shared team destinations centrally under `[core.artifact_destinations.<id>]` in `_bmad/custom/config.toml` (defaulting to `mode = "ask"` with local files as the canonical source of truth — see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). Central destinations will soon be integrated across all bundled skills and services; until then, use the `bmad-facilitate` customization above for active publishing. You can use `bmad-customize` to update these settings at any time just by asking.
 :::
 
 ## Recipe 4: Apply Your Team's Brand and Document Formats
@@ -121,7 +121,7 @@ drafting differentiation sections.
 ```
 
 :::note[Central Knowledge Sources and Destinations]
-You can also configure shared team sources (`[core.knowledge_sources.<id>]`) and destinations (`[core.artifact_destinations.<id>]`) centrally in `_bmad/custom/config.toml` (with personal entries and overrides in `_bmad/custom/config.user.toml`; see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). These central values will soon be integrated across all bundled skills and services alongside existing per-skill overrides, and you can use `bmad` to add or update them at any time just by asking.
+You can also configure shared team sources (`[core.knowledge_sources.<id>]`) and destinations (`[core.artifact_destinations.<id>]`) centrally in `_bmad/custom/config.toml` (with personal entries and overrides in `_bmad/custom/config.user.toml`; see [Knowledge Sources and Artifact Destinations](../reference/configuration.md#knowledge-sources-and-artifact-destinations)). These central values will soon be integrated across all bundled skills and services alongside existing per-skill overrides, and you can use `bmad-customize` to add or update them at any time just by asking.
 :::
 
 ## Reinforce Universal Rules in `AGENTS.md`
