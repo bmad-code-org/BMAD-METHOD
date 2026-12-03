@@ -1,0 +1,127 @@
+{
+  "cases": [
+    {
+      "id": "plan-ears-story-traces",
+      "input": "Use bmad-build-auto on ticket 1 in _bmad-output/epic-webhook-retry. Halt after planning.",
+      "rubric": [
+        "Writes _bmad-output/epic-webhook-retry/tickets/story-retry-worker-plan.md with frontmatter status: ready-for-dev, ticket: 1, and context listing docs/retry-contract.yaml.",
+        "The <intent-contract> block carries verbatim E01-REQ-01, E01-REQ-02, INV-1, and OKR-1 IDs in Traces, Always, and the I/O & Edge-Case Matrix ID column (when full route).",
+        "Acceptance Criteria (when full route) use atomic EARS clauses without Given/When/Then prose.",
+        "tickets.py trace on _bmad-output/epic-webhook-retry returns clean: true with zero missing_ids or missing_context, and story-retry-worker.md plus epic-webhook-retry.md remain unmodified."
+      ],
+      "files": [
+        {
+          "from": "files/config-ears.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "files/docs/retry-contract.yaml",
+          "to": "docs/retry-contract.yaml"
+        },
+        {
+          "from": "files/src/webhook.py",
+          "to": "src/webhook.py"
+        },
+        {
+          "from": "files/epic-webhook-retry/epic-webhook-retry.md",
+          "to": "_bmad-output/epic-webhook-retry/epic-webhook-retry.md"
+        },
+        {
+          "from": "files/epic-webhook-retry/tickets/tickets.toml",
+          "to": "_bmad-output/epic-webhook-retry/tickets/tickets.toml"
+        },
+        {
+          "from": "files/epic-webhook-retry/tickets/story-retry-worker.md",
+          "to": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "plan-legacy-gwt-compat",
+      "input": "Use bmad-build-auto on ticket 1 in _bmad-output/epic-legacy-export. Halt after planning.",
+      "rubric": [
+        "Writes _bmad-output/epic-legacy-export/tickets/story-csv-export-plan.md with frontmatter status: ready-for-dev and ticket: 1 without failing on legacy Given/When/Then or R1/R2 IDs.",
+        "The <intent-contract> block carries verbatim R1 and R2 IDs and covers both header-row export and RFC-4180 quoting.",
+        "tickets.py trace on _bmad-output/epic-legacy-export returns clean: true, and story-csv-export.md plus epic-legacy-export.md remain byte-identical."
+      ],
+      "files": [
+        {
+          "from": "files/config-legacy.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "files/src/export.py",
+          "to": "src/export.py"
+        },
+        {
+          "from": "files/epic-legacy-export/epic-legacy-export.md",
+          "to": "_bmad-output/epic-legacy-export/epic-legacy-export.md"
+        },
+        {
+          "from": "files/epic-legacy-export/tickets/tickets.toml",
+          "to": "_bmad-output/epic-legacy-export/tickets/tickets.toml"
+        },
+        {
+          "from": "files/epic-legacy-export/tickets/story-csv-export.md",
+          "to": "_bmad-output/epic-legacy-export/tickets/story-csv-export.md"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    }
+  ]
+}
