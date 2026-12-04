@@ -1,6 +1,6 @@
 ---
 name: bmad-ingest
-description: 'Turns a transcript, thread, voice memo or long document into a cited note agents can act on. Use when the user says "ingest this", "process this transcript", "make notes from this thread or recording" or "what came out of this meeting".'
+description: 'Turns raw transcripts, threads, voice memos, or documents into cited notes, uniting multiple sources by default. Use when the user says "ingest this", "process this transcript", "make notes from this thread or recording", "combine these transcripts and threads", "distill this pile of raw notes", or "what came out of this meeting".'
 ---
 
 # Ingest
@@ -15,6 +15,8 @@ Run headless when the caller says so or no person is present: ask nothing.
 
 1. Config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder`. Script not found: BMad is not set up here; offer the `bmad` skill's setup, installing `bmad` first if needed, the way `{skill-root}/bmod.toml` says this skill was installed, then run it again.
 2. Customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`; on any other failure read `{skill-root}/customize.toml` and use its defaults. Run each entry of `{workflow.activation_steps_prepend}`, hold every entry of `{workflow.persistent_facts}` as fact for the run (`file:` entries are paths or globs under `{project-root}` to read), then run each entry of `{workflow.activation_steps_append}`.
+
+When given two or more separate originals (such as multiple recordings, threads, documents, or URLs), read `references/multi-source.md` and follow it instead of continuing below. One original with attachments or one export folder (such as a single channel export) stays single-source.
 
 ## Keep the raw
 
@@ -43,7 +45,7 @@ The note's folder is the first of these that applies:
 3. The template's `output`.
 4. `{workflow.notes_folder}`, a path or an instruction to follow.
 
-Write one note per raw unless the caller or user asks for one combined note. Name it `<raw name>.md`; when anything other than this raw's own earlier note already has that name, add `-2`, `-3` and so on. Its frontmatter holds `title`, `description` (one line a later reader uses to decide whether to open it), `template`, `ingested` (today) and `source` (the raw's path relative to the note, or its URL).
+Name the note `<raw name>.md`; when anything other than this raw's own earlier note already has that name, add `-2`, `-3` and so on. Its frontmatter holds `title`, `description` (one line a later reader uses to decide whether to open it), `template`, `ingested` (today) and `source` (the raw's path relative to the note, or its URL).
 
 - Point each item to where it sits in the raw: a timestamp, a section, a message's date and speaker, or a short quote.
 - Owners, dates, figures and conditions ("once X is done", "only if") appear only as the raw states them, each on the item it belongs to.
