@@ -198,7 +198,7 @@ def _run_resolve_customization_check(repo_root: Path, skill_dir: Path) -> list[s
         return [f"{skill_dir.name}: customization check failed: {detail}"] if detail else []
     for err in report.get("errors", []):
         if isinstance(err, dict):
-            source = err.get("source") or skill_dir.name
+            source = err.get("file") or err.get("source") or skill_dir.name
             msg = err.get("message") or str(err)
             errors.append(f"{source}: {msg}")
         else:
@@ -223,11 +223,14 @@ def check_custom_toml(repo_root: Path, rel_paths: list[str]) -> list[str]:
             errors.append(f"{rel}: invalid TOML: {exc}")
             continue
 
+        # Only direct children of `_bmad/custom/` are loaded by resolve_customization.py.
+        if Path(rel).parent.as_posix() != "_bmad/custom":
+            continue
+
         name = path.name
         if name in ("config.toml", "config.user.toml"):
             continue
         if name in ("rules.toml", "rules.user.toml"):
-            # Validate rules against any customizable skills that exist in the repo.
             for cust in sorted((repo_root / "skills").glob("*/*/customize.toml")):
                 skill_dir = cust.parent
                 if skill_dir not in checked_skills:
@@ -241,4 +244,4 @@ def check_custom_toml(repo_root: Path, rel_paths: list[str]) -> list[str]:
             checked_skills.add(skill_dir)
             errors.extend(_run_resolve_customization_check(repo_root, skill_dir))
 
-    return errors
+    return list(dict.fromkeys(errors))

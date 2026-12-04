@@ -64,6 +64,15 @@ class HooksWiringTest(unittest.TestCase):
         for grouped_event in ("PreToolUse", "PostToolUse"):
             self.assertIsInstance(entry[grouped_event], list)
             self.assertTrue(all("matcher" in g and "hooks" in g for g in entry[grouped_event]))
+            matcher = entry[grouped_event][0]["matcher"]
+            for tool in (
+                "edit_file",
+                "write_file",
+                "write_to_file",
+                "replace_file_content",
+                "multi_replace_file_content",
+            ):
+                self.assertIn(tool, matcher)
 
         # Codex: strict HooksFile (`#[serde(deny_unknown_fields)]`: only `hooks` / optional `description`)
         codex = json.loads(PLATFORM_FILES["codex"].read_text(encoding="utf-8-sig"))
@@ -88,10 +97,42 @@ class HooksWiringTest(unittest.TestCase):
             base_dir = path.parent if platform == "antigravity" else REPO_ROOT
             for cmd in commands:
                 self.assertIn(BMAD_COMMAND_MARKER, cmd)
+                if platform in ("claude", "codex"):
+                    self.assertIn('">=3.11"', cmd)
+                    self.assertTrue((REPO_ROOT / BMAD_COMMAND_MARKER).is_file())
+                    continue
                 script_tokens = [tok for tok in cmd.split() if tok.endswith(".py")]
                 self.assertEqual(len(script_tokens), 1, f"expected one .py script in {cmd!r}")
-                resolved = (base_dir / script_tokens[0]).resolve()
+                tok_path = Path(script_tokens[0])
+                resolved = tok_path.resolve() if tok_path.is_absolute() else (base_dir / tok_path).resolve()
                 self.assertTrue(resolved.is_file(), f"{platform} references missing script: {resolved}")
+
+    def test_codex_and_claude_shim_commands_work_from_subdirectory(self):
+        # Verify real subdirectory execution (`docs-site/`) for both Codex and Claude (even with CLAUDE_PROJECT_DIR unset).
+        import os
+
+        clean_env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        for platform in ("codex", "claude"):
+            with self.subTest(platform=platform):
+                cfg = json.loads(PLATFORM_FILES[platform].read_text(encoding="utf-8-sig"))
+                cmd = cfg["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+                res = subprocess.run(
+                    cmd,
+                    shell=True,
+                    cwd=REPO_ROOT / "docs-site",
+                    env=clean_env,
+                    input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}}),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                )
+                self.assertEqual(res.returncode, 2, res.stderr or res.stdout)
+                self.assertIn("--no-verify", res.stderr)
+
+    def test_pre_commit_config_isolates_default_stages(self):
+        text = (REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8-sig")
+        self.assertIn("default_stages: [pre-commit]", text)
+        self.assertIn("default_install_hook_types: [pre-commit, commit-msg, pre-push]", text)
 
     def test_sync_hooks_check_passes(self):
         res = subprocess.run(

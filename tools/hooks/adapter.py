@@ -141,7 +141,8 @@ def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
         command = _extract_str(tool_args, "CommandLine", "command")
         file_paths = _extract_file_paths(tool_name, tool_args, payload)
         workspace_paths = payload.get("workspacePaths")
-        cwd = _extract_str(payload, "cwd")
+        # Prefer per-command Cwd when run_command targets another worktree/directory.
+        cwd = _extract_str(tool_args, "Cwd", "cwd") or _extract_str(payload, "cwd")
         if not cwd and isinstance(workspace_paths, list) and workspace_paths and isinstance(workspace_paths[0], str):
             cwd = workspace_paths[0]
         session_id = _extract_str(payload, "conversationId")
@@ -166,7 +167,11 @@ def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
     tool_name = str(payload.get("tool_name") or "")
     raw_tool_input = payload.get("tool_input")
     tool_input = raw_tool_input if isinstance(raw_tool_input, dict) else {}
-    command = _extract_str(tool_input, "command", "cmd") or _extract_str(payload, "command")
+    canonical = _canonical_tool(tool_name, harness, event, payload)
+    # Only populate `command` for shell tools so apply_patch payloads carrying a `command` key are never parsed as shell.
+    command = (
+        (_extract_str(tool_input, "command", "cmd") or _extract_str(payload, "command")) if canonical == "shell" else ""
+    )
     file_paths = _extract_file_paths(tool_name, tool_input, payload)
 
     cwd = _extract_str(payload, "cwd", "workspace_cwd")
@@ -188,7 +193,7 @@ def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
         harness=harness,
         event=event,
         tool_name=tool_name,
-        canonical_tool=_canonical_tool(tool_name, harness, event, payload),
+        canonical_tool=canonical,
         command=command,
         file_paths=tuple(file_paths),
         cwd=cwd,

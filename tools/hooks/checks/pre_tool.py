@@ -5,12 +5,20 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import sys
 from pathlib import Path
 
 from tools.hooks.adapter import HookDecision, HookEvent
 from tools.hooks.checks._lint import CANONICAL_FRONTMATTER, VENDORED_FRONTMATTER_PATHS
 from tools.hooks.commit_msg import find_attribution_violations
-from tools.hooks.engine import is_check_skipped, lexical_relpath, run_git
+from tools.hooks.engine import (
+    ensure_session_baseline,
+    find_git_toplevel,
+    is_bmad_repo,
+    is_check_skipped,
+    lexical_relpath,
+    run_git,
+)
 
 _DOGFOOD_SKILL_PREFIXES = (
     ".agents/skills/",
@@ -31,6 +39,7 @@ _BLOCKED_BMAD_PREFIXES = ("_bmad/scripts/", "_bmad/_rendered/")
 _BLOCKED_BMAD_MODULE_SCRIPTS_RE = re.compile(r"^_bmad/[^/]+/scripts/")
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$")
+_HEREDOC_START_RE = re.compile(r"<<(-)?\s*(?:'([^']+)'|\"([^\"]+)\"|([A-Za-z0-9_.-]+))")
 _GIT_GLOBAL_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"})
 _COMMIT_VALUE_FLAGS = frozenset(
     {
@@ -50,25 +59,61 @@ _COMMIT_VALUE_FLAGS = frozenset(
         "-t",
         "--cleanup",
         "--trailer",
-        "-S",
-        "--gpg-sign",
     }
 )
 _PUSH_VALUE_FLAGS = frozenset({"-o", "--push-option", "--receive-pack", "--exec", "--repo"})
+_GH_GLOBAL_VALUE_FLAGS = frozenset({"-R", "--repo"})
+_SHELL_KEYWORDS = frozenset({"then", "do", "else", "elif", "!", "time", "command", "exec", "nohup", "sudo"})
+_SUBSHELL_EXES = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
 _VENDORED_SET = frozenset(VENDORED_FRONTMATTER_PATHS)
+_VENDORED_LOWER_SET = frozenset(p.lower() for p in VENDORED_FRONTMATTER_PATHS)
+
+
+def _strip_heredoc_bodies(command: str) -> tuple[str, list[str]]:
+    """Replace heredoc bodies so lines inside heredocs are never split as commands; return `(stripped, bodies)`."""
+    lines = command.splitlines()
+    out_lines: list[str] = []
+    bodies: list[str] = []
+    pending: list[tuple[str, bool]] = []  # (delimiter, strip_tabs)
+    current_body: list[str] = []
+
+    for line in lines:
+        if pending:
+            delim, strip_tabs = pending[0]
+            candidate = line.lstrip("\t") if strip_tabs else line
+            if candidate == delim:
+                bodies.append("\n".join(current_body))
+                current_body = []
+                pending.pop(0)
+            else:
+                current_body.append(line)
+            continue
+
+        out_lines.append(line)
+        # Only scan outside quotes for heredoc markers.
+        for match in _HEREDOC_START_RE.finditer(line):
+            strip_tabs = bool(match.group(1))
+            delim = match.group(2) or match.group(3) or match.group(4)
+            if delim:
+                pending.append((delim, strip_tabs))
+
+    if current_body:
+        bodies.append("\n".join(current_body))
+    return "\n".join(out_lines), bodies
 
 
 def split_shell_commands(command: str) -> list[str]:
-    """Split a shell command string on unquoted `&&`, `||`, `;`, `|`, and newlines."""
+    """Split a shell command string on unquoted `&&`, `||`, `&`, `;`, `|`, and newlines (handling `\"` & heredocs)."""
+    stripped, _bodies = _strip_heredoc_bodies(command)
     segments: list[str] = []
     buf: list[str] = []
     quote: str | None = None
     escaped = False
     i = 0
-    n = len(command)
+    n = len(stripped)
 
     while i < n:
-        ch = command[i]
+        ch = stripped[i]
         if escaped:
             buf.append(ch)
             escaped = False
@@ -79,9 +124,20 @@ def split_shell_commands(command: str) -> list[str]:
             escaped = True
             i += 1
             continue
-        if quote is not None:
+        if quote == '"':
+            if ch == "\\" and i + 1 < n and stripped[i + 1] in ('"', "\\", "$", "`", "\n"):
+                buf.append(ch)
+                buf.append(stripped[i + 1])
+                i += 2
+                continue
             buf.append(ch)
-            if ch == quote:
+            if ch == '"':
+                quote = None
+            i += 1
+            continue
+        if quote == "'":
+            buf.append(ch)
+            if ch == "'":
                 quote = None
             i += 1
             continue
@@ -98,20 +154,26 @@ def split_shell_commands(command: str) -> list[str]:
             i += 1
             continue
         if ch in ("&", "|"):
-            if i + 1 < n and command[i + 1] == ch:
+            if i + 1 < n and stripped[i + 1] == ch:
                 seg = "".join(buf).strip()
                 if seg:
                     segments.append(seg)
                 buf = []
                 i += 2
                 continue
-            if ch == "|":
-                seg = "".join(buf).strip()
-                if seg:
-                    segments.append(seg)
-                buf = []
+            # Single `&` (background separator) or `|` (pipe), but ignore `>&2` / `2>&1` / `&>` redirections.
+            prev_ch = stripped[i - 1] if i > 0 else ""
+            next_ch = stripped[i + 1] if i + 1 < n else ""
+            if ch == "&" and (prev_ch in (">", "<") or next_ch == ">"):
+                buf.append(ch)
                 i += 1
                 continue
+            seg = "".join(buf).strip()
+            if seg:
+                segments.append(seg)
+            buf = []
+            i += 1
+            continue
         buf.append(ch)
         i += 1
 
@@ -132,8 +194,24 @@ def _strip_env_and_wrapper(tokens: list[str]) -> tuple[dict[str, str], list[str]
     env_vars: dict[str, str] = {}
     i = 0
     while i < len(tokens):
-        tok = tokens[i]
+        tok = tokens[i].lstrip("({")
+        if not tok:
+            i += 1
+            continue
+        if tok != tokens[i]:
+            tokens = [*tokens[:i], tok, *tokens[i + 1 :]]
         if tok == "env":
+            i += 1
+            while i < len(tokens):
+                if tokens[i] in ("-u", "--unset", "-C", "--chdir") and i + 1 < len(tokens):
+                    i += 2
+                    continue
+                if tokens[i].startswith("-"):
+                    i += 1
+                    continue
+                break
+            continue
+        if tok in _SHELL_KEYWORDS:
             i += 1
             continue
         if _ENV_ASSIGN_RE.match(tok):
@@ -142,24 +220,46 @@ def _strip_env_and_wrapper(tokens: list[str]) -> tuple[dict[str, str], list[str]
             i += 1
             continue
         break
-    return env_vars, tokens[i:]
+    cleaned = [t.rstrip(")}") if idx == len(tokens) - 1 else t for idx, t in enumerate(tokens[i:])]
+    return env_vars, [t for t in cleaned if t]
 
 
-def _parse_git_subcommand(tokens: list[str]) -> tuple[str | None, list[str], Path | None]:
-    """Return `(subcommand, rest_tokens, minus_C_dir)` if tokens invoke git."""
+def _is_no_verify_flag(tok: str) -> bool:
+    return tok.startswith("--no-v") and "--no-verify".startswith(tok)
+
+
+def _parse_git_subcommand(tokens: list[str]) -> tuple[str | None, list[str], Path | None, list[str]]:
+    """Return `(subcommand, rest_tokens, composed_minus_C_dir, config_overrides)` if tokens invoke git."""
     if not tokens:
-        return None, [], None
+        return None, [], None, []
     exe = Path(tokens[0]).name.lower()
     if exe not in ("git", "git.exe"):
-        return None, [], None
+        return None, [], None, []
 
     i = 1
     git_cwd: Path | None = None
+    config_overrides: list[str] = []
     while i < len(tokens):
         tok = tokens[i]
+        if tok == "-C" and i + 1 < len(tokens):
+            next_dir = Path(tokens[i + 1])
+            git_cwd = next_dir if (next_dir.is_absolute() or git_cwd is None) else (git_cwd / next_dir)
+            i += 2
+            continue
+        if tok.startswith("-C") and len(tok) > 2:
+            next_dir = Path(tok[2:])
+            git_cwd = next_dir if (next_dir.is_absolute() or git_cwd is None) else (git_cwd / next_dir)
+            i += 1
+            continue
+        if tok == "-c" and i + 1 < len(tokens):
+            config_overrides.append(tokens[i + 1])
+            i += 2
+            continue
+        if tok.startswith("-c") and len(tok) > 2 and "=" in tok:
+            config_overrides.append(tok[2:])
+            i += 1
+            continue
         if tok in _GIT_GLOBAL_VALUE_FLAGS:
-            if tok == "-C" and i + 1 < len(tokens):
-                git_cwd = Path(tokens[i + 1])
             i += 2
             continue
         if any(tok.startswith(f"{flag}=") for flag in _GIT_GLOBAL_VALUE_FLAGS):
@@ -168,8 +268,16 @@ def _parse_git_subcommand(tokens: list[str]) -> tuple[str | None, list[str], Pat
         if tok.startswith("-"):
             i += 1
             continue
-        return tok, tokens[i + 1 :], git_cwd
-    return None, [], git_cwd
+        return tok, tokens[i + 1 :], git_cwd, config_overrides
+    return None, [], git_cwd, config_overrides
+
+
+def _hooks_path_override(config_overrides: list[str]) -> bool:
+    for item in config_overrides:
+        key = item.split("=", 1)[0].strip().lower()
+        if key == "core.hookspath":
+            return True
+    return False
 
 
 def _current_branch(repo_root: Path) -> str:
@@ -186,39 +294,88 @@ def _upstream_branch(repo_root: Path) -> str:
     return ""
 
 
-def _check_git_commit(rest: list[str], target_cwd: Path) -> HookDecision | None:
+def _default_push_remote(repo_root: Path, branch: str) -> str:
+    if branch:
+        for key in (f"branch.{branch}.pushRemote", "remote.pushDefault", f"branch.{branch}.remote"):
+            res = run_git(["config", "--get", key], repo_root)
+            if res is not None and res.returncode == 0 and res.stdout.strip():
+                return res.stdout.strip()
+    return "origin"
+
+
+def _configured_push_refspecs(repo_root: Path, remote: str) -> list[str]:
+    if not remote:
+        return []
+    res = run_git(["config", "--get-all", f"remote.{remote}.push"], repo_root)
+    if res is None or res.returncode != 0:
+        return []
+    return [line.strip() for line in res.stdout.splitlines() if line.strip()]
+
+
+def _target_is_bmad_repo(target_cwd: Path, repo_root: Path) -> bool:
+    """Return True when `target_cwd` belongs to a BMAD-METHOD checkout (so foreign scratch repos aren't blocked)."""
+    top = find_git_toplevel(target_cwd)
+    if top is not None:
+        return is_bmad_repo(top)
+    try:
+        return target_cwd.resolve() == repo_root.resolve() and is_bmad_repo(repo_root)
+    except OSError:
+        return False
+
+
+def _check_git_commit(
+    rest: list[str], config_overrides: list[str], target_cwd: Path, in_bmad: bool
+) -> HookDecision | None:
+    if not is_check_skipped("no-verify") and _hooks_path_override(config_overrides):
+        return HookDecision(
+            action="block",
+            check_id="no-verify",
+            reason="Blocked: overriding `core.hooksPath` bypasses repo quality hooks (AGENTS.md policy).",
+        )
+
     i = 0
     messages: list[str] = []
     while i < len(rest):
         tok = rest[i]
         if tok == "--":
             break
-        if tok == "--no-verify":
-            return HookDecision(
-                action="block",
-                check_id="no-verify",
-                reason="Blocked: `git commit --no-verify` bypasses repo quality hooks (AGENTS.md policy). Fix the hook issue instead.",
-            )
+        if _is_no_verify_flag(tok):
+            if not is_check_skipped("no-verify"):
+                return HookDecision(
+                    action="block",
+                    check_id="no-verify",
+                    reason="Blocked: `git commit --no-verify` bypasses repo quality hooks (AGENTS.md policy). Fix the hook issue instead.",
+                )
+            i += 1
+            continue
         if tok in _COMMIT_VALUE_FLAGS:
-            if tok in ("-m", "--message") and i + 1 < len(rest):
+            if tok in ("-m", "--message", "--trailer") and i + 1 < len(rest):
                 messages.append(rest[i + 1])
             i += 2
             continue
-        if tok.startswith("--message="):
+        if tok.startswith("--message=") or tok.startswith("--trailer="):
             messages.append(tok.split("=", 1)[1])
             i += 1
             continue
+        if tok.startswith("--gpg-sign"):
+            i += 1
+            continue
         if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
-            # Inspect combined short flags (e.g. -an, -anm); stop once a value-taking flag is reached.
+            # Inspect combined short flags (e.g. -an, -anm); stop at value-taking or optional-value flags (m/F/C/c/t/u/S).
             shorts = tok[1:]
             for idx, ch in enumerate(shorts):
                 if ch == "n":
-                    return HookDecision(
-                        action="block",
-                        check_id="no-verify",
-                        reason="Blocked: `git commit -n` (`--no-verify`) bypasses repo quality hooks (AGENTS.md policy).",
-                    )
-                if ch in ("m", "F", "C", "c", "t", "S"):
+                    if not is_check_skipped("no-verify"):
+                        return HookDecision(
+                            action="block",
+                            check_id="no-verify",
+                            reason="Blocked: `git commit -n` (`--no-verify`) bypasses repo quality hooks (AGENTS.md policy).",
+                        )
+                    continue
+                if ch in ("S", "u"):
+                    # Optional attached value only (e.g. `-uno`, `-S<keyid>`); never consumes next token.
+                    break
+                if ch in ("m", "F", "C", "c", "t"):
                     if ch == "m":
                         inline_msg = shorts[idx + 1 :]
                         if inline_msg:
@@ -231,7 +388,7 @@ def _check_git_commit(rest: list[str], target_cwd: Path) -> HookDecision | None:
                     break
         i += 1
 
-    if not is_check_skipped("main-commit") and _current_branch(target_cwd) == "main":
+    if in_bmad and not is_check_skipped("main-commit") and _current_branch(target_cwd) == "main":
         return HookDecision(
             action="block",
             check_id="main-commit",
@@ -250,73 +407,118 @@ def _check_git_commit(rest: list[str], target_cwd: Path) -> HookDecision | None:
     return None
 
 
-def _normalize_ref_dest(refspec: str) -> str:
+def _normalize_ref_dest(refspec: str, current_branch: str = "") -> str:
+    if refspec == ":":
+        return current_branch or ":"
     target = refspec.split(":", 1)[1] if ":" in refspec else refspec
     target = target.lstrip("+")
     if target.startswith("refs/heads/"):
         target = target[len("refs/heads/") :]
+    if target in ("HEAD", "@") and current_branch:
+        return current_branch
     return target
 
 
-def _check_git_push(rest: list[str], env_vars: dict[str, str], target_cwd: Path) -> HookDecision | None:
-    if is_check_skipped("main-push"):
-        return None
-    if env_vars.get("BMAD_ALLOW_MAIN_PUSH") == "1" or os.environ.get("BMAD_ALLOW_MAIN_PUSH") == "1":
-        return None
+def _check_git_push(
+    rest: list[str], config_overrides: list[str], target_cwd: Path, in_bmad: bool
+) -> HookDecision | None:
+    if not is_check_skipped("no-verify") and _hooks_path_override(config_overrides):
+        return HookDecision(
+            action="block",
+            check_id="no-verify",
+            reason="Blocked: overriding `core.hooksPath` bypasses repo push hooks (AGENTS.md policy).",
+        )
 
     positional: list[str] = []
     dry_run = False
     push_all_or_mirror = False
+    has_repo_flag = False
     i = 0
     while i < len(rest):
         tok = rest[i]
         if tok == "--":
             positional.extend(rest[i + 1 :])
             break
+        if _is_no_verify_flag(tok):
+            if not is_check_skipped("no-verify"):
+                return HookDecision(
+                    action="block",
+                    check_id="no-verify",
+                    reason="Blocked: `git push --no-verify` bypasses repo push hooks (AGENTS.md policy).",
+                )
+            i += 1
+            continue
         if tok in ("--dry-run", "-n"):
             dry_run = True
             i += 1
             continue
-        if tok in ("--all", "--mirror"):
+        if tok in ("--all", "--branches", "--mirror"):
             push_all_or_mirror = True
             i += 1
             continue
         if tok in _PUSH_VALUE_FLAGS:
+            if tok == "--repo":
+                has_repo_flag = True
             i += 2
             continue
+        if tok.startswith("--repo="):
+            has_repo_flag = True
+            i += 1
+            continue
+        if tok.startswith("--push-option="):
+            i += 1
+            continue
+        if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
+            for ch in tok[1:]:
+                if ch == "o":
+                    # `-o<push-option>` consumes rest of token; do not treat `n` inside value as `-n`.
+                    break
+                if ch == "n":
+                    dry_run = True
+            i += 1
+            continue
         if tok.startswith("-"):
-            if not tok.startswith("--") and "n" in tok[1:]:
-                dry_run = True
             i += 1
             continue
         positional.append(tok)
         i += 1
 
-    if dry_run:
+    if dry_run or not in_bmad or is_check_skipped("main-push"):
+        return None
+    # Only honor BMAD_ALLOW_MAIN_PUSH from the real outer shell environment, never inline command text.
+    if os.environ.get("BMAD_ALLOW_MAIN_PUSH") == "1":
         return None
 
     if push_all_or_mirror:
         return HookDecision(
             action="block",
             check_id="main-push",
-            reason="Blocked: `git push --all/--mirror` can push `main` (AGENTS.md policy). Push your feature branch explicitly.",
+            reason="Blocked: `git push --all/--branches/--mirror` can push `main` (AGENTS.md policy). Push your feature branch explicitly.",
         )
 
-    refspecs = positional[1:] if len(positional) >= 2 else []
+    branch = _current_branch(target_cwd)
+    refspecs = positional if has_repo_flag else (positional[1:] if len(positional) >= 2 else [])
     if refspecs:
         for spec in refspecs:
-            # Deletion refspec (`:branch`) has empty src; still never delete main.
-            dest = _normalize_ref_dest(spec)
-            if dest == "main":
+            dest = _normalize_ref_dest(spec, branch)
+            if dest == "main" or (spec == ":" and branch == "main"):
                 return HookDecision(
                     action="block",
                     check_id="main-push",
-                    reason="Blocked: pushing to `main` is disallowed (AGENTS.md policy; follow tools/release.md and set BMAD_ALLOW_MAIN_PUSH=1 for releases).",
+                    reason="Blocked: pushing to `main` is disallowed (AGENTS.md policy; follow `tools/release.md` for releases).",
                 )
         return None
 
-    # Bare `git push` or `git push origin` — check HEAD and upstream.
-    branch = _current_branch(target_cwd)
+    # Bare `git push` or `git push <remote>` — check configured remote.<remote>.push refspecs, HEAD, and upstream.
+    remote = positional[0] if (positional and not has_repo_flag) else _default_push_remote(target_cwd, branch)
+    for spec in _configured_push_refspecs(target_cwd, remote):
+        if _normalize_ref_dest(spec, branch) == "main":
+            return HookDecision(
+                action="block",
+                check_id="main-push",
+                reason=f"Blocked: configured `remote.{remote}.push` refspec ({spec!r}) targets `main` (AGENTS.md policy).",
+            )
+
     upstream = _upstream_branch(target_cwd)
     if branch == "main" or upstream == "main" or upstream.endswith("/main"):
         return HookDecision(
@@ -327,15 +529,37 @@ def _check_git_push(rest: list[str], env_vars: dict[str, str], target_cwd: Path)
     return None
 
 
-def _check_gh_pr(tokens: list[str], target_cwd: Path) -> HookDecision | None:
-    if len(tokens) < 3:
-        return None
+def _parse_gh_pr(tokens: list[str]) -> tuple[str | None, list[str]]:
+    """Return `(pr_subcommand, rest)` when tokens invoke `gh [...global flags] pr <create|edit>`."""
+    if not tokens:
+        return None, []
     exe = Path(tokens[0]).name.lower()
-    if exe not in ("gh", "gh.exe") or tokens[1] != "pr" or tokens[2] not in ("create", "edit"):
-        return None
+    if exe not in ("gh", "gh.exe"):
+        return None, []
 
-    sub = tokens[2]
-    rest = tokens[3:]
+    i = 1
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok in _GH_GLOBAL_VALUE_FLAGS:
+            i += 2
+            continue
+        if tok.startswith("--repo=") or tok.startswith("-R"):
+            i += 1
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        if tok == "pr" and i + 1 < len(tokens) and tokens[i + 1] in ("create", "edit"):
+            return tokens[i + 1], tokens[i + 2 :]
+        return None, []
+    return None, []
+
+
+def _check_gh_pr(tokens: list[str], target_cwd: Path, in_bmad: bool) -> tuple[bool, HookDecision | None]:
+    sub, rest = _parse_gh_pr(tokens)
+    if sub is None:
+        return False, None
+
     base_branch: str | None = None
     texts: list[str] = []
     i = 0
@@ -349,6 +573,10 @@ def _check_gh_pr(tokens: list[str], target_cwd: Path) -> HookDecision | None:
             base_branch = tok.split("=", 1)[1]
             i += 1
             continue
+        if tok.startswith("-B") and len(tok) > 2:
+            base_branch = tok[2:]
+            i += 1
+            continue
         if tok in ("-b", "--body", "-t", "--title") and i + 1 < len(rest):
             texts.append(rest[i + 1])
             i += 2
@@ -357,102 +585,137 @@ def _check_gh_pr(tokens: list[str], target_cwd: Path) -> HookDecision | None:
             texts.append(tok.split("=", 1)[1])
             i += 1
             continue
+        if (tok.startswith("-b") or tok.startswith("-t")) and len(tok) > 2:
+            texts.append(tok[2:])
+            i += 1
+            continue
         i += 1
 
     if not is_check_skipped("attribution"):
         for text in texts:
-            violations = find_attribution_violations(text)
+            violations = find_attribution_violations(text, strip_comments=False)
             if violations:
-                return HookDecision(
+                return True, HookDecision(
                     action="block",
                     check_id="attribution",
                     reason=f"Blocked: {violations[0]} in `gh pr {sub}` (AGENTS.md: no tool or model attribution, anywhere).",
                 )
 
-    if sub == "create" and not is_check_skipped("pr-base"):
-        branch = _current_branch(target_cwd)
-        on_legacy = branch == "V6.12" or branch.startswith("v6.12") or branch.startswith("V6.12")
-        if base_branch == "main":
-            return HookDecision(
+    if in_bmad and not is_check_skipped("pr-base"):
+        if base_branch in ("main", "refs/heads/main"):
+            return True, HookDecision(
                 action="block",
                 check_id="pr-base",
-                reason="Blocked: `gh pr create --base main` violates AGENTS.md policy. Pull requests must target `--base dev`.",
+                reason=f"Blocked: `gh pr {sub} --base {base_branch}` violates AGENTS.md policy. Pull requests must target `--base dev`.",
             )
-        if base_branch is None and not on_legacy:
-            return HookDecision(
-                action="block",
-                check_id="pr-base",
-                reason="Blocked: pass `--base dev` explicitly to `gh pr create` (AGENTS.md policy: PRs target `dev`).",
-            )
+        if sub == "create" and base_branch is None:
+            branch = _current_branch(target_cwd)
+            on_legacy = branch == "V6.12" or branch.startswith(("v6.12", "V6.12"))
+            if not on_legacy:
+                return True, HookDecision(
+                    action="block",
+                    check_id="pr-base",
+                    reason="Blocked: pass `--base dev` explicitly to `gh pr create` (AGENTS.md policy: PRs target `dev`).",
+                )
+    return True, None
+
+
+def _extract_subshell_command(tokens: list[str]) -> str | None:
+    if len(tokens) < 3:
+        return None
+    exe = Path(tokens[0]).name.lower()
+    if exe not in _SUBSHELL_EXES:
+        return None
+    for idx, tok in enumerate(tokens[1:], start=1):
+        if tok in ("-c", "-lc", "-ec", "-euo") and idx + 1 < len(tokens):
+            if "c" in tok:
+                return tokens[idx + 1]
+        elif tok.startswith("-") and not tok.startswith("--") and "c" in tok[1:] and idx + 1 < len(tokens):
+            return tokens[idx + 1]
     return None
 
 
-def check_shell_command(command: str, repo_root: Path, cwd: str = "") -> HookDecision:
+def check_shell_command(command: str, repo_root: Path, cwd: str = "", *, _depth: int = 0) -> HookDecision:
     """Evaluate a shell command string against deterministic repo safety rules."""
-    if not command.strip():
+    if not command.strip() or _depth > 3:
         return HookDecision(action="allow")
 
     base_cwd = Path(cwd) if cwd and Path(cwd).is_dir() else repo_root
+    _stripped, heredoc_bodies = _strip_heredoc_bodies(command)
     saw_commit_or_pr = False
+    saw_pr = False
 
     for segment in split_shell_commands(command):
         tokens = _tokenize(segment)
-        env_vars, cmd_tokens = _strip_env_and_wrapper(tokens)
+        _env_vars, cmd_tokens = _strip_env_and_wrapper(tokens)
         if not cmd_tokens:
             continue
 
-        sub, rest, git_dir_override = _parse_git_subcommand(cmd_tokens)
-        target_cwd = (base_cwd / git_dir_override) if git_dir_override else base_cwd
+        nested_cmd = _extract_subshell_command(cmd_tokens)
+        if nested_cmd:
+            nested_decision = check_shell_command(nested_cmd, repo_root, cwd, _depth=_depth + 1)
+            if nested_decision.action != "allow":
+                return nested_decision
+            continue
+
+        sub, rest, git_dir_override, config_overrides = _parse_git_subcommand(cmd_tokens)
+        if git_dir_override is not None:
+            target_cwd = git_dir_override if git_dir_override.is_absolute() else (base_cwd / git_dir_override)
+        else:
+            target_cwd = base_cwd
+        in_bmad = _target_is_bmad_repo(target_cwd, repo_root)
+
         if sub == "commit":
             saw_commit_or_pr = True
-            decision = _check_git_commit(rest, target_cwd)
+            decision = _check_git_commit(rest, config_overrides, target_cwd, in_bmad)
             if decision is not None:
                 return decision
         elif sub == "push":
-            decision = _check_git_push(rest, env_vars, target_cwd)
+            decision = _check_git_push(rest, config_overrides, target_cwd, in_bmad)
             if decision is not None:
                 return decision
-        elif sub in ("merge", "cherry-pick") and "--no-verify" in rest and not is_check_skipped("no-verify"):
-            return HookDecision(
-                action="block",
-                check_id="no-verify",
-                reason=f"Blocked: `git {sub} --no-verify` bypasses repo hooks (AGENTS.md policy).",
-            )
+        elif sub in ("merge", "cherry-pick") and not is_check_skipped("no-verify"):
+            if _hooks_path_override(config_overrides) or any(_is_no_verify_flag(t) for t in rest):
+                return HookDecision(
+                    action="block",
+                    check_id="no-verify",
+                    reason=f"Blocked: `git {sub} --no-verify` bypasses repo hooks (AGENTS.md policy).",
+                )
 
-        if (
-            len(cmd_tokens) >= 3
-            and Path(cmd_tokens[0]).name.lower() in ("gh", "gh.exe")
-            and cmd_tokens[1] == "pr"
-            and cmd_tokens[2] in ("create", "edit")
-        ):
+        is_pr, gh_decision = _check_gh_pr(cmd_tokens, target_cwd, in_bmad)
+        if is_pr:
             saw_commit_or_pr = True
-        gh_decision = _check_gh_pr(cmd_tokens, target_cwd)
+            saw_pr = True
         if gh_decision is not None:
             return gh_decision
 
     # Catch AI attribution inside heredoc bodies attached to an actual git commit / gh pr command.
-    if saw_commit_or_pr and not is_check_skipped("attribution"):
-        heredoc_violations = find_attribution_violations(command)
-        if heredoc_violations:
-            return HookDecision(
-                action="block",
-                check_id="attribution",
-                reason=f"Blocked: {heredoc_violations[0]} (AGENTS.md: no tool or model attribution, anywhere).",
-            )
+    if saw_commit_or_pr and heredoc_bodies and not is_check_skipped("attribution"):
+        for body in heredoc_bodies:
+            heredoc_violations = find_attribution_violations(body, strip_comments=not saw_pr)
+            if heredoc_violations:
+                return HookDecision(
+                    action="block",
+                    check_id="attribution",
+                    reason=f"Blocked: {heredoc_violations[0]} (AGENTS.md: no tool or model attribution, anywhere).",
+                )
 
     return HookDecision(action="allow")
 
 
 def check_file_edit(file_paths: tuple[str, ...], repo_root: Path, cwd: str = "") -> HookDecision:
     """Evaluate target file paths lexically against protected dogfood, runtime, and vendored paths."""
+    case_insensitive = sys.platform in ("win32", "darwin")
+
     for raw in file_paths:
         rel = lexical_relpath(raw, repo_root, cwd or None)
         if rel is None:
             continue
+        cmp_rel = rel.lower() if (case_insensitive or "\\" in raw) else rel
 
         if not is_check_skipped("dogfood-edit"):
             for prefix in _DOGFOOD_SKILL_PREFIXES:
-                if rel.startswith(prefix):
+                if cmp_rel.startswith(prefix):
                     return HookDecision(
                         action="block",
                         check_id="dogfood-edit",
@@ -462,13 +725,13 @@ def check_file_edit(file_paths: tuple[str, ...], repo_root: Path, cwd: str = "")
                         ),
                     )
 
-        if not is_check_skipped("bmad-runtime-edit") and rel.startswith("_bmad/"):
-            if any(rel.startswith(prefix) for prefix in _ALLOWED_BMAD_PREFIXES):
+        if not is_check_skipped("bmad-runtime-edit") and cmp_rel.startswith("_bmad/"):
+            if any(cmp_rel.startswith(prefix) for prefix in _ALLOWED_BMAD_PREFIXES):
                 continue
             if (
-                rel in _BLOCKED_BMAD_EXACT
-                or any(rel.startswith(prefix) for prefix in _BLOCKED_BMAD_PREFIXES)
-                or _BLOCKED_BMAD_MODULE_SCRIPTS_RE.match(rel)
+                cmp_rel in _BLOCKED_BMAD_EXACT
+                or any(cmp_rel.startswith(prefix) for prefix in _BLOCKED_BMAD_PREFIXES)
+                or _BLOCKED_BMAD_MODULE_SCRIPTS_RE.match(cmp_rel)
             ):
                 return HookDecision(
                     action="block",
@@ -479,7 +742,8 @@ def check_file_edit(file_paths: tuple[str, ...], repo_root: Path, cwd: str = "")
                     ),
                 )
 
-        if not is_check_skipped("vendored-frontmatter") and rel in _VENDORED_SET:
+        vendored_match = cmp_rel in _VENDORED_LOWER_SET if case_insensitive else rel in _VENDORED_SET
+        if not is_check_skipped("vendored-frontmatter") and vendored_match:
             return HookDecision(
                 action="block",
                 check_id="vendored-frontmatter",
@@ -493,7 +757,8 @@ def check_file_edit(file_paths: tuple[str, ...], repo_root: Path, cwd: str = "")
 
 
 def run_pre_tool_use(event: HookEvent, repo_root: Path) -> HookDecision:
-    if event.canonical_tool == "shell" or event.command:
+    ensure_session_baseline(repo_root, event.session_id, event.harness)
+    if event.canonical_tool == "shell":
         decision = check_shell_command(event.command, repo_root, event.cwd)
         if decision.action != "allow":
             return decision

@@ -1,5 +1,7 @@
 # Runs at commit time (uv run pre-commit install) and over the whole tree
 # from tools/quality.py. Revisions are bumped with `uv run pre-commit autoupdate`.
+default_stages: [pre-commit]
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
 exclude: ^(docs-site/|.*/tests/fixtures/)
 
 repos:

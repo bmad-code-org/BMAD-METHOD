@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import subprocess
-import sys
+import time
 from pathlib import Path
 
 from tools.hooks.adapter import HookDecision, HookEvent
@@ -16,7 +16,11 @@ from tools.hooks.checks._lint import (
     check_vendored_frontmatter_sync,
 )
 from tools.hooks.engine import (
+    detect_changed_since_baseline,
+    get_session_edits,
+    git_porcelain_z,
     is_check_skipped,
+    load_session_baseline,
     load_session_state,
     run_git,
     save_session_state,
@@ -35,56 +39,55 @@ _NON_NORMAL_REASONS = frozenset(
         "error",
     }
 )
-_MAX_UNTRACKED_HASH_FILES = 64
-_MAX_UNTRACKED_FILE_BYTES = 256 * 1024
+_MAX_EXTRA_UNTRACKED_HASH_FILES = 64
+_MAX_HASH_FILE_BYTES = 256 * 1024
+_STOP_WALL_BUDGET_SECS = 22.0
+_MAX_AUTO_TEST_FILES_PER_SKILL = 3
 
 
-def _git_status_paths(repo_root: Path) -> tuple[str, list[str], list[str]]:
-    """Return `(raw_porcelain, all_dirty_paths, untracked_paths)`."""
-    res = run_git(["status", "--porcelain", "-uall"], repo_root)
-    if res is None or res.returncode != 0:
-        return "", [], []
-    raw = res.stdout
-    dirty: list[str] = []
-    untracked: list[str] = []
-    for line in raw.splitlines():
-        if len(line) < 4:
-            continue
-        code = line[:2]
-        path_part = line[3:].strip()
-        if " -> " in path_part:
-            path_part = path_part.split(" -> ", 1)[1].strip()
-        path_part = path_part.strip('"').replace("\\", "/")
-        if not path_part:
-            continue
-        if path_part not in dirty:
-            dirty.append(path_part)
-        if code == "??" and path_part not in untracked:
-            untracked.append(path_part)
-    return raw, dirty, untracked
+def _hash_file_into(h: hashlib._Hash, label: str, target: Path) -> None:
+    try:
+        st = target.stat()
+    except OSError:
+        h.update(f"\0{label}:missing".encode())
+        return
+    h.update(f"\0{label}:{st.st_size}:{st.st_mtime_ns}:".encode())
+    if target.is_file() and st.st_size <= _MAX_HASH_FILE_BYTES:
+        try:
+            h.update(hashlib.sha256(target.read_bytes()).digest())
+        except OSError:
+            pass
 
 
-def _compute_tree_hash(repo_root: Path, porcelain: str, untracked: list[str]) -> str:
+def _compute_tree_hash(
+    repo_root: Path,
+    porcelain: str,
+    untracked: list[str],
+    scoped_paths: list[str],
+) -> str:
     h = hashlib.sha256()
-    h.update(porcelain.encode("utf-8"))
+    h.update(porcelain.encode("utf-8", errors="replace"))
     for diff_args in (["diff", "--cached"], ["diff"]):
         res = run_git(diff_args, repo_root)
         if res is not None and res.returncode == 0:
             h.update(b"\0")
             h.update(res.stdout.encode("utf-8", errors="replace"))
-    for rel in sorted(untracked)[:_MAX_UNTRACKED_HASH_FILES]:
-        target = repo_root / rel
-        try:
-            st = target.stat()
-            h.update(f"\0{rel}:{st.st_size}:".encode())
-            if st.st_size <= _MAX_UNTRACKED_FILE_BYTES:
-                h.update(target.read_bytes())
-        except OSError:
-            continue
+
+    # Always hash EVERY scoped path uncapped (including untracked files >64 and gitignored `_bmad/custom/`).
+    scoped_set = set(scoped_paths)
+    for rel in sorted(scoped_set):
+        _hash_file_into(h, f"scoped:{rel}", repo_root / rel)
+
+    extra_untracked = [rel for rel in sorted(untracked) if rel not in scoped_set]
+    for rel in extra_untracked[:_MAX_EXTRA_UNTRACKED_HASH_FILES]:
+        _hash_file_into(h, f"untracked:{rel}", repo_root / rel)
+
     return h.hexdigest()[:16]
 
 
-def _run_cmd(cmd: list[str], cwd: Path, *, timeout: float = 15.0) -> subprocess.CompletedProcess[str] | None:
+def _run_cmd(cmd: list[str], cwd: Path, *, timeout: float) -> subprocess.CompletedProcess[str] | None:
+    if timeout < 1.0:
+        return None
     exe = shutil.which(cmd[0]) or cmd[0]
     try:
         return subprocess.run(
@@ -106,10 +109,6 @@ def _ruff_exe(repo_root: Path) -> list[str] | None:
             return [str(candidate)]
     found = shutil.which("ruff")
     return [found] if found else None
-
-
-def _python_exe(repo_root: Path) -> str:
-    return venv_python(repo_root) or sys.executable
 
 
 def _mapped_test_targets(repo_root: Path, rel_paths: list[str]) -> list[str]:
@@ -136,7 +135,15 @@ def _mapped_test_targets(repo_root: Path, rel_paths: list[str]) -> list[str]:
         if rel.startswith("skills/"):
             parts = rel.split("/")
             if len(parts) >= 3:
-                _add(f"tests/{parts[1]}/{parts[2]}")
+                skill_test_dir = repo_root / "tests" / parts[1] / parts[2]
+                specific = skill_test_dir / f"test_{Path(rel).stem}.py"
+                if specific.is_file():
+                    _add(specific.relative_to(repo_root).as_posix())
+                elif skill_test_dir.is_dir():
+                    test_files = sorted(skill_test_dir.glob("test_*.py"))
+                    # Only auto-run small skill test dirs in Stop; large modules (e.g. core-tools/bmad) belong to quality.py.
+                    if 0 < len(test_files) <= _MAX_AUTO_TEST_FILES_PER_SKILL:
+                        _add(skill_test_dir.relative_to(repo_root).as_posix())
             _add("tools/tests/test_file_io_hygiene.py")
             _add("tools/tests/test_python_floor.py")
     return targets
@@ -162,44 +169,55 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
     if is_check_skipped("stop-gate"):
         return HookDecision(action="allow")
 
-    # 1. Immediate loop-breaker & non-normal / subagent bypasses.
+    # 1. Native harness loop-breaker & non-normal / subagent bypasses.
     if event.stop_hook_active or event.is_subagent:
         return HookDecision(action="allow")
     if event.termination_reason and event.termination_reason in _NON_NORMAL_REASONS:
         return HookDecision(action="allow")
 
-    # 2. Load per-session state; skip Q&A / read-only turns that edited no files in this session.
+    # 2. Merge append-only edit logs + files modified since session baseline (catches shell-made edits).
     state = load_session_state(repo_root, event.session_id, event.harness)
-    session_edits = state.get("edited_files") if isinstance(state.get("edited_files"), list) else []
-    custom_edits = [p for p in session_edits if isinstance(p, str) and p.startswith("_bmad/custom/")]
+    session_edits = get_session_edits(repo_root, event.session_id, event.harness)
+    baseline = load_session_baseline(repo_root, event.session_id, event.harness)
+    baseline_changed = set(detect_changed_since_baseline(repo_root, baseline))
+    for rel in baseline_changed:
+        if rel not in session_edits:
+            session_edits.append(rel)
 
-    # Fast clean-tree exit (<20ms) unless the session touched gitignored `_bmad/custom/` TOMLs.
-    porcelain, dirty_paths, untracked_paths = _git_status_paths(repo_root)
+    # Filter `_bmad/custom/` edits to files that still exist or differ from baseline (avoid stale deleted entries).
+    custom_edits = [
+        p
+        for p in session_edits
+        if p.startswith("_bmad/custom/") and ((repo_root / p).is_file() or p in baseline_changed)
+    ]
+
+    porcelain, dirty_paths, untracked_paths = git_porcelain_z(repo_root)
     if not porcelain.strip() and not custom_edits:
         return HookDecision(action="allow")
 
-    # If session recorded zero edits (pure Q&A / planning turn on an already-dirty tree), do not nag.
     if not session_edits:
         return HookDecision(action="allow")
 
-    # Scope checks to files edited in this session that are still dirty (plus gitignored `_bmad/custom/` edits).
     dirty_set = set(dirty_paths)
-    scoped_paths = [
-        p for p in session_edits if isinstance(p, str) and (p in dirty_set or p.startswith("_bmad/custom/"))
-    ]
+    scoped_paths = [p for p in session_edits if p in dirty_set or p in custom_edits]
     if not scoped_paths:
         return HookDecision(action="allow")
 
-    # 3. Diff-hash cache + strict max-1-block cap per session until checks pass.
-    tree_hash = _compute_tree_hash(repo_root, porcelain, untracked_paths)
+    # 3. Diff-hash cache (uncapped for scoped paths + gitignored `_bmad/custom/` contents).
+    # Rely on native harness loop flags + `last_blocked_hash` so later turns after fixing remain gated.
+    tree_hash = _compute_tree_hash(repo_root, porcelain, untracked_paths, scoped_paths)
     if state.get("last_passed_hash") == tree_hash or state.get("last_blocked_hash") == tree_hash:
         return HookDecision(action="allow")
-    if int(state.get("consecutive_blocks", 0)) >= 1:
-        return HookDecision(action="allow")
+
+    deadline = time.monotonic() + _STOP_WALL_BUDGET_SECS
+
+    def _remaining(cap: float) -> float:
+        return min(cap, max(0.0, deadline - time.monotonic()))
 
     failures: list[str] = []
     advisories: list[str] = []
-    py_exe = _python_exe(repo_root)
+    incomplete_checks: list[str] = []
+    venv_py = venv_python(repo_root)
 
     # 4a. Custom `_bmad/custom/**/*.toml` syntax & schema check.
     if not is_check_skipped("custom-toml-lint"):
@@ -223,48 +241,71 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
     touched_py = [p for p in scoped_paths if p.endswith(".py") and (repo_root / p).is_file()]
     if touched_py and not is_check_skipped("ruff"):
         ruff_cmd = _ruff_exe(repo_root)
-        if ruff_cmd is not None:
-            res = _run_cmd([*ruff_cmd, "check", *touched_py], repo_root, timeout=10.0)
-            if res is not None and res.returncode != 0:
+        if ruff_cmd is None:
+            incomplete_checks.append("ruff (not installed)")
+        else:
+            res = _run_cmd([*ruff_cmd, "check", *touched_py], repo_root, timeout=_remaining(8.0))
+            if res is None:
+                incomplete_checks.append("ruff check")
+            elif res.returncode != 0:
                 summary = (res.stdout or res.stderr).strip().splitlines()[:8]
                 failures.append("ruff check failed:\n  " + "\n  ".join(summary))
 
-    # 4e. Strict skill validation when skills/ touched (~0.2s via .venv python).
+    # 4e. Strict skill validation when skills/ touched (requires `.venv` for PyYAML).
     touched_skills = _touched_skills(scoped_paths)
     if touched_skills and not is_check_skipped("validate-skills"):
-        res = _run_cmd(
-            [py_exe, "-B", str(repo_root / "tools" / "validate_skills.py"), "--strict"], repo_root, timeout=10.0
-        )
-        if res is not None and res.returncode != 0:
-            summary = (res.stdout or res.stderr).strip().splitlines()[:8]
-            failures.append("validate_skills.py --strict failed:\n  " + "\n  ".join(summary))
+        if venv_py is None:
+            incomplete_checks.append("validate_skills.py (.venv missing; run `uv sync --frozen`)")
+        else:
+            res = _run_cmd(
+                [venv_py, "-B", str(repo_root / "tools" / "validate_skills.py"), "--strict"],
+                repo_root,
+                timeout=_remaining(8.0),
+            )
+            if res is None:
+                incomplete_checks.append("validate_skills.py --strict")
+            elif res.returncode != 0:
+                summary = (res.stdout or res.stderr).strip().splitlines()[:8]
+                failures.append("validate_skills.py --strict failed:\n  " + "\n  ".join(summary))
 
-    # 4f. Fast targeted pytest (-n 0 avoids xdist startup overhead; exit code 5 = no tests collected = pass).
+    # 4f. Fast targeted pytest (requires `.venv`; `-n 0` avoids xdist startup; exit code 5 = no tests collected = pass).
     test_targets = _mapped_test_targets(repo_root, scoped_paths)
     if test_targets and not is_check_skipped("pytest"):
-        res = _run_cmd(
-            [
-                py_exe,
-                "-B",
-                "-m",
-                "pytest",
-                "-o",
-                "addopts=-q -ra --tb=short -p no:cacheprovider",
-                *test_targets,
-            ],
-            repo_root,
-            timeout=18.0,
+        if venv_py is None:
+            incomplete_checks.append("targeted pytest (.venv missing; run `uv sync --frozen`)")
+        else:
+            res = _run_cmd(
+                [
+                    venv_py,
+                    "-B",
+                    "-m",
+                    "pytest",
+                    "-o",
+                    "addopts=-q -ra --tb=short -p no:cacheprovider",
+                    *test_targets,
+                ],
+                repo_root,
+                timeout=_remaining(14.0),
+            )
+            if res is None:
+                incomplete_checks.append("targeted pytest")
+            elif res.returncode not in (0, 5):
+                summary = (res.stdout or res.stderr).strip().splitlines()[-10:]
+                failures.append("targeted pytest failed:\n  " + "\n  ".join(summary))
+
+    if incomplete_checks:
+        advisories.append(
+            "Stop gate checks did not complete (timeout or missing `.venv`): "
+            + ", ".join(incomplete_checks)
+            + ". Run `uv run --frozen tools/quality.py` manually."
         )
-        if res is not None and res.returncode not in (0, 5):
-            summary = (res.stdout or res.stderr).strip().splitlines()[-10:]
-            failures.append("targeted pytest failed:\n  " + "\n  ".join(summary))
 
     # 5. Non-blocking advisories (never force a Stop loop on their own).
     if touched_skills:
-        if _has_origin_dev(repo_root) and not is_check_skipped("help-freshness"):
+        if venv_py is not None and _has_origin_dev(repo_root) and not is_check_skipped("help-freshness"):
             fresh = _run_cmd(
                 [
-                    py_exe,
+                    venv_py,
                     "-B",
                     str(repo_root / "tools" / "check_help_freshness.py"),
                     "--base-ref",
@@ -272,7 +313,7 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
                     "--working-tree",
                 ],
                 repo_root,
-                timeout=8.0,
+                timeout=_remaining(6.0),
             )
             if fresh is not None and fresh.returncode != 0:
                 advisories.append("Help freshness flagged stale module help (`tools/check_help_freshness.py`).")
@@ -287,15 +328,15 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
 
     if failures:
         state["last_blocked_hash"] = tree_hash
-        state["consecutive_blocks"] = int(state.get("consecutive_blocks", 0)) + 1
         save_session_state(repo_root, event.session_id, event.harness, state)
         reason = "Stop gate found deterministic check failures:\n\n" + "\n\n".join(failures)
         if advisories:
             reason += "\n\nAlso note:\n- " + "\n- ".join(advisories)
         return HookDecision(action="block", check_id="stop-gate", reason=reason)
 
-    state["last_passed_hash"] = tree_hash
-    state["consecutive_blocks"] = 0
+    # Only cache a pass when every applicable check actually completed.
+    if not incomplete_checks:
+        state["last_passed_hash"] = tree_hash
     save_session_state(repo_root, event.session_id, event.harness, state)
 
     if advisories:

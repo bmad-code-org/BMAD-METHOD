@@ -63,6 +63,14 @@ def run_git(args: list[str], cwd: Path, *, timeout: float = 5.0) -> subprocess.C
         return None
 
 
+def is_bmad_repo(path: Path) -> bool:
+    """Return True when `path` is a BMAD-METHOD repository checkout/worktree."""
+    try:
+        return (path / "tools" / "hooks" / "cli.py").is_file()
+    except OSError:
+        return False
+
+
 def find_repo_root(start: Path | None = None) -> Path:
     """Resolve the active git checkout/worktree root, falling back to this package's repository root."""
     if start is not None and start.exists():
@@ -71,6 +79,47 @@ def find_repo_root(start: Path | None = None) -> Path:
         if res is not None and res.returncode == 0 and res.stdout.strip():
             return Path(res.stdout.strip())
     return Path(__file__).resolve().parents[2]
+
+
+def find_git_toplevel(start: Path) -> Path | None:
+    """Return git's `--show-toplevel` for `start`, or None if outside a git repo."""
+    if not start.exists():
+        return None
+    probe = start if start.is_dir() else start.parent
+    res = run_git(["rev-parse", "--show-toplevel"], probe)
+    if res is not None and res.returncode == 0 and res.stdout.strip():
+        return Path(res.stdout.strip())
+    return None
+
+
+def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
+    """Parse `git status --porcelain=v1 -z -uall` safely (no C-quoting corruption of UTF-8 or ` -> ` names).
+
+    Returns `(raw_output, dirty_paths, untracked_paths)`.
+    """
+    res = run_git(["status", "--porcelain=v1", "-z", "-uall"], repo_root)
+    if res is None or res.returncode != 0:
+        return "", [], []
+    raw = res.stdout
+    dirty: list[str] = []
+    untracked: list[str] = []
+    entries = raw.split("\0")
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        code = entry[:2]
+        path = entry[3:].replace("\\", "/")
+        if path and path not in dirty:
+            dirty.append(path)
+        if code == "??" and path and path not in untracked:
+            untracked.append(path)
+        # Rename/copy entries emit a second NUL-terminated original-path field.
+        if code[0] in ("R", "C") or code[1] in ("R", "C"):
+            i += 1
+    return raw, dirty, untracked
 
 
 def find_git_dir(repo_root: Path) -> Path | None:
@@ -141,6 +190,21 @@ def session_state_path(repo_root: Path, session_id: str, harness: str) -> Path:
     return os_cache_dir() / "sessions" / project_hash(repo_root) / f"{key}.json"
 
 
+def session_edits_path(repo_root: Path, session_id: str, harness: str) -> Path:
+    base = session_state_path(repo_root, session_id, harness)
+    return base.with_name(f"{base.stem}.edits.jsonl")
+
+
+def session_reminded_path(repo_root: Path, session_id: str, harness: str) -> Path:
+    base = session_state_path(repo_root, session_id, harness)
+    return base.with_name(f"{base.stem}.reminded.jsonl")
+
+
+def session_baseline_path(repo_root: Path, session_id: str, harness: str) -> Path:
+    base = session_state_path(repo_root, session_id, harness)
+    return base.with_name(f"{base.stem}.baseline.json")
+
+
 def load_session_state(repo_root: Path, session_id: str, harness: str) -> dict[str, Any]:
     return read_json_safe(session_state_path(repo_root, session_id, harness))
 
@@ -150,36 +214,162 @@ def save_session_state(repo_root: Path, session_id: str, harness: str, state: di
 
 
 def record_session_edits(repo_root: Path, session_id: str, harness: str, rel_paths: list[str]) -> list[str]:
+    """Append edited paths to an append-only JSONL log so parallel PostToolUse calls cannot clobber each other."""
     if not rel_paths:
         return []
-    state = load_session_state(repo_root, session_id, harness)
-    existing = state.get("edited_files")
-    edited = list(existing) if isinstance(existing, list) else []
-    for rel in rel_paths:
-        if rel not in edited:
-            edited.append(rel)
-    state["edited_files"] = edited
-    state["updated_at"] = int(time.time())
-    save_session_state(repo_root, session_id, harness, state)
-    return edited
+    log_path = session_edits_path(repo_root, session_id, harness)
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        entry = json.dumps({"ts": int(time.time()), "paths": list(dict.fromkeys(rel_paths))}, ensure_ascii=False)
+        with log_path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(entry + "\n")
+    except OSError:
+        return []
+    return get_session_edits(repo_root, session_id, harness)
+
+
+def get_session_edits(repo_root: Path, session_id: str, harness: str) -> list[str]:
+    """Return deduplicated file paths recorded in this session's append-only edit log."""
+    seen: list[str] = []
+    log_path = session_edits_path(repo_root, session_id, harness)
+    if log_path.is_file():
+        try:
+            for line in log_path.read_text(encoding="utf-8-sig").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                paths = record.get("paths") if isinstance(record, dict) else None
+                if isinstance(paths, list):
+                    for rel in paths:
+                        if isinstance(rel, str) and rel not in seen:
+                            seen.append(rel)
+        except OSError:
+            pass
+    return seen
+
+
+def _fingerprint_file(target: Path, *, max_bytes: int = 256 * 1024) -> str:
+    try:
+        st = target.stat()
+    except OSError:
+        return "missing"
+    if not target.is_file():
+        return f"dir:{st.st_mtime_ns}"
+    if st.st_size <= max_bytes:
+        try:
+            digest = hashlib.sha256(target.read_bytes()).hexdigest()[:16]
+            return f"f:{st.st_size}:{digest}"
+        except OSError:
+            return f"f:{st.st_size}:{st.st_mtime_ns}"
+    return f"big:{st.st_size}:{st.st_mtime_ns}"
+
+
+def snapshot_dirty_fingerprints(repo_root: Path) -> dict[str, str]:
+    """Snapshot content fingerprints of currently dirty git files and `_bmad/custom/**/*.toml` files."""
+    fingerprints: dict[str, str] = {}
+    _raw, dirty_paths, _untracked = git_porcelain_z(repo_root)
+    for rel in dirty_paths:
+        # Fingerprint content only (not git index status code) so `git add` never looks like an agent edit.
+        fingerprints[rel] = _fingerprint_file(repo_root / rel)
+
+    custom_dir = repo_root / "_bmad" / "custom"
+    if custom_dir.is_dir():
+        try:
+            for path in sorted(custom_dir.rglob("*.toml")):
+                if path.is_file():
+                    rel = path.relative_to(repo_root).as_posix()
+                    fingerprints[rel] = _fingerprint_file(path)
+        except OSError:
+            pass
+    return fingerprints
+
+
+def ensure_session_baseline(repo_root: Path, session_id: str, harness: str, *, force_refresh: bool = False) -> None:
+    """Capture a baseline dirty-file snapshot for this session (overwrite atomically when `force_refresh=True`)."""
+    baseline_path = session_baseline_path(repo_root, session_id, harness)
+    if not force_refresh and baseline_path.is_file():
+        return
+    snap = snapshot_dirty_fingerprints(repo_root)
+    payload = {"ts": int(time.time()), "files": snap}
+    if force_refresh:
+        atomic_write_json(baseline_path, payload)
+        if not session_id:
+            # Avoid inheriting stale edits/reminders across anonymous sessions sharing `<harness>-default`.
+            for stale_path in (
+                session_edits_path(repo_root, session_id, harness),
+                session_reminded_path(repo_root, session_id, harness),
+            ):
+                try:
+                    stale_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        return
+    try:
+        baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        with baseline_path.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    except (FileExistsError, OSError):
+        return
+
+
+def load_session_baseline(repo_root: Path, session_id: str, harness: str) -> dict[str, str] | None:
+    baseline_path = session_baseline_path(repo_root, session_id, harness)
+    if not baseline_path.is_file():
+        return None
+    data = read_json_safe(baseline_path)
+    files = data.get("files")
+    if not isinstance(files, dict):
+        return None
+    return {str(k): str(v) for k, v in files.items()}
+
+
+def detect_changed_since_baseline(repo_root: Path, baseline: dict[str, str] | None) -> list[str]:
+    """Return paths newly dirtied or modified since the session baseline (including shell-made edits)."""
+    if baseline is None:
+        return []
+    current = snapshot_dirty_fingerprints(repo_root)
+    changed: list[str] = []
+    for rel, fp in current.items():
+        if baseline.get(rel) != fp:
+            changed.append(rel)
+    return changed
 
 
 def mark_reminded_once(repo_root: Path, session_id: str, harness: str, key: str) -> bool:
-    """Return True if `key` has not yet been shown in this session, and persist it."""
-    state = load_session_state(repo_root, session_id, harness)
-    raw = state.get("reminded")
-    reminded = list(raw) if isinstance(raw, list) else []
-    if key in reminded:
+    """Return True if `key` has not yet been shown in this session, using an append-only log."""
+    log_path = session_reminded_path(repo_root, session_id, harness)
+    seen: set[str] = set()
+    if log_path.is_file():
+        try:
+            for line in log_path.read_text(encoding="utf-8-sig").splitlines():
+                line = line.strip()
+                if line:
+                    seen.add(line)
+        except OSError:
+            pass
+    if key in seen:
         return False
-    reminded.append(key)
-    state["reminded"] = reminded
-    state["updated_at"] = int(time.time())
-    save_session_state(repo_root, session_id, harness, state)
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(key + "\n")
+    except OSError:
+        pass
     return True
 
 
 def _normalize_slash(raw: str) -> str:
-    return raw.replace("\\", "/")
+    norm = raw.replace("\\", "/")
+    # Strip Windows extended-length path prefixes (`\\?\C:\...` -> `C:/...`, `\\?\UNC\srv\...` -> `//srv/...`).
+    if norm.startswith("//?/UNC/"):
+        return "//" + norm[len("//?/UNC/") :]
+    if norm.startswith("//?/"):
+        return norm[len("//?/") :]
+    return norm
 
 
 def _is_windows_abs(path_str: str) -> bool:
@@ -187,9 +377,10 @@ def _is_windows_abs(path_str: str) -> bool:
 
 
 def lexical_relpath(raw_path: str, repo_root: Path, cwd: str | None = None) -> str | None:
-    """Normalize `raw_path` lexically relative to `repo_root` WITHOUT dereferencing symlinks.
+    """Normalize `raw_path` lexically relative to `repo_root` WITHOUT dereferencing in-repo symlinks.
 
-    Returns a POSIX relative path (e.g. `.claude/skills/bmad/SKILL.md`), or None if outside `repo_root`.
+    Handles symlinked parent directories (e.g. macOS `/tmp` -> `/private/tmp`) by resolving only
+    ancestor prefixes outside the repo and returning the untouched lexical suffix inside the repo.
     """
     if not raw_path or not raw_path.strip():
         return None
@@ -199,17 +390,45 @@ def lexical_relpath(raw_path: str, repo_root: Path, cwd: str | None = None) -> s
     if norm_raw.startswith("/") or _is_windows_abs(norm_raw):
         abs_norm = posixpath.normpath(norm_raw)
     else:
-        base_str = _normalize_slash(cwd) if cwd else norm_root
+        if cwd and cwd.strip():
+            norm_cwd = _normalize_slash(cwd.strip())
+            if norm_cwd.startswith("/") or _is_windows_abs(norm_cwd):
+                base_str = posixpath.normpath(norm_cwd)
+            else:
+                base_str = posixpath.normpath(f"{norm_root}/{norm_cwd}")
+        else:
+            base_str = norm_root
         abs_norm = posixpath.normpath(f"{base_str.rstrip('/')}/{norm_raw}")
 
-    cmp_abs = abs_norm.lower() if sys.platform == "win32" or _is_windows_abs(abs_norm) else abs_norm
-    cmp_root = norm_root.lower() if sys.platform == "win32" or _is_windows_abs(norm_root) else norm_root
+    case_fold = sys.platform == "win32" or _is_windows_abs(abs_norm) or _is_windows_abs(norm_root)
+    cmp_abs = abs_norm.lower() if case_fold else abs_norm
+    cmp_root = norm_root.lower() if case_fold else norm_root
 
     if cmp_abs == cmp_root:
         return "."
     prefix = cmp_root + "/"
     if cmp_abs.startswith(prefix):
         return abs_norm[len(norm_root) + 1 :]
+
+    # Fallback for symlinked workspace parents (e.g. `/tmp/repo/...` vs `/private/tmp/repo`):
+    # walk top-down so in-repo symlinks like `.claude/skills/bmad` are NEVER dereferenced.
+    try:
+        if not repo_root.exists():
+            return None
+        resolved_root = repo_root.resolve()
+    except OSError:
+        return None
+
+    parts = abs_norm.split("/")
+    for idx in range(1, len(parts) + 1):
+        cand_str = "/".join(parts[:idx]) or "/"
+        try:
+            cand = Path(cand_str)
+            if cand.exists() and cand.resolve() == resolved_root:
+                suffix = "/".join(parts[idx:])
+                return suffix or "."
+        except OSError:
+            continue
     return None
 
 

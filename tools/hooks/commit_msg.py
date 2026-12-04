@@ -19,15 +19,21 @@ _SCISSOR_RE = re.compile(r"^# -+ >8 -+$", re.MULTILINE)
 _EXEMPT_SUBJECT_RE = re.compile(r"^(?:Merge |Revert |fixup! |squash! |amend! )")
 _CONVENTIONAL_RE = re.compile(
     r"^(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)"
-    r"(?:\([a-zA-Z0-9._/, -]+\))?!?: \S.+$"
+    r"(?:\([a-zA-Z0-9._/, -]+\))?!?: \S.*$"
 )
 
-# Strictly match AI-attribution trailer lines (preserving human Co-Authored-By trailers).
+# Strictly match AI-attribution trailer lines without blocking human co-authors (e.g. "Devin Smith").
 _AI_TRAILER_RE = re.compile(
-    r"^\s*(?:Co-Authored-By|Signed-off-by|Authored-by)\s*:\s*.*"
-    r"(?:noreply@anthropic\.com|@anthropic\.com|@openai\.com|@cursor\.sh|@cursor\.com|"
-    r"\bclaude\b|\bcodex\b|\bchatgpt\b|\bcopilot\b|\bcursor\b|\bgemini\b|\bantigravity\b|"
-    r"\bwindsurf\b|\baider\b|\bdevin\b|\[bot\])",
+    r"^\s*(?:Co-Authored-By|Signed-off-by|Authored-by)\s*:\s*"
+    r"(?:"
+    r"(?:Claude(?:\s+(?:Code|Opus|Sonnet|Haiku|[\d.]+))?|"
+    r"(?:OpenAI\s+)?Codex|ChatGPT|(?:GitHub\s+)?Copilot|Cursor(?:\s+Agent)?|"
+    r"(?:Google\s+)?Gemini|Antigravity|Windsurf|Aider|Devin\s+AI)\s*(?:<|$)"
+    r"|[^<\n]*<"
+    r"(?:noreply@anthropic\.com|[^>\n]*@anthropic\.com|[^>\n]*@openai\.com|"
+    r"[^>\n]*@cursor\.(?:sh|com)|[^>\n]*@aider\.chat|[^>\n]*@cognition\.ai|"
+    r"[^>\n]*\[bot\]@[^>\n]*|copilot@github\.com|claude@[^>\n]*|codex@[^>\n]*)"
+    r">)",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -40,17 +46,18 @@ _AI_GENERATED_PHRASE_RE = re.compile(
 
 
 def strip_git_metadata(text: str) -> str:
-    """Truncate at the git commit -v scissor line and remove `#` comment lines."""
-    scissor = _SCISSOR_RE.search(text)
+    """Normalize CRLF, truncate at the git commit -v scissor line, and remove column-0 `#` comments."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    scissor = _SCISSOR_RE.search(normalized)
     if scissor:
-        text = text[: scissor.start()]
-    lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+        normalized = normalized[: scissor.start()]
+    lines = [line for line in normalized.splitlines() if not line.startswith("#")]
     return "\n".join(lines).strip()
 
 
-def find_attribution_violations(text: str) -> list[str]:
+def find_attribution_violations(text: str, *, strip_comments: bool = True) -> list[str]:
     """Return concrete attribution violations found in a commit message or PR body."""
-    cleaned = strip_git_metadata(text)
+    cleaned = strip_git_metadata(text) if strip_comments else text.replace("\r\n", "\n").replace("\r", "\n")
     violations: list[str] = []
     for match in _AI_TRAILER_RE.finditer(cleaned):
         violations.append(f"AI/tool attribution trailer not allowed: {match.group(0).strip()!r}")

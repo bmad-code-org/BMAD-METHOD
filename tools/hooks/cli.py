@@ -33,6 +33,7 @@ from tools.hooks.engine import (  # noqa: E402
     debug_enabled,
     find_repo_root,
     hooks_disabled,
+    is_bmad_repo,
     log_telemetry,
     os_cache_dir,
     project_hash,
@@ -115,7 +116,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         event_obj = parse_event(args.harness, args.event, payload)
         if event_obj.cwd:
-            repo_root = find_repo_root(Path(event_obj.cwd))
+            candidate_root = find_repo_root(Path(event_obj.cwd))
+            # Only re-root into another BMAD-METHOD worktree; never write hook state into foreign repos.
+            if is_bmad_repo(candidate_root):
+                repo_root = candidate_root
         decision = _dispatch(event_obj, repo_root)
     except Exception as exc:  # noqa: BLE001 — fail open so a hook bug never bricks an editor session
         error_text = f"{type(exc).__name__}: {exc}"

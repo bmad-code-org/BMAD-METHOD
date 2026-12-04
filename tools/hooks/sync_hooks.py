@@ -36,6 +36,20 @@ PLATFORM_FILES: dict[str, Path] = {
 
 
 def _cmd(harness: str, event: str, *, relative_prefix: str = "") -> str:
+    if harness in ("claude", "codex"):
+        # Cross-platform repo-root resolver (works from any subdirectory on sh, PowerShell, and cmd.exe;
+        # checks CLAUDE_PROJECT_DIR first when set, then walks up from cwd, enforcing Python >=3.11).
+        finder = (
+            "import os,pathlib,runpy,sys;"
+            "bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])"
+            "+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];"
+            f"r=next((p for p in bases if (p/'{BMAD_COMMAND_MARKER}').is_file()),None);"
+            f"sys.argv=[str(r/'{BMAD_COMMAND_MARKER}'),*sys.argv[1:]] if r else sys.argv;"
+            "r and runpy.run_path(sys.argv[0],run_name='__main__')"
+        )
+        return (
+            f'uv run --no-cache --no-project --python ">=3.11" python -c "{finder}" --harness {harness} --event {event}'
+        )
     return f"uv run --no-cache --no-project {relative_prefix}{BMAD_COMMAND_MARKER} --harness {harness} --event {event}"
 
 
@@ -102,7 +116,7 @@ def desired_antigravity_entry() -> dict[str, Any]:
         ],
         "PreToolUse": [
             {
-                "matcher": "run_command|edit_file|write_file",
+                "matcher": "run_command|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
                 "hooks": [
                     {
                         "type": "command",
@@ -114,7 +128,7 @@ def desired_antigravity_entry() -> dict[str, Any]:
         ],
         "PostToolUse": [
             {
-                "matcher": "edit_file|write_file",
+                "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
                 "hooks": [
                     {
                         "type": "command",

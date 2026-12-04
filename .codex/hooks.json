@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event session_start",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness codex --event session_start",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event pre_tool_use",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness codex --event pre_tool_use",
             "timeout": 10
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event post_tool_use",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness codex --event post_tool_use",
             "timeout": 10
           }
         ]
@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event stop",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness codex --event stop",
             "timeout": 30
           }
         ]
