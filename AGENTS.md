@@ -10,6 +10,7 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 - Never bypass pre-commit hooks with `--no-verify`.
 - Pull requests: branch from and target `dev` branch. Verify with `gh pr view` after creating.
 - Never push to `main` except by following `tools/release.md`. Legacy npm installer is maintained separately on `V6.12` branch.
+- Any agent hooks added to this repo must support all four platforms (Claude Code, Antigravity, Codex, Cursor) via shared scripts in `tools/hooks/` (synced via `uv run --no-cache --no-project tools/hooks/sync_hooks.py --write`).
 
 ## Where things are
 

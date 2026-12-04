@@ -15,17 +15,21 @@ docs-site/dist/
 
 # AI assistant tools and BMad installs: per-machine, never committed
 .agent
-.agents
+.agents/*
+!.agents/hooks.json
 .agentvibes
 .ai/
 .analysis/
 .augment
-.claude
+.claude/*
+!.claude/settings.json
 .clinerules
 .codebuddy
-.codex
+.codex/*
+!.codex/hooks.json
 .crush
-.cursor
+.cursor/*
+!.cursor/hooks.json
 .gemini
 .github/agents
 .github/chatmodes

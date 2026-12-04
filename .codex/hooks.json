@@ -1,0 +1,50 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event session_start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event pre_tool_use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event post_tool_use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness codex --event stop",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

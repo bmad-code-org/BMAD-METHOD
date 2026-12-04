@@ -1,0 +1,477 @@
+"""Unit tests for the cross-platform hook adapter, guards, commit-msg, pre-push, and Stop gate."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tools.hooks.adapter import HookDecision, extract_apply_patch_paths, format_response, parse_event
+from tools.hooks.checks._lint import check_custom_toml, check_skill_script_hygiene
+from tools.hooks.checks.post_tool import run_post_tool_use
+from tools.hooks.checks.pre_tool import check_file_edit, check_shell_command, run_pre_tool_use
+from tools.hooks.checks.stop_gate import run_stop_gate
+from tools.hooks.commit_msg import find_attribution_violations, validate_commit_message
+from tools.hooks.engine import lexical_relpath, record_session_edits
+from tools.hooks.pre_push import ZERO_SHA, check_push, parse_push_updates
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class AdapterDialectTest(unittest.TestCase):
+    def test_claude_dialects(self):
+        ev = parse_event(
+            "claude",
+            "pre_tool_use",
+            {"tool_name": "Bash", "tool_input": {"command": "git status"}, "session_id": "s1", "cwd": "/repo"},
+        )
+        self.assertEqual(ev.canonical_tool, "shell")
+        self.assertEqual(ev.command, "git status")
+
+        code, out, err = format_response("claude", "pre_tool_use", HookDecision(action="block", reason="nope"))
+        self.assertEqual((code, out, err), (2, "", "nope\n"))
+
+        code, out, _ = format_response(
+            "claude", "post_tool_use", HookDecision(action="advise", additional_context="tip")
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]["additionalContext"], "tip")
+
+        # Stop advisory uses systemMessage (never decision: block) so it doesn't force continuation.
+        code, out, _ = format_response("claude", "stop", HookDecision(action="advise", system_message="note"))
+        self.assertEqual(code, 0)
+        parsed = json.loads(out)
+        self.assertEqual(parsed, {"systemMessage": "note"})
+
+    def test_antigravity_dialects(self):
+        ev = parse_event(
+            "antigravity",
+            "pre_tool_use",
+            {
+                "conversationId": "c1",
+                "cwd": "/repo",
+                "toolCall": {"name": "run_command", "args": {"CommandLine": "git push origin main"}},
+            },
+        )
+        self.assertEqual(ev.canonical_tool, "shell")
+        self.assertEqual(ev.command, "git push origin main")
+        self.assertEqual(ev.session_id, "c1")
+
+        code, out, _ = format_response("antigravity", "pre_tool_use", HookDecision(action="block", reason="bad"))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), {"decision": "deny", "reason": "bad"})
+
+        # Antigravity PostToolUse must ALWAYS return {} and never emit overwriteResult.
+        code, out, _ = format_response(
+            "antigravity", "post_tool_use", HookDecision(action="advise", additional_context="should stay silent")
+        )
+        self.assertEqual((code, out), (0, "{}\n"))
+
+        code, out, _ = format_response("antigravity", "stop", HookDecision(action="block", reason="fix tests"))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), {"decision": "continue", "reason": "fix tests"})
+
+    def test_codex_apply_patch_header_only_parsing(self):
+        patch = (
+            "*** Begin Patch\n"
+            "*** Update File: tools/hooks/checks/pre_tool.py\n"
+            "@@\n"
+            "+BLOCKED = ['.claude/skills/', '_bmad/scripts/']\n"
+            "*** Move to: tools/hooks/checks/pre_tool_v2.py\n"
+            "*** End Patch\n"
+        )
+        paths = extract_apply_patch_paths(patch)
+        self.assertEqual(paths, ["tools/hooks/checks/pre_tool.py", "tools/hooks/checks/pre_tool_v2.py"])
+
+        ev = parse_event(
+            "codex",
+            "pre_tool_use",
+            {"tool_name": "apply_patch", "tool_input": {"input": patch}, "cwd": str(REPO_ROOT)},
+        )
+        self.assertEqual(ev.canonical_tool, "edit")
+        # Editing pre_tool.py whose hunk mentions `.claude/skills/` must NOT self-block!
+        self.assertEqual(run_pre_tool_use(ev, REPO_ROOT).action, "allow")
+
+        code, out, err = format_response("codex", "pre_tool_use", HookDecision(action="block", reason="blocked"))
+        self.assertEqual((code, out, err), (2, "", "blocked\n"))
+
+    def test_cursor_dialects(self):
+        ev = parse_event(
+            "cursor",
+            "pre_tool_use",
+            {"hook_event_name": "beforeShellExecution", "command": "git commit -n -m x", "conversation_id": "cur1"},
+        )
+        self.assertEqual(ev.canonical_tool, "shell")
+        self.assertEqual(ev.session_id, "cur1")
+
+        code, out, _ = format_response("cursor", "pre_tool_use", HookDecision(action="block", reason="no"))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["permission"], "deny")
+
+        code, out, _ = format_response("cursor", "stop", HookDecision(action="block", reason="fix ruff"))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), {"followup_message": "fix ruff"})
+
+
+class ShellGuardTest(unittest.TestCase):
+    def test_blocks_no_verify_variants(self):
+        for cmd in (
+            "git commit --no-verify -m 'feat: x'",
+            "git commit -n -m 'feat: x'",
+            "git commit -anm 'feat: x'",
+            "git -C . commit --no-verify -m 'feat: x'",
+            "git add . && git commit -n -m 'feat: x'",
+            "git merge --no-verify feat/foo",
+        ):
+            with self.subTest(cmd=cmd):
+                res = check_shell_command(cmd, REPO_ROOT)
+                self.assertEqual(res.action, "block")
+                self.assertEqual(res.check_id, "no-verify")
+
+    def test_allows_false_positive_prone_commands(self):
+        for cmd in (
+            'git commit -m "docs(hooks): explain why --no-verify and -n are blocked"',
+            "git commit -m-n",
+            "git log -n 5 --oneline",
+            "git cherry-pick -n abc123",
+            "git revert -n abc123",
+            "git add -n .",
+            "pytest -k test_no_verify",
+            "git push origin feat/maintain-hooks",
+            "git push --dry-run origin main",
+            "BMAD_ALLOW_MAIN_PUSH=1 git push origin dev:main",
+            'gh pr create --base dev --title "feat(hooks): add Claude, Codex, and Cursor shims"',
+        ):
+            with self.subTest(cmd=cmd):
+                res = check_shell_command(cmd, REPO_ROOT)
+                self.assertEqual(res.action, "allow", f"unexpected block: {res.reason}")
+
+    def test_blocks_main_push_variants(self):
+        for cmd in (
+            "git push origin main",
+            "git push origin dev:main",
+            "git push origin +HEAD:refs/heads/main",
+            "git push --all",
+            "git push --mirror",
+        ):
+            with self.subTest(cmd=cmd):
+                res = check_shell_command(cmd, REPO_ROOT)
+                self.assertEqual(res.action, "block")
+                self.assertEqual(res.check_id, "main-push")
+
+        with mock.patch("tools.hooks.checks.pre_tool._current_branch", return_value="main"):
+            res = check_shell_command("git push", REPO_ROOT)
+            self.assertEqual(res.action, "block")
+            self.assertEqual(res.check_id, "main-push")
+
+            commit_res = check_shell_command("git commit -m 'feat: x'", REPO_ROOT)
+            self.assertEqual(commit_res.action, "block")
+            self.assertEqual(commit_res.check_id, "main-commit")
+
+    def test_blocks_attribution_and_bad_pr_base(self):
+        cmd = 'git commit -m "feat: add hooks\n\nCo-Authored-By: Claude <noreply@anthropic.com>"'
+        self.assertEqual(check_shell_command(cmd, REPO_ROOT).check_id, "attribution")
+
+        heredoc = "git commit -F - <<'EOF'\nfeat: add hooks\n\n🤖 Generated with Claude Code\nEOF"
+        self.assertEqual(check_shell_command(heredoc, REPO_ROOT).check_id, "attribution")
+
+        # Human co-author is allowed.
+        human = 'git commit -m "feat: add hooks\n\nCo-Authored-By: Brian <bmadcode@gmail.com>"'
+        self.assertEqual(check_shell_command(human, REPO_ROOT).action, "allow")
+
+        self.assertEqual(check_shell_command("gh pr create --base main --title x", REPO_ROOT).check_id, "pr-base")
+        self.assertEqual(check_shell_command("gh pr create --title x", REPO_ROOT).check_id, "pr-base")
+
+
+class FileEditAndLintGuardTest(unittest.TestCase):
+    def test_blocks_dogfood_runtime_and_vendored_paths(self):
+        blocked = (
+            (".agents/skills/bmad/SKILL.md", "dogfood-edit"),
+            (".claude/skills/bmad-build/SKILL.md", "dogfood-edit"),
+            (".codex/skills/bmad/SKILL.md", "dogfood-edit"),
+            (".cursor/skills/bmad/SKILL.md", "dogfood-edit"),
+            ("_bmad/scripts/setup_check.py", "bmad-runtime-edit"),
+            ("_bmad/method/scripts/tickets.py", "bmad-runtime-edit"),
+            ("_bmad/_rendered/bmad-build.md", "bmad-runtime-edit"),
+            ("_bmad/config.toml", "bmad-runtime-edit"),
+            ("skills/method/bmad-agent-po/scripts/frontmatter.py", "vendored-frontmatter"),
+        )
+        for rel, expected_id in blocked:
+            with self.subTest(rel=rel):
+                res = check_file_edit((rel,), REPO_ROOT)
+                self.assertEqual(res.action, "block")
+                self.assertEqual(res.check_id, expected_id)
+
+        # Windows backslash absolute paths are normalized identically.
+        win_root = Path("C:/work/bmad")
+        self.assertEqual(
+            lexical_relpath(r"C:\work\bmad\.claude\skills\bmad\SKILL.md", win_root),
+            ".claude/skills/bmad/SKILL.md",
+        )
+        self.assertEqual(
+            check_file_edit((r"C:\work\bmad\.claude\skills\bmad\SKILL.md",), win_root).check_id,
+            "dogfood-edit",
+        )
+
+    def test_allows_custom_memory_canonical_and_hook_configs(self):
+        allowed = (
+            "skills/core-tools/bmad/scripts/frontmatter.py",
+            "skills/method/bmad-build/SKILL.md",
+            "_bmad/custom/config.toml",
+            "_bmad/custom/config.user.toml",
+            "_bmad/custom/bmad-build.toml",
+            "_bmad/memory/notes.md",
+            "_bmad/render/preview.md",
+            "_bmad/knowledge/index.md",
+            ".agents/hooks.json",
+            ".claude/settings.json",
+            ".codex/hooks.json",
+            ".cursor/hooks.json",
+        )
+        for rel in allowed:
+            with self.subTest(rel=rel):
+                res = check_file_edit((rel,), REPO_ROOT)
+                self.assertEqual(res.action, "allow", f"unexpected block for {rel}: {res.reason}")
+
+    def test_lexical_check_does_not_dereference_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            canonical = root / "skills" / "core-tools" / "bmad"
+            canonical.mkdir(parents=True)
+            (canonical / "SKILL.md").write_text("hi\n", encoding="utf-8", newline="\n")
+            link_parent = root / ".claude" / "skills"
+            link_parent.mkdir(parents=True)
+            try:
+                (link_parent / "bmad").symlink_to(canonical, target_is_directory=True)
+            except OSError:
+                self.skipTest("symlinks unavailable in this environment")
+            res = check_file_edit((str(link_parent / "bmad" / "SKILL.md"),), root)
+            self.assertEqual(res.action, "block")
+            self.assertEqual(res.check_id, "dogfood-edit")
+
+    def test_custom_toml_lint_catches_syntax_and_schema_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            custom_dir = root / "_bmad" / "custom"
+            custom_dir.mkdir(parents=True)
+            bad = custom_dir / "config.user.toml"
+            bad.write_text("[core\nbroken = true\n", encoding="utf-8", newline="\n")
+            errs = check_custom_toml(root, ["_bmad/custom/config.user.toml"])
+            self.assertTrue(errs)
+            self.assertIn("invalid TOML", errs[0])
+
+            good = custom_dir / "config.toml"
+            good.write_text('[core]\noutput_folder = "_bmad-output"\n', encoding="utf-8", newline="\n")
+            self.assertEqual(check_custom_toml(root, ["_bmad/custom/config.toml"]), [])
+
+    def test_skill_script_hygiene_ast_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text(
+                '[project]\nrequires-python = ">=3.11"\n', encoding="utf-8", newline="\n"
+            )
+            script = root / "skills" / "demo" / "s" / "scripts" / "bad.py"
+            script.parent.mkdir(parents=True)
+            script.write_text(
+                '# /// script\n# requires-python = ">=3.10"\n# ///\n'
+                "import tomllib\nfrom pathlib import Path\n"
+                'Path("x").write_text("hi", encoding="utf-8")\n'
+                'tomllib.loads(Path("y").read_text(encoding="utf-8"))\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            errs = check_skill_script_hygiene(root, ["skills/demo/s/scripts/bad.py"])
+            joined = "\n".join(errs)
+            self.assertIn("requires-python", joined)
+            self.assertIn("missing explicit newline=", joined)
+            self.assertIn('require "utf-8-sig"', joined)
+
+
+class CommitMsgAndPrePushTest(unittest.TestCase):
+    def test_commit_msg_valid_and_exempt(self):
+        for msg in (
+            "feat(hooks): add Claude, Codex, and Cursor hook shims",
+            "fix: preserve Copilot mention in installer docs",
+            "feat(core)!: breaking change\n\nCo-Authored-By: Brian <bmadcode@gmail.com>",
+            "Merge branch 'dev' into feat/x",
+            'Revert "feat: something"',
+            "fixup! feat(hooks): initial commit",
+            "squash! chore: tidy",
+            "amend! docs: note",
+        ):
+            with self.subTest(msg=msg):
+                self.assertEqual(validate_commit_message(msg), [])
+
+    def test_commit_msg_truncates_git_commit_verbose_scissor(self):
+        verbose_msg = (
+            "feat(hooks): add attribution guard tests\n"
+            "\n"
+            "# Please enter the commit message for your changes.\n"
+            "# ------------------------ >8 ------------------------\n"
+            "diff --git a/tools/tests/test_hooks.py b/tools/tests/test_hooks.py\n"
+            "+Co-Authored-By: Claude <noreply@anthropic.com>\n"
+            "+Generated with Claude Code\n"
+        )
+        self.assertEqual(validate_commit_message(verbose_msg), [])
+
+    def test_commit_msg_rejects_bad_subject_and_ai_attribution(self):
+        self.assertTrue(validate_commit_message("added some stuff"))
+        self.assertTrue(find_attribution_violations("Co-Authored-By: Claude <noreply@anthropic.com>"))
+        self.assertTrue(find_attribution_violations("🤖 Generated with [Claude Code](https://claude.com)"))
+
+    def test_pre_push_blocks_main_and_skips_deletes_and_tags(self):
+        updates = parse_push_updates(f"refs/heads/dev {'a' * 40} refs/heads/main {'b' * 40}\n")
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("BMAD_ALLOW_MAIN_PUSH", None)
+            self.assertEqual(check_push(updates, REPO_ROOT), 1)
+
+        delete_updates = parse_push_updates(f"(delete) {ZERO_SHA} refs/heads/old {'b' * 40}\n")
+        self.assertEqual(check_push(delete_updates, REPO_ROOT), 0)
+
+        tag_updates = parse_push_updates(f"refs/tags/v7.2.0 {'a' * 40} refs/tags/v7.2.0 {ZERO_SHA}\n")
+        self.assertEqual(check_push(tag_updates, REPO_ROOT), 0)
+
+
+class StopGateTest(unittest.TestCase):
+    def setUp(self) -> None:
+        # Scrub inherited GIT_* vars when pytest runs inside a git pre-commit hook.
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        patcher = mock.patch.dict(os.environ, clean_env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _init_temp_repo(self, root: Path) -> None:
+        for cmd in (
+            ["git", "init", "-q"],
+            ["git", "config", "user.email", "test@example.com"],
+            ["git", "config", "user.name", "Test"],
+            ["git", "config", "commit.gpgsign", "false"],
+        ):
+            subprocess.run(cmd, cwd=root, check=True, capture_output=True)
+        (root / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.11"\n', encoding="utf-8", newline="\n")
+        (root / "README.md").write_text("# demo\n", encoding="utf-8", newline="\n")
+        subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-q", "--no-verify", "-m", "chore: init"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+
+    def test_stop_gate_clean_qa_subagent_and_loop_breaker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._init_temp_repo(root)
+
+            # 1. Clean tree -> allow
+            ev = parse_event("claude", "stop", {"session_id": "s1", "cwd": str(root)})
+            self.assertEqual(run_stop_gate(ev, root).action, "allow")
+
+            # 2. Pre-existing dirty file NOT edited in this session (Q&A turn) -> allow
+            bad_py = root / "skills" / "demo" / "s" / "scripts" / "bad.py"
+            bad_py.parent.mkdir(parents=True)
+            bad_py.write_text(
+                'from pathlib import Path\nPath("a").write_text("x", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(run_stop_gate(ev, root).action, "allow")
+
+            # 3. Subagent stop -> allow even when session has edits
+            record_session_edits(root, "s2", "claude", ["skills/demo/s/scripts/bad.py"])
+            sub_ev = parse_event("claude", "stop", {"session_id": "s2", "agent_id": "sub1", "cwd": str(root)})
+            self.assertEqual(run_stop_gate(sub_ev, root).action, "allow")
+
+            # 4. Real session edit with deterministic failure -> blocks ONCE, then loop breaker allows!
+            ev2 = parse_event("claude", "stop", {"session_id": "s2", "cwd": str(root)})
+            first = run_stop_gate(ev2, root)
+            self.assertEqual(first.action, "block")
+            self.assertIn("newline=", first.reason)
+
+            # Same hash -> allowed immediately
+            self.assertEqual(run_stop_gate(ev2, root).action, "allow")
+
+            # Even if agent edits again without fixing (changing hash), max-1-block cap stops infinite loop!
+            bad_py.write_text(
+                'from pathlib import Path\nPath("b").write_text("y", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(run_stop_gate(ev2, root).action, "allow")
+
+            # stop_hook_active=True -> always allows
+            ev_active = parse_event("claude", "stop", {"session_id": "s3", "stop_hook_active": True, "cwd": str(root)})
+            record_session_edits(root, "s3", "claude", ["skills/demo/s/scripts/bad.py"])
+            self.assertEqual(run_stop_gate(ev_active, root).action, "allow")
+
+    def test_post_tool_use_tracks_edits_and_reminds_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._init_temp_repo(root)
+            ev = parse_event(
+                "claude",
+                "post_tool_use",
+                {
+                    "tool_name": "Edit",
+                    "tool_input": {"file_path": str(root / "skills/method/bmad-build/SKILL.md")},
+                    "session_id": "jit1",
+                    "cwd": str(root),
+                },
+            )
+            first = run_post_tool_use(ev, root)
+            self.assertEqual(first.action, "advise")
+            self.assertIn("evals/method/bmad-build/", first.additional_context)
+
+            # Second edit in same session -> silent (no nagging!).
+            second = run_post_tool_use(ev, root)
+            self.assertEqual(second.action, "allow")
+
+    def test_cli_smoke_and_disable_switch(self):
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}})
+        res = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(REPO_ROOT / "tools" / "hooks" / "cli.py"),
+                "--harness",
+                "claude",
+                "--event",
+                "pre_tool_use",
+            ],
+            input=payload,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("--no-verify", res.stderr)
+
+        env = {**os.environ, "BMAD_HOOKS_DISABLE": "1"}
+        res_disabled = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(REPO_ROOT / "tools" / "hooks" / "cli.py"),
+                "--harness",
+                "claude",
+                "--event",
+                "pre_tool_use",
+            ],
+            input=payload,
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(res_disabled.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -62,3 +62,15 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: commit-msg-policy
+        name: validate commit message (Conventional Commits & no attribution)
+        entry: uv run --no-cache --no-project tools/hooks/commit_msg.py
+        language: system
+        stages: [commit-msg]
+      - id: pre-push-guards
+        name: pre-push main guard, help freshness, and docs-site checks
+        entry: uv run --no-cache --no-project tools/hooks/pre_push.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
