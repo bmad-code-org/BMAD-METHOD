@@ -148,6 +148,20 @@ class ShellGuardTest(unittest.TestCase):
         self.assertIsNotNone(_BASH_PARSER, "tree-sitter-bash should be loaded in dev/.venv")
         cmds, _ = _parse_shell_shlex('echo "<<EOF"\ngit commit --no-verify -m "fix: x"')
         self.assertEqual(len(cmds), 2)
+        with mock.patch("tools.hooks.checks.pre_tool._BASH_PARSER", None):
+            # Fallback preserves heredoc boundaries: docs heredoc allowed, PR attribution heredoc blocked.
+            self.assertEqual(check_shell_command("cat <<'EOF'\ngit push origin main\nEOF", REPO_ROOT).action, "allow")
+            self.assertEqual(
+                check_shell_command(
+                    "gh pr create --base dev --title x --body-file - <<'EOF'\nGenerated with Claude Code\nEOF",
+                    REPO_ROOT,
+                ).check_id,
+                "attribution",
+            )
+            self.assertEqual(
+                check_shell_command('echo "<<EOF"\ngit commit --no-verify -m "fix: x"', REPO_ROOT).check_id,
+                "no-verify",
+            )
         for cmd in (
             "git commit --no-verify -m 'feat: x'",
             "git commit --no-veri -m 'feat: x'",

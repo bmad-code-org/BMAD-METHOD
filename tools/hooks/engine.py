@@ -190,14 +190,14 @@ def session_state_path(repo_root: Path, session_id: str, harness: str) -> Path:
     return os_cache_dir() / "sessions" / project_hash(repo_root) / f"{key}.json"
 
 
-def session_edits_path(repo_root: Path, session_id: str, harness: str) -> Path:
+def session_edits_dir(repo_root: Path, session_id: str, harness: str) -> Path:
     base = session_state_path(repo_root, session_id, harness)
-    return base.with_name(f"{base.stem}.edits.jsonl")
+    return base.with_name(f"{base.stem}.edits")
 
 
-def session_reminded_path(repo_root: Path, session_id: str, harness: str) -> Path:
+def session_reminded_dir(repo_root: Path, session_id: str, harness: str) -> Path:
     base = session_state_path(repo_root, session_id, harness)
-    return base.with_name(f"{base.stem}.reminded.jsonl")
+    return base.with_name(f"{base.stem}.reminded")
 
 
 def session_baseline_path(repo_root: Path, session_id: str, harness: str) -> Path:
@@ -214,41 +214,37 @@ def save_session_state(repo_root: Path, session_id: str, harness: str, state: di
 
 
 def record_session_edits(repo_root: Path, session_id: str, harness: str, rel_paths: list[str]) -> list[str]:
-    """Append edited paths to an append-only JSONL log so parallel PostToolUse calls cannot clobber each other."""
+    """Write edited paths to a unique per-event file so parallel PostToolUse calls never collide (including on Windows)."""
     if not rel_paths:
         return []
-    log_path = session_edits_path(repo_root, session_id, harness)
+    edits_dir = session_edits_dir(repo_root, session_id, harness)
     try:
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        entry = json.dumps({"ts": int(time.time()), "paths": list(dict.fromkeys(rel_paths))}, ensure_ascii=False)
-        with log_path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write(entry + "\n")
+        edits_dir.mkdir(parents=True, exist_ok=True)
+        entry_path = edits_dir / f"{time.time_ns()}-{secrets.token_hex(6)}.json"
+        payload = {"ts": int(time.time()), "paths": list(dict.fromkeys(rel_paths))}
+        entry_path.write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     except OSError:
         return []
     return get_session_edits(repo_root, session_id, harness)
 
 
 def get_session_edits(repo_root: Path, session_id: str, harness: str) -> list[str]:
-    """Return deduplicated file paths recorded in this session's append-only edit log."""
+    """Return deduplicated file paths recorded in this session's per-event edit directory."""
     seen: list[str] = []
-    log_path = session_edits_path(repo_root, session_id, harness)
-    if log_path.is_file():
-        try:
-            for line in log_path.read_text(encoding="utf-8-sig").splitlines():
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    continue
-                paths = record.get("paths") if isinstance(record, dict) else None
-                if isinstance(paths, list):
-                    for rel in paths:
-                        if isinstance(rel, str) and rel not in seen:
-                            seen.append(rel)
-        except OSError:
-            pass
+    edits_dir = session_edits_dir(repo_root, session_id, harness)
+    if not edits_dir.is_dir():
+        return seen
+    try:
+        files = sorted(edits_dir.glob("*.json"))
+    except OSError:
+        return seen
+    for path in files:
+        record = read_json_safe(path)
+        paths = record.get("paths")
+        if isinstance(paths, list):
+            for rel in paths:
+                if isinstance(rel, str) and rel not in seen:
+                    seen.append(rel)
     return seen
 
 
@@ -299,14 +295,12 @@ def ensure_session_baseline(repo_root: Path, session_id: str, harness: str, *, f
         atomic_write_json(baseline_path, payload)
         if not session_id:
             # Avoid inheriting stale edits/reminders across anonymous sessions sharing `<harness>-default`.
-            for stale_path in (
-                session_edits_path(repo_root, session_id, harness),
-                session_reminded_path(repo_root, session_id, harness),
+            for stale_dir in (
+                session_edits_dir(repo_root, session_id, harness),
+                session_reminded_dir(repo_root, session_id, harness),
             ):
-                try:
-                    stale_path.unlink(missing_ok=True)
-                except OSError:
-                    pass
+                if stale_dir.is_dir():
+                    shutil.rmtree(stale_dir, ignore_errors=True)
         return
     try:
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
@@ -340,26 +334,18 @@ def detect_changed_since_baseline(repo_root: Path, baseline: dict[str, str] | No
 
 
 def mark_reminded_once(repo_root: Path, session_id: str, harness: str, key: str) -> bool:
-    """Return True if `key` has not yet been shown in this session, using an append-only log."""
-    log_path = session_reminded_path(repo_root, session_id, harness)
-    seen: set[str] = set()
-    if log_path.is_file():
-        try:
-            for line in log_path.read_text(encoding="utf-8-sig").splitlines():
-                line = line.strip()
-                if line:
-                    seen.add(line)
-        except OSError:
-            pass
-    if key in seen:
-        return False
+    """Return True if `key` has not yet been shown in this session, using atomic exclusive flag creation."""
+    reminded_dir = session_reminded_dir(repo_root, session_id, harness)
+    flag = reminded_dir / f"{hashlib.sha256(key.encode('utf-8')).hexdigest()[:16]}.flag"
     try:
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        with log_path.open("a", encoding="utf-8", newline="\n") as handle:
+        reminded_dir.mkdir(parents=True, exist_ok=True)
+        with flag.open("x", encoding="utf-8", newline="\n") as handle:
             handle.write(key + "\n")
+        return True
+    except FileExistsError:
+        return False
     except OSError:
-        pass
-    return True
+        return False
 
 
 def _normalize_slash(raw: str) -> str:

@@ -131,19 +131,60 @@ def _parse_shell_treesitter(command: str) -> tuple[list[list[str]], list[str]]:
     return commands, heredocs
 
 
-def _parse_shell_shlex(command: str) -> tuple[list[list[str]], list[str]]:
-    """Stdlib `shlex.shlex(punctuation_chars=...)` fallback used only when `.venv` is not synced."""
-    commands: list[list[str]] = []
-    current: list[str] = []
+def _tokenize_line_shlex(line: str) -> list[str]:
     try:
-        lex = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
+        lex = shlex.shlex(line, posix=True, punctuation_chars=";&|<>")
         lex.whitespace_split = False
         lex.whitespace = " \t\r"
         lex.wordchars += "=-./:@+$,~^%{}[]()!*"
-        tokens = list(lex)
+        return list(lex)
     except ValueError:
-        tokens = command.split()
+        return line.split()
 
+
+def _parse_shell_shlex(command: str) -> tuple[list[list[str]], list[str]]:
+    """Stdlib `shlex.shlex(punctuation_chars=...)` fallback used only when `.venv` is not synced."""
+    commands: list[list[str]] = []
+    heredocs: list[str] = []
+    pending_delims: list[tuple[str, bool]] = []  # (delimiter, strip_tabs)
+    body_lines: list[str] = []
+    command_lines: list[str] = []
+
+    for line in command.splitlines():
+        if pending_delims:
+            delim, strip_tabs = pending_delims[0]
+            candidate = line.lstrip("\t") if strip_tabs else line
+            if candidate == delim:
+                heredocs.append("\n".join(body_lines))
+                body_lines = []
+                pending_delims.pop(0)
+            else:
+                body_lines.append(line)
+            continue
+
+        command_lines.append(line)
+        line_tokens = _tokenize_line_shlex(line)
+        idx = 0
+        while idx < len(line_tokens):
+            if line_tokens[idx] == "<<" and idx + 1 < len(line_tokens):
+                nxt = line_tokens[idx + 1]
+                if nxt == "-" and idx + 2 < len(line_tokens):
+                    pending_delims.append((line_tokens[idx + 2], True))
+                    idx += 3
+                    continue
+                if nxt.startswith("-") and len(nxt) > 1:
+                    pending_delims.append((nxt[1:], True))
+                else:
+                    pending_delims.append((nxt, False))
+                idx += 2
+                continue
+            idx += 1
+
+    if body_lines:
+        heredocs.append("\n".join(body_lines))
+
+    tokens = _tokenize_line_shlex("\n".join(command_lines))
+    current: list[str] = []
     for tok in tokens:
         if tok in _SHLEX_SEPARATORS:
             if current:
@@ -153,7 +194,7 @@ def _parse_shell_shlex(command: str) -> tuple[list[list[str]], list[str]]:
             current.append(tok)
     if current:
         commands.append(current)
-    return commands, []
+    return commands, heredocs
 
 
 def parse_shell_commands(command: str) -> tuple[list[list[str]], list[str]]:
