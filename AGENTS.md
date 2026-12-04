@@ -7,7 +7,7 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 - Use Conventional Commits for every commit.
 - No tool or model attribution, anywhere.
 - Push only when explicitly requested. Commit first; the worktree must be clean with no untracked files.
-- Never bypass pre-commit hooks with `--no-verify`; if `pre-commit` is not on `PATH`, prefix `.venv/bin`.
+- Never bypass pre-commit hooks with `--no-verify`.
 - Pull requests: branch from and target `dev` branch. Verify with `gh pr view` after creating.
 - Never push to `main` except by following `tools/release.md`. Legacy npm installer is maintained separately on `V6.12` branch.
 
@@ -18,7 +18,7 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 
 ## Running and verifying
 
-- Before reporting work done or opening a PR, run the full CI-equivalent suite: `uv run --frozen tools/quality.py` (pre-commit linters, strict validators, `pytest`, help freshness, and `docs-site` checks).
+- After editing code or skills — and before reporting work done, committing, or opening a PR — run `uv run --frozen tools/quality.py` and fix anything it reports (pre-commit linters, strict validators, `pytest`, help freshness, and `docs-site` checks).
 - For faster iteration while editing: `uv run tools/validate_skills.py --strict` and `uv run --frozen python -B -m pytest`.
 - `tools/quality.py` does not run per-skill structural pre-pass; run `uv run skills/toolsmith/bmad-toolsmith/scripts/prepass.py <skill-dir>` on every edited skill directory.
 
@@ -31,7 +31,7 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 - Automated tests assert outcomes produced by deterministic code. Do not write automated tests for LLM output or skill prompt prose; repo-wide structural and hygiene invariants live in `tools/tests/`.
 - `skills/core-tools/` must stay 100% module-agnostic (no `method` ticket-tree, PRD/epic, or module-specific concepts).
 - When changing skill behavior, CLI flags, or config options, update the matching `docs/` pages and module `help/` files.
-- Shipped scripts under `skills/**/scripts/` run standalone via `uv run` with PEP 723 inline metadata (`requires-python = ">=3.11"`), exit non-zero on failure, and follow cross-platform I/O hygiene enforced by `tools/tests/test_file_io_hygiene.py` (`encoding="utf-8"` or `"utf-8-sig"` for TOML/JSON/CSV/frontmatter, `newline="\n"` on writes, explicit `encoding=` on `subprocess(..., text=True)`, unique temp names for atomic writes, and Windows UTF-8 stdout/stderr reconfigure in CLI `__main__`).
+- Shipped scripts under `skills/**/scripts/` run standalone via `uv run` with PEP 723 inline metadata (`requires-python = ">=3.11"`) and exit non-zero on failure.
 - Read and write frontmatter in scripts through `frontmatter.py` (`skills/core-tools/bmad/scripts/frontmatter.py`, vendored byte-for-byte into a skill's `scripts/frontmatter.py` via `skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py`). Do not write YAML parsers by hand.
 
 ## Skill authoring

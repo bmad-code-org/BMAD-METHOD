@@ -21,7 +21,7 @@ TOOLS_DIR = REPO_ROOT / "tools"
 def _production_py_files() -> list[Path]:
     files = list(sorted(SKILLS_DIR.rglob("*.py")))
     for path in sorted(TOOLS_DIR.rglob("*.py")):
-        if "/tests/" not in path.as_posix() and not path.name.startswith("test_"):
+        if "tests" not in path.relative_to(TOOLS_DIR).parts and not path.name.startswith("test_"):
             files.append(path)
     return files
 
@@ -178,12 +178,22 @@ class FileIoHygieneTest(unittest.TestCase):
                     or (isinstance(node.func, ast.Name) and node.func.id == "reconfigure")
                 )
             ]
-            if not reconfig_calls:
+            has_stdout_ref = any(
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "sys"
+                and node.attr == "stdout"
+                for node in ast.walk(tree)
+            )
+            utf8_reconfig = [
+                call for call in reconfig_calls if (_call_str_arg(call, 0, "encoding") or "").lower() == "utf-8"
+            ]
+            if not utf8_reconfig or not has_stdout_ref:
                 violations.append(
                     f"{rel}: CLI script missing sys.stdout.reconfigure(encoding='utf-8', errors=...) for Windows pipes"
                 )
                 continue
-            for call in reconfig_calls:
+            for call in utf8_reconfig:
                 if "errors" not in {kw.arg for kw in call.keywords}:
                     violations.append(
                         f"{rel}:{call.lineno}: reconfigure() should pass errors=getattr(stream, 'errors', None) or 'strict'"
@@ -203,10 +213,14 @@ class FileIoHygieneTest(unittest.TestCase):
                     and node.args
                 ):
                     arg = node.args[0]
+                    is_fixed_left = isinstance(arg, ast.BinOp) and (
+                        isinstance(arg.left, ast.Constant)
+                        or (isinstance(arg.left, ast.Attribute) and arg.left.attr == "suffix")
+                    )
                     is_tmp = (
                         isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value.endswith(".tmp")
                     ) or (
-                        isinstance(arg, ast.BinOp)
+                        is_fixed_left
                         and isinstance(arg.right, ast.Constant)
                         and isinstance(arg.right.value, str)
                         and arg.right.value.endswith(".tmp")
