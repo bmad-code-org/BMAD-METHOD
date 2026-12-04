@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BOM = b"\xef\xbb\xbf"
@@ -68,7 +69,10 @@ class Utf8BomBehaviorTests(unittest.TestCase):
     def test_check_help_freshness_reads_bom_toml_from_disk_and_git_snapshot(self):
         freshness = _load_module("_bom_test_help_freshness", "tools/check_help_freshness.py")
         content = '[skill]\nbmod = "bmod-demo"\n\n[skill.help]\nphase = "plan"\nwhen = "testing"\n'
-        with tempfile.TemporaryDirectory() as tmp:
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        git_env["GIT_CONFIG_GLOBAL"] = os.devnull
+        git_env["GIT_CONFIG_NOSYSTEM"] = "1"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, git_env, clear=True):
             repo = Path(tmp)
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
             subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
@@ -76,7 +80,21 @@ class Utf8BomBehaviorTests(unittest.TestCase):
             bmod = repo / "bmod.toml"
             bmod.write_bytes(BOM + content.encode("utf-8"))
             subprocess.run(["git", "add", "bmod.toml"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-q", "-m", "add bom bmod"], cwd=repo, check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "core.hooksPath=.git/hooks",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-q",
+                    "-m",
+                    "add bom bmod",
+                ],
+                cwd=repo,
+                check=True,
+            )
 
             disk = freshness._read_toml_snapshot(repo, "bmod.toml", None)
             staged = freshness._read_toml_snapshot(repo, "bmod.toml", ":0")
