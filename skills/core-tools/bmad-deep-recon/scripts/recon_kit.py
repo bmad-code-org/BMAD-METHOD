@@ -500,11 +500,12 @@ def cmd_slug(args) -> int:
     if not slug:
         print("error: topic slugified to an empty string", file=sys.stderr)
         return 2
-    folder = (
-        args.pattern.replace("{research_type}", args.type)
-        .replace("{topic_slug}", slug)
-        .replace("{date}", args.date or date.today().isoformat())
-    )
+    values = {
+        "{research_type}": args.type,
+        "{topic_slug}": slug,
+        "{date}": args.date or date.today().isoformat(),
+    }
+    folder = re.sub(r"\{(?:research_type|topic_slug|date)\}", lambda m: values[m.group(0)], args.pattern)
     return out({"topic_slug": slug, "folder": folder}, 0)
 
 

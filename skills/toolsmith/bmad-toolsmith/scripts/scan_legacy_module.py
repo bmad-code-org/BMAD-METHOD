@@ -145,7 +145,7 @@ def config_key(key: str, spec: dict) -> dict:
 def read_help_rows(path: Path | None) -> list[dict]:
     if path is None:
         return []
-    with path.open(encoding="utf-8", newline="") as handle:
+    with path.open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     return [
         {"skill": row.get("skill", ""), **{k: v for k, v in row.items() if k != "skill" and k is not None}}
@@ -246,4 +246,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

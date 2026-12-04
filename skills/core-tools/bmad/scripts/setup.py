@@ -1816,7 +1816,7 @@ def read_retired_file(folder: Path) -> ParsedRetired:
     if not path.is_file():
         return ParsedRetired()
     try:
-        data = parse_toml(path.read_bytes().decode("utf-8"), path)
+        data = parse_toml(path.read_bytes().decode("utf-8-sig"), path)
     except (OSError, UnicodeError) as error:
         raise Exception(f"cannot read {path}: {error}") from error
     renamed = parse_renamed(data.get("renamed"), path)
@@ -2253,7 +2253,7 @@ def read_source_file(source: str, update_source: str, *, timeout: float = 10) ->
 def parse_source_record_details(source: str, raw: bytes) -> tuple[str, str, str]:
     """The `[bmod]` version, pre-install message, and optional changelog URL of a source record."""
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
     except UnicodeError as error:
         raise Exception(f"invalid source bmod file {source}: {error}") from error
     table = parse_toml(text, source).get("bmod")

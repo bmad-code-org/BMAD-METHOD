@@ -111,7 +111,9 @@ def scalar(meta: dict, key: str, default: str | None = "") -> str | None:
 
 
 def run_gh(args: list[str]) -> str:
-    return subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True, timeout=TIMEOUT).stdout
+    return subprocess.run(
+        ["gh", "api", *args], capture_output=True, text=True, encoding="utf-8", check=True, timeout=TIMEOUT
+    ).stdout
 
 
 def fetch_url(url: str) -> str:
@@ -728,4 +730,7 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main(sys.argv[1:]))

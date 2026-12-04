@@ -69,7 +69,7 @@ CANARY_PREFIX = "TRIGGER-LOADED-"
 
 def parse_skill_md(skill_path: Path) -> tuple[str, str]:
     """Return (name, description) from SKILL.md frontmatter."""
-    text = (skill_path / "SKILL.md").read_text(encoding="utf-8")
+    text = (skill_path / "SKILL.md").read_text(encoding="utf-8-sig")
     try:
         block, _ = frontmatter.split(text)
     except ValueError:
@@ -291,4 +291,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())
