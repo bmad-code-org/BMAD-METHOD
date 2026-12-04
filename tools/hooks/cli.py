@@ -24,6 +24,22 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+
+def _attach_venv_site_packages(repo_root: Path) -> None:
+    """Make synced `.venv` packages (e.g. `tree-sitter-bash`) importable under `uv run --no-project`."""
+    venv = repo_root / ".venv"
+    if not venv.is_dir():
+        return
+    py_ver = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    for candidate in (venv / "lib" / py_ver / "site-packages", venv / "Lib" / "site-packages"):
+        if candidate.is_dir():
+            s = str(candidate)
+            if s not in sys.path:
+                sys.path.append(s)
+
+
+_attach_venv_site_packages(REPO_ROOT)
+
 from tools.hooks.adapter import EVENTS, HARNESSES, HookDecision, format_response, parse_event  # noqa: E402
 from tools.hooks.checks.post_tool import run_post_tool_use  # noqa: E402
 from tools.hooks.checks.pre_tool import run_pre_tool_use  # noqa: E402

@@ -7,6 +7,7 @@ import re
 import shlex
 import sys
 from pathlib import Path
+from typing import Any
 
 from tools.hooks.adapter import HookDecision, HookEvent
 from tools.hooks.checks._lint import CANONICAL_FRONTMATTER, VENDORED_FRONTMATTER_PATHS
@@ -19,6 +20,17 @@ from tools.hooks.engine import (
     lexical_relpath,
     run_git,
 )
+
+try:
+    import tree_sitter_bash as _ts_bash
+    from tree_sitter import Language as _TSLanguage
+    from tree_sitter import Parser as _TSParser
+
+    _BASH_PARSER: Any = _TSParser(_TSLanguage(_ts_bash.language()))
+except Exception:  # noqa: BLE001 — fallback to stdlib shlex before `uv sync`
+    _BASH_PARSER = None
+
+_BMAD_GITHUB_REPO = "bmad-code-org/bmad-method"
 
 _DOGFOOD_SKILL_PREFIXES = (
     ".agents/skills/",
@@ -39,7 +51,7 @@ _BLOCKED_BMAD_PREFIXES = ("_bmad/scripts/", "_bmad/_rendered/")
 _BLOCKED_BMAD_MODULE_SCRIPTS_RE = re.compile(r"^_bmad/[^/]+/scripts/")
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$")
-_HEREDOC_START_RE = re.compile(r"<<(-)?\s*(?:'([^']+)'|\"([^\"]+)\"|([A-Za-z0-9_.-]+))")
+_DOUBLE_QUOTE_ESCAPE_RE = re.compile(r'\\(["\\$`\n])')
 _GIT_GLOBAL_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"})
 _COMMIT_VALUE_FLAGS = frozenset(
     {
@@ -63,165 +75,114 @@ _COMMIT_VALUE_FLAGS = frozenset(
 )
 _PUSH_VALUE_FLAGS = frozenset({"-o", "--push-option", "--receive-pack", "--exec", "--repo"})
 _GH_GLOBAL_VALUE_FLAGS = frozenset({"-R", "--repo"})
-_SHELL_KEYWORDS = frozenset({"then", "do", "else", "elif", "!", "time", "command", "exec", "nohup", "sudo"})
+_SHELL_WRAPPERS = frozenset({"then", "do", "else", "elif", "!", "time", "command", "exec", "nohup", "sudo"})
 _SUBSHELL_EXES = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
 _VENDORED_SET = frozenset(VENDORED_FRONTMATTER_PATHS)
 _VENDORED_LOWER_SET = frozenset(p.lower() for p in VENDORED_FRONTMATTER_PATHS)
+_SHLEX_SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "\n"})
 
 
-def _strip_heredoc_bodies(command: str) -> tuple[str, list[str]]:
-    """Replace heredoc bodies so lines inside heredocs are never split as commands; return `(stripped, bodies)`."""
-    lines = command.splitlines()
-    out_lines: list[str] = []
-    bodies: list[str] = []
-    pending: list[tuple[str, bool]] = []  # (delimiter, strip_tabs)
-    current_body: list[str] = []
-
-    for line in lines:
-        if pending:
-            delim, strip_tabs = pending[0]
-            candidate = line.lstrip("\t") if strip_tabs else line
-            if candidate == delim:
-                bodies.append("\n".join(current_body))
-                current_body = []
-                pending.pop(0)
-            else:
-                current_body.append(line)
-            continue
-
-        out_lines.append(line)
-        # Only scan outside quotes for heredoc markers.
-        for match in _HEREDOC_START_RE.finditer(line):
-            strip_tabs = bool(match.group(1))
-            delim = match.group(2) or match.group(3) or match.group(4)
-            if delim:
-                pending.append((delim, strip_tabs))
-
-    if current_body:
-        bodies.append("\n".join(current_body))
-    return "\n".join(out_lines), bodies
+def _node_text(node: Any, source: bytes) -> str:
+    return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
 
 
-def split_shell_commands(command: str) -> list[str]:
-    """Split a shell command string on unquoted `&&`, `||`, `&`, `;`, `|`, and newlines (handling `\"` & heredocs)."""
-    stripped, _bodies = _strip_heredoc_bodies(command)
-    segments: list[str] = []
-    buf: list[str] = []
-    quote: str | None = None
-    escaped = False
-    i = 0
-    n = len(stripped)
-
-    while i < n:
-        ch = stripped[i]
-        if escaped:
-            buf.append(ch)
-            escaped = False
-            i += 1
-            continue
-        if quote is None and ch == "\\":
-            buf.append(ch)
-            escaped = True
-            i += 1
-            continue
-        if quote == '"':
-            if ch == "\\" and i + 1 < n and stripped[i + 1] in ('"', "\\", "$", "`", "\n"):
-                buf.append(ch)
-                buf.append(stripped[i + 1])
-                i += 2
-                continue
-            buf.append(ch)
-            if ch == '"':
-                quote = None
-            i += 1
-            continue
-        if quote == "'":
-            buf.append(ch)
-            if ch == "'":
-                quote = None
-            i += 1
-            continue
-        if ch in ("'", '"'):
-            quote = ch
-            buf.append(ch)
-            i += 1
-            continue
-        if ch in (";", "\n"):
-            seg = "".join(buf).strip()
-            if seg:
-                segments.append(seg)
-            buf = []
-            i += 1
-            continue
-        if ch in ("&", "|"):
-            if i + 1 < n and stripped[i + 1] == ch:
-                seg = "".join(buf).strip()
-                if seg:
-                    segments.append(seg)
-                buf = []
-                i += 2
-                continue
-            # Single `&` (background separator) or `|` (pipe), but ignore `>&2` / `2>&1` / `&>` redirections.
-            prev_ch = stripped[i - 1] if i > 0 else ""
-            next_ch = stripped[i + 1] if i + 1 < n else ""
-            if ch == "&" and (prev_ch in (">", "<") or next_ch == ">"):
-                buf.append(ch)
-                i += 1
-                continue
-            seg = "".join(buf).strip()
-            if seg:
-                segments.append(seg)
-            buf = []
-            i += 1
-            continue
-        buf.append(ch)
-        i += 1
-
-    tail = "".join(buf).strip()
-    if tail:
-        segments.append(tail)
-    return segments
+def _unquote_ts_node(node: Any, source: bytes) -> str:
+    t = node.type
+    if t == "raw_string":
+        raw = _node_text(node, source)
+        return raw[1:-1] if len(raw) >= 2 and raw[0] == "'" and raw[-1] == "'" else raw
+    if t == "string":
+        raw = _node_text(node, source)
+        inner = raw[1:-1] if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"' else raw
+        return _DOUBLE_QUOTE_ESCAPE_RE.sub(r"\1", inner)
+    if t == "ansi_c_string":
+        raw = _node_text(node, source)
+        return raw[2:-1] if raw.startswith("$'") and raw.endswith("'") else raw
+    if t in ("concatenation", "command_name"):
+        return "".join(_unquote_ts_node(child, source) for child in node.children)
+    return _node_text(node, source)
 
 
-def _tokenize(segment: str) -> list[str]:
+def _parse_shell_treesitter(command: str) -> tuple[list[list[str]], list[str]]:
+    """Parse Bash syntax via `tree-sitter-bash` into `(command_argvs, heredoc_bodies)`."""
+    source = command.encode("utf-8", errors="replace")
+    tree = _BASH_PARSER.parse(source)
+    commands: list[list[str]] = []
+    heredocs: list[str] = []
+
+    def _walk(node: Any) -> None:
+        if node.type == "heredoc_body":
+            heredocs.append(_node_text(node, source))
+            return
+        if node.type == "command":
+            argv: list[str] = []
+            for child in node.children_by_field_name("name"):
+                tok = _unquote_ts_node(child, source)
+                if tok:
+                    argv.append(tok)
+            for child in node.children_by_field_name("argument"):
+                argv.append(_unquote_ts_node(child, source))
+            if argv:
+                commands.append(argv)
+        for child in node.children:
+            _walk(child)
+
+    _walk(tree.root_node)
+    return commands, heredocs
+
+
+def _parse_shell_shlex(command: str) -> tuple[list[list[str]], list[str]]:
+    """Stdlib `shlex.shlex(punctuation_chars=...)` fallback used only when `.venv` is not synced."""
+    commands: list[list[str]] = []
+    current: list[str] = []
     try:
-        return shlex.split(segment, posix=True)
+        lex = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
+        lex.whitespace_split = False
+        lex.whitespace = " \t\r"
+        lex.wordchars += "=-./:@+$,~^%{}[]()!*"
+        tokens = list(lex)
     except ValueError:
-        return segment.split()
+        tokens = command.split()
+
+    for tok in tokens:
+        if tok in _SHLEX_SEPARATORS:
+            if current:
+                commands.append(current)
+                current = []
+        else:
+            current.append(tok)
+    if current:
+        commands.append(current)
+    return commands, []
 
 
-def _strip_env_and_wrapper(tokens: list[str]) -> tuple[dict[str, str], list[str]]:
-    env_vars: dict[str, str] = {}
+def parse_shell_commands(command: str) -> tuple[list[list[str]], list[str]]:
+    """Extract real command argvs and heredoc bodies using `tree-sitter-bash` (with stdlib `shlex` fallback)."""
+    if _BASH_PARSER is not None:
+        return _parse_shell_treesitter(command)
+    return _parse_shell_shlex(command)
+
+
+def _strip_wrapper_tokens(tokens: list[str]) -> list[str]:
     i = 0
     while i < len(tokens):
-        tok = tokens[i].lstrip("({")
-        if not tok:
-            i += 1
-            continue
-        if tok != tokens[i]:
-            tokens = [*tokens[:i], tok, *tokens[i + 1 :]]
+        tok = tokens[i]
         if tok == "env":
             i += 1
             while i < len(tokens):
                 if tokens[i] in ("-u", "--unset", "-C", "--chdir") and i + 1 < len(tokens):
                     i += 2
                     continue
-                if tokens[i].startswith("-"):
+                if tokens[i].startswith("-") or _ENV_ASSIGN_RE.match(tokens[i]):
                     i += 1
                     continue
                 break
             continue
-        if tok in _SHELL_KEYWORDS:
-            i += 1
-            continue
-        if _ENV_ASSIGN_RE.match(tok):
-            k, _, v = tok.partition("=")
-            env_vars[k] = v
+        if tok in _SHELL_WRAPPERS or _ENV_ASSIGN_RE.match(tok):
             i += 1
             continue
         break
-    cleaned = [t.rstrip(")}") if idx == len(tokens) - 1 else t for idx, t in enumerate(tokens[i:])]
-    return env_vars, [t for t in cleaned if t]
+    return tokens[i:]
 
 
 def _is_no_verify_flag(tok: str) -> bool:
@@ -273,11 +234,7 @@ def _parse_git_subcommand(tokens: list[str]) -> tuple[str | None, list[str], Pat
 
 
 def _hooks_path_override(config_overrides: list[str]) -> bool:
-    for item in config_overrides:
-        key = item.split("=", 1)[0].strip().lower()
-        if key == "core.hookspath":
-            return True
-    return False
+    return any(item.split("=", 1)[0].strip().lower() == "core.hookspath" for item in config_overrides)
 
 
 def _current_branch(repo_root: Path) -> str:
@@ -323,6 +280,23 @@ def _target_is_bmad_repo(target_cwd: Path, repo_root: Path) -> bool:
         return False
 
 
+def _is_bmad_github_repo_slug(repo_arg: str) -> bool:
+    cleaned = repo_arg.strip().lower().rstrip("/")
+    for prefix in (
+        "https://github.com/",
+        "http://github.com/",
+        "github.com/",
+        "ssh://git@github.com/",
+        "git@github.com:",
+    ):
+        if cleaned.startswith(prefix):
+            cleaned = cleaned[len(prefix) :]
+            break
+    if cleaned.endswith(".git"):
+        cleaned = cleaned[:-4]
+    return cleaned == _BMAD_GITHUB_REPO
+
+
 def _check_git_commit(
     rest: list[str], config_overrides: list[str], target_cwd: Path, in_bmad: bool
 ) -> HookDecision | None:
@@ -361,7 +335,6 @@ def _check_git_commit(
             i += 1
             continue
         if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
-            # Inspect combined short flags (e.g. -an, -anm); stop at value-taking or optional-value flags (m/F/C/c/t/u/S).
             shorts = tok[1:]
             for idx, ch in enumerate(shorts):
                 if ch == "n":
@@ -471,7 +444,6 @@ def _check_git_push(
         if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
             for ch in tok[1:]:
                 if ch == "o":
-                    # `-o<push-option>` consumes rest of token; do not treat `n` inside value as `-n`.
                     break
                 if ch == "n":
                     dry_run = True
@@ -485,7 +457,6 @@ def _check_git_push(
 
     if dry_run or not in_bmad or is_check_skipped("main-push"):
         return None
-    # Only honor BMAD_ALLOW_MAIN_PUSH from the real outer shell environment, never inline command text.
     if os.environ.get("BMAD_ALLOW_MAIN_PUSH") == "1":
         return None
 
@@ -509,7 +480,6 @@ def _check_git_push(
                 )
         return None
 
-    # Bare `git push` or `git push <remote>` — check configured remote.<remote>.push refspecs, HEAD, and upstream.
     remote = positional[0] if (positional and not has_repo_flag) else _default_push_remote(target_cwd, branch)
     for spec in _configured_push_refspecs(target_cwd, remote):
         if _normalize_ref_dest(spec, branch) == "main":
@@ -529,34 +499,41 @@ def _check_git_push(
     return None
 
 
-def _parse_gh_pr(tokens: list[str]) -> tuple[str | None, list[str]]:
-    """Return `(pr_subcommand, rest)` when tokens invoke `gh [...global flags] pr <create|edit>`."""
+def _parse_gh_pr(tokens: list[str]) -> tuple[str | None, list[str], str | None]:
+    """Return `(pr_subcommand, rest, explicit_repo)` when tokens invoke `gh [...global flags] pr <create|edit>`."""
     if not tokens:
-        return None, []
+        return None, [], None
     exe = Path(tokens[0]).name.lower()
     if exe not in ("gh", "gh.exe"):
-        return None, []
+        return None, [], None
 
+    explicit_repo: str | None = None
     i = 1
     while i < len(tokens):
         tok = tokens[i]
-        if tok in _GH_GLOBAL_VALUE_FLAGS:
+        if tok in _GH_GLOBAL_VALUE_FLAGS and i + 1 < len(tokens):
+            explicit_repo = tokens[i + 1]
             i += 2
             continue
-        if tok.startswith("--repo=") or tok.startswith("-R"):
+        if tok.startswith("--repo="):
+            explicit_repo = tok.split("=", 1)[1]
+            i += 1
+            continue
+        if tok.startswith("-R") and len(tok) > 2:
+            explicit_repo = tok[2:]
             i += 1
             continue
         if tok.startswith("-"):
             i += 1
             continue
         if tok == "pr" and i + 1 < len(tokens) and tokens[i + 1] in ("create", "edit"):
-            return tokens[i + 1], tokens[i + 2 :]
-        return None, []
-    return None, []
+            return tokens[i + 1], tokens[i + 2 :], explicit_repo
+        return None, [], explicit_repo
+    return None, [], explicit_repo
 
 
 def _check_gh_pr(tokens: list[str], target_cwd: Path, in_bmad: bool) -> tuple[bool, HookDecision | None]:
-    sub, rest = _parse_gh_pr(tokens)
+    sub, rest, explicit_repo = _parse_gh_pr(tokens)
     if sub is None:
         return False, None
 
@@ -565,6 +542,18 @@ def _check_gh_pr(tokens: list[str], target_cwd: Path, in_bmad: bool) -> tuple[bo
     i = 0
     while i < len(rest):
         tok = rest[i]
+        if tok in _GH_GLOBAL_VALUE_FLAGS and i + 1 < len(rest):
+            explicit_repo = rest[i + 1]
+            i += 2
+            continue
+        if tok.startswith("--repo="):
+            explicit_repo = tok.split("=", 1)[1]
+            i += 1
+            continue
+        if tok.startswith("-R") and len(tok) > 2:
+            explicit_repo = tok[2:]
+            i += 1
+            continue
         if tok in ("-B", "--base") and i + 1 < len(rest):
             base_branch = rest[i + 1]
             i += 2
@@ -591,6 +580,9 @@ def _check_gh_pr(tokens: list[str], target_cwd: Path, in_bmad: bool) -> tuple[bo
             continue
         i += 1
 
+    # Explicit `-R` / `--repo` takes precedence over `cwd` when deciding whether this PR targets BMAD-METHOD.
+    pr_in_bmad = _is_bmad_github_repo_slug(explicit_repo) if explicit_repo is not None else in_bmad
+
     if not is_check_skipped("attribution"):
         for text in texts:
             violations = find_attribution_violations(text, strip_comments=False)
@@ -601,7 +593,7 @@ def _check_gh_pr(tokens: list[str], target_cwd: Path, in_bmad: bool) -> tuple[bo
                     reason=f"Blocked: {violations[0]} in `gh pr {sub}` (AGENTS.md: no tool or model attribution, anywhere).",
                 )
 
-    if in_bmad and not is_check_skipped("pr-base"):
+    if pr_in_bmad and not is_check_skipped("pr-base"):
         if base_branch in ("main", "refs/heads/main"):
             return True, HookDecision(
                 action="block",
@@ -627,10 +619,7 @@ def _extract_subshell_command(tokens: list[str]) -> str | None:
     if exe not in _SUBSHELL_EXES:
         return None
     for idx, tok in enumerate(tokens[1:], start=1):
-        if tok in ("-c", "-lc", "-ec", "-euo") and idx + 1 < len(tokens):
-            if "c" in tok:
-                return tokens[idx + 1]
-        elif tok.startswith("-") and not tok.startswith("--") and "c" in tok[1:] and idx + 1 < len(tokens):
+        if tok.startswith("-") and not tok.startswith("--") and "c" in tok[1:] and idx + 1 < len(tokens):
             return tokens[idx + 1]
     return None
 
@@ -641,13 +630,12 @@ def check_shell_command(command: str, repo_root: Path, cwd: str = "", *, _depth:
         return HookDecision(action="allow")
 
     base_cwd = Path(cwd) if cwd and Path(cwd).is_dir() else repo_root
-    _stripped, heredoc_bodies = _strip_heredoc_bodies(command)
+    parsed_commands, heredoc_bodies = parse_shell_commands(command)
     saw_commit_or_pr = False
     saw_pr = False
 
-    for segment in split_shell_commands(command):
-        tokens = _tokenize(segment)
-        _env_vars, cmd_tokens = _strip_env_and_wrapper(tokens)
+    for raw_tokens in parsed_commands:
+        cmd_tokens = _strip_wrapper_tokens(raw_tokens)
         if not cmd_tokens:
             continue
 

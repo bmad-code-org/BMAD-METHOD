@@ -16,7 +16,13 @@ from unittest import mock
 from tools.hooks.adapter import HookDecision, extract_apply_patch_paths, format_response, parse_event
 from tools.hooks.checks._lint import check_custom_toml, check_skill_script_hygiene
 from tools.hooks.checks.post_tool import run_post_tool_use
-from tools.hooks.checks.pre_tool import check_file_edit, check_shell_command, run_pre_tool_use
+from tools.hooks.checks.pre_tool import (
+    _BASH_PARSER,
+    _parse_shell_shlex,
+    check_file_edit,
+    check_shell_command,
+    run_pre_tool_use,
+)
 from tools.hooks.checks.session import run_session_start
 from tools.hooks.checks.stop_gate import run_stop_gate
 from tools.hooks.commit_msg import find_attribution_violations, validate_commit_message
@@ -139,6 +145,9 @@ class AdapterDialectTest(unittest.TestCase):
 
 class ShellGuardTest(unittest.TestCase):
     def test_blocks_no_verify_variants(self):
+        self.assertIsNotNone(_BASH_PARSER, "tree-sitter-bash should be loaded in dev/.venv")
+        cmds, _ = _parse_shell_shlex('echo "<<EOF"\ngit commit --no-verify -m "fix: x"')
+        self.assertEqual(len(cmds), 2)
         for cmd in (
             "git commit --no-verify -m 'feat: x'",
             "git commit --no-veri -m 'feat: x'",
@@ -151,6 +160,8 @@ class ShellGuardTest(unittest.TestCase):
             "git -C . commit --no-verify -m 'feat: x'",
             "git add . && git commit -n -m 'feat: x'",
             'echo "hello \\"" && git commit --no-verify -m x',
+            'echo "<<EOF"\ngit commit --no-verify -m "fix: x"',
+            "cat <<<EOF\ngit commit --no-verify -m x",
             "git push --no-verify origin feat/x",
             "git merge --no-verify feat/foo",
         ):
@@ -285,9 +296,30 @@ class ShellGuardTest(unittest.TestCase):
             "gh pr create --title x",
             "gh pr edit 123 --base main",
             "gh -R bmad-code-org/BMAD-METHOD pr create --base main --title x",
+            "gh pr create --repo bmad-code-org/bmad-method --base main --head feat --title x --body x",
         ):
             with self.subTest(cmd=bad_pr):
                 self.assertEqual(check_shell_command(bad_pr, REPO_ROOT).check_id, "pr-base")
+
+        # Explicit `--repo bmad-code-org/bmad-method` blocks even when run from a scratch directory outside BMAD.
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch = Path(tmp)
+            self.assertEqual(
+                check_shell_command(
+                    "gh pr create --repo bmad-code-org/bmad-method --base main --head feat --title x --body x",
+                    REPO_ROOT,
+                    str(scratch),
+                ).check_id,
+                "pr-base",
+            )
+            # Explicit `--repo other-org/other-repo` targeting another repo is NOT blocked by BMAD's pr-base policy.
+            self.assertEqual(
+                check_shell_command(
+                    "gh pr create --repo other-org/other-repo --base main --head feat --title x --body x",
+                    REPO_ROOT,
+                ).action,
+                "allow",
+            )
 
 
 class FileEditAndLintGuardTest(unittest.TestCase):
@@ -473,18 +505,29 @@ class CommitMsgAndPrePushTest(unittest.TestCase):
         tag_updates = parse_push_updates(f"refs/tags/v7.2.0 {'a' * 40} refs/tags/v7.2.0 {ZERO_SHA}\n")
         self.assertEqual(check_push(tag_updates, REPO_ROOT), 0)
 
-        # pre-commit 4.x consumes stdin and exposes push details via PRE_COMMIT_* env vars.
-        env_updates = updates_from_pre_commit_env(
-            {
-                "PRE_COMMIT_LOCAL_BRANCH": "refs/heads/dev",
-                "PRE_COMMIT_TO_REF": "a" * 40,
-                "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/main",
-                "PRE_COMMIT_FROM_REF": "b" * 40,
-            }
-        )
+        # pre-commit 4.x consumes stdin and exposes push details via PRE_COMMIT_* env vars (end-to-end subprocess check).
+        pre_commit_env = {
+            **{k: v for k, v in os.environ.items() if k != "BMAD_ALLOW_MAIN_PUSH"},
+            "PRE_COMMIT_LOCAL_BRANCH": "refs/heads/dev",
+            "PRE_COMMIT_TO_REF": "a" * 40,
+            "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/main",
+            "PRE_COMMIT_FROM_REF": "b" * 40,
+        }
+        env_updates = updates_from_pre_commit_env(pre_commit_env)
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("BMAD_ALLOW_MAIN_PUSH", None)
             self.assertEqual(check_push(env_updates, REPO_ROOT), 1)
+        proc = subprocess.run(
+            [sys.executable, "-B", str(REPO_ROOT / "tools" / "hooks" / "pre_push.py")],
+            input="",
+            cwd=REPO_ROOT,
+            env=pre_commit_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("main", proc.stderr)
 
         # Missing docs-site/node_modules fails closed when docs-site/ is changed in the push.
         with tempfile.TemporaryDirectory() as tmp:
