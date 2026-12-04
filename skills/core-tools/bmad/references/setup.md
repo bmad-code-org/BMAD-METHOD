@@ -81,7 +81,7 @@ When `first_run` is true, offer a quick tour of installed capabilities (`referen
 
 Use `uv run --no-cache "{skill-root}/scripts/modules.py"` (passing `--project-root "{project-root}" --skill "{skill-root}"` and each `--root "<folder>"`, project folders first) rather than inventing install commands from memory.
 
-**List and add (`catalog`).** Run `modules.py catalog`. Report **Installed** and **Available** modules with summaries, docs links, and any `scope_warning`. When the user chooses a module to add:
+**List and add (`catalog`).** Run `modules.py catalog`. Report **Installed** and **Available** modules with summaries, docs links, and any `scope_warning`. When the chosen module's `source` starts with `plugin:`, offer to add that plugin from the marketplace their BMad came from; once it is loaded, run `bmad setup <code>` (Section 2 above). Otherwise, do these three steps:
 
 1. Run `setup.py --source-record <source> <record_folder>` and quote `pre_install_message` verbatim (if `state` is `could-not-check`, say so).
 2. Show the exact `source_repo` and scope-matched `install` command for confirmation.
