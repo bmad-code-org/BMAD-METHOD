@@ -43,7 +43,7 @@ Pick the document from the blast radius, never from team size or time; start at 
 - One capability needing shared story contracts, schema or migrations, or state flows against live code: `epic-*` (`arch-epic`).
 - Several capabilities sharing stack, service boundaries, core data ownership, or operational rails: `initiative-*` (`arch-spine`).
 - Several bounded initiatives sharing cross-domain contracts, data sovereignty, or platform topology: `program-*` (`arch-enterprise`).
-- Proposals, evaluations, readiness, transitions, and technical records at any altitude: `solution-design`, `tech-evaluation`, `api-design`, `agent-readiness`, `migration-plan`, `production-readiness`, `decision-record`, `postmortem`, `security-review`.
+- Proposals, evaluations, readiness, transitions, and technical records at any altitude: `solution-design`, `tech-evaluation`, `api-design`, `agent-readiness`, `migration-plan`, `modernization-roadmap`, `production-readiness`, `decision-record`, `postmortem`, `security-review`.
 
 Each template's `description` and `not_for` state which altitude or job it fits, when to offer it, and what to offer instead.
 
