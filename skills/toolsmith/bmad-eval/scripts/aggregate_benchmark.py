@@ -141,11 +141,11 @@ def load_records(path: Path) -> tuple[list[dict], int]:
             if any(p.name == "cwd" and (p.parent / "timing.json").is_file() for p in f.parents if path in p.parents):
                 continue
             try:
-                data.append(json.loads(f.read_text(encoding="utf-8")))
+                data.append(json.loads(f.read_text(encoding="utf-8-sig")))
             except (OSError, json.JSONDecodeError):
                 continue
     else:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         if isinstance(data, dict) and "runs" in data:
             data = data["runs"]
         if not isinstance(data, list):
@@ -264,4 +264,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

@@ -38,6 +38,7 @@ import hashlib
 import html
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -207,8 +208,10 @@ def _load_icons(file: Path = ICON_FILE) -> tuple[dict, dict]:
     """Read the icon sidecar: (category slug -> {hue, glyph}, technique name -> svg).
     A missing or malformed file is non-fatal — everything then uses the fallbacks below."""
     try:
-        data = json.loads(file.read_text(encoding="utf-8"))
+        data = json.loads(file.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
+        return {}, {}
+    if not isinstance(data, dict):
         return {}, {}
     return (data.get("categories") or {}), (data.get("techniques") or {})
 
@@ -691,12 +694,13 @@ def html_doc(rows: list[dict]) -> str:
         )
 
     total = html.escape(f"{len(rows)} techniques across {len(groups)} categories.")
-    return (
-        SELECTOR_TEMPLATE.replace("{{BODY}}", "\n".join(body))
-        .replace("{{CHIPS}}", "".join(chips))
-        .replace("{{GOALBAR}}", goalbar)
-        .replace("{{TOTAL}}", total)
-    )
+    slots = {
+        "{{BODY}}": "\n".join(body),
+        "{{CHIPS}}": "".join(chips),
+        "{{GOALBAR}}": goalbar,
+        "{{TOTAL}}": total,
+    }
+    return re.sub(r"\{\{(?:BODY|CHIPS|GOALBAR|TOTAL)\}\}", lambda m: slots[m.group(0)], SELECTOR_TEMPLATE)
 
 
 def pin_utf8(stream):

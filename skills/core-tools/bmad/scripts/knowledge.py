@@ -367,7 +367,7 @@ def record_document(
         )
         return
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
     except UnicodeError as error:
         problems.append(
             {
@@ -400,7 +400,7 @@ def module_topics(module: Module, problems: list[dict[str, object]]) -> list[dic
     topics: list[dict[str, object]] = []
     for path in found:
         try:
-            read_document(path, folder).decode("utf-8")
+            read_document(path, folder).decode("utf-8-sig")
         except (OSError, ValueError) as error:
             problems.append(
                 {"kind": "document", "skill": folder.name, "document": str(path), "problem": f"{path}: {error}"}
@@ -430,7 +430,7 @@ def module_templates(
             continue
         for path in found:
             try:
-                meta = read_fields(read_document(path, owner).decode("utf-8"))
+                meta = read_fields(read_document(path, owner).decode("utf-8-sig"))
             except (OSError, ValueError) as error:
                 problems.append(
                     {"kind": "document", "skill": owner.name, "document": str(path), "problem": f"{path}: {error}"}
@@ -561,7 +561,7 @@ def parse_routing(module: Module, problems: list[dict[str, object]]) -> dict[str
     if not routing_path.exists() and not routing_path.is_symlink():
         return None
     try:
-        raw = read_document(routing_path, module.folder).decode("utf-8")
+        raw = read_document(routing_path, module.folder).decode("utf-8-sig")
         data = tomllib.loads(raw)
     except (OSError, UnicodeError, ValueError, tomllib.TOMLDecodeError) as error:
         problems.append(
@@ -1076,7 +1076,7 @@ def build_index(
             help_path = module.folder / HELP_NAME
             if help_path.is_file():
                 try:
-                    legacy_help = read_document(help_path, module.folder).decode("utf-8").strip()
+                    legacy_help = read_document(help_path, module.folder).decode("utf-8-sig").strip()
                 except (OSError, UnicodeError, ValueError) as error:
                     problems.append(
                         {

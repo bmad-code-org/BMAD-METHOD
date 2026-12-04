@@ -127,12 +127,16 @@ def write_atomic(path: Path, text: str, *, eol: str = "\n", bom: bool = False) -
     encoded = text.replace("\n", eol).encode("utf-8")
     if bom:
         encoded = codecs.BOM_UTF8 + encoded
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp, "wb") as f:
-        f.write(encoded)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
+    try:
+        with open(tmp, "wb") as f:
+            f.write(encoded)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def append_line(path: Path, text: str, *, eol: str = "\n") -> None:

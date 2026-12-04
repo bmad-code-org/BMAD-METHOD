@@ -462,7 +462,7 @@ def load_cap_table(path: str) -> dict:
     if not file.is_file():
         raise MissingFile(f"cap table not found: {path}")
     try:
-        data = json.loads(file.read_text(encoding="utf-8"))
+        data = json.loads(file.read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as e:
         raise InputError(f"cap table is not valid JSON: {e}") from None
     require(isinstance(data, dict), "cap table must be a JSON object")
@@ -986,4 +986,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

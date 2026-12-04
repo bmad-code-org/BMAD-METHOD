@@ -37,6 +37,7 @@ def _merge_base(repo_root: Path, base_ref: str) -> str:
         cwd=repo_root,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     if res.returncode != 0 or not res.stdout.strip():
@@ -63,11 +64,13 @@ def _read_toml_snapshot(repo_root: Path, rel_path: str, ref: str | None) -> dict
         if not target.is_file():
             return None
         try:
-            return tomllib.loads(target.read_text(encoding="utf-8"))
+            return tomllib.loads(target.read_text(encoding="utf-8-sig"))
         except (OSError, UnicodeError, tomllib.TOMLDecodeError):
             return None
     spec = f":{rel_path}" if ref == ":0" else f"{ref}:{rel_path}"
-    res = subprocess.run(["git", "show", spec], cwd=repo_root, capture_output=True, text=True, check=False)
+    res = subprocess.run(
+        ["git", "show", spec], cwd=repo_root, capture_output=True, text=True, encoding="utf-8-sig", check=False
+    )
     if res.returncode != 0:
         return None
     try:
@@ -88,7 +91,7 @@ def _git_name_status(
         cmd.append(f"{base_ref}...HEAD")
     else:
         cmd.append("HEAD")
-    res = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, check=False)
+    res = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, encoding="utf-8", check=False)
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or f"git diff failed with exit {res.returncode}")
 
@@ -172,7 +175,7 @@ def _has_skill_help_section(bmod_path: Path) -> bool:
     if not bmod_path.is_file():
         return False
     try:
-        data = tomllib.loads(bmod_path.read_text(encoding="utf-8"))
+        data = tomllib.loads(bmod_path.read_text(encoding="utf-8-sig"))
     except tomllib.TOMLDecodeError:
         return False
     skill = data.get("skill")
@@ -193,7 +196,7 @@ def _find_group_record(repo_root: Path, group: str, skill_folder: str) -> str | 
     skill_bmod = group_dir / skill_folder / "bmod.toml"
     if skill_bmod.is_file():
         try:
-            data = tomllib.loads(skill_bmod.read_text(encoding="utf-8"))
+            data = tomllib.loads(skill_bmod.read_text(encoding="utf-8-sig"))
             skill = data.get("skill")
             if isinstance(skill, dict) and skill.get("bmod"):
                 return str(skill["bmod"])
