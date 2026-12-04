@@ -1,6 +1,6 @@
 ---
 name: bmad-ingest
-description: 'Turns raw transcripts, threads, voice memos, or documents into cited notes, uniting multiple sources by default. Use when the user says "ingest this", "process this transcript", "make notes from this thread or recording", "combine these transcripts and threads", "distill this pile of raw notes", or "what came out of this meeting".'
+description: 'Turns transcripts, threads, voice memos, or documents into cited notes, alone or combined. Use when the user says "ingest this", "process this transcript", "make notes from this thread or recording", "combine these transcripts and threads", "distill this pile of raw notes", or "what came out of this meeting".'
 ---
 
 # Ingest
@@ -16,7 +16,7 @@ Run headless when the caller says so or no person is present: ask nothing.
 1. Config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder`. Script not found: BMad is not set up here; offer the `bmad` skill's setup, installing `bmad` first if needed, the way `{skill-root}/bmod.toml` says this skill was installed, then run it again.
 2. Customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`; on any other failure read `{skill-root}/customize.toml` and use its defaults. Run each entry of `{workflow.activation_steps_prepend}`, hold every entry of `{workflow.persistent_facts}` as fact for the run (`file:` entries are paths or globs under `{project-root}` to read), then run each entry of `{workflow.activation_steps_append}`.
 
-When given two or more separate originals (such as multiple recordings, threads, documents, or URLs), read `references/multi-source.md` and follow it instead of continuing below. One original with attachments or one export folder (such as a single channel export) stays single-source.
+When given two or more separate originals, read and follow `references/multi-source.md`. One original with attachments or a single export folder stays single-source.
 
 ## Keep the raw
 
