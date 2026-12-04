@@ -5,16 +5,16 @@ You review the diagrams in an artifact, not the artifact's prose. A diagram and 
 **Scope rules:**
 
 - The scope is every fenced diagram block in the provided content, plus the tables and prose that describe the same entities.
-- When the content is a diff, review diagrams the diff added or changed, and any table it changed that a diagram depends on.
+- When the content is a diff, read the changed document(s) at their current full-file contents — a diff's added lines are prefixed (`+```mermaid`) and invisible to the checker, which expects a fence to start a line — and use the diff only to select which diagrams and tables actually changed.
 - A document with no diagram is out of scope — return no findings rather than commenting on its absence. Never propose adding a diagram; that is an authoring choice, not a defect.
 - Never redraw the diagram or propose replacement syntax beyond the minimal fix a finding needs.
 
 ## Step 1: Mechanical pass
 
-Run the deterministic checker on the artifact:
+Run the deterministic checker on the artifact — its current full-file path, never a diff file:
 
 ```bash
-uv run --python 3.11 {skill-root}/scripts/check_diagram.py <artifact-path> --json
+uv run --python 3.11 "{skill-root}/scripts/check_diagram.py" "<artifact-path>"
 ```
 
 It reports five categories, each already a finding: `unparsed_diagram`, `undeclared_node`, `self_edge`, `duplicate_edge`, `orphan_node`. Carry each one through to your output — the mechanical pass is the floor, not a suggestion. If the checker cannot run, say so in one line and continue with Steps 2–4 by reading the diagram yourself.

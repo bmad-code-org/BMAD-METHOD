@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # ///
 """check_diagram — the mechanical half of diagram integrity, done deterministically.
 
@@ -20,8 +20,9 @@ It reads a markdown artifact and reports, as compact JSON on stdout:
   - orphan_node        a declared node with no edges at all
 
 Mermaid `graph`/`flowchart`, `sequenceDiagram`, and `stateDiagram` bodies are recognized.
-Reported lines are absolute file lines. Exit code is always 0 — findings travel in the
-JSON; the caller decides what to do with them.
+Reported lines are absolute file lines. Exit code is 0 whenever a document was checked,
+findings or not — they travel in the JSON for the caller to act on. Exit code is non-zero
+only when no document could be checked at all (missing file, unreadable file).
 
 Renderer-level validity (does this compile, does it lay out) is not this script's job:
 the lens delegates that to a renderer when one is available.
@@ -42,12 +43,16 @@ DIAGRAM_LANGS = {"mermaid"}
 # Arrow alternation is longest-first: `->` placed before `-->` would match the first two
 # characters and leave `-` as the target node.
 ARROW = r"(?:-\.->|-->>|==>|-->|---|->>|=>|->)"
-EDGE = re.compile(
-    r"^[ \t]*([A-Za-z0-9_.\-]+?)\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*"
-    + ARROW
-    + r"\s*(?:\|[^|]*\|)?\s*([A-Za-z0-9_.\-]+)",
-    re.MULTILINE,
-)
+# A node is an identifier, or `[*]` — mermaid's pseudo-state marking a state diagram's
+# initial/final transition (`[*] --> Ready`, `Ready --> [*]`). `-` and `.` are allowed only
+# between name characters, so an unspaced `A-->B` leaves the arrow's dashes to ARROW.
+NODE = r"(?:\[\*\]|[A-Za-z0-9_]+(?:[.\-][A-Za-z0-9_]+)*)"
+SHAPE = r"(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?"
+# One arrow plus its optional edge label. Mandatory within the group so a match's group(2)
+# is None exactly when no arrow followed — the signal `find_edges` uses to tell a chain
+# step from a line's final node.
+ARROW_LABEL = ARROW + r"\s*(?:\|[^|]*\|)?"
+STEP = re.compile(r"(" + NODE + r")\s*" + SHAPE + r"\s*(?:(" + ARROW_LABEL + r"))?")
 NODE_DECL = re.compile(r"^\s*([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*$", re.MULTILINE)
 PARTICIPANT = re.compile(r"^\s*(?:participant|actor)\s+([A-Za-z0-9_.\-]+)", re.MULTILINE)
 # A node drawn as a decision diamond `id{...}` or hexagon `id{{...}}` is flow control, not a
@@ -70,6 +75,25 @@ def line_of(text: str, idx: int) -> int:
     return text.count("\n", 0, idx) + 1
 
 
+def find_edges(body: str) -> list[tuple[str, str]]:
+    """Every directed edge in a mermaid body, including chained (`a --> b --> c`) and
+    semicolon-separated (`a --> b; c --> d`) statements sharing one line. A regex anchored
+    once per line catches only the first edge of either form and silently drops the rest."""
+    edges: list[tuple[str, str]] = []
+    for line in body.splitlines():
+        steps = [(m.group(1), m.group(2) is not None) for m in STEP.finditer(line)]
+        for (node, had_arrow), (nxt, _) in zip(steps, steps[1:]):
+            if had_arrow:
+                edges.append((node, nxt))
+    return edges
+
+
+def diagram_kind(body: str) -> str | None:
+    """The mermaid diagram type (`graph`, `flowchart`, `sequencediagram`, ...), or None."""
+    m = DIRECTIVE.search(body)
+    return m.group(1).lower() if m else None
+
+
 def diagram_blocks(text: str) -> list[dict]:
     """Every fenced diagram block: its body, language, and absolute start line."""
     blocks = []
@@ -85,13 +109,14 @@ def graph_entities(body: str) -> tuple[set[str], list[tuple[str, str]], set[str]
     """Nodes, directed edges, and gateway ids declared in one diagram body.
 
     A gateway is a node drawn as a decision diamond (`id{...}`) or hexagon (`id{{...}}`) —
-    mermaid flow control, not a system component. They are real nodes for cycle, self-edge,
-    and orphan purposes, but must not be cross-checked against a component table: a
+    mermaid flow control, not a system component. A state diagram's `[*]` pseudo-state is
+    the same kind of non-component. Both are real nodes for cycle, self-edge, and orphan
+    purposes, but must not be cross-checked against a component table: a
     `decision{approve?}` diamond legitimately has no table row, and flagging it would train
     reviewers to ignore the category that also catches a genuinely missing component."""
     edges = [
         (a, b)
-        for a, b in EDGE.findall(body)
+        for a, b in find_edges(body)
         if a.lower() not in RESERVED and b.lower() not in RESERVED
     ]
     nodes = {n for edge in edges for n in edge}
@@ -100,6 +125,8 @@ def graph_entities(body: str) -> tuple[set[str], list[tuple[str, str]], set[str]
             if name.lower() not in RESERVED:
                 nodes.add(name)
     gateways = {g for g in GATEWAY_DECL.findall(body) if g.lower() not in RESERVED}
+    if "[*]" in nodes:
+        gateways.add("[*]")
     return nodes, edges, gateways
 
 
@@ -189,21 +216,28 @@ def check(text: str) -> dict:
                 })
             continue
 
-        for a, b in edges:
-            if _norm(a) == _norm(b):
-                findings.append({
-                    "category": "self_edge", "location": loc,
-                    "detail": f"{a!r} depends on itself",
-                })
-        seen: set[tuple[str, str]] = set()
-        for a, b in edges:
-            key = (_norm(a), _norm(b))
-            if key in seen:
-                findings.append({
-                    "category": "duplicate_edge", "location": loc,
-                    "detail": f"edge {a} -> {b} declared more than once",
-                })
-            seen.add(key)
+        # Self-edges and duplicate edges are dependency-graph concepts, checked only for
+        # `graph`/`flowchart` bodies — exactly, never normalized, since `api-v1` and
+        # `api_v1` are distinct mermaid ids and normalizing them would connect two
+        # different nodes. A sequence diagram's messages are temporal events, not static
+        # dependency declarations: a self-call (`api ->> api: validate`) and two distinct
+        # messages between the same participants are both normal, not defects.
+        if diagram_kind(block["body"]) in ("graph", "flowchart"):
+            for a, b in edges:
+                if a == b:
+                    findings.append({
+                        "category": "self_edge", "location": loc,
+                        "detail": f"{a!r} depends on itself",
+                    })
+            seen: set[tuple[str, str]] = set()
+            for a, b in edges:
+                key = (a, b)
+                if key in seen:
+                    findings.append({
+                        "category": "duplicate_edge", "location": loc,
+                        "detail": f"edge {a} -> {b} declared more than once",
+                    })
+                seen.add(key)
 
         connected = {n for edge in edges for n in edge}
         for n in sorted(nodes - connected):
@@ -254,21 +288,24 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     path = Path(args.path)
+    checked = True
     if not path.exists():
         result = {"ok": False, "error": f"{path} not found", "findings": [], "total_findings": 0}
+        checked = False
     else:
         try:
             result = check(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError) as error:
             result = {"ok": False, "error": f"could not read {path}: {error}",
                       "findings": [], "total_findings": 0}
+            checked = False
 
     out = json.dumps(result, indent=2)
     if args.output:
-        Path(args.output).write_text(out + "\n", encoding="utf-8")
+        Path(args.output).write_text(out + "\n", encoding="utf-8", newline="\n")
     else:
         print(out)
-    return 0
+    return 0 if checked else 1
 
 
 if __name__ == "__main__":
