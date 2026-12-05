@@ -25,13 +25,53 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 
+def _venv_abi_matches(venv: Path) -> bool | None:
+    """Check whether `.venv/pyvenv.cfg` matches the running Python major.minor ABI.
+
+    Returns True on confirmed match, False on mismatch or unreadable/malformed `pyvenv.cfg`,
+    and None when `pyvenv.cfg` is absent.
+    """
+    cfg = venv / "pyvenv.cfg"
+    if not cfg.is_file():
+        return None
+    try:
+        text = cfg.read_text(encoding="utf-8-sig")
+    except OSError:
+        return False
+    values: dict[str, str] = {}
+    for line in text.splitlines():
+        if "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        values[key.strip().lower()] = val.strip()
+    impl = values.get("implementation")
+    if impl and impl.lower() != sys.implementation.name.lower():
+        return False
+    raw_ver = values.get("version_info") or values.get("version") or ""
+    parts = raw_ver.split(".")
+    if len(parts) < 2:
+        return False
+    try:
+        venv_minor = (int(parts[0]), int(parts[1]))
+    except ValueError:
+        return False
+    return venv_minor == (sys.version_info.major, sys.version_info.minor)
+
+
 def _attach_venv_site_packages(repo_root: Path) -> None:
-    """Make synced `.venv` packages (e.g. `tree-sitter-bash`) importable under `uv run --no-project`."""
+    """Make synced `.venv` packages (e.g. `tree-sitter-bash`) importable when Python ABI matches."""
     venv = repo_root / ".venv"
     if not venv.is_dir():
         return
+    abi_match = _venv_abi_matches(venv)
+    if abi_match is False:
+        return
     py_ver = f"python{sys.version_info.major}.{sys.version_info.minor}"
-    for candidate in (venv / "lib" / py_ver / "site-packages", venv / "Lib" / "site-packages"):
+    candidates = [venv / "lib" / py_ver / "site-packages"]
+    # Windows `.venv/Lib/site-packages` has no version segment in its path, so require a confirmed `pyvenv.cfg` match.
+    if abi_match is True:
+        candidates.append(venv / "Lib" / "site-packages")
+    for candidate in candidates:
         if candidate.is_dir():
             s = str(candidate)
             if s not in sys.path:

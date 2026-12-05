@@ -122,6 +122,12 @@ def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
     return raw, dirty, untracked
 
 
+def has_origin_dev(repo_root: Path) -> bool:
+    """Return True when `origin/dev` shares a local merge-base with `HEAD`."""
+    res = run_git(["merge-base", "origin/dev", "HEAD"], repo_root)
+    return res is not None and res.returncode == 0
+
+
 def find_git_dir(repo_root: Path) -> Path | None:
     """Return the per-worktree git metadata directory (`git rev-parse --git-dir`)."""
     res = run_git(["rev-parse", "--git-dir"], repo_root)
@@ -166,15 +172,25 @@ def read_json_safe(path: Path) -> dict[str, Any]:
 
 
 def atomic_write_json(path: Path, data: Any) -> bool:
-    """Write JSON atomically with LF line endings and a random temp suffix."""
+    """Write JSON atomically with LF line endings and a random temp suffix, cleaning up on failure."""
+    payload = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    tmp: Path | None = None
+    replaced = False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.parent / f".{path.name}.{secrets.token_hex(6)}.tmp"
-        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        tmp.write_text(payload, encoding="utf-8", newline="\n")
         os.replace(tmp, path)
+        replaced = True
         return True
     except OSError:
         return False
+    finally:
+        if tmp is not None and not replaced:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def _safe_session_key(session_id: str, harness: str) -> str:

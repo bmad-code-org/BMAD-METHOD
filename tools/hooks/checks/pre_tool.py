@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import shlex
@@ -52,34 +53,273 @@ _BLOCKED_BMAD_MODULE_SCRIPTS_RE = re.compile(r"^_bmad/[^/]+/scripts/")
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$")
 _DOUBLE_QUOTE_ESCAPE_RE = re.compile(r'\\(["\\$`\n])')
-_GIT_GLOBAL_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"})
-_COMMIT_VALUE_FLAGS = frozenset(
-    {
-        "-m",
-        "--message",
+_SHELL_WRAPPERS = frozenset({"then", "do", "else", "elif", "!", "time", "command", "exec", "nohup", "sudo"})
+_SUBSHELL_EXES = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
+_VENDORED_SET = frozenset(VENDORED_FRONTMATTER_PATHS)
+_VENDORED_LOWER_SET = frozenset(p.lower() for p in VENDORED_FRONTMATTER_PATHS)
+_SHLEX_SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "\n"})
+
+
+class _CommandFlagParser(argparse.ArgumentParser):
+    """Non-exiting, stderr-silent `argparse` parser for deterministic `git`/`gh` flag inspection."""
+
+    def __init__(self) -> None:
+        super().__init__(add_help=False, exit_on_error=False, allow_abbrev=False)
+        self._req_long: set[str] = set()
+        self._req_short: set[str] = set()
+        self._bool_long: set[str] = set()
+        self._bool_short: set[str] = set()
+
+    def error(self, message: str) -> Any:
+        raise argparse.ArgumentError(None, message)
+
+    def exit(self, status: int = 0, message: str | None = None) -> Any:
+        raise argparse.ArgumentError(None, message or "")
+
+    def add_argument(self, *args: Any, **kwargs: Any) -> argparse.Action:
+        action = super().add_argument(*args, **kwargs)
+        action_name = kwargs.get("action")
+        nargs = kwargs.get("nargs")
+        is_bool = action_name in ("store_true", "store_false", "store_const", "count") or nargs == 0
+        is_required_val = not is_bool and nargs is None
+        for opt in action.option_strings:
+            if opt.startswith("--"):
+                if is_required_val:
+                    self._req_long.add(opt)
+                elif is_bool:
+                    self._bool_long.add(opt)
+            elif opt.startswith("-") and len(opt) == 2:
+                ch = opt[1]
+                if is_required_val:
+                    self._req_short.add(ch)
+                elif is_bool:
+                    self._bool_short.add(ch)
+        return action
+
+    def _has_bool_equals(self, tok: str) -> bool:
+        """Detect `=val` attached to a registered boolean flag (e.g. Go pflag `-d=true` or `--dry-run=false`)."""
+        if tok.startswith("--") and "=" in tok:
+            return tok.split("=", 1)[0] in self._bool_long
+        if tok.startswith("-") and not tok.startswith("--") and "=" in tok:
+            prefix = tok[1:].split("=", 1)[0]
+            return bool(prefix) and all(ch in self._bool_short for ch in prefix)
+        return False
+
+    def _needs_next_value(self, tok: str) -> tuple[bool, bool, str]:
+        if tok in self._req_long:
+            return True, True, ""
+        if tok.startswith("-") and not tok.startswith("--") and len(tok) >= 2:
+            shorts = tok[1:]
+            for idx, ch in enumerate(shorts):
+                if ch in self._bool_short:
+                    continue
+                if ch in self._req_short:
+                    if idx == len(shorts) - 1:
+                        return True, False, tok[:-1] if len(tok) > 2 else ""
+                    return False, False, ""
+                return False, False, ""
+        return False, False, ""
+
+    def _prepare(self, tokens: list[str]) -> tuple[list[str], list[str]]:
+        """Split at the first real `--` and bind dash-prefixed values for required-value flags."""
+        pre_dd: list[str] = []
+        i = 0
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok == "--":
+                return pre_dd, tokens[i + 1 :]
+            if self._has_bool_equals(tok):
+                i += 1
+                continue
+            takes_next, is_long, prefix = self._needs_next_value(tok)
+            if takes_next:
+                if i + 1 < len(tokens):
+                    nxt = tokens[i + 1]
+                    if nxt.startswith("-"):
+                        pre_dd.append(f"{tok}={nxt}" if is_long else f"{tok}{nxt}")
+                    else:
+                        pre_dd.append(tok)
+                        pre_dd.append(nxt)
+                    i += 2
+                    continue
+                if prefix:
+                    pre_dd.append(prefix)
+                i += 1
+                continue
+            pre_dd.append(tok)
+            i += 1
+        return pre_dd, []
+
+    def parse_tokens(self, tokens: list[str]) -> tuple[argparse.Namespace, list[str], list[str]]:
+        """Parse intermixed options and positionals, preserving `--` and dash-prefixed values."""
+        pre_dd, post_dd = self._prepare(tokens)
+        try:
+            ns, extra = self.parse_known_intermixed_args(pre_dd)
+        except argparse.ArgumentError:
+            ns, _ = self.parse_known_intermixed_args([])
+            extra = pre_dd
+        unknown_flags = [t for t in extra if t.startswith("-")]
+        positionals = [t for t in extra if not t.startswith("-")] + post_dd
+        return ns, positionals, unknown_flags
+
+    def parse_prefix(self, tokens: list[str]) -> tuple[argparse.Namespace, str | None, list[str]]:
+        """Parse only leading options before the first subcommand positional."""
+        prefix_tokens: list[str] = []
+        i = 0
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok == "--":
+                if i + 1 < len(tokens):
+                    ns, _, _ = self.parse_tokens(prefix_tokens)
+                    return ns, tokens[i + 1], tokens[i + 2 :]
+                break
+            takes_next, is_long, _ = self._needs_next_value(tok)
+            if takes_next:
+                if i + 1 < len(tokens):
+                    nxt = tokens[i + 1]
+                    if nxt.startswith("-"):
+                        prefix_tokens.append(f"{tok}={nxt}" if is_long else f"{tok}{nxt}")
+                    else:
+                        prefix_tokens.append(tok)
+                        prefix_tokens.append(nxt)
+                    i += 2
+                    continue
+                break
+            if tok.startswith("-") and tok != "-":
+                prefix_tokens.append(tok)
+                i += 1
+                continue
+            ns, _, _ = self.parse_tokens(prefix_tokens)
+            return ns, tok, tokens[i + 1 :]
+        ns, _, _ = self.parse_tokens(prefix_tokens)
+        return ns, None, []
+
+
+def _build_git_global_parser() -> _CommandFlagParser:
+    p = _CommandFlagParser()
+    p.add_argument("-C", dest="chdir", action="append", default=[])
+    p.add_argument("-c", "--config-env", dest="config", action="append", default=[])
+    p.add_argument("--git-dir", "--work-tree", "--namespace", dest="ignored", action="append", default=[])
+    for short in ("-v", "-h", "-p", "-P"):
+        p.add_argument(short, action="store_true")
+    return p
+
+
+def _build_git_commit_parser() -> _CommandFlagParser:
+    p = _CommandFlagParser()
+    p.add_argument("-n", "--no-verify", dest="no_verify", action="store_true")
+    p.add_argument("-m", "--message", "--trailer", dest="messages", action="append", default=[])
+    p.add_argument(
         "-F",
         "--file",
         "-C",
         "--reuse-message",
         "-c",
         "--reedit-message",
+        "-t",
+        "--template",
+        "-U",
+        "--unified",
         "--fixup",
         "--squash",
         "--author",
         "--date",
-        "--template",
-        "-t",
         "--cleanup",
-        "--trailer",
-    }
-)
-_PUSH_VALUE_FLAGS = frozenset({"-o", "--push-option", "--receive-pack", "--exec", "--repo"})
-_GH_GLOBAL_VALUE_FLAGS = frozenset({"-R", "--repo"})
-_SHELL_WRAPPERS = frozenset({"then", "do", "else", "elif", "!", "time", "command", "exec", "nohup", "sudo"})
-_SUBSHELL_EXES = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
-_VENDORED_SET = frozenset(VENDORED_FRONTMATTER_PATHS)
-_VENDORED_LOWER_SET = frozenset(p.lower() for p in VENDORED_FRONTMATTER_PATHS)
-_SHLEX_SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "\n"})
+        "--inter-hunk-context",
+        "--pathspec-from-file",
+        dest="ignored",
+        action="append",
+        default=[],
+    )
+    # Optional attached values (`-uno`, `-S<keyid>`): never confuse `-uno` with `-n`.
+    p.add_argument("-u", nargs="?", const="")
+    p.add_argument("-S", nargs="?", const="")
+    for short in ("-a", "-e", "-i", "-o", "-p", "-q", "-s", "-v", "-z"):
+        p.add_argument(short, action="store_true")
+    return p
+
+
+def _build_git_push_parser() -> _CommandFlagParser:
+    p = _CommandFlagParser()
+    p.add_argument("--no-verify", dest="no_verify", action="store_true")
+    p.add_argument("-n", "--dry-run", dest="dry_run", action="store_true")
+    p.add_argument("--all", "--branches", "--mirror", dest="push_all", action="store_true")
+    p.add_argument("--repo", dest="repo", default=None)
+    p.add_argument(
+        "-o",
+        "--push-option",
+        "--receive-pack",
+        "--exec",
+        "--recurse-submodules",
+        dest="ignored",
+        action="append",
+        default=[],
+    )
+    for short in ("-v", "-q", "-d", "-f", "-u", "-4", "-6"):
+        p.add_argument(short, action="store_true")
+    return p
+
+
+def _build_git_no_verify_parser() -> _CommandFlagParser:
+    p = _CommandFlagParser()
+    p.add_argument("--no-verify", dest="no_verify", action="store_true")
+    p.add_argument("-m", "--message", "-F", "--file", dest="ignored", action="append", default=[])
+    return p
+
+
+def _build_gh_global_parser() -> _CommandFlagParser:
+    p = _CommandFlagParser()
+    p.add_argument("-R", "--repo", dest="repo", default=None)
+    return p
+
+
+def _build_gh_pr_parser() -> _CommandFlagParser:
+    p = _CommandFlagParser()
+    p.add_argument("-R", "--repo", dest="repo", default=None)
+    p.add_argument("-B", "--base", dest="base", default=None)
+    p.add_argument("-b", "--body", "-t", "--title", dest="texts", action="append", default=[])
+    p.add_argument(
+        "-a",
+        "--assignee",
+        "--attach",
+        "-F",
+        "--body-file",
+        "-H",
+        "--head",
+        "-l",
+        "--label",
+        "-m",
+        "--milestone",
+        "-p",
+        "--project",
+        "--recover",
+        "-r",
+        "--reviewer",
+        "-T",
+        "--template",
+        "--add-assignee",
+        "--add-label",
+        "--add-project",
+        "--add-reviewer",
+        "--remove-assignee",
+        "--remove-label",
+        "--remove-project",
+        "--remove-reviewer",
+        dest="ignored",
+        action="append",
+        default=[],
+    )
+    for short in ("-d", "-e", "-f", "-w"):
+        p.add_argument(short, action="store_true")
+    return p
+
+
+_GIT_GLOBAL_PARSER = _build_git_global_parser()
+_GIT_COMMIT_PARSER = _build_git_commit_parser()
+_GIT_PUSH_PARSER = _build_git_push_parser()
+_GIT_NO_VERIFY_PARSER = _build_git_no_verify_parser()
+_GH_GLOBAL_PARSER = _build_gh_global_parser()
+_GH_PR_PARSER = _build_gh_pr_parser()
 
 
 def _node_text(node: Any, source: bytes) -> str:
@@ -131,61 +371,52 @@ def _parse_shell_treesitter(command: str) -> tuple[list[list[str]], list[str]]:
     return commands, heredocs
 
 
-def _tokenize_line_shlex(line: str) -> list[str]:
+def _tokenize_shlex(text: str) -> list[str]:
     try:
-        lex = shlex.shlex(line, posix=True, punctuation_chars=";&|<>")
+        lex = shlex.shlex(text, posix=True, punctuation_chars=";&|<>")
         lex.whitespace_split = False
         lex.whitespace = " \t\r"
         lex.wordchars += "=-./:@+$,~^%{}[]()!*"
         return list(lex)
     except ValueError:
-        return line.split()
+        return text.split()
 
 
 def _parse_shell_shlex(command: str) -> tuple[list[list[str]], list[str]]:
-    """Stdlib `shlex.shlex(punctuation_chars=...)` fallback used only when `.venv` is not synced."""
-    commands: list[list[str]] = []
+    """Minimal stdlib `shlex` fallback used only when `tree-sitter-bash` is unavailable."""
     heredocs: list[str] = []
-    pending_delims: list[tuple[str, bool]] = []  # (delimiter, strip_tabs)
-    body_lines: list[str] = []
-    command_lines: list[str] = []
-
-    for line in command.splitlines():
-        if pending_delims:
-            delim, strip_tabs = pending_delims[0]
-            candidate = line.lstrip("\t") if strip_tabs else line
-            if candidate == delim:
-                heredocs.append("\n".join(body_lines))
-                body_lines = []
-                pending_delims.pop(0)
-            else:
-                body_lines.append(line)
-            continue
-
-        command_lines.append(line)
-        line_tokens = _tokenize_line_shlex(line)
-        idx = 0
-        while idx < len(line_tokens):
-            if line_tokens[idx] == "<<" and idx + 1 < len(line_tokens):
-                nxt = line_tokens[idx + 1]
-                if nxt == "-" and idx + 2 < len(line_tokens):
-                    pending_delims.append((line_tokens[idx + 2], True))
-                    idx += 3
-                    continue
-                if nxt.startswith("-") and len(nxt) > 1:
-                    pending_delims.append((nxt[1:], True))
+    if "<<" in command:
+        cmd_lines: list[str] = []
+        pending: list[tuple[str, bool]] = []
+        body: list[str] = []
+        for line in command.splitlines():
+            if pending:
+                delim, strip_tabs = pending[0]
+                if (line.lstrip("\t") if strip_tabs else line) == delim:
+                    heredocs.append("\n".join(body))
+                    body = []
+                    pending.pop(0)
                 else:
-                    pending_delims.append((nxt, False))
-                idx += 2
+                    body.append(line)
                 continue
-            idx += 1
+            cmd_lines.append(line)
+            if "<<" not in line:
+                continue
+            toks = _tokenize_shlex(line)
+            for idx, tok in enumerate(toks):
+                if tok == "<<" and idx + 1 < len(toks):
+                    nxt = toks[idx + 1]
+                    if nxt == "-" and idx + 2 < len(toks):
+                        pending.append((toks[idx + 2], True))
+                    else:
+                        pending.append((nxt[1:], True) if nxt.startswith("-") and len(nxt) > 1 else (nxt, False))
+        if body:
+            heredocs.append("\n".join(body))
+        command = "\n".join(cmd_lines)
 
-    if body_lines:
-        heredocs.append("\n".join(body_lines))
-
-    tokens = _tokenize_line_shlex("\n".join(command_lines))
+    commands: list[list[str]] = []
     current: list[str] = []
-    for tok in tokens:
+    for tok in _tokenize_shlex(command):
         if tok in _SHLEX_SEPARATORS:
             if current:
                 commands.append(current)
@@ -238,40 +469,12 @@ def _parse_git_subcommand(tokens: list[str]) -> tuple[str | None, list[str], Pat
     if exe not in ("git", "git.exe"):
         return None, [], None, []
 
-    i = 1
+    ns, sub, rest = _GIT_GLOBAL_PARSER.parse_prefix(tokens[1:])
     git_cwd: Path | None = None
-    config_overrides: list[str] = []
-    while i < len(tokens):
-        tok = tokens[i]
-        if tok == "-C" and i + 1 < len(tokens):
-            next_dir = Path(tokens[i + 1])
-            git_cwd = next_dir if (next_dir.is_absolute() or git_cwd is None) else (git_cwd / next_dir)
-            i += 2
-            continue
-        if tok.startswith("-C") and len(tok) > 2:
-            next_dir = Path(tok[2:])
-            git_cwd = next_dir if (next_dir.is_absolute() or git_cwd is None) else (git_cwd / next_dir)
-            i += 1
-            continue
-        if tok == "-c" and i + 1 < len(tokens):
-            config_overrides.append(tokens[i + 1])
-            i += 2
-            continue
-        if tok.startswith("-c") and len(tok) > 2 and "=" in tok:
-            config_overrides.append(tok[2:])
-            i += 1
-            continue
-        if tok in _GIT_GLOBAL_VALUE_FLAGS:
-            i += 2
-            continue
-        if any(tok.startswith(f"{flag}=") for flag in _GIT_GLOBAL_VALUE_FLAGS):
-            i += 1
-            continue
-        if tok.startswith("-"):
-            i += 1
-            continue
-        return tok, tokens[i + 1 :], git_cwd, config_overrides
-    return None, [], git_cwd, config_overrides
+    for raw_dir in ns.chdir:
+        next_dir = Path(raw_dir)
+        git_cwd = next_dir if (next_dir.is_absolute() or git_cwd is None) else (git_cwd / next_dir)
+    return sub, rest, git_cwd, list(ns.config)
 
 
 def _hooks_path_override(config_overrides: list[str]) -> bool:
@@ -348,59 +551,13 @@ def _check_git_commit(
             reason="Blocked: overriding `core.hooksPath` bypasses repo quality hooks (AGENTS.md policy).",
         )
 
-    i = 0
-    messages: list[str] = []
-    while i < len(rest):
-        tok = rest[i]
-        if tok == "--":
-            break
-        if _is_no_verify_flag(tok):
-            if not is_check_skipped("no-verify"):
-                return HookDecision(
-                    action="block",
-                    check_id="no-verify",
-                    reason="Blocked: `git commit --no-verify` bypasses repo quality hooks (AGENTS.md policy). Fix the hook issue instead.",
-                )
-            i += 1
-            continue
-        if tok in _COMMIT_VALUE_FLAGS:
-            if tok in ("-m", "--message", "--trailer") and i + 1 < len(rest):
-                messages.append(rest[i + 1])
-            i += 2
-            continue
-        if tok.startswith("--message=") or tok.startswith("--trailer="):
-            messages.append(tok.split("=", 1)[1])
-            i += 1
-            continue
-        if tok.startswith("--gpg-sign"):
-            i += 1
-            continue
-        if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
-            shorts = tok[1:]
-            for idx, ch in enumerate(shorts):
-                if ch == "n":
-                    if not is_check_skipped("no-verify"):
-                        return HookDecision(
-                            action="block",
-                            check_id="no-verify",
-                            reason="Blocked: `git commit -n` (`--no-verify`) bypasses repo quality hooks (AGENTS.md policy).",
-                        )
-                    continue
-                if ch in ("S", "u"):
-                    # Optional attached value only (e.g. `-uno`, `-S<keyid>`); never consumes next token.
-                    break
-                if ch in ("m", "F", "C", "c", "t"):
-                    if ch == "m":
-                        inline_msg = shorts[idx + 1 :]
-                        if inline_msg:
-                            messages.append(inline_msg)
-                        elif i + 1 < len(rest):
-                            messages.append(rest[i + 1])
-                            i += 1
-                    elif idx + 1 == len(shorts) and i + 1 < len(rest):
-                        i += 1
-                    break
-        i += 1
+    ns, _positionals, unknown_flags = _GIT_COMMIT_PARSER.parse_tokens(rest)
+    if (ns.no_verify or any(_is_no_verify_flag(t) for t in unknown_flags)) and not is_check_skipped("no-verify"):
+        return HookDecision(
+            action="block",
+            check_id="no-verify",
+            reason="Blocked: `git commit --no-verify` (`-n`) bypasses repo quality hooks (AGENTS.md policy). Fix the hook issue instead.",
+        )
 
     if in_bmad and not is_check_skipped("main-commit") and _current_branch(target_cwd) == "main":
         return HookDecision(
@@ -410,7 +567,7 @@ def _check_git_commit(
         )
 
     if not is_check_skipped("attribution"):
-        for msg in messages:
+        for msg in ns.messages:
             violations = find_attribution_violations(msg)
             if violations:
                 return HookDecision(
@@ -443,65 +600,20 @@ def _check_git_push(
             reason="Blocked: overriding `core.hooksPath` bypasses repo push hooks (AGENTS.md policy).",
         )
 
-    positional: list[str] = []
-    dry_run = False
-    push_all_or_mirror = False
-    has_repo_flag = False
-    i = 0
-    while i < len(rest):
-        tok = rest[i]
-        if tok == "--":
-            positional.extend(rest[i + 1 :])
-            break
-        if _is_no_verify_flag(tok):
-            if not is_check_skipped("no-verify"):
-                return HookDecision(
-                    action="block",
-                    check_id="no-verify",
-                    reason="Blocked: `git push --no-verify` bypasses repo push hooks (AGENTS.md policy).",
-                )
-            i += 1
-            continue
-        if tok in ("--dry-run", "-n"):
-            dry_run = True
-            i += 1
-            continue
-        if tok in ("--all", "--branches", "--mirror"):
-            push_all_or_mirror = True
-            i += 1
-            continue
-        if tok in _PUSH_VALUE_FLAGS:
-            if tok == "--repo":
-                has_repo_flag = True
-            i += 2
-            continue
-        if tok.startswith("--repo="):
-            has_repo_flag = True
-            i += 1
-            continue
-        if tok.startswith("--push-option="):
-            i += 1
-            continue
-        if tok.startswith("-") and not tok.startswith("--") and len(tok) > 1:
-            for ch in tok[1:]:
-                if ch == "o":
-                    break
-                if ch == "n":
-                    dry_run = True
-            i += 1
-            continue
-        if tok.startswith("-"):
-            i += 1
-            continue
-        positional.append(tok)
-        i += 1
+    ns, positional, unknown_flags = _GIT_PUSH_PARSER.parse_tokens(rest)
+    if (ns.no_verify or any(_is_no_verify_flag(t) for t in unknown_flags)) and not is_check_skipped("no-verify"):
+        return HookDecision(
+            action="block",
+            check_id="no-verify",
+            reason="Blocked: `git push --no-verify` bypasses repo push hooks (AGENTS.md policy).",
+        )
 
-    if dry_run or not in_bmad or is_check_skipped("main-push"):
+    if ns.dry_run or not in_bmad or is_check_skipped("main-push"):
         return None
     if os.environ.get("BMAD_ALLOW_MAIN_PUSH") == "1":
         return None
 
-    if push_all_or_mirror:
+    if ns.push_all:
         return HookDecision(
             action="block",
             check_id="main-push",
@@ -509,6 +621,7 @@ def _check_git_push(
         )
 
     branch = _current_branch(target_cwd)
+    has_repo_flag = ns.repo is not None
     refspecs = positional if has_repo_flag else (positional[1:] if len(positional) >= 2 else [])
     if refspecs:
         for spec in refspecs:
@@ -521,7 +634,7 @@ def _check_git_push(
                 )
         return None
 
-    remote = positional[0] if (positional and not has_repo_flag) else _default_push_remote(target_cwd, branch)
+    remote = ns.repo if has_repo_flag else (positional[0] if positional else _default_push_remote(target_cwd, branch))
     for spec in _configured_push_refspecs(target_cwd, remote):
         if _normalize_ref_dest(spec, branch) == "main":
             return HookDecision(
@@ -548,28 +661,13 @@ def _parse_gh_pr(tokens: list[str]) -> tuple[str | None, list[str], str | None]:
     if exe not in ("gh", "gh.exe"):
         return None, [], None
 
-    explicit_repo: str | None = None
-    i = 1
-    while i < len(tokens):
-        tok = tokens[i]
-        if tok in _GH_GLOBAL_VALUE_FLAGS and i + 1 < len(tokens):
-            explicit_repo = tokens[i + 1]
-            i += 2
-            continue
-        if tok.startswith("--repo="):
-            explicit_repo = tok.split("=", 1)[1]
-            i += 1
-            continue
-        if tok.startswith("-R") and len(tok) > 2:
-            explicit_repo = tok[2:]
-            i += 1
-            continue
-        if tok.startswith("-"):
-            i += 1
-            continue
-        if tok == "pr" and i + 1 < len(tokens) and tokens[i + 1] in ("create", "edit"):
-            return tokens[i + 1], tokens[i + 2 :], explicit_repo
-        return None, [], explicit_repo
+    ns_top, group, after_group = _GH_GLOBAL_PARSER.parse_prefix(tokens[1:])
+    if group != "pr":
+        return None, [], ns_top.repo
+    ns_pr, sub, rest = _GH_GLOBAL_PARSER.parse_prefix(after_group)
+    explicit_repo = ns_pr.repo if ns_pr.repo is not None else ns_top.repo
+    if sub in ("create", "edit"):
+        return sub, rest, explicit_repo
     return None, [], explicit_repo
 
 
@@ -578,54 +676,16 @@ def _check_gh_pr(tokens: list[str], target_cwd: Path, in_bmad: bool) -> tuple[bo
     if sub is None:
         return False, None
 
-    base_branch: str | None = None
-    texts: list[str] = []
-    i = 0
-    while i < len(rest):
-        tok = rest[i]
-        if tok in _GH_GLOBAL_VALUE_FLAGS and i + 1 < len(rest):
-            explicit_repo = rest[i + 1]
-            i += 2
-            continue
-        if tok.startswith("--repo="):
-            explicit_repo = tok.split("=", 1)[1]
-            i += 1
-            continue
-        if tok.startswith("-R") and len(tok) > 2:
-            explicit_repo = tok[2:]
-            i += 1
-            continue
-        if tok in ("-B", "--base") and i + 1 < len(rest):
-            base_branch = rest[i + 1]
-            i += 2
-            continue
-        if tok.startswith("--base="):
-            base_branch = tok.split("=", 1)[1]
-            i += 1
-            continue
-        if tok.startswith("-B") and len(tok) > 2:
-            base_branch = tok[2:]
-            i += 1
-            continue
-        if tok in ("-b", "--body", "-t", "--title") and i + 1 < len(rest):
-            texts.append(rest[i + 1])
-            i += 2
-            continue
-        if tok.startswith("--body=") or tok.startswith("--title="):
-            texts.append(tok.split("=", 1)[1])
-            i += 1
-            continue
-        if (tok.startswith("-b") or tok.startswith("-t")) and len(tok) > 2:
-            texts.append(tok[2:])
-            i += 1
-            continue
-        i += 1
+    ns, _positionals, _unknown = _GH_PR_PARSER.parse_tokens(rest)
+    if ns.repo is not None:
+        explicit_repo = ns.repo
+    base_branch = ns.base
 
     # Explicit `-R` / `--repo` takes precedence over `cwd` when deciding whether this PR targets BMAD-METHOD.
     pr_in_bmad = _is_bmad_github_repo_slug(explicit_repo) if explicit_repo is not None else in_bmad
 
     if not is_check_skipped("attribution"):
-        for text in texts:
+        for text in ns.texts:
             violations = find_attribution_violations(text, strip_comments=False)
             if violations:
                 return True, HookDecision(
@@ -704,7 +764,12 @@ def check_shell_command(command: str, repo_root: Path, cwd: str = "", *, _depth:
             if decision is not None:
                 return decision
         elif sub in ("merge", "cherry-pick") and not is_check_skipped("no-verify"):
-            if _hooks_path_override(config_overrides) or any(_is_no_verify_flag(t) for t in rest):
+            nv_ns, _, nv_unknown = _GIT_NO_VERIFY_PARSER.parse_tokens(rest)
+            if (
+                _hooks_path_override(config_overrides)
+                or nv_ns.no_verify
+                or any(_is_no_verify_flag(t) for t in nv_unknown)
+            ):
                 return HookDecision(
                     action="block",
                     check_id="no-verify",

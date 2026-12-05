@@ -20,6 +20,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.hooks.engine import has_origin_dev, reconfigure_stdio, run_git, venv_python  # noqa: E402
+
 ZERO_SHA = "0" * 40
 SITE_COMMANDS: tuple[list[str], ...] = (
     ["npm", "run", "lint"],
@@ -30,29 +35,8 @@ SITE_COMMANDS: tuple[list[str], ...] = (
 )
 
 
-def _reconfigure_stdio() -> None:
-    if sys.platform != "win32":
-        return
-    for stream in (sys.stdin, sys.stdout, sys.stderr):
-        reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:
-            reconfigure(encoding="utf-8", errors=getattr(stream, "errors", None) or "strict")
-
-
-def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    git = shutil.which("git") or "git"
-    return subprocess.run(
-        [git, *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-
-def _has_origin_dev(cwd: Path) -> bool:
-    return _run_git(["merge-base", "origin/dev", "HEAD"], cwd).returncode == 0
+def _parse_nul_paths(stdout: str) -> list[str]:
+    return [part.replace("\\", "/") for part in stdout.split("\0") if part]
 
 
 def parse_push_updates(stdin_text: str) -> list[tuple[str, str, str, str]]:
@@ -86,10 +70,10 @@ def updates_from_pre_commit_env(
 def _pushed_files(updates: list[tuple[str, str, str, str]], cwd: Path) -> set[str]:
     touched: set[str] = set()
     if not updates:
-        if _has_origin_dev(cwd):
-            res = _run_git(["diff", "--name-only", "origin/dev...HEAD"], cwd)
-            if res.returncode == 0:
-                touched.update(line.strip() for line in res.stdout.splitlines() if line.strip())
+        if has_origin_dev(cwd):
+            res = run_git(["diff", "--name-only", "-z", "origin/dev...HEAD"], cwd, timeout=15.0)
+            if res is not None and res.returncode == 0:
+                touched.update(_parse_nul_paths(res.stdout))
         return touched
 
     for _local_ref, local_sha, remote_ref, remote_sha in updates:
@@ -97,23 +81,16 @@ def _pushed_files(updates: list[tuple[str, str, str, str]], cwd: Path) -> set[st
             continue
         res = None
         if remote_sha != ZERO_SHA:
-            res = _run_git(["diff", "--name-only", f"{remote_sha}..{local_sha}"], cwd)
-        if (res is None or res.returncode != 0) and _has_origin_dev(cwd):
-            res = _run_git(["diff", "--name-only", f"origin/dev...{local_sha}"], cwd)
+            res = run_git(["diff", "--name-only", "-z", f"{remote_sha}..{local_sha}"], cwd, timeout=15.0)
+        if (res is None or res.returncode != 0) and has_origin_dev(cwd):
+            res = run_git(["diff", "--name-only", "-z", f"origin/dev...{local_sha}"], cwd, timeout=15.0)
         if res is None or res.returncode != 0:
-            res = _run_git(["diff-tree", "--no-commit-id", "--name-only", "-r", local_sha], cwd)
-        if res.returncode == 0:
-            for line in res.stdout.splitlines():
-                if line.strip():
-                    touched.add(line.strip())
+            res = run_git(
+                ["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root", local_sha], cwd, timeout=15.0
+            )
+        if res is not None and res.returncode == 0:
+            touched.update(_parse_nul_paths(res.stdout))
     return touched
-
-
-def _python_exe(cwd: Path) -> str:
-    for candidate in (cwd / ".venv" / "Scripts" / "python.exe", cwd / ".venv" / "bin" / "python"):
-        if candidate.is_file():
-            return str(candidate)
-    return sys.executable
 
 
 def check_push(updates: list[tuple[str, str, str, str]], cwd: Path = ROOT) -> int:
@@ -134,9 +111,15 @@ def check_push(updates: list[tuple[str, str, str, str]], cwd: Path = ROOT) -> in
     if updates and not branch_updates:
         return 0
 
-    if _has_origin_dev(cwd):
+    if has_origin_dev(cwd):
         freshness = subprocess.run(
-            [_python_exe(cwd), "-B", str(cwd / "tools" / "check_help_freshness.py"), "--base-ref", "origin/dev"],
+            [
+                venv_python(cwd) or sys.executable,
+                "-B",
+                str(cwd / "tools" / "check_help_freshness.py"),
+                "--base-ref",
+                "origin/dev",
+            ],
             cwd=cwd,
         )
         if freshness.returncode != 0:
@@ -165,7 +148,7 @@ def check_push(updates: list[tuple[str, str, str, str]], cwd: Path = ROOT) -> in
 
 
 def main() -> int:
-    _reconfigure_stdio()
+    reconfigure_stdio()
     stdin_text = "" if sys.stdin.isatty() else sys.stdin.read()
     updates = parse_push_updates(stdin_text) or updates_from_pre_commit_env()
     return check_push(updates, ROOT)
