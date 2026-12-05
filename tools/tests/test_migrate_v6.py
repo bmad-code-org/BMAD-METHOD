@@ -942,6 +942,41 @@ class FoldSpecsTests(unittest.TestCase):
         text = (epic / "epic-ball.md").read_text(encoding="utf-8")
         self.assertIn("- E1 (R2): The arc is real.\n- E2 (R2): The angle is set.\n- R1 (CAP-1): ", text)
 
+    def test_prose_beside_a_line_naming_the_folder_is_kept(self):
+        epic = self.write_epic_with_spec()
+        write(
+            epic / "epic-ball.md",
+            EPIC_BALL.replace(
+                "See spec-ball/spec-ball.md.", "Players MUST see metric units only.\nDetails in spec-ball/spec-ball.md."
+            ),
+        )
+
+        (fold,) = self.fold()["folded"]
+
+        self.assertEqual(fold["ids"], {"CAP-1": "R1", "CAP-2": "R2"})
+        text = (epic / "epic-ball.md").read_text(encoding="utf-8")
+        self.assertIn("Players MUST see metric units only.", text)
+        self.assertIn("- R1 (CAP-1): ", text)
+
+    def test_a_line_naming_a_longer_folder_is_not_the_folders(self):
+        epic = self.write_epic_with_spec()
+        write(
+            epic / "epic-ball.md",
+            EPIC_BALL.replace(
+                "See spec-ball/spec-ball.md.",
+                "- R1 (parent R2): Spin is real (see spec-ball-spin/, spec-ball..draft/ and spec-ball.-old/).",
+            ),
+        )
+
+        (fold,) = self.fold()["folded"]
+
+        self.assertEqual(fold["ids"], {"CAP-1": "R2", "CAP-2": "R3"})
+        text = (epic / "epic-ball.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "- R1 (parent R2): Spin is real (see spec-ball-spin/, spec-ball..draft/ and spec-ball.-old/).\n- R2 (CAP-1): ",
+            text,
+        )
+
     def test_dot_files_in_the_spec_folder_are_not_companions(self):
         epic = self.write_epic_with_spec()
         write(epic / "spec-ball" / ".DS_Store", "")
@@ -994,6 +1029,30 @@ class FoldSpecsTests(unittest.TestCase):
                     "spec": "_bmad-output/initiative-golf/epic-ball/spec-ball",
                     "problem": ".draft-notes.md already exist(s) beside the ticket",
                 }
+            ],
+        )
+        self.assertEqual(snapshot(self.project), before)
+
+    def test_a_loose_spec_holding_a_file_named_like_its_story_is_reported_and_nothing_moves(self):
+        # Story-putter.md differs only in case: on macOS and Windows it lands on the same file.
+        for slug, companion in (("caddie", "story-caddie.md"), ("putter", "Story-putter.md")):
+            loose = self.store / f"spec-{slug}"
+            write(loose / f"spec-{slug}.md", spec_frontmatter(companions="[]", sources="[]") + SPEC_BODY)
+            write(loose / companion, "the user's own story\n")
+        before = snapshot(self.project)
+
+        report = self.fold()
+
+        self.assertEqual(report["folded"], [])
+        self.assertEqual(
+            report["problems"],
+            [
+                {
+                    "spec": f"_bmad-output/spec-{slug}",
+                    "problem": f"_bmad-output/spec-{slug}/{companion} has the name of the ticket the fold creates; "
+                    "rename it",
+                }
+                for slug, companion in (("caddie", "story-caddie.md"), ("putter", "Story-putter.md"))
             ],
         )
         self.assertEqual(snapshot(self.project), before)
