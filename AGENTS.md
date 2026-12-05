@@ -10,6 +10,7 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 - Never bypass pre-commit hooks with `--no-verify`.
 - Pull requests: branch from and target `dev` branch. Verify with `gh pr view` after creating.
 - Never push to `main` except by following `tools/release.md`. Legacy npm installer is maintained separately on `V6.12` branch.
+- Any agent hooks added to this repo must support all four platforms (Claude Code, Antigravity, Codex, Cursor) via shared scripts in `tools/hooks/` (synced via `uv run --no-cache --no-project tools/hooks/sync_hooks.py --write`).
 
 ## Where things are
 
@@ -32,6 +33,7 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 - `skills/core-tools/` must stay 100% module-agnostic (no `method` ticket-tree, PRD/epic, or module-specific concepts).
 - When changing skill behavior, CLI flags, or config options, update the matching `docs/` pages and module `help/` files.
 - Shipped scripts under `skills/**/scripts/` run standalone via `uv run` with PEP 723 inline metadata (`requires-python = ">=3.11"`) and exit non-zero on failure.
+- For repo tooling under `tools/`, prefer Python stdlib capabilities or well-tested libraries in `pyproject.toml` over hand-rolled parsers (strict minimal-dependency scrutiny applies to shipped scripts under `skills/`).
 - Read and write frontmatter in scripts through `frontmatter.py` (`skills/core-tools/bmad/scripts/frontmatter.py`, vendored byte-for-byte into a skill's `scripts/frontmatter.py` via `skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py`). Do not write YAML parsers by hand.
 
 ## Skill authoring

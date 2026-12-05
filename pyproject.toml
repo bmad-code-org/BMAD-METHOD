@@ -25,8 +25,8 @@ dev = [
   "pyyaml>=6.0.2,<7",
   "ruamel.yaml>=0.18",
   "ruff>=0.14",
-  "tree-sitter>=0.23",
-  "tree-sitter-bash>=0.23",
+  "tree-sitter>=0.27.0",
+  "tree-sitter-bash>=0.25.1",
 ]
 
 [tool.uv]

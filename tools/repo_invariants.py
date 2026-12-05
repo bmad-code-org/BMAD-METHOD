@@ -88,13 +88,18 @@ def read_pep723_metadata(source: str, block_type: str = "script") -> dict | None
     return tomllib.loads(body)
 
 
-def declared_python_floor(path: Path) -> str | None:
-    """Return the `requires-python` string from `path`'s PEP 723 metadata, or `None` if absent."""
-    meta = read_pep723_metadata(path.read_text(encoding="utf-8-sig"))
+def declared_python_floor_from_text(source: str) -> str | None:
+    """Return the `requires-python` string from `source`'s PEP 723 metadata, or `None` if absent."""
+    meta = read_pep723_metadata(source)
     if meta is None:
         return None
     floor = meta.get("requires-python")
     return floor if isinstance(floor, str) else None
+
+
+def declared_python_floor(path: Path) -> str | None:
+    """Return the `requires-python` string from `path`'s PEP 723 metadata, or `None` if absent."""
+    return declared_python_floor_from_text(path.read_text(encoding="utf-8-sig"))
 
 
 def production_py_files(repo_root: Path = REPO_ROOT) -> list[Path]:
@@ -140,9 +145,8 @@ def _parse_file(path: Path, repo_root: Path) -> tuple[ast.Module, str]:
     return tree, rel
 
 
-def check_write_text_newline(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
+def find_write_text_newline_violations(tree: ast.AST, rel: str) -> list[str]:
     """Flag `Path.write_text()` calls missing an explicit `newline=` keyword argument."""
-    tree, rel = _parse_file(path, repo_root)
     violations: list[str] = []
     for node in ast.walk(tree):
         if (
@@ -155,9 +159,14 @@ def check_write_text_newline(path: Path, repo_root: Path = REPO_ROOT) -> list[st
     return violations
 
 
-def check_text_open_encoding_and_newline(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
-    """Flag text-mode `open()` / `Path.open()` calls missing `encoding=` or write `newline=`."""
+def check_write_text_newline(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
+    """Flag `Path.write_text()` calls missing an explicit `newline=` keyword argument."""
     tree, rel = _parse_file(path, repo_root)
+    return find_write_text_newline_violations(tree, rel)
+
+
+def find_text_open_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Flag text-mode `open()` / `Path.open()` calls missing `encoding=` or write `newline=`."""
     violations: list[str] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -183,9 +192,14 @@ def check_text_open_encoding_and_newline(path: Path, repo_root: Path = REPO_ROOT
     return violations
 
 
-def check_subprocess_text_encoding(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
-    """Flag `subprocess.run/Popen/check_output(..., text=True)` calls missing `encoding=`."""
+def check_text_open_encoding_and_newline(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
+    """Flag text-mode `open()` / `Path.open()` calls missing `encoding=` or write `newline=`."""
     tree, rel = _parse_file(path, repo_root)
+    return find_text_open_violations(tree, rel)
+
+
+def find_subprocess_encoding_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Flag `subprocess.run/Popen/check_output(..., text=True)` calls missing `encoding=`."""
     violations: list[str] = []
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
@@ -204,9 +218,14 @@ def check_subprocess_text_encoding(path: Path, repo_root: Path = REPO_ROOT) -> l
     return violations
 
 
-def check_toml_and_json_utf8_sig(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
-    """Flag `tomllib.load()` and inline `tomllib.loads()`/`json.loads()` reads not using `utf-8-sig`."""
+def check_subprocess_text_encoding(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
+    """Flag `subprocess.run/Popen/check_output(..., text=True)` calls missing `encoding=`."""
     tree, rel = _parse_file(path, repo_root)
+    return find_subprocess_encoding_violations(tree, rel)
+
+
+def find_toml_json_utf8_sig_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Flag `tomllib.load()` and inline `tomllib.loads()`/`json.loads()` reads not using `utf-8-sig`."""
     violations: list[str] = []
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
@@ -240,6 +259,22 @@ def check_toml_and_json_utf8_sig(path: Path, repo_root: Path = REPO_ROOT) -> lis
                     'require "utf-8-sig"'
                 )
     return violations
+
+
+def check_toml_and_json_utf8_sig(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
+    """Flag `tomllib.load()` and inline `tomllib.loads()`/`json.loads()` reads not using `utf-8-sig`."""
+    tree, rel = _parse_file(path, repo_root)
+    return find_toml_json_utf8_sig_violations(tree, rel)
+
+
+def find_file_io_hygiene_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Run all context-free AST file-I/O hygiene checks on a parsed module."""
+    return [
+        *find_write_text_newline_violations(tree, rel),
+        *find_text_open_violations(tree, rel),
+        *find_subprocess_encoding_violations(tree, rel),
+        *find_toml_json_utf8_sig_violations(tree, rel),
+    ]
 
 
 def check_cli_stdout_reconfigure(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
