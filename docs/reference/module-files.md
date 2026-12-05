@@ -217,7 +217,7 @@ checklist = [
 Help has two structured pieces read by the `bmad` skill via `knowledge.py`:
 
 - **`help/routing.toml`**: Module `role`, `not_for`, `rules`, optional `status_script` / `docs_url`, `[[routes]]` (`kind`, `when`, `recommend`, `alt`, `why`, `topic`), optional cross-module `[[slots]]` (`module` naming the target module extended, `when`, `recommend`, `why`), and optional `[[sources]]` (`id`, `when`, `how`, `tags`, `agents`) for external knowledge/tool pointers. Legacy modules shipping only `help/help.md` still fall back cleanly into `--digest` and `--search`.
-- **`help/<topic>.md`**: Deep topic guides (either in `bmod-<code>/help/` for cross-cutting guides or `<skill>/help/` for single-skill guides). Each file begins with YAML frontmatter containing `title`, crisp `when`, `tags`, and optional `related` (`<owner>/<topic>`). Teams and users can add their own frontmatter-indexed `.md` guides under `_bmad/custom/knowledge/`, and `[[knowledge.sources]]` tables in `_bmad/custom/config.toml` / `config.user.toml`. See [Write the Help](../toolsmith/modules.md#write-the-help).
+- **`help/<topic>.md`**: Deep topic guides (either in `bmod-<code>/help/` for cross-cutting guides or `<skill>/help/` for single-skill guides). Each file begins with YAML frontmatter containing `title`, crisp `when`, `tags`, and optional `related` (`<owner>/<topic>`). Teams and users can add their own frontmatter-indexed `.md` guides under `_bmad/custom/knowledge/`, and `[core.knowledge_sources.<id>]` entries in `_bmad/custom/config.toml` / `config.user.toml`. See [Write the Help](../toolsmith/modules.md#write-the-help).
 
 ## Validate
 

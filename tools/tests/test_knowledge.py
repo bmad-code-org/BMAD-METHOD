@@ -544,19 +544,13 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         write(project / "_bmad" / "config.toml", '[core]\noutput_folder = "{project-root}/_bmad-output"\n')
         write(
             project / "_bmad" / "custom" / "config.toml",
-            '[[knowledge.sources]]\nid = "acme-design-wiki"\n'
-            'when = "Internal design tokens and component standards"\n'
-            'how = "Query mcp:confluence (space = DESIGN)"\n'
-            'tags = ["design", "tokens", "standards"]\n'
-            'agents = ["a-ux"]\n',
+            '[core.knowledge_sources.acme-design-wiki]\nkind = "mcp"\ntool = "confluence"\n'
+            'target = "space=DESIGN"\nscope = ["design", "tokens"]\n'
+            'guidance = "Internal design tokens and component standards"\n',
         )
         write(
             project / "_bmad" / "custom" / "config.user.toml",
-            '[[knowledge.sources]]\nid = "acme-design-wiki"\n'
-            'when = "Internal design tokens and Storybook standards"\n'
-            'how = "Query mcp:confluence (space = DESIGN) or Storybook"\n'
-            'tags = ["design", "tokens", "storybook"]\n'
-            'agents = ["a-ux"]\n',
+            '[core.knowledge_sources.acme-design-wiki]\nguidance = "Internal design tokens and Storybook standards"\n',
         )
 
         roots = self.knowledge.discover_roots(project)
@@ -565,13 +559,16 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         digest = self.knowledge.render_digest(roots, project_root=project)
         self.assertIn("`custom/deploy-policy`: Canary rollout thresholds", digest)
         self.assertIn("## External & Custom Knowledge", digest)
-        self.assertIn("`acme-design-wiki` (a-ux): Internal design tokens and Storybook standards", digest)
+        self.assertIn(
+            "`acme-design-wiki` (all): Internal design tokens and Storybook standards -> mcp confluence space=DESIGN",
+            digest,
+        )
         self.assertIn("`mod-handbook` (all): Handbook policies -> https://example.com/handbook", digest)
 
         index = self.knowledge.build_index(roots, project_root=project)
         srch = self.knowledge.search_index(index, "Storybook design tokens", agent="a-ux")
         self.assertIn("[source] `acme-design-wiki`", srch)
-        self.assertIn("Query mcp:confluence (space = DESIGN) or Storybook", srch)
+        self.assertIn("How: mcp confluence space=DESIGN", srch)
 
         topic_out, code = self.knowledge.render_topic(index, ["custom/deploy-policy"])
         self.assertEqual(code, 0)
