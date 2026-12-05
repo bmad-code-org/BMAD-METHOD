@@ -1,0 +1,50 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness claude --event session_start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness claude --event pre_tool_use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness claude --event post_tool_use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project --python \">=3.11\" python -c \"import os,pathlib,runpy,sys;bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];r=next((p for p in bases if (p/'tools/hooks/cli.py').is_file()),None);sys.argv=[str(r/'tools/hooks/cli.py'),*sys.argv[1:]] if r else sys.argv;r and runpy.run_path(sys.argv[0],run_name='__main__')\" --harness claude --event stop",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

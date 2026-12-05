@@ -5,28 +5,23 @@ while ruff reads only pyproject.toml. Keeping the two equal means lint
 targets exactly the runtime the scripts advertise.
 """
 
-import re
 import tomllib
 import unittest
 from pathlib import Path
 
+from tools.hooks.checks._lint import declared_python_floor
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCAN_DIRS = ("skills", "tools")
-INLINE_BLOCK = re.compile(r"^# /// script\n(?P<body>(?:^#(?: .*)?\n)+?)^# ///$", re.MULTILINE)
-REQUIRES = re.compile(r'^#\s*requires-python\s*=\s*"([^"]*)"', re.MULTILINE)
 
 
 def declared_floor(path: Path) -> str | None:
-    match = INLINE_BLOCK.search(path.read_text(encoding="utf-8"))
-    if not match:
-        return None
-    found = REQUIRES.search(match.group("body"))
-    return found.group(1) if found else None
+    return declared_python_floor(path.read_text(encoding="utf-8-sig"))
 
 
 class PythonFloorTest(unittest.TestCase):
     def test_inline_metadata_matches_project(self):
-        config = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        config = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8-sig"))
         project_floor = config["project"]["requires-python"]
         target = config["tool"]["ruff"]["target-version"]
         self.assertEqual(target, "py" + project_floor.removeprefix(">=").replace(".", ""))

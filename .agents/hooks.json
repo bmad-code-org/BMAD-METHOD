@@ -1,0 +1,42 @@
+{
+  "bmad-repo-hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "uv run --no-cache --no-project ../tools/hooks/cli.py --harness antigravity --event session_start",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project ../tools/hooks/cli.py --harness antigravity --event pre_tool_use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-cache --no-project ../tools/hooks/cli.py --harness antigravity --event post_tool_use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "uv run --no-cache --no-project ../tools/hooks/cli.py --harness antigravity --event stop",
+        "timeout": 30
+      }
+    ]
+  }
+}

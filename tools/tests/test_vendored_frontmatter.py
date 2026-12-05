@@ -9,22 +9,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-CANONICAL = ROOT / "skills" / "core-tools" / "bmad" / "scripts" / "frontmatter.py"
+from tools.hooks.checks._lint import CANONICAL_FRONTMATTER, VENDORED_FRONTMATTER_PATHS
 
-VENDORED_PATHS = (
-    ROOT / "skills/core-tools/bmad-brainstorming/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-customize/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-deep-recon/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-facilitate/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-shard-pro/scripts/frontmatter.py",
-    ROOT / "skills/creative/bmad-creative-agent-director/scripts/frontmatter.py",
-    ROOT / "skills/method/bmad-agent-po/scripts/frontmatter.py",
-    ROOT / "skills/method/bmod-method/scripts/frontmatter.py",
-    ROOT / "skills/toolsmith/bmad-eval/scripts/frontmatter.py",
-    ROOT / "skills/toolsmith/bmad-toolsmith/scripts/frontmatter.py",
-    ROOT / "skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py",
-)
+ROOT = Path(__file__).resolve().parents[2]
+CANONICAL = ROOT / CANONICAL_FRONTMATTER
+
+VENDORED_PATHS = tuple(ROOT / rel for rel in VENDORED_FRONTMATTER_PATHS)
 
 
 def _lf(path: Path) -> bytes:
