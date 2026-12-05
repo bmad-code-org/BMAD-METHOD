@@ -243,4 +243,6 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 
 Commands that rewrite a file keep its line endings (CRLF when most of its lines use CRLF) and its UTF-8 byte-order mark; files they create use LF on every platform.
 
+The writing commands (`pull`, `mark`, `mirror`, `note`, `add`, `move`) run one at a time per project: each holds an OS lock on `_bmad/.tickets.lock` while it reads and writes, so parallel runs never lose an entry or reuse an id. Each file is written to a temporary file and renamed into place, so a reader never sees a half-written file. The lock file stays empty; add it to `.gitignore` if `_bmad/` is committed.
+
 Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).
