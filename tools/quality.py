@@ -16,6 +16,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+from _common import has_origin_dev, reconfigure_stdio  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "docs-site"
 
@@ -45,20 +50,9 @@ SITE_STEPS: list[tuple[Path, list[str]]] = [
 ]
 
 
-def _has_origin_dev() -> bool:
-    """Return True when `origin/dev` shares a merge base with HEAD."""
-    res = subprocess.run(
-        ["git", "merge-base", "origin/dev", "HEAD"],
-        cwd=ROOT,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    return res.returncode == 0
-
-
 def main() -> int:
     steps: list[tuple[Path, list[str]]] = [PYTHON_STEP]
-    if _has_origin_dev():
+    if has_origin_dev(ROOT):
         steps.append(FRESHNESS_STEP)
     else:
         print("note: skipping help freshness check (origin/dev has no local merge base)", flush=True)
@@ -77,8 +71,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    if sys.platform == "win32":
-        # Piped output on Windows defaults to a legacy code page, not UTF-8.
-        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
-        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
+    reconfigure_stdio()
     sys.exit(main())

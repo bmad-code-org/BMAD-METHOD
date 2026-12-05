@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7"]
+# dependencies = ["markdown-it-py>=3", "pyyaml>=6.0.2,<7"]
 # ///
 """File Reference Validator
 
@@ -45,7 +45,12 @@ import yaml
 
 sys.dont_write_bytecode = True
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(TOOLS_DIR)
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+from _common import reconfigure_stdio  # noqa: E402
+from _markdown import strip_fenced_code_blocks  # noqa: E402
 
 # --- Constants ---
 
@@ -129,19 +134,22 @@ def repo_path(path: str, project_root: str) -> str:
 
 def get_source_files(directory: str) -> list[str]:
     files: list[str] = []
-
-    def walk(current_dir: str) -> None:
-        with os.scandir(current_dir) as it:
-            entries = sorted(it, key=lambda e: e.name)
-        for entry in entries:
-            if entry.name in SKIP_DIRS or entry.name in EXAMPLE_DIRS or entry.name.startswith(EXAMPLE_FILE_PREFIX):
+    for current_dir, dirs, filenames in os.walk(directory):
+        dirs[:] = sorted(
+            d
+            for d in dirs
+            if d not in SKIP_DIRS
+            and d not in EXAMPLE_DIRS
+            and not d.startswith(EXAMPLE_FILE_PREFIX)
+            and not os.path.islink(os.path.join(current_dir, d))
+        )
+        for name in sorted(filenames):
+            if name in SKIP_DIRS or name in EXAMPLE_DIRS or name.startswith(EXAMPLE_FILE_PREFIX):
                 continue
-            if entry.is_dir(follow_symlinks=False):
-                walk(entry.path)
-            elif entry.is_file() and os.path.splitext(entry.name)[1] in SCAN_EXTENSIONS:
-                files.append(entry.path)
-
-    walk(directory)
+            if os.path.splitext(name)[1] in SCAN_EXTENSIONS:
+                full_path = os.path.join(current_dir, name)
+                if os.path.isfile(full_path):
+                    files.append(full_path)
     return files
 
 
@@ -154,7 +162,7 @@ def _blank(match: re.Match[str]) -> str:
 
 
 def strip_code_blocks(content: str) -> str:
-    return re.sub(r"```.*?```", _blank, content, flags=re.DOTALL)
+    return strip_fenced_code_blocks(content)
 
 
 def strip_json_example_blocks(content: str) -> str:
@@ -508,8 +516,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    if sys.platform == "win32":
-        # Piped output on Windows defaults to a legacy code page, not UTF-8.
-        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
-        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
+    reconfigure_stdio()
     sys.exit(main())

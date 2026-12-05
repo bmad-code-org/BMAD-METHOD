@@ -254,6 +254,47 @@ class HelpFreshnessTest(unittest.TestCase):
             )
             self.assertFalse(freshness.skill_help_changed(self.root, "skills/method/bmad-build/bmod.toml", "dev", None))
 
+    def test_parse_git_name_status_z_handles_spaces_tabs_quotes_utf8_and_renames(self):
+        raw = (
+            'M\0skills/method/bmad-build/doc "with" spaces\tand café.md\0'
+            "R100\0skills/method/bmad-old/SKILL.md\0skills/method/bmad-new/SKILL.md\0"
+            "C090\0skills/method/a.md\0skills/method/b.md\0"
+            "D\0skills/method/removed.md\0"
+        )
+        self.assertEqual(
+            freshness._parse_git_name_status_z(raw),
+            [
+                ("M", 'skills/method/bmad-build/doc "with" spaces\tand café.md'),
+                ("D", "skills/method/bmad-old/SKILL.md"),
+                ("A", "skills/method/bmad-new/SKILL.md"),
+                ("A", "skills/method/b.md"),
+                ("D", "skills/method/removed.md"),
+            ],
+        )
+
+    def test_git_diff_z_handles_spaces_and_non_ascii_filenames(self):
+        import os
+        import subprocess
+        from unittest import mock
+
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        git_env["GIT_CONFIG_GLOBAL"] = os.devnull
+        git_env["GIT_CONFIG_NOSYSTEM"] = "1"
+        base_cmd = ["git", "-C", str(self.root), "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"]
+
+        with mock.patch.dict(os.environ, git_env, clear=True):
+            subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+            subprocess.run([*base_cmd, "config", "user.email", "t@local"], check=True)
+            subprocess.run([*base_cmd, "config", "user.name", "T"], check=True)
+            subprocess.run([*base_cmd, "add", "-A"], check=True)
+            subprocess.run([*base_cmd, "commit", "--no-verify", "-qm", "base"], check=True)
+
+            special_rel = "skills/method/bmod-method/doc-templates/template-café notes.md"
+            write(self.root / special_rel, "# Template\n")
+            subprocess.run([*base_cmd, "add", "-A"], check=True)
+            entries = freshness._git_name_status(self.root, staged=True)
+            self.assertIn(("A", special_rel), entries)
+
 
 if __name__ == "__main__":
     unittest.main()

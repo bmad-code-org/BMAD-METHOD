@@ -27,6 +27,11 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+from _common import reconfigure_stdio  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 KEY_COLUMNS = ("name", "technique_name", "method_name")
 METHOD_CATALOG_REQUIRED = ("category", "name", "key_questions")
@@ -129,7 +134,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    if sys.platform == "win32":
-        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
-        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
+    reconfigure_stdio()
     sys.exit(main())

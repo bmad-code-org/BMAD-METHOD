@@ -9,34 +9,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-CANONICAL = ROOT / "skills" / "core-tools" / "bmad" / "scripts" / "frontmatter.py"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import repo_invariants as inv
 
-VENDORED_PATHS = (
-    ROOT / "skills/core-tools/bmad-brainstorming/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-customize/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-deep-recon/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-facilitate/scripts/frontmatter.py",
-    ROOT / "skills/core-tools/bmad-shard-pro/scripts/frontmatter.py",
-    ROOT / "skills/creative/bmad-creative-agent-director/scripts/frontmatter.py",
-    ROOT / "skills/method/bmad-agent-po/scripts/frontmatter.py",
-    ROOT / "skills/method/bmod-method/scripts/frontmatter.py",
-    ROOT / "skills/toolsmith/bmad-eval/scripts/frontmatter.py",
-    ROOT / "skills/toolsmith/bmad-toolsmith/scripts/frontmatter.py",
-    ROOT / "skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py",
-)
-
-
-def _lf(path: Path) -> bytes:
-    return path.read_bytes().replace(b"\r\n", b"\n")
+ROOT = inv.REPO_ROOT
+CANONICAL = inv.canonical_frontmatter_path(ROOT)
+VENDORED_PATHS = inv.vendored_frontmatter_paths(ROOT)
 
 
 class VendoredFrontmatterTest(unittest.TestCase):
     def test_all_vendored_copies_match_canonical(self):
-        expected = _lf(CANONICAL)
-        for copy in VENDORED_PATHS:
-            self.assertTrue(copy.is_file(), f"missing vendored copy: {copy}")
-            self.assertEqual(_lf(copy), expected, f"stale vendored copy: {copy}")
+        self.assertEqual(inv.check_vendored_frontmatter(ROOT), [])
 
     def test_scripts_execute_standalone_without_bmad_folder(self):
         with tempfile.TemporaryDirectory() as tmp:

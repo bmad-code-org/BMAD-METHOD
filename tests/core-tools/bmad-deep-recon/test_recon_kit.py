@@ -703,7 +703,7 @@ class AnchorsTest(unittest.TestCase):
     def test_stdin(self):
         doc = f"`README.md:1 (title) @ {self.old[:7]}`\n"
         original = sys.stdin
-        sys.stdin = io.TextIOWrapper(io.BytesIO(doc.encode("utf-8")))
+        sys.stdin = io.TextIOWrapper(io.BytesIO(doc.encode("utf-8")), encoding="utf-8")
         try:
             code, result = run(["anchors", "-", "--repo", str(self.repo)])
         finally:

@@ -500,6 +500,116 @@ class TestRules(ProjectCase):
         findings = findings_by_rule(self.findings_for(skill), "PATH-07")
         self.assertEqual([(f["line"], f["severity"]) for f in findings], [(2, "HIGH")])
 
+    def test_markdown_four_backtick_and_tilde_fences(self):
+        skill = self.valid(
+            "bmad-fences",
+            {
+                "notes.md": "\n".join(
+                    [
+                        "````markdown",
+                        "```bash",
+                        "uv run {skill-root}/scripts/example.py",
+                        "```",
+                        "installed_path takes 5 min",
+                        "````",
+                        "~~~toml",
+                        "cmd = 'uv run {skill-root}/scripts/ignored.py'",
+                        "~~~",
+                        "~~~bash",
+                        "uv run {skill-root}/scripts/real.py",
+                        "~~~",
+                    ]
+                )
+                + "\n"
+            },
+        )
+        findings = self.findings_for(skill)
+        self.assertEqual(findings_by_rule(findings, "PATH-02"), [])
+        self.assertEqual(findings_by_rule(findings, "SEQ-02"), [])
+        path07 = findings_by_rule(findings, "PATH-07")
+        self.assertEqual([(f["line"], f["severity"]) for f in path07], [(11, "HIGH")])
+
+    def test_path_07_bash_ast_substitutions_ansi_c_adjacent_quoting_and_subshells(self):
+        skill = self.valid(
+            "bmad-bash-ast",
+            {
+                "notes.md": "\n".join(
+                    [
+                        "```bash",
+                        "uv run $'{skill-root}/scripts/tool.py'",
+                        'uv run --flag="{project-root}"/bar',
+                        'uv run "{project-root}""/scripts/a.py"',
+                        "uv run $(echo {project-root}/script.py)",
+                        'uv run "$(echo {project-root})/script.py"',
+                        "(uv run {skill-root}/scripts/subshell.py)",
+                        "echo hi | uv run {skill-root}/scripts/piped.py",
+                        'uv run "$(echo "{project-root}")/ok.py" --arg "$(cat "{skill-root}/data.txt")"',
+                        "```",
+                    ]
+                )
+                + "\n"
+            },
+        )
+        findings = findings_by_rule(self.findings_for(skill), "PATH-07")
+        self.assertEqual([f["line"] for f in findings], [2, 3, 4, 5, 6, 7, 8])
+
+    def test_catalog_schema_validation_reports_malformed_modules_toml(self):
+        bmad_dir = self.root / "skills" / "core-tools" / "bmad"
+        assets = bmad_dir / "assets"
+        assets.mkdir(parents=True)
+
+        valid_entry = (
+            "[[modules]]\n"
+            'code = "core-tools"\n'
+            'name = "Core Tools"\n'
+            'summary = "Core"\n'
+            'best_for = "Everyone"\n'
+            'source = "github:org/repo/skills/core"\n'
+            'record_folder = "bmod-core-tools"\n'
+            'docs_url = "https://docs.example.org/"\n'
+            'tier = "core"\n'
+        )
+
+        # Empty modules list
+        write(assets / "modules.toml", "modules = []\n")
+        findings = vs.validate_module_catalog(str(bmad_dir), str(self.skills))
+        self.assertTrue(any(f["rule"] == "CATALOG-01" and "modules" in f["detail"] for f in findings))
+
+        # Missing required field, non-string code, bad source, bad docs_url, bad replaces
+        write(
+            assets / "modules.toml",
+            "[[modules]]\n"
+            "code = 123\n"
+            'name = "   "\n'
+            'summary = "Core"\n'
+            'best_for = "Everyone"\n'
+            'source = "https://not-github.example/repo"\n'
+            'record_folder = "bmod-core"\n'
+            'docs_url = "http://insecure.example/"\n'
+            'replaces = [""]\n',
+        )
+        findings = vs.validate_module_catalog(str(bmad_dir), str(self.skills))
+        details = "\n".join(f["detail"] for f in findings)
+        self.assertTrue(all(f["rule"] == "CATALOG-01" for f in findings))
+        self.assertIn("modules[0].code", details)
+        self.assertIn("modules[0].name", details)
+        self.assertIn("modules[0].tier", details)
+        self.assertIn("modules[0].source", details)
+        self.assertIn("modules[0].docs_url", details)
+        self.assertIn("modules[0].replaces[0]", details)
+
+        # Duplicate module code
+        write(assets / "modules.toml", valid_entry + "\n" + valid_entry)
+        dup_findings = vs.validate_module_catalog(str(bmad_dir), str(self.skills))
+        self.assertEqual([f["title"] for f in dup_findings], ["Duplicate Module Catalog Code"])
+
+        # Valid entry with replaces and extra metadata passes cleanly
+        write(
+            assets / "modules.toml",
+            valid_entry + 'replaces = ["legacy"]\ncustom_note = "allowed"\n',
+        )
+        self.assertEqual(vs.validate_module_catalog(str(bmad_dir), str(self.skills)), [])
+
     def test_seq_02_patterns_one_per_line_and_eta_case(self):
         skill = self.valid(
             "bmad-seq",

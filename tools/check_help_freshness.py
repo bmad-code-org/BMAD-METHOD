@@ -28,6 +28,11 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+from _common import reconfigure_stdio  # noqa: E402
+
 EVAL_CASES_PATH = "evals/core-tools/bmad/cases.json"
 
 
@@ -79,10 +84,39 @@ def _read_toml_snapshot(repo_root: Path, rel_path: str, ref: str | None) -> dict
         return None
 
 
+def _parse_git_name_status_z(output: str) -> list[tuple[str, str]]:
+    """Parse NUL-delimited `git diff -z --name-status` output safely for arbitrary filenames."""
+    tokens = output.split("\0")
+    entries: list[tuple[str, str]] = []
+    i = 0
+    while i < len(tokens):
+        status_token = tokens[i]
+        if not status_token:
+            i += 1
+            continue
+        status = status_token[0]
+        if status in {"R", "C"}:
+            if i + 2 >= len(tokens):
+                break
+            old_path, new_path = tokens[i + 1], tokens[i + 2]
+            if status == "R":
+                entries.append(("D", old_path))
+                entries.append(("A", new_path))
+            else:
+                entries.append(("A", new_path))
+            i += 3
+        else:
+            if i + 1 >= len(tokens):
+                break
+            entries.append((status, tokens[i + 1]))
+            i += 2
+    return entries
+
+
 def _git_name_status(
     repo_root: Path, *, base_ref: str | None = None, staged: bool = False, working_tree: bool = False
 ) -> list[tuple[str, str]]:
-    cmd = ["git", "diff", "--name-status", "--find-renames"]
+    cmd = ["git", "diff", "-z", "--name-status", "--find-renames"]
     if staged:
         cmd.append("--cached")
     elif base_ref and working_tree:
@@ -95,18 +129,7 @@ def _git_name_status(
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or f"git diff failed with exit {res.returncode}")
 
-    entries: list[tuple[str, str]] = []
-    for raw in res.stdout.splitlines():
-        parts = raw.split("\t")
-        if len(parts) < 2:
-            continue
-        status = parts[0][0]
-        if status == "R" and len(parts) >= 3:
-            entries.append(("D", parts[1]))
-            entries.append(("A", parts[2]))
-        else:
-            entries.append((status, parts[1]))
-    return entries
+    return _parse_git_name_status_z(res.stdout)
 
 
 def routing_routes_changed(
@@ -365,4 +388,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    reconfigure_stdio()
     raise SystemExit(main())

@@ -5,7 +5,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import platformdirs
 import pytest
+from platformdirs.unix import Unix
 
 # Windows hands out the temp root as a short path (RUNNER~1). No test, output, or expected value
 # should hold that form: every temp directory in the suite is created under the resolved root.
@@ -25,23 +27,16 @@ _REAL_HOME = _safe_host_home()
 def _default_uv_cache(fallback_root: Path) -> Path:
     if _REAL_HOME is None:
         return fallback_root / "uv-cache"
-    if sys.platform == "darwin":
-        return _REAL_HOME / "Library" / "Caches" / "uv"
-    if sys.platform == "win32":
-        local_app_data = os.environ.get("LOCALAPPDATA")
-        return (Path(local_app_data) if local_app_data else _REAL_HOME / "AppData" / "Local") / "uv" / "cache"
-    xdg_cache = os.environ.get("XDG_CACHE_HOME")
-    return (Path(xdg_cache) if xdg_cache else _REAL_HOME / ".cache") / "uv"
+    return platformdirs.user_cache_path("uv", appauthor=False)
 
 
 def _default_uv_python_dir(fallback_root: Path) -> Path:
     if _REAL_HOME is None:
         return fallback_root / "uv-python"
     if sys.platform == "win32":
-        app_data = os.environ.get("APPDATA")
-        return (Path(app_data) if app_data else _REAL_HOME / "AppData" / "Roaming") / "uv" / "python"
-    xdg_data = os.environ.get("XDG_DATA_HOME")
-    return (Path(xdg_data) if xdg_data else _REAL_HOME / ".local" / "share") / "uv" / "python"
+        return platformdirs.user_data_path("uv", appauthor=False, roaming=True) / "python"
+    # uv stores managed Pythons under XDG data home (~/.local/share/uv/python) on both Linux and macOS.
+    return Unix("uv").user_data_path / "python"
 
 
 @pytest.fixture(autouse=True)
