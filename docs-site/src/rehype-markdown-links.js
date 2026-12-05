@@ -12,8 +12,9 @@
  * Skips: external URLs, non-.md links
  */
 
-import { visit } from 'unist-util-visit';
 import path from 'node:path';
+import { visit } from 'unist-util-visit';
+import { isExternalHref, splitHref } from './lib/url-parts.mjs';
 
 /**
  * @param {Object} options
@@ -43,14 +44,12 @@ export default function rehypeMarkdownLinks(options = {}) {
       const href = node.properties.href;
 
       // Skip external links (including protocol-relative URLs like //cdn.example.com)
-      if (href.includes('://') || href.startsWith('//') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+      if (isExternalHref(href)) {
         return;
       }
 
       // Split href into path vs query+fragment suffix
-      const delimIdx = findFirstDelimiter(href);
-      const linkPath = delimIdx === -1 ? href : href.substring(0, delimIdx);
-      const suffix = delimIdx === -1 ? '' : href.substring(delimIdx);
+      const { pathname: linkPath, suffix } = splitHref(href);
 
       // Only process .md links
       if (!linkPath.endsWith('.md')) return;
@@ -87,15 +86,6 @@ export default function rehypeMarkdownLinks(options = {}) {
       node.properties.href = raw.replace(/\/\/+/g, '/');
     });
   };
-}
-
-/** Find the index of the first ? or # in a string, or -1 if neither exists. */
-export function findFirstDelimiter(str) {
-  const q = str.indexOf('?');
-  const h = str.indexOf('#');
-  if (q === -1) return h;
-  if (h === -1) return q;
-  return Math.min(q, h);
 }
 
 /** Walk up from a file path to find the content docs directory. */

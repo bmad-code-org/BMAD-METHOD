@@ -13,7 +13,12 @@
  * Does NOT process .md links (those are handled by rehype-markdown-links).
  */
 
+import { fromHtml } from 'hast-util-from-html';
+import { toHtml } from 'hast-util-to-html';
 import { visit } from 'unist-util-visit';
+import { splitHref } from './lib/url-parts.mjs';
+
+const SRC_TAGS = new Set(['img', 'iframe', 'video', 'source', 'audio']);
 
 /**
  * Create a rehype plugin that prepends the base path to absolute URLs.
@@ -31,82 +36,101 @@ export default function rehypeBasePaths(options = {}) {
   // it concatenates with paths that start with /.
   const normalizedBase = base === '/' ? '/' : base.endsWith('/') ? base : base + '/';
 
+  return (tree) => {
+    // Handle raw HTML blocks (inline HTML in markdown that isn't parsed into HAST elements)
+    if (normalizedBase !== '/') {
+      visit(tree, 'raw', (node) => {
+        const fragment = fromHtml(node.value, { fragment: true });
+        let changed = false;
+
+        visit(fragment, 'element', (element) => {
+          if (rewriteElement(element)) {
+            changed = true;
+          }
+        });
+
+        if (changed) {
+          node.value = toHtml(fragment);
+        }
+      });
+    }
+
+    visit(tree, 'element', (node) => {
+      rewriteElement(node);
+    });
+  };
+
+  /**
+   * Rewrite matching src/href attributes on a single HAST element.
+   *
+   * @param {object} node - HAST element node
+   * @returns {boolean} True when any attribute was modified
+   */
+  function rewriteElement(node) {
+    const tag = node.tagName;
+    let changed = false;
+
+    // Tags with src attribute
+    if (SRC_TAGS.has(tag)) {
+      changed = prependBase(node, 'src') || changed;
+    }
+
+    // Link tags with href attribute (stylesheets, preloads, etc.)
+    if (tag === 'link') {
+      changed = prependBase(node, 'href') || changed;
+    }
+
+    // Anchor tags need special handling - skip .md links
+    if (tag === 'a' && node.properties?.href) {
+      const href = node.properties.href;
+
+      if (typeof href !== 'string') {
+        return changed;
+      }
+
+      // Only transform absolute paths starting with / (but not //)
+      if (!href.startsWith('/') || href.startsWith('//')) {
+        return changed;
+      }
+
+      // Skip if already has the base path
+      if (normalizedBase !== '/' && href.startsWith(normalizedBase)) {
+        return changed;
+      }
+
+      // Skip .md links - those are handled by rehype-markdown-links
+      const { pathname } = splitHref(href);
+      if (pathname.endsWith('.md')) {
+        return changed;
+      }
+
+      // Prepend base path
+      if (normalizedBase !== '/') {
+        node.properties.href = normalizedBase + href.slice(1);
+        changed = true;
+      }
+    }
+
+    return changed;
+  }
+
   /**
    * Prepend base path to an absolute URL attribute if needed.
    * Skips protocol-relative URLs (//) and paths that already include the base.
    *
    * @param {object} node - HAST element node
    * @param {string} attr - Attribute name ('src' or 'href')
+   * @returns {boolean} True when the attribute was modified
    */
   function prependBase(node, attr) {
     const value = node.properties?.[attr];
     if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
-      return;
+      return false;
     }
     if (normalizedBase !== '/' && !value.startsWith(normalizedBase)) {
       node.properties[attr] = normalizedBase + value.slice(1);
+      return true;
     }
+    return false;
   }
-
-  return (tree) => {
-    // Handle raw HTML blocks (inline HTML in markdown that isn't parsed into HAST elements)
-    if (normalizedBase !== '/') {
-      visit(tree, 'raw', (node) => {
-        // Replace absolute src="/..." and href="/..." attributes, skipping protocol-relative
-        // and paths that already have the base prefix
-        node.value = node.value.replace(/(?<attr>\b(?:src|href))="(?<path>\/(?!\/)[^"]*)"/g, (match, attr, pathValue) => {
-          if (pathValue.startsWith(normalizedBase)) return match;
-          return `${attr}="${normalizedBase}${pathValue.slice(1)}"`;
-        });
-      });
-    }
-
-    visit(tree, 'element', (node) => {
-      const tag = node.tagName;
-
-      // Tags with src attribute
-      if (['img', 'iframe', 'video', 'source', 'audio'].includes(tag)) {
-        prependBase(node, 'src');
-      }
-
-      // Link tags with href attribute (stylesheets, preloads, etc.)
-      if (tag === 'link') {
-        prependBase(node, 'href');
-      }
-
-      // Anchor tags need special handling - skip .md links
-      if (tag === 'a' && node.properties?.href) {
-        const href = node.properties.href;
-
-        if (typeof href !== 'string') {
-          return;
-        }
-
-        // Only transform absolute paths starting with / (but not //)
-        if (!href.startsWith('/') || href.startsWith('//')) {
-          return;
-        }
-
-        // Skip if already has the base path
-        if (normalizedBase !== '/' && href.startsWith(normalizedBase)) {
-          return;
-        }
-
-        // Skip .md links - those are handled by rehype-markdown-links
-        // Extract path portion (before ? and #)
-        const firstDelimiter = Math.min(
-          href.indexOf('?') === -1 ? Infinity : href.indexOf('?'),
-          href.indexOf('#') === -1 ? Infinity : href.indexOf('#'),
-        );
-        const pathPortion = firstDelimiter === Infinity ? href : href.substring(0, firstDelimiter);
-
-        if (pathPortion.endsWith('.md')) {
-          return; // Let rehype-markdown-links handle this
-        }
-
-        // Prepend base path
-        node.properties.href = normalizedBase + href.slice(1);
-      }
-    });
-  };
 }

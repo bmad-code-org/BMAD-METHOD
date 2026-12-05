@@ -29,8 +29,11 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fromHtml } from 'hast-util-from-html';
+import { toHtml } from 'hast-util-to-html';
+import { visit } from 'unist-util-visit';
 
 const SITE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(SITE_ROOT, '..');
@@ -104,35 +107,84 @@ const STYLE = `
   }
 `;
 
-/** Substitute every `var(--dg-*)` in the geometry for its literal colour. */
-function resolveTokens(svg) {
-  return svg.replaceAll(/var\(--dg-([\w-]+)\)/g, (whole, token) => {
+/**
+ * Carry the class vocabulary in, resolve design tokens, and paint a ground behind
+ * the drawing using HAST in SVG space so camelCase SVG attributes are preserved.
+ *
+ * The ground is one flat fill. A gradient was tried here and read as an effect
+ * rather than a surface; the drawing's colour is the accent on the entry drops,
+ * and it says more with nothing competing behind it.
+ */
+export function standalone(svg) {
+  const tree = fromHtml(svg, { fragment: true, space: 'svg' });
+  const rootSvg = tree.children.find((child) => child.type === 'element' && child.tagName === 'svg');
+  if (!rootSvg) throw new Error('diagram has no root <svg> element');
+
+  const width = rootSvg.properties?.width;
+  const height = rootSvg.properties?.height;
+  if (!width || !height) throw new Error('diagram has no intrinsic width and height');
+
+  resolveTreeTokens(tree);
+
+  const styleNode = {
+    type: 'element',
+    tagName: 'style',
+    properties: {},
+    children: [{ type: 'text', value: `${STYLE}  ` }],
+  };
+  const groundNode = {
+    type: 'element',
+    tagName: 'rect',
+    properties: {
+      width: String(width),
+      height: String(height),
+      rx: '20',
+      fill: RAMP.ground,
+    },
+    children: [],
+  };
+
+  rootSvg.children.unshift({ type: 'text', value: '\n  ' }, styleNode, { type: 'text', value: '\n  ' }, groundNode);
+
+  return toHtml(tree, { space: 'svg', closeEmptyElements: true });
+}
+
+/** Resolve every `var(--dg-*)` token inside element attributes and `<style>` blocks. */
+function resolveTreeTokens(tree) {
+  visit(tree, 'element', (node) => {
+    if (node.properties) {
+      for (const [key, value] of Object.entries(node.properties)) {
+        if (typeof value === 'string' && value.includes('var(--dg-')) {
+          node.properties[key] = resolveTokens(value);
+        }
+      }
+    }
+
+    if (node.tagName === 'style') {
+      for (const child of node.children) {
+        if (child.type === 'text' && child.value.includes('var(--dg-')) {
+          child.value = resolveTokens(child.value);
+        }
+      }
+    }
+  });
+}
+
+/** Substitute every `var(--dg-*)` token in a string for its literal colour. */
+export function resolveTokens(value) {
+  return value.replaceAll(/var\(--dg-([\w-]+)\)/g, (whole, token) => {
     const colour = RAMP[token];
     if (!colour) throw new Error(`diagram names an unknown token: --dg-${token}`);
     return colour;
   });
 }
 
-/**
- * Carry the class vocabulary in, and paint a ground behind the drawing.
- *
- * The ground is one flat fill. A gradient was tried here and read as an effect
- * rather than a surface; the drawing's colour is the accent on the entry drops,
- * and it says more with nothing competing behind it.
- */
-function standalone(svg) {
-  const width = /\bwidth="(\d+)"/.exec(svg)?.[1];
-  const height = /\bheight="(\d+)"/.exec(svg)?.[1];
-  if (!width || !height) throw new Error('diagram has no intrinsic width and height');
-
-  const ground = `<rect width="${width}" height="${height}" rx="20" fill="${RAMP.ground}"/>`;
-  return resolveTokens(svg).replace(/(<svg\b[^>]*>)/, `$1\n  <style>${STYLE}  </style>\n  ${ground}`);
-}
-
-for (const { diagram, out } of EXPORTS) {
-  const source = join(SITE_ROOT, 'src', 'diagrams', `${diagram}.svg`);
-  const svg = standalone(readFileSync(source, 'utf8'));
-  const target = join(REPO_ROOT, out);
-  writeFileSync(target, svg);
-  console.log(`wrote ${out}`);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  for (const { diagram, out } of EXPORTS) {
+    const source = join(SITE_ROOT, 'src', 'diagrams', `${diagram}.svg`);
+    const svg = standalone(readFileSync(source, 'utf8'));
+    const target = join(REPO_ROOT, out);
+    writeFileSync(target, svg);
+    console.log(`wrote ${out}`);
+  }
 }

@@ -14,9 +14,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const yaml = require('yaml');
 
 const DOCS_ROOT = path.resolve(__dirname, '../../docs');
-const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const FRONTMATTER_RE = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const MAX_GAPS = 50;
 
 // ── Main ─────────────────────────────────────────────────────────────────
@@ -217,9 +218,9 @@ function rel(filePath) {
 }
 
 /**
- * Extract sidebar.order from YAML frontmatter.
- * Handles block mapping (sidebar:\n  order: 5) and flow mapping (sidebar: { order: 5 }).
- * Only matches order: as a direct child of sidebar:, not from nested blocks.
+ * Extract sidebar.order from YAML frontmatter using the `yaml` parser.
+ * Handles UTF-8 BOM, comments, block and flow mappings, and quoted keys.
+ * Only inspects `order` as a direct child of `sidebar`.
  * @param {string} content - Full file contents of a markdown file.
  * @returns {{ hasSidebar: boolean, order?: number|null, orderInvalid?: boolean }}
  */
@@ -227,46 +228,40 @@ function extractSidebarOrder(content) {
   const match = content.match(FRONTMATTER_RE);
   if (!match) return { hasSidebar: false };
 
-  const frontmatter = match[1];
-
-  // Flow mapping: sidebar: { order: 5 }
-  const inline = frontmatter.match(/^sidebar:[ \t]*\{[^}]*\border:[ \t]*(\d+)/m);
-  if (inline) return validateOrder(inline[1]);
-
-  // Block mapping: sidebar:\n  order: 5
-  if (!/^sidebar:[ \t]*$/m.test(frontmatter)) return { hasSidebar: false };
-
-  const lines = frontmatter.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^sidebar:[ \t]*$/.test(l));
-  let baseIndent = null;
-
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\s*$/.test(line)) continue;
-
-    const indent = line.search(/\S/);
-    if (indent === 0) break;
-    if (baseIndent === null) baseIndent = indent;
-    if (indent < baseIndent) break;
-    if (indent > baseIndent) continue;
-
-    const m = line.match(/^\s+order:[ \t]*(\d+)/);
-    if (m) return validateOrder(m[1]);
+  let data;
+  try {
+    data = yaml.parse(match[1]);
+  } catch {
+    return { hasSidebar: false };
   }
 
-  return { hasSidebar: true, order: null };
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, 'sidebar')) {
+    return { hasSidebar: false };
+  }
+
+  const { sidebar } = data;
+  if (!sidebar || typeof sidebar !== 'object' || Array.isArray(sidebar)) {
+    return { hasSidebar: true, order: null };
+  }
+
+  if (!Object.hasOwn(sidebar, 'order')) {
+    return { hasSidebar: true, order: null };
+  }
+
+  return validateOrder(sidebar.order);
 }
 
 /**
  * Validate a parsed order value and return a result object.
- * Rejects non-finite values (Infinity, NaN) and non-positive values (0, negative).
- * @param {string} raw - Raw digit string from frontmatter.
+ * Rejects non-integers, non-numbers, zero, and negative values.
+ * @param {unknown} raw - Parsed value of `sidebar.order`.
  * @returns {{ hasSidebar: boolean, order?: number|null, orderInvalid?: boolean }}
  */
 function validateOrder(raw) {
-  const n = parseInt(raw, 10);
-  if (!Number.isFinite(n) || n < 1) return { hasSidebar: true, order: null, orderInvalid: true };
-  return { hasSidebar: true, order: n };
+  if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1) {
+    return { hasSidebar: true, order: null, orderInvalid: true };
+  }
+  return { hasSidebar: true, order: raw };
 }
 
 /**
@@ -278,4 +273,12 @@ function listMdEntries(dirPath) {
   return fs.readdirSync(dirPath, { withFileTypes: true }).filter((e) => e.isFile() && (e.name.endsWith('.md') || e.name.endsWith('.mdx')));
 }
 
-main();
+module.exports = {
+  checkDirectory,
+  extractSidebarOrder,
+  validateOrder,
+};
+
+if (require.main === module) {
+  main();
+}

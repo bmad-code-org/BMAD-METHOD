@@ -44,16 +44,8 @@ export function findObsoleteImplementationTerms(siteDir) {
 }
 
 function getPublishedTextFiles(dir) {
-  const files = [];
-
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...getPublishedTextFiles(fullPath));
-    } else if (/\.(?:html|txt|xml|json|svg)$/i.test(entry.name)) {
-      files.push(fullPath);
-    }
-  }
-
-  return files;
+  return fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.(?:html|txt|xml|json|svg)$/i.test(entry.name))
+    .map((entry) => path.join(entry.parentPath, entry.name));
 }
