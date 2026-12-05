@@ -56,15 +56,18 @@ describe('extractAnchors (remark-parse + github-slugger)', () => {
     assert.deepEqual([...anchors], ['real-heading']);
   });
 
-  it('matches GitHub heading slugs with emojis, inline code, and duplicate -1/-2 suffixes', () => {
-    const md = ['## 🚀 Quick Start', '## Using `npm test`', '## Setup', '## Setup', '## Setup'].join('\n');
+  it('matches GitHub heading slugs with inline HTML, emojis, inline code, and duplicate -1/-2 suffixes', () => {
+    const md = ['## <em>Setup</em>', '## Using <strong>Bold</strong> and `npm test`', '## 🚀 Quick Start', '## Setup', '## Setup'].join(
+      '\n',
+    );
 
     const anchors = extractAnchors(md);
-    assert.equal(anchors.has('-quick-start'), true);
-    assert.equal(anchors.has('using-npm-test'), true);
     assert.equal(anchors.has('setup'), true);
     assert.equal(anchors.has('setup-1'), true);
     assert.equal(anchors.has('setup-2'), true);
+    assert.equal(anchors.has('using-bold-and-npm-test'), true);
+    assert.equal(anchors.has('-quick-start'), true);
+    assert.equal(anchors.has('emsetupem'), false);
   });
 });
 
@@ -146,11 +149,57 @@ describe('validate-doc-links', () => {
     );
   });
 
-  it('skips underscore-prefixed files and directories recursively via fs.globSync', () => {
+  it('skips GFM footnote definitions and image-only reference definitions while checking link references', () => {
+    withDocsFixture(
+      {
+        'guide/target.md': '# Target\n\n## <em>Setup</em>\n',
+        'guide/page.md': [
+          'See note[^1], ![Logo][logo], [Target][good], [Missing][bad], and [Setup](./target.md#setup).',
+          '',
+          '[^1]: note',
+          '',
+          '[logo]: /images/logo.avif',
+          '[good]: ./target.md',
+          '[bad]: ./nonexistent.md',
+          '',
+        ].join('\n'),
+      },
+      (docsRoot) => {
+        const { issues } = processFile(path.join(docsRoot, 'guide/page.md'), { docsRoot });
+        assert.equal(issues.length, 1);
+        assert.equal(issues[0].href, './nonexistent.md');
+      },
+    );
+  });
+
+  it('handles leading UTF-8 BOM without frontmatter, trailing-slash docsRoot, and escaped destinations in applyFixes', () => {
+    withDocsFixture(
+      {
+        'start/install.md': '# Install\n',
+        'guide/page.md': '\uFEFF[Install](/old/install/?q=hello&#32;world) and [Paren](/old/install/?mode=a&#41;b) and [Self](./page.md)\n',
+      },
+      (docsRoot) => {
+        const filePath = path.join(docsRoot, 'guide/page.md');
+        const { content, issues } = processFile(filePath, { docsRoot: docsRoot + path.sep });
+        assert.equal(issues.length, 2);
+        assert.equal(issues[0].status, 'auto-fixable');
+        assert.equal(issues[1].status, 'auto-fixable');
+
+        const fixed = applyFixes(content, issues);
+        assert.equal(
+          fixed,
+          '\uFEFF[Install](/start/install/?q=hello&#32;world) and [Paren](/start/install/?mode=a&#41;b) and [Self](./page.md)\n',
+        );
+      },
+    );
+  });
+
+  it('skips underscore-prefixed entries while preserving dot-prefixed directory traversal', () => {
     withDocsFixture(
       {
         'index.md': '# Home',
         '_STYLE_GUIDE.md': '# Style',
+        '.notes/check.md': '# Notes',
         'start/a.md': '# A',
         'start/_draft.md': '# Draft',
         '_internal/secret.md': '# Secret',
@@ -158,7 +207,7 @@ describe('validate-doc-links', () => {
       },
       (docsRoot) => {
         const rels = getMarkdownFiles(docsRoot).map((f) => path.relative(docsRoot, f).split(path.sep).join('/'));
-        assert.deepEqual(rels, ['index.md', 'start/a.md']);
+        assert.deepEqual(rels, ['.notes/check.md', 'index.md', 'start/a.md']);
       },
     );
   });
@@ -213,6 +262,53 @@ describe('fix-doc-links offset splicing', () => {
         ].join('\n');
 
         assert.equal(result.updated, expected);
+      },
+    );
+  });
+
+  it('escapes spaces and unbalanced parens, handles BOM without frontmatter, multiline blockquotes, and custom docsRoot idempotency', () => {
+    withDocsFixture(
+      {
+        'guide/page.md': '# Page',
+        'guide/intro.md': '',
+      },
+      (docsRoot) => {
+        const introPath = path.join(docsRoot, 'guide/intro.md');
+        const original = [
+          '\uFEFF[Spaces](./page.md?q=hello&#32;world)',
+          '[Paren](./page.md?mode=a&#41;b)',
+          '[Angle](<./page.md?q=hello world>)',
+          '> [Quoted](',
+          '> ./page.md)',
+          '![Logo][logo]',
+          '',
+          '[logo]: /images/logo.avif',
+          '[^1]: footnote',
+          '',
+        ].join('\n');
+
+        const firstPass = rewriteMarkdownLinks(original, introPath, docsRoot);
+        assert.equal(firstPass.changed, true);
+        assert.equal(
+          firstPass.updated,
+          [
+            '\uFEFF[Spaces](/docs/guide/page.md?q=hello&#32;world)',
+            '[Paren](/docs/guide/page.md?mode=a&#41;b)',
+            '[Angle](</docs/guide/page.md?q=hello world>)',
+            '> [Quoted](',
+            '> /docs/guide/page.md)',
+            '![Logo][logo]',
+            '',
+            '[logo]: /images/logo.avif',
+            '[^1]: footnote',
+            '',
+          ].join('\n'),
+        );
+
+        // Second pass under a custom non-"docs" root must be an exact no-op
+        const secondPass = rewriteMarkdownLinks(firstPass.updated, introPath, docsRoot);
+        assert.equal(secondPass.changed, false);
+        assert.equal(secondPass.updated, firstPass.updated);
       },
     );
   });

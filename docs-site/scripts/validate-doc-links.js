@@ -1,9 +1,9 @@
 /**
  * Documentation Link Validator
  *
- * Validates site-relative and relative links in markdown files using a CommonMark
- * AST (`unified` + `remark-parse`) and `github-slugger` for exact GitHub heading
- * anchor matching.
+ * Validates site-relative and relative links in markdown files using a GFM/CommonMark
+ * AST (`unified` + `remark-parse` + `remark-gfm`) and `github-slugger` for exact
+ * GitHub heading anchor matching.
  *
  * What it checks:
  * - All internal markdown links point to existing doc files
@@ -21,6 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { unified } = require('unified');
 const remarkParse = require('remark-parse').default;
+const remarkGfm = require('remark-gfm').default;
 const { toString } = require('mdast-util-to-string');
 const { visit } = require('unist-util-visit');
 const GithubSlugger = require('github-slugger').default;
@@ -38,7 +39,7 @@ const STATIC_ASSET_EXTENSIONS = new Set(['.zip', '.txt', '.pdf', '.png', '.jpg',
 // Custom Astro page routes (not part of the docs content collection)
 const CUSTOM_PAGE_ROUTES = new Set([]);
 
-const markdownParser = unified().use(remarkParse);
+const markdownParser = unified().use(remarkParse).use(remarkGfm);
 
 // ── Main ─────────────────────────────────────────────────────────────────
 
@@ -132,7 +133,7 @@ function main() {
  * @returns {{ content: string, issues: object[] }}
  */
 function processFile(filePath, options = {}) {
-  const docsRoot = options.docsRoot || DOCS_ROOT;
+  const docsRoot = path.resolve(options.docsRoot || DOCS_ROOT);
   const allFiles = options.allFiles || getMarkdownFiles(docsRoot);
   const anchorCache = options.anchorCache || new Map();
 
@@ -141,11 +142,19 @@ function processFile(filePath, options = {}) {
   const tree = markdownParser.parse(body);
   const issues = [];
 
+  const { linkRefIds, imageRefIds } = collectReferenceUsage(tree);
+
   visit(tree, ['link', 'definition'], (node) => {
+    // Skip GFM footnote definitions (`[^1]: note`) and definitions referenced exclusively by images
+    if (node.type === 'definition') {
+      if (node.label?.startsWith('^')) return;
+      if (imageRefIds.has(node.identifier) && !linkRefIds.has(node.identifier)) return;
+    }
+
     const href = node.url;
     if (!href || isExternalHref(href)) return;
 
-    const { pathname: linkPath, search, hash, suffix } = splitHref(href);
+    const { pathname: linkPath, search, hash } = splitHref(href);
     const anchor = hash ? hash.slice(1) : null;
 
     // Skip static asset links (checking pathname after stripping ?query and #hash)
@@ -192,9 +201,10 @@ function processFile(filePath, options = {}) {
         linkPath,
         urlStart: range?.start ?? null,
         urlEnd: range?.end ?? null,
+        angleBracketed: range?.angleBracketed ?? false,
       };
 
-      if (candidates.length === 1) {
+      if (candidates.length === 1 && range !== null) {
         issue.status = 'auto-fixable';
         issue.suggestedFix = fileToSiteRelative(candidates[0], docsRoot) + (search || '') + (hash || '');
         issue.foundAt = path.relative(docsRoot, candidates[0]);
@@ -229,8 +239,8 @@ function processFile(filePath, options = {}) {
 }
 
 /**
- * Apply auto-fixable link updates using character-offset splicing so unrelated
- * markdown formatting and code blocks remain completely untouched.
+ * Apply auto-fixable link updates using character-offset splicing and proper
+ * Markdown destination escaping so unrelated formatting and code blocks remain untouched.
  *
  * @param {string} content
  * @param {object[]} issues
@@ -243,7 +253,8 @@ function applyFixes(content, issues) {
 
   let updated = content;
   for (const edit of edits) {
-    updated = updated.slice(0, edit.urlStart) + edit.suggestedFix + updated.slice(edit.urlEnd);
+    const serialized = formatMarkdownDestination(edit.suggestedFix, { angleBracketed: Boolean(edit.angleBracketed) });
+    updated = updated.slice(0, edit.urlStart) + serialized + updated.slice(edit.urlEnd);
   }
   return updated;
 }
@@ -251,9 +262,28 @@ function applyFixes(content, issues) {
 // ── Markdown & Anchor helpers ────────────────────────────────────────────
 
 /**
+ * Collect identifiers referenced by linkReference vs imageReference nodes in an MDAST tree.
+ */
+function collectReferenceUsage(tree) {
+  const linkRefIds = new Set();
+  const imageRefIds = new Set();
+
+  visit(tree, ['linkReference', 'imageReference'], (node) => {
+    if (node.type === 'linkReference') {
+      linkRefIds.add(node.identifier);
+    } else {
+      imageRefIds.add(node.identifier);
+    }
+  });
+
+  return { linkRefIds, imageRefIds };
+}
+
+/**
  * Extract GitHub-compatible heading anchor slugs from a markdown file.
- * Uses `remark-parse` so headings inside fenced code blocks (backticks or tildes)
- * are never mistaken for headings, and `github-slugger` for emoji handling and
+ * Uses `remark-parse` + `remark-gfm` so headings inside fenced code blocks are
+ * never mistaken for headings, excludes inline HTML tags (`includeHtml: false`)
+ * to match Astro/Starlight, and uses `github-slugger` for emoji handling and
  * `-1`/`-2` duplicate heading deduplication.
  *
  * @param {string} content
@@ -266,7 +296,7 @@ function extractAnchors(content) {
   const anchors = new Set();
 
   visit(tree, 'heading', (node) => {
-    anchors.add(slugger.slug(toString(node)));
+    anchors.add(slugger.slug(toString(node, { includeHtml: false })));
   });
 
   return anchors;
@@ -289,26 +319,36 @@ function hasMatchingAnchor(anchors, anchor) {
   }
 }
 
+/**
+ * Strip YAML frontmatter (and any leading UTF-8 BOM even without frontmatter)
+ * while returning the exact character offset where `body` begins in `content`.
+ *
+ * @param {string} content
+ * @returns {{ body: string, offset: number }}
+ */
 function stripFrontmatter(content) {
   const match = content.match(FRONTMATTER_RE);
-  if (!match) return { body: content, offset: 0 };
-  return { body: content.slice(match[0].length), offset: match[0].length };
+  if (match) return { body: content.slice(match[0].length), offset: match[0].length };
+  if (content.startsWith('\uFEFF')) return { body: content.slice(1), offset: 1 };
+  return { body: content, offset: 0 };
 }
 
 /**
  * Locate the exact character offset span `[start, end)` of the URL destination
- * inside a `link` or `definition` AST node.
+ * inside a `link` or `definition` AST node, verifying that the raw source span
+ * decodes back to `node.url`.
  *
  * @param {string} content - Full original file contents.
  * @param {object} node - MDAST `link` or `definition` node.
- * @param {number} bodyOffset - Byte/char offset where the markdown body starts after frontmatter.
- * @returns {{ start: number, end: number } | null}
+ * @param {number} bodyOffset - Character offset where the markdown body starts.
+ * @returns {{ start: number, end: number, angleBracketed: boolean } | null}
  */
 function findDestinationRange(content, node, bodyOffset) {
   if (!node.position?.start || !node.position?.end) return null;
 
   const nodeStart = bodyOffset + node.position.start.offset;
   const nodeEnd = bodyOffset + node.position.end.offset;
+  let range = null;
 
   if (node.type === 'link') {
     if (content[nodeStart] !== '[') return null;
@@ -320,10 +360,8 @@ function findDestinationRange(content, node, bodyOffset) {
     const openParen = content.indexOf('](', labelEnd);
     if (openParen === -1 || openParen >= nodeEnd) return null;
 
-    return scanDestination(content, openParen + 2, nodeEnd - 1, true);
-  }
-
-  if (node.type === 'definition') {
+    range = scanDestination(content, openParen + 2, nodeEnd - 1, true);
+  } else if (node.type === 'definition') {
     let cursor = nodeStart + 1;
     while (cursor < nodeEnd - 1) {
       if (content[cursor] === '\\') {
@@ -331,18 +369,27 @@ function findDestinationRange(content, node, bodyOffset) {
         continue;
       }
       if (content[cursor] === ']' && content[cursor + 1] === ':') {
-        return scanDestination(content, cursor + 2, nodeEnd, false);
+        range = scanDestination(content, cursor + 2, nodeEnd, false);
+        break;
       }
       cursor++;
     }
   }
 
-  return null;
+  if (!range) return null;
+
+  // Verify the extracted raw span actually parses back to node.url so exotic
+  // multiline/container constructs never corrupt surrounding Markdown.
+  const raw = content.slice(range.start, range.end);
+  if (!verifyDestination(raw, range.angleBracketed, node.url)) {
+    return null;
+  }
+
+  return range;
 }
 
 function scanDestination(content, startCursor, limit, balanceParens) {
-  let cursor = startCursor;
-  while (cursor < limit && /\s/.test(content[cursor])) cursor++;
+  let cursor = skipWhitespaceAndBlockquotePrefixes(content, startCursor, limit);
 
   if (content[cursor] === '<') {
     const start = cursor + 1;
@@ -353,7 +400,7 @@ function scanDestination(content, startCursor, limit, balanceParens) {
         continue;
       }
       if (content[cursor] === '>') {
-        return { start, end: cursor };
+        return { start, end: cursor, angleBracketed: true };
       }
       cursor++;
     }
@@ -380,24 +427,115 @@ function scanDestination(content, startCursor, limit, balanceParens) {
     cursor++;
   }
 
-  return { start, end: cursor };
+  return { start, end: cursor, angleBracketed: false };
+}
+
+function skipWhitespaceAndBlockquotePrefixes(content, startCursor, limit) {
+  let cursor = startCursor;
+  while (cursor < limit) {
+    const ch = content[cursor];
+    if (ch === ' ' || ch === '\t') {
+      cursor++;
+      continue;
+    }
+    if (ch === '\r' || ch === '\n') {
+      cursor++;
+      // After a line break inside a blockquote, skip continuation markers (`> `).
+      while (cursor < limit) {
+        const lineStart = cursor;
+        while (cursor < limit && (content[cursor] === ' ' || content[cursor] === '\t')) cursor++;
+        if (cursor < limit && content[cursor] === '>') {
+          cursor++;
+          if (cursor < limit && (content[cursor] === ' ' || content[cursor] === '\t')) cursor++;
+          continue;
+        }
+        cursor = lineStart;
+        break;
+      }
+      continue;
+    }
+    break;
+  }
+  return cursor;
+}
+
+function verifyDestination(raw, angleBracketed, expectedUrl) {
+  const probe = angleBracketed ? `[x](<${raw}>)` : `[x](${raw})`;
+  const parsed = markdownParser.parse(probe);
+  const link = parsed.children[0]?.children?.[0];
+  return link?.type === 'link' && link.url === expectedUrl;
+}
+
+/**
+ * Serialize a decoded URL for splicing into a CommonMark link destination
+ * (bare or inside `<...>`) so whitespace, unbalanced parentheses, control
+ * characters, and literal entities round-trip without breaking Markdown parsing.
+ *
+ * @param {string} url
+ * @param {{ angleBracketed?: boolean }} [options]
+ * @returns {string}
+ */
+function formatMarkdownDestination(url, { angleBracketed = false } = {}) {
+  let out = url.replaceAll(/&(?=[a-zA-Z0-9#]+;)/g, '&amp;');
+  out = out.replaceAll(/\\(?=[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g, '&#92;');
+
+  if (angleBracketed) {
+    return out.replaceAll('<', '&#60;').replaceAll('>', '&#62;').replaceAll('\r', '&#13;').replaceAll('\n', '&#10;');
+  }
+
+  if (out.startsWith('<')) {
+    out = '&#60;' + out.slice(1);
+  }
+  out = escapeWhitespaceAndControls(out);
+  if (!hasBalancedParens(out)) {
+    out = out.replaceAll('(', '&#40;').replaceAll(')', '&#41;');
+  }
+  return out;
+}
+
+function escapeWhitespaceAndControls(str) {
+  let result = '';
+  for (const ch of str) {
+    const code = ch.codePointAt(0);
+    if (code <= 0x20 || code === 0x7f || /\s/.test(ch)) {
+      result += `&#${code};`;
+    } else {
+      result += ch;
+    }
+  }
+  return result;
+}
+
+function hasBalancedParens(str) {
+  let depth = 0;
+  for (const ch of str) {
+    if (ch === '(') {
+      depth++;
+    } else if (ch === ')') {
+      if (depth === 0) return false;
+      depth--;
+    }
+  }
+  return depth === 0;
 }
 
 // ── Path resolution & FS helpers ─────────────────────────────────────────
 
 /**
- * Get all markdown files in docs directory, excluding _* directories and files.
+ * Get all markdown files in docs directory, excluding _* directories and files
+ * (while still traversing dot-prefixed directories).
  * @param {string} dir
  * @returns {string[]}
  */
 function getMarkdownFiles(dir) {
+  const root = path.resolve(dir);
   return fs
-    .globSync('**/*.{md,mdx}', {
-      cwd: dir,
-      withFileTypes: true,
-      exclude: (entry) => entry.name.startsWith('_'),
+    .readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => {
+      if (!entry.isFile() || !(entry.name.endsWith('.md') || entry.name.endsWith('.mdx'))) return false;
+      const relPath = path.relative(root, path.join(entry.parentPath, entry.name));
+      return relPath.split(path.sep).every((segment) => !segment.startsWith('_'));
     })
-    .filter((entry) => entry.isFile())
     .map((entry) => path.join(entry.parentPath, entry.name))
     .sort();
 }
@@ -411,10 +549,12 @@ function getMarkdownFiles(dir) {
  * @returns {string | null}
  */
 function resolveLink(linkPath, sourceFile, docsRoot = DOCS_ROOT) {
+  const root = path.resolve(docsRoot);
+
   // Handle relative paths (including bare .md): resolve from source file's directory
   if (linkPath.startsWith('./') || linkPath.startsWith('../') || (!linkPath.startsWith('/') && linkPath.endsWith('.md'))) {
     const resolved = path.resolve(path.dirname(sourceFile), linkPath);
-    if (!resolved.startsWith(docsRoot + path.sep) && resolved !== docsRoot) return null;
+    if (!resolved.startsWith(root + path.sep) && resolved !== root) return null;
     if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) return resolved;
     if (fs.existsSync(resolved + '.md')) return resolved + '.md';
     if (fs.existsSync(resolved + '.mdx')) return resolved + '.mdx';
@@ -436,10 +576,10 @@ function resolveLink(linkPath, sourceFile, docsRoot = DOCS_ROOT) {
 
   if (checkPath.endsWith('/')) {
     const baseName = checkPath.slice(0, -1);
-    const asMd = path.join(docsRoot, baseName + '.md');
-    const asMdx = path.join(docsRoot, baseName + '.mdx');
-    const asIndex = path.join(docsRoot, checkPath, 'index.md');
-    const asIndexMdx = path.join(docsRoot, checkPath, 'index.mdx');
+    const asMd = path.join(root, baseName + '.md');
+    const asMdx = path.join(root, baseName + '.mdx');
+    const asIndex = path.join(root, checkPath, 'index.md');
+    const asIndexMdx = path.join(root, checkPath, 'index.mdx');
 
     if (fs.existsSync(asMd)) return asMd;
     if (fs.existsSync(asMdx)) return asMdx;
@@ -448,7 +588,7 @@ function resolveLink(linkPath, sourceFile, docsRoot = DOCS_ROOT) {
     return null;
   }
 
-  const direct = path.join(docsRoot, checkPath);
+  const direct = path.join(root, checkPath);
   if (fs.existsSync(direct) && fs.statSync(direct).isFile()) return direct;
 
   const withMd = direct + '.md';
@@ -513,11 +653,14 @@ function fileToSiteRelative(filePath, docsRoot = DOCS_ROOT) {
 
 module.exports = {
   applyFixes,
+  collectReferenceUsage,
   extractAnchors,
   findDestinationRange,
+  formatMarkdownDestination,
   getMarkdownFiles,
   processFile,
   resolveLink,
+  stripFrontmatter,
 };
 
 if (require.main === module) {

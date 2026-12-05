@@ -86,6 +86,13 @@ describe('extractSidebarOrder', () => {
     assert.deepEqual(extractSidebarOrder('# Just markdown\n'), { hasSidebar: false });
     assert.deepEqual(extractSidebarOrder('---\ntitle: No Sidebar\n---\n'), { hasSidebar: false });
   });
+
+  it('surfaces malformed YAML frontmatter as a parseError instead of absent sidebar metadata', () => {
+    const result = extractSidebarOrder('---\ntitle: [unfinished\nsidebar:\n  order: 1\n---\n');
+    assert.equal(result.hasSidebar, false);
+    assert.equal(typeof result.parseError, 'string');
+    assert.ok(result.parseError.length > 0);
+  });
 });
 
 describe('checkDirectory', () => {
@@ -97,11 +104,14 @@ describe('checkDirectory', () => {
         'c.md': '---\nsidebar:\n  order: 3\n---\n',
         'd.md': '---\nsidebar: # comment\n  order: -1\n---\n',
         'e.md': '---\nsidebar:\n  label: Missing\n---\n',
+        'f.md': '---\ntitle: [unfinished\nsidebar:\n  order: 2\n---\n',
       },
       (dir) => {
         const { issues } = checkDirectory(dir);
         const byType = Object.groupBy(issues, (issue) => issue.type);
 
+        assert.equal(byType['invalid-frontmatter']?.length, 1);
+        assert.equal(path.basename(byType['invalid-frontmatter'][0].file), 'f.md');
         assert.equal(byType['invalid-order']?.length, 1);
         assert.equal(path.basename(byType['invalid-order'][0].file), 'd.md');
         assert.equal(byType['missing-order']?.length, 1);

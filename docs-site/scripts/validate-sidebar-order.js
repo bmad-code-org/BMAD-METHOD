@@ -89,6 +89,16 @@ function checkDirectory(dirPath) {
     const fullPath = path.join(dirPath, entry.name);
     const result = extractSidebarOrder(fs.readFileSync(fullPath, 'utf-8'));
 
+    if (result.parseError) {
+      issues.push({
+        level: 'error',
+        type: 'invalid-frontmatter',
+        file: fullPath,
+        message: `Invalid YAML frontmatter: ${result.parseError}`,
+      });
+      continue;
+    }
+
     if (!result.hasSidebar) continue;
     if (result.order === null) {
       if (result.orderInvalid) {
@@ -180,6 +190,10 @@ function reportIssue(issue, indent, ctxPath) {
       console.log(`${indent}[ERROR] ${issue.message}: ${rel(issue.file)}`);
       break;
     }
+    case 'invalid-frontmatter': {
+      console.log(`${indent}[ERROR] ${issue.message}: ${rel(issue.file)}`);
+      break;
+    }
   }
 }
 
@@ -231,8 +245,8 @@ function extractSidebarOrder(content) {
   let data;
   try {
     data = yaml.parse(match[1]);
-  } catch {
-    return { hasSidebar: false };
+  } catch (error) {
+    return { hasSidebar: false, parseError: error.message };
   }
 
   if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.hasOwn(data, 'sidebar')) {

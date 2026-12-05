@@ -5,8 +5,8 @@
  * This ensures links work both in GitHub and on the Astro/Starlight site
  * (the rehype plugin transforms /docs/path/file.md → /path/file/ at build time).
  *
- * Uses `unified` + `remark-parse` AST with character-offset splicing so links
- * inside fenced code blocks (backticks or tildes) and inline code spans are
+ * Uses `unified` + `remark-parse` + `remark-gfm` AST with character-offset splicing
+ * so links inside fenced code blocks (backticks or tildes) and inline code spans are
  * never modified, and unrelated markdown formatting is preserved byte-for-byte.
  *
  * - ./file.md → /docs/current/path/file.md
@@ -22,17 +22,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { unified } = require('unified');
 const remarkParse = require('remark-parse').default;
+const remarkGfm = require('remark-gfm').default;
 const { visit } = require('unist-util-visit');
 const { isExternalHref, splitHref } = require('../src/lib/url-parts.mjs');
-const { findDestinationRange } = require('./validate-doc-links.js');
+const { collectReferenceUsage, findDestinationRange, formatMarkdownDestination, stripFrontmatter } = require('./validate-doc-links.js');
 
 const DOCS_ROOT = path.resolve(__dirname, '../../docs');
 const DRY_RUN = !process.argv.includes('--write');
 
-// Frontmatter delimiter at the start of a markdown file (with optional UTF-8 BOM)
-const FRONTMATTER_RE = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
-
-const markdownParser = unified().use(remarkParse);
+const markdownParser = unified().use(remarkParse).use(remarkGfm);
 
 // ── Main ─────────────────────────────────────────────────────────────────
 
@@ -124,15 +122,19 @@ function processFile(filePath, docsRoot = DOCS_ROOT) {
  * @returns {{ changed: boolean, original: string, updated: string, changes: Array<{ from: string, to: string }> }}
  */
 function rewriteMarkdownLinks(original, filePath, docsRoot = DOCS_ROOT) {
-  const fmMatch = original.match(FRONTMATTER_RE);
-  const bodyOffset = fmMatch ? fmMatch[0].length : 0;
-  const body = bodyOffset ? original.slice(bodyOffset) : original;
+  const { body, offset: bodyOffset } = stripFrontmatter(original);
   const tree = markdownParser.parse(body);
+  const { linkRefIds, imageRefIds } = collectReferenceUsage(tree);
 
   const changes = [];
   const edits = [];
 
   visit(tree, ['link', 'definition'], (node) => {
+    if (node.type === 'definition') {
+      if (node.label?.startsWith('^')) return;
+      if (imageRefIds.has(node.identifier) && !linkRefIds.has(node.identifier)) return;
+    }
+
     const href = node.url;
     if (!href) return;
 
@@ -142,8 +144,9 @@ function rewriteMarkdownLinks(original, filePath, docsRoot = DOCS_ROOT) {
     const range = findDestinationRange(original, node, bodyOffset);
     if (!range) return;
 
+    const serialized = formatMarkdownDestination(newHref, { angleBracketed: range.angleBracketed });
     changes.push({ from: href, to: newHref });
-    edits.push({ start: range.start, end: range.end, replacement: newHref });
+    edits.push({ start: range.start, end: range.end, replacement: serialized });
   });
 
   // Splice from highest offset to lowest so earlier offsets stay valid
@@ -169,6 +172,8 @@ function rewriteMarkdownLinks(original, filePath, docsRoot = DOCS_ROOT) {
  * @returns {string|null} - Repo-relative path (e.g., "/docs/path/to/file.md"), or null if shouldn't be converted
  */
 function convertToRepoRelative(href, currentFilePath, docsRoot = DOCS_ROOT) {
+  const root = path.resolve(docsRoot);
+
   // Skip external links (including protocol-relative URLs like //cdn.example.com)
   if (isExternalHref(href)) {
     return null;
@@ -197,23 +202,23 @@ function convertToRepoRelative(href, currentFilePath, docsRoot = DOCS_ROOT) {
 
   let absolutePath;
   if (pathPortion.startsWith('/docs/')) {
-    absolutePath = path.join(path.dirname(docsRoot), pathPortion);
+    absolutePath = path.join(root, pathPortion.slice('/docs/'.length));
   } else if (pathPortion.startsWith('/')) {
-    absolutePath = path.join(docsRoot, pathPortion);
+    absolutePath = path.join(root, pathPortion);
   } else {
     absolutePath = path.resolve(path.dirname(currentFilePath), pathPortion);
   }
 
   // Convert to repo-relative path (with /docs/ prefix)
-  let repoRelative = '/docs/' + path.relative(docsRoot, absolutePath);
+  let repoRelative = '/docs/' + path.relative(root, absolutePath);
   repoRelative = repoRelative.split(path.sep).join('/');
 
   // If original path was a directory reference (ended with /), check for index.md or file.md
   if (isDirectoryPath) {
     const relativeDir = repoRelative.slice(6);
     const normalizedDir = relativeDir === '' || relativeDir === '.' ? '' : relativeDir;
-    const indexPath = path.join(docsRoot, normalizedDir, 'index.md');
-    const filePath = normalizedDir ? path.join(docsRoot, normalizedDir + '.md') : null;
+    const indexPath = path.join(root, normalizedDir, 'index.md');
+    const filePath = normalizedDir ? path.join(root, normalizedDir + '.md') : null;
 
     if (fs.existsSync(indexPath)) {
       repoRelative = repoRelative.endsWith('/') ? repoRelative + 'index.md' : repoRelative + '/index.md';
@@ -232,18 +237,20 @@ function convertToRepoRelative(href, currentFilePath, docsRoot = DOCS_ROOT) {
 // ── Leaf helpers ─────────────────────────────────────────────────────────
 
 /**
- * Get all markdown files in docs directory, excluding _* directories and files.
+ * Get all markdown files in docs directory, excluding _* directories and files
+ * (while still traversing dot-prefixed directories).
  * @param {string} dir
  * @returns {string[]}
  */
 function getMarkdownFiles(dir) {
+  const root = path.resolve(dir);
   return fs
-    .globSync('**/*.md', {
-      cwd: dir,
-      withFileTypes: true,
-      exclude: (entry) => entry.name.startsWith('_'),
+    .readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) return false;
+      const relPath = path.relative(root, path.join(entry.parentPath, entry.name));
+      return relPath.split(path.sep).every((segment) => !segment.startsWith('_'));
     })
-    .filter((entry) => entry.isFile())
     .map((entry) => path.join(entry.parentPath, entry.name))
     .sort();
 }
@@ -252,9 +259,10 @@ function getMarkdownFiles(dir) {
  * Validate that a repo-relative link points to an existing file.
  */
 function validateLink(repoRelativePath, docsRoot = DOCS_ROOT) {
+  const root = path.resolve(docsRoot);
   const { pathname: checkPath } = splitHref(repoRelativePath);
   const relativePath = checkPath.startsWith('/docs/') ? checkPath.slice(6) : checkPath.slice(1);
-  return fs.existsSync(path.join(docsRoot, relativePath));
+  return fs.existsSync(path.join(root, relativePath));
 }
 
 module.exports = {

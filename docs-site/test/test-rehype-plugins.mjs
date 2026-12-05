@@ -260,6 +260,7 @@ describe('rehype-markdown-links', () => {
       ['page.md?foo=bar', '/guide/page/?foo=bar'],
       ['page.md?foo=bar#section', '/guide/page/?foo=bar#section'],
       ['page.md#section?foo=bar', '/guide/page/#section?foo=bar'],
+      ['./page.md?next=https://example.org/', '/guide/page/?next=https://example.org/'],
       ['index.md#top', '/guide/#top'],
     ];
 
@@ -393,16 +394,22 @@ describe('rehype-base-paths', () => {
     assert.equal(imgDataTree.children[0].properties.srcset, '/img/logo-2x.png 2x');
   });
 
-  it('rewrites raw HTML nodes via HAST without mutating comments, unclosed wrappers, or .md links', () => {
+  it('rewrites raw HTML nodes in place without auto-closing partial tags or mutating comments', () => {
     const cases = [
       ['<img src="/img/logo.png">', BASE, '<img src="/BMAD-METHOD/img/logo.png">'],
       ["<img src='/img/logo.png'>", BASE, '<img src="/BMAD-METHOD/img/logo.png">'],
       ['<a href="/page/">link</a>', BASE, '<a href="/BMAD-METHOD/page/">link</a>'],
+      ['<a href="/start/">Start</a>', BASE, '<a href="/BMAD-METHOD/start/">Start</a>'],
+      ['<a href="/start/">', BASE, '<a href="/BMAD-METHOD/start/">'],
+      ['<a href="/start/?a=1&amp;b=2">', BASE, '<a href="/BMAD-METHOD/start/?a=1&amp;b=2">'],
+      ['<script src="/js/app.js"></script>', BASE, '<script src="/BMAD-METHOD/js/app.js"></script>'],
       ['<img src="//cdn.example.com/img.png">', BASE, '<img src="//cdn.example.com/img.png">'],
       ['<img src="/BMAD-METHOD/img/logo.png">', BASE, '<img src="/BMAD-METHOD/img/logo.png">'],
       ['<a href="/page/"><img src="/img/logo.png"></a>', BASE, '<a href="/BMAD-METHOD/page/"><img src="/BMAD-METHOD/img/logo.png"></a>'],
       ['<a href="https://example.com">external</a>', BASE, '<a href="https://example.com">external</a>'],
-      ['<a href="/docs/guide/page.md">doc</a>', BASE, '<a href="/docs/guide/page.md">doc</a>'],
+      ['<a href="/docs/guide/page.md">Guide</a>', BASE, '<a href="/BMAD-METHOD/guide/page/">Guide</a>'],
+      ['<a href="/docs/guide/page.md#sec">Guide</a>', BASE, '<a href="/BMAD-METHOD/guide/page/#sec">Guide</a>'],
+      ['<a href="/docs/guide/page.md">Guide</a>', '/', '<a href="/guide/page/">Guide</a>'],
       ['<!-- <img src="/img/logo.png"> -->', BASE, '<!-- <img src="/img/logo.png"> -->'],
       ['<div class="callout">', BASE, '<div class="callout">'],
       ['</div>', BASE, '</div>'],
@@ -414,6 +421,21 @@ describe('rehype-base-paths', () => {
       transformBase(tree, { base });
       assert.equal(getRawValue(tree), expected);
     }
+
+    // Split inline HTML (`<a href="/start/">Start</a>` as separate raw/text/raw nodes)
+    const splitTree = {
+      type: 'root',
+      children: [
+        { type: 'raw', value: '<a href="/start/">' },
+        { type: 'text', value: 'Start' },
+        { type: 'raw', value: '</a>' },
+      ],
+    };
+    transformBase(splitTree, { base: BASE });
+    assert.deepEqual(
+      splitTree.children.map((node) => node.value),
+      ['<a href="/BMAD-METHOD/start/">', 'Start', '</a>'],
+    );
   });
 
   it('composes cleanly with rehype-markdown-links without double-prefixing', () => {
@@ -461,12 +483,19 @@ describe('rehype-inline-diagrams', () => {
       const titled = inlineDiagrams(makeImgTree('/diagrams/titled.svg', 'alt text'), EN_PAGE, dRoot);
       assert.equal(titled.children[0].properties.ariaLabel, undefined);
 
-      // The dev server is one long-lived process: an edited diagram must be re-read
+      // The dev server is one long-lived process: reuse one transform instance so
+      // its internal mtime cache is genuinely exercised across disk updates.
+      const sharedTransform = rehypeInlineDiagrams({ root: dRoot });
+      const initialTree = makeImgTree('/diagrams/flow.svg');
+      sharedTransform(initialTree, { path: EN_PAGE });
+      assert.equal(textValues(initialTree).includes('Start'), true);
+
       writeDiagram(dRoot, 'flow', '<svg class="bmad-diagram" viewBox="0 0 10 10"><text>Redrawn</text></svg>');
       const future = Date.now() / 1000 + 10;
       utimesSync(join(dRoot, 'src', 'diagrams', 'flow.svg'), future, future);
-      const reread = inlineDiagrams(makeImgTree('/diagrams/flow.svg'), EN_PAGE, dRoot);
-      assert.equal(textValues(reread).includes('Redrawn'), true);
+      const rereadTree = makeImgTree('/diagrams/flow.svg');
+      sharedTransform(rereadTree, { path: EN_PAGE });
+      assert.equal(textValues(rereadTree).includes('Redrawn'), true);
     } finally {
       rmSync(dRoot, { recursive: true, force: true });
     }

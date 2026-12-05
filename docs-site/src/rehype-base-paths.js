@@ -8,17 +8,19 @@
  * Supported elements:
  *   - img[src], iframe[src], video[src], source[src], audio[src]
  *   - a[href], link[href]
+ *   - raw HTML nodes (also rewrites script[src] and raw /docs/...md anchor routes
+ *     in place via parse5 source offsets without auto-closing partial tags)
  *
  * Only affects absolute paths (/) - relative paths and external URLs are unchanged.
- * Does NOT process .md links (those are handled by rehype-markdown-links).
+ * Does NOT process HAST element .md links (those are handled by rehype-markdown-links).
  */
 
-import { fromHtml } from 'hast-util-from-html';
-import { toHtml } from 'hast-util-to-html';
+import { parseFragment } from 'parse5';
 import { visit } from 'unist-util-visit';
 import { splitHref } from './lib/url-parts.mjs';
 
 const SRC_TAGS = new Set(['img', 'iframe', 'video', 'source', 'audio']);
+const RAW_SRC_TAGS = new Set([...SRC_TAGS, 'script']);
 
 /**
  * Create a rehype plugin that prepends the base path to absolute URLs.
@@ -37,23 +39,15 @@ export default function rehypeBasePaths(options = {}) {
   const normalizedBase = base === '/' ? '/' : base.endsWith('/') ? base : base + '/';
 
   return (tree) => {
-    // Handle raw HTML blocks (inline HTML in markdown that isn't parsed into HAST elements)
-    if (normalizedBase !== '/') {
-      visit(tree, 'raw', (node) => {
-        const fragment = fromHtml(node.value, { fragment: true });
-        let changed = false;
+    // Handle raw HTML blocks/tags by splicing only modified attribute spans from parse5
+    // source locations so standalone opening tags (e.g. `<a href="/start/">`) are never
+    // auto-closed into empty elements.
+    visit(tree, 'raw', (node) => {
+      if (typeof node.value !== 'string') return;
+      if (normalizedBase === '/' && !node.value.includes('.md')) return;
 
-        visit(fragment, 'element', (element) => {
-          if (rewriteElement(element)) {
-            changed = true;
-          }
-        });
-
-        if (changed) {
-          node.value = toHtml(fragment);
-        }
-      });
-    }
+      node.value = rewriteRawHtml(node.value);
+    });
 
     visit(tree, 'element', (node) => {
       rewriteElement(node);
@@ -61,23 +55,106 @@ export default function rehypeBasePaths(options = {}) {
   };
 
   /**
+   * Rewrite matching src/href attributes inside a raw HTML snippet in place using
+   * parse5 attribute source offsets.
+   *
+   * @param {string} html
+   * @returns {string}
+   */
+  function rewriteRawHtml(html) {
+    const fragment = parseFragment(html, { sourceCodeLocationInfo: true });
+    const edits = [];
+
+    collectRawAttributeEdits(fragment, edits);
+    if (edits.length === 0) return html;
+
+    // Apply from highest offset to lowest so earlier spans stay valid
+    let updated = html;
+    for (const edit of edits.sort((a, b) => b.start - a.start)) {
+      updated = updated.slice(0, edit.start) + edit.replacement + updated.slice(edit.end);
+    }
+    return updated;
+  }
+
+  function collectRawAttributeEdits(node, edits) {
+    if (node.tagName && node.sourceCodeLocation?.attrs) {
+      for (const attr of node.attrs || []) {
+        const nextValue = computeRawAttributeValue(node.tagName, attr.name, attr.value);
+        if (nextValue === null || nextValue === attr.value) continue;
+
+        const loc = node.sourceCodeLocation.attrs[attr.name];
+        if (!loc) continue;
+
+        edits.push({
+          start: loc.startOffset,
+          end: loc.endOffset,
+          replacement: `${attr.name}="${escapeHtmlAttr(nextValue)}"`,
+        });
+      }
+    }
+
+    for (const child of node.childNodes || []) {
+      collectRawAttributeEdits(child, edits);
+    }
+  }
+
+  function computeRawAttributeValue(tag, attrName, value) {
+    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
+      return null;
+    }
+
+    if (attrName === 'src' && RAW_SRC_TAGS.has(tag)) {
+      return prependNormalizedBase(value);
+    }
+
+    if (attrName === 'href' && tag === 'link') {
+      return prependNormalizedBase(value);
+    }
+
+    if (attrName === 'href' && tag === 'a') {
+      const { pathname, suffix } = splitHref(value);
+      if (pathname.endsWith('.md')) {
+        return resolveRawMarkdownDocRoute(pathname, suffix);
+      }
+      return prependNormalizedBase(value);
+    }
+
+    return null;
+  }
+
+  function resolveRawMarkdownDocRoute(pathname, suffix) {
+    let docPath = pathname.startsWith('/docs/') ? pathname.slice('/docs/'.length) : pathname.slice(1);
+    docPath = docPath.replace(/\.md$/, '');
+    if (docPath.endsWith('/index') || docPath === 'index') {
+      docPath = docPath.slice(0, -'index'.length);
+    }
+    const route = `${normalizedBase}${docPath.replace(/\/?$/, '/')}`.replace(/\/\/+/g, '/');
+    return route + suffix;
+  }
+
+  function prependNormalizedBase(value) {
+    if (normalizedBase === '/' || value.startsWith(normalizedBase)) {
+      return null;
+    }
+    return normalizedBase + value.slice(1);
+  }
+
+  /**
    * Rewrite matching src/href attributes on a single HAST element.
    *
    * @param {object} node - HAST element node
-   * @returns {boolean} True when any attribute was modified
    */
   function rewriteElement(node) {
     const tag = node.tagName;
-    let changed = false;
 
     // Tags with src attribute
     if (SRC_TAGS.has(tag)) {
-      changed = prependBase(node, 'src') || changed;
+      prependBase(node, 'src');
     }
 
     // Link tags with href attribute (stylesheets, preloads, etc.)
     if (tag === 'link') {
-      changed = prependBase(node, 'href') || changed;
+      prependBase(node, 'href');
     }
 
     // Anchor tags need special handling - skip .md links
@@ -85,33 +162,30 @@ export default function rehypeBasePaths(options = {}) {
       const href = node.properties.href;
 
       if (typeof href !== 'string') {
-        return changed;
+        return;
       }
 
       // Only transform absolute paths starting with / (but not //)
       if (!href.startsWith('/') || href.startsWith('//')) {
-        return changed;
+        return;
       }
 
       // Skip if already has the base path
       if (normalizedBase !== '/' && href.startsWith(normalizedBase)) {
-        return changed;
+        return;
       }
 
       // Skip .md links - those are handled by rehype-markdown-links
       const { pathname } = splitHref(href);
       if (pathname.endsWith('.md')) {
-        return changed;
+        return;
       }
 
       // Prepend base path
       if (normalizedBase !== '/') {
         node.properties.href = normalizedBase + href.slice(1);
-        changed = true;
       }
     }
-
-    return changed;
   }
 
   /**
@@ -120,17 +194,18 @@ export default function rehypeBasePaths(options = {}) {
    *
    * @param {object} node - HAST element node
    * @param {string} attr - Attribute name ('src' or 'href')
-   * @returns {boolean} True when the attribute was modified
    */
   function prependBase(node, attr) {
     const value = node.properties?.[attr];
     if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
-      return false;
+      return;
     }
     if (normalizedBase !== '/' && !value.startsWith(normalizedBase)) {
       node.properties[attr] = normalizedBase + value.slice(1);
-      return true;
     }
-    return false;
   }
+}
+
+function escapeHtmlAttr(value) {
+  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 }
