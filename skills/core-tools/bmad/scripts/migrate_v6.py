@@ -563,7 +563,7 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
         for path in sorted(folder.iterdir(), key=lambda p: p.name)
         if path.name not in (f"{folder.name}.md", MEMLOG) and path.name.lower() not in OS_JUNK
     ]
-    taken = [path.name for path in moving if (home / path.name).exists()]
+    taken = [path.name for path in moving if (home / path.name).exists() or path.name == ticket.name]
     if taken:
         raise FoldProblem(f"{', '.join(taken)} already exist(s) beside the ticket")
 
@@ -585,13 +585,12 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
 
     # Lines the ticket wrote itself stay, less any that name the spec folder, the mapped ones after them; prose that
     # only pointed at the folder is replaced.
-    own = "\n".join(line for line in existing_requirements.splitlines() if folder.name not in line)
+    names_folder = re.compile(rf"(?<![\w.-]){re.escape(folder.name)}(?![\w-]|\.\w)")
+    own = "\n".join(line for line in existing_requirements.splitlines() if not names_folder.search(line))
     own_lines = map_caps(own).strip("\n").splitlines()
-    if R_LINE.search(existing_requirements):
-        replace_requirements = True
-    else:
+    replace_requirements = bool(R_LINE.search(existing_requirements)) or not own.strip()
+    if not replace_requirements:
         own_lines = []
-        replace_requirements = not existing_requirements.strip() or folder.name in existing_requirements
 
     for key in ("constraints", "non_goals", "assumptions", "questions"):
         spec[key] = [CAP_ID.sub(map_cap, line) for line in spec[key]]

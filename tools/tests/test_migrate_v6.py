@@ -942,6 +942,35 @@ class FoldSpecsTests(unittest.TestCase):
         text = (epic / "epic-ball.md").read_text(encoding="utf-8")
         self.assertIn("- E1 (R2): The arc is real.\n- E2 (R2): The angle is set.\n- R1 (CAP-1): ", text)
 
+    def test_prose_beside_a_line_naming_the_folder_is_kept(self):
+        epic = self.write_epic_with_spec()
+        write(
+            epic / "epic-ball.md",
+            EPIC_BALL.replace(
+                "See spec-ball/spec-ball.md.", "Players MUST see metric units only.\nDetails in spec-ball/spec-ball.md."
+            ),
+        )
+
+        (fold,) = self.fold()["folded"]
+
+        self.assertEqual(fold["ids"], {"CAP-1": "R1", "CAP-2": "R2"})
+        text = (epic / "epic-ball.md").read_text(encoding="utf-8")
+        self.assertIn("Players MUST see metric units only.", text)
+        self.assertIn("- R1 (CAP-1): ", text)
+
+    def test_a_line_naming_a_longer_folder_is_not_the_folders(self):
+        epic = self.write_epic_with_spec()
+        write(
+            epic / "epic-ball.md",
+            EPIC_BALL.replace("See spec-ball/spec-ball.md.", "- R1 (parent R2): Spin is real (see spec-ball-spin/)."),
+        )
+
+        (fold,) = self.fold()["folded"]
+
+        self.assertEqual(fold["ids"], {"CAP-1": "R2", "CAP-2": "R3"})
+        text = (epic / "epic-ball.md").read_text(encoding="utf-8")
+        self.assertIn("- R1 (parent R2): Spin is real (see spec-ball-spin/).\n- R2 (CAP-1): ", text)
+
     def test_dot_files_in_the_spec_folder_are_not_companions(self):
         epic = self.write_epic_with_spec()
         write(epic / "spec-ball" / ".DS_Store", "")
@@ -995,6 +1024,21 @@ class FoldSpecsTests(unittest.TestCase):
                     "problem": ".draft-notes.md already exist(s) beside the ticket",
                 }
             ],
+        )
+        self.assertEqual(snapshot(self.project), before)
+
+    def test_a_loose_spec_holding_a_file_named_like_its_story_is_reported_and_nothing_moves(self):
+        loose = self.store / "spec-caddie"
+        write(loose / "spec-caddie.md", spec_frontmatter(companions="[]", sources="[]") + SPEC_BODY)
+        write(loose / "story-caddie.md", "the user's own story\n")
+        before = snapshot(self.project)
+
+        report = self.fold()
+
+        self.assertEqual(report["folded"], [])
+        self.assertEqual(
+            report["problems"],
+            [{"spec": "_bmad-output/spec-caddie", "problem": "story-caddie.md already exist(s) beside the ticket"}],
         )
         self.assertEqual(snapshot(self.project), before)
 
