@@ -2721,10 +2721,11 @@ def stage_bmad(
     user_config_text: str | None,
     custom_renames: tuple[tuple[str, str], ...] = (),
 ) -> None:
+    # Scripts first: a failed copy then leaves config and answers untouched, so the same setup command can run again.
     ensure_scripts(staging / "scripts", scripts_src)
-    ensure_file(staging / "config.toml", config_text)
     for code, tree in module_trees.items():
         ensure_plain_tree(staging / code / "scripts", tree)
+    ensure_file(staging / "config.toml", config_text)
     render = staging / "render"
     ensure_dir(render)
     render_gitignore = render / ".gitignore"
@@ -2815,13 +2816,28 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
                     pass
             raise
         return
+    if is_link(path) or not path.is_file():
+        path.write_bytes(data)
+        return
+    # Written beside, then renamed over: other sessions read these config files while setup runs.
+    mode = os.lstat(path).st_mode
+    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
     try:
-        path.write_bytes(data)
-    except PermissionError:
-        if is_link(path) or not path.exists():
-            raise
-        os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
-        path.write_bytes(data)
+        with os.fdopen(
+            os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb"
+        ) as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp, stat.S_IMODE(mode) | stat.S_IWRITE)
+        try:
+            os.replace(tmp, path)
+        except PermissionError:
+            os.chmod(path, mode | stat.S_IWRITE)  # Windows refuses to replace a read-only file
+            os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def encode_like(text: str, old: bytes | None) -> bytes:

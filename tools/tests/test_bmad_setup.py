@@ -4484,6 +4484,38 @@ class WindowsHardeningTests(unittest.TestCase):
             setup.write_force(path, "\ufeffa = 1\n")  # text read as plain utf-8 still holds the mark
             self.assertEqual(path.read_bytes(), b"a = 1\n")
 
+    def test_write_force_replaces_an_existing_file_whole_and_keeps_its_mode(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.user.toml"
+            path.write_bytes(b"a = 1\n")
+            path.chmod(0o600)
+            before = path.stat().st_ino
+            setup.write_force(path, "a = 2\n", private=True)
+            self.assertEqual(path.read_bytes(), b"a = 2\n")
+            self.assertNotEqual(path.stat().st_ino, before)  # renamed over, never truncated in place
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["config.user.toml"])
+            if sys.platform != "win32":
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_stage_bmad_writes_config_only_after_every_script_tree(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            bmad = Path(tmp) / "_bmad"
+            write(bmad / "config.toml", "[core]\n")
+            scripts = write_dest_bmad(Path(tmp)) / "scripts"
+            with mock.patch.object(setup, "ensure_plain_tree", side_effect=OSError("module copy failed")):
+                with self.assertRaisesRegex(OSError, "module copy failed"):
+                    setup.stage_bmad(
+                        bmad,
+                        scripts_src=scripts,
+                        config_text='[core]\n\n[modules.tea]\na = "answer"\n',
+                        module_trees={"tea": setup.PlainTree((), ())},
+                        user_config_text="b = 1\n",
+                    )
+            self.assertEqual((bmad / "config.toml").read_text(encoding="utf-8"), "[core]\n")
+            self.assertFalse((bmad / "custom" / "config.user.toml").exists())
+
     def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
