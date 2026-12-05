@@ -911,7 +911,8 @@ class StopGateTest(unittest.TestCase):
             self.assertEqual(ct_second.action, "block")
             self.assertIn("invalid TOML", ct_second.reason)
 
-            # Timed-out check must NOT save last_passed_hash.
+            # Timed-out check must NOT save last_passed_hash, MUST save last_incomplete_hash so unchanged turns
+            # do not thrash, and MUST re-run once a file actually changes.
             good_py = root / "tools" / "sample_ok.py"
             good_py.parent.mkdir(parents=True)
             good_py.write_text("x = 1\n", encoding="utf-8", newline="\n")
@@ -919,12 +920,39 @@ class StopGateTest(unittest.TestCase):
             to_stop = parse_event("claude", "stop", {"session_id": "to1", "cwd": str(root)})
             with (
                 mock.patch("tools.hooks.checks.stop_gate._ruff_exe", return_value=["ruff"]),
-                mock.patch("tools.hooks.checks.stop_gate._run_cmd", return_value=None),
+                mock.patch("tools.hooks.checks.stop_gate._run_cmd", return_value=None) as mock_run,
             ):
                 to_res = run_stop_gate(to_stop, root)
-            self.assertEqual(to_res.action, "advise")
-            self.assertIn("did not complete", to_res.system_message)
-            self.assertNotIn("last_passed_hash", load_session_state(root, "to1", "claude"))
+                self.assertEqual(to_res.action, "advise")
+                self.assertIn("did not complete", to_res.system_message)
+                state = load_session_state(root, "to1", "claude")
+                self.assertNotIn("last_passed_hash", state)
+                self.assertIn("last_incomplete_hash", state)
+
+                # Same unchanged tree -> short-circuits immediately without re-running commands.
+                mock_run.reset_mock()
+                self.assertEqual(run_stop_gate(to_stop, root).action, "allow")
+                mock_run.assert_not_called()
+
+                # Editing the file busts last_incomplete_hash and runs again.
+                good_py.write_text("x = 2\n", encoding="utf-8", newline="\n")
+                self.assertEqual(run_stop_gate(to_stop, root).action, "advise")
+                self.assertGreaterEqual(mock_run.call_count, 1)
+
+            # Stop gate stays fast and never invokes pytest (heavy test suites belong to quality.py / pre-commit).
+            test_py = root / "tools" / "tests" / "test_sample_ok.py"
+            test_py.parent.mkdir(parents=True, exist_ok=True)
+            test_py.write_text("def test_ok():\n    assert True\n", encoding="utf-8", newline="\n")
+            record_session_edits(root, "np1", "claude", ["tools/sample_ok.py", "tools/tests/test_sample_ok.py"])
+            np_stop = parse_event("claude", "stop", {"session_id": "np1", "cwd": str(root)})
+            ok_proc = subprocess.CompletedProcess(["ruff"], 0, "", "")
+            with (
+                mock.patch("tools.hooks.checks.stop_gate._ruff_exe", return_value=["ruff"]),
+                mock.patch("tools.hooks.checks.stop_gate._run_cmd", return_value=ok_proc) as mock_run,
+            ):
+                self.assertEqual(run_stop_gate(np_stop, root).action, "allow")
+                for call in mock_run.call_args_list:
+                    self.assertNotIn("pytest", call.args[0])
 
             # Non-ASCII UTF-8 filename edited in session is tracked cleanly via `-z` porcelain without C-quoting corruption.
             utf8_py = root / "skills" / "demo" / "s" / "scripts" / "café.py"
@@ -938,13 +966,26 @@ class StopGateTest(unittest.TestCase):
             self.assertEqual(u8_res.action, "block")
             self.assertIn("café.py", u8_res.reason)
 
-            # Without `.venv`, validate_skills/pytest degrade to advisory instead of blocking on missing modules.
+            # Without `.venv`, validate_skills degrades to advisory instead of blocking on missing modules.
             ok_skill = root / "skills" / "demo" / "s" / "SKILL.md"
             ok_skill.write_text("# skill\n", encoding="utf-8", newline="\n")
             record_session_edits(root, "nv1", "claude", ["skills/demo/s/SKILL.md"])
             nv_res = run_stop_gate(parse_event("claude", "stop", {"session_id": "nv1", "cwd": str(root)}), root)
             self.assertEqual(nv_res.action, "advise")
             self.assertIn(".venv missing", nv_res.system_message)
+
+            # SessionStart flags missing docs-site/node_modules when docs-site/package.json exists.
+            (root / "docs-site").mkdir()
+            (root / "docs-site" / "package.json").write_text('{"name": "docs-site"}\n', encoding="utf-8", newline="\n")
+            ss_missing = run_session_start(
+                parse_event("claude", "session_start", {"session_id": "ds1", "cwd": str(root)}), root
+            )
+            self.assertIn("docs-site/node_modules", ss_missing.additional_context)
+            (root / "docs-site" / "node_modules").mkdir()
+            ss_present = run_session_start(
+                parse_event("claude", "session_start", {"session_id": "ds2", "cwd": str(root)}), root
+            )
+            self.assertNotIn("docs-site/node_modules", ss_present.additional_context)
 
     def test_parallel_record_session_edits_does_not_drop_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
