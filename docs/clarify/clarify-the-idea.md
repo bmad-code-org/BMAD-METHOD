@@ -38,7 +38,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 Planning skills work best on settled takeaways rather than raw transcripts of how people debated them. Give `bmad-ingest` a call transcript, chat thread, email chain, voice memo, or long document, and it extracts a structured note that later sessions can read cleanly. Every item cites where it came from (a timestamp, section, or speaker and date), records owners and deadlines only when stated explicitly, and places unresolved contradictions under a dedicated "Unclear in the source" section.
 
-`bmad-ingest` preserves your original file untouched in your output folder and saves the clean note beside it. It picks a fitting structure (such as a meeting summary or user interview) and explains its choice. When multiple sources cover the same topic, ask for a single combined note so conflicting accounts sit side by side.
+`bmad-ingest` preserves your original file untouched in your output folder and saves the clean note beside it. It picks a fitting structure (such as a meeting summary or user interview) and explains its choice. Give it two or more separate sources and it keeps each per-source note while automatically writing one united note that merges shared points, tracks chronological changes, and flags unresolved conflicts (ask for separate notes only if you do not want a united note).
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app, the office manager and facilities lead held a call about rooms that get booked and left empty.

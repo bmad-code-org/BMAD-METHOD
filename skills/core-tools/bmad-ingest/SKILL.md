@@ -1,6 +1,6 @@
 ---
 name: bmad-ingest
-description: 'Turns a transcript, thread, voice memo or long document into a cited note agents can act on. Use when the user says "ingest this", "process this transcript", "make notes from this thread or recording" or "what came out of this meeting".'
+description: 'Turns transcripts, threads, voice memos, or documents into cited notes, alone or combined. Use when the user says "ingest this", "process this transcript", "make notes from this thread or recording", "combine these transcripts and threads", "distill this pile of raw notes", or "what came out of this meeting".'
 ---
 
 # Ingest
@@ -15,6 +15,8 @@ Run headless when the caller says so or no person is present: ask nothing.
 
 1. Config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder`. Script not found: BMad is not set up here; offer the `bmad` skill's setup, installing `bmad` first if needed, the way `{skill-root}/bmod.toml` says this skill was installed, then run it again.
 2. Customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`; on any other failure read `{skill-root}/customize.toml` and use its defaults. Run each entry of `{workflow.activation_steps_prepend}`, hold every entry of `{workflow.persistent_facts}` as fact for the run (`file:` entries are paths or globs under `{project-root}` to read), then run each entry of `{workflow.activation_steps_append}`.
+
+When given two or more separate originals, read and follow `references/multi-source.md`. One original with attachments or a single export folder stays single-source.
 
 ## Keep the raw
 
@@ -43,7 +45,7 @@ The note's folder is the first of these that applies:
 3. The template's `output`.
 4. `{workflow.notes_folder}`, a path or an instruction to follow.
 
-Write one note per raw unless the caller or user asks for one combined note. Name it `<raw name>.md`; when anything other than this raw's own earlier note already has that name, add `-2`, `-3` and so on. Its frontmatter holds `title`, `description` (one line a later reader uses to decide whether to open it), `template`, `ingested` (today) and `source` (the raw's path relative to the note, or its URL).
+Name the note `<raw name>.md`; when anything other than this raw's own earlier note already has that name, add `-2`, `-3` and so on. Its frontmatter holds `title`, `description` (one line a later reader uses to decide whether to open it), `template`, `ingested` (today) and `source` (the raw's path relative to the note, or its URL).
 
 - Point each item to where it sits in the raw: a timestamp, a section, a message's date and speaker, or a short quote.
 - Owners, dates, figures and conditions ("once X is done", "only if") appear only as the raw states them, each on the item it belongs to.
@@ -69,6 +71,14 @@ A writer misses what it misread, so a reader that did not write the note checks 
 - anything the template's `done when` asks that the note does not meet.
 
 Check each finding against the raw before acting on it, because reviewers raise false alarms. Fix the note, and put what stays uncertain under `## Unclear in the source`.
+
+## Clickable file refs
+
+Never write a file or `file:line` reference in human-facing output as plain text.
+
+In the note file, every file and `file:line` must be a markdown link relative to that file (`[label](../raw/foo.md)`).
+
+In the session, never write a markdown link. Use a form the host can click: a Cursor code citation (`startLine:endLine:path` on the opening fence); a VS Code `#file:path`; or a CWD-relative `path:line` with no leading `/`. If unsure, use `path:line`.
 
 ## Finish
 
