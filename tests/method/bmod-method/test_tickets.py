@@ -839,6 +839,29 @@ covers = ["R2", "R3"]
         self.assertEqual(path.read_bytes(), before)
         self.assertEqual(self.add_entry(self.initiative, {"type": "story", "title": "x"}).returncode, 1)
 
+    def test_parallel_adds_each_keep_their_entry(self):
+        fresh = self.add_epic("epic-fresh")
+        procs = [
+            subprocess.Popen(
+                [sys.executable, str(SCRIPT), "add", str(fresh)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                encoding="utf-8",
+            )
+            for _ in range(16)
+        ]
+        for i, p in enumerate(procs):
+            p.stdin.write(json.dumps({"type": "story", "title": f"t{i}"}))
+            p.stdin.close()
+        for p in procs:
+            self.assertEqual(p.wait(), 0, p.stderr.read())
+            p.stdout.close()
+            p.stderr.close()
+        entries = tomllib.loads((fresh / "tickets" / "tickets.toml").read_text(encoding="utf-8"))["entry"]
+        self.assertEqual(sorted(e["id"] for e in entries), list(range(1, 17)))
+        self.assertEqual(sorted(e["title"] for e in entries), sorted(f"t{i}" for i in range(16)))
+
     EPIC_REQUIREMENTS = (
         "---\ntype: epic\ncovers: [R2]\nafter: []\n---\n# Cart\n\n## Description\n\nThe cart.\n\n"
         "## Requirements\n\n- R10 (parent R3): Totals show tax.\n- R1 (parent R2): A shopper can add an item.\n\n"
