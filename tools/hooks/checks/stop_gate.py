@@ -42,8 +42,7 @@ _NON_NORMAL_REASONS = frozenset(
 )
 _MAX_EXTRA_UNTRACKED_HASH_FILES = 64
 _MAX_HASH_FILE_BYTES = 256 * 1024
-_STOP_WALL_BUDGET_SECS = 22.0
-_MAX_AUTO_TEST_FILES_PER_SKILL = 3
+_STOP_WALL_BUDGET_SECS = 10.0
 
 
 def _hash_file_into(h: hashlib._Hash, label: str, target: Path) -> None:
@@ -112,44 +111,6 @@ def _ruff_exe(repo_root: Path) -> list[str] | None:
     return [found] if found else None
 
 
-def _mapped_test_targets(repo_root: Path, rel_paths: list[str]) -> list[str]:
-    targets: list[str] = []
-
-    def _add(rel: str) -> None:
-        if (repo_root / rel).exists() and rel not in targets:
-            targets.append(rel)
-
-    for rel in rel_paths:
-        if not rel.endswith(".py"):
-            continue
-        if rel.startswith("tools/tests/") or rel.startswith("tests/"):
-            _add(rel)
-            continue
-        if rel.startswith("tools/hooks/"):
-            _add("tools/tests/test_hooks_engine.py")
-            _add("tools/tests/test_hooks_wiring.py")
-            continue
-        if rel.startswith("tools/"):
-            stem = Path(rel).stem
-            _add(f"tools/tests/test_{stem}.py")
-            continue
-        if rel.startswith("skills/"):
-            parts = rel.split("/")
-            if len(parts) >= 3:
-                skill_test_dir = repo_root / "tests" / parts[1] / parts[2]
-                specific = skill_test_dir / f"test_{Path(rel).stem}.py"
-                if specific.is_file():
-                    _add(specific.relative_to(repo_root).as_posix())
-                elif skill_test_dir.is_dir():
-                    test_files = sorted(skill_test_dir.glob("test_*.py"))
-                    # Only auto-run small skill test dirs in Stop; large modules (e.g. core-tools/bmad) belong to quality.py.
-                    if 0 < len(test_files) <= _MAX_AUTO_TEST_FILES_PER_SKILL:
-                        _add(skill_test_dir.relative_to(repo_root).as_posix())
-            _add("tools/tests/test_file_io_hygiene.py")
-            _add("tools/tests/test_python_floor.py")
-    return targets
-
-
 def _touched_skills(rel_paths: list[str]) -> list[str]:
     skills: list[str] = []
     for rel in rel_paths:
@@ -200,9 +161,13 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
         return HookDecision(action="allow")
 
     # 3. Diff-hash cache (uncapped for scoped paths + gitignored `_bmad/custom/` contents).
-    # Rely on native harness loop flags + `last_blocked_hash` so later turns after fixing remain gated.
+    # Rely on native harness loop flags + cached hashes so unchanged turns never re-run slow/incomplete checks.
     tree_hash = _compute_tree_hash(repo_root, porcelain, untracked_paths, scoped_paths)
-    if state.get("last_passed_hash") == tree_hash or state.get("last_blocked_hash") == tree_hash:
+    if tree_hash in (
+        state.get("last_passed_hash"),
+        state.get("last_blocked_hash"),
+        state.get("last_incomplete_hash"),
+    ):
         return HookDecision(action="allow")
 
     deadline = time.monotonic() + _STOP_WALL_BUDGET_SECS
@@ -264,31 +229,6 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
                 summary = (res.stdout or res.stderr).strip().splitlines()[:8]
                 failures.append("validate_skills.py --strict failed:\n  " + "\n  ".join(summary))
 
-    # 4f. Fast targeted pytest (requires `.venv`; `-n 0` avoids xdist startup; exit code 5 = no tests collected = pass).
-    test_targets = _mapped_test_targets(repo_root, scoped_paths)
-    if test_targets and not is_check_skipped("pytest"):
-        if venv_py is None:
-            incomplete_checks.append("targeted pytest (.venv missing; run `uv sync --frozen`)")
-        else:
-            res = _run_cmd(
-                [
-                    venv_py,
-                    "-B",
-                    "-m",
-                    "pytest",
-                    "-o",
-                    "addopts=-q -ra --tb=short -p no:cacheprovider",
-                    *test_targets,
-                ],
-                repo_root,
-                timeout=_remaining(14.0),
-            )
-            if res is None:
-                incomplete_checks.append("targeted pytest")
-            elif res.returncode not in (0, 5):
-                summary = (res.stdout or res.stderr).strip().splitlines()[-10:]
-                failures.append("targeted pytest failed:\n  " + "\n  ".join(summary))
-
     if incomplete_checks:
         advisories.append(
             "Stop gate checks did not complete (timeout or missing `.venv`): "
@@ -330,9 +270,13 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
             reason += "\n\nAlso note:\n- " + "\n- ".join(advisories)
         return HookDecision(action="block", check_id="stop-gate", reason=reason)
 
-    # Only cache a pass when every applicable check actually completed.
-    if not incomplete_checks:
+    # Only cache a pass when every applicable check actually completed; cache incomplete separately so
+    # an unchanged diff never re-runs and times out on every subsequent turn.
+    if incomplete_checks:
+        state["last_incomplete_hash"] = tree_hash
+    else:
         state["last_passed_hash"] = tree_hash
+        state.pop("last_incomplete_hash", None)
     save_session_state(repo_root, event.session_id, event.harness, state)
 
     if advisories:

@@ -47,6 +47,11 @@ def run_session_start(event: HookEvent, repo_root: Path) -> HookDecision:
     if venv_python(repo_root) is None:
         warnings.append("Repo setup: `.venv` not found. Run `uv sync --frozen` for fast local checks.")
 
+    if (repo_root / "docs-site" / "package.json").is_file() and not (repo_root / "docs-site" / "node_modules").is_dir():
+        warnings.append(
+            "Repo setup: `docs-site/node_modules` not found. Run `npm --prefix docs-site ci` before `tools/quality.py`."
+        )
+
     if not warnings:
         return HookDecision(action="allow")
     return HookDecision(
