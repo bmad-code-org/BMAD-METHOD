@@ -2279,6 +2279,9 @@ class ActiveInitiativeTests(TreeCase):
     def test_an_epic_is_found_by_its_folder_name_under_the_active_initiative(self):
         out = self.ok(run("--project-root", str(self.root), "status", "epic-cart", cwd=self.elsewhere()))
         self.assertEqual((out["folder"], out["counts"]["total"]), ("epic-cart", 5))
+        other = self.root / "out" / "initiative-other"
+        other.mkdir()
+        (other / "initiative-other.md").write_text("---\ntype: initiative\n---\n# Other\n")
         self.configure(None)
         self.fails(run("--project-root", str(self.root), "status", "epic-cart", cwd=self.elsewhere()), "not a folder")
 
@@ -2337,10 +2340,74 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(self.ok(run("next", str(self.epic), cwd=self.root))["folder"], "epic-cart")
         self.fails(run("next", cwd=self.root), "config.toml")
 
-    def test_unset_active_initiative_names_the_key(self):
+    def test_unset_active_initiative_uses_sole_top_level_container(self):
+        # Non-container siblings, archive/, backlog/, and container-named folders lacking `<name>.md` are ignored.
+        (self.root / "out" / "archive" / "initiative-old").mkdir(parents=True)
+        (self.root / "out" / "archive" / "initiative-old" / "initiative-old.md").write_text(
+            "---\ntype: initiative\n---\n"
+        )
+        (self.root / "out" / "brief-seed").mkdir()
+        (self.root / "out" / "brief-seed" / "brief-seed.md").write_text("---\ntype: brief\n---\n")
+        (self.root / "out" / "initiative-empty").mkdir()
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("ready-for-dev", kind="bug", refined="true"), backlog)
+
+        configured = self.ok(run("next", cwd=self.root))
+        self.assertNotIn("active_initiative_source", configured)
+
         for value in (None, ""):
             self.configure(value)
-            self.fails(run("next", cwd=self.root), "core.active_initiative")
+            out = self.ok(run("next", cwd=self.root))
+            self.assertEqual(out["folder"], "initiative-checkout")
+            self.assertEqual(out["active_initiative_source"], "only-container")
+            self.assertEqual(out["backlog"]["folder"], "backlog")
+            found = self.ok(run("find", "story-scaffold", cwd=self.root))
+            self.assertEqual(found["active_initiative_source"], "only-container")
+            explicit = self.ok(run("status", str(self.initiative), cwd=self.root))
+            self.assertNotIn("active_initiative_source", explicit)
+
+        # Standalone top-level epic-* and program-* also qualify when sole.
+        shutil.rmtree(self.initiative)
+        lone_epic = self.root / "out" / "epic-solo"
+        (lone_epic / "tickets").mkdir(parents=True)
+        (lone_epic / "epic-solo.md").write_text("---\ntype: epic\n---\n# Solo\n")
+        (lone_epic / "tickets" / "tickets.toml").write_text("next_id = 1\n")
+        self.configure(None)
+        out = self.ok(run("status", cwd=self.root))
+        self.assertEqual(out["folder"], "epic-solo")
+        self.assertEqual(out["active_initiative_source"], "only-container")
+
+    def test_unset_active_initiative_fails_with_zero_or_multiple_containers(self):
+        # Multiple containers: error names core.active_initiative and lists the found containers.
+        other = self.root / "out" / "epic-payments"
+        other.mkdir()
+        (other / "epic-payments.md").write_text("---\ntype: epic\n---\n# Payments\n")
+        for value in (None, ""):
+            self.configure(value)
+            r = run("next", cwd=self.root)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            error = json.loads(r.stderr)["error"]
+            self.assertIn("core.active_initiative", error)
+            self.assertIn("epic-payments", error)
+            self.assertIn("initiative-checkout", error)
+
+        # Explicit active_initiative still wins when multiple containers exist.
+        self.configure("initiative-checkout")
+        out = self.ok(run("next", cwd=self.root))
+        self.assertEqual(out["folder"], "initiative-checkout")
+        self.assertNotIn("active_initiative_source", out)
+
+        # Zero containers (even with backlog/): error names core.active_initiative without a found list.
+        shutil.rmtree(self.initiative)
+        shutil.rmtree(other)
+        self.add_backlog()
+        for value in (None, ""):
+            self.configure(value)
+            r = run("next", cwd=self.root)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            error = json.loads(r.stderr)["error"]
+            self.assertIn("core.active_initiative", error)
+            self.assertNotIn("(found:", error)
 
     def test_no_project_root_found(self):
         self.fails(run("status", cwd=self.elsewhere()), "no project root")

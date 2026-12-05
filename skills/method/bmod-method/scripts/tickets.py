@@ -1452,21 +1452,40 @@ def tickets_root(project_root: Path, config: dict | None = None, *, include_work
     return project_root / output
 
 
-def active_initiative(project_root: Path, *, include_workspace: bool = True) -> Path:
-    """`{output_folder}/{active_initiative}` for the project."""
+def top_level_containers(store_root: Path) -> list[Path]:
+    """Top-level `program-*`, `initiative-*`, and `epic-*` folders under `{output_folder}` holding `<name>.md`."""
+    if not store_root.is_dir():
+        return []
+    return [
+        entry.resolve()
+        for entry in sorted(store_root.iterdir(), key=lambda p: p.name)
+        if entry.is_dir() and CONTAINER_DIR_RE.match(entry.name) and (entry / f"{entry.name}.md").is_file()
+    ]
+
+
+def resolve_active_initiative(project_root: Path, *, include_workspace: bool = True) -> tuple[Path, str | None]:
+    """`{output_folder}/{active_initiative}` for the project, or the sole top-level container when unset."""
     config = central_config(project_root, include_workspace=include_workspace)
     core = config.get("core", {})
     name = core.get("active_initiative") if isinstance(core, dict) else None
+    store_root = tickets_root(project_root, config, include_workspace=include_workspace)
     if not isinstance(name, str) or not name.strip():
+        containers = top_level_containers(store_root)
+        if len(containers) == 1:
+            return container_of(containers[0]), "only-container"
+        found = f" (found: {', '.join(c.name for c in containers)})" if containers else ""
         raise TicketError(
-            "no active initiative: set core.active_initiative in _bmad/custom/config.user.toml, or pass a folder"
+            f"no active initiative{found}: set core.active_initiative in _bmad/custom/config.user.toml, or pass a folder"
         )
-    folder = container_of(
-        (tickets_root(project_root, config, include_workspace=include_workspace) / name.strip()).resolve()
-    )
+    folder = container_of((store_root / name.strip()).resolve())
     if not folder.is_dir():
         raise TicketError(f"active initiative folder not found: {folder}")
-    return folder
+    return folder, None
+
+
+def active_initiative(project_root: Path, *, include_workspace: bool = True) -> Path:
+    """`{output_folder}/{active_initiative}` for the project."""
+    return resolve_active_initiative(project_root, include_workspace=include_workspace)[0]
 
 
 # ---------------------------------------------------------------- commands
@@ -1480,7 +1499,9 @@ def _folder(args) -> Path:
             raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
         # The store is then read from this project even when output_folder lies outside it.
         args.project_root = str(root)
-        folder = active_initiative(root, include_workspace=include_workspace)
+        folder, source = resolve_active_initiative(root, include_workspace=include_workspace)
+        if source is not None:
+            args.active_initiative_source = source
         backlog = (tickets_root(root, include_workspace=include_workspace) / "backlog").resolve()
         args.backlog = backlog if backlog.is_dir() and backlog != folder else None
         return folder
@@ -3667,7 +3688,8 @@ folder), a tracker id, a file name, or an unbroken phrase from the title that ma
 
 DIR_HELP = """<dir> is a program folder, an initiative folder, an epic folder, or a backlog folder: a path,
 or a folder's name under the store, the active container, or its `tickets/` folder. A `tickets/` folder
-is read as the folder that holds it. Left out, it is the active container (`core.active_initiative`)."""
+is read as the folder that holds it. Left out, it is the active container (`core.active_initiative`),
+or the sole top-level container under the store when `core.active_initiative` is unset."""
 
 BACKLOG_HELP = (
     "With no <dir>, a ticket the active container does not hold is looked for in the backlog folder, "
@@ -3923,7 +3945,11 @@ def main() -> int:
     args = parser.parse_args()
     try:
         load_shared(args)
-        print(json.dumps(args.func(args), ensure_ascii=False, default=str))
+        result = args.func(args)
+        inferred = getattr(args, "active_initiative_source", None)
+        if inferred is not None and isinstance(result, dict):
+            result["active_initiative_source"] = inferred
+        print(json.dumps(result, ensure_ascii=False, default=str))
         return 0
     except StoreRefusal as e:
         print(json.dumps({"error": str(e)}), file=sys.stderr)
