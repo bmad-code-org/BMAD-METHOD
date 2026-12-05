@@ -19,6 +19,7 @@ from tools.hooks.engine import (
     detect_changed_since_baseline,
     get_session_edits,
     git_porcelain_z,
+    has_origin_dev,
     is_check_skipped,
     load_session_baseline,
     load_session_state,
@@ -160,11 +161,6 @@ def _touched_skills(rel_paths: list[str]) -> list[str]:
     return skills
 
 
-def _has_origin_dev(repo_root: Path) -> bool:
-    res = run_git(["merge-base", "origin/dev", "HEAD"], repo_root)
-    return res is not None and res.returncode == 0
-
-
 def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
     if is_check_skipped("stop-gate"):
         return HookDecision(action="allow")
@@ -302,7 +298,7 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
 
     # 5. Non-blocking advisories (never force a Stop loop on their own).
     if touched_skills:
-        if venv_py is not None and _has_origin_dev(repo_root) and not is_check_skipped("help-freshness"):
+        if venv_py is not None and has_origin_dev(repo_root) and not is_check_skipped("help-freshness"):
             fresh = _run_cmd(
                 [
                     venv_py,

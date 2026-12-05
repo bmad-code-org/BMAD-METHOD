@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 CANONICAL_FRONTMATTER = "skills/core-tools/bmad/scripts/frontmatter.py"
 VENDORED_FRONTMATTER_PATHS = (
@@ -25,17 +26,138 @@ VENDORED_FRONTMATTER_PATHS = (
     "skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py",
 )
 
-_INLINE_BLOCK_RE = re.compile(r"^# /// script\n(?P<body>(?:^#(?: .*)?\n)+?)^# ///$", re.MULTILINE)
-_REQUIRES_RE = re.compile(r'^#\s*requires-python\s*=\s*"([^"]*)"', re.MULTILINE)
+_PEP723_BLOCK_RE = re.compile(r"^# /// script\r?\n(?P<body>(?:^#(?: .*)?\r?\n)+?)^# ///$", re.MULTILINE)
 
 
-def _call_str_arg(call: ast.Call, pos: int, kw_name: str) -> str | None:
+def parse_pep723_metadata(text: str) -> dict[str, Any] | None:
+    """Extract and parse a PEP 723 inline `# /// script` TOML block via stdlib `tomllib.loads()`."""
+    match = _PEP723_BLOCK_RE.search(text)
+    if not match:
+        return None
+    toml_lines = [line[2:] if line.startswith("# ") else line[1:] for line in match.group("body").splitlines()]
+    return tomllib.loads("\n".join(toml_lines))
+
+
+def declared_python_floor(text: str) -> str | None:
+    """Return the PEP 723 `requires-python` string declared in `text`, or None if absent."""
+    meta = parse_pep723_metadata(text)
+    if not meta:
+        return None
+    floor = meta.get("requires-python")
+    return floor if isinstance(floor, str) else None
+
+
+def call_str_arg(call: ast.Call, pos: int, kw_name: str) -> str | None:
     if len(call.args) > pos and isinstance(call.args[pos], ast.Constant) and isinstance(call.args[pos].value, str):
         return call.args[pos].value
     for kw in call.keywords:
         if kw.arg == kw_name and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
             return kw.value.value
     return None
+
+
+def find_write_text_newline_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Flag `Path.write_text()` calls missing an explicit `newline=` keyword."""
+    violations: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "write_text":
+            if "newline" not in {kw.arg for kw in node.keywords}:
+                violations.append(f"{rel}:{node.lineno}: Path.write_text() missing explicit newline=")
+    return violations
+
+
+def find_text_open_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Flag text-mode `open()` calls missing `encoding=` (or `newline=` when writing)."""
+    violations: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        is_builtin_open = isinstance(node.func, ast.Name) and node.func.id == "open"
+        is_path_open = (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr == "open"
+            and not (
+                isinstance(node.func.value, ast.Name) and node.func.value.id in ("os", "tarfile", "zipfile", "gzip")
+            )
+        )
+        if not (is_builtin_open or is_path_open):
+            continue
+        mode = call_str_arg(node, 1 if is_builtin_open else 0, "mode") or "r"
+        if "b" in mode:
+            continue
+        kw_names = {kw.arg for kw in node.keywords}
+        if "encoding" not in kw_names:
+            violations.append(f"{rel}:{node.lineno}: open(mode={mode!r}) missing explicit encoding=")
+        if any(ch in mode for ch in ("w", "a", "x", "+")) and "newline" not in kw_names:
+            violations.append(f"{rel}:{node.lineno}: open(mode={mode!r}) missing explicit newline=")
+    return violations
+
+
+def find_subprocess_encoding_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Flag `subprocess.{run,Popen,check_output}(..., text=True)` calls missing explicit `encoding=`."""
+    violations: list[str] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        if not (isinstance(node.func.value, ast.Name) and node.func.value.id == "subprocess"):
+            continue
+        if node.func.attr not in ("run", "Popen", "check_output"):
+            continue
+        kws = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+        text_mode = any(
+            isinstance(kws.get(flag), ast.Constant) and kws[flag].value is True
+            for flag in ("text", "universal_newlines")
+        )
+        if text_mode and "encoding" not in kws:
+            violations.append(f"{rel}:{node.lineno}: subprocess.{node.func.attr}(text=True) missing explicit encoding=")
+    return violations
+
+
+def find_toml_json_utf8_sig_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Flag `tomllib.load()` and inline `tomllib.loads()` / `json.loads()` reads without `utf-8-sig`."""
+    violations: list[str] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        if isinstance(node.func.value, ast.Name) and node.func.value.id == "tomllib":
+            if node.func.attr == "load":
+                violations.append(
+                    f'{rel}:{node.lineno}: tomllib.load() rejects UTF-8 BOM; use tomllib.loads(path.read_text(encoding="utf-8-sig"))'
+                )
+                continue
+            if node.func.attr != "loads":
+                continue
+        elif isinstance(node.func.value, ast.Name) and node.func.value.id == "json":
+            if node.func.attr != "loads":
+                continue
+        else:
+            continue
+
+        module = node.func.value.id
+        for sub in ast.walk(node):
+            if not (
+                isinstance(sub, ast.Call)
+                and isinstance(sub.func, ast.Attribute)
+                and sub.func.attr in ("read_text", "decode")
+            ):
+                continue
+            encoding = call_str_arg(sub, 0, "encoding")
+            if encoding != "utf-8-sig":
+                violations.append(
+                    f"{rel}:{sub.lineno}: {module}.loads() uses {sub.func.attr}() with encoding={encoding!r}; "
+                    'require "utf-8-sig"'
+                )
+    return violations
+
+
+def find_file_io_hygiene_violations(tree: ast.AST, rel: str) -> list[str]:
+    """Run all context-free AST file-I/O hygiene checks on a parsed module."""
+    return [
+        *find_write_text_newline_violations(tree, rel),
+        *find_text_open_violations(tree, rel),
+        *find_subprocess_encoding_violations(tree, rel),
+        *find_toml_json_utf8_sig_violations(tree, rel),
+    ]
 
 
 def _project_python_floor(repo_root: Path) -> str | None:
@@ -51,7 +173,7 @@ def _project_python_floor(repo_root: Path) -> str | None:
 
 
 def check_skill_script_hygiene(repo_root: Path, rel_paths: list[str]) -> list[str]:
-    """Fast single-file AST hygiene check mirroring `test_file_io_hygiene.py` and `test_python_floor.py`."""
+    """Fast single-file AST hygiene check sharing rules with `test_file_io_hygiene.py` and `test_python_floor.py`."""
     violations: list[str] = []
     project_floor = _project_python_floor(repo_root)
 
@@ -71,71 +193,17 @@ def check_skill_script_hygiene(repo_root: Path, rel_paths: list[str]) -> list[st
             continue
 
         if project_floor:
-            block = _INLINE_BLOCK_RE.search(text)
-            if block:
-                req = _REQUIRES_RE.search(block.group("body"))
-                if req and req.group(1) != project_floor:
-                    violations.append(
-                        f"{rel}: PEP 723 requires-python={req.group(1)!r} does not match pyproject.toml {project_floor!r}"
-                    )
+            try:
+                floor = declared_python_floor(text)
+            except tomllib.TOMLDecodeError as exc:
+                violations.append(f"{rel}: invalid PEP 723 script metadata TOML: {exc}")
+                floor = None
+            if floor is not None and floor != project_floor:
+                violations.append(
+                    f"{rel}: PEP 723 requires-python={floor!r} does not match pyproject.toml {project_floor!r}"
+                )
 
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            # Path.write_text(..., newline=...)
-            if isinstance(node.func, ast.Attribute) and node.func.attr == "write_text":
-                if "newline" not in {kw.arg for kw in node.keywords}:
-                    violations.append(f"{rel}:{node.lineno}: write_text() missing explicit newline=")
-            # Text open() encoding / newline
-            is_builtin_open = isinstance(node.func, ast.Name) and node.func.id == "open"
-            is_path_open = (
-                isinstance(node.func, ast.Attribute)
-                and node.func.attr == "open"
-                and not (
-                    isinstance(node.func.value, ast.Name) and node.func.value.id in ("os", "tarfile", "zipfile", "gzip")
-                )
-            )
-            if is_builtin_open or is_path_open:
-                mode = _call_str_arg(node, 1 if is_builtin_open else 0, "mode") or "r"
-                if "b" not in mode:
-                    kw_names = {kw.arg for kw in node.keywords}
-                    if "encoding" not in kw_names:
-                        violations.append(f"{rel}:{node.lineno}: open(mode={mode!r}) missing explicit encoding=")
-                    if any(ch in mode for ch in ("w", "a", "x", "+")) and "newline" not in kw_names:
-                        violations.append(f"{rel}:{node.lineno}: open(mode={mode!r}) missing explicit newline=")
-            # subprocess.*(text=True) encoding
-            if (
-                isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id == "subprocess"
-                and node.func.attr in ("run", "Popen", "check_output")
-            ):
-                kws = {kw.arg: kw.value for kw in node.keywords if kw.arg}
-                text_mode = any(
-                    isinstance(kws.get(flag), ast.Constant) and kws[flag].value is True
-                    for flag in ("text", "universal_newlines")
-                )
-                if text_mode and "encoding" not in kws:
-                    violations.append(
-                        f"{rel}:{node.lineno}: subprocess.{node.func.attr}(text=True) missing explicit encoding="
-                    )
-            # tomllib.load() / utf-8-sig
-            if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
-                mod = node.func.value.id
-                if mod == "tomllib" and node.func.attr == "load":
-                    violations.append(f"{rel}:{node.lineno}: tomllib.load() rejects BOM; use tomllib.loads(utf-8-sig)")
-                elif (mod == "tomllib" and node.func.attr == "loads") or (mod == "json" and node.func.attr == "loads"):
-                    for sub in ast.walk(node):
-                        if (
-                            isinstance(sub, ast.Call)
-                            and isinstance(sub.func, ast.Attribute)
-                            and sub.func.attr in ("read_text", "decode")
-                        ):
-                            enc = _call_str_arg(sub, 0, "encoding")
-                            if enc != "utf-8-sig":
-                                violations.append(
-                                    f'{rel}:{sub.lineno}: {mod}.loads() reads with encoding={enc!r}; require "utf-8-sig"'
-                                )
+        violations.extend(find_file_io_hygiene_violations(tree, rel))
     return violations
 
 

@@ -25,9 +25,16 @@ from tools.hooks.checks.pre_tool import (
 )
 from tools.hooks.checks.session import run_session_start
 from tools.hooks.checks.stop_gate import run_stop_gate
+from tools.hooks.cli import _attach_venv_site_packages
 from tools.hooks.commit_msg import find_attribution_violations, validate_commit_message
-from tools.hooks.engine import get_session_edits, lexical_relpath, load_session_state, record_session_edits
-from tools.hooks.pre_push import ZERO_SHA, check_push, parse_push_updates, updates_from_pre_commit_env
+from tools.hooks.engine import (
+    atomic_write_json,
+    get_session_edits,
+    lexical_relpath,
+    load_session_state,
+    record_session_edits,
+)
+from tools.hooks.pre_push import ZERO_SHA, _pushed_files, check_push, parse_push_updates, updates_from_pre_commit_env
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -335,6 +342,123 @@ class ShellGuardTest(unittest.TestCase):
                 "allow",
             )
 
+    def test_adversarial_argparse_flag_parsing_battery(self):
+        # 1. git push audit bug #1 (bundled `-fo` consuming opt) + multi-refspec + `--` + intermixed flags.
+        for cmd in (
+            "git push -fo opt origin main",
+            "git push -foopt origin main",
+            "git push -uo opt origin main",
+            "git push -uf origin main",
+            "git push -4 -fo opt origin main",
+            "git push -o -n origin main",
+            "git push -o -- origin main",
+            "git push origin dev main",
+            "git push --repo=origin dev main",
+            "git push --repo origin dev refs/heads/main",
+            "git push -- origin main",
+            "git push origin -- main",
+            "git push -- -n main",
+            "git push origin --atomic main",
+            "git push origin --force-with-lease=feat:abc main",
+            "git push --recurse-submodules check origin main",
+            "git push origin main -f",
+            "git push origin :main",
+            "git push -d origin main",
+            "echo hi | git push -fo opt origin main",
+            "echo ok && (git push origin dev main)",
+        ):
+            with self.subTest(block_push=cmd):
+                res = check_shell_command(cmd, REPO_ROOT)
+                self.assertEqual(res.action, "block", f"expected main-push block for {cmd!r}")
+                self.assertEqual(res.check_id, "main-push")
+
+        # 2. git commit/push/merge/cherry-pick no-verify & attribution adversarial cases.
+        for cmd, expected_id in (
+            ("git push -fn --no-verify origin main", "no-verify"),
+            ("git push origin --no-veri feat/x", "no-verify"),
+            ("git --config-env=core.hooksPath=EVIL push origin feat/x", "no-verify"),
+            ("git --config-env=core.hooksPath=EVIL commit -m 'feat: x'", "no-verify"),
+            ("git -ccore.hooksPath=/dev/null commit -m 'feat: x'", "no-verify"),
+            ("git commit -anm'feat: x'", "no-verify"),
+            ("git commit -am'feat: x' -n", "no-verify"),
+            ('git commit -m "--" -n', "no-verify"),
+            ("git cherry-pick --no-verify abc123", "no-verify"),
+            ("sh -c 'git commit -anm \"feat: x\"'", "no-verify"),
+            ('git commit -am"feat: x\n\nGenerated with Claude Code"', "attribution"),
+            ('git commit --message="feat: x\n\nGenerated with Claude Code"', "attribution"),
+            ('git commit -m "- Generated with Claude Code"', "attribution"),
+            (
+                "gh pr create --base dev --title x --body-file - <<-'EOF'\n\tGenerated with Claude Code\n\tEOF",
+                "attribution",
+            ),
+        ):
+            with self.subTest(block_cmd=cmd):
+                res = check_shell_command(cmd, REPO_ROOT)
+                self.assertEqual(res.action, "block", f"expected {expected_id} block for {cmd!r}")
+                self.assertEqual(res.check_id, expected_id)
+
+        # 3. gh pr audit bug #2 (`--` end-of-options, value flags `-H`/`-F`/`-l`/`-r`, bundled `-dB`, attached `-Bmain`).
+        for cmd in (
+            "gh pr create -Bmain --title x",
+            "gh pr create --base=main --title x",
+            "gh pr create -dB main --title x",
+            "gh pr create -dBmain --title x",
+            "gh pr create --draft=true --base main --title x",
+            "gh pr edit 123 -d=true --base main",
+            "gh pr create --title x -- --base dev",
+            "gh pr create -H -Bdev --title x",
+            "gh pr create -F -Bdev --title x",
+            "gh pr create -l -Bdev --title x",
+            "gh pr create -r -Bdev --title x",
+            'gh pr create --title "--" --base main',
+            "gh pr create -F - --base main --title x",
+            "gh pr -R bmad-code-org/BMAD-METHOD create --base main --title x",
+            "gh pr create -Rbmad-code-org/bmad-method -Bmain -t x",
+            "true; gh pr create -Bmain --title x",
+        ):
+            with self.subTest(block_gh=cmd):
+                res = check_shell_command(cmd, REPO_ROOT)
+                self.assertEqual(res.action, "block", f"expected pr-base block for {cmd!r}")
+                self.assertEqual(res.check_id, "pr-base")
+
+        # 4. Zero false-positives on tricky legitimate flags, dash-prefixed values, and `--`.
+        for cmd in (
+            "git push -fo main origin feat/safe",
+            "git push -fn origin main",
+            "git push origin main -n",
+            "git push -o --no-verify origin feat/safe",
+            "git push origin feat/a feat/b",
+            'git commit -m "-n"',
+            'git commit -m "--no-verify"',
+            'git commit --message "--no-verify"',
+            "git commit -- -n",
+            "git commit -- --no-verify",
+            "git commit -F --no-verify -m 'feat: x'",
+            "git commit -aSkey123n -m 'feat: x'",
+            "git commit -C HEAD -m 'feat: x'",
+            'git merge -m "explain --no-verify" feat/foo',
+            "git merge -- --no-verify",
+            'gh pr create --base dev --title "- fix bug"',
+            "gh pr create -d=true --base dev --title x",
+            "gh pr create --base dev --title x -- --base main",
+            'gh pr create --base dev -H feat -l bug -r alice -F - --title "ok"',
+        ):
+            with self.subTest(allow_cmd=cmd):
+                res = check_shell_command(cmd, REPO_ROOT)
+                self.assertEqual(res.action, "allow", f"unexpected block for {cmd!r}: {res.reason}")
+
+        # 5. Attached `-C<dir>` targeting a BMAD checkout on `main` blocks `main-commit`.
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with mock.patch.dict(os.environ, clean_env, clear=True), tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            nested = base / "repo"
+            (nested / "tools" / "hooks").mkdir(parents=True)
+            (nested / "tools" / "hooks" / "cli.py").write_text("# marker\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=nested, check=True, capture_output=True)
+            res = check_shell_command(f"git -C{nested} commit -m 'feat: x'", base, str(base))
+            self.assertEqual(res.action, "block")
+            self.assertEqual(res.check_id, "main-commit")
+
 
 class FileEditAndLintGuardTest(unittest.TestCase):
     def test_blocks_dogfood_runtime_and_vendored_paths(self):
@@ -467,6 +591,19 @@ class FileEditAndLintGuardTest(unittest.TestCase):
             self.assertIn("missing explicit newline=", joined)
             self.assertIn('require "utf-8-sig"', joined)
 
+            # Single-quoted TOML string and malformed TOML inside PEP 723 block are both caught via `tomllib.loads`.
+            single_q = root / "skills" / "demo" / "s" / "scripts" / "single_q.py"
+            single_q.write_text("# /// script\n# requires-python = '>=3.10'\n# ///\n", encoding="utf-8", newline="\n")
+            sq_errs = check_skill_script_hygiene(root, ["skills/demo/s/scripts/single_q.py"])
+            self.assertTrue(any("requires-python" in e for e in sq_errs), sq_errs)
+
+            bad_toml = root / "skills" / "demo" / "s" / "scripts" / "bad_pep723.py"
+            bad_toml.write_text(
+                "# /// script\n# requires-python = [unterminated\n# ///\n", encoding="utf-8", newline="\n"
+            )
+            bt_errs = check_skill_script_hygiene(root, ["skills/demo/s/scripts/bad_pep723.py"])
+            self.assertTrue(any("invalid PEP 723" in e for e in bt_errs), bt_errs)
+
 
 class CommitMsgAndPrePushTest(unittest.TestCase):
     def test_commit_msg_valid_and_exempt(self):
@@ -548,11 +685,114 @@ class CommitMsgAndPrePushTest(unittest.TestCase):
             root = Path(tmp)
             (root / "docs-site").mkdir()
             with (
-                mock.patch("tools.hooks.pre_push._has_origin_dev", return_value=False),
+                mock.patch("tools.hooks.pre_push.has_origin_dev", return_value=False),
                 mock.patch("tools.hooks.pre_push._pushed_files", return_value={"docs-site/astro.config.mjs"}),
             ):
                 feat_updates = parse_push_updates(f"refs/heads/feat {'a' * 40} refs/heads/feat {'b' * 40}\n")
                 self.assertEqual(check_push(feat_updates, root), 1)
+
+    def test_pre_push_pushed_files_uses_nul_delimited_diff_for_utf8_and_spaces(self):
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with mock.patch.dict(os.environ, clean_env, clear=True), tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for cmd in (
+                ["git", "init", "-q"],
+                ["git", "config", "user.email", "test@example.com"],
+                ["git", "config", "user.name", "Test"],
+                ["git", "config", "commit.gpgsign", "false"],
+            ):
+                subprocess.run(cmd, cwd=root, check=True, capture_output=True)
+            (root / "README.md").write_text("# init\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "chore: init"], cwd=root, check=True)
+            base_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True, encoding="utf-8"
+            ).stdout.strip()
+
+            page = root / "docs-site" / "café page.md"
+            page.parent.mkdir(parents=True)
+            page.write_text("# café\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "docs: add page"], cwd=root, check=True)
+            head_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True, encoding="utf-8"
+            ).stdout.strip()
+
+            updates = [("refs/heads/feat", head_sha, "refs/heads/feat", base_sha)]
+            touched = _pushed_files(updates, root)
+            self.assertIn("docs-site/café page.md", touched)
+            # Without docs-site/node_modules, check_push catches the unquoted `docs-site/` prefix and fails closed.
+            self.assertEqual(check_push(updates, root), 1)
+
+
+class RuntimeHardeningTest(unittest.TestCase):
+    def test_atomic_write_json_cleans_up_tmp_on_replace_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "state.json"
+            self.assertTrue(atomic_write_json(target, {"ok": True}))
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8-sig")), {"ok": True})
+            self.assertEqual(list(root.glob("*.tmp")), [])
+
+            with mock.patch("tools.hooks.engine.os.replace", side_effect=OSError("simulated replace error")):
+                self.assertFalse(atomic_write_json(target, {"ok": False}))
+            # Original file stays intact and zero `.tmp` files remain behind.
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8-sig")), {"ok": True})
+            self.assertEqual(list(root.glob("*.tmp")), [])
+
+    def test_attach_venv_site_packages_verifies_python_abi(self):
+        cur_major, cur_minor = sys.version_info.major, sys.version_info.minor
+        py_dir = f"python{cur_major}.{cur_minor}"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            venv = root / ".venv"
+            unix_sp = venv / "lib" / py_dir / "site-packages"
+            win_sp = venv / "Lib" / "site-packages"
+            unix_sp.mkdir(parents=True)
+            win_sp.mkdir(parents=True)
+
+            # 1. Matching `pyvenv.cfg` -> attaches both matching site-packages paths.
+            (venv / "pyvenv.cfg").write_text(
+                f"implementation = {sys.implementation.name}\nversion_info = {cur_major}.{cur_minor}.0\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            fake_path: list[str] = []
+            with mock.patch.object(sys, "path", fake_path):
+                _attach_venv_site_packages(root)
+            self.assertIn(str(unix_sp), fake_path)
+            self.assertIn(str(win_sp), fake_path)
+
+            # 2. Mismatched Python minor version -> attaches NOTHING (prevents C-extension ABI crash).
+            (venv / "pyvenv.cfg").write_text(
+                f"implementation = {sys.implementation.name}\nversion_info = {cur_major}.{cur_minor + 1}\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            fake_path = []
+            with mock.patch.object(sys, "path", fake_path):
+                _attach_venv_site_packages(root)
+            self.assertEqual(fake_path, [])
+
+            # 3. Mismatched implementation (e.g. PyPy vs CPython) -> attaches NOTHING.
+            (venv / "pyvenv.cfg").write_text(
+                f"implementation = PyPy\nversion_info = {cur_major}.{cur_minor}\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            fake_path = []
+            with mock.patch.object(sys, "path", fake_path):
+                _attach_venv_site_packages(root)
+            self.assertEqual(fake_path, [])
+
+            # 4. Missing `pyvenv.cfg` -> never attaches versionless Windows `Lib/site-packages`,
+            #    only the version-qualified `lib/pythonX.Y/site-packages`.
+            (venv / "pyvenv.cfg").unlink()
+            fake_path = []
+            with mock.patch.object(sys, "path", fake_path):
+                _attach_venv_site_packages(root)
+            self.assertEqual(fake_path, [str(unix_sp)])
 
 
 class StopGateTest(unittest.TestCase):
