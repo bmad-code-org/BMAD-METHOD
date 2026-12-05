@@ -292,9 +292,8 @@ def _walk_uv_run_nodes(node: Node, src: bytes, bad: list[tuple[int, str]]) -> No
                     if dest is not None:
                         _check_shell_arg(dest, src, bad)
             return
-    if node.type == "command":
-        if _is_uv_run_command(node, src):
-            _check_command_node(node, src, bad)
+    if node.type == "command" and _is_uv_run_command(node, src):
+        _check_command_node(node, src, bad)
         return
     for child in node.named_children:
         _walk_uv_run_nodes(child, src, bad)
@@ -335,12 +334,16 @@ def find_unquoted_root_in_uv_run(content: str) -> list[tuple[int, str]]:
 # --- Skill Discovery ---
 
 
+def _raise_walk_error(error: OSError) -> None:
+    raise error
+
+
 def discover_skill_dirs(root_dirs: list[str]) -> list[str]:
     skill_dirs: list[str] = []
     for root_dir in root_dirs:
         if not os.path.exists(root_dir):
             continue
-        for current_dir, dirs, files in os.walk(root_dir):
+        for current_dir, dirs, files in os.walk(root_dir, onerror=_raise_walk_error):
             dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not os.path.islink(os.path.join(current_dir, d)))
             if current_dir != root_dir and "SKILL.md" in files:
                 # A SKILL.md further down is a template the skill emits, not a skill.
@@ -376,7 +379,7 @@ def collect_skill_files(skill_dir: str, findings: list[dict]) -> list[str]:
             if name in SKIP_DIRS:
                 continue
             full_path = os.path.join(current_dir, name)
-            if not os.path.islink(full_path):
+            if not os.path.islink(full_path) and os.path.isfile(full_path):
                 files.append(full_path)
     return files
 

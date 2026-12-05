@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from markdown_it import MarkdownIt
@@ -47,6 +48,27 @@ def _build_parser() -> MarkdownIt:
 
 
 _MD = _build_parser()
+
+
+_COMMONMARK_EOL_RE = re.compile(r"(\r\n|\r|\n)")
+
+
+def _split_commonmark_lines(text: str, *, keepends: bool = False) -> list[str]:
+    """Split text strictly on CommonMark line endings (`\\r\\n`, `\\r`, `\\n`).
+
+    Matches `markdown-it-py`'s line indexing without splitting on Unicode line
+    separators such as U+0085, U+2028, or U+2029.
+    """
+    if not text:
+        return []
+    parts = _COMMONMARK_EOL_RE.split(text)
+    lines: list[str] = []
+    for idx in range(0, len(parts) - 1, 2):
+        line, ending = parts[idx], parts[idx + 1]
+        lines.append(line + ending if keepends else line)
+    if parts[-1]:
+        lines.append(parts[-1])
+    return lines
 
 
 def _line_ending(line: str) -> str:
@@ -102,7 +124,7 @@ def strip_fenced_code_blocks(content: str) -> str:
     fence_ranges = [tok.map for tok in _MD.parse(content) if tok.type == "fence" and tok.map is not None]
     if not fence_ranges:
         return content
-    lines = content.splitlines(keepends=True)
+    lines = _split_commonmark_lines(content, keepends=True)
     for start_0, end_0 in fence_ranges:
         for idx in range(start_0, min(end_0, len(lines))):
             lines[idx] = _line_ending(lines[idx])
@@ -118,11 +140,11 @@ def _extract_inline_children(
     for child in children:
         if child.type == "code_inline" and "span" in child.meta:
             start, end = child.meta["span"]
-            line = base_line + src.count("\n", 0, start)
+            line = base_line + len(_COMMONMARK_EOL_RE.findall(src[:start]))
             inline_spans.append(InlineCodeSpan(line=line, content=child.content))
             blank_ranges.append((start, end))
     blanked = _blank_spans(src, blank_ranges)
-    prose_lines = [(base_line + offset, line) for offset, line in enumerate(blanked.splitlines())]
+    prose_lines = [(base_line + offset, line) for offset, line in enumerate(_split_commonmark_lines(blanked))]
     return inline_spans, prose_lines
 
 

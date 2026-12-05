@@ -543,6 +543,12 @@ class TestRules(ProjectCase):
                         'uv run "$(echo {project-root})/script.py"',
                         "(uv run {skill-root}/scripts/subshell.py)",
                         "echo hi | uv run {skill-root}/scripts/piped.py",
+                        "diff <(uv run {skill-root}/scripts/report.py) expected.json",
+                        "echo $(uv run {project-root}/scripts/x.py)",
+                        'echo "$(uv run {skill-root}/scripts/y.py)"',
+                        "cat < <(uv run {project-root}/scripts/z.py)",
+                        'diff <(uv run "{skill-root}/scripts/report.py") expected.json',
+                        'echo "$(uv run "{project-root}/scripts/ok.py")"',
                         'uv run "$(echo "{project-root}")/ok.py" --arg "$(cat "{skill-root}/data.txt")"',
                         "```",
                     ]
@@ -551,7 +557,7 @@ class TestRules(ProjectCase):
             },
         )
         findings = findings_by_rule(self.findings_for(skill), "PATH-07")
-        self.assertEqual([f["line"] for f in findings], [2, 3, 4, 5, 6, 7, 8])
+        self.assertEqual([f["line"] for f in findings], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 
     def test_catalog_schema_validation_reports_malformed_modules_toml(self):
         bmad_dir = self.root / "skills" / "core-tools" / "bmad"

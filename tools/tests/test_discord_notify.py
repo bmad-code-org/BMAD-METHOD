@@ -168,6 +168,105 @@ class DiscordNotifyTest(unittest.TestCase):
         self.assertEqual(out["retried"], {"sent": True, "status": 204})
         self.assertEqual(out["capturedBody"], {"content": "hello @everyone", "allowed_mentions": {"parse": []}})
 
+    def test_combining_marks_and_oversized_messages_respect_discord_2000_char_limit(self):
+        out = _run_node(
+            r"""
+            const manyAccents = ('a' + '\u0301'.repeat(20) + ' ').repeat(100);
+            const giantCluster = 'a b c x' + '\u0301'.repeat(2100);
+            const pr1 = discord.buildPullRequestPayload({
+              action: 'opened',
+              pull_request: {
+                merged: false,
+                number: 101,
+                html_url: 'https://github.com/org/repo/pull/101',
+                title: 'Combining marks test',
+                user: { login: 'tester' },
+                body: manyAccents,
+              },
+            });
+            const pr2 = discord.buildPullRequestPayload({
+              action: 'opened',
+              pull_request: {
+                merged: false,
+                number: 102,
+                html_url: 'https://github.com/org/repo/pull/102',
+                title: 'Giant cluster test',
+                user: { login: 'tester' },
+                body: giantCluster,
+              },
+            });
+            const direct = discord.buildWebhookPayload('x'.repeat(2500));
+            return {
+              len1: pr1.content.length,
+              ends1: pr1.content.endsWith('...'),
+              len2: pr2.content.length,
+              content2: pr2.content,
+              directLen: direct.content.length,
+              directEnds: direct.content.endsWith('...'),
+            };
+            """
+        )
+        self.assertLessEqual(out["len1"], 2000)
+        self.assertTrue(out["ends1"])
+        self.assertLessEqual(out["len2"], 2000)
+        self.assertIn("a b c ", out["content2"])
+        self.assertLessEqual(out["directLen"], 2000)
+        self.assertTrue(out["directEnds"])
+
+    def test_429_honors_retry_after_and_400_does_not_retry(self):
+        out = _run_node(
+            r"""
+            const slept = [];
+            let calls = 0;
+            const fetch429 = async () => {
+              calls += 1;
+              if (calls === 1) {
+                return { ok: false, status: 429, headers: new Headers({ 'Retry-After': '2.5' }) };
+              }
+              if (calls === 2) {
+                return { ok: false, status: 429, headers: new Headers({ 'Retry-After': '120' }) };
+              }
+              return { ok: true, status: 204, headers: new Headers() };
+            };
+            const res = await discord.postDiscordWebhook(
+              'https://discord.invalid/api/webhooks/1/2',
+              discord.buildWebhookPayload('rate limited'),
+              {
+                retries: 2,
+                retryDelayMs: 500,
+                maxRetryDelayMs: 10000,
+                fetchImpl: fetch429,
+                sleepImpl: async (ms) => { slept.push(ms); },
+              },
+            );
+
+            let badCalls = 0;
+            let badError = null;
+            try {
+              await discord.postDiscordWebhook(
+                'https://discord.invalid/api/webhooks/1/2',
+                discord.buildWebhookPayload('bad request'),
+                {
+                  retries: 2,
+                  fetchImpl: async () => {
+                    badCalls += 1;
+                    return { ok: false, status: 400, headers: new Headers() };
+                  },
+                  sleepImpl: async () => {},
+                },
+              );
+            } catch (err) {
+              badError = err.message;
+            }
+            return { calls, slept, res, badCalls, badError };
+            """
+        )
+        self.assertEqual(out["calls"], 3)
+        self.assertEqual(out["slept"], [2500, 10000])
+        self.assertEqual(out["res"], {"sent": True, "status": 204})
+        self.assertEqual(out["badCalls"], 1)
+        self.assertIn("400", out["badError"])
+
 
 if __name__ == "__main__":
     unittest.main()

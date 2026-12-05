@@ -125,7 +125,15 @@ def _git_name_status(
         cmd.append(f"{base_ref}...HEAD")
     else:
         cmd.append("HEAD")
-    res = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, encoding="utf-8", check=False)
+    res = subprocess.run(
+        cmd,
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="surrogateescape",
+        check=False,
+    )
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or f"git diff failed with exit {res.returncode}")
 

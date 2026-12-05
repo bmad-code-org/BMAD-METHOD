@@ -1,6 +1,8 @@
 // Discord notification formatting and webhook delivery helpers.
 // Used by `.github/workflows/discord.yaml` via `actions/github-script@v8`.
 
+export const DISCORD_MAX_CONTENT = 2000;
+const MAX_RETRY_AFTER_MS = 30_000;
 const GRAPHEME_SEGMENTER = new Intl.Segmenter('en', { granularity: 'grapheme' });
 const MARKDOWN_SPECIAL_RE = /[[\]\\*_()`~]/g;
 const WRAPPED_URL_RE = /<https?:\/\/[^\s<>]+>/g;
@@ -18,25 +20,80 @@ export function splitGraphemes(text) {
 }
 
 /**
- * Normalize line breaks to spaces and truncate to `maxLen` graphemes
- * (or 80 graphemes for wall-of-text runs with fewer than 3 spaces).
- * @param {string | null | undefined} input
- * @param {number} maxLen
+ * Truncate `text` to at most `maxChars` UTF-16 code units without splitting a
+ * grapheme cluster. Optionally appends `suffix` (within `maxChars`) when truncated.
+ * @param {string} text
+ * @param {number} maxChars
+ * @param {string} [suffix]
  * @returns {{ text: string, truncated: boolean }}
  */
-export function truncateText(input, maxLen) {
+export function clampToCharBudget(text, maxChars, suffix = '') {
+  if (maxChars <= 0) {
+    return { text: '', truncated: text.length > 0 };
+  }
+  if (text.length <= maxChars) {
+    return { text, truncated: false };
+  }
+  const effectiveSuffix = suffix.length <= maxChars ? suffix : '';
+  const budget = maxChars - effectiveSuffix.length;
+  const kept = [];
+  let charCount = 0;
+  for (const grapheme of splitGraphemes(text)) {
+    if (charCount + grapheme.length > budget) {
+      break;
+    }
+    kept.push(grapheme);
+    charCount += grapheme.length;
+  }
+  // Avoid leaving an odd number of trailing backslashes from markdown escaping.
+  let out = kept.join('');
+  while (out.endsWith('\\')) {
+    let trailingSlashes = 0;
+    for (let i = out.length - 1; i >= 0 && out[i] === '\\'; i -= 1) {
+      trailingSlashes += 1;
+    }
+    if (trailingSlashes % 2 === 1) {
+      out = out.slice(0, -1);
+    } else {
+      break;
+    }
+  }
+  return { text: `${out}${effectiveSuffix}`, truncated: true };
+}
+
+/**
+ * Normalize line breaks to spaces and truncate to `maxLen` graphemes
+ * (or 80 graphemes for wall-of-text runs with fewer than 3 spaces) while
+ * also enforcing `maxChars` UTF-16 code units so combining-mark sequences
+ * cannot exceed Discord's message limit.
+ * @param {string | null | undefined} input
+ * @param {number} maxLen
+ * @param {number} [maxChars]
+ * @returns {{ text: string, truncated: boolean }}
+ */
+export function truncateText(input, maxLen, maxChars = DISCORD_MAX_CONTENT) {
   const normalized = String(input ?? '').replaceAll(/[\r\n]/g, ' ');
   const graphemes = splitGraphemes(normalized);
-  let slice = graphemes.slice(0, maxLen);
-  let truncated = graphemes.length > maxLen;
 
-  const spaces = slice.filter((g) => g === ' ').length;
-  if (spaces < 3 && slice.length > 80) {
-    slice = slice.slice(0, 80);
+  const kept = [];
+  let charCount = 0;
+  let truncated = false;
+  for (const grapheme of graphemes) {
+    if (kept.length >= maxLen || charCount + grapheme.length > maxChars) {
+      truncated = true;
+      break;
+    }
+    kept.push(grapheme);
+    charCount += grapheme.length;
+  }
+
+  const spaces = kept.filter((g) => g === ' ').length;
+  if (spaces < 3 && kept.length > 80) {
+    kept.length = 80;
     truncated = true;
   }
 
-  return { text: slice.join(''), truncated };
+  return { text: kept.join(''), truncated };
 }
 
 /**
@@ -87,41 +144,49 @@ export function escapeDiscordMarkdown(text) {
 /**
  * Format a title with grapheme-safe truncation and Discord markdown escaping.
  * @param {string | null | undefined} rawTitle
- * @param {number} maxTitle
+ * @param {number} [maxTitle]
+ * @param {number} [maxChars]
  * @returns {string}
  */
-export function formatTitle(rawTitle, maxTitle = 100) {
-  const { text, truncated } = truncateText(rawTitle, maxTitle);
+export function formatTitle(rawTitle, maxTitle = 100, maxChars = DISCORD_MAX_CONTENT) {
+  const { text, truncated } = truncateText(rawTitle, maxTitle, maxChars);
   const escaped = escapeDiscordMarkdown(text);
-  return truncated ? `${escaped}...` : escaped;
+  const candidate = truncated ? `${escaped}...` : escaped;
+  return clampToCharBudget(candidate, maxChars, '...').text;
 }
 
 /**
  * Format an optional body snippet with truncation, incomplete-URL stripping,
  * embed-suppressing URL wrapping, and Discord markdown escaping.
  * @param {string | null | undefined} rawBody
- * @param {number} maxBody
+ * @param {number} [maxBody]
+ * @param {number} [maxChars]
  * @returns {string}
  */
-export function formatBody(rawBody, maxBody = 250) {
-  if (!rawBody) {
+export function formatBody(rawBody, maxBody = 250, maxChars = DISCORD_MAX_CONTENT) {
+  if (!rawBody || maxChars <= 3) {
     return '';
   }
-  const { text, truncated } = truncateText(rawBody, maxBody);
+  const prefix = ' · ';
+  const innerBudget = maxChars - prefix.length;
+  const { text, truncated } = truncateText(rawBody, maxBody, innerBudget);
   const cleaned = truncated ? stripTrailingUrl(text) : text;
   const escaped = escapeDiscordMarkdown(wrapUrls(cleaned));
-  const suffix = truncated ? `${escaped}...` : escaped;
-  return suffix ? ` · ${suffix}` : '';
+  const candidate = truncated ? `${escaped}...` : escaped;
+  const clamped = clampToCharBudget(candidate, innerBudget, '...').text;
+  return clamped ? `${prefix}${clamped}` : '';
 }
 
 /**
- * Build a Discord webhook payload with native mention suppression.
+ * Build a Discord webhook payload with native mention suppression and a hard
+ * 2,000-character content cap (grapheme-safe).
  * @param {string} content
  * @returns {{ content: string, allowed_mentions: { parse: string[] } }}
  */
 export function buildWebhookPayload(content) {
+  const { text } = clampToCharBudget(String(content ?? ''), DISCORD_MAX_CONTENT, '...');
   return {
-    content,
+    content: text,
     allowed_mentions: { parse: [] },
   };
 }
@@ -142,11 +207,12 @@ export function buildPullRequestPayload(event, { maxTitle = 100, maxBody = 250 }
     icon = '🎉';
     label = 'Merged';
   }
-  const title = formatTitle(pr.title, maxTitle);
-  const body = formatBody(pr.body, maxBody);
   const user = escapeDiscordMarkdown(pr.user?.login ?? 'unknown');
-  const content = `${icon} **[${label} #${pr.number}: ${title}](<${pr.html_url}>)**\nby @${user}${body}`;
-  return buildWebhookPayload(content);
+  const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `${icon} **[${label} #${pr.number}: ](<${pr.html_url}>)**\nby @${user}`.length);
+  const title = formatTitle(pr.title, maxTitle, titleBudget);
+  const header = `${icon} **[${label} #${pr.number}: ${title}](<${pr.html_url}>)**\nby @${user}`;
+  const body = formatBody(pr.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
+  return buildWebhookPayload(`${header}${body}`);
 }
 
 /**
@@ -156,26 +222,64 @@ export function buildPullRequestPayload(event, { maxTitle = 100, maxBody = 250 }
  */
 export function buildIssuePayload(event, { maxTitle = 100, maxBody = 250 } = {}) {
   const issue = event.issue;
-  const title = formatTitle(issue.title, maxTitle);
-  const body = formatBody(issue.body, maxBody);
   const user = escapeDiscordMarkdown(issue.user?.login ?? 'unknown');
-  const content = `🐛 **[Issue #${issue.number}: ${title}](<${issue.html_url}>)**\nby @${user}${body}`;
-  return buildWebhookPayload(content);
+  const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `🐛 **[Issue #${issue.number}: ](<${issue.html_url}>)**\nby @${user}`.length);
+  const title = formatTitle(issue.title, maxTitle, titleBudget);
+  const header = `🐛 **[Issue #${issue.number}: ${title}](<${issue.html_url}>)**\nby @${user}`;
+  const body = formatBody(issue.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
+  return buildWebhookPayload(`${header}${body}`);
 }
 
 /**
- * Deliver a JSON payload to a Discord webhook URL with retries on failure.
+ * Parse Discord's `Retry-After` (or `X-RateLimit-Reset-After`) header into milliseconds.
+ * Supports numeric seconds (integer or float) and HTTP-date values, capped to `maxDelayMs`.
+ * @param {{ headers?: { get?: (name: string) => string | null } }} response
+ * @param {number} defaultDelayMs
+ * @param {number} [maxDelayMs]
+ * @returns {number}
+ */
+export function parseRetryAfterMs(response, defaultDelayMs, maxDelayMs = MAX_RETRY_AFTER_MS) {
+  const raw = response?.headers?.get?.('retry-after') ?? response?.headers?.get?.('x-ratelimit-reset-after');
+  if (!raw) {
+    return defaultDelayMs;
+  }
+  const trimmed = String(raw).trim();
+  const seconds = Number(trimmed);
+  if (trimmed !== '' && Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(Math.ceil(seconds * 1000), maxDelayMs);
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (Number.isFinite(parsedDate)) {
+    return Math.min(Math.max(0, parsedDate - Date.now()), maxDelayMs);
+  }
+  return defaultDelayMs;
+}
+
+/**
+ * Deliver a JSON payload to a Discord webhook URL with retries on transient errors
+ * and HTTP 429 rate-limit `Retry-After` handling.
  * @param {string | undefined} webhook
  * @param {object} payload
- * @param {{ retries?: number, retryDelayMs?: number, fetchImpl?: typeof fetch }} [options]
+ * @param {{ retries?: number, retryDelayMs?: number, maxRetryDelayMs?: number, fetchImpl?: typeof fetch, sleepImpl?: (ms: number) => Promise<void> }} [options]
  */
-export async function postDiscordWebhook(webhook, payload, { retries = 2, retryDelayMs = 1000, fetchImpl = fetch } = {}) {
+export async function postDiscordWebhook(
+  webhook,
+  payload,
+  {
+    retries = 2,
+    retryDelayMs = 1000,
+    maxRetryDelayMs = MAX_RETRY_AFTER_MS,
+    fetchImpl = fetch,
+    sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  } = {},
+) {
   if (!webhook) {
     return { sent: false };
   }
   const serialized = JSON.stringify(payload);
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
+    let waitMs = retryDelayMs;
     try {
       const response = await fetchImpl(webhook, {
         method: 'POST',
@@ -186,11 +290,20 @@ export async function postDiscordWebhook(webhook, payload, { retries = 2, retryD
         return { sent: true, status: response.status };
       }
       lastError = new Error(`Discord webhook returned HTTP ${response.status}`);
+      if (response.status === 429) {
+        waitMs = parseRetryAfterMs(response, retryDelayMs, maxRetryDelayMs);
+      } else if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+        // Non-retryable client error (e.g. 400 payload rejected, 401/403/404).
+        throw lastError;
+      }
     } catch (error) {
+      if (error === lastError) {
+        throw error;
+      }
       lastError = error;
     }
-    if (attempt < retries && retryDelayMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    if (attempt < retries && waitMs > 0) {
+      await sleepImpl(waitMs);
     }
   }
   throw lastError;

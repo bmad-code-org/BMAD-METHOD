@@ -123,6 +123,13 @@ class TestMarkdownExtraction(unittest.TestCase):
             [],
         )
 
+    def test_unicode_line_separator_does_not_drift_fence_blanking(self):
+        content = (
+            "Header\u2028still line 1\n```\n{project-root}/_bmad/bmm/fenced.md\n```\n{project-root}/_bmad/bmm/live.md\n"
+        )
+        refs = self.extract(content)
+        self.assertEqual([(r.raw, r.line) for r in refs], [("bmm/live.md", 5)])
+
     def test_json_example_blocks_stripped(self):
         content = '{\n  "file": "./fake.md"\n}\n'
         self.assertEqual(self.extract(content), [])

@@ -132,9 +132,13 @@ def repo_path(path: str, project_root: str) -> str:
 # --- File Discovery ---
 
 
+def _raise_walk_error(error: OSError) -> None:
+    raise error
+
+
 def get_source_files(directory: str) -> list[str]:
     files: list[str] = []
-    for current_dir, dirs, filenames in os.walk(directory):
+    for current_dir, dirs, filenames in os.walk(directory, onerror=_raise_walk_error):
         dirs[:] = sorted(
             d
             for d in dirs
