@@ -9,24 +9,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.hooks.checks._lint import CANONICAL_FRONTMATTER, VENDORED_FRONTMATTER_PATHS
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import repo_invariants as inv
 
-ROOT = Path(__file__).resolve().parents[2]
-CANONICAL = ROOT / CANONICAL_FRONTMATTER
-
-VENDORED_PATHS = tuple(ROOT / rel for rel in VENDORED_FRONTMATTER_PATHS)
-
-
-def _lf(path: Path) -> bytes:
-    return path.read_bytes().replace(b"\r\n", b"\n")
+ROOT = inv.REPO_ROOT
+CANONICAL = inv.canonical_frontmatter_path(ROOT)
+VENDORED_PATHS = inv.vendored_frontmatter_paths(ROOT)
 
 
 class VendoredFrontmatterTest(unittest.TestCase):
     def test_all_vendored_copies_match_canonical(self):
-        expected = _lf(CANONICAL)
-        for copy in VENDORED_PATHS:
-            self.assertTrue(copy.is_file(), f"missing vendored copy: {copy}")
-            self.assertEqual(_lf(copy), expected, f"stale vendored copy: {copy}")
+        self.assertEqual(inv.check_vendored_frontmatter(ROOT), [])
 
     def test_scripts_execute_standalone_without_bmad_folder(self):
         with tempfile.TemporaryDirectory() as tmp:

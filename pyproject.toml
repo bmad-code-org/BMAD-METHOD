@@ -16,7 +16,10 @@ dependencies = []
 [dependency-groups]
 dev = [
   "jinja2>=3.1",
+  "markdown-it-py>=3",
+  "platformdirs>=4",
   "pre-commit>=4.6.2",
+  "pydantic>=2",
   "pytest>=8",
   "pytest-xdist>=3",
   "pyyaml>=6.0.2,<7",
@@ -44,7 +47,9 @@ line-length = 120
 extend-exclude = ["tools/tests/fixtures"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+preview = true
+explicit-preview-rules = true
+select = ["E", "F", "I", "UP", "B", "PLW1514"]
 ignore = [
   "E501", # long lines: the formatter handles code; strings and comments may exceed
 ]

@@ -39,6 +39,11 @@ import sys
 import tomllib
 from pathlib import Path
 
+_TOOLS_DIR = str(Path(__file__).resolve().parent)
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+from _common import reconfigure_stdio  # noqa: E402
+
 DEFAULT_SKILLS = (
     "bmad",
     "bmod-method",
@@ -222,4 +227,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    reconfigure_stdio()
     sys.exit(main())

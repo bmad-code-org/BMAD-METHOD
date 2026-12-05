@@ -101,6 +101,35 @@ class TestMarkdownExtraction(unittest.TestCase):
         self.assertEqual([r.raw for r in refs], ["bmm/live.md"])
         self.assertEqual(refs[0].line, 5)
 
+    def test_four_backtick_and_tilde_fences_stripped(self):
+        content = "\n".join(
+            [
+                "````markdown",
+                "```bash",
+                "{project-root}/_bmad/bmm/inner.md",
+                "```",
+                "`references/outer-fenced.md`",
+                "````",
+                "~~~text",
+                "{project-root}/_bmad/bmm/tilde.md",
+                "~~~",
+                "{project-root}/_bmad/bmm/after.md",
+            ]
+        )
+        refs = self.extract(content)
+        self.assertEqual([(r.raw, r.line) for r in refs], [("bmm/after.md", 10)])
+        self.assertEqual(
+            vfr.check_absolute_path_leaks("/x/f.md", "````md\n```\n/Users/inner\n```\n/Users/outer\n````\n"),
+            [],
+        )
+
+    def test_unicode_line_separator_does_not_drift_fence_blanking(self):
+        content = (
+            "Header\u2028still line 1\n```\n{project-root}/_bmad/bmm/fenced.md\n```\n{project-root}/_bmad/bmm/live.md\n"
+        )
+        refs = self.extract(content)
+        self.assertEqual([(r.raw, r.line) for r in refs], [("bmm/live.md", 5)])
+
     def test_json_example_blocks_stripped(self):
         content = '{\n  "file": "./fake.md"\n}\n'
         self.assertEqual(self.extract(content), [])

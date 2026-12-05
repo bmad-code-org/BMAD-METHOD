@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7"]
+# dependencies = [
+#   "markdown-it-py>=3",
+#   "pydantic>=2",
+#   "pyyaml>=6.0.2,<7",
+#   "tree-sitter>=0.23",
+#   "tree-sitter-bash>=0.23",
+# ]
 # ///
 """Deterministic Skill Validator
 
@@ -39,13 +45,23 @@ import os
 import re
 import sys
 import tomllib
+from typing import Annotated
+
+import tree_sitter_bash as tsbash
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
+from tree_sitter import Language, Node, Parser
 
 sys.dont_write_bytecode = True
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(TOOLS_DIR)
 SRC_DIR = os.path.join(PROJECT_ROOT, "skills")
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
 sys.path.insert(0, os.path.join(SRC_DIR, "core-tools", "bmad", "scripts"))
 import frontmatter  # noqa: E402
+from _common import reconfigure_stdio  # noqa: E402
+from _markdown import extract_non_fenced_code, iter_fenced_blocks, strip_fenced_code_blocks  # noqa: E402
 
 # JS RegExp#toString() forms — Python's re.Pattern repr is not load-bearing for messages.
 NAME_REGEX_DISPLAY = r"/^(?:bmad|bmad-[a-z0-9]+(?:-[a-z0-9]+)*)$/"
@@ -67,12 +83,8 @@ INSTALLED_PATH_RE = re.compile(r"installed_path", re.I)
 BARE_SCRIPT_RE = re.compile(r"\buv\s+run\b[^`]*?\s(?:\./)?scripts/")
 UV_RUN_RE = re.compile(r"\buv\s+run\b")
 ROOT_ANCHOR_RE = re.compile(r"\{(?:project-root|skill-root)\}")
-CODE_FENCE_RE = re.compile(
-    r"^[ \t]*(?P<fence>(?P<fence_char>`|~)(?P=fence_char){2,})(?P<info>[^\r\n]*)\r?\n(?P<body>.*?)^[ \t]*(?P=fence)(?P=fence_char)*[ \t]*(?:\r?\n|\Z)",
-    re.MULTILINE | re.DOTALL,
-)
-INLINE_CODE_RE = re.compile(r"`([^`\r\n]+)`")
 SHELL_FENCE_LANGS = {"", "bash", "sh", "zsh", "shell", "console", "pwsh", "powershell", "cmd"}
+_BASH_PARSER = Parser(Language(tsbash.language()))
 USE_WHEN_RE = re.compile(r"use\s+when\b", re.I)
 USE_IF_RE = re.compile(r"use\s+if\b", re.I)
 DEPRECATED_RE = re.compile(r"^\s*deprecated\b", re.I)
@@ -184,96 +196,117 @@ def safe_read_file(file_path: str, findings: list[dict], rel_file: str | None) -
         return None
 
 
-# --- Code Block Stripping ---
-
-
-def _blank(match: re.Match[str]) -> str:
-    return re.sub(r"[^\r\n]", " ", match.group(0))
+# --- Code Block Stripping & Bash AST Checking ---
 
 
 def strip_code_blocks(content: str) -> str:
-    return re.sub(r"```.*?```", _blank, content, flags=re.DOTALL)
+    return strip_fenced_code_blocks(content)
 
 
-def _is_double_quoted(text: str) -> bool:
-    if len(text) < 2 or not (text.startswith('"') and text.endswith('"')):
-        return False
-    i = 1
-    end = len(text) - 1
-    while i < end:
-        if text[i] == "\\" and i + 1 < end:
-            i += 2
+def _node_text(node: Node, src: bytes) -> str:
+    return src[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
+
+
+def _is_uv_run_command(cmd_node: Node, src: bytes) -> bool:
+    """Return True when a tree-sitter `command` node invokes `uv run`."""
+    words: list[str] = []
+    for child in cmd_node.named_children:
+        if child.type in ("variable_assignment", "file_redirect", "heredoc_redirect"):
             continue
-        if text[i] == '"':
-            return False
-        i += 1
-    return True
+        words.append(_node_text(child, src))
+    return any(words[i] == "uv" and words[i + 1] == "run" for i in range(len(words) - 1))
 
 
-def _is_quoted_root_arg(token: str) -> bool:
-    if _is_double_quoted(token):
-        return True
-    if "=" in token:
-        key, val = token.split("=", 1)
-        if not ROOT_ANCHOR_RE.search(key) and _is_double_quoted(val):
-            return True
-    return False
+def _check_shell_arg(node: Node, src: bytes, bad: list[tuple[int, str]]) -> None:
+    """Inspect one shell argument/destination/value node for unquoted root anchors."""
+    if node.type == "string":
+        # Double-quoted string: valid itself, but still check nested $(...) substitutions.
+        _check_substitutions(node, src, bad)
+        return
+    if node.type == "concatenation":
+        children = node.named_children
+        if (
+            len(children) == 2
+            and children[0].type == "word"
+            and children[1].type == "string"
+            and _node_text(children[0], src).endswith("=")
+            and not ROOT_ANCHOR_RE.search(_node_text(children[0], src))
+        ):
+            _check_substitutions(children[1], src, bad)
+            return
+    if node.type in ("command_substitution", "process_substitution"):
+        _check_all_commands(node, src, bad)
+        return
+    text = _node_text(node, src)
+    if ROOT_ANCHOR_RE.search(text):
+        bad.append((node.start_point.row, text))
+
+
+def _check_substitutions(node: Node, src: bytes, bad: list[tuple[int, str]]) -> None:
+    """Check commands inside any nested `$(...)` or `<(...)` substitutions."""
+    for child in node.named_children:
+        if child.type in ("command_substitution", "process_substitution"):
+            _check_all_commands(child, src, bad)
+        else:
+            _check_substitutions(child, src, bad)
+
+
+def _check_command_node(cmd_node: Node, src: bytes, bad: list[tuple[int, str]]) -> None:
+    """Check every argument, assignment value, and redirect attached to a command node."""
+    for child in cmd_node.named_children:
+        if child.type == "variable_assignment":
+            val = child.child_by_field_name("value")
+            if val is not None:
+                _check_shell_arg(val, src, bad)
+        elif child.type == "file_redirect":
+            dest = child.child_by_field_name("destination")
+            if dest is not None:
+                _check_shell_arg(dest, src, bad)
+        elif child.type != "heredoc_redirect":
+            _check_shell_arg(child, src, bad)
+
+
+def _check_all_commands(root: Node, src: bytes, bad: list[tuple[int, str]]) -> None:
+    """Check every command and redirect nested inside a substitution subtree."""
+    if root.type == "command":
+        _check_command_node(root, src, bad)
+        return
+    if root.type == "file_redirect":
+        dest = root.child_by_field_name("destination")
+        if dest is not None:
+            _check_shell_arg(dest, src, bad)
+        return
+    for child in root.named_children:
+        _check_all_commands(child, src, bad)
+
+
+def _walk_uv_run_nodes(node: Node, src: bytes, bad: list[tuple[int, str]]) -> None:
+    """Walk a parsed Bash AST and check every `uv run` command (plus its redirects)."""
+    if node.type == "redirected_statement":
+        body = node.child_by_field_name("body")
+        if body is not None and body.type == "command" and _is_uv_run_command(body, src):
+            _check_command_node(body, src, bad)
+            for child in node.named_children:
+                if child.type == "file_redirect":
+                    dest = child.child_by_field_name("destination")
+                    if dest is not None:
+                        _check_shell_arg(dest, src, bad)
+            return
+    if node.type == "command" and _is_uv_run_command(node, src):
+        _check_command_node(node, src, bad)
+        return
+    for child in node.named_children:
+        _walk_uv_run_nodes(child, src, bad)
 
 
 def _unquoted_root_tokens(cmd: str) -> list[tuple[int, str]]:
-    """Return (offset, token) for each {project-root}/{skill-root} token in a uv run command not double-quoted."""
+    """Return `(0-based row, token)` for each `{project-root}`/`{skill-root}` token in a `uv run` command not double-quoted."""
+    if not UV_RUN_RE.search(cmd) or not ROOT_ANCHOR_RE.search(cmd):
+        return []
+    src = cmd.encode("utf-8")
+    tree = _BASH_PARSER.parse(src)
     bad: list[tuple[int, str]] = []
-    n = len(cmd)
-    i = 0
-    while i < n:
-        ch = cmd[i]
-        if ch in " \t\r\n|;&()[]<>":
-            i += 1
-            continue
-        if ch == "\\" and i + 1 < n and cmd[i + 1] in "\r\n":
-            i += 2
-            if i < n and cmd[i - 1] == "\r" and cmd[i] == "\n":
-                i += 1
-            continue
-        if ch == "#":
-            while i < n and cmd[i] != "\n":
-                i += 1
-            continue
-        start = i
-        in_double = False
-        in_single = False
-        while i < n:
-            c = cmd[i]
-            if in_double:
-                if c == "\\" and i + 1 < n:
-                    i += 2
-                elif c == '"':
-                    in_double = False
-                    i += 1
-                else:
-                    i += 1
-            elif in_single:
-                if c == "'":
-                    in_single = False
-                i += 1
-            else:
-                if c == '"':
-                    in_double = True
-                    i += 1
-                elif c == "'":
-                    in_single = True
-                    i += 1
-                elif c == "\\" and i + 1 < n:
-                    if cmd[i + 1] in "\r\n":
-                        break
-                    i += 2
-                elif c in " \t\r\n|;&()[]<>":
-                    break
-                else:
-                    i += 1
-        tok = cmd[start:i]
-        if ROOT_ANCHOR_RE.search(tok) and not _is_quoted_root_arg(tok):
-            bad.append((start, tok))
+    _walk_uv_run_nodes(tree.root_node, src, bad)
     return bad
 
 
@@ -281,74 +314,41 @@ def find_unquoted_root_in_uv_run(content: str) -> list[tuple[int, str]]:
     """Return (1-based line, token) for unquoted {project-root}/{skill-root} arguments in uv run commands."""
     hits: list[tuple[int, str]] = []
 
-    def check_span(span: str, base_offset: int) -> None:
-        if not UV_RUN_RE.search(span) or not ROOT_ANCHOR_RE.search(span):
-            return
-        for local_offset, tok in _unquoted_root_tokens(span):
-            line = content.count("\n", 0, base_offset + local_offset) + 1
-            hits.append((line, tok))
+    for block in iter_fenced_blocks(content):
+        if block.lang in SHELL_FENCE_LANGS:
+            for row, tok in _unquoted_root_tokens(block.body):
+                hits.append((block.body_start_line + row, tok))
 
-    def scan_non_fenced(segment: str, base_offset: int) -> None:
-        for im in INLINE_CODE_RE.finditer(segment):
-            check_span(im.group(1), base_offset + im.start(1))
-        blanked = INLINE_CODE_RE.sub(_blank, segment)
-        pos = 0
-        for line in blanked.splitlines(keepends=True):
-            if UV_RUN_RE.search(line):
-                check_span(line, base_offset + pos)
-            pos += len(line)
+    inline_spans, prose_lines = extract_non_fenced_code(content)
+    for span in inline_spans:
+        for row, tok in _unquoted_root_tokens(span.content):
+            hits.append((span.line + row, tok))
+    for line_num, line in prose_lines:
+        for row, tok in _unquoted_root_tokens(line):
+            hits.append((line_num + row, tok))
 
-    pos = 0
-    for fm in CODE_FENCE_RE.finditer(content):
-        scan_non_fenced(content[pos : fm.start()], pos)
-        info_tokens = fm.group("info").strip().split()
-        lang = info_tokens[0].lower() if info_tokens else ""
-        if lang in SHELL_FENCE_LANGS:
-            body = fm.group("body")
-            body_offset = fm.start("body")
-            lines = body.splitlines(keepends=True)
-            idx = 0
-            line_pos = 0
-            while idx < len(lines):
-                group_start = line_pos
-                parts = [lines[idx]]
-                line_pos += len(lines[idx])
-                while parts[-1].rstrip("\r\n").endswith("\\") and idx + 1 < len(lines):
-                    idx += 1
-                    parts.append(lines[idx])
-                    line_pos += len(lines[idx])
-                check_span("".join(parts), body_offset + group_start)
-                idx += 1
-        pos = fm.end()
-    scan_non_fenced(content[pos:], pos)
+    hits.sort(key=lambda item: item[0])
     return hits
 
 
 # --- Skill Discovery ---
 
 
+def _raise_walk_error(error: OSError) -> None:
+    raise error
+
+
 def discover_skill_dirs(root_dirs: list[str]) -> list[str]:
     skill_dirs: list[str] = []
-
-    def walk(dir_path: str) -> None:
-        if not os.path.exists(dir_path):
-            return
-        with os.scandir(dir_path) as it:
-            entries = list(it)
-        for entry in entries:
-            if not entry.is_dir(follow_symlinks=False):
-                continue
-            if entry.name in SKIP_DIRS:
-                continue
-            full_path = entry.path
-            if os.path.exists(os.path.join(full_path, "SKILL.md")):
-                # A SKILL.md further down is a template the skill emits, not a skill.
-                skill_dirs.append(full_path)
-                continue
-            walk(full_path)
-
     for root_dir in root_dirs:
-        walk(root_dir)
+        if not os.path.exists(root_dir):
+            continue
+        for current_dir, dirs, files in os.walk(root_dir, onerror=_raise_walk_error):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not os.path.islink(os.path.join(current_dir, d)))
+            if current_dir != root_dir and "SKILL.md" in files:
+                # A SKILL.md further down is a template the skill emits, not a skill.
+                skill_dirs.append(current_dir)
+                dirs.clear()
     skill_dirs.sort()
     return skill_dirs
 
@@ -359,32 +359,28 @@ def discover_skill_dirs(root_dirs: list[str]) -> list[str]:
 def collect_skill_files(skill_dir: str, findings: list[dict]) -> list[str]:
     files: list[str] = []
 
-    def walk(current_dir: str) -> None:
-        try:
-            with os.scandir(current_dir) as it:
-                entries = sorted(it, key=lambda e: e.name)
-        except OSError as error:
-            rel_file = _relpath(current_dir, skill_dir)
-            findings.append(
-                _finding(
-                    "READ-ERR",
-                    "File Read Error",
-                    "MEDIUM",
-                    rel_file or os.path.basename(current_dir),
-                    f"Cannot read file: {error}",
-                    "Check file permissions and ensure the file exists.",
-                )
+    def on_error(error: OSError) -> None:
+        bad_dir = error.filename or skill_dir
+        rel_file = _relpath(bad_dir, skill_dir)
+        findings.append(
+            _finding(
+                "READ-ERR",
+                "File Read Error",
+                "MEDIUM",
+                rel_file or os.path.basename(bad_dir),
+                f"Cannot read file: {error}",
+                "Check file permissions and ensure the file exists.",
             )
-            return
-        for entry in entries:
-            if entry.name in SKIP_DIRS:
-                continue
-            if entry.is_dir(follow_symlinks=False):
-                walk(entry.path)
-            elif entry.is_file(follow_symlinks=False):
-                files.append(entry.path)
+        )
 
-    walk(skill_dir)
+    for current_dir, dirs, filenames in os.walk(skill_dir, onerror=on_error):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not os.path.islink(os.path.join(current_dir, d)))
+        for name in sorted(filenames):
+            if name in SKIP_DIRS:
+                continue
+            full_path = os.path.join(current_dir, name)
+            if not os.path.islink(full_path) and os.path.isfile(full_path):
+                files.append(full_path)
     return files
 
 
@@ -700,8 +696,60 @@ def validate_skill(skill_dir: str) -> list[dict]:
     return findings
 
 
-CATALOG_REQUIRED_FIELDS = ("code", "name", "summary", "best_for", "source", "record_folder", "docs_url", "tier")
 BUNDLED_SOURCE_PREFIX = "github:bmad-code-org/BMAD-METHOD/skills/"
+NonEmptyStr = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
+
+
+class ModuleCatalogEntry(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    code: NonEmptyStr
+    name: NonEmptyStr
+    summary: NonEmptyStr
+    best_for: NonEmptyStr
+    source: NonEmptyStr
+    record_folder: NonEmptyStr
+    docs_url: NonEmptyStr
+    tier: NonEmptyStr
+    replaces: list[NonEmptyStr] | None = None
+
+    @field_validator("source")
+    @classmethod
+    def _validate_source(cls, value: str) -> str:
+        if not value.startswith("github:"):
+            raise ValueError(f"source {value!r} must start with 'github:'")
+        return value
+
+    @field_validator("docs_url")
+    @classmethod
+    def _validate_docs_url(cls, value: str) -> str:
+        if not value.startswith("https://"):
+            raise ValueError(f"docs_url {value!r} must start with 'https://'")
+        return value
+
+
+class ModuleCatalog(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    modules: list[ModuleCatalogEntry] = Field(min_length=1)
+
+
+# Resolve postponed annotations even when loaded dynamically via importlib without sys.modules registration.
+ModuleCatalogEntry.model_rebuild(_types_namespace={"NonEmptyStr": NonEmptyStr})
+ModuleCatalog.model_rebuild(_types_namespace={"ModuleCatalogEntry": ModuleCatalogEntry})
+
+
+def _format_pydantic_loc(loc: tuple[str | int, ...]) -> str:
+    parts: list[str] = []
+    for seg in loc:
+        if isinstance(seg, int):
+            if parts:
+                parts[-1] = f"{parts[-1]}[{seg}]"
+            else:
+                parts.append(f"[{seg}]")
+        else:
+            parts.append(str(seg))
+    return ".".join(parts) or "modules.toml"
 
 
 def validate_module_catalog(bmad_skill_dir: str, src_dir: str) -> list[dict]:
@@ -738,101 +786,39 @@ def validate_module_catalog(bmad_skill_dir: str, src_dir: str) -> list[dict]:
         )
         return findings
 
-    raw_modules = data.get("modules")
-    if not isinstance(raw_modules, list) or not raw_modules:
-        findings.append(
-            _finding(
-                "CATALOG-01",
-                "Module Catalog Missing or Invalid",
-                "HIGH",
-                rel_file,
-                "modules.toml must define a non-empty [[modules]] list.",
-                "Add [[modules]] entries to skills/core-tools/bmad/assets/modules.toml.",
+    try:
+        catalog = ModuleCatalog.model_validate(data)
+    except ValidationError as exc:
+        for err in exc.errors():
+            loc = _format_pydantic_loc(err["loc"])
+            msg = err["msg"].removeprefix("Value error, ")
+            findings.append(
+                _finding(
+                    "CATALOG-01",
+                    "Module Catalog Schema Error",
+                    "HIGH",
+                    rel_file,
+                    f"{loc}: {msg}.",
+                    "Fix the invalid field in skills/core-tools/bmad/assets/modules.toml.",
+                )
             )
-        )
         return findings
 
-    catalog_by_code: dict[str, dict] = {}
-    for index, entry in enumerate(raw_modules):
-        if not isinstance(entry, dict):
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Module Catalog Schema Error",
-                    "HIGH",
-                    rel_file,
-                    f"modules[{index}] must be a TOML table.",
-                    "Define each module entry with [[modules]].",
-                )
-            )
-            continue
-        missing = [
-            field
-            for field in CATALOG_REQUIRED_FIELDS
-            if not isinstance(entry.get(field), str) or not entry[field].strip()
-        ]
-        if missing:
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Module Catalog Schema Error",
-                    "HIGH",
-                    rel_file,
-                    f"modules[{index}] is missing required non-empty string field(s): {', '.join(missing)}.",
-                    "Populate all required fields on every [[modules]] entry.",
-                )
-            )
-            continue
-        code = entry["code"].strip()
-        if code in catalog_by_code:
+    catalog_by_code: dict[str, ModuleCatalogEntry] = {}
+    for entry in catalog.modules:
+        if entry.code in catalog_by_code:
             findings.append(
                 _finding(
                     "CATALOG-01",
                     "Duplicate Module Catalog Code",
                     "HIGH",
                     rel_file,
-                    f"Module code {code!r} appears more than once in modules.toml.",
+                    f"Module code {entry.code!r} appears more than once in modules.toml.",
                     "Keep one [[modules]] entry per module code.",
                 )
             )
             continue
-        if not entry["source"].strip().startswith("github:"):
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Invalid Module Catalog Source",
-                    "HIGH",
-                    rel_file,
-                    f"Module {code!r} source {entry['source']!r} must start with 'github:'.",
-                    "Use a canonical github:<owner>/<repo>[/<path>] source.",
-                )
-            )
-        if not entry["docs_url"].strip().startswith("https://"):
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Invalid Module Catalog Docs URL",
-                    "HIGH",
-                    rel_file,
-                    f"Module {code!r} docs_url {entry['docs_url']!r} must start with 'https://'.",
-                    "Set docs_url to an HTTPS documentation or repository URL.",
-                )
-            )
-        replaces = entry.get("replaces")
-        if replaces is not None and (
-            not isinstance(replaces, list) or not all(isinstance(item, str) and item.strip() for item in replaces)
-        ):
-            findings.append(
-                _finding(
-                    "CATALOG-01",
-                    "Invalid Module Catalog Replaces Field",
-                    "HIGH",
-                    rel_file,
-                    f"Module {code!r} replaces must be a list of non-empty strings.",
-                    'Use an array of replaced module codes such as replaces = ["cis"].',
-                )
-            )
-        catalog_by_code[code] = entry
+        catalog_by_code[entry.code] = entry
 
     bundled: dict[str, list[tuple[str, str, str]]] = {}
     if os.path.isdir(src_dir):
@@ -883,38 +869,38 @@ def validate_module_catalog(bmad_skill_dir: str, src_dir: str) -> list[dict]:
                 )
             continue
         for update_source, record_folder, _rel_bmod in records:
-            if entry["source"].strip() != update_source:
+            if entry.source != update_source:
                 findings.append(
                     _finding(
                         "CATALOG-01",
                         "Bundled Module Catalog Source Mismatch",
                         "HIGH",
                         rel_file,
-                        f"Module {code!r} source {entry['source']!r} does not match bmod.toml update_source {update_source!r}.",
+                        f"Module {code!r} source {entry.source!r} does not match bmod.toml update_source {update_source!r}.",
                         "Align modules.toml source with the module's bmod.toml update_source.",
                     )
                 )
-            if entry["record_folder"].strip() != record_folder:
+            if entry.record_folder != record_folder:
                 findings.append(
                     _finding(
                         "CATALOG-01",
                         "Bundled Module Catalog Record Folder Mismatch",
                         "HIGH",
                         rel_file,
-                        f"Module {code!r} record_folder {entry['record_folder']!r} does not match folder {record_folder!r}.",
+                        f"Module {code!r} record_folder {entry.record_folder!r} does not match folder {record_folder!r}.",
                         "Align modules.toml record_folder with the module record directory name.",
                     )
                 )
 
     for code, entry in sorted(catalog_by_code.items()):
-        if entry["source"].strip().startswith(BUNDLED_SOURCE_PREFIX) and code not in bundled:
+        if entry.source.startswith(BUNDLED_SOURCE_PREFIX) and code not in bundled:
             findings.append(
                 _finding(
                     "CATALOG-01",
                     "Stale Bundled Module Catalog Entry",
                     "HIGH",
                     rel_file,
-                    f"Module {code!r} points to {entry['source']!r}, but no matching bundled module exists under skills/.",
+                    f"Module {code!r} points to {entry.source!r}, but no matching bundled module exists under skills/.",
                     "Remove the stale entry or point source to its external repository.",
                 )
             )
@@ -1105,8 +1091,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    if sys.platform == "win32":
-        # Piped output on Windows defaults to a legacy code page, not UTF-8.
-        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
-        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
+    reconfigure_stdio()
     sys.exit(main())
