@@ -563,7 +563,11 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
         for path in sorted(folder.iterdir(), key=lambda p: p.name)
         if path.name not in (f"{folder.name}.md", MEMLOG) and path.name.lower() not in OS_JUNK
     ]
-    taken = [path.name for path in moving if (home / path.name).exists() or path.name == ticket.name]
+    # Case folded: on macOS and Windows a companion named Story-x.md still lands on the story-x.md the fold writes.
+    clash = [path for path in moving if path.name.lower() == ticket.name.lower()]
+    if clash:
+        raise FoldProblem(f"{relative(clash[0], project_root)} has the name of the ticket the fold creates; rename it")
+    taken = [path.name for path in moving if (home / path.name).exists()]
     if taken:
         raise FoldProblem(f"{', '.join(taken)} already exist(s) beside the ticket")
 
@@ -585,7 +589,7 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
 
     # Lines the ticket wrote itself stay, less any that name the spec folder, the mapped ones after them; prose that
     # only pointed at the folder is replaced.
-    names_folder = re.compile(rf"(?<![\w.-]){re.escape(folder.name)}(?![\w-]|\.\w)")
+    names_folder = re.compile(rf"(?<![\w.-]){re.escape(folder.name)}(?![\w-]|\.[\w.-])")
     own = "\n".join(line for line in existing_requirements.splitlines() if not names_folder.search(line))
     own_lines = map_caps(own).strip("\n").splitlines()
     replace_requirements = bool(R_LINE.search(existing_requirements)) or not own.strip()
