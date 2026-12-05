@@ -12,6 +12,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { labelDiagramSvg } from '../lib/diagram-svg.mjs';
 
 interface Props {
   /** File stem under src/diagrams, e.g. "build-run". */
@@ -23,11 +24,8 @@ interface Props {
 const { name, label } = Astro.props;
 
 const dir = new URL('../diagrams/', import.meta.url);
-let svg = readFileSync(fileURLToPath(new URL(`${name}.svg`, dir)), 'utf8');
-
-if (label) {
-  svg = svg.replace('<svg ', `<svg aria-label="${label}" `);
-}
+const rawSvg = readFileSync(fileURLToPath(new URL(`${name}.svg`, dir)), 'utf8');
+const svg = labelDiagramSvg(rawSvg, label);
 ---
 
 <Fragment set:html={svg} />

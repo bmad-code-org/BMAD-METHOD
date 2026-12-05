@@ -14,8 +14,8 @@
     "lint": "eslint scripts test --max-warnings=0",
     "lint:fix": "eslint scripts test --fix",
     "preview": "astro preview",
-    "test": "node test/test-site-url.mjs && node test/test-rehype-plugins.mjs && node test/test-validate-redirects.mjs && node test/test-built-pages.mjs",
-    "test:implementation-model": "node test/test-validate-published-implementation-model.mjs",
+    "test": "node --test test/*.mjs",
+    "test:implementation-model": "node --test test/test-validate-published-implementation-model.mjs",
     "validate-links": "node scripts/validate-doc-links.js",
     "validate-sidebar": "node scripts/validate-sidebar-order.js"
   },
@@ -33,10 +33,18 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-n": "^18.3.0",
     "eslint-plugin-unicorn": "^74.0.0",
+    "github-slugger": "^2.0.0",
     "hast-util-from-html": "^2.0.3",
+    "hast-util-to-html": "^9.0.5",
+    "mdast-util-to-string": "^4.0.0",
+    "parse5": "^7.3.0",
     "prettier": "^3.7.4",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
     "sharp": "^0.35.4",
-    "unist-util-visit": "^5.1.0"
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.1.0",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=24"
