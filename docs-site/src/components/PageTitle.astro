@@ -4,6 +4,8 @@
  * the Diataxis section, then the title in Instrument Serif (the serif comes
  * from custom.css, which styles `h1#_top`).
  */
+import { SECTION_LABELS } from '../sidebar.mjs';
+
 const { entry } = Astro.locals.starlightRoute;
 
 /* Starlight's PAGE_TITLE_ID. Its constants module is not an exported
@@ -11,25 +13,9 @@ const { entry } = Astro.locals.starlightRoute;
    anchor both target it. */
 const PAGE_TITLE_ID = '_top';
 
-/* the sidebar's own group labels, so the eyebrow names the section the
-   reader navigated through */
-const SECTIONS: Record<string, string> = {
-  start: 'Start',
-  scenarios: 'Scenarios',
-  clarify: 'Clarify',
-  plan: 'Plan',
-  build: 'Build and Verify',
-  learn: 'Learn and Adjust',
-  agents: 'Agents',
-  'existing-codebases': 'Existing Codebases',
-  customize: 'Customize and Extend',
-  founder: 'Founder',
-  creative: 'Creative',
-  toolsmith: 'Toolsmith',
-  reference: 'Reference',
-};
-
-const section = SECTIONS[entry.id.split('/')[0] ?? ''];
+/* Derived from the shared Starlight sidebar config so the eyebrow stays in sync
+   with the section the reader navigated through. */
+const section = SECTION_LABELS[entry.id.split('/')[0] ?? ''];
 ---
 
 {section && <p class="eyebrow">{section}</p>}

@@ -7,7 +7,7 @@
  *   docs-site/dist/      - Final Astro output (deployable)
  */
 
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +80,7 @@ function buildAstroSite() {
   validatePublishedImplementationModel(siteDir);
   console.log('    Published implementation model check passed');
   console.log('  → Checking redirects...');
-  const redirectCount = validateRedirects(path.join(SITE_ROOT, 'astro.config.mjs'), {
+  const redirectCount = validateRedirects({
     docsDir: path.join(PROJECT_ROOT, 'docs'),
     siteDir,
   });
@@ -99,7 +99,7 @@ function buildAstroSite() {
  */
 function runAstroBuild() {
   console.log('  → Running astro build...');
-  execSync('npx astro build', {
+  execFileSync(process.execPath, [path.join(SITE_ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build'], {
     cwd: SITE_ROOT,
     stdio: 'inherit',
     env: {
@@ -206,7 +206,7 @@ function checkDocLinks() {
   printHeader('Checking documentation links');
 
   try {
-    execSync(`node ${path.join(SITE_ROOT, 'scripts', 'validate-doc-links.js')}`, {
+    execFileSync(process.execPath, [path.join(SITE_ROOT, 'scripts', 'validate-doc-links.js')], {
       cwd: PROJECT_ROOT,
       stdio: 'inherit',
     });

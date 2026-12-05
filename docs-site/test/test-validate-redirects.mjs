@@ -1,29 +1,20 @@
 /**
- * Tests for the redirect validator.
+ * Tests for the redirect validator and shared redirect map resolver.
  *
- * Usage: node docs-site/test/test-validate-redirects.mjs
+ * Usage: node --test docs-site/test/test-validate-redirects.mjs
  */
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findRedirectProblems, parseRedirects } from '../scripts/validate-redirects.mjs';
+import { describe, it } from 'node:test';
+import { findRedirectProblems, normalizeRedirects, validateRedirects } from '../scripts/validate-redirects.mjs';
+import { REDIRECTS, resolveRedirects } from '../src/redirects.mjs';
 
-const tests = [];
-
-function test(name, run) {
-  tests.push({ name, run });
-}
-
-const CONFIG = `
-export default defineConfig({
-  redirects: {
-    '/old/page': \`\${basePath}new/page/\`,
-  },
-  integrations: [],
-});
-`;
+const SAMPLE_REDIRECTS = {
+  '/old/page': 'new/page/',
+};
 
 function makeFixture(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bmad-redirects-'));
@@ -44,65 +35,93 @@ function withFixture(files, run) {
   }
 }
 
-test('parses redirect entries relative to the base path', () => {
-  assert.deepEqual(parseRedirects(CONFIG), [{ from: '/old/page', to: 'new/page/' }]);
+describe('normalizeRedirects', () => {
+  it('normalizes string redirect entries relative to the base path', () => {
+    assert.deepEqual(normalizeRedirects(SAMPLE_REDIRECTS), [{ from: '/old/page', to: 'new/page/' }]);
+  });
+
+  it('supports Astro object redirect syntax { status, destination }', () => {
+    const entries = normalizeRedirects({
+      '/moved/permanently': { status: 301, destination: 'new/page/' },
+      '/moved/leading-slash': { status: 302, destination: '/other/page/' },
+    });
+    assert.deepEqual(entries, [
+      { from: '/moved/permanently', to: 'new/page/' },
+      { from: '/moved/leading-slash', to: 'other/page/' },
+    ]);
+  });
+
+  it('rejects a source path missing a leading slash', () => {
+    assert.throws(() => normalizeRedirects({ 'old/page': 'new/page/' }), /must start with "\/"/);
+  });
+
+  it('rejects an invalid redirect target', () => {
+    assert.throws(() => normalizeRedirects({ '/old/page': 42 }), /Invalid redirect target/);
+    assert.throws(() => normalizeRedirects({ '/old/page': { status: '301', destination: 'new/page/' } }), /Invalid redirect status/);
+  });
+
+  it('normalizes the production REDIRECTS map cleanly', () => {
+    const entries = normalizeRedirects(REDIRECTS);
+    assert.ok(entries.length > 0);
+  });
 });
 
-test('rejects a redirect line it cannot read', () => {
-  const broken = CONFIG.replace('`${basePath}new/page/`', "'/new/page/'");
-  assert.throws(() => parseRedirects(broken), /Unrecognized redirect line/);
+describe('resolveRedirects', () => {
+  it('prepends basePath to both string and object redirect destinations', () => {
+    const resolved = resolveRedirects('/BMAD-METHOD/', {
+      '/a': 'start/install-bmad/',
+      '/b': { status: 301, destination: 'build/build-a-change/' },
+      '/c': { status: 302, destination: '/plan/write-a-prd/' },
+    });
+
+    assert.deepEqual(resolved, {
+      '/a': '/BMAD-METHOD/start/install-bmad/',
+      '/b': { status: 301, destination: '/BMAD-METHOD/build/build-a-change/' },
+      '/c': { status: 302, destination: '/BMAD-METHOD/plan/write-a-prd/' },
+    });
+  });
 });
 
-test('passes when targets are built pages and sources are gone', () => {
-  withFixture(
-    {
-      'site/new/page/index.html': '<html></html>',
-    },
-    (dirs) => assert.deepEqual(findRedirectProblems(parseRedirects(CONFIG), dirs), []),
-  );
+describe('findRedirectProblems and validateRedirects', () => {
+  it('passes when string and object targets are built pages and sources are gone', () => {
+    const map = {
+      '/old/page': 'new/page/',
+      '/old/object': { status: 301, destination: 'new/page/' },
+    };
+    withFixture(
+      {
+        'site/new/page/index.html': '<html></html>',
+      },
+      (dirs) => {
+        assert.deepEqual(findRedirectProblems(map, dirs), []);
+        assert.equal(validateRedirects(dirs, map), 2);
+      },
+    );
+  });
+
+  it('reports a target that was not built', () => {
+    withFixture({}, (dirs) =>
+      assert.deepEqual(findRedirectProblems(SAMPLE_REDIRECTS, dirs), ['/old/page -> new/page/: target was not built']),
+    );
+  });
+
+  it('reports a target that is itself a redirect', () => {
+    withFixture(
+      {
+        'site/new/page/index.html': '<meta http-equiv="refresh" content="0;url=/elsewhere/">',
+      },
+      (dirs) => assert.deepEqual(findRedirectProblems(SAMPLE_REDIRECTS, dirs), ['/old/page -> new/page/: target is itself a redirect']),
+    );
+  });
+
+  it('reports a source that still exists as a doc page', () => {
+    withFixture(
+      {
+        'docs/old/page.md': '# old',
+        'site/new/page/index.html': '<html></html>',
+      },
+      (dirs) =>
+        assert.deepEqual(findRedirectProblems(SAMPLE_REDIRECTS, dirs), ['/old/page -> new/page/: source still exists as a doc page']),
+    );
+  });
 });
-
-test('reports a target that was not built', () => {
-  withFixture({}, (dirs) =>
-    assert.deepEqual(findRedirectProblems(parseRedirects(CONFIG), dirs), ['/old/page -> new/page/: target was not built']),
-  );
-});
-
-test('reports a target that is itself a redirect', () => {
-  withFixture(
-    {
-      'site/new/page/index.html': '<meta http-equiv="refresh" content="0;url=/elsewhere/">',
-    },
-    (dirs) => assert.deepEqual(findRedirectProblems(parseRedirects(CONFIG), dirs), ['/old/page -> new/page/: target is itself a redirect']),
-  );
-});
-
-test('reports a source that still exists as a doc page', () => {
-  withFixture(
-    {
-      'docs/old/page.md': '# old',
-      'site/new/page/index.html': '<html></html>',
-    },
-    (dirs) =>
-      assert.deepEqual(findRedirectProblems(parseRedirects(CONFIG), dirs), ['/old/page -> new/page/: source still exists as a doc page']),
-  );
-});
-
-let failures = 0;
-
-for (const { name, run } of tests) {
-  try {
-    run();
-    console.log(`  [32m✓[0m ${name}`);
-  } catch (error) {
-    failures++;
-    console.error(`  [31m✗[0m ${name}: ${error.message}`);
-  }
-}
-
-if (failures > 0) {
-  console.error(`\n${failures} redirect test${failures === 1 ? '' : 's'} failed.`);
-  process.exit(1);
-}
-
-console.log(`\nAll ${tests.length} redirect tests passed.`);
