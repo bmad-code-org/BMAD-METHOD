@@ -72,6 +72,14 @@ A writer misses what it misread, so a reader that did not write the note checks 
 
 Check each finding against the raw before acting on it, because reviewers raise false alarms. Fix the note, and put what stays uncertain under `## Unclear in the source`.
 
+## Clickable file refs
+
+Never write a file or `file:line` reference in human-facing output as plain text.
+
+In the note file, every file and `file:line` must be a markdown link relative to that file (`[label](../raw/foo.md)`).
+
+In the session, never write a markdown link. Use a form the host can click: a Cursor code citation (`startLine:endLine:path` on the opening fence); a VS Code `#file:path`; or a CWD-relative `path:line` with no leading `/`. If unsure, use `path:line`.
+
 ## Finish
 
 Tell the user the note's path and the raw's path, then run `{workflow.on_complete}`. A headless run ends with one JSON object holding `note`, `raw`, `template` and `unclear` (the count of items under `## Unclear in the source`).

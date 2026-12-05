@@ -21,7 +21,7 @@ Use `bmad-customize` on `bmad-ingest` to change `raw_folder`, `notes_folder`, or
 
 ### Multi-Source Output Contract
 
-When given two or more separate originals, `bmad-ingest` names the united note `YYYY-MM-DD-<topic-slug>.md` using the latest input date (omitting the date prefix if none carries a date, and adding `-2`, `-3`, and so on on any filename collision including per-source notes). Inline citations link exact raw locations as `([<raw>](<path>) 00:12:40; [<raw2>](<path>) §3)`, pointing fetched URLs at their saved copy in `workflow.raw_folder`. Dated reversals state the final state and note the change citing both raws; only unresolved disagreements go under `## Unclear in the source`.
+When given two or more separate originals, `bmad-ingest` names the united note `YYYY-MM-DD-<topic-slug>.md` using the latest input date (omitting the date prefix if none carries a date, and adding `-2`, `-3`, and so on on any filename collision including per-source notes). Citations use clickable relative markdown links — inline as `([<raw>](<path>) 00:12:40; [<raw2>](<path>) §3)` or via markdown reference-link definitions — pointing fetched URLs at their saved copy in `workflow.raw_folder`. Dated reversals state the final state and note the change citing both raws; unresolved conflicts between sources are noted explicitly alongside their topic, while single-source ambiguities stay in each per-source note's `## Unclear in the source` section.
 
 United note frontmatter:
 
@@ -44,7 +44,6 @@ Headless multi-source JSON output:
 ```json
 {
   "note": "notes/2026-12-03-topic.md",
-  "unclear": 1,
   "notes": [
     {
       "note": "notes/2026-12-01-kickoff-call.md",
@@ -63,7 +62,7 @@ Headless multi-source JSON output:
 }
 ```
 
-Omit `note` and `unclear` when separate notes only were requested, and include `skipped` only when unreadable inputs were skipped while at least one input succeeded.
+Omit `note` when separate notes only were requested, and include `skipped` only when unreadable inputs were skipped while at least one input succeeded.
 
 ## Core Tools Ingest Templates
 
