@@ -225,7 +225,7 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 
 ## `tickets.py` Subcommands
 
-`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` (and `next`, `status`, and `trace` also report `backlog/`).
+`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
 
 | Subcommand | Purpose |
 | --- | --- |
