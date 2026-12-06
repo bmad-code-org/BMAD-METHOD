@@ -955,8 +955,40 @@ class FoldSpecsTests(unittest.TestCase):
 
         self.assertEqual(fold["ids"], {"CAP-1": "R1", "CAP-2": "R2"})
         text = (epic / "epic-ball.md").read_text(encoding="utf-8")
-        self.assertIn("Players MUST see metric units only.", text)
-        self.assertIn("- R1 (CAP-1): ", text)
+        req = text.split("## Requirements", 1)[1].split("## Constraints", 1)[0]
+        self.assertIn("Players MUST see metric units only.\n\n- R1 (CAP-1): ", req)
+        self.assertNotIn("Details in", req)
+
+    def test_r_line_citing_moving_companion_or_other_epic_spec_is_kept(self):
+        epic = self.write_epic_with_spec()
+        write(
+            epic / "epic-ball.md",
+            EPIC_BALL.replace(
+                "See spec-ball/spec-ball.md.",
+                "- R1 (parent R2): Metric units only (see spec-ball/glossary.md and ../epic-putt/spec-ball/spec-ball.md).",
+            ),
+        )
+
+        (fold,) = self.fold()["folded"]
+
+        self.assertEqual(fold["ids"], {"CAP-1": "R2", "CAP-2": "R3"})
+        text = (epic / "epic-ball.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "- R1 (parent R2): Metric units only (see glossary.md and ../epic-putt/spec-ball/spec-ball.md).\n- R2 (CAP-1): ",
+            text,
+        )
+
+    def test_case_variant_memlog_in_loose_spec_merges_without_crashing(self):
+        loose = self.store / "spec-caddie"
+        write(loose / "spec-caddie.md", spec_frontmatter(companions="[]", sources="[]") + SPEC_BODY)
+        write(loose / ".Memlog.md", "---\ntopic: Caddie\nupdated: 2026-04-01T10:00\n---\n\n- (note) kept note\n")
+
+        report = self.fold()
+
+        self.assertEqual(report["problems"], [])
+        self.assertEqual(len(report["folded"]), 1)
+        self.assertIn("- (note) kept note", (self.store / "backlog" / ".memlog.md").read_text(encoding="utf-8"))
+        self.assertFalse(loose.exists())
 
     def test_a_line_naming_a_longer_folder_is_not_the_folders(self):
         epic = self.write_epic_with_spec()
