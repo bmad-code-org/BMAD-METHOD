@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import copy
 import datetime
 import json
@@ -460,7 +461,12 @@ def setup(
         user_base_text = None
         user_merged = {}
 
-    answers = validate_module_answers(module_answers, pending, source=module_answers_source)
+    answers = validate_module_answers(
+        module_answers,
+        pending,
+        source=module_answers_source,
+        already_saved=stored_module_answers(scoped, merged, user_effective),
+    )
     team_added: list[tuple[tuple[str, ...], object]] = []
     user_added: list[tuple[tuple[str, ...], str]] = []
     for default in missing_defaults:
@@ -2451,11 +2457,31 @@ def flatten_module_answers(
         answers[identifier] = value
 
 
+def stored_module_answers(
+    modules: tuple[InstalledModule, ...],
+    config: dict,
+    user_config: dict,
+) -> dict[tuple[str, str], object]:
+    """Current values for already-answered questions so retrying an interrupted --module-answers run stays valid."""
+    saved: dict[tuple[str, str], object] = {}
+    for installed in modules:
+        for question in installed.questions:
+            current: object = user_config if question.scope == "user" else config
+            for part in ("modules", question.module, *question.key.split(".")):
+                if not isinstance(current, dict) or part not in current:
+                    break
+                current = current[part]
+            else:
+                saved[(question.module, question.key)] = current
+    return saved
+
+
 def validate_module_answers(
     supplied: dict[tuple[str, str], str] | None,
     pending: tuple[ConfigQuestion, ...],
     *,
     source: Path | None = None,
+    already_saved: dict[tuple[str, str], object] | None = None,
 ) -> dict[tuple[str, str], str]:
     answers = supplied or {}
     if source is not None:
@@ -2473,7 +2499,8 @@ def validate_module_answers(
         ):
             raise Exception(f"{source_label} must map (module, key) pairs to strings")
     expected = {(question.module, question.key) for question in pending}
-    extra = sorted(set(answers) - expected)
+    saved = already_saved or {}
+    extra = sorted(key for key in set(answers) - expected if not (key in saved and saved[key] == answers[key]))
     if extra:
         module, key = extra[0]
         raise Exception(f"{source_label} contains modules.{module}.{key}, which is not a pending question")
@@ -2679,7 +2706,7 @@ def build_beside(dest: Path, fill: Callable[[Path], None]) -> None:
         if dest.is_file():
             unlink_force(dest)
         replace_dir(staging, dest)
-    except Exception:
+    except BaseException:
         rmtree_force(staging, ignore_errors=True)
         raise
 
@@ -2698,8 +2725,8 @@ def replace_dir(src: Path, dest: Path) -> None:
         # Windows refuses to move a folder while any process uses something inside it; a missing rename
         # permission raises the same error, so both causes are named.
         raise Exception(
-            f"cannot replace {dest.name}: a file or folder inside it may be in use, such as a terminal or editor open "
-            f"there; close it and run setup again, or check that you may rename {dest.name} ({error})"
+            f"cannot replace {dest}: a file or folder inside it may be in use, such as a terminal or editor open "
+            f"there; close it and run setup again, or check that you may rename {dest} ({error})"
         ) from error
     try:
         src.rename(dest)
@@ -2709,7 +2736,7 @@ def replace_dir(src: Path, dest: Path) -> None:
     try:
         rmtree_force(backup)
     except OSError as error:
-        raise Exception(f"{dest.name} was updated, but old backup {backup} could not be removed: {error}") from error
+        raise Exception(f"{dest} was updated, but old backup {backup} could not be removed: {error}") from error
 
 
 def stage_bmad(
@@ -2721,11 +2748,10 @@ def stage_bmad(
     user_config_text: str | None,
     custom_renames: tuple[tuple[str, str], ...] = (),
 ) -> None:
-    # Scripts first: a failed copy then leaves config and answers untouched, so the same setup command can run again.
+    # Scripts and directories first: a failed copy or mkdir leaves config and answers untouched for retries.
     ensure_scripts(staging / "scripts", scripts_src)
     for code, tree in module_trees.items():
         ensure_plain_tree(staging / code / "scripts", tree)
-    ensure_file(staging / "config.toml", config_text)
     render = staging / "render"
     ensure_dir(render)
     render_gitignore = render / ".gitignore"
@@ -2733,11 +2759,14 @@ def stage_bmad(
         write_text(render_gitignore, RENDER_GITIGNORE)
     custom = staging / "custom"
     ensure_dir(custom)
-    if is_link(custom) or not custom.is_dir():
+    custom_ready = not is_link(custom) and custom.is_dir()
+    if custom_ready:
+        gitignore = custom / ".gitignore"
+        if not present(gitignore):
+            write_text(gitignore, CUSTOM_GITIGNORE)
+    ensure_file(staging / "config.toml", config_text)
+    if not custom_ready:
         return
-    gitignore = custom / ".gitignore"
-    if not present(gitignore):
-        write_text(gitignore, CUSTOM_GITIGNORE)
     if user_config_text is not None:
         write_force(custom / "config.user.toml", user_config_text, private=True)
     for old, new in custom_renames:
@@ -2797,46 +2826,39 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
     text = content if (not ensure_newline or content.endswith("\n")) else content + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     data = encode_like(text, path.read_bytes() if path.is_file() and not is_link(path) else None)
-    if private and sys.platform != "win32" and not path.exists() and not is_link(path):
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        fd_owned = False
-        try:
-            try:
-                os.fchmod(fd, 0o600)
-            except OSError:
-                pass
-            fd_owned = True
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(data)
-        except Exception:
-            if not fd_owned:
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
-            raise
-        return
-    if is_link(path) or not path.is_file():
+    if is_link(path):
         path.write_bytes(data)
         return
     # Written beside, then renamed over: other sessions read these config files while setup runs.
-    mode = os.lstat(path).st_mode
+    existing_mode = os.lstat(path).st_mode if path.is_file() else None
     tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
+    open_mode = 0o600 if (private or existing_mode is not None) else 0o666
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), open_mode)
+    fd_owned = False
     try:
-        with os.fdopen(
-            os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb"
-        ) as handle:
+        if not WINDOWS:
+            if existing_mode is not None:
+                os.fchmod(fd, stat.S_IMODE(existing_mode) | stat.S_IWUSR)
+            elif private:
+                os.fchmod(fd, 0o600)
+        fd_owned = True
+        with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(tmp, stat.S_IMODE(mode) | stat.S_IWRITE)
         try:
             os.replace(tmp, path)
         except PermissionError:
-            os.chmod(path, mode | stat.S_IWRITE)  # Windows refuses to replace a read-only file
+            if not WINDOWS or existing_mode is None:
+                raise
+            os.chmod(path, existing_mode | stat.S_IWRITE)  # Windows refuses to replace a read-only file
             os.replace(tmp, path)
     except BaseException:
-        tmp.unlink(missing_ok=True)
+        if not fd_owned:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
         raise
 
 

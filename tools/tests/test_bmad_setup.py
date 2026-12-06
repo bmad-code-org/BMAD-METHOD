@@ -4498,6 +4498,50 @@ class WindowsHardeningTests(unittest.TestCase):
             if sys.platform != "win32":
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
 
+    def test_write_force_creates_new_private_file_atomically_and_cleans_up_on_error(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "config.user.toml"
+            with mock.patch.object(setup.os, "replace", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(OSError, "disk full"):
+                    setup.write_force(target, 'user = "alex"\n', private=True)
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+            setup.write_force(target, 'user = "alex"\n', private=True)
+            self.assertEqual(target.read_bytes(), b'user = "alex"\n')
+            if sys.platform != "win32":
+                self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+
+    def test_validate_module_answers_accepts_matching_saved_answer_on_retry_and_rejects_conflict(self):
+        setup = load_setup()
+        pending = (setup.ConfigQuestion(module="tea", key="user_q", prompt="User?", default="", scope="user"),)
+        saved = {("tea", "team_q"): "alpha"}
+        accepted = setup.validate_module_answers(
+            {("tea", "team_q"): "alpha", ("tea", "user_q"): "beta"},
+            pending,
+            already_saved=saved,
+        )
+        self.assertEqual(accepted[("tea", "user_q")], "beta")
+        with self.assertRaisesRegex(Exception, "not a pending question"):
+            setup.validate_module_answers(
+                {("tea", "team_q"): "different", ("tea", "user_q"): "beta"},
+                pending,
+                already_saved=saved,
+            )
+
+    def test_replace_dir_error_includes_module_path_for_nested_scripts(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "_bmad" / "method" / "scripts"
+            write(dest / "tickets.py", "print(1)\n")
+            with (
+                mock.patch.object(setup, "WINDOWS", True),
+                mock.patch.object(Path, "rename", side_effect=PermissionError(13, "Access is denied")),
+                self.assertRaises(Exception) as caught,
+            ):
+                setup.build_beside(dest, lambda s: write(s / "tickets.py", "print(2)\n"))
+            self.assertIn(str(dest), str(caught.exception))
+
     def test_stage_bmad_writes_config_only_after_every_script_tree(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
