@@ -91,7 +91,8 @@ from config_utils import (  # noqa: E402
 )
 from config_utils import (  # noqa: E402
     ConfigError,
-    central_config_layers,
+    central_config_layers_for_roots,
+    find_bmad_roots,
     find_project_root,
     find_worktree_root,
     resolve_knowledge_sources,
@@ -993,18 +994,23 @@ def collect_custom_knowledge(
             has_bmad = False
         if has_bmad:
             try:
+                roots = find_bmad_roots(project_root) or (project_root,)
                 resolved = resolve_knowledge_sources(
-                    central_config_layers(project_root, require_project=False), project_root=project_root
+                    central_config_layers_for_roots(roots, require_project=False, include_module_defaults=False),
+                    project_root=roots[-1],
                 )
             except ConfigError as error:
                 problems.append({"kind": "custom_knowledge", "skill": "custom", "problem": str(error)})
                 resolved = {"sources": []}
             for entry in resolved["sources"]:
-                target = entry.get("resolved_target") or entry["target"]
+                if entry.get("ignored"):
+                    continue
+                when = " ".join(entry["guidance"].split()) or f"{entry['kind']} knowledge source"
+                target = " ".join((entry.get("resolved_target") or entry["target"]).split())
                 sources.append(
                     {
                         "id": entry["id"],
-                        "when": entry["guidance"] or f"{entry['kind']} knowledge source",
+                        "when": when,
                         "how": " ".join(part for part in (entry["kind"], entry["tool"], target) if part),
                         "tags": list(entry["scope"]),
                         "agents": [],
