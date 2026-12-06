@@ -267,6 +267,233 @@ class DiscordNotifyTest(unittest.TestCase):
         self.assertEqual(out["badCalls"], 1)
         self.assertIn("400", out["badError"])
 
+    def test_label_pills_bot_filter_contributor_callouts_releases_and_discussions(self):
+        out = _run_node(
+            r"""
+            const botPr = discord.buildPullRequestPayload({
+              action: 'opened',
+              repository: { name: 'BMAD-METHOD' },
+              pull_request: {
+                number: 500,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/pull/500',
+                title: 'chore(deps): bump actions',
+                user: { login: 'dependabot[bot]' },
+                labels: [],
+                body: '',
+              },
+            });
+            const labeledPr = discord.buildPullRequestPayload({
+              action: 'closed',
+              repository: { name: 'BMAD-METHOD' },
+              pull_request: {
+                merged: true,
+                number: 501,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/pull/501',
+                title: 'feat: add eval check',
+                user: { login: 'dev' },
+                labels: [{ name: 'status:in-progress' }, { name: 'type:feature' }, { name: 'area:evals' }],
+                body: 'Adds eval check',
+              },
+            });
+            const ignoredLabel = discord.buildIssuePayload({
+              action: 'labeled',
+              repository: { name: 'BMAD-METHOD' },
+              label: { name: 'status:confirmed' },
+              issue: {
+                number: 502,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/issues/502',
+                title: 'Some issue',
+                user: { login: 'dev' },
+                labels: [{ name: 'area:core' }],
+                body: 'Details',
+              },
+            });
+            const helpWanted = discord.buildIssuePayload({
+              action: 'labeled',
+              repository: { name: 'BMAD-METHOD' },
+              label: { name: 'help wanted' },
+              issue: {
+                number: 502,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/issues/502',
+                title: 'Some issue',
+                user: { login: 'dev' },
+                labels: [{ name: 'area:core' }, { name: 'help wanted' }],
+                body: 'Details',
+              },
+            });
+            const calls = [];
+            const fakeFetch = async (url, opts) => {
+              calls.push({ url, body: JSON.parse(opts.body) });
+              return { ok: true, status: 204 };
+            };
+            await discord.notifyFromContext(
+              {
+                eventName: 'release',
+                payload: {
+                  action: 'published',
+                  repository: { name: 'BMAD-METHOD' },
+                  release: {
+                    draft: false,
+                    prerelease: false,
+                    tag_name: 'v7.3.0',
+                    html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/releases/tag/v7.3.0',
+                    body: 'Highlights here.',
+                  },
+                },
+              },
+              {
+                webhook: 'https://discord.invalid/feed',
+                releasesWebhook: 'https://discord.invalid/releases',
+                releaseAlertsRoleId: '999',
+                fetchImpl: fakeFetch,
+              },
+            );
+            await discord.notifyFromContext(
+              {
+                eventName: 'discussion',
+                payload: {
+                  action: 'created',
+                  repository: { name: 'BMAD-METHOD' },
+                  discussion: {
+                    number: 3398,
+                    html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/discussions/3398',
+                    title: 'Built with BMad',
+                    category: { name: 'Show and tell' },
+                    user: { login: 'maker' },
+                    body: 'Project notes.',
+                  },
+                },
+              },
+              {
+                webhook: 'https://discord.invalid/feed',
+                showcaseWebhook: 'https://discord.invalid/showcase',
+                fetchImpl: fakeFetch,
+              },
+            );
+            return { botPr, labeledPr, ignoredLabel, helpWanted, calls };
+            """
+        )
+        self.assertIsNone(out["botPr"])
+        self.assertTrue(out["labeledPr"]["content"].startswith("🎉 `BMAD-METHOD` `area:evals` `type:feature`"))
+        self.assertIsNone(out["ignoredLabel"])
+        self.assertTrue(out["helpWanted"]["content"].startswith("🤝 `BMAD-METHOD` `area:core` `help wanted`"))
+        self.assertEqual(len(out["calls"]), 2)
+        self.assertEqual(out["calls"][0]["url"], "https://discord.invalid/releases")
+        self.assertEqual(out["calls"][0]["body"]["allowed_mentions"], {"parse": [], "roles": ["999"]})
+        self.assertIn("<@&999>", out["calls"][0]["body"]["content"])
+        self.assertEqual(out["calls"][1]["url"], "https://discord.invalid/showcase")
+        self.assertTrue(out["calls"][1]["body"]["content"].startswith("🔥 `BMAD-METHOD` **[Show and tell #3398:"))
+
+    def test_issue_form_area_label_extractor(self):
+        labeler_url = (REPO_ROOT / ".github" / "scripts" / "issue-labeler.mjs").resolve().as_uri()
+        out = _run_node(
+            f"""
+            const labeler = await import({json.dumps(labeler_url)});
+            return {{
+              valid: labeler.extractAreaLabel('### Module or Area\\n\\nToolsmith - Smithy (area:toolsmith)\\n\\n### Description'),
+              other: labeler.extractAreaLabel('### Module or Area\\n\\nNot sure / Other'),
+              injected: labeler.extractAreaLabel('### Module or Area\\n\\nFake (area:admin-hack)'),
+              empty: labeler.extractAreaLabel(''),
+              editedSwap: labeler.computeAreaLabelChanges({{
+                action: 'edited',
+                previousBody: '### Module or Area\\n\\nCore Tools (area:core)',
+                body: '### Module or Area\\n\\nPlanning (area:planning)',
+                existingLabels: [{{ name: 'area:core' }}, {{ name: 'area:docs' }}],
+              }}),
+              editedToOther: labeler.computeAreaLabelChanges({{
+                action: 'edited',
+                previousBody: '### Module or Area\\n\\nCore Tools (area:core)',
+                body: '### Module or Area\\n\\nNot sure / Other',
+                existingLabels: [{{ name: 'area:core' }}, {{ name: 'area:docs' }}],
+              }}),
+              editedUnchanged: labeler.computeAreaLabelChanges({{
+                action: 'edited',
+                previousBody: '### Module or Area\\n\\nCore Tools (area:core)',
+                body: '### Module or Area\\n\\nCore Tools (area:core)\\n\\nEdited typo',
+                existingLabels: [{{ name: 'area:core' }}, {{ name: 'area:docs' }}],
+              }}),
+            }};
+            """
+        )
+        self.assertEqual(out["valid"], "area:toolsmith")
+        self.assertIsNone(out["other"])
+        self.assertIsNone(out["injected"])
+        self.assertIsNone(out["empty"])
+        self.assertEqual(out["editedSwap"], {"toAdd": ["area:planning"], "toRemove": ["area:core"]})
+        self.assertEqual(out["editedToOther"], {"toAdd": [], "toRemove": ["area:core"]})
+        self.assertEqual(out["editedUnchanged"], {"toAdd": [], "toRemove": []})
+
+    def test_opened_issue_extracts_form_area_filters_bots_wraps_md_links_and_supports_pr_target(self):
+        out = _run_node(
+            r"""
+            const openedIssue = discord.buildIssuePayload({
+              action: 'opened',
+              repository: { name: 'BMAD-METHOD' },
+              issue: {
+                number: 700,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/issues/700',
+                title: 'Bug in core',
+                user: { login: 'reporter' },
+                labels: [{ name: 'type:bug' }, { name: 'status:needs-triage' }],
+                body: '### Module or Area\n\nCore Tools & BMad Agent (area:core)\n\nSee [guide](https://example.com/guide)',
+              },
+            });
+            const botIssue = discord.buildIssuePayload({
+              action: 'opened',
+              repository: { name: 'BMAD-METHOD' },
+              issue: {
+                number: 701,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/issues/701',
+                title: 'Auto issue',
+                user: { login: 'github-actions[bot]' },
+                labels: [],
+                body: 'Auto',
+              },
+            });
+            const wrappedMd = discord.wrapUrls(
+              'See [guide](https://example.com/guide), [wiki](https://en.wikipedia.org/wiki/Foo_(bar)), (https://example.com/docs), [https://example.com/ref], and https://example.com/search?q=foo)bar.',
+            );
+            const calls = [];
+            await discord.notifyFromContext(
+              {
+                eventName: 'pull_request_target',
+                payload: {
+                  action: 'opened',
+                  repository: { name: 'BMAD-METHOD' },
+                  pull_request: {
+                    merged: false,
+                    number: 702,
+                    html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/pull/702',
+                    title: 'fix: fork PR',
+                    user: { login: 'forker' },
+                    labels: [],
+                    body: 'External PR',
+                  },
+                },
+              },
+              {
+                webhook: 'https://discord.invalid/feed',
+                fetchImpl: async (url, opts) => {
+                  calls.push({ url, body: JSON.parse(opts.body) });
+                  return { ok: true, status: 204 };
+                },
+              },
+            );
+            return { openedIssue, botIssue, wrappedMd, calls };
+            """
+        )
+        self.assertTrue(
+            out["openedIssue"]["content"].startswith("🐛 `BMAD-METHOD` `area:core` `type:bug` **[Issue #700:")
+        )
+        self.assertIn("<https://example.com/guide>\\)", out["openedIssue"]["content"])
+        self.assertIsNone(out["botIssue"])
+        self.assertEqual(
+            out["wrappedMd"],
+            "See [guide](<https://example.com/guide>), [wiki](<https://en.wikipedia.org/wiki/Foo_(bar)>), (<https://example.com/docs>), [<https://example.com/ref>], and <https://example.com/search?q=foo)bar.>",
+        )
+        self.assertEqual(len(out["calls"]), 1)
+        self.assertTrue(out["calls"][0]["body"]["content"].startswith("🔀 `BMAD-METHOD` **[New PR #702:"))
+
 
 if __name__ == "__main__":
     unittest.main()
