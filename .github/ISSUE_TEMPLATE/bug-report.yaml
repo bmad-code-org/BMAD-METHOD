@@ -111,9 +111,16 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Relevant log output or screenshots
-      description: Copy and paste relevant logs or drag screenshots here
+      label: Relevant log output
+      description: Copy and paste any relevant log output. This will be automatically
+        formatted into code, so no backticks needed.
       render: shell
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag and drop screenshots here to help explain your problem
 
   - type: checkboxes
     id: terms

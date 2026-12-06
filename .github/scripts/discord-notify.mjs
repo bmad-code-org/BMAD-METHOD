@@ -1,12 +1,14 @@
 // Discord notification formatting and webhook delivery helpers.
 // Used by `.github/workflows/discord.yaml` via `actions/github-script@v8`.
 
+import { extractAreaLabel } from './issue-labeler.mjs';
+
 export const DISCORD_MAX_CONTENT = 2000;
 const MAX_RETRY_AFTER_MS = 30_000;
 const GRAPHEME_SEGMENTER = new Intl.Segmenter('en', { granularity: 'grapheme' });
 const MARKDOWN_SPECIAL_RE = /[[\]\\*_()`~]/g;
 const WRAPPED_URL_RE = /<https?:\/\/[^\s<>]+>/g;
-const BARE_URL_RE = /https?:\/\/[^\s<>]+/g;
+const URL_CANDIDATE_RE = /<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>]+/g;
 const TRAILING_URL_RE = /<?https?:\/\/\S*$/;
 
 const IGNORED_BOT_LOGINS = new Set([
@@ -116,20 +118,60 @@ export function stripTrailingUrl(text) {
   return text.replace(TRAILING_URL_RE, '');
 }
 
+function extractBalancedUrl(raw) {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let end = 0;
+  while (end < raw.length) {
+    const ch = raw[end];
+    if (ch === '(') {
+      parenDepth += 1;
+    } else if (ch === ')') {
+      if (parenDepth === 0) {
+        break;
+      }
+      parenDepth -= 1;
+    } else if (ch === '[') {
+      bracketDepth += 1;
+    } else if (ch === ']') {
+      if (bracketDepth === 0) {
+        break;
+      }
+      bracketDepth -= 1;
+    }
+    end += 1;
+  }
+  return raw.slice(0, end);
+}
+
 /**
- * Wrap bare http(s) URLs in `<...>` to suppress Discord auto-embeds.
+ * Wrap bare http(s) URLs in `<...>` to suppress Discord auto-embeds, excluding
+ * enclosing Markdown link delimiters while preserving balanced parentheses in URLs.
  * @param {string} text
  * @returns {string}
  */
 export function wrapUrls(text) {
-  return text.replaceAll(BARE_URL_RE, (url, offset, full) => {
-    const prev = offset > 0 ? full[offset - 1] : '';
-    const next = full[offset + url.length] ?? '';
-    if (prev === '<' && next === '>') {
-      return url;
+  const input = String(text ?? '');
+  const re = new RegExp(URL_CANDIDATE_RE.source, 'g');
+  let out = '';
+  let lastIndex = 0;
+  let match;
+  while ((match = re.exec(input)) !== null) {
+    const start = match.index;
+    const token = match[0];
+    out += input.slice(lastIndex, start);
+    if (token.startsWith('<') && token.endsWith('>')) {
+      out += token;
+      lastIndex = start + token.length;
+    } else {
+      const url = extractBalancedUrl(token);
+      out += `<${url}>`;
+      lastIndex = start + url.length;
+      re.lastIndex = lastIndex;
     }
-    return `<${url}>`;
-  });
+  }
+  out += input.slice(lastIndex);
+  return out;
 }
 
 /**
@@ -265,6 +307,19 @@ export function buildPullRequestPayload(event, { maxTitle = 100, maxBody = 250 }
   return buildWebhookPayload(`${header}${body}`);
 }
 
+function mergeIssueFormAreaLabel(labels, body) {
+  const base = Array.isArray(labels) ? [...labels] : [];
+  const formArea = extractAreaLabel(body);
+  if (!formArea) {
+    return base;
+  }
+  const hasArea = base.some((l) => String(typeof l === 'string' ? l : l?.name ?? '').toLowerCase() === formArea);
+  if (!hasArea) {
+    base.push({ name: formArea });
+  }
+  return base;
+}
+
 /**
  * Build the Discord payload for an `issues` event (`opened` or contributor `labeled` callout).
  * @param {{ action?: string, label?: { name?: string }, repository?: { name?: string }, issue: { number: number, html_url: string, title: string, user: { login: string }, labels?: Array<{ name?: string }>, body?: string | null } }} event
@@ -272,7 +327,11 @@ export function buildPullRequestPayload(event, { maxTitle = 100, maxBody = 250 }
  */
 export function buildIssuePayload(event, { maxTitle = 100, maxBody = 250 } = {}) {
   const issue = event.issue;
+  if (isIgnoredBot(issue?.user?.login)) {
+    return null;
+  }
   const user = escapeDiscordMarkdown(issue.user?.login ?? 'unknown');
+  const effectiveLabels = mergeIssueFormAreaLabel(issue.labels, issue.body);
 
   if (event.action === 'labeled') {
     const addedName = String(event.label?.name ?? '').toLowerCase();
@@ -280,7 +339,7 @@ export function buildIssuePayload(event, { maxTitle = 100, maxBody = 250 } = {})
     if (!callout) {
       return null;
     }
-    const pills = formatLabelPills(issue.labels, event.repository?.name);
+    const pills = formatLabelPills(effectiveLabels, event.repository?.name);
     const titleBudget = Math.max(
       0,
       DISCORD_MAX_CONTENT - `${callout.icon} ${pills}**[${callout.heading} #${issue.number}: ](<${issue.html_url}>)**\nOpen for community PRs (by @${user})`.length,
@@ -295,7 +354,7 @@ export function buildIssuePayload(event, { maxTitle = 100, maxBody = 250 } = {})
     return null;
   }
 
-  const pills = formatLabelPills(issue.labels, event.repository?.name);
+  const pills = formatLabelPills(effectiveLabels, event.repository?.name);
   const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `🐛 ${pills}**[Issue #${issue.number}: ](<${issue.html_url}>)**\nby @${user}`.length);
   const title = formatTitle(issue.title, maxTitle, titleBudget);
   const header = `🐛 ${pills}**[Issue #${issue.number}: ${title}](<${issue.html_url}>)**\nby @${user}`;
@@ -450,7 +509,7 @@ export async function notifyFromContext(
 ) {
   let targetWebhook = webhook;
   let body = null;
-  if (context.eventName === 'pull_request') {
+  if (context.eventName === 'pull_request' || context.eventName === 'pull_request_target') {
     body = buildPullRequestPayload(context.payload, { maxTitle, maxBody });
   } else if (context.eventName === 'issues') {
     body = buildIssuePayload(context.payload, { maxTitle, maxBody });

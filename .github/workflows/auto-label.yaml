@@ -18,29 +18,44 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
 
-      - name: Apply area label from Issue Form
+      - name: Sync area label from Issue Form
         uses: actions/github-script@v8
         with:
           script: |
             const path = require('node:path');
             const { pathToFileURL } = require('node:url');
-            const { extractAreaLabel } = await import(
+            const { computeAreaLabelChanges } = await import(
               pathToFileURL(path.resolve('.github/scripts/issue-labeler.mjs')).href
             );
-            const area = extractAreaLabel(context.payload.issue?.body);
-            if (!area) return;
-            const existing = new Set((context.payload.issue?.labels || []).map((l) => l.name.toLowerCase()));
-            if (existing.has(area)) return;
-            await github.rest.issues.addLabels({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.payload.issue.number,
-              labels: [area],
+            const { toAdd, toRemove } = computeAreaLabelChanges({
+              action: context.payload.action,
+              body: context.payload.issue?.body,
+              previousBody: context.payload.changes?.body?.from,
+              existingLabels: context.payload.issue?.labels || [],
             });
+            for (const name of toRemove) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.payload.issue.number,
+                  name,
+                });
+              } catch (err) {
+                if (err.status !== 404) throw err;
+              }
+            }
+            if (toAdd.length > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.issue.number,
+                labels: toAdd,
+              });
+            }
 
   label-pr:
     if: github.event_name == 'pull_request_target'

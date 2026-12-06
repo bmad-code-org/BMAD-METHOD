@@ -394,6 +394,24 @@ class DiscordNotifyTest(unittest.TestCase):
               other: labeler.extractAreaLabel('### Module or Area\\n\\nNot sure / Other'),
               injected: labeler.extractAreaLabel('### Module or Area\\n\\nFake (area:admin-hack)'),
               empty: labeler.extractAreaLabel(''),
+              editedSwap: labeler.computeAreaLabelChanges({{
+                action: 'edited',
+                previousBody: '### Module or Area\\n\\nCore Tools (area:core)',
+                body: '### Module or Area\\n\\nPlanning (area:planning)',
+                existingLabels: [{{ name: 'area:core' }}, {{ name: 'area:docs' }}],
+              }}),
+              editedToOther: labeler.computeAreaLabelChanges({{
+                action: 'edited',
+                previousBody: '### Module or Area\\n\\nCore Tools (area:core)',
+                body: '### Module or Area\\n\\nNot sure / Other',
+                existingLabels: [{{ name: 'area:core' }}, {{ name: 'area:docs' }}],
+              }}),
+              editedUnchanged: labeler.computeAreaLabelChanges({{
+                action: 'edited',
+                previousBody: '### Module or Area\\n\\nCore Tools (area:core)',
+                body: '### Module or Area\\n\\nCore Tools (area:core)\\n\\nEdited typo',
+                existingLabels: [{{ name: 'area:core' }}, {{ name: 'area:docs' }}],
+              }}),
             }};
             """
         )
@@ -401,6 +419,80 @@ class DiscordNotifyTest(unittest.TestCase):
         self.assertIsNone(out["other"])
         self.assertIsNone(out["injected"])
         self.assertIsNone(out["empty"])
+        self.assertEqual(out["editedSwap"], {"toAdd": ["area:planning"], "toRemove": ["area:core"]})
+        self.assertEqual(out["editedToOther"], {"toAdd": [], "toRemove": ["area:core"]})
+        self.assertEqual(out["editedUnchanged"], {"toAdd": [], "toRemove": []})
+
+    def test_opened_issue_extracts_form_area_filters_bots_wraps_md_links_and_supports_pr_target(self):
+        out = _run_node(
+            r"""
+            const openedIssue = discord.buildIssuePayload({
+              action: 'opened',
+              repository: { name: 'BMAD-METHOD' },
+              issue: {
+                number: 700,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/issues/700',
+                title: 'Bug in core',
+                user: { login: 'reporter' },
+                labels: [{ name: 'type:bug' }, { name: 'status:needs-triage' }],
+                body: '### Module or Area\n\nCore Tools & BMad Agent (area:core)\n\nSee [guide](https://example.com/guide)',
+              },
+            });
+            const botIssue = discord.buildIssuePayload({
+              action: 'opened',
+              repository: { name: 'BMAD-METHOD' },
+              issue: {
+                number: 701,
+                html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/issues/701',
+                title: 'Auto issue',
+                user: { login: 'github-actions[bot]' },
+                labels: [],
+                body: 'Auto',
+              },
+            });
+            const wrappedMd = discord.wrapUrls(
+              'See [guide](https://example.com/guide) and [wiki](https://en.wikipedia.org/wiki/Foo_(bar)).',
+            );
+            const calls = [];
+            await discord.notifyFromContext(
+              {
+                eventName: 'pull_request_target',
+                payload: {
+                  action: 'opened',
+                  repository: { name: 'BMAD-METHOD' },
+                  pull_request: {
+                    merged: false,
+                    number: 702,
+                    html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/pull/702',
+                    title: 'fix: fork PR',
+                    user: { login: 'forker' },
+                    labels: [],
+                    body: 'External PR',
+                  },
+                },
+              },
+              {
+                webhook: 'https://discord.invalid/feed',
+                fetchImpl: async (url, opts) => {
+                  calls.push({ url, body: JSON.parse(opts.body) });
+                  return { ok: true, status: 204 };
+                },
+              },
+            );
+            return { openedIssue, botIssue, wrappedMd, calls };
+            """
+        )
+        self.assertTrue(
+            out["openedIssue"]["content"].startswith("🐛 `BMAD-METHOD` `area:core` `type:bug` **[Issue #700:")
+        )
+        self.assertIn("<https://example.com/guide>\\)", out["openedIssue"]["content"])
+        self.assertIsNone(out["botIssue"])
+        self.assertEqual(
+            out["wrappedMd"],
+            "See [guide](<https://example.com/guide>) and [wiki](<https://en.wikipedia.org/wiki/Foo_(bar)>).",
+        )
+        self.assertEqual(len(out["calls"]), 1)
+        self.assertTrue(out["calls"][0]["body"]["content"].startswith("🔀 `BMAD-METHOD` **[New PR #702:"))
 
 
 if __name__ == "__main__":

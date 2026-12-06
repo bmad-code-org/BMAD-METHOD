@@ -40,3 +40,25 @@ export function extractAreaLabel(body) {
   const candidate = tagMatch[1].toLowerCase();
   return ALLOWED_AREA_LABELS.has(candidate) ? candidate : null;
 }
+
+/**
+ * Compute area label additions and removals for an `issues` opened/edited event.
+ * Only removes a previously form-selected `area:*` label when the form choice
+ * changes (including to `Not sure / Other`), preserving maintainer-added labels.
+ * @param {{ action?: string, body?: string | null, previousBody?: string | null, existingLabels?: Array<string | { name?: string }> }} params
+ * @returns {{ toAdd: string[], toRemove: string[] }}
+ */
+export function computeAreaLabelChanges({ action, body, previousBody, existingLabels = [] }) {
+  const existing = new Set(
+    existingLabels
+      .map((l) => (typeof l === 'string' ? l : l?.name ?? ''))
+      .filter(Boolean)
+      .map((name) => name.toLowerCase()),
+  );
+  const nextArea = extractAreaLabel(body);
+  const prevArea = action === 'edited' ? extractAreaLabel(previousBody) : null;
+
+  const toRemove = prevArea && prevArea !== nextArea && existing.has(prevArea) ? [prevArea] : [];
+  const toAdd = nextArea && !existing.has(nextArea) ? [nextArea] : [];
+  return { toAdd, toRemove };
+}
