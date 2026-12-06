@@ -4,41 +4,18 @@ on:
   pull_request:
     types: [opened, closed]
   issues:
-    types: [opened]
+    types: [opened, labeled]
+  release:
+    types: [published]
+  discussion:
+    types: [created, answered]
 
 env:
   MAX_TITLE: 100
   MAX_BODY: 250
 
 jobs:
-  pull_request:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          sparse-checkout: .github/scripts
-          sparse-checkout-cone-mode: false
-      - name: Notify Discord
-        uses: actions/github-script@v8
-        env:
-          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        with:
-          script: |
-            if (!process.env.WEBHOOK) return;
-            const path = require('node:path');
-            const { pathToFileURL } = require('node:url');
-            const { notifyFromContext } = await import(
-              pathToFileURL(path.resolve('.github/scripts/discord-notify.mjs')).href
-            );
-            await notifyFromContext(context, {
-              webhook: process.env.WEBHOOK,
-              maxTitle: Number(process.env.MAX_TITLE),
-              maxBody: Number(process.env.MAX_BODY),
-            });
-
-  issues:
-    if: github.event_name == 'issues'
+  notify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -46,20 +23,26 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
+
       - name: Notify Discord
         uses: actions/github-script@v8
         env:
-          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          WEBHOOK: ${{ secrets.DISCORD_GITHUB_FEED_WEBHOOK || secrets.DISCORD_WEBHOOK }}
+          RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          SHOWCASE_WEBHOOK: ${{ secrets.DISCORD_SHOWCASE_WEBHOOK }}
+          RELEASE_ALERTS_ROLE_ID: ${{ vars.DISCORD_RELEASE_ALERTS_ROLE_ID }}
         with:
           script: |-
-            if (!process.env.WEBHOOK) return;
             const path = require('node:path');
             const { pathToFileURL } = require('node:url');
             const { notifyFromContext } = await import(
               pathToFileURL(path.resolve('.github/scripts/discord-notify.mjs')).href
             );
             await notifyFromContext(context, {
-              webhook: process.env.WEBHOOK,
+              webhook: process.env.WEBHOOK || '',
+              releasesWebhook: process.env.RELEASES_WEBHOOK || '',
+              showcaseWebhook: process.env.SHOWCASE_WEBHOOK || '',
+              releaseAlertsRoleId: process.env.RELEASE_ALERTS_ROLE_ID || '',
               maxTitle: Number(process.env.MAX_TITLE),
               maxBody: Number(process.env.MAX_BODY),
             });

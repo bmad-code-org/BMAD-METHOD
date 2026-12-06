@@ -9,6 +9,17 @@ const WRAPPED_URL_RE = /<https?:\/\/[^\s<>]+>/g;
 const BARE_URL_RE = /https?:\/\/[^\s<>]+/g;
 const TRAILING_URL_RE = /<?https?:\/\/\S*$/;
 
+const IGNORED_BOT_LOGINS = new Set([
+  'dependabot[bot]',
+  'renovate[bot]',
+  'github-actions[bot]',
+]);
+
+const CONTRIBUTOR_CALLOUT_LABELS = new Map([
+  ['help wanted', { icon: '🤝', heading: 'Help Wanted' }],
+  ['good first issue', { icon: '🌱', heading: 'Good First Issue' }],
+]);
+
 /**
  * Split text into user-perceived grapheme clusters so truncation never splits
  * multi-byte UTF-8 sequences or composite emoji.
@@ -178,26 +189,64 @@ export function formatBody(rawBody, maxBody = 250, maxChars = DISCORD_MAX_CONTEN
 }
 
 /**
+ * Format compact inline pills for repository name and prioritized labels.
+ * @param {Array<string | { name?: string }> | undefined} labels
+ * @param {string | undefined} repoName
+ * @returns {string}
+ */
+export function formatLabelPills(labels, repoName) {
+  const pills = [];
+  if (repoName) {
+    pills.push(`\`${repoName}\``);
+  }
+  const names = (labels ?? [])
+    .map((l) => (typeof l === 'string' ? l : l?.name))
+    .filter(Boolean);
+  const prioritized = [
+    ...names.filter((n) => n.startsWith('area:')),
+    ...names.filter((n) => n.startsWith('type:')),
+    ...names.filter((n) => n === 'help wanted' || n === 'good first issue'),
+  ].slice(0, 4);
+  for (const tag of prioritized) {
+    pills.push(`\`${tag}\``);
+  }
+  return pills.length > 0 ? `${pills.join(' ')} ` : '';
+}
+
+/**
  * Build a Discord webhook payload with native mention suppression and a hard
  * 2,000-character content cap (grapheme-safe).
  * @param {string} content
- * @returns {{ content: string, allowed_mentions: { parse: string[] } }}
+ * @param {{ allowedRoles?: string[] }} [options]
+ * @returns {{ content: string, allowed_mentions: { parse: string[], roles?: string[] } }}
  */
-export function buildWebhookPayload(content) {
+export function buildWebhookPayload(content, { allowedRoles = [] } = {}) {
   const { text } = clampToCharBudget(String(content ?? ''), DISCORD_MAX_CONTENT, '...');
   return {
     content: text,
-    allowed_mentions: { parse: [] },
+    allowed_mentions: allowedRoles.length > 0 ? { parse: [], roles: allowedRoles } : { parse: [] },
   };
 }
 
 /**
+ * Return true for automated dependency/CI bot logins whose PRs should not spam Discord.
+ * @param {string | null | undefined} login
+ * @returns {boolean}
+ */
+export function isIgnoredBot(login) {
+  return IGNORED_BOT_LOGINS.has(String(login ?? '').toLowerCase());
+}
+
+/**
  * Build the Discord payload for a `pull_request` event.
- * @param {{ action: string, pull_request: { merged?: boolean, number: number, html_url: string, title: string, user: { login: string }, body?: string | null } }} event
+ * @param {{ action: string, repository?: { name?: string }, pull_request: { merged?: boolean, number: number, html_url: string, title: string, user: { login: string }, labels?: Array<{ name?: string }>, body?: string | null } }} event
  * @param {{ maxTitle?: number, maxBody?: number }} [limits]
  */
 export function buildPullRequestPayload(event, { maxTitle = 100, maxBody = 250 } = {}) {
   const pr = event.pull_request;
+  if (isIgnoredBot(pr?.user?.login)) {
+    return null;
+  }
   let icon = '❌';
   let label = 'Closed';
   if (event.action === 'opened') {
@@ -207,27 +256,99 @@ export function buildPullRequestPayload(event, { maxTitle = 100, maxBody = 250 }
     icon = '🎉';
     label = 'Merged';
   }
+  const pills = formatLabelPills(pr.labels, event.repository?.name);
   const user = escapeDiscordMarkdown(pr.user?.login ?? 'unknown');
-  const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `${icon} **[${label} #${pr.number}: ](<${pr.html_url}>)**\nby @${user}`.length);
+  const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `${icon} ${pills}**[${label} #${pr.number}: ](<${pr.html_url}>)**\nby @${user}`.length);
   const title = formatTitle(pr.title, maxTitle, titleBudget);
-  const header = `${icon} **[${label} #${pr.number}: ${title}](<${pr.html_url}>)**\nby @${user}`;
+  const header = `${icon} ${pills}**[${label} #${pr.number}: ${title}](<${pr.html_url}>)**\nby @${user}`;
   const body = formatBody(pr.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
   return buildWebhookPayload(`${header}${body}`);
 }
 
 /**
- * Build the Discord payload for an `issues` event.
- * @param {{ issue: { number: number, html_url: string, title: string, user: { login: string }, body?: string | null } }} event
+ * Build the Discord payload for an `issues` event (`opened` or contributor `labeled` callout).
+ * @param {{ action?: string, label?: { name?: string }, repository?: { name?: string }, issue: { number: number, html_url: string, title: string, user: { login: string }, labels?: Array<{ name?: string }>, body?: string | null } }} event
  * @param {{ maxTitle?: number, maxBody?: number }} [limits]
  */
 export function buildIssuePayload(event, { maxTitle = 100, maxBody = 250 } = {}) {
   const issue = event.issue;
   const user = escapeDiscordMarkdown(issue.user?.login ?? 'unknown');
-  const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `🐛 **[Issue #${issue.number}: ](<${issue.html_url}>)**\nby @${user}`.length);
+
+  if (event.action === 'labeled') {
+    const addedName = String(event.label?.name ?? '').toLowerCase();
+    const callout = CONTRIBUTOR_CALLOUT_LABELS.get(addedName);
+    if (!callout) {
+      return null;
+    }
+    const pills = formatLabelPills(issue.labels, event.repository?.name);
+    const titleBudget = Math.max(
+      0,
+      DISCORD_MAX_CONTENT - `${callout.icon} ${pills}**[${callout.heading} #${issue.number}: ](<${issue.html_url}>)**\nOpen for community PRs (by @${user})`.length,
+    );
+    const title = formatTitle(issue.title, maxTitle, titleBudget);
+    const header = `${callout.icon} ${pills}**[${callout.heading} #${issue.number}: ${title}](<${issue.html_url}>)**\nOpen for community PRs (by @${user})`;
+    const body = formatBody(issue.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
+    return buildWebhookPayload(`${header}${body}`);
+  }
+
+  if (event.action && event.action !== 'opened') {
+    return null;
+  }
+
+  const pills = formatLabelPills(issue.labels, event.repository?.name);
+  const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `🐛 ${pills}**[Issue #${issue.number}: ](<${issue.html_url}>)**\nby @${user}`.length);
   const title = formatTitle(issue.title, maxTitle, titleBudget);
-  const header = `🐛 **[Issue #${issue.number}: ${title}](<${issue.html_url}>)**\nby @${user}`;
+  const header = `🐛 ${pills}**[Issue #${issue.number}: ${title}](<${issue.html_url}>)**\nby @${user}`;
   const body = formatBody(issue.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
   return buildWebhookPayload(`${header}${body}`);
+}
+
+/**
+ * Build the Discord payload for a published `release` event.
+ * @param {{ repository?: { name?: string }, release?: { draft?: boolean, prerelease?: boolean, tag_name?: string, name?: string, html_url: string, body?: string | null } }} event
+ * @param {{ maxBody?: number, releaseAlertsRoleId?: string }} [options]
+ */
+export function buildReleasePayload(event, { maxBody = 600, releaseAlertsRoleId = '' } = {}) {
+  const release = event.release;
+  if (!release || release.draft) {
+    return null;
+  }
+  const repoName = event.repository?.name ?? 'BMAD-METHOD';
+  const tag = release.tag_name ?? '';
+  const releaseTitle = release.name && release.name !== tag ? `${tag} (${release.name})` : tag || 'New Release';
+  const escapedTitle = escapeDiscordMarkdown(releaseTitle);
+  const prereleaseBadge = release.prerelease ? '`prerelease` ' : '';
+  const ping = !release.prerelease && releaseAlertsRoleId ? `<@&${releaseAlertsRoleId}> ` : '';
+  const allowedRoles = !release.prerelease && releaseAlertsRoleId ? [releaseAlertsRoleId] : [];
+  const header = `🚀 ${ping}\`${repoName}\` ${prereleaseBadge}**[Release ${escapedTitle}](<${release.html_url}>)**`;
+  const notes = formatBody(release.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
+  return buildWebhookPayload(`${header}${notes}`, { allowedRoles });
+}
+
+/**
+ * Build the Discord payload for a `discussion` event (`created` or `answered`).
+ * @param {{ action?: string, repository?: { name?: string }, discussion?: { number: number, html_url: string, title: string, category?: { name?: string }, user?: { login?: string }, body?: string | null } }} event
+ * @param {{ maxTitle?: number, maxBody?: number }} [limits]
+ */
+export function buildDiscussionPayload(event, { maxTitle = 100, maxBody = 250 } = {}) {
+  const discussion = event.discussion;
+  if (!discussion || (event.action !== 'created' && event.action !== 'answered')) {
+    return null;
+  }
+  const category = discussion.category?.name ?? 'Discussion';
+  const isShowAndTell = category.toLowerCase() === 'show and tell';
+  const icon = event.action === 'answered' ? '✅' : isShowAndTell ? '🔥' : '💬';
+  const verb = event.action === 'answered' ? 'Answered' : category;
+  const repoPill = event.repository?.name ? `\`${event.repository.name}\` ` : '';
+  const user = escapeDiscordMarkdown(discussion.user?.login ?? 'unknown');
+  const titleBudget = Math.max(0, DISCORD_MAX_CONTENT - `${icon} ${repoPill}**[${verb} #${discussion.number}: ](<${discussion.html_url}>)**\nby @${user}`.length);
+  const title = formatTitle(discussion.title, maxTitle, titleBudget);
+  const header = `${icon} ${repoPill}**[${verb} #${discussion.number}: ${title}](<${discussion.html_url}>)**\nby @${user}`;
+  const body = formatBody(discussion.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
+  return {
+    channel: isShowAndTell && event.action === 'created' ? 'showcase' : 'github_feed',
+    payload: buildWebhookPayload(`${header}${body}`),
+  };
 }
 
 /**
@@ -259,7 +380,7 @@ export function parseRetryAfterMs(response, defaultDelayMs, maxDelayMs = MAX_RET
  * Deliver a JSON payload to a Discord webhook URL with retries on transient errors
  * and HTTP 429 rate-limit `Retry-After` handling.
  * @param {string | undefined} webhook
- * @param {object} payload
+ * @param {object | null} payload
  * @param {{ retries?: number, retryDelayMs?: number, maxRetryDelayMs?: number, fetchImpl?: typeof fetch, sleepImpl?: (ms: number) => Promise<void> }} [options]
  */
 export async function postDiscordWebhook(
@@ -273,7 +394,7 @@ export async function postDiscordWebhook(
     sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   } = {},
 ) {
-  if (!webhook) {
+  if (!webhook || !payload) {
     return { sent: false };
   }
   const serialized = JSON.stringify(payload);
@@ -312,19 +433,41 @@ export async function postDiscordWebhook(
 /**
  * Entrypoint called by `actions/github-script@v8` in `.github/workflows/discord.yaml`.
  * @param {{ eventName: string, payload: any }} context
- * @param {{ webhook?: string, maxTitle?: number, maxBody?: number }} options
+ * @param {{ webhook?: string, releasesWebhook?: string, showcaseWebhook?: string, releaseAlertsRoleId?: string, maxTitle?: number, maxBody?: number, fetchImpl?: typeof fetch, sleepImpl?: (ms: number) => Promise<void> }} options
  */
-export async function notifyFromContext(context, { webhook, maxTitle = 100, maxBody = 250 } = {}) {
-  if (!webhook) {
-    return { sent: false };
-  }
-  let body;
+export async function notifyFromContext(
+  context,
+  {
+    webhook = '',
+    releasesWebhook = '',
+    showcaseWebhook = '',
+    releaseAlertsRoleId = '',
+    maxTitle = 100,
+    maxBody = 250,
+    fetchImpl = fetch,
+    sleepImpl,
+  } = {},
+) {
+  let targetWebhook = webhook;
+  let body = null;
   if (context.eventName === 'pull_request') {
     body = buildPullRequestPayload(context.payload, { maxTitle, maxBody });
   } else if (context.eventName === 'issues') {
     body = buildIssuePayload(context.payload, { maxTitle, maxBody });
+  } else if (context.eventName === 'release') {
+    targetWebhook = releasesWebhook || webhook;
+    body = buildReleasePayload(context.payload, { maxBody: Math.max(maxBody, 600), releaseAlertsRoleId });
+  } else if (context.eventName === 'discussion') {
+    const built = buildDiscussionPayload(context.payload, { maxTitle, maxBody });
+    if (built) {
+      targetWebhook = built.channel === 'showcase' && showcaseWebhook ? showcaseWebhook : webhook;
+      body = built.payload;
+    }
   } else {
     throw new Error(`Unsupported event for Discord notification: ${context.eventName}`);
   }
-  return postDiscordWebhook(webhook, body);
+  if (!body || !targetWebhook) {
+    return { sent: false };
+  }
+  return postDiscordWebhook(targetWebhook, body, { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) });
 }

@@ -45,6 +45,7 @@ If neither the `bmad` skill nor the repository source answered your question, br
 
 | Channel | Use For |
 | --- | --- |
-| `help-requests` forum on [Discord](https://discord.gg/gk8jAdXWmj) | Troubleshooting and workflow questions |
-| `#suggestions-feedback` on [Discord](https://discord.gg/gk8jAdXWmj) | Ideas and feature feedback |
-| [GitHub Issues](https://github.com/bmad-code-org/BMAD-METHOD/issues) | Reproducible bugs and enhancement proposals |
+| `🆘┃help-requests` forum on [Discord](https://discord.gg/gk8jAdXWmj) | Tagged troubleshooting and workflow questions by agent or module |
+| `💬┃bmad-method` on [Discord](https://discord.gg/gk8jAdXWmj) | Core BMad Method discussion, patterns, and everyday usage |
+| `🗺️┃suggestions-feedback` forum on [Discord](https://discord.gg/gk8jAdXWmj) | Ideas, V7 feedback, and feature discussion |
+| [GitHub Issues](https://github.com/bmad-code-org/BMAD-METHOD/issues) | Reproducible bugs, enhancement proposals, and pull requests |
