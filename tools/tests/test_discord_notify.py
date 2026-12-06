@@ -451,7 +451,7 @@ class DiscordNotifyTest(unittest.TestCase):
               },
             });
             const wrappedMd = discord.wrapUrls(
-              'See [guide](https://example.com/guide) and [wiki](https://en.wikipedia.org/wiki/Foo_(bar)).',
+              'See [guide](https://example.com/guide), [wiki](https://en.wikipedia.org/wiki/Foo_(bar)), and https://example.com/search?q=foo)bar.',
             );
             const calls = [];
             await discord.notifyFromContext(
@@ -489,7 +489,7 @@ class DiscordNotifyTest(unittest.TestCase):
         self.assertIsNone(out["botIssue"])
         self.assertEqual(
             out["wrappedMd"],
-            "See [guide](<https://example.com/guide>) and [wiki](<https://en.wikipedia.org/wiki/Foo_(bar)>).",
+            "See [guide](<https://example.com/guide>), [wiki](<https://en.wikipedia.org/wiki/Foo_(bar)>), and <https://example.com/search?q=foo)bar.>",
         )
         self.assertEqual(len(out["calls"]), 1)
         self.assertTrue(out["calls"][0]["body"]["content"].startswith("🔀 `BMAD-METHOD` **[New PR #702:"))

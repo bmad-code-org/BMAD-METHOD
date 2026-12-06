@@ -15,6 +15,9 @@ jobs:
   label-issue:
     if: github.event_name == 'issues'
     runs-on: ubuntu-latest
+    concurrency:
+      group: auto-label-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
         with:
@@ -30,11 +33,16 @@ jobs:
             const { computeAreaLabelChanges } = await import(
               pathToFileURL(path.resolve('.github/scripts/issue-labeler.mjs')).href
             );
+            const { data: liveIssue } = await github.rest.issues.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.issue.number,
+            });
             const { toAdd, toRemove } = computeAreaLabelChanges({
               action: context.payload.action,
-              body: context.payload.issue?.body,
+              body: liveIssue.body,
               previousBody: context.payload.changes?.body?.from,
-              existingLabels: context.payload.issue?.labels || [],
+              existingLabels: liveIssue.labels || [],
             });
             for (const name of toRemove) {
               try {

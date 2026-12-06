@@ -118,9 +118,10 @@ export function stripTrailingUrl(text) {
   return text.replace(TRAILING_URL_RE, '');
 }
 
-function extractBalancedUrl(raw) {
+const MARKDOWN_LINK_OPEN_RE = /\[[^\]\r\n]*\]\($/;
+
+function extractMarkdownLinkDestination(raw) {
   let parenDepth = 0;
-  let bracketDepth = 0;
   let end = 0;
   while (end < raw.length) {
     const ch = raw[end];
@@ -131,13 +132,6 @@ function extractBalancedUrl(raw) {
         break;
       }
       parenDepth -= 1;
-    } else if (ch === '[') {
-      bracketDepth += 1;
-    } else if (ch === ']') {
-      if (bracketDepth === 0) {
-        break;
-      }
-      bracketDepth -= 1;
     }
     end += 1;
   }
@@ -146,7 +140,8 @@ function extractBalancedUrl(raw) {
 
 /**
  * Wrap bare http(s) URLs in `<...>` to suppress Discord auto-embeds, excluding
- * enclosing Markdown link delimiters while preserving balanced parentheses in URLs.
+ * closing `)` delimiters of Markdown `[label](url)` links while preserving
+ * characters inside bare URLs and balanced parentheses in link destinations.
  * @param {string} text
  * @returns {string}
  */
@@ -164,7 +159,8 @@ export function wrapUrls(text) {
       out += token;
       lastIndex = start + token.length;
     } else {
-      const url = extractBalancedUrl(token);
+      const inMarkdownLink = MARKDOWN_LINK_OPEN_RE.test(input.slice(0, start));
+      const url = inMarkdownLink ? extractMarkdownLinkDestination(token) : token;
       out += `<${url}>`;
       lastIndex = start + url.length;
       re.lastIndex = lastIndex;
