@@ -1,5 +1,21 @@
 # Changelog
 
+## v7.2.1 - 2026-12-06
+
+**BMad v7.2.1 fixes custom knowledge source resolution, makes `_bmad/` updates safe alongside active sessions, closes v6 spec-folding data-loss cases, and smooths ticket-tree and plugin-marketplace ergonomics.**
+
+### 🐛 Fixes
+
+* **Project knowledge sources (`[core.knowledge_sources.<id>]`).** `knowledge.py` now resolves project external sources through `config_utils.resolve_knowledge_sources` across workspace and repository layers (instead of the unsupported `[[knowledge.sources]]` table), respects `core.tooling.ignore`, collapses multi-line guidance in `--digest`, and updates the matching reference doc and eval fixture ([#3406](https://github.com/bmad-code-org/BMAD-METHOD/pull/3406)).
+* **In-place `_bmad/` setup updates.** `setup.py` now updates only setup-owned script trees and config files inside an existing `_bmad/` folder instead of swapping the entire directory, preserving concurrent writes in `_bmad/memory/`, `_bmad/render/`, and state files, writing config files atomically, and keeping `--module-answers` retries idempotent after partial failures ([#3410](https://github.com/bmad-code-org/BMAD-METHOD/pull/3410)).
+* **Safer v6 spec-folder folding.** `migrate_v6.py --fold-specs` now refuses folds when a companion file matches the target ticket name (case-insensitively on macOS/Windows), keeps non-`R` requirements prose and `R<n>` lines citing companions or other epics' specs while dropping only resolved pointers to the folded spec, and handles case-variant `.memlog.md` files safely ([#3408](https://github.com/bmad-code-org/BMAD-METHOD/pull/3408)).
+* **Automatic sole-container fallback in `tickets.py`.** When `core.active_initiative` is unset and `{output_folder}` holds exactly one top-level `program-*`, `initiative-*`, or `epic-*` container, `tickets.py` now selects it automatically instead of erroring ([#3403](https://github.com/bmad-code-org/BMAD-METHOD/pull/3403)).
+* **Marketplace plugin offers from the module catalog.** When a module's catalog `source` uses `plugin:`, `bmad` setup now offers to install it from the active plugin marketplace and run module setup once loaded ([#3393](https://github.com/bmad-code-org/BMAD-METHOD/pull/3393)).
+
+### 📚 Documentation
+
+* **Contributor workflows, docs links, and repo tooling.** Standardized GitHub issue forms, auto-labeling, Discord routing, and docs links ([#3413](https://github.com/bmad-code-org/BMAD-METHOD/pull/3413)), added cross-platform repo agent lifecycle and git hooks ([#3391](https://github.com/bmad-code-org/BMAD-METHOD/pull/3391), [#3404](https://github.com/bmad-code-org/BMAD-METHOD/pull/3404)), and modernized internal Python tools and `docs-site` scripts onto standard and vetted libraries ([#3399](https://github.com/bmad-code-org/BMAD-METHOD/pull/3399), [#3400](https://github.com/bmad-code-org/BMAD-METHOD/pull/3400)).
+
 ## v7.2.0 - 2026-12-03
 
 **BMad v7.2 locks technical specifications to delivery with deterministic traceability, removes early-flow friction, and hardens cross-platform and Windows reliability.** Technical specs and tickets adopt EARS patterns and pragmatic ASD-STE100 clarity while narrative documents keep a natural human voice, backed by `spec_lint.py` and `tickets.py trace`. Everyday setup, loose exploration, and HTML facilitation are lighter and more creative, and a comprehensive file-I/O and path-safety pass closes Windows and worktree edge cases—all fully backward-compatible with v7.0/v7.1 projects.
