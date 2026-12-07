@@ -558,11 +558,24 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
         if not ticket.is_file():
             raise FoldProblem("not inside a ticket folder (one holding a same-named .md) and not at the root")
     # Everything else moves, hidden and .tmp files too: the folder is removed after, so what stays is lost.
+    # Case-fold memlog so `.Memlog.md` on macOS/Windows is merged as the spec's memlog instead of moved as a companion.
+    children = sorted(folder.iterdir(), key=lambda p: p.name)
+    folder_memlogs = [p for p in children if p.name.lower() == MEMLOG.lower()]
+    if len(folder_memlogs) > 1:
+        names = ", ".join(p.name for p in folder_memlogs)
+        raise FoldProblem(f"{relative(folder, project_root)} has more than one memlog ({names}); merge or rename them")
+    folder_memlog = folder_memlogs[0] if folder_memlogs else None
+    if folder_memlog is not None and not is_link(folder_memlog) and not folder_memlog.is_file():
+        raise FoldProblem(f"{relative(folder_memlog, project_root)} is not a regular file")
     moving = [
         path
-        for path in sorted(folder.iterdir(), key=lambda p: p.name)
-        if path.name not in (f"{folder.name}.md", MEMLOG) and path.name.lower() not in OS_JUNK
+        for path in children
+        if path.name != f"{folder.name}.md" and path != folder_memlog and path.name.lower() not in OS_JUNK
     ]
+    # Case folded: on macOS and Windows a companion named Story-x.md still lands on the story-x.md the fold writes.
+    clash = [path for path in moving if path.name.lower() == ticket.name.lower()]
+    if clash:
+        raise FoldProblem(f"{relative(clash[0], project_root)} has the name of the ticket the fold creates; rename it")
     taken = [path.name for path in moving if (home / path.name).exists()]
     if taken:
         raise FoldProblem(f"{', '.join(taken)} already exist(s) beside the ticket")
@@ -583,15 +596,32 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
             last = span.end()
         return "".join(out) + CAP_ID.sub(map_cap, text[last:])
 
-    # Lines the ticket wrote itself stay, less any that name the spec folder, the mapped ones after them; prose that
-    # only pointed at the folder is replaced.
-    own = "\n".join(line for line in existing_requirements.splitlines() if folder.name not in line)
-    own_lines = map_caps(own).strip("\n").splitlines()
-    if R_LINE.search(existing_requirements):
-        replace_requirements = True
-    else:
-        own_lines = []
-        replace_requirements = not existing_requirements.strip() or folder.name in existing_requirements
+    # Lines the ticket wrote itself stay, less any non-R pointer lines that name this spec folder; mapped lines follow.
+    names_folder = re.compile(rf"(?<![\w.-]){re.escape(folder.name)}(?![\w-]|\.[\w.-])")
+    target_folder = folder.resolve()
+
+    def names_this_folder(line: str) -> bool:
+        for match in names_folder.finditer(line):
+            start = match.start()
+            while start > 0 and line[start - 1] not in PATH_DELIMITERS:
+                start -= 1
+            written = line[start : match.end()]
+            written_posix = written.replace("\\", "/")
+            if written_posix == folder.name:
+                return True
+            if written_posix.startswith("{project-root}/"):
+                candidates = [project_root / written_posix.removeprefix("{project-root}/")]
+            elif Path(written).is_absolute() or written_posix.startswith("/"):
+                candidates = [Path(written)]
+            else:
+                candidates = [above / written_posix for above in (ticket.parent, *ticket.parent.parents)]
+            for candidate in candidates:
+                try:
+                    if candidate.resolve() == target_folder:
+                        return True
+                except OSError:
+                    continue
+        return False
 
     for key in ("constraints", "non_goals", "assumptions", "questions"):
         spec[key] = [CAP_ID.sub(map_cap, line) for line in spec[key]]
@@ -650,7 +680,7 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
             writes[path] = changed
     if is_link(ticket):
         raise FoldProblem(f"{relative(ticket, project_root)} is a symlink or junction")
-    for path in (home / MEMLOG, folder / MEMLOG):
+    for path in (home / MEMLOG, *(p for p in (folder_memlog,) if p is not None)):
         if is_link(path):
             raise FoldProblem(f"{relative(path, project_root)} is a symlink or junction")
         if path.is_file():
@@ -660,7 +690,25 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
     references, unresolved = companion_references(spec["companions"], folder, home, project_root, store)
     sources = [rebase(item, folder, home, project_root, store) for item in spec["sources"]]
     companions = [companion_path(item, folder, home, project_root, store) for item in spec["companions"]]
-    requirements = own_lines + [f"- {ids[f'CAP-{n}']} (CAP-{n}): {line}" for n, line in spec["capabilities"].items()]
+    ticket_source = writes[ticket] if ticket in writes else existing
+    rewritten_requirements = section_body(ticket_source, "Requirements")
+    orig_req_lines = existing_requirements.splitlines()
+    rewritten_req_lines = rewritten_requirements.splitlines()
+    kept_pairs = [
+        (orig, new)
+        for orig, new in zip(orig_req_lines, rewritten_req_lines, strict=True)
+        if R_LINE.match(orig) or not names_this_folder(orig)
+    ]
+    own_lines = "\n".join(new for _orig, new in kept_pairs).strip("\n").splitlines()
+    mapped = [f"- {ids[f'CAP-{n}']} (CAP-{n}): {line}" for n, line in spec["capabilities"].items()]
+    replace_requirements = len(kept_pairs) != len(orig_req_lines) or bool(R_LINE.search(existing_requirements))
+    if replace_requirements:
+        sep = (
+            [""] if own_lines and mapped and not (own_lines[-1].startswith("- ") or R_LINE.match(own_lines[-1])) else []
+        )
+        requirements = own_lines + sep + mapped
+    else:
+        requirements = mapped
     if loose:
         text = story_text(spec, home, slug, requirements, references, sources, companions)
     else:
@@ -695,8 +743,8 @@ def fold_spec(project_root: Path, store: Path, folder: Path) -> dict[str, object
         written = True
         ticket_written = True
 
-        spec_memlog = staged / MEMLOG
-        if spec_memlog.is_file():
+        spec_memlog = staged / folder_memlog.name if folder_memlog is not None else None
+        if spec_memlog is not None and spec_memlog.is_file():
             if memlog.is_file():
                 append_force(memlog, memlog_body(spec_memlog))
             else:
