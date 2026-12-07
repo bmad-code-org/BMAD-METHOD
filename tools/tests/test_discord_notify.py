@@ -381,8 +381,123 @@ class DiscordNotifyTest(unittest.TestCase):
         self.assertEqual(out["calls"][0]["url"], "https://discord.invalid/releases")
         self.assertEqual(out["calls"][0]["body"]["allowed_mentions"], {"parse": [], "roles": ["999"]})
         self.assertIn("<@&999>", out["calls"][0]["body"]["content"])
+        self.assertEqual(len(out["calls"][0]["body"]["embeds"]), 1)
+        self.assertEqual(out["calls"][0]["body"]["embeds"][0]["description"], "Highlights here.")
         self.assertEqual(out["calls"][1]["url"], "https://discord.invalid/showcase")
         self.assertTrue(out["calls"][1]["body"]["content"].startswith("🔥 `BMAD-METHOD` **[Show and tell #3398:"))
+
+    def test_release_embed_formatting_title_dedup_and_clean_line_truncation(self):
+        out = _run_node(
+            r"""
+            const full = discord.buildReleasePayload(
+              {
+                repository: { name: 'BMAD-METHOD' },
+                release: {
+                  draft: false,
+                  prerelease: false,
+                  tag_name: 'v7.2.1',
+                  name: 'BMad Method v7.2.1',
+                  html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/releases/tag/v7.2.1',
+                  body: [
+                    '## v7.2.1 - 2026-12-06',
+                    '',
+                    '**Short summary with `code`.**',
+                    '',
+                    '### 🐛 Fixes',
+                    '',
+                    '* **First fix.** Details ([#3406](https://github.com/bmad-code-org/BMAD-METHOD/pull/3406)).',
+                    '  * Nested bullet.',
+                    '#### Minor subheading',
+                  ].join('\n'),
+                },
+              },
+              { releaseAlertsRoleId: '12345' },
+            );
+
+            const prerelease = discord.buildReleasePayload(
+              {
+                repository: { name: 'BMAD-METHOD' },
+                release: {
+                  draft: false,
+                  prerelease: true,
+                  tag_name: 'v7.3.0-rc.1',
+                  name: 'Release Candidate',
+                  html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/releases/tag/v7.3.0-rc.1',
+                  body: '',
+                },
+              },
+              { releaseAlertsRoleId: '12345' },
+            );
+
+            const longBody = [
+              '**Lead summary.**',
+              '',
+              '### ✨ Features',
+              '',
+              '- Feature one is great.',
+              '- Feature two is also great.',
+              '',
+              '### 🐛 Fixes',
+              '',
+              '- Fix one is very long: ' + 'x'.repeat(200),
+            ].join('\n');
+            const trimmed = discord.buildReleasePayload(
+              {
+                repository: { name: 'BMAD-METHOD' },
+                release: {
+                  draft: false,
+                  prerelease: false,
+                  tag_name: 'v7.2.0',
+                  name: 'v7.2.0',
+                  html_url: 'https://github.com/bmad-code-org/BMAD-METHOD/releases/tag/v7.2.0',
+                  body: longBody,
+                },
+              },
+              { maxDescription: 215 },
+            );
+
+            const draft = discord.buildReleasePayload({
+              repository: { name: 'BMAD-METHOD' },
+              release: { draft: true, tag_name: 'v7.2.1', html_url: 'https://example.com' },
+            });
+
+            return { full, prerelease, trimmed, draft };
+            """
+        )
+        self.assertIsNone(out["draft"])
+        full = out["full"]
+        self.assertEqual(full["content"], "🚀 <@&12345> **BMad Method v7.2.1** is live!")
+        self.assertEqual(full["allowed_mentions"], {"parse": [], "roles": ["12345"]})
+        embed = full["embeds"][0]
+        self.assertEqual(embed["title"], "BMad Method v7.2.1")
+        self.assertNotIn("v7.2.1 (BMad Method", embed["title"])
+        self.assertNotIn("## v7.2.1", embed["description"])
+        self.assertIn("**Short summary with `code`.**", embed["description"])
+        self.assertIn("### 🐛 Fixes", embed["description"])
+        self.assertIn(
+            "- **First fix.** Details ([#3406](https://github.com/bmad-code-org/BMAD-METHOD/pull/3406)).",
+            embed["description"],
+        )
+        self.assertIn("  - Nested bullet.", embed["description"])
+        self.assertIn("**Minor subheading**", embed["description"])
+        self.assertNotIn("\\*\\*", embed["description"])
+
+        pre = out["prerelease"]
+        self.assertEqual(pre["allowed_mentions"], {"parse": []})
+        self.assertNotIn("<@&12345>", pre["content"])
+        self.assertIn("`prerelease`", pre["content"])
+        self.assertEqual(pre["embeds"][0]["title"], "BMAD-METHOD v7.3.0-rc.1 — Release Candidate")
+        self.assertIn("View release notes on GitHub", pre["embeds"][0]["description"])
+
+        trimmed_desc = out["trimmed"]["embeds"][0]["description"]
+        self.assertLessEqual(len(trimmed_desc), 215)
+        self.assertIn("- Feature two is also great.", trimmed_desc)
+        self.assertNotIn("### 🐛 Fixes", trimmed_desc)
+        self.assertTrue(
+            trimmed_desc.endswith(
+                "… [Read the full release notes on GitHub](https://github.com/bmad-code-org/BMAD-METHOD/releases/tag/v7.2.0)"
+            )
+        )
 
     def test_issue_form_area_label_extractor(self):
         labeler_url = (REPO_ROOT / ".github" / "scripts" / "issue-labeler.mjs").resolve().as_uri()
