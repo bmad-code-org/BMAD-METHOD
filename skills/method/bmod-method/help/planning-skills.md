@@ -25,7 +25,7 @@ Sally coaches UX-first or PRD-backed UI systems, branding, websites, external de
 
 ## Winston — System Architect (`bmad-agent-architect`)
 
-Winston owns ticket-tree technical spines/epics (`arch-enterprise`, `arch-spine`, `arch-epic`) and standalone RFCs, tech evaluations, APIs, agent-readiness, and security/production reviews (`bmad-agent-architect/architect`).
+Winston owns ticket-tree technical spines/epics (`arch-enterprise`, `arch-spine`, `arch-epic`) and standalone RFCs, tech evaluations, APIs, migration plans, phased modernization roadmaps, agent-readiness, and security/production reviews (`bmad-agent-architect/architect`).
 
 ## Slicing & Epic Inception rules
 
