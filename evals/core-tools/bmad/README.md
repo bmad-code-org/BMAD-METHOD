@@ -9,7 +9,7 @@ Defined in `suites.toml` and authored in `suites/*.csv`:
 - `full-install`: all 5 bundled modules (`core`, `method`, `toolsmith`, `founder`, `creative`).
 - `core-only`: `core-tools` only (verifies missing domain modules are never hallucinated).
 - `partial-modules`: `core` + one domain module (`founder`, `creative`, or `toolsmith`).
-- `extensions-and-custom`: third-party `[[slots]]`, custom templates, custom knowledge (`_bmad/custom/knowledge/`), external `[[knowledge.sources]]`, legacy `help.md`, and 10-module scale.
+- `extensions-and-custom`: third-party `[[slots]]`, custom templates, custom knowledge (`_bmad/custom/knowledge/`), external `[core.knowledge_sources.<id>]`, legacy `help.md`, and 10-module scale.
 - `agent-direct-help`: first-message prompts sent straight to installed agents (`Sally`, `John`, `Winston`, `Sofia`, `Nadia`, `Clio`).
 
 ## Compiling Cases
