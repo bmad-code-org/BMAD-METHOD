@@ -1,29 +1,31 @@
-#!/usr/bin/env python3
-# /// script
-# requires-python = ">=3.10"
-# ///
 """Tests for check_diagram.py.
 
-Run: uv run --python 3.11 skills/core-tools/bmad-review/scripts/tests/test_check_diagram.py
+Run: uv run --frozen python -B -m pytest tests/core-tools/bmad-review/test_check_diagram.py
 
 The artifact under test: a document whose diagram and tables agree lints empty; the
 checker catches exactly the mechanical disagreements a prompt is unreliable at — a node
 that appears in the graph but no table, self-edges, duplicate edges, orphans, and an empty
 diagram block.
-
-Stdlib only, like the other skill-local script tests, so it runs wherever `uv` can reach
-a Python and never needs a package index.
 """
 
+import importlib.util
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "skills/core-tools/bmad-review/scripts/check_diagram.py"
 
-from check_diagram import check, main
+_SPEC = importlib.util.spec_from_file_location("check_diagram", SCRIPT)
+assert _SPEC is not None and _SPEC.loader is not None
+check_diagram = importlib.util.module_from_spec(_SPEC)
+sys.modules["check_diagram"] = check_diagram
+_SPEC.loader.exec_module(check_diagram)
+
+check = check_diagram.check
+main = check_diagram.main
 
 CLEAN = """# Payments Architecture
 
@@ -78,6 +80,109 @@ class CheckDiagramTest(unittest.TestCase):
             "  gateway --> ledger", "  gateway --> ledger\n  gateway --> ledger"
         )
         self.assertIn("duplicate_edge", self.cats(check(text)))
+
+    def test_distinct_ids_with_similar_names_not_self_edge(self):
+        # `api-v1` and `api_v1` are distinct mermaid ids; normalizing them to compare
+        # would wrongly connect two different nodes into a false self-edge
+        text = CLEAN.replace("  gateway --> ledger", "  api-v1 --> api_v1")
+        result = check(text)
+        self.assertNotIn("self_edge", self.cats(result))
+
+    def test_sequence_self_call_not_flagged(self):
+        # `api ->> api: validate` is a normal sequence-diagram self-call, not a dependency
+        # self-edge
+        text = """# Seq
+
+| Component | Owner |
+| --- | --- |
+| api | platform |
+
+```mermaid
+sequenceDiagram
+  participant api
+  api ->> api: validate
+```
+"""
+        result = check(text)
+        self.assertNotIn("self_edge", self.cats(result))
+
+    def test_sequence_repeated_messages_not_duplicate(self):
+        # two distinct messages between the same participants are normal in a sequence
+        # diagram, not a duplicate dependency edge
+        text = """# Seq
+
+| Component | Owner |
+| --- | --- |
+| web | frontend |
+| api | platform |
+
+```mermaid
+sequenceDiagram
+  participant web
+  participant api
+  web ->> api: request one
+  web ->> api: request two
+```
+"""
+        result = check(text)
+        self.assertNotIn("duplicate_edge", self.cats(result))
+
+    def test_state_diagram_initial_final_transitions_recognized(self):
+        # `[*]` is mermaid's pseudo-state for a state diagram's initial/final transition —
+        # it must be recognized as a node, not leave the block unparsed
+        text = """# State
+
+```mermaid
+stateDiagram-v2
+  [*] --> Ready
+  Ready --> [*]
+```
+"""
+        result = check(text)
+        self.assertNotIn("unparsed_diagram", self.cats(result))
+        self.assertEqual(result["total_findings"], 0, result["findings"])
+
+    def test_chained_edge_fully_parsed(self):
+        # `a --> b --> c` is two edges, not one; a regex that matches once per line drops
+        # the second
+        text = CLEAN.replace("  gateway --> ledger\n  ledger --> notifier", "  gateway --> ledger --> notifier")
+        result = check(text)
+        self.assertEqual(result["total_findings"], 0, result["findings"])
+
+    def test_unspaced_arrows_parsed(self):
+        # `a-->b` is valid mermaid; a node pattern that admits `-` swallows the arrow's
+        # dashes and the line yields no edge at all
+        text = CLEAN.replace("  gateway --> ledger\n  ledger --> notifier", "  gateway-->ledger-->notifier")
+        result = check(text)
+        self.assertEqual(result["total_findings"], 0, result["findings"])
+
+    def test_unspaced_self_edge_caught(self):
+        text = CLEAN.replace("  ledger --> notifier", "  ledger-->ledger")
+        self.assertIn("self_edge", self.cats(check(text)))
+
+    def test_hyphenated_id_with_unspaced_arrow(self):
+        text = CLEAN.replace("| ledger | payments |", "| ledger-v2 | payments |").replace(
+            "  gateway --> ledger\n  ledger --> notifier", "  gateway-->ledger-v2-.->notifier"
+        )
+        result = check(text)
+        self.assertEqual(result["total_findings"], 0, result["findings"])
+
+    def test_unspaced_sequence_messages_parsed(self):
+        text = """# Seq
+
+| Component | Owner |
+| --- | --- |
+| web | frontend |
+| api | platform |
+
+```mermaid
+sequenceDiagram
+  web->>api: request
+  api-->>web: response
+```
+"""
+        result = check(text)
+        self.assertEqual(result["total_findings"], 0, result["findings"])
 
     def test_orphan_node_caught(self):
         text = CLEAN.replace("```mermaid\ngraph LR\n", "```mermaid\ngraph LR\n  notifier[Notifier]\n")
@@ -195,7 +300,7 @@ graph LR
     def test_missing_file_reports_error_not_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "out.json"
-            self.assertEqual(main(["/nonexistent-doc.md", "-o", str(report)]), 0)
+            self.assertEqual(main(["/nonexistent-doc.md", "-o", str(report)]), 1)
             payload = json.loads(report.read_text())
         self.assertFalse(payload["ok"])
         self.assertIn("not found", payload["error"])

@@ -58,6 +58,14 @@ report_path = ""
 #   output_preferences = "Cap output at the 20 highest-impact findings."
 output_preferences = ""
 
+# Directive for the diagram lens's Step 2 (optional): how to render a diagram to
+# validate compilation and layout. Empty = no renderer; the lens validates diagrams
+# by reading them.
+#
+# Example:
+#   diagram_renderer = "Render with mmdc (@mermaid-js/mermaid-cli) and flag any compile error."
+diagram_renderer = ""
+
 # --- Editorial lens settings (used by the structure and prose lenses) ---
 
 # Default reader the editorial lenses calibrate for when the request doesn't
