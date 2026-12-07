@@ -4,6 +4,11 @@
 import { extractAreaLabel } from './issue-labeler.mjs';
 
 export const DISCORD_MAX_CONTENT = 2000;
+export const DISCORD_MAX_EMBED_TITLE = 256;
+export const DISCORD_MAX_EMBED_DESCRIPTION = 4096;
+const DEFAULT_RELEASE_MAX_DESCRIPTION = 3800;
+const RELEASE_EMBED_COLOR_STABLE = 0x22c55e;
+const RELEASE_EMBED_COLOR_PRERELEASE = 0xf59e0b;
 const MAX_RETRY_AFTER_MS = 30_000;
 const GRAPHEME_SEGMENTER = new Intl.Segmenter('en', { granularity: 'grapheme' });
 const MARKDOWN_SPECIAL_RE = /[[\]\\*_()`~]/g;
@@ -362,25 +367,171 @@ export function buildIssuePayload(event, { maxTitle = 100, maxBody = 250 } = {})
 }
 
 /**
- * Build the Discord payload for a published `release` event.
- * @param {{ repository?: { name?: string }, release?: { draft?: boolean, prerelease?: boolean, tag_name?: string, name?: string, html_url: string, body?: string | null } }} event
- * @param {{ maxBody?: number, releaseAlertsRoleId?: string }} [options]
+ * Format Markdown release notes for a Discord embed description.
+ * Preserves Discord-supported Markdown (bold, code, links, lists, H3 headings)
+ * and trims cleanly at a line boundary when notes exceed `maxChars`.
+ * @param {string | null | undefined} rawBody
+ * @param {{ htmlUrl?: string, maxChars?: number }} [options]
+ * @returns {string}
  */
-export function buildReleasePayload(event, { maxBody = 600, releaseAlertsRoleId = '' } = {}) {
+export function formatReleaseNotes(
+  rawBody,
+  { htmlUrl = '', maxChars = DEFAULT_RELEASE_MAX_DESCRIPTION } = {},
+) {
+  const limit = Math.min(maxChars, DISCORD_MAX_EMBED_DESCRIPTION);
+  const raw = String(rawBody ?? '').replaceAll('\r\n', '\n').trim();
+  if (!raw) {
+    return htmlUrl ? `[View release notes on GitHub](${htmlUrl})` : '';
+  }
+
+  const lines = raw.split('\n');
+  // Drop a redundant leading version heading (e.g. "## v7.2.1 - 2026-12-06") since the embed title shows it.
+  if (/^#{1,2}\s+v?\d+\.\d+/i.test(lines[0].trim())) {
+    lines.shift();
+    while (lines.length > 0 && !lines[0].trim()) {
+      lines.shift();
+    }
+  }
+
+  const formatted = [];
+  let openFence = null;
+  for (const line of lines) {
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!openFence) {
+        openFence = marker[0].repeat(marker.length);
+        formatted.push({ text: line, isHeading: false, fenceOpens: openFence, fenceCloses: false });
+      } else if (marker[0] === openFence[0] && marker.length >= openFence.length && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
+        openFence = null;
+        formatted.push({ text: line, isHeading: false, fenceOpens: null, fenceCloses: true });
+      } else {
+        formatted.push({ text: line, isHeading: false, fenceOpens: null, fenceCloses: false });
+      }
+      continue;
+    }
+    if (openFence) {
+      formatted.push({ text: line, isHeading: false, fenceOpens: null, fenceCloses: false });
+      continue;
+    }
+    const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+    if (heading) {
+      const level = heading[1].length;
+      const text = heading[2];
+      formatted.push({ text: level <= 3 ? `### ${text}` : `**${text}**`, isHeading: true, fenceOpens: null, fenceCloses: false });
+      continue;
+    }
+    // Convert asterisk list items to `- ` so Discord never confuses them with italics.
+    formatted.push({
+      text: line.replace(/^(\s*)\*\s+/, '$1- '),
+      isHeading: false,
+      fenceOpens: null,
+      fenceCloses: false,
+    });
+  }
+
+  const joined = formatted.map((entry) => entry.text).join('\n').trim();
+  if (joined.length <= limit) {
+    return joined;
+  }
+
+  const suffix = htmlUrl ? `\n\n… [Read the full release notes on GitHub](${htmlUrl})` : '\n\n…';
+  const budget = Math.max(0, limit - suffix.length);
+  const kept = [];
+  let used = 0;
+  let keptFence = null;
+  for (const entry of formatted) {
+    const nextFence = entry.fenceOpens ?? (entry.fenceCloses ? null : keptFence);
+    const closeReserve = nextFence ? nextFence.length + 1 : 0;
+    const addition = kept.length === 0 ? entry.text.length : entry.text.length + 1;
+    if (used + addition + closeReserve > budget) {
+      break;
+    }
+    kept.push(entry);
+    used += addition;
+    keptFence = nextFence;
+  }
+
+  // Drop trailing blank lines, orphaned headings (H1-H6), or an opening fence with no body lines after it.
+  while (kept.length > 0) {
+    const last = kept[kept.length - 1];
+    if (!last.text.trim() || last.isHeading || last.fenceOpens) {
+      if (last.fenceOpens) {
+        keptFence = null;
+      }
+      kept.pop();
+    } else {
+      break;
+    }
+  }
+
+  if (kept.length === 0) {
+    return `${clampToCharBudget(joined, budget, '').text.trimEnd()}${suffix}`;
+  }
+  const body = kept.map((entry) => entry.text).join('\n').trimEnd();
+  const closing = keptFence ? `\n${keptFence}` : '';
+  return `${body}${closing}${suffix}`;
+}
+
+/**
+ * Build the Discord payload for a published `release` event using a role-ping
+ * header above a formatted Discord embed.
+ * @param {{ repository?: { name?: string }, release?: { draft?: boolean, prerelease?: boolean, tag_name?: string, name?: string, html_url: string, body?: string | null } }} event
+ * @param {{ maxDescription?: number, releaseAlertsRoleId?: string }} [options]
+ */
+export function buildReleasePayload(
+  event,
+  { maxDescription = DEFAULT_RELEASE_MAX_DESCRIPTION, releaseAlertsRoleId = '' } = {},
+) {
   const release = event.release;
   if (!release || release.draft) {
     return null;
   }
   const repoName = event.repository?.name ?? 'BMAD-METHOD';
-  const tag = release.tag_name ?? '';
-  const releaseTitle = release.name && release.name !== tag ? `${tag} (${release.name})` : tag || 'New Release';
+  const tag = String(release.tag_name ?? '').trim();
+  const rawName = String(release.name ?? '').trim();
+  let releaseTitle;
+  if (rawName && tag && rawName.toLowerCase() === tag.toLowerCase()) {
+    releaseTitle = `${repoName} ${tag}`;
+  } else if (rawName && tag && rawName.toLowerCase().includes(tag.toLowerCase())) {
+    releaseTitle = rawName;
+  } else if (rawName && tag) {
+    releaseTitle = `${repoName} ${tag} — ${rawName}`;
+  } else if (rawName) {
+    releaseTitle = rawName;
+  } else {
+    releaseTitle = tag ? `${repoName} ${tag}` : `${repoName} Release`;
+  }
+
+  const isPrerelease = Boolean(release.prerelease);
+  const icon = isPrerelease ? '🧪' : '🚀';
+  const prereleaseBadge = isPrerelease ? '`prerelease` ' : '';
+  const ping = !isPrerelease && releaseAlertsRoleId ? `<@&${releaseAlertsRoleId}> ` : '';
+  const allowedRoles = !isPrerelease && releaseAlertsRoleId ? [releaseAlertsRoleId] : [];
   const escapedTitle = escapeDiscordMarkdown(releaseTitle);
-  const prereleaseBadge = release.prerelease ? '`prerelease` ' : '';
-  const ping = !release.prerelease && releaseAlertsRoleId ? `<@&${releaseAlertsRoleId}> ` : '';
-  const allowedRoles = !release.prerelease && releaseAlertsRoleId ? [releaseAlertsRoleId] : [];
-  const header = `🚀 ${ping}\`${repoName}\` ${prereleaseBadge}**[Release ${escapedTitle}](<${release.html_url}>)**`;
-  const notes = formatBody(release.body, maxBody, Math.max(0, DISCORD_MAX_CONTENT - header.length));
-  return buildWebhookPayload(`${header}${notes}`, { allowedRoles });
+  const content = `${icon} ${ping}${prereleaseBadge}**${escapedTitle}** is live!`;
+
+  const embedTitle = clampToCharBudget(releaseTitle, DISCORD_MAX_EMBED_TITLE, '...').text;
+  const description = formatReleaseNotes(release.body, {
+    htmlUrl: release.html_url,
+    maxChars: maxDescription,
+  });
+
+  const payload = buildWebhookPayload(content, { allowedRoles });
+  return {
+    ...payload,
+    embeds: [
+      {
+        title: embedTitle,
+        url: release.html_url,
+        description,
+        color: isPrerelease ? RELEASE_EMBED_COLOR_PRERELEASE : RELEASE_EMBED_COLOR_STABLE,
+        footer: {
+          text: `${repoName} • Full release notes & diff on GitHub`,
+        },
+      },
+    ],
+  };
 }
 
 /**
@@ -514,7 +665,7 @@ export async function notifyFromContext(
     body = buildIssuePayload(context.payload, { maxTitle, maxBody });
   } else if (context.eventName === 'release') {
     targetWebhook = releasesWebhook || webhook;
-    body = buildReleasePayload(context.payload, { maxBody: Math.max(maxBody, 600), releaseAlertsRoleId });
+    body = buildReleasePayload(context.payload, { releaseAlertsRoleId });
   } else if (context.eventName === 'discussion') {
     const built = buildDiscussionPayload(context.payload, { maxTitle, maxBody });
     if (built) {
