@@ -1672,11 +1672,7 @@ class BmadSetupTests(unittest.TestCase):
                 nonlocal script_copy_attempts
                 source_path = Path(source)
                 dest_path = Path(dest)
-                if (
-                    source_path.parent.resolve() == skill_scripts
-                    and dest_path.parent.name == "scripts"
-                    and dest_path.parent.parent.name.startswith("_bmad.setup-")
-                ):
+                if source_path.parent.resolve() == skill_scripts and dest_path.parent.name.startswith("scripts.setup-"):
                     script_copy_attempts += 1
                     if script_copy_attempts == 2:
                         raise OSError("script copy failed")
@@ -4391,7 +4387,7 @@ class WindowsHardeningTests(unittest.TestCase):
             lock = json.loads((root / "skills-lock.json").read_text())["skills"]
             self.assertEqual(sorted(lock), ["bmad", "bmad-held"])
 
-    def test_materialize_bmad_preserves_custom_junction_and_skips_copying_it(self):
+    def test_materialize_bmad_leaves_a_custom_junction_alone(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -4399,22 +4395,12 @@ class WindowsHardeningTests(unittest.TestCase):
             custom = bmad / "custom"
             custom.mkdir(parents=True)
             write(custom / "bmad-build.toml", "[workflow]\nroute = 'oneshot'\n")
-            target = root / "shared-custom"
-            target.mkdir()
             src = root / "skill-src"
             write(src / "scripts" / "setup.py", "print('ok')\n")
-            created_junctions: list[tuple[Path, Path]] = []
-            with (
-                mock.patch.object(setup, "is_junction", side_effect=lambda p: p == custom),
-                mock.patch.object(setup, "_link_target", return_value=target),
-                mock.patch.object(setup, "create_junction", side_effect=lambda t, j: created_junctions.append((t, j))),
-            ):
+            with mock.patch.object(setup, "is_junction", side_effect=lambda p: p == custom):
                 self.assertEqual(setup.custom_gitignore_state(root), "skipped")
                 setup.materialize_bmad(root, src, '[core]\noutput_folder = "_bmad-output"\n', {})
-            self.assertEqual(len(created_junctions), 1)
-            self.assertEqual(created_junctions[0][0], target)
-            self.assertEqual(created_junctions[0][1].name, "custom")
-            self.assertFalse((custom / "bmad-build.toml").exists())
+            self.assertEqual(sorted(p.name for p in custom.iterdir()), ["bmad-build.toml"])
 
     def test_rmtree_force_clears_readonly_bits_inside_the_tree_only(self):
         setup = load_setup()
@@ -4498,6 +4484,82 @@ class WindowsHardeningTests(unittest.TestCase):
             setup.write_force(path, "\ufeffa = 1\n")  # text read as plain utf-8 still holds the mark
             self.assertEqual(path.read_bytes(), b"a = 1\n")
 
+    def test_write_force_replaces_an_existing_file_whole_and_keeps_its_mode(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.user.toml"
+            path.write_bytes(b"a = 1\n")
+            path.chmod(0o600)
+            before = path.stat().st_ino
+            setup.write_force(path, "a = 2\n", private=True)
+            self.assertEqual(path.read_bytes(), b"a = 2\n")
+            self.assertNotEqual(path.stat().st_ino, before)  # renamed over, never truncated in place
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["config.user.toml"])
+            if sys.platform != "win32":
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_write_force_creates_new_private_file_atomically_and_cleans_up_on_error(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "config.user.toml"
+            with mock.patch.object(setup.os, "replace", side_effect=OSError("disk full")):
+                with self.assertRaisesRegex(OSError, "disk full"):
+                    setup.write_force(target, 'user = "alex"\n', private=True)
+            self.assertFalse(target.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+            setup.write_force(target, 'user = "alex"\n', private=True)
+            self.assertEqual(target.read_bytes(), b'user = "alex"\n')
+            if sys.platform != "win32":
+                self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+
+    def test_validate_module_answers_accepts_matching_saved_answer_on_retry_and_rejects_conflict(self):
+        setup = load_setup()
+        pending = (setup.ConfigQuestion(module="tea", key="user_q", prompt="User?", default="", scope="user"),)
+        saved = {("tea", "team_q"): "alpha"}
+        accepted = setup.validate_module_answers(
+            {("tea", "team_q"): "alpha", ("tea", "user_q"): "beta"},
+            pending,
+            already_saved=saved,
+        )
+        self.assertEqual(accepted[("tea", "user_q")], "beta")
+        with self.assertRaisesRegex(Exception, "not a pending question"):
+            setup.validate_module_answers(
+                {("tea", "team_q"): "different", ("tea", "user_q"): "beta"},
+                pending,
+                already_saved=saved,
+            )
+
+    def test_replace_dir_error_includes_module_path_for_nested_scripts(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "_bmad" / "method" / "scripts"
+            write(dest / "tickets.py", "print(1)\n")
+            with (
+                mock.patch.object(setup, "WINDOWS", True),
+                mock.patch.object(Path, "rename", side_effect=PermissionError(13, "Access is denied")),
+                self.assertRaises(Exception) as caught,
+            ):
+                setup.build_beside(dest, lambda s: write(s / "tickets.py", "print(2)\n"))
+            self.assertIn(str(dest), str(caught.exception))
+
+    def test_stage_bmad_writes_config_only_after_every_script_tree(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            bmad = Path(tmp) / "_bmad"
+            write(bmad / "config.toml", "[core]\n")
+            scripts = write_dest_bmad(Path(tmp)) / "scripts"
+            with mock.patch.object(setup, "ensure_plain_tree", side_effect=OSError("module copy failed")):
+                with self.assertRaisesRegex(OSError, "module copy failed"):
+                    setup.stage_bmad(
+                        bmad,
+                        scripts_src=scripts,
+                        config_text='[core]\n\n[modules.tea]\na = "answer"\n',
+                        module_trees={"tea": setup.PlainTree((), ())},
+                        user_config_text="b = 1\n",
+                    )
+            self.assertEqual((bmad / "config.toml").read_text(encoding="utf-8"), "[core]\n")
+            self.assertFalse((bmad / "custom" / "config.user.toml").exists())
+
     def test_rmtree_force_removes_a_symlink_without_touching_its_target(self):
         setup = load_setup()
         with tempfile.TemporaryDirectory() as tmp:
@@ -4563,6 +4625,32 @@ class WindowsHardeningTests(unittest.TestCase):
 
             self.assertIn('language = "en"', (root / "_bmad" / "config.toml").read_text(encoding="utf-8"))
             self.assertIn('user = "alex"', (root / "_bmad" / "custom" / "config.user.toml").read_text(encoding="utf-8"))
+
+    def test_materialize_bmad_keeps_files_other_sessions_write_in_bmad(self):
+        setup = load_setup()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "skill"
+            write(skill / "resolve_config.py", "print('new')\n")
+            bmad = root / "_bmad"
+            write(bmad / "scripts" / "resolve_config.py", "print('old')\n")
+            sanctum = bmad / "memory" / "agent" / "sanctum.md"
+            write(sanctum, "kept\n")
+            before = (bmad.stat().st_ino, sanctum.stat().st_ino)
+            real_copy2 = shutil.copy2
+
+            def another_session_writes(source, dest, *args, **kwargs):
+                write(bmad / "memory" / "agent" / "written-meanwhile.md", "new memory\n")
+                return real_copy2(source, dest, *args, **kwargs)
+
+            with mock.patch.object(setup.shutil, "copy2", side_effect=another_session_writes):
+                setup.materialize_bmad(root, skill, '[core]\noutput_folder = "_bmad-output"\n', {})
+
+            self.assertEqual((bmad.stat().st_ino, sanctum.stat().st_ino), before)
+            self.assertEqual(sanctum.read_text(encoding="utf-8"), "kept\n")
+            self.assertEqual((bmad / "memory" / "agent" / "written-meanwhile.md").read_text(), "new memory\n")
+            self.assertEqual((bmad / "scripts" / "resolve_config.py").read_text(), "print('new')\n")
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ["_bmad", "skill"])
 
     @unittest.skipUnless(sys.platform == "win32", "Windows junctions and S_IREAD attributes")
     def test_windows_real_junction_and_readonly_cleanup(self):

@@ -1,7 +1,7 @@
 name: Documentation
 description: Report issues or suggest improvements to documentation
 title: '[DOCS] '
-labels: documentation
+labels: [type:docs, area:docs, status:needs-triage]
 assignees: []
 
 body:
@@ -54,4 +54,4 @@ body:
     id: version
     attributes:
       label: BMad Version (if applicable)
-      placeholder: e.g., 7.0.0
+      placeholder: e.g., 7.2.0

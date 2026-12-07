@@ -544,19 +544,13 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         write(project / "_bmad" / "config.toml", '[core]\noutput_folder = "{project-root}/_bmad-output"\n')
         write(
             project / "_bmad" / "custom" / "config.toml",
-            '[[knowledge.sources]]\nid = "acme-design-wiki"\n'
-            'when = "Internal design tokens and component standards"\n'
-            'how = "Query mcp:confluence (space = DESIGN)"\n'
-            'tags = ["design", "tokens", "standards"]\n'
-            'agents = ["a-ux"]\n',
+            '[core.knowledge_sources.acme-design-wiki]\nkind = "mcp"\ntool = "confluence"\n'
+            'target = "space=DESIGN"\nscope = ["design", "tokens"]\n'
+            'guidance = "Internal design tokens and component standards"\n',
         )
         write(
             project / "_bmad" / "custom" / "config.user.toml",
-            '[[knowledge.sources]]\nid = "acme-design-wiki"\n'
-            'when = "Internal design tokens and Storybook standards"\n'
-            'how = "Query mcp:confluence (space = DESIGN) or Storybook"\n'
-            'tags = ["design", "tokens", "storybook"]\n'
-            'agents = ["a-ux"]\n',
+            '[core.knowledge_sources.acme-design-wiki]\nguidance = "Internal design tokens and Storybook standards"\n',
         )
 
         roots = self.knowledge.discover_roots(project)
@@ -565,13 +559,16 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         digest = self.knowledge.render_digest(roots, project_root=project)
         self.assertIn("`custom/deploy-policy`: Canary rollout thresholds", digest)
         self.assertIn("## External & Custom Knowledge", digest)
-        self.assertIn("`acme-design-wiki` (a-ux): Internal design tokens and Storybook standards", digest)
+        self.assertIn(
+            "`acme-design-wiki` (all): Internal design tokens and Storybook standards -> mcp confluence space=DESIGN",
+            digest,
+        )
         self.assertIn("`mod-handbook` (all): Handbook policies -> https://example.com/handbook", digest)
 
         index = self.knowledge.build_index(roots, project_root=project)
         srch = self.knowledge.search_index(index, "Storybook design tokens", agent="a-ux")
         self.assertIn("[source] `acme-design-wiki`", srch)
-        self.assertIn("Query mcp:confluence (space = DESIGN) or Storybook", srch)
+        self.assertIn("How: mcp confluence space=DESIGN", srch)
 
         topic_out, code = self.knowledge.render_topic(index, ["custom/deploy-policy"])
         self.assertEqual(code, 0)
@@ -584,6 +581,60 @@ class HybridIndexAndQueryTests(unittest.TestCase):
         )
         self.assertEqual(cli.returncode, 0, cli.stderr)
         self.assertIn("custom/deploy-policy", cli.stdout)
+
+    def test_custom_knowledge_workspace_layering_ignore_disabled_and_errors(self):
+        workspace = Path(self.tmp.name) / "ws"
+        repo = workspace / "repo-a"
+        write(workspace / "_bmad" / "config.toml", '[core]\noutput_folder = "{project-root}/_bmad-output"\n')
+        write(
+            workspace / "_bmad" / "custom" / "config.toml",
+            '[core.knowledge_sources.ws-docs]\nkind = "path"\ntarget = "docs/ws.md"\nguidance = "Workspace guide"\n\n'
+            '[core.knowledge_sources.ws-disabled]\nkind = "url"\ntarget = "https://example.com/old"\n'
+            'guidance = "Old guide"\n',
+        )
+        write(repo / "_bmad" / "config.toml", '[core]\noutput_folder = "{project-root}/_bmad-output"\n')
+        write(
+            repo / "_bmad" / "custom" / "config.toml",
+            '[core.knowledge_sources.ws-docs]\nguidance = """Repo note\nline two"""\n\n'
+            '[core.knowledge_sources.ignored-wiki]\nkind = "mcp"\ntool = "confluence"\ntarget = "space=ENG"\n'
+            'guidance = "Ignored tool"\n\n'
+            '[core.knowledge_sources.bare-url]\nkind = "url"\ntarget = "https://example.com/ref"\n',
+        )
+        write(
+            repo / "_bmad" / "custom" / "config.user.toml",
+            '[core.tooling]\nignore = ["confluence"]\n\n[core.knowledge_sources.ws-disabled]\nmode = "disabled"\n',
+        )
+
+        index = self.knowledge.build_index([], project_root=repo)
+        self.assertEqual(index["problems"], [])
+        by_id = {src["id"]: src for src in index["sources"]}
+        self.assertEqual(set(by_id), {"ws-docs", "bare-url"})
+        self.assertEqual(by_id["ws-docs"]["when"], "Repo note line two")
+        self.assertEqual(by_id["ws-docs"]["how"], f"path {(workspace / 'docs' / 'ws.md').resolve().as_posix()}")
+        self.assertEqual(by_id["bare-url"]["when"], "url knowledge source")
+        self.assertEqual(by_id["bare-url"]["how"], "url https://example.com/ref")
+
+        digest = self.knowledge.render_digest([], project_root=repo)
+        self.assertIn("`ws-docs` (all): Repo note line two -> path ", digest)
+        self.assertNotIn("ws-disabled", digest)
+        self.assertNotIn("ignored-wiki", digest)
+
+        # Standalone inner repo ignores outer workspace sources, and invalid config surfaces in problems.
+        write(
+            repo / "_bmad" / "config.toml", '[core]\nstandalone = true\noutput_folder = "{project-root}/_bmad-output"\n'
+        )
+        standalone_index = self.knowledge.build_index([], project_root=repo)
+        self.assertEqual(standalone_index["sources"], [])
+        self.assertTrue(any(p["kind"] == "custom_knowledge" for p in standalone_index["problems"]))
+
+        # Eval fixture for external sources loads cleanly under the current schema.
+        eval_proj = Path(self.tmp.name) / "eval-ext"
+        write(eval_proj / "_bmad" / "config.toml", '[core]\noutput_folder = "{project-root}/_bmad-output"\n')
+        fixture = REPO_ROOT / "evals" / "core-tools" / "bmad" / "files" / "configs" / "config-ext-sources.toml"
+        write(eval_proj / "_bmad" / "custom" / "config.toml", fixture.read_text(encoding="utf-8"))
+        eval_index = self.knowledge.build_index([], project_root=eval_proj)
+        self.assertEqual(eval_index["problems"], [])
+        self.assertEqual([s["id"] for s in eval_index["sources"]], ["acme-design-wiki"])
 
     def test_tokenization_slots_target_symlink_skill_custom_extends_and_edge_cases(self):
         self._build_sample_ecosystem()

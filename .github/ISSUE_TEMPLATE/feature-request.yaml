@@ -1,0 +1,58 @@
+name: Feature Request
+description: Propose a new capability, workflow, or improvement
+title: '[FEATURE] '
+labels: [type:feature, status:needs-triage]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for proposing an improvement! For open-ended brainstorming, you can also share in suggestions-feedback on Discord first.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Module or Area
+      description: Select the closest BMad module or area (used to auto-tag this request)
+      options:
+        - Core Tools & BMad Agent (area:core)
+        - Planning - Mary, John, Winston (area:planning)
+        - UX & Design - Sally (area:ux)
+        - Tickets & Specs - Sofia (area:tickets)
+        - Build, Review & QA - Amelia (area:build)
+        - Toolsmith - Smithy (area:toolsmith)
+        - Evals & Benchmarks (area:evals)
+        - Installer & CLI (area:installer)
+        - AI Coding Tool Compatibility (area:ide-tool)
+        - V6 to V7 Migration (area:migration)
+        - Founder - Nadia (area:founder)
+        - Creative - Clio (area:creative)
+        - Not sure / Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What workflow gap or friction does this solve?
+      placeholder: Describe the concrete problem you ran into
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe what good looks like and how it should work
+      placeholder: Outline the expected behavior or UX
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links, examples, screenshots, or whether you are open to submitting
+        a PR

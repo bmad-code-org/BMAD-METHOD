@@ -35,7 +35,7 @@ default_workspace = ""
 
 [[suites]]
 id = "extensions-and-custom"
-description = "Extensions, cross-module [[slots]], custom templates/knowledge, external [[knowledge.sources]], legacy help.md fallback, and 10-module scale."
+description = "Extensions, cross-module [[slots]], custom templates/knowledge, external [core.knowledge_sources.*], legacy help.md fallback, and 10-module scale."
 csv = "suites/extensions-and-custom.csv"
 default_modules = "core+method"
 default_workspace = "method-empty"

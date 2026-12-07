@@ -1,0 +1,70 @@
+area:core:
+  - changed-files:
+      - any-glob-to-any-file: [skills/core-tools/**, tests/core-tools/**]
+
+area:planning:
+  - changed-files:
+      - any-glob-to-any-file:
+          - skills/method/bmad-agent-analyst/**
+          - skills/method/bmad-agent-pm/**
+          - skills/method/bmad-agent-architect/**
+          - skills/method/bmad-project-context/**
+          - tests/method/bmad-agent-analyst/**
+          - tests/method/bmad-agent-pm/**
+          - tests/method/bmad-agent-architect/**
+          - tests/method/bmad-project-context/**
+
+area:ux:
+  - changed-files:
+      - any-glob-to-any-file:
+          - skills/method/bmad-agent-ux-designer/**
+          - tests/method/bmad-agent-ux-designer/**
+
+area:tickets:
+  - changed-files:
+      - any-glob-to-any-file:
+          - skills/method/bmad-agent-po/**
+          - tests/method/bmad-agent-po/**
+          - tools/ticket-tree-rules.md
+
+area:build:
+  - changed-files:
+      - any-glob-to-any-file:
+          - skills/method/bmad-agent-dev/**
+          - skills/method/bmad-build/**
+          - skills/method/bmad-build-auto/**
+          - skills/method/bmad-code-review/**
+          - skills/method/bmad-qa-generate-e2e-tests/**
+          - skills/method/bmad-retrospective/**
+          - skills/method/bmad-walkthrough/**
+          - tests/method/bmad-agent-dev/**
+          - tests/method/bmad-build/**
+          - tests/method/bmad-build-auto/**
+          - tests/method/bmad-code-review/**
+          - tests/method/bmad-qa-generate-e2e-tests/**
+          - tests/method/bmad-retrospective/**
+          - tests/method/bmad-walkthrough/**
+
+area:toolsmith:
+  - changed-files:
+      - any-glob-to-any-file: [skills/toolsmith/**, tests/toolsmith/**]
+
+area:evals:
+  - changed-files:
+      - any-glob-to-any-file: [evals/**]
+
+area:founder:
+  - changed-files:
+      - any-glob-to-any-file: [skills/founder/**, tests/founder/**]
+
+area:creative:
+  - changed-files:
+      - any-glob-to-any-file: [skills/creative/**, tests/creative/**]
+
+area:docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - docs/**
+          - docs-site/**
+          - README.md
+          - CONTRIBUTING.md
