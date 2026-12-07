@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import copy
 import datetime
 import json
@@ -20,6 +21,7 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
@@ -459,7 +461,12 @@ def setup(
         user_base_text = None
         user_merged = {}
 
-    answers = validate_module_answers(module_answers, pending, source=module_answers_source)
+    answers = validate_module_answers(
+        module_answers,
+        pending,
+        source=module_answers_source,
+        already_saved=stored_module_answers(scoped, merged, user_effective),
+    )
     team_added: list[tuple[tuple[str, ...], object]] = []
     user_added: list[tuple[tuple[str, ...], str]] = []
     for default in missing_defaults:
@@ -758,14 +765,6 @@ def rmtree_force(path: Path, *, ignore_errors: bool = False) -> None:
     except OSError:
         if not ignore_errors:
             raise
-
-
-def create_junction(target: Path, link: Path) -> None:
-    if sys.platform != "win32":
-        raise OSError("directory junctions are supported only on Windows")
-    import _winapi
-
-    _winapi.CreateJunction(str(target), str(link))
 
 
 def team_config_state(project_root: Path, existing_text: str | None, config_text: str) -> str:
@@ -2458,11 +2457,31 @@ def flatten_module_answers(
         answers[identifier] = value
 
 
+def stored_module_answers(
+    modules: tuple[InstalledModule, ...],
+    config: dict,
+    user_config: dict,
+) -> dict[tuple[str, str], object]:
+    """Current values for already-answered questions so retrying an interrupted --module-answers run stays valid."""
+    saved: dict[tuple[str, str], object] = {}
+    for installed in modules:
+        for question in installed.questions:
+            current: object = user_config if question.scope == "user" else config
+            for part in ("modules", question.module, *question.key.split(".")):
+                if not isinstance(current, dict) or part not in current:
+                    break
+                current = current[part]
+            else:
+                saved[(question.module, question.key)] = current
+    return saved
+
+
 def validate_module_answers(
     supplied: dict[tuple[str, str], str] | None,
     pending: tuple[ConfigQuestion, ...],
     *,
     source: Path | None = None,
+    already_saved: dict[tuple[str, str], object] | None = None,
 ) -> dict[tuple[str, str], str]:
     answers = supplied or {}
     if source is not None:
@@ -2480,7 +2499,8 @@ def validate_module_answers(
         ):
             raise Exception(f"{source_label} must map (module, key) pairs to strings")
     expected = {(question.module, question.key) for question in pending}
-    extra = sorted(set(answers) - expected)
+    saved = already_saved or {}
+    extra = sorted(key for key in set(answers) - expected if not (key in saved and saved[key] == answers[key]))
     if extra:
         module, key = extra[0]
         raise Exception(f"{source_label} contains modules.{module}.{key}, which is not a pending question")
@@ -2655,74 +2675,48 @@ def materialize_bmad(
 ) -> None:
     bmad = project_root / "_bmad"
     project_root.mkdir(parents=True, exist_ok=True)
-    # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
-    # for a name collision and tries the next name, some two billion times. Setup
-    # would hang in a folder it cannot write to instead of reporting the failure.
-    staging = project_root / f"_bmad.setup-{os.urandom(8).hex()}"
-    staging.mkdir(mode=0o700)
-    try:
-        # Seed staging so custom/, extra *.user.toml, and leftovers
-        # survive replace_dir.
-        custom_junction_target: Path | None = None
-        if bmad.exists():
-            scripts = bmad / "scripts"
-            custom = bmad / "custom"
-            if is_junction(custom):
-                custom_junction_target = _link_target(custom)
 
-            def ignore_links(directory: str, _names: list[str]) -> set[str]:
-                if Path(directory) != bmad:
-                    return set()
-                ignored: set[str] = set()
-                if is_link(scripts):
-                    ignored.add("scripts")
-                if custom_junction_target is not None:
-                    ignored.add("custom")
-                return ignored
-
-            shutil.copytree(
-                bmad,
-                staging,
-                dirs_exist_ok=True,
-                symlinks=True,
-                ignore=ignore_links,
-            )
-            if custom_junction_target is not None:
-                create_junction(custom_junction_target, staging / "custom")
+    def stage(root: Path) -> None:
         stage_bmad(
-            staging,
+            root,
             scripts_src=scripts_src,
             config_text=config_text,
             module_trees=module_trees,
             user_config_text=user_config_text,
             custom_renames=custom_renames,
         )
-        if not bmad.exists():
-            # Staging is private while it fills; a new _bmad gets the mode a plain mkdir would.
-            # An existing one keeps its own mode, which copytree carried onto staging.
-            publish_dir_mode(staging)
-        replace_dir(staging, bmad)
-    except Exception:
+
+    if bmad.exists():
+        # Only what setup owns changes, in place: other sessions write memory, state, and renders under _bmad meanwhile.
+        stage(bmad)
+    else:
+        build_beside(bmad, stage)
+
+
+def build_beside(dest: Path, fill: Callable[[Path], None]) -> None:
+    """Fill a new folder beside `dest`, then swap it in, so a failed copy leaves `dest` as it was."""
+    # One attempt, not mkdtemp: on Windows, older Pythons' mkdtemp takes "access denied"
+    # for a name collision and tries the next name, some two billion times. Setup
+    # would hang in a folder it cannot write to instead of reporting the failure.
+    staging = dest.with_name(f"{dest.name}.setup-{os.urandom(8).hex()}")
+    staging.parent.mkdir(parents=True, exist_ok=True)
+    staging.mkdir()
+    try:
+        fill(staging)
+        if dest.is_file():
+            unlink_force(dest)
+        replace_dir(staging, dest)
+    except BaseException:
         rmtree_force(staging, ignore_errors=True)
         raise
 
 
-def publish_dir_mode(path: Path) -> None:
-    """Give a private staging folder the mode a plain mkdir would give it under the umask."""
-    if sys.platform == "win32":
-        return  # POSIX mode bits do not apply; Windows staging inherits its ACLs.
-    mask = os.umask(0o022)
-    os.umask(mask)
-    # Keep a setgid bit staging inherited from a shared parent, as a plain mkdir would.
-    path.chmod((0o777 & ~mask) | (path.stat().st_mode & stat.S_ISGID))
-
-
 def replace_dir(src: Path, dest: Path) -> None:
-    if not dest.exists():
+    if not present(dest):
         src.rename(dest)
         return
     # Not mkdtemp: Windows refuses a rename onto an existing directory.
-    backup = dest.with_name(f"_bmad.old-{datetime.datetime.now():%Y%m%d-%H%M%S}")
+    backup = dest.with_name(f"{dest.name}.old-{os.urandom(8).hex()}")
     try:
         dest.rename(backup)
     except PermissionError as error:
@@ -2731,8 +2725,8 @@ def replace_dir(src: Path, dest: Path) -> None:
         # Windows refuses to move a folder while any process uses something inside it; a missing rename
         # permission raises the same error, so both causes are named.
         raise Exception(
-            f"cannot replace {dest.name}: a file or folder inside it may be in use, such as a terminal or editor open "
-            f"there; close it and run setup again, or check that you may rename {dest.name} ({error})"
+            f"cannot replace {dest}: a file or folder inside it may be in use, such as a terminal or editor open "
+            f"there; close it and run setup again, or check that you may rename {dest} ({error})"
         ) from error
     try:
         src.rename(dest)
@@ -2742,7 +2736,7 @@ def replace_dir(src: Path, dest: Path) -> None:
     try:
         rmtree_force(backup)
     except OSError as error:
-        raise Exception(f"{dest.name} was updated, but old backup {backup} could not be removed: {error}") from error
+        raise Exception(f"{dest} was updated, but old backup {backup} could not be removed: {error}") from error
 
 
 def stage_bmad(
@@ -2754,8 +2748,8 @@ def stage_bmad(
     user_config_text: str | None,
     custom_renames: tuple[tuple[str, str], ...] = (),
 ) -> None:
+    # Scripts and directories first: a failed copy or mkdir leaves config and answers untouched for retries.
     ensure_scripts(staging / "scripts", scripts_src)
-    ensure_file(staging / "config.toml", config_text)
     for code, tree in module_trees.items():
         ensure_plain_tree(staging / code / "scripts", tree)
     render = staging / "render"
@@ -2765,11 +2759,14 @@ def stage_bmad(
         write_text(render_gitignore, RENDER_GITIGNORE)
     custom = staging / "custom"
     ensure_dir(custom)
-    if is_link(custom) or not custom.is_dir():
+    custom_ready = not is_link(custom) and custom.is_dir()
+    if custom_ready:
+        gitignore = custom / ".gitignore"
+        if not present(gitignore):
+            write_text(gitignore, CUSTOM_GITIGNORE)
+    ensure_file(staging / "config.toml", config_text)
+    if not custom_ready:
         return
-    gitignore = custom / ".gitignore"
-    if not present(gitignore):
-        write_text(gitignore, CUSTOM_GITIGNORE)
     if user_config_text is not None:
         write_force(custom / "config.user.toml", user_config_text, private=True)
     for old, new in custom_renames:
@@ -2780,18 +2777,17 @@ def ensure_scripts(dest: Path, src: Path) -> None:
     source = shared_scripts_tree(src)
     if tree_matches(dest, source):
         return
-    if is_link(dest) or dest.is_file():
-        unlink_force(dest)
-    elif dest.exists():
-        rmtree_force(dest)
-    dest.mkdir(parents=True)
-    for relative in source.directories:
-        dest.joinpath(*relative.parts).mkdir(parents=True, exist_ok=True)
-    for relative, _content in source.files:
-        target = dest.joinpath(*relative.parts)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src.joinpath(*relative.parts), target)
-        os.chmod(target, target.stat().st_mode | stat.S_IWUSR)
+
+    def fill(staging: Path) -> None:
+        for relative in source.directories:
+            staging.joinpath(*relative.parts).mkdir(parents=True, exist_ok=True)
+        for relative, _content in source.files:
+            target = staging.joinpath(*relative.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src.joinpath(*relative.parts), target)
+            os.chmod(target, target.stat().st_mode | stat.S_IWUSR)
+
+    build_beside(dest, fill)
 
 
 def ensure_plain_tree(dest: Path, source: PlainTree) -> None:
@@ -2805,17 +2801,16 @@ def ensure_plain_tree(dest: Path, source: PlainTree) -> None:
         return
     if tree_matches(dest, source):
         return
-    if is_link(dest) or dest.is_file():
-        unlink_force(dest)
-    elif dest.exists():
-        rmtree_force(dest)
-    dest.mkdir(parents=True)
-    for relative in source.directories:
-        dest.joinpath(*relative.parts).mkdir(parents=True, exist_ok=True)
-    for relative, content in source.files:
-        target = dest.joinpath(*relative.parts)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
+
+    def fill(staging: Path) -> None:
+        for relative in source.directories:
+            staging.joinpath(*relative.parts).mkdir(parents=True, exist_ok=True)
+        for relative, content in source.files:
+            target = staging.joinpath(*relative.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+
+    build_beside(dest, fill)
 
 
 def write_text(path: Path, content: str) -> None:
@@ -2831,32 +2826,40 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
     text = content if (not ensure_newline or content.endswith("\n")) else content + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     data = encode_like(text, path.read_bytes() if path.is_file() and not is_link(path) else None)
-    if private and sys.platform != "win32" and not path.exists() and not is_link(path):
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        fd_owned = False
-        try:
-            try:
-                os.fchmod(fd, 0o600)
-            except OSError:
-                pass
-            fd_owned = True
-            with os.fdopen(fd, "wb") as handle:
-                handle.write(data)
-        except Exception:
-            if not fd_owned:
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
-            raise
+    if is_link(path):
+        path.write_bytes(data)
         return
+    # Written beside, then renamed over: other sessions read these config files while setup runs.
+    existing_mode = os.lstat(path).st_mode if path.is_file() else None
+    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
+    open_mode = 0o600 if (private or existing_mode is not None) else 0o666
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), open_mode)
+    fd_owned = False
     try:
-        path.write_bytes(data)
-    except PermissionError:
-        if is_link(path) or not path.exists():
-            raise
-        os.chmod(path, os.lstat(path).st_mode | stat.S_IWRITE)
-        path.write_bytes(data)
+        if not WINDOWS:
+            if existing_mode is not None:
+                os.fchmod(fd, stat.S_IMODE(existing_mode) | stat.S_IWUSR)
+            elif private:
+                os.fchmod(fd, 0o600)
+        fd_owned = True
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.replace(tmp, path)
+        except PermissionError:
+            if not WINDOWS or existing_mode is None:
+                raise
+            os.chmod(path, existing_mode | stat.S_IWRITE)  # Windows refuses to replace a read-only file
+            os.replace(tmp, path)
+    except BaseException:
+        if not fd_owned:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+        raise
 
 
 def encode_like(text: str, old: bytes | None) -> bytes:
