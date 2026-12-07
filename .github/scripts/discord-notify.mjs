@@ -393,18 +393,44 @@ export function formatReleaseNotes(
     }
   }
 
-  const formatted = lines.map((line) => {
+  const formatted = [];
+  let openFence = null;
+  for (const line of lines) {
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!openFence) {
+        openFence = marker[0].repeat(marker.length);
+        formatted.push({ text: line, isHeading: false, fenceOpens: openFence, fenceCloses: false });
+      } else if (marker[0] === openFence[0] && marker.length >= openFence.length && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
+        openFence = null;
+        formatted.push({ text: line, isHeading: false, fenceOpens: null, fenceCloses: true });
+      } else {
+        formatted.push({ text: line, isHeading: false, fenceOpens: null, fenceCloses: false });
+      }
+      continue;
+    }
+    if (openFence) {
+      formatted.push({ text: line, isHeading: false, fenceOpens: null, fenceCloses: false });
+      continue;
+    }
     const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
     if (heading) {
       const level = heading[1].length;
       const text = heading[2];
-      return level <= 3 ? `### ${text}` : `**${text}**`;
+      formatted.push({ text: level <= 3 ? `### ${text}` : `**${text}**`, isHeading: true, fenceOpens: null, fenceCloses: false });
+      continue;
     }
     // Convert asterisk list items to `- ` so Discord never confuses them with italics.
-    return line.replace(/^(\s*)\*\s+/, '$1- ');
-  });
+    formatted.push({
+      text: line.replace(/^(\s*)\*\s+/, '$1- '),
+      isHeading: false,
+      fenceOpens: null,
+      fenceCloses: false,
+    });
+  }
 
-  const joined = formatted.join('\n').trim();
+  const joined = formatted.map((entry) => entry.text).join('\n').trim();
   if (joined.length <= limit) {
     return joined;
   }
@@ -413,24 +439,38 @@ export function formatReleaseNotes(
   const budget = Math.max(0, limit - suffix.length);
   const kept = [];
   let used = 0;
-  for (const line of formatted) {
-    const addition = kept.length === 0 ? line.length : line.length + 1;
-    if (used + addition > budget) {
+  let keptFence = null;
+  for (const entry of formatted) {
+    const nextFence = entry.fenceOpens ?? (entry.fenceCloses ? null : keptFence);
+    const closeReserve = nextFence ? nextFence.length + 1 : 0;
+    const addition = kept.length === 0 ? entry.text.length : entry.text.length + 1;
+    if (used + addition + closeReserve > budget) {
       break;
     }
-    kept.push(line);
+    kept.push(entry);
     used += addition;
+    keptFence = nextFence;
   }
 
-  // Never leave trailing blank lines or an orphaned section heading before the truncation link.
-  while (kept.length > 0 && (!kept[kept.length - 1].trim() || kept[kept.length - 1].startsWith('### '))) {
-    kept.pop();
+  // Drop trailing blank lines, orphaned headings (H1-H6), or an opening fence with no body lines after it.
+  while (kept.length > 0) {
+    const last = kept[kept.length - 1];
+    if (!last.text.trim() || last.isHeading || last.fenceOpens) {
+      if (last.fenceOpens) {
+        keptFence = null;
+      }
+      kept.pop();
+    } else {
+      break;
+    }
   }
 
   if (kept.length === 0) {
     return `${clampToCharBudget(joined, budget, '').text.trimEnd()}${suffix}`;
   }
-  return `${kept.join('\n').trimEnd()}${suffix}`;
+  const body = kept.map((entry) => entry.text).join('\n').trimEnd();
+  const closing = keptFence ? `\n${keptFence}` : '';
+  return `${body}${closing}${suffix}`;
 }
 
 /**

@@ -9,6 +9,20 @@ on:
     types: [published]
   discussion:
     types: [created, answered]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub Release tag to post to Discord (e.g. v7.2.0)
+        required: true
+        type: string
+      ping_role:
+        description: Ping the Release Alerts role
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
 
 env:
   MAX_TITLE: 100
@@ -20,7 +34,7 @@ jobs:
     steps:
       # No explicit ref: on pull_request_target github.sha is the trusted base branch
       # (dev or main), never fork PR code; on release it is the tagged commit; on
-      # issues/discussion it is the default branch.
+      # issues/discussion/workflow_dispatch it is the selected ref or default branch.
       - uses: actions/checkout@v5
         with:
           sparse-checkout: .github/scripts
@@ -40,11 +54,37 @@ jobs:
             const { notifyFromContext } = await import(
               pathToFileURL(path.resolve('.github/scripts/discord-notify.mjs')).href
             );
-            await notifyFromContext(context, {
+            let eventContext = context;
+            let releaseAlertsRoleId = process.env.RELEASE_ALERTS_ROLE_ID || '';
+            if (context.eventName === 'workflow_dispatch') {
+              const tag = String(context.payload.inputs?.release_tag || '').trim();
+              if (!tag) {
+                throw new Error('workflow_dispatch requires inputs.release_tag');
+              }
+              const { data: release } = await github.rest.repos.getReleaseByTag({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                tag,
+              });
+              eventContext = {
+                eventName: 'release',
+                payload: {
+                  action: 'published',
+                  repository: { name: context.repo.repo },
+                  release,
+                },
+              };
+              const pingInput = context.payload.inputs?.ping_role;
+              const shouldPing = pingInput === true || String(pingInput).toLowerCase() === 'true';
+              if (!shouldPing) {
+                releaseAlertsRoleId = '';
+              }
+            }
+            await notifyFromContext(eventContext, {
               webhook: process.env.WEBHOOK || '',
               releasesWebhook: process.env.RELEASES_WEBHOOK || '',
               showcaseWebhook: process.env.SHOWCASE_WEBHOOK || '',
-              releaseAlertsRoleId: process.env.RELEASE_ALERTS_ROLE_ID || '',
+              releaseAlertsRoleId,
               maxTitle: Number(process.env.MAX_TITLE),
               maxBody: Number(process.env.MAX_BODY),
             });

@@ -461,10 +461,41 @@ class DiscordNotifyTest(unittest.TestCase):
               release: { draft: true, tag_name: 'v7.2.1', html_url: 'https://example.com' },
             });
 
-            return { full, prerelease, trimmed, draft };
+            const codeAndH4 = discord.formatReleaseNotes(
+              [
+                'Summary line.',
+                '',
+                '```bash',
+                '# keep comment inside fence',
+                '* keep star inside fence',
+                'echo ' + 'a'.repeat(120),
+                '```',
+              ].join('\n'),
+              { htmlUrl: 'https://example.com/r', maxChars: 155 },
+            );
+
+            const orphanH4 = discord.formatReleaseNotes(
+              [
+                'Lead paragraph.',
+                '',
+                '#### Subheading',
+                '',
+                'Very long detail ' + 'b'.repeat(150),
+              ].join('\n'),
+              { htmlUrl: 'https://example.com/r', maxChars: 95 },
+            );
+
+            return { full, prerelease, trimmed, draft, codeAndH4, orphanH4 };
             """
         )
         self.assertIsNone(out["draft"])
+        self.assertIn("# keep comment inside fence", out["codeAndH4"])
+        self.assertIn("* keep star inside fence", out["codeAndH4"])
+        self.assertIn("\n```\n\n… [Read the full release notes on GitHub](https://example.com/r)", out["codeAndH4"])
+        self.assertLessEqual(len(out["codeAndH4"]), 155)
+        self.assertIn("Lead paragraph.", out["orphanH4"])
+        self.assertNotIn("**Subheading**", out["orphanH4"])
+        self.assertLessEqual(len(out["orphanH4"]), 95)
         full = out["full"]
         self.assertEqual(full["content"], "🚀 <@&12345> **BMad Method v7.2.1** is live!")
         self.assertEqual(full["allowed_mentions"], {"parse": [], "roles": ["12345"]})
