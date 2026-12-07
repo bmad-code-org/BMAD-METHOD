@@ -579,7 +579,7 @@ def clashes(plan: dict, folder: Path, src: Path) -> str | None:
 
 def cmd_build(args) -> int:
     plan_path = Path(args.plan).resolve()
-    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
     src = Path(plan.get("source", ""))
     folder = Path(plan.get("folder", "")).resolve()
     if (folder / ".source" / src.name).is_file():
@@ -852,7 +852,7 @@ def edits_since_build(folder: Path, plan: dict) -> str | None:
 
 def load_manifest(folder: Path) -> dict | None:
     p = folder / MANIFEST
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    return json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else None
 
 
 def toc_block(entries: list[dict], offset: int) -> list[str]:
@@ -934,7 +934,7 @@ def cmd_toc(args) -> int:
     raw, eol, final = read_doc(path)
     body = strip_toc(raw)
     if args.plan:
-        plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        plan = json.loads(Path(args.plan).read_text(encoding="utf-8-sig"))
         items = [
             {"start": s.get("start"), "title": s.get("title"), "group": g.get("heading")}
             for g in plan.get("groups", [])
@@ -958,7 +958,7 @@ def cmd_toc(args) -> int:
         if not sidecar(path).exists():
             return fail("no shard-pro contents list for this file; pass --plan to create one")
         # Each section is re-found by the text of its first line, which survives edits elsewhere.
-        stored = json.loads(sidecar(path).read_text(encoding="utf-8"))
+        stored = json.loads(sidecar(path).read_text(encoding="utf-8-sig"))
         twice = ambiguous_anchors(stored, [x.removesuffix("\r") for x in body])
         if twice:
             return emit({"ok": False, "file": str(path), "ambiguous": twice}, 1)
@@ -1028,7 +1028,7 @@ def check_toc(path: Path) -> tuple[list, list]:
     side = sidecar(path)
     if TOC_START not in [x.strip() for x in lines] or not side.exists():
         return [{"check": "contents", "file": path.name, "text": "no shard-pro contents list"}], []
-    stored = json.loads(side.read_text(encoding="utf-8"))
+    stored = json.loads(side.read_text(encoding="utf-8-sig"))
     end = next((i for i, x in enumerate(lines, 1) if x.strip() == TOC_END), None)
     if end is None:
         return [
@@ -1344,4 +1344,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

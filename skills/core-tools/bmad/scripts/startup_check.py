@@ -322,7 +322,7 @@ def _read_updates_cache(project_root: Path) -> dict[str, object] | None:
     except OSError:
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError):
         return None
     if not isinstance(data, dict) or not isinstance(data.get("checked_at"), (int, float)):

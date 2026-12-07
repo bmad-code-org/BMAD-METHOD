@@ -77,7 +77,7 @@ def local_settings(project_root: Path, main: Path | None) -> dict:
         path = root / SETTINGS if root else None
         if path and path.is_file():
             try:
-                return tomllib.loads(path.read_text(encoding="utf-8"))
+                return tomllib.loads(path.read_text(encoding="utf-8-sig"))
             except (OSError, tomllib.TOMLDecodeError) as exc:
                 fail(f"cannot read {path}: {exc}")
     return {}
@@ -97,7 +97,7 @@ def configured_output_folder(project_root: Path) -> str | None:
     if not path.is_file():
         return None
     try:
-        value = tomllib.loads(path.read_text(encoding="utf-8")).get("core", {}).get("output_folder")
+        value = tomllib.loads(path.read_text(encoding="utf-8-sig")).get("core", {}).get("output_folder")
     except (OSError, tomllib.TOMLDecodeError):
         return None
     return value if isinstance(value, str) and value else None
@@ -109,7 +109,7 @@ def reset(project_root: Path, main: Path | None) -> None:
         fail("--reset only runs in a secondary worktree: the main checkout's _bmad/custom holds the ticket path")
     lock = project_root / "skills-lock.json"
     try:
-        installed = list(json.loads(lock.read_text(encoding="utf-8"))["skills"])
+        installed = list(json.loads(lock.read_text(encoding="utf-8-sig"))["skills"])
     except (OSError, ValueError, KeyError):
         installed = []
     # `npx skills remove` also deletes from this repo's own tracked skills/ folder, so remove the
@@ -182,7 +182,7 @@ def point_tickets(project_root: Path, main: Path | None) -> None:
         print(f"tickets: {USER_CONFIG} exists without output_folder; left alone")
         return
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(f"[core]\noutput_folder = {json.dumps(folder)}\n", encoding="utf-8")
+    target.write_text(f"[core]\noutput_folder = {json.dumps(folder)}\n", encoding="utf-8", newline="\n")
     print(f"tickets: output_folder = {folder}")
 
 

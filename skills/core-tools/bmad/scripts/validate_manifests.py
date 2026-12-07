@@ -276,7 +276,7 @@ def message_problems(name: str, manifest: Path) -> list[str]:
 def stamp_problems(name: str, manifest: Path) -> list[str]:
     """A record the stamper could not stamp fails here, at commit time."""
     try:
-        stamp_text(manifest.read_bytes().decode("utf-8"), STAMP_PROBE)
+        stamp_text(manifest.read_bytes().decode("utf-8-sig"), STAMP_PROBE)
     except (OSError, ValueError) as error:
         return [f"{rel(name)}: stamp_release.py cannot stamp this file: {error}"]
     return []
