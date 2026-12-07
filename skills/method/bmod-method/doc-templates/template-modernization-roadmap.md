@@ -9,7 +9,7 @@ agents: [bmad-agent-architect]
 facilitation_order: [scope-and-drivers, component-inventory, gap-analysis, strategy-per-component, validation-channels, build-graph, cutover-graph, wave-sequencing, wave-advance-and-rollback-criteria, decommission-criteria, assumptions, open-questions, summary]
 guidance: guidance-method.md
 rubric: rubric-architecture.md
-lint: uv run "{project-root}/_bmad/method/scripts/lint_modernization_roadmap.py" "{doc}"
+lint: scripts/lint_modernization_roadmap.py
 status: draft
 created: ""
 updated: ""

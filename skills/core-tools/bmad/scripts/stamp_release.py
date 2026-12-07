@@ -73,7 +73,7 @@ def collect_records(project_root: Path) -> list[Path]:
 
 def read_toml(path: Path, rel: str) -> tuple[str, dict[str, object]]:
     try:
-        text = path.read_bytes().decode("utf-8")
+        text = path.read_bytes().decode("utf-8-sig")
         return text, tomllib.loads(text)
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
         raise StampError(f"{rel}: cannot read bmod file: {error}") from error

@@ -109,7 +109,7 @@ class Scan(NamedTuple):
 
 def parse_toml(text: str, source: Path | str) -> dict:
     try:
-        return tomllib.loads(text)
+        return tomllib.loads(text.removeprefix("\ufeff"))
     except tomllib.TOMLDecodeError as error:
         raise Exception(f"cannot parse TOML {source}: {error}") from error
 
@@ -131,7 +131,7 @@ def parse_bmod_file(path: Path, raw: bytes) -> ParsedFile:
     version predates. Neither may stop a skill from installing.
     """
     try:
-        source = raw.decode("utf-8")
+        source = raw.decode("utf-8-sig")
     except UnicodeError as error:
         raise Exception(f"invalid bmod file {path}: {error}") from error
     data = parse_toml(source, path)

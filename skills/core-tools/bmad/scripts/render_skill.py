@@ -633,7 +633,7 @@ def _render_sources(sources: dict[str, str], skill_dir: Path, context: _RenderCo
 def _verify_existing(destination: Path, manifest: dict[str, Any]) -> None:
     manifest_path = destination / "manifest.json"
     try:
-        existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+        existing = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise RenderError(f"corrupt existing generation {destination}: {error}") from error
     if existing != manifest:

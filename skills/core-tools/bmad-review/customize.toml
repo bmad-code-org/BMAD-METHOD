@@ -139,3 +139,10 @@ applies_to = "docs"
 after = "structure"
 when = "Documents being copy-edited."
 instruction = "Load `references/lens-prose.md` from the skill root and follow it."
+
+[[workflow.lenses]]
+code = "diagram"
+name = "Diagram"
+applies_to = "any"
+when = "Content containing a fenced diagram block — architecture maps, dependency and cutover graphs, sequence diagrams, state machines. Skip content with no diagram."
+instruction = "Load `references/lens-diagram.md` from the skill root and follow it."

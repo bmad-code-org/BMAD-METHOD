@@ -98,9 +98,13 @@ def write(path: Path, fields: dict[str, str], body: str) -> None:
     """Whole-file write through a temp file, so a crash never leaves half a log."""
     one_line = {key: " ".join(value.split()) for key, value in fields.items()}
     block = frontmatter.dump(one_line)
-    tmp = path.with_suffix(".md.tmp")
-    tmp.write_text(f"{block}\n{body}\n" if body else block, encoding="utf-8", newline="\n")
-    os.replace(tmp, path)
+    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
+    try:
+        tmp.write_text(f"{block}\n{body}\n" if body else block, encoding="utf-8", newline="\n")
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def count(body: str) -> int:

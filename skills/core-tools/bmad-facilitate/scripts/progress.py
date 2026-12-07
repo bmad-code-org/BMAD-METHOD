@@ -105,7 +105,7 @@ def expand_companion(pattern: str, template: str, doc_path: Path) -> str:
     tid = tid_raw.strip() if isinstance(tid_raw, str) else ""
     stem = doc_path.stem
     slug = stem[len(tid) + 1 :] if tid and stem.startswith(f"{tid}-") else stem
-    return pattern.replace("{id}", tid).replace("{slug}", slug)
+    return re.sub(r"\{(?:id|slug)\}", lambda m: tid if m.group(0) == "{id}" else slug, pattern)
 
 
 def progress(document: str, template: str = "", doc_path: Path | None = None) -> dict:
@@ -156,4 +156,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main(sys.argv[1:]))
