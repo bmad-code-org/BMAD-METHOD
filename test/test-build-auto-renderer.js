@@ -258,6 +258,15 @@ async function main() {
     assert(result.status !== 0 && result.stdout.includes('failed to parse'), 'malformed customization did not HALT');
   });
 
+  test('invalid UTF-8 in a workflow source HALTs without dispatch', () => {
+    const invalid = fixture();
+    fs.writeFileSync(path.join(invalid.skill, 'workflow.md'), Buffer.from([0xff]));
+    const result = run(invalid);
+    assert(result.status === 1 && result.stdout.startsWith('HALT:'), 'invalid UTF-8 did not HALT');
+    assert(result.stdout.includes('decode'), 'HALT did not report the decoding error');
+    assert(!result.stdout.includes('read and follow') && !result.stderr.includes('Traceback'), 'failure leaked dispatch/traceback');
+  });
+
   test('missing, wrong-type, and non-string keyed values HALT cleanly', () => {
     const missing = fixture({ config: baseConfig().replace('user_skill_level = "expert"\n', '') });
     assert(run(missing).stdout.includes('missing config value'), 'missing value accepted');

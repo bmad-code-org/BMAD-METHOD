@@ -20,7 +20,7 @@ from typing import Any
 # Installed scripts are consumer files, not a location for interpreter caches.
 sys.dont_write_bytecode = True
 
-from config_utils import ConfigError, load_central_config, load_customization, load_toml
+from config_utils import load_central_config, load_customization, load_toml
 
 
 class RenderError(ValueError):
@@ -390,7 +390,7 @@ def main() -> int:
         reconfigure(encoding="utf-8")
     try:
         entry = render(Path(args.project_root), Path(args.skill))
-    except (ConfigError, RenderError, OSError, UnicodeError, ValueError) as error:
+    except (OSError, ValueError) as error:
         sys.stdout.write(f"HALT: {error}\n")
         return 1
     sys.stdout.write(f"read and follow {entry}\n")
