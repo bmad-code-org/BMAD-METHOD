@@ -353,6 +353,32 @@ graph LR
         text = "    ```mermaid\n    graph LR\n      a --> a\n    ```\n"
         self.assertEqual(check(text)["diagram_blocks"], 0)
 
+    def test_nested_shapes_keep_their_edges(self):
+        for shape in ("((db))", "{{route}}", "[(store)]", ">flag]", '["a [b]"]'):
+            result = check(f"```mermaid\ngraph LR\n  a{shape} --> a\n```\n")
+            self.assertEqual(self.cats(result), ["self_edge"], (shape, result["findings"]))
+
+    def test_sequence_async_and_lost_messages_are_edges(self):
+        for arrow in ("-)", "--)", "-x", "--x", "->>+", "<<->>"):
+            text = f"```mermaid\nsequenceDiagram\n  participant a\n  participant b\n  a{arrow}b: go\n```\n"
+            result = check(text)
+            self.assertEqual(result["total_findings"], 0, (arrow, result["findings"]))
+
+    def test_ampersand_groups_expand_to_every_edge(self):
+        for line in ("a & b --> c\n  a --> c", "c --> a & b\n  c --> b"):
+            result = check(f"```mermaid\ngraph LR\n  {line}\n```\n")
+            self.assertEqual(self.cats(result), ["duplicate_edge"], (line, result["findings"]))
+
+    def test_tilde_fence_is_checked(self):
+        result = check("~~~mermaid\ngraph LR\n  a --> a\n~~~\n")
+        self.assertEqual(result["diagram_blocks"], 1)
+        self.assertIn("self_edge", self.cats(result))
+
+    def test_table_without_outer_pipes_is_read(self):
+        text = "Component | Owner\n---|---\na | x\nb | y\n\n```mermaid\ngraph LR\n  a --> b\n  a --> z\n```\n"
+        details = [f["detail"] for f in check(text)["findings"]]
+        self.assertEqual(details, ["'z' appears in the diagram but in no table row"])
+
     def test_missing_file_reports_error_not_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "out.json"

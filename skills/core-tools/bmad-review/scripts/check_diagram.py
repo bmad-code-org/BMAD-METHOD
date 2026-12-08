@@ -18,7 +18,8 @@ It reads a markdown artifact and reports, as compact JSON on stdout:
   - duplicate_edge     the same directed edge declared twice
   - orphan_node        a declared node with no edges at all
 
-Mermaid `graph`/`flowchart`, `sequenceDiagram`, and `stateDiagram` bodies are recognized.
+Mermaid `graph`/`flowchart`, `sequenceDiagram`, and `stateDiagram` bodies are recognized;
+`classDiagram`/`erDiagram` blocks are skipped, neither parsed nor reported.
 Reported lines are absolute file lines. Exit code is 0 whenever a document was checked,
 findings or not — they travel in the JSON for the caller to act on. Exit code is non-zero
 only when no document could be checked at all (missing file, unreadable file).
@@ -39,7 +40,7 @@ sys.dont_write_bytecode = True
 
 # Up to three spaces of indent, CommonMark's ceiling for a fence: a mermaid block nested in a
 # list item is still a block, while four or more spaces is an indented code sample.
-FENCE = re.compile(r"^ {0,3}```(\w+)[^\n]*\n(.*?)^ {0,3}```", re.DOTALL | re.MULTILINE)
+FENCE = re.compile(r"^ {0,3}(```|~~~)(\w+)[^\n]*\n(.*?)^ {0,3}\1", re.DOTALL | re.MULTILINE)
 DIAGRAM_LANGS = {"mermaid"}
 # Arrow alternation is longest-first: `->` placed before `-->` would match the first two
 # characters and leave `-` as the target node.
@@ -56,14 +57,21 @@ OPEN_ARROW_LABEL = r"(?:--|-\.|==)\s+" + _LABEL_WORD + r"(?:\s+" + _LABEL_WORD +
 # initial/final transition (`[*] --> Ready`, `Ready --> [*]`). `-` and `.` are allowed only
 # between name characters, so an unspaced `A-->B` leaves the arrow's dashes to ARROW.
 NODE = r"(?:\[\*\]|[A-Za-z0-9_]+(?:[.\-][A-Za-z0-9_]+)*)"
-SHAPE = r"(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?"
+# Nested shapes (`((circle))`, `{{hexagon}}`, `[(cylinder)]`, `>flag]`) and quoted labels
+# containing brackets are consumed whole, so the arrow after them is still seen.
+_SHAPE = r'(?:\[(?:"[^"]*"|[^\]"])*\]+|\((?:"[^"]*"|[^)"])*\)+|\{(?:"[^"]*"|[^}"])*\}+|>(?:"[^"]*"|[^\]"])*\])'
+SHAPE = _SHAPE + "?"
 # One arrow plus its optional edge label. Mandatory within the group so a match's group(2)
 # is None exactly when no arrow followed — the signal `find_edges` uses to tell a chain
 # step from a line's final node. OPEN_ARROW_LABEL is tried first so the label text of
 # `A -- charges --> B` is consumed as part of the arrow, never mistaken for node `charges`.
 ARROW_LABEL = r"(?:" + OPEN_ARROW_LABEL + r"|" + ARROW + r"\s*(?:\|[^|]*\|)?)"
 STEP = re.compile(r"(" + NODE + r")\s*" + SHAPE + r"\s*(?:(" + ARROW_LABEL + r"))?")
-NODE_DECL = re.compile(r"^\s*([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*$", re.MULTILINE)
+NODE_DECL = re.compile(r"^\s*([A-Za-z0-9_.\-]+)\s*" + _SHAPE + r"\s*$", re.MULTILINE)
+# A sequence message: solid/dotted arrows ending `>`, `>>`, `x` (lost), or `)` (async),
+# optionally bidirectional and with a `+`/`-` activation marker on the target.
+SEQ_MSG = re.compile(r"^\s*([A-Za-z0-9_]+)\s*(?:<<)?--?(?:>>|>|x|\))\s*[+-]?\s*([A-Za-z0-9_]+)\s*:", re.MULTILINE)
+SEPARATOR = re.compile(r"^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$")
 PARTICIPANT = re.compile(r"^\s*(?:participant|actor)\s+([A-Za-z0-9_.\-]+)", re.MULTILINE)
 # `%%` starts a mermaid comment that runs to end of line; stripped before any parsing so a
 # commented-out edge is never read as a live one.
@@ -129,11 +137,22 @@ def find_edges(body: str) -> list[tuple[str, str]]:
     once per line catches only the first edge of either form and silently drops the rest."""
     edges: list[tuple[str, str]] = []
     for line in body.splitlines():
+        if "&" in line:
+            edges.extend(_group_edges(line))
+            continue
         steps = [(m.group(1), m.group(2) is not None) for m in STEP.finditer(line)]
         for (node, had_arrow), (nxt, _) in zip(steps, steps[1:], strict=False):
             if had_arrow:
                 edges.append((node, nxt))
     return edges
+
+
+def _group_edges(line: str) -> list[tuple[str, str]]:
+    """Edges of a line using `&` groups (`a & b --> c --> d & e`): every node of one group
+    connects to every node of the next."""
+    parts = re.split(r"\s*(?:" + ARROW_LABEL + r")\s*", line)
+    groups = [[m.group(0) for p in part.split("&") if (m := re.match(NODE, p.strip()))] for part in parts]
+    return [(a, b) for left, right in zip(groups, groups[1:], strict=False) for a in left for b in right]
 
 
 def diagram_kind(body: str) -> str | None:
@@ -146,10 +165,10 @@ def diagram_blocks(text: str) -> list[dict]:
     """Every fenced diagram block: its body, language, and absolute start line."""
     blocks = []
     for m in FENCE.finditer(text):
-        lang = m.group(1).lower()
+        lang = m.group(2).lower()
         if lang not in DIAGRAM_LANGS:
             continue
-        blocks.append({"lang": lang, "body": m.group(2), "line": line_of(text, m.start())})
+        blocks.append({"lang": lang, "body": m.group(3), "line": line_of(text, m.start())})
     return blocks
 
 
@@ -163,7 +182,8 @@ def graph_entities(body: str) -> tuple[set[str], list[tuple[str, str]], set[str]
     `decision{approve?}` diamond legitimately has no table row, and flagging it would train
     reviewers to ignore the category that also catches a genuinely missing component."""
     body = CLASS_SHORTHAND.sub("", COMMENT.sub("", body))
-    edges = [(a, b) for a, b in find_edges(body) if a.lower() not in RESERVED and b.lower() not in RESERVED]
+    raw = SEQ_MSG.findall(body) if diagram_kind(body) == "sequencediagram" else find_edges(body)
+    edges = [(a, b) for a, b in raw if a.lower() not in RESERVED and b.lower() not in RESERVED]
     nodes = {n for edge in edges for n in edge}
     for rx in (NODE_DECL, PARTICIPANT):
         for name in rx.findall(body):
@@ -187,28 +207,25 @@ def table_entities(text: str) -> set[str]:
     diagram" — noise that trains reviewers to skim the category."""
     stripped = FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
     entities: set[str] = set()
-    header: list[str] = []
-    prev_was_row = False
-    for raw in stripped.splitlines():
-        line = raw.strip()
-        if not line.startswith("|"):
-            prev_was_row = False
-            header = []
+    lines = [raw.strip() for raw in stripped.splitlines()]
+    header: list[str] | None = None
+    for i, line in enumerate(lines):
+        if header is not None and "|" in line:
+            if SEPARATOR.match(line):
+                continue
+            cells = _cells(line)
+            if header[0] in _NON_ENTITY_COLUMNS or not cells[0]:
+                continue
+            name = _bare(cells[0])
+            if name and _is_identifier_like(name):
+                entities.add(name)
             continue
-        cells = [c.strip() for c in line.strip("|").split("|")]
-        if set(line) <= set("|-: "):
-            prev_was_row = True  # separator: the row before it was the header
-            continue
-        if not prev_was_row:
-            header = [_bare(c).lower() for c in cells]  # header row
-            continue
-        if header and header[0] in _NON_ENTITY_COLUMNS:
-            continue
-        if not cells or not cells[0]:
-            continue
-        name = _bare(cells[0])
-        if name and _is_identifier_like(name):
-            entities.add(name)
+        header = None
+        # GFM: a header row is any piped line followed by a delimiter row; the outer pipes
+        # are optional, so `Component | Owner` / `---|---` is a table too.
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if "|" in line and "|" in nxt and SEPARATOR.match(nxt):
+            header = [_bare(c).lower() for c in _cells(line)]
     return entities
 
 
@@ -239,6 +256,10 @@ def _is_identifier_like(name: str) -> bool:
     if name.endswith("?") or name.endswith("."):
         return False
     return len(name.split()) <= 4
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
 def _bare(cell: str) -> str:
