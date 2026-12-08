@@ -58,16 +58,45 @@ PARTICIPANT = re.compile(r"^\s*(?:participant|actor)\s+([A-Za-z0-9_.\-]+)", re.M
 # A node drawn as a decision diamond `id{...}` or hexagon `id{{...}}` is flow control, not a
 # component — captured anywhere it appears, even inline on an edge line.
 GATEWAY_DECL = re.compile(r"([A-Za-z0-9_.\-]+)\{\{?[^}]*\}\}?")
-DIRECTIVE = re.compile(
-    r"^\s*(graph|flowchart|sequenceDiagram|stateDiagram(?:-v2)?|classDiagram|erDiagram)\b"
-)
+DIRECTIVE = re.compile(r"^\s*(graph|flowchart|sequenceDiagram|stateDiagram(?:-v2)?|classDiagram|erDiagram)\b")
 # Mermaid keywords and layout directions that are never entity names.
 RESERVED = {
-    "graph", "flowchart", "subgraph", "end", "sequencediagram", "statediagram",
-    "statediagram-v2", "classdiagram", "erdiagram", "participant", "actor", "note",
-    "loop", "alt", "else", "opt", "par", "and", "rect", "activate", "deactivate",
-    "lr", "rl", "tb", "bt", "td", "direction", "class", "click", "style", "linkstyle",
-    "classdef", "state", "title", "accdescr", "acctitle",
+    "graph",
+    "flowchart",
+    "subgraph",
+    "end",
+    "sequencediagram",
+    "statediagram",
+    "statediagram-v2",
+    "classdiagram",
+    "erdiagram",
+    "participant",
+    "actor",
+    "note",
+    "loop",
+    "alt",
+    "else",
+    "opt",
+    "par",
+    "and",
+    "rect",
+    "activate",
+    "deactivate",
+    "lr",
+    "rl",
+    "tb",
+    "bt",
+    "td",
+    "direction",
+    "class",
+    "click",
+    "style",
+    "linkstyle",
+    "classdef",
+    "state",
+    "title",
+    "accdescr",
+    "acctitle",
 }
 
 
@@ -82,7 +111,7 @@ def find_edges(body: str) -> list[tuple[str, str]]:
     edges: list[tuple[str, str]] = []
     for line in body.splitlines():
         steps = [(m.group(1), m.group(2) is not None) for m in STEP.finditer(line)]
-        for (node, had_arrow), (nxt, _) in zip(steps, steps[1:]):
+        for (node, had_arrow), (nxt, _) in zip(steps, steps[1:], strict=False):
             if had_arrow:
                 edges.append((node, nxt))
     return edges
@@ -114,11 +143,7 @@ def graph_entities(body: str) -> tuple[set[str], list[tuple[str, str]], set[str]
     purposes, but must not be cross-checked against a component table: a
     `decision{approve?}` diamond legitimately has no table row, and flagging it would train
     reviewers to ignore the category that also catches a genuinely missing component."""
-    edges = [
-        (a, b)
-        for a, b in find_edges(body)
-        if a.lower() not in RESERVED and b.lower() not in RESERVED
-    ]
+    edges = [(a, b) for a, b in find_edges(body) if a.lower() not in RESERVED and b.lower() not in RESERVED]
     nodes = {n for edge in edges for n in edge}
     for rx in (NODE_DECL, PARTICIPANT):
         for name in rx.findall(body):
@@ -169,8 +194,20 @@ def table_entities(text: str) -> set[str]:
 
 # First-column headers whose values are prose or labels, never diagram nodes.
 _NON_ENTITY_COLUMNS = {
-    "assumption", "question", "open question", "risk", "wave", "wave / step", "step",
-    "wave / phase", "phase", "term", "rule", "finding", "criterion", "criteria",
+    "assumption",
+    "question",
+    "open question",
+    "risk",
+    "wave",
+    "wave / step",
+    "step",
+    "wave / phase",
+    "phase",
+    "term",
+    "rule",
+    "finding",
+    "criterion",
+    "criteria",
 }
 
 
@@ -210,10 +247,13 @@ def check(text: str) -> dict:
 
         if not nodes and not edges:
             if DIRECTIVE.search(block["body"]) or not block["body"].strip():
-                findings.append({
-                    "category": "unparsed_diagram", "location": loc,
-                    "detail": "diagram block declares no nodes or edges",
-                })
+                findings.append(
+                    {
+                        "category": "unparsed_diagram",
+                        "location": loc,
+                        "detail": "diagram block declares no nodes or edges",
+                    }
+                )
             continue
 
         # Self-edges and duplicate edges are dependency-graph concepts, checked only for
@@ -225,26 +265,35 @@ def check(text: str) -> dict:
         if diagram_kind(block["body"]) in ("graph", "flowchart"):
             for a, b in edges:
                 if a == b:
-                    findings.append({
-                        "category": "self_edge", "location": loc,
-                        "detail": f"{a!r} depends on itself",
-                    })
+                    findings.append(
+                        {
+                            "category": "self_edge",
+                            "location": loc,
+                            "detail": f"{a!r} depends on itself",
+                        }
+                    )
             seen: set[tuple[str, str]] = set()
             for a, b in edges:
                 key = (a, b)
                 if key in seen:
-                    findings.append({
-                        "category": "duplicate_edge", "location": loc,
-                        "detail": f"edge {a} -> {b} declared more than once",
-                    })
+                    findings.append(
+                        {
+                            "category": "duplicate_edge",
+                            "location": loc,
+                            "detail": f"edge {a} -> {b} declared more than once",
+                        }
+                    )
                 seen.add(key)
 
         connected = {n for edge in edges for n in edge}
         for n in sorted(nodes - connected):
-            findings.append({
-                "category": "orphan_node", "location": loc,
-                "detail": f"{n!r} is declared but has no edges",
-            })
+            findings.append(
+                {
+                    "category": "orphan_node",
+                    "location": loc,
+                    "detail": f"{n!r} is declared but has no edges",
+                }
+            )
 
         # Cross-check names against tables only when this graph overlaps them at all. A
         # graph whose nodes are entirely absent from every table is describing a different
@@ -257,10 +306,13 @@ def check(text: str) -> dict:
                 for n in sorted(nodes):
                     # Gateways are flow control, not components — never cross-checked.
                     if _norm(n) not in table_norm and _norm(n) not in gateway_norm:
-                        findings.append({
-                            "category": "undeclared_node", "location": loc,
-                            "detail": f"{n!r} appears in the diagram but in no table row",
-                        })
+                        findings.append(
+                            {
+                                "category": "undeclared_node",
+                                "location": loc,
+                                "detail": f"{n!r} appears in the diagram but in no table row",
+                            }
+                        )
 
     # Deliberately not checked: a table row naming something no diagram draws. On real
     # documents that fires constantly and almost always wrongly — a page with one
@@ -296,8 +348,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = check(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError) as error:
-            result = {"ok": False, "error": f"could not read {path}: {error}",
-                      "findings": [], "total_findings": 0}
+            result = {"ok": False, "error": f"could not read {path}: {error}", "findings": [], "total_findings": 0}
             checked = False
 
     out = json.dumps(result, indent=2)
@@ -309,4 +360,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        # Piped output on Windows defaults to a legacy code page, not UTF-8.
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())

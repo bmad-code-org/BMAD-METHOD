@@ -76,9 +76,7 @@ class CheckDiagramTest(unittest.TestCase):
         self.assertIn("self_edge", self.cats(check(text)))
 
     def test_duplicate_edge_caught(self):
-        text = CLEAN.replace(
-            "  gateway --> ledger", "  gateway --> ledger\n  gateway --> ledger"
-        )
+        text = CLEAN.replace("  gateway --> ledger", "  gateway --> ledger\n  gateway --> ledger")
         self.assertIn("duplicate_edge", self.cats(check(text)))
 
     def test_distinct_ids_with_similar_names_not_self_edge(self):
@@ -205,9 +203,7 @@ sequenceDiagram
             "```mermaid\nflowchart LR\n  subgraph core\n  end\n",
         )
         result = check(text)
-        self.assertEqual(
-            [f for f in result["findings"] if "subgraph" in f["detail"].lower()], []
-        )
+        self.assertEqual([f for f in result["findings"] if "subgraph" in f["detail"].lower()], [])
 
     def test_pipes_inside_code_blocks_are_not_tables(self):
         text = CLEAN + "\n```bash\ncat x | grep y\n```\n"
@@ -248,7 +244,9 @@ sequenceDiagram
     def test_prose_tables_are_not_entity_lists(self):
         # an Assumptions table's first column is prose; treating each row as an entity
         # would invent a phantom "missing from the diagram" finding per assumption
-        text = CLEAN + """
+        text = (
+            CLEAN
+            + """
 ## Assumptions
 
 | Assumption | If false |
@@ -261,13 +259,16 @@ sequenceDiagram
 | --- | --- |
 | Does notifier have external subscribers? | notifier retirement |
 """
+        )
         result = check(text)
         self.assertEqual(result["total_findings"], 0, result["findings"])
 
     def test_graph_on_a_different_layer_is_not_cross_checked(self):
         # a build graph naming generated artifacts overlaps no table on purpose;
         # flagging every node would be noise
-        text = CLEAN + """
+        text = (
+            CLEAN
+            + """
 ## Build Graph
 
 ```mermaid
@@ -275,10 +276,9 @@ graph LR
   shared-lib --> gateway-v2
 ```
 """
-        result = check(text)
-        self.assertEqual(
-            [f for f in result["findings"] if f["category"] == "undeclared_node"], []
         )
+        result = check(text)
+        self.assertEqual([f for f in result["findings"] if f["category"] == "undeclared_node"], [])
 
     def test_partial_overlap_still_flags_the_omission(self):
         # a graph that names two known components and one unknown is the real case
