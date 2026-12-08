@@ -52,7 +52,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | Your project | What to do |
 | --- | --- |
 | v6.8 to v6.12, with planning files you want to keep, such as `epics.md`, `sprint-status.yaml`, or dated PRD and architecture folders | Migrate it, as described below |
-| v6.0 to v6.4 | Start fresh in v7 at your next clean epic boundary |
+| v6.0 to v6.4 | Start fresh in v7 at your next clean epic boundary, rather than migrating twice |
 | In the middle of an epic | Finish the epic first, then migrate at the epic boundary |
 | Built on Game Dev Studio | Stay on v6 until its v7 module ships |
 | Not ready to move | Keep updating v6.12 with `npx bmad-method@6 install`; the v6 documentation stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) |
