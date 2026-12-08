@@ -37,19 +37,21 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-FENCE = re.compile(r"^```(\w+)[^\n]*\n(.*?)^```", re.DOTALL | re.MULTILINE)
+# Up to three spaces of indent, CommonMark's ceiling for a fence: a mermaid block nested in a
+# list item is still a block, while four or more spaces is an indented code sample.
+FENCE = re.compile(r"^ {0,3}```(\w+)[^\n]*\n(.*?)^ {0,3}```", re.DOTALL | re.MULTILINE)
 DIAGRAM_LANGS = {"mermaid"}
 # Arrow alternation is longest-first: `->` placed before `-->` would match the first two
 # characters and leave `-` as the target node.
-ARROW = r"(?:-\.->|-->>|==>|-->|---|->>|=>|->)"
-# A label word between `--`/`-.`/`==` and a closing arrow (`A -- charges --> B`): no arrow
-# or pipe character, so the regex can't swallow the real arrow as part of the "word".
-_LABEL_WORD = r"[^\s\-.=>|]+"
-# The open-edge-with-text form. Requires at least one label word, so a plain `-->`/`---`
-# (no text) never matches here and falls through to ARROW unchanged.
-OPEN_ARROW_LABEL = (
-    r"(?:--|-\.|==)\s*" + _LABEL_WORD + r"(?:\s+" + _LABEL_WORD + r")*\s*(?:-\.->|-->>|==>|-->|->>|=>|->|---|\.->)"
-)
+ARROW = r"(?:<-->|-\.->|-->>|==>|-->|---|->>|=>|->)"
+# The closing arrow of an open-edge-with-text (`A -- charges --> B`).
+_CLOSE = r"(?:-\.->|-->>|==>|-->|->>|=>|->|---|\.->)"
+# A label word is any run of non-space characters (hyphens allowed: `top-up`) that is not
+# itself the closing arrow, so the label ends at the first standalone arrow token.
+_LABEL_WORD = r"(?!" + _CLOSE + r"(?:\s|$))[^\s|]+"
+# The open-edge-with-text form. The opener must be followed by whitespace, so a plain
+# `-->`/`---` (no text) never matches here and falls through to ARROW unchanged.
+OPEN_ARROW_LABEL = r"(?:--|-\.|==)\s+" + _LABEL_WORD + r"(?:\s+" + _LABEL_WORD + r")*\s+" + _CLOSE
 # A node is an identifier, or `[*]` — mermaid's pseudo-state marking a state diagram's
 # initial/final transition (`[*] --> Ready`, `Ready --> [*]`). `-` and `.` are allowed only
 # between name characters, so an unspaced `A-->B` leaves the arrow's dashes to ARROW.
@@ -73,7 +75,9 @@ CLASS_SHORTHAND = re.compile(r":::[A-Za-z0-9_-]+")
 # A node drawn as a decision diamond `id{...}` or hexagon `id{{...}}` is flow control, not a
 # component — captured anywhere it appears, even inline on an edge line.
 GATEWAY_DECL = re.compile(r"([A-Za-z0-9_.\-]+)\{\{?[^}]*\}\}?")
-DIRECTIVE = re.compile(r"^\s*(graph|flowchart|sequenceDiagram|stateDiagram(?:-v2)?|classDiagram|erDiagram)\b")
+# Only the kinds the parser understands. A classDiagram/erDiagram block matches nothing here,
+# so it is neither parsed nor reported as unparsed.
+DIRECTIVE = re.compile(r"^\s*(graph|flowchart|sequenceDiagram|stateDiagram(?:-v2)?)\b")
 # Mermaid keywords and layout directions that are never entity names.
 RESERVED = {
     "graph",

@@ -318,6 +318,41 @@ graph LR
         result = check(text)
         self.assertEqual([f for f in result["findings"] if "missing" in f["detail"]], [])
 
+    def test_class_and_er_diagrams_are_not_flagged_unparsed(self):
+        # the parser doesn't understand these kinds; silence beats a bogus finding
+        for body in ("classDiagram\n  Animal <|-- Dog", "erDiagram\n  CUSTOMER ||--o{ ORDER : places"):
+            result = check(f"# Doc\n\n```mermaid\n{body}\n```\n")
+            self.assertEqual(result["total_findings"], 0, result["findings"])
+
+    def test_bidirectional_edge_parsed(self):
+        text = CLEAN.replace("  gateway --> ledger", "  gateway <--> ledger")
+        result = check(text)
+        self.assertNotIn("unparsed_diagram", self.cats(result))
+        self.assertEqual(result["total_findings"], 0, result["findings"])
+
+    def test_hyphenated_edge_label_not_read_as_node(self):
+        for label in ("top-up", "read-only", "user visible", "fire-and-forget now"):
+            text = CLEAN.replace("  gateway --> ledger", f"  gateway -- {label} --> ledger")
+            result = check(text)
+            self.assertEqual(result["total_findings"], 0, (label, result["findings"]))
+
+    def test_chain_after_plain_arrow_not_swallowed_as_label(self):
+        # `a --> b --> c` must stay two edges; a label regex must not eat `> b`
+        result = check(
+            CLEAN.replace("  gateway --> ledger\n  ledger --> notifier", "  gateway --> ledger --> notifier")
+        )
+        self.assertEqual(result["total_findings"], 0, result["findings"])
+
+    def test_indented_fence_is_checked(self):
+        text = "- item\n\n  ```mermaid\n  graph LR\n    a --> a\n  ```\n"
+        result = check(text)
+        self.assertEqual(result["diagram_blocks"], 1)
+        self.assertIn("self_edge", self.cats(result))
+
+    def test_fence_indented_four_spaces_is_a_code_sample(self):
+        text = "    ```mermaid\n    graph LR\n      a --> a\n    ```\n"
+        self.assertEqual(check(text)["diagram_blocks"], 0)
+
     def test_missing_file_reports_error_not_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "out.json"

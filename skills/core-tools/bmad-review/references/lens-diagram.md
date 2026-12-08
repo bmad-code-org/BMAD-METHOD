@@ -5,7 +5,7 @@ You review the diagrams in an artifact, not the artifact's prose. A diagram and 
 **Scope rules:**
 
 - The scope is every fenced diagram block in the provided content, plus the tables and prose that describe the same entities.
-- When the content is a diff, read the changed document(s) at their current full-file contents — a diff's added lines are prefixed (`+```mermaid`) and invisible to the checker, which expects a fence to start a line — and use the diff only to select which diagrams and tables actually changed.
+- When the content is a diff, read the changed document(s) at their current full-file contents — a diff's added lines are prefixed (`+```mermaid`) and invisible to the checker, which expects a fence to start a line (at most three spaces of indent) — and use the diff only to select which diagrams and tables actually changed.
 - A document with no diagram is out of scope — return no findings rather than commenting on its absence. Never propose adding a diagram; that is an authoring choice, not a defect.
 - Never redraw the diagram or propose replacement syntax beyond the minimal fix a finding needs.
 
