@@ -17,7 +17,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | Agents | Menus that list separate skills | Specialists you talk to in plain English, who coach the document or start the skill your request needs |
 | Planning documents | Separate skills such as `bmad-prd`, `bmad-ux`, and `bmad-architecture` | Mary, John, Sally, and Winston coach the same documents, and more, through `bmad-facilitate` |
 | Epics and stories | `epics.md` and `sprint-status.yaml`, written up front by sprint planning | A [ticket tree](../reference/ticket-tree.md) that Sofia keeps, with one file per initiative, epic, and story |
-| Building | Separate skills to create each story, then build it | `bmad-build`, one story per run; builds stop at `built`, and a person marks the story done |
+| Building | `bmad-quick-dev`, or `bmad-create-story` followed by `bmad-dev-story` | `bmad-build`, one story per run; builds stop at `built`, and a person marks the story done |
 | Configuration | YAML files such as `_bmad/core/config.yaml` and `_bmad/bmm/config.yaml` | Layered TOML in `_bmad/config.toml` and `_bmad/custom/` |
 | Modules | `module.yaml`, a setup skill, and a help CSV | A module record (`bmod.toml`) that `bmad setup` registers |
 | Installer | The v6 `npx bmad-method install` | `npx bmad-method` wraps the Skills CLI; the Skills CLI and plugin marketplaces also work |
@@ -29,8 +29,8 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | v6 skill | In v7 |
 | --- | --- |
 | `bmad-help` | `bmad`, renamed |
-| The quick build skill and the skills that created and built each story | `bmad-build` |
-| The unattended build skill | `bmad-build-auto` |
+| `bmad-quick-dev`, `bmad-create-story`, `bmad-dev-story` | `bmad-build` |
+| `bmad-dev-auto` | `bmad-build-auto`, renamed |
 | `bmad-checkpoint-preview` | `bmad-walkthrough`, renamed |
 | `bmad-prd`, `bmad-create-prd`, `bmad-edit-prd`, `bmad-validate-prd` | [John](../agents/john-pm.md) (`bmad-agent-pm`) |
 | `bmad-product-brief`, `bmad-prfaq` | [Mary](../agents/mary-analyst.md) (`bmad-agent-analyst`) |
@@ -41,7 +41,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | `bmad-market-research`, `bmad-domain-research`, `bmad-technical-research` | `bmad-deep-recon` |
 | `bmad-document-project`, `bmad-generate-project-context` | `bmad-project-context` |
 | `bmad-editorial-review` and the `bmad-review-*` skills | `bmad-review`, as lenses |
-| Scrum Master, QA, solo developer, and Tech Writer agents | Retired: Sofia plans the stories, and [Amelia](../agents/amelia-dev.md) builds and tests them |
+| Scrum Master, QA, Quick Flow Solo Dev, and Tech Writer agents | Retired: Sofia plans the stories, and [Amelia](../agents/amelia-dev.md) builds and tests them |
 | BMad Builder (`bmad-agent-builder`, `bmad-workflow-builder`, `bmad-module-builder`, `bmad-eval-runner`) | [Toolsmith](../toolsmith/toolsmith.md): Smithy (`bmad-toolsmith`) and `bmad-eval` |
 | Creative Intelligence Suite (`bmad-cis-*`) | [Creative](../creative/creative.md): Clio (`bmad-creative-agent-director`) |
 
@@ -51,7 +51,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 
 | Your project | What to do |
 | --- | --- |
-| v6.8 to v6.12, with planning files you want to keep, such as `epics.md`, `sprint-status.yaml`, or dated PRD and architecture folders | Migrate it, as described below |
+| v6.5 to v6.12, with planning files you want to keep, such as `epics.md`, `sprint-status.yaml`, or dated PRD and architecture folders | Migrate it, as described below |
 | v6.0 to v6.4 | Start fresh in v7 at your next clean epic boundary, rather than migrating twice |
 | In the middle of an epic | Finish the epic first, then migrate at the epic boundary |
 | Built on Game Dev Studio | Stay on v6 until its v7 module ships |

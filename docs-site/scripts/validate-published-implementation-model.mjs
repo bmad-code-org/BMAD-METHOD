@@ -16,6 +16,9 @@ const FORBIDDEN_TERMS = [
   /快速流程|并行快线/g,
 ];
 
+// Upgrade from BMad v6 maps each retired v6 skill to its v7 replacement, so it may name them.
+const PAGES_ALLOWED_TO_NAME_RETIRED_SKILLS = new Set(['start/upgrade-from-v6/index.html']);
+
 export function validatePublishedImplementationModel(siteDir) {
   const findings = findObsoleteImplementationTerms(siteDir);
   if (findings.length > 0) {
@@ -28,6 +31,7 @@ export function findObsoleteImplementationTerms(siteDir) {
   const findings = [];
 
   for (const filePath of getPublishedTextFiles(siteDir)) {
+    if (PAGES_ALLOWED_TO_NAME_RETIRED_SKILLS.has(path.relative(siteDir, filePath).split(path.sep).join('/'))) continue;
     const content = fs.readFileSync(filePath, 'utf-8');
     for (const pattern of FORBIDDEN_TERMS) {
       for (const match of content.matchAll(pattern)) {

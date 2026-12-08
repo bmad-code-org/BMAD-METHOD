@@ -42,6 +42,18 @@ describe('validatePublishedImplementationModel', () => {
     }
   });
 
+  it('lets the v6 upgrade page name retired v6 skills', () => {
+    const siteDir = makeSiteDir();
+    try {
+      const page = path.join(siteDir, 'start', 'upgrade-from-v6');
+      fs.mkdirSync(page, { recursive: true });
+      fs.writeFileSync(path.join(page, 'index.html'), '<html><body><p>bmad-quick-dev is now bmad-build</p></body></html>\n');
+      validatePublishedImplementationModel(siteDir);
+    } finally {
+      fs.rmSync(siteDir, { recursive: true, force: true });
+    }
+  });
+
   it('scans nested subdirectories recursively', () => {
     const siteDir = makeSiteDir();
     try {
