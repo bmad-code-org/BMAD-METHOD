@@ -14,7 +14,6 @@ It reads a markdown artifact and reports, as compact JSON on stdout:
 
   - unparsed_diagram   a fenced diagram block whose body declares no nodes or edges
   - undeclared_node    a node in the graph with no row in any table in the document
-  - untraced_row       a table row naming an entity that appears in no graph
   - self_edge          a node that depends on itself
   - duplicate_edge     the same directed edge declared twice
   - orphan_node        a declared node with no edges at all
@@ -43,6 +42,14 @@ DIAGRAM_LANGS = {"mermaid"}
 # Arrow alternation is longest-first: `->` placed before `-->` would match the first two
 # characters and leave `-` as the target node.
 ARROW = r"(?:-\.->|-->>|==>|-->|---|->>|=>|->)"
+# A label word between `--`/`-.`/`==` and a closing arrow (`A -- charges --> B`): no arrow
+# or pipe character, so the regex can't swallow the real arrow as part of the "word".
+_LABEL_WORD = r"[^\s\-.=>|]+"
+# The open-edge-with-text form. Requires at least one label word, so a plain `-->`/`---`
+# (no text) never matches here and falls through to ARROW unchanged.
+OPEN_ARROW_LABEL = (
+    r"(?:--|-\.|==)\s*" + _LABEL_WORD + r"(?:\s+" + _LABEL_WORD + r")*\s*(?:-\.->|-->>|==>|-->|->>|=>|->|---|\.->)"
+)
 # A node is an identifier, or `[*]` — mermaid's pseudo-state marking a state diagram's
 # initial/final transition (`[*] --> Ready`, `Ready --> [*]`). `-` and `.` are allowed only
 # between name characters, so an unspaced `A-->B` leaves the arrow's dashes to ARROW.
@@ -50,11 +57,19 @@ NODE = r"(?:\[\*\]|[A-Za-z0-9_]+(?:[.\-][A-Za-z0-9_]+)*)"
 SHAPE = r"(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?"
 # One arrow plus its optional edge label. Mandatory within the group so a match's group(2)
 # is None exactly when no arrow followed — the signal `find_edges` uses to tell a chain
-# step from a line's final node.
-ARROW_LABEL = ARROW + r"\s*(?:\|[^|]*\|)?"
+# step from a line's final node. OPEN_ARROW_LABEL is tried first so the label text of
+# `A -- charges --> B` is consumed as part of the arrow, never mistaken for node `charges`.
+ARROW_LABEL = r"(?:" + OPEN_ARROW_LABEL + r"|" + ARROW + r"\s*(?:\|[^|]*\|)?)"
 STEP = re.compile(r"(" + NODE + r")\s*" + SHAPE + r"\s*(?:(" + ARROW_LABEL + r"))?")
 NODE_DECL = re.compile(r"^\s*([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*$", re.MULTILINE)
 PARTICIPANT = re.compile(r"^\s*(?:participant|actor)\s+([A-Za-z0-9_.\-]+)", re.MULTILINE)
+# `%%` starts a mermaid comment that runs to end of line; stripped before any parsing so a
+# commented-out edge is never read as a live one.
+COMMENT = re.compile(r"%%.*$", re.MULTILINE)
+# `nodeId:::className` applies a CSS class to a node — not a node of its own. Stripped
+# before parsing so the class name is never mistaken for a node (`orders:::hot --> billing`
+# must not surface `hot`).
+CLASS_SHORTHAND = re.compile(r":::[A-Za-z0-9_-]+")
 # A node drawn as a decision diamond `id{...}` or hexagon `id{{...}}` is flow control, not a
 # component — captured anywhere it appears, even inline on an edge line.
 GATEWAY_DECL = re.compile(r"([A-Za-z0-9_.\-]+)\{\{?[^}]*\}\}?")
@@ -143,6 +158,7 @@ def graph_entities(body: str) -> tuple[set[str], list[tuple[str, str]], set[str]
     purposes, but must not be cross-checked against a component table: a
     `decision{approve?}` diamond legitimately has no table row, and flagging it would train
     reviewers to ignore the category that also catches a genuinely missing component."""
+    body = CLASS_SHORTHAND.sub("", COMMENT.sub("", body))
     edges = [(a, b) for a, b in find_edges(body) if a.lower() not in RESERVED and b.lower() not in RESERVED]
     nodes = {n for edge in edges for n in edge}
     for rx in (NODE_DECL, PARTICIPANT):

@@ -297,6 +297,27 @@ graph LR
         result = check(text)
         self.assertEqual([f for f in result["findings"] if "gate" in f["detail"]], [])
 
+    def test_edge_label_text_not_read_as_node(self):
+        # `A -- charges --> B` is an edge labeled "charges", not three nodes; `charges`
+        # must never surface as a node, let alone an undeclared one
+        text = CLEAN.replace("  gateway --> ledger", "  gateway -- charges --> ledger")
+        result = check(text)
+        self.assertEqual([f for f in result["findings"] if "charges" in f["detail"]], [])
+
+    def test_class_shorthand_not_read_as_node(self):
+        # `orders:::hot` applies a CSS class named "hot" to node `orders` — `hot` is not
+        # a node and must never surface as one, undeclared or otherwise
+        text = CLEAN.replace("  gateway --> ledger", "  gateway:::hot --> ledger")
+        result = check(text)
+        self.assertEqual([f for f in result["findings"] if "hot" in f["detail"]], [])
+
+    def test_commented_out_edge_not_parsed(self):
+        # a `%%` comment runs to end of line; an edge inside one is not live and must not
+        # be parsed, let alone flagged
+        text = CLEAN.replace("```mermaid\ngraph LR\n", "```mermaid\ngraph LR\n  %% gateway --> missing\n")
+        result = check(text)
+        self.assertEqual([f for f in result["findings"] if "missing" in f["detail"]], [])
+
     def test_missing_file_reports_error_not_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "out.json"
