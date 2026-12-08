@@ -201,6 +201,317 @@ starlight-toc h2,
   max-width: none;
 }
 
+/* Visually hidden helper for screen-reader diagram descriptions and live status.
+   Declared outside Starlight's cascade layers so `.sl-markdown-content` sibling
+   spacing never shifts hidden elements into the flow. */
+.sr-only,
+.sl-markdown-content .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Quiet Foundry actions under the page title for plain-text Markdown access. */
+.bmad-agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.05rem;
+}
+
+.bmad-agent-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.65rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--bmad-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--sl-color-gray-2);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.bmad-agent-action:hover {
+  border-color: var(--bmad-accent);
+  color: var(--sl-color-white);
+  background: var(--sl-color-gray-7);
+}
+
+.bmad-agent-action[data-state='copied'] {
+  border-color: var(--bmad-green);
+  color: var(--bmad-green);
+}
+
+.bmad-agent-action[data-state='error'] {
+  border-color: var(--bmad-signal);
+  color: var(--bmad-signal);
+}
+
+:root[data-theme='dark'] .bmad-agent-action[data-state='copied'] {
+  border-color: #6fcf97;
+  color: #6fcf97;
+}
+
+:root[data-theme='dark'] .bmad-agent-action[data-state='error'] {
+  border-color: #e88a80;
+  color: #e88a80;
+}
+
+.bmad-diagram-figure {
+  margin-inline: 0;
+  margin-bottom: 0;
+}
+
+/* ---------------------------------------------------------------
+   Pro Tips Wall & Tip Metadata
+   Foundry ground + hairline discipline: 1px rules, 2px corners,
+   zero shadows, zero hover lifts.
+   --------------------------------------------------------------- */
+.bmad-tip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  margin-top: 0.9rem;
+  font-family: var(--bmad-mono);
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-2);
+}
+
+.bmad-tip-meta-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bmad-tip-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.45rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 2px;
+  font-family: var(--bmad-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bmad-accent);
+  background: var(--sl-color-gray-7);
+}
+
+.bmad-tip-credit {
+  font-family: var(--bmad-mono);
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3);
+}
+
+.bmad-tip-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.45rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--bmad-mono);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--sl-color-gray-2);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.bmad-tip-tag:hover {
+  border-color: var(--bmad-accent);
+  color: var(--sl-color-white);
+  background: var(--sl-color-gray-7);
+}
+
+.bmad-tips-wall {
+  margin-block: 1.75rem 2.5rem;
+}
+
+.bmad-tips-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.bmad-tips-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.bmad-tips-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3125rem 0.65rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--bmad-mono);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--sl-color-gray-2);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.bmad-tips-chip:hover {
+  border-color: var(--bmad-accent);
+  color: var(--sl-color-white);
+  background: var(--sl-color-gray-7);
+}
+
+.bmad-tips-chip[aria-pressed='true'] {
+  border-color: var(--bmad-accent);
+  background: var(--bmad-accent);
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .bmad-tips-chip[aria-pressed='true'] {
+  color: var(--bmad-dark);
+}
+
+.bmad-tips-chip-count {
+  opacity: 0.78;
+}
+
+.bmad-tips-status {
+  margin: 0;
+  font-family: var(--bmad-mono);
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3);
+}
+
+.bmad-tips-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 44rem) {
+  .bmad-tips-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bmad-tip-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.15rem 1.25rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 2px;
+  background: var(--sl-color-bg);
+  transition: border-color 0.18s ease;
+}
+
+.bmad-tip-card[hidden] {
+  display: none;
+}
+
+.bmad-tip-card:hover {
+  border-color: var(--bmad-accent);
+}
+
+.bmad-tip-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+}
+
+.bmad-tip-card-title {
+  margin: 0.7rem 0 0;
+  font-family: var(--bmad-sans);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.bmad-tip-card-title a {
+  color: var(--sl-color-white);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.bmad-tip-card-title a:hover {
+  color: var(--bmad-accent);
+}
+
+.bmad-tip-card-desc {
+  margin: 0.55rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--sl-color-text);
+}
+
+.bmad-tip-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: auto;
+  padding-top: 0.95rem;
+}
+
+.bmad-tip-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.bmad-tip-card-md {
+  font-family: var(--bmad-mono);
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3);
+  text-decoration: none;
+  padding: 0.125rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.bmad-tip-card-md:hover {
+  color: var(--bmad-accent);
+  border-color: var(--sl-color-hairline);
+}
+
 /* The home page is the masthead band: display type, a lead, then a hairline
    closing the band, the way every section on the marketing site closes.
    Starlight reserves a 4fr column for a hero image; there is none here, so the

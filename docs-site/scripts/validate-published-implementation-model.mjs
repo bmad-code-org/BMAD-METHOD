@@ -46,6 +46,6 @@ export function findObsoleteImplementationTerms(siteDir) {
 function getPublishedTextFiles(dir) {
   return fs
     .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(?:html|txt|xml|json|svg)$/i.test(entry.name))
+    .filter((entry) => entry.isFile() && /\.(?:html|md|txt|xml|json|svg)$/i.test(entry.name))
     .map((entry) => path.join(entry.parentPath, entry.name));
 }

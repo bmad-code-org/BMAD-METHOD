@@ -1,0 +1,174 @@
+---
+/**
+ * Interactive Foundry Pro Tips Wall rendered on `/tips/`.
+ *
+ * Reads all `docs/tips/*.md` entries from Starlight's content collection at build
+ * time so every tip renders statically with zero JS required, then progressively
+ * enhances tag filter chips and `?tag=` deep links on the client.
+ */
+import { getCollection } from 'astro:content';
+import { getMarkdownTwinHref, normalizeBasePath } from '../lib/agent-docs.mjs';
+
+const TIP_ORDER = [
+  'tips/conversational-bmad-routing',
+  'tips/inline-skill-steering-and-modes',
+  'tips/external-cli-second-opinion',
+  'tips/agents-md-only-and-ide-guardrails',
+  'tips/large-input-ingest-and-single-file-indexing',
+];
+
+const TAG_ORDER = ['routing', 'steering', 'reviews', 'context', 'ingest'];
+
+const TAG_LABELS: Record<string, string> = {
+  routing: 'Routing',
+  steering: 'Steering',
+  reviews: 'Reviews',
+  context: 'Context',
+  ingest: 'Ingest',
+};
+
+const base = normalizeBasePath(import.meta.env.BASE_URL);
+const allDocs = await getCollection('docs', ({ id, data }) => id.startsWith('tips/') && data.draft !== true);
+
+const tips = allDocs
+  .map((entry) => ({
+    id: entry.id,
+    title: entry.data.title,
+    description: entry.data.description ?? '',
+    tags: (entry.data.tags ?? []).map((tag) => tag.toLowerCase()),
+    contributor: entry.data.contributor ?? '',
+    validated: entry.data.validated ?? '',
+    href: `${base}${entry.id}/`,
+    mdHref: getMarkdownTwinHref(entry.id, base),
+  }))
+  .sort((a, b) => {
+    const ai = TIP_ORDER.indexOf(a.id);
+    const bi = TIP_ORDER.indexOf(b.id);
+    const aRank = ai === -1 ? Number.MAX_SAFE_INTEGER : ai;
+    const bRank = bi === -1 ? Number.MAX_SAFE_INTEGER : bi;
+    return aRank !== bRank ? aRank - bRank : a.id.localeCompare(b.id);
+  });
+
+const tagCounts = new Map<string, number>();
+for (const tip of tips) {
+  for (const tag of tip.tags) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+
+const tags = [...tagCounts.keys()].sort((a, b) => {
+  const ai = TAG_ORDER.indexOf(a);
+  const bi = TAG_ORDER.indexOf(b);
+  const aRank = ai === -1 ? Number.MAX_SAFE_INTEGER : ai;
+  const bRank = bi === -1 ? Number.MAX_SAFE_INTEGER : bi;
+  return aRank !== bRank ? aRank - bRank : a.localeCompare(b);
+});
+
+const formatTag = (tag: string) => TAG_LABELS[tag] ?? tag.charAt(0).toUpperCase() + tag.slice(1);
+---
+
+<section class="bmad-tips-wall not-content" aria-label="Pro Tips catalog" data-tips-wall>
+  <div class="bmad-tips-toolbar">
+    <div class="bmad-tips-chips" role="toolbar" aria-label="Filter pro tips by topic">
+      <button type="button" class="bmad-tips-chip" data-tip-filter="all" aria-pressed="true">
+        All <span class="bmad-tips-chip-count">({tips.length})</span>
+      </button>
+      {
+        tags.map((tag) => (
+          <button type="button" class="bmad-tips-chip" data-tip-filter={tag} aria-pressed="false">
+            {formatTag(tag)} <span class="bmad-tips-chip-count">({tagCounts.get(tag)})</span>
+          </button>
+        ))
+      }
+    </div>
+    <p class="bmad-tips-status" role="status" aria-live="polite" data-tips-status>
+      Showing {tips.length} of {tips.length} tips
+    </p>
+  </div>
+
+  <div class="bmad-tips-grid">
+    {
+      tips.map((tip) => (
+        <article class="bmad-tip-card" data-tip-card data-tip-tags={tip.tags.join(',')}>
+          <div class="bmad-tip-card-meta">
+            {tip.validated && <span class="bmad-tip-badge">{tip.validated}</span>}
+            {tip.contributor && <span class="bmad-tip-credit">Credit: {tip.contributor}</span>}
+          </div>
+          <h2 class="bmad-tip-card-title">
+            <a href={tip.href}>{tip.title}</a>
+          </h2>
+          {tip.description && <p class="bmad-tip-card-desc">{tip.description}</p>}
+          <div class="bmad-tip-card-footer">
+            <div class="bmad-tip-card-tags">
+              {tip.tags.map((tag) => (
+                <button type="button" class="bmad-tip-tag" data-tip-filter={tag} aria-label={`Filter by ${formatTag(tag)}`}>
+                  #{tag}
+                </button>
+              ))}
+            </div>
+            <a class="bmad-tip-card-md" href={tip.mdHref} type="text/markdown" aria-label={`Plain text Markdown for ${tip.title}`}>
+              .md
+            </a>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  for (const wall of document.querySelectorAll<HTMLElement>('[data-tips-wall]')) {
+    const chips = [...wall.querySelectorAll<HTMLButtonElement>('.bmad-tips-chips [data-tip-filter]')];
+    const cards = [...wall.querySelectorAll<HTMLElement>('[data-tip-card]')];
+    const status = wall.querySelector<HTMLElement>('[data-tips-status]');
+    const validTags = new Set(chips.map((chip) => chip.dataset.tipFilter ?? 'all'));
+
+    const applyFilter = (rawTag: string, syncUrl = true) => {
+      const active = validTags.has(rawTag) ? rawTag : 'all';
+
+      for (const chip of chips) {
+        chip.setAttribute('aria-pressed', String(chip.dataset.tipFilter === active));
+      }
+
+      let visible = 0;
+      for (const card of cards) {
+        const cardTags = (card.dataset.tipTags ?? '').split(',').filter(Boolean);
+        const matches = active === 'all' || cardTags.includes(active);
+        card.hidden = !matches;
+        if (matches) visible++;
+      }
+
+      if (status) {
+        status.textContent =
+          active === 'all'
+            ? `Showing ${visible} of ${cards.length} tips`
+            : `Showing ${visible} of ${cards.length} tips tagged #${active}`;
+      }
+
+      if (syncUrl) {
+        const url = new URL(window.location.href);
+        if (active === 'all') {
+          url.searchParams.delete('tag');
+        } else {
+          url.searchParams.set('tag', active);
+        }
+        window.history.replaceState({}, '', url);
+      }
+    };
+
+    wall.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-tip-filter]') : null;
+      if (!target) return;
+      const requested = target.dataset.tipFilter ?? 'all';
+      const currentlyActive = chips.find((chip) => chip.getAttribute('aria-pressed') === 'true')?.dataset.tipFilter;
+      // Clicking an active card tag toggles back to all
+      const next = target.classList.contains('bmad-tip-tag') && currentlyActive === requested ? 'all' : requested;
+      applyFilter(next, true);
+    });
+
+    const initialTag = new URLSearchParams(window.location.search).get('tag');
+    if (initialTag) {
+      applyFilter(initialTag.toLowerCase(), false);
+    }
+  }
+</script>

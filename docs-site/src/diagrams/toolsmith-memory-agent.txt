@@ -1,0 +1,35 @@
+Diagram: A memory agent's life
+
+Session lifecycle:
+1. Born once
+   ->
+2. First Breath: learns who you are
+   ->
+3. Wakes: reloads itself
+   ->
+4. Works with you: writes as it goes
+   ->
+5. Sleeps: context clears
+   -> (next session) -> loops back to Wakes
+
+Persistent storage panels:
+- Sanctum (its memory):
+  - Who it is
+  - What it remembers
+  - What you handed it
+  - What it can do
+- Dominion (its areas):
+  - Areas it owns or tends: a journal, a workspace, a few folders
+
+Storage interactions:
+- First Breath -> Sanctum: builds it
+- Sanctum -> Wakes: reloads
+- Works with you -> Sanctum: about you
+- Works with you -> Dominion: the work
+
+PULSE (optional scheduled autonomy):
+1. Wakes on a schedule: nobody at the keyboard
+   ->
+2. Tends memory: distills and merges (writes back to Sanctum)
+   ->
+3. Its own tasks: what you set it to do

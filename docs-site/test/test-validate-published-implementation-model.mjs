@@ -42,7 +42,7 @@ describe('validatePublishedImplementationModel', () => {
     }
   });
 
-  it('scans nested subdirectories recursively', () => {
+  it('scans nested subdirectories recursively across HTML and Markdown twins', () => {
     const siteDir = makeSiteDir();
     try {
       const nested = path.join(siteDir, 'guide', 'deep');
@@ -52,6 +52,16 @@ describe('validatePublishedImplementationModel', () => {
         () => validatePublishedImplementationModel(siteDir),
         (error) => {
           assert.match(error.message, /guide[\\/]deep[\\/]index\.html:2: bmad-dev-auto/);
+          return true;
+        },
+      );
+
+      fs.rmSync(path.join(nested, 'index.html'));
+      fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy quick-flow note\n');
+      assert.throws(
+        () => validatePublishedImplementationModel(siteDir),
+        (error) => {
+          assert.match(error.message, /guide[\\/]deep[\\/]page\.md:3: quick-flow/);
           return true;
         },
       );

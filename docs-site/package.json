@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build-docs.mjs",
+    "check:agent-docs": "node scripts/check-agent-docs.mjs",
     "dev": "astro dev",
     "export-readme-diagrams": "node scripts/export-readme-diagrams.mjs",
     "fix-links": "node scripts/fix-doc-links.js",

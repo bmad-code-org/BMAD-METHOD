@@ -176,9 +176,13 @@ Ask for `bmad status` (or run `npx bmad-method status`) to check installed modul
 - **[Build Your First Change](https://docs.bmad-method.org/start/build-your-first-change/)** — Install BMad and build a small project end to end.
 - **[How BMad Works](https://docs.bmad-method.org/start/how-bmad-works/)** — The four stages, the ticket that is the spec at each level, and where your work starts.
 - **[Start in an Existing Codebase](https://docs.bmad-method.org/existing-codebases/start-in-an-existing-codebase/)** — Add BMad to an existing repository.
+- **[Pro Tips](https://docs.bmad-method.org/tips/)** — Short, battle-tested BMad V7.1+ workflow patterns from Brian and the community.
 - **[Meet the Agents](https://docs.bmad-method.org/agents/agents/)** — Specialist agents across analysis, product, UX, architecture, and development.
 - **[Add Modules](https://docs.bmad-method.org/customize/add-modules/)** — Add, update, or build optional modules.
 - **[Customize BMad](https://docs.bmad-method.org/customize/customize-bmad/)** — Tailor skills, templates, and rules to your project or team.
+
+> [!TIP]
+> **Free Visual BMad V7 Field Guides:** Want visual walkthroughs and deep-dive playbooks alongside the docs? Browse the free visual [BMad V7 Field Guides](https://blog.bmadcode.com) on the BMad Code blog, and [subscribe free](https://blog.bmadcode.com/#/portal/signup) to receive future Field Guides as they release.
 
 ## Community
 

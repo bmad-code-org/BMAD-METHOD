@@ -1,0 +1,14 @@
+Diagram: Four development paths use the same delivery pattern
+Subtitle: ONE DELIVERY PATTERN, RIGHT-SIZED FOUR WAYS. Larger paths add context and repeat smaller units.
+
+1. TRIVIAL (Obvious and low risk)
+   Change -> Edit -> Verify
+
+2. ONE SESSION (One coherent implementation unit)
+   Intent -> Build (plan, build, review) -> Result
+
+3. EPIC-SIZED (One outcome, several Build units)
+   Intent -> Spec -> Stories -> Build x stories (one unit per story) -> Integrate -> retrospect (judge the combined result)
+
+4. PROJECT-SIZED (Several epics or roughly 20+ sessions)
+   Intent -> Shared contracts (product, UX, tech) -> Epics -> Epic path x epics (spec, stories, Build, retro) -> Integrated product

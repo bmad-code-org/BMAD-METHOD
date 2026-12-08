@@ -1,0 +1,32 @@
+Diagram: The bmad-walkthrough run
+
+Inputs (either enters Orientation):
+- bmad-build plan file -> Orientation
+- PR / commit branch -> Orientation
+
+Stages:
+1. Orientation
+   - Intent summary
+   - Surface area stats
+   ->
+2. Walkthrough
+   - Organized by concern
+   - Clickable path:line stops
+   ->
+3. Detail Pass
+   - Highest blast radius first
+   - "dig into [area]" for a deep dive
+   ->
+4. Testing
+   - Manual observations
+   - See it working
+   ->
+5. Wrap-Up
+
+Optional bypass:
+- Walkthrough -> (early exit) -> Wrap-Up (skips Detail Pass and Testing)
+
+Outcomes from Wrap-Up:
+- Approve (positive)
+- Rework (warning: ask for rework)
+- Discuss (neutral: open a discussion)

@@ -1,0 +1,26 @@
+---
+/**
+ * Extends Starlight's MarkdownContent wrapper to mount the interactive
+ * Foundry Pro Tips Wall on the `/tips/` hub while keeping `docs/tips/index.md`
+ * pure Markdown with a lossless plain-text `.md` twin.
+ */
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import ProTipsWall from './ProTipsWall.astro';
+
+const { entry } = Astro.locals.starlightRoute;
+const isTipsHub = entry.id === 'tips';
+---
+
+<Default>
+  {
+    isTipsHub ? (
+      <>
+        {entry.data.description && <p class="bmad-tips-lead">{entry.data.description}</p>}
+        <ProTipsWall />
+        <slot />
+      </>
+    ) : (
+      <slot />
+    )
+  }
+</Default>

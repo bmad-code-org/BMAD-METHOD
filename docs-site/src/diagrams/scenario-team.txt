@@ -1,0 +1,26 @@
+Diagram: Plan a Feature as a Team, step by step
+
+Initiative planning:
+1. [PLAN] John: the PRD, validated
+   ->
+2. [PLAN] Sofia: initiative, two epics
+   -> (optional)
+3. [PLAN] Sally: shared design (optional)
+   -> (optional)
+4. [PLAN] Winston: shared decisions (optional)
+   ->
+
+For each epic:
+5. [PLAN] Sofia: refine the epic
+   -> (optional)
+6. [PLAN] Sally, Winston: only what's new (optional)
+   ->
+7. [PLAN] Sofia: stories, on the board
+   ->
+8. [BUILD] Amelia: build each story
+   -> (optional)
+9. [BUILD, optional] Amelia: review if production (adds a review for production work unless the build ran a thorough one)
+   ->
+10. [LEARN] Amelia: retrospective
+    ->
+11. [LEARN] Sofia: validate and close
