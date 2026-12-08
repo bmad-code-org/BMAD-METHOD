@@ -1,0 +1,120 @@
+---
+title: 'Upgrade from BMad v6'
+description: What changed between BMad v6 and v7, which v7 agent or skill replaces each v6 skill, and how to migrate a v6 project or start fresh.
+---
+
+Use this page to move a BMad v6 project to v7: what changed, which v7 agent or skill replaces each v6 skill, and how to migrate your planning files or start fresh.
+
+## What Changed
+
+v6 planned every epic and story up front. v7 keeps what you decide in one ticket tree and plans each epic when work on it starts.
+
+![Side by side: v6 runs a brief, PRD, UX, and architecture, then sprint planning writes every epic and story up front, then each story is created, built, and reviewed, then the epic retrospective; v7 writes the initiative, with a PRD, UX, and architecture only when it needs them, plans stories only for the epic that is starting while later epics stay outlines, builds those stories one at a time, runs the retrospective, and moves to the next epic](/diagrams/v6-to-v7.svg)
+
+| Area | v6 | v7 |
+| --- | --- | --- |
+| Where you start | `bmad-help` points you to a skill | [The BMad Agent](./the-bmad-agent.md) (`bmad`) answers questions, runs setup, updates, and migrations, and names the next step |
+| Agents | Menus that list separate skills | Specialists you talk to in plain English, who coach the document or start the skill your request needs |
+| Planning documents | Separate skills such as `bmad-prd`, `bmad-ux`, and `bmad-architecture` | Mary, John, Sally, and Winston coach the same documents, and more, through `bmad-facilitate` |
+| Epics and stories | `epics.md` and `sprint-status.yaml`, written up front by sprint planning | A [ticket tree](../reference/ticket-tree.md) that Sofia keeps, with one file per initiative, epic, and story |
+| Building | Separate skills to create each story, then build it | `bmad-build`, one story per run; builds stop at `built`, and a person marks the story done |
+| Configuration | YAML files such as `_bmad/core/config.yaml` and `_bmad/bmm/config.yaml` | Layered TOML in `_bmad/config.toml` and `_bmad/custom/` |
+| Modules | `module.yaml`, a setup skill, and a help CSV | A module record (`bmod.toml`) that `bmad setup` registers |
+| Installer | The v6 `npx bmad-method install` | `npx bmad-method` wraps the Skills CLI; the Skills CLI and plugin marketplaces also work |
+
+## Where Each v6 Skill Went
+
+`bmad setup` offers to delete retired skills it finds and moves your customizations for renamed ones.
+
+| v6 skill | In v7 |
+| --- | --- |
+| `bmad-help` | `bmad`, renamed |
+| The quick build skill and the skills that created and built each story | `bmad-build` |
+| The unattended build skill | `bmad-build-auto` |
+| `bmad-checkpoint-preview` | `bmad-walkthrough`, renamed |
+| `bmad-prd`, `bmad-create-prd`, `bmad-edit-prd`, `bmad-validate-prd` | [John](../agents/john-pm.md) (`bmad-agent-pm`) |
+| `bmad-product-brief`, `bmad-prfaq` | [Mary](../agents/mary-analyst.md) (`bmad-agent-analyst`) |
+| `bmad-ux`, `bmad-create-ux-design` | [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) |
+| `bmad-architecture`, `bmad-create-architecture` | [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) |
+| `bmad-spec`, `bmad-sprint-planning`, `bmad-sprint-status`, `bmad-create-epics-and-stories`, `bmad-check-implementation-readiness` | [Sofia](../agents/sofia-po.md) (`bmad-agent-po`) |
+| `bmad-correct-course` | Sofia: tell her "this changed, what now" |
+| `bmad-market-research`, `bmad-domain-research`, `bmad-technical-research` | `bmad-deep-recon` |
+| `bmad-document-project`, `bmad-generate-project-context` | `bmad-project-context` |
+| `bmad-editorial-review` and the `bmad-review-*` skills | `bmad-review`, as lenses |
+| Scrum Master, QA, solo developer, and Tech Writer agents | Retired: Sofia plans the stories, and [Amelia](../agents/amelia-dev.md) builds and tests them |
+| BMad Builder (`bmad-agent-builder`, `bmad-workflow-builder`, `bmad-module-builder`, `bmad-eval-runner`) | [Toolsmith](../toolsmith/toolsmith.md): Smithy (`bmad-toolsmith`) and `bmad-eval` |
+| Creative Intelligence Suite (`bmad-cis-*`) | [Creative](../creative/creative.md): Clio (`bmad-creative-agent-director`) |
+
+`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, `bmad-qa-generate-e2e-tests`, and `bmad-customize` keep their names, and several of them were rebuilt. If you customized any of them, `bmad setup` flags overrides that no longer apply.
+
+## Choose Your Path
+
+| Your project | What to do |
+| --- | --- |
+| v6.8 to v6.12, with planning files you want to keep, such as `epics.md`, `sprint-status.yaml`, or dated PRD and architecture folders | Migrate it, as described below |
+| v6.0 to v6.4 | Start fresh in v7 at your next clean epic boundary |
+| In the middle of an epic | Finish the epic first, then migrate at the epic boundary |
+| Built on Game Dev Studio | Stay on v6 until its v7 module ships |
+| Not ready to move | Keep updating v6.12 with `npx bmad-method@6 install`; the v6 documentation stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) |
+
+## Migrate a v6 Project
+
+:::note[Prerequisites]
+- A v6 project with `_bmad/` and its output folder, `_bmad-output/` by default
+- Git, or another way to copy both folders
+:::
+
+### 1. Back Up Your Project
+
+Commit `_bmad/` and your output folder, or copy both somewhere safe. Setup and the migration each back up what they change, but only your own copy covers everything.
+
+### 2. Install v7
+
+Run `npx bmad-method` and choose your modules, as described in [Install BMad](./install-bmad.md). The installer recognizes a v6 project and warns you before it upgrades.
+
+### 3. Run Setup
+
+Open your coding tool and ask `/bmad setup`. It lists what v6 left behind, such as old configuration keys, installer files, and customizations v7 no longer reads, and offers to remove them after it copies `_bmad/` to a backup folder. It also offers to delete retired skills. When it finds v6 planning files, it offers the v6-to-v7 migration in the same run.
+
+### 4. Migrate Your Planning Files
+
+Say yes when setup offers the migration, or ask `/bmad migrate` later. The migration copies `_bmad/` and your planning folders into `.v6-v7-migration-backup-<datetime>/`, asks where your planning content lives, and shows a plan. It changes nothing else until you approve.
+
+Once you approve, the migration:
+
+- Turns your v6 planning folder into a v7 initiative and moves each document folder whole, with its name kept
+- Turns `epics.md` and `sprint-status.yaml` into a ticket tree, with each story's v6 build record as its plan
+- Keeps the v6 tracking files unchanged in `archive-v6/`
+- Sets the new initiative as active
+- Moves files with `git mv` when they are under Git, so their history follows them
+
+It records the plan and its checks in `migration-v6-v7/migration-v6-v7.md`.
+
+### 5. Check the Result
+
+Read the migration record, then ask `/bmad What's next?`. BMad reads the new ticket tree and names the next step.
+
+## What You Get
+
+```text
+_bmad-output/
+  initiative-<name>/
+    initiative-<name>.md       # the initiative, built from your v6 planning
+    prd-<name>-<date>/         # each v6 document folder, moved whole
+    tickets/
+      tickets.toml             # your epics, in build order
+      epic-<name>/
+        epic-<name>.md
+        tickets/
+          tickets.toml         # the epic's stories, in build order
+          story-<name>-plan.md # the v6 build record, now the story's plan
+    archive-v6/                # v6 tracking files, unchanged
+  migration-v6-v7/
+    migration-v6-v7.md         # the plan and what was checked
+```
+
+## Tips
+
+- Customizations that replaced agent menu items by two-letter code no longer match, because v7 agents have no menu codes. Rewrite them with `bmad-customize`.
+- An override that still sets `review_layers` stops the skill from starting. v7 uses `workflow.review` instead.
+- If you built a module with BMad Builder, convert it with [Migrate an Old Module](../toolsmith/migrate-an-old-module.md).
