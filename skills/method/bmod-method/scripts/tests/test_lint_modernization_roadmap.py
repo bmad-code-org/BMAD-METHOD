@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # ///
 """Tests for lint_modernization_roadmap.py.
 
-Run: uv run --python 3.11 skills/method/bmod-method/doc-templates/scripts/tests/test_lint_modernization_roadmap.py
+Run: uv run --python 3.11 skills/method/bmod-method/scripts/tests/test_lint_modernization_roadmap.py
 
 The roadmap under test: a clean roadmap lints empty; the linter catches exactly the
 mechanical defects a prompt is unreliable at — a cutover cycle, a Retire with no
@@ -103,10 +103,7 @@ DECOMMISSION_ROW = (
     "| notify-svc | 0 jobs for 7d | Schedules ported, parity verified"
     " | 14d elapsed | claims-intake on native eventing |\n"
 )
-RAMP_ROW = (
-    "| wave-2 / 10% | Error rate <= baseline + 0.1%"
-    " | Error rate > baseline + 0.5% |"
-)
+RAMP_ROW = "| wave-2 / 10% | Error rate <= baseline + 0.1% | Error rate > baseline + 0.5% |"
 
 
 def cats(result):
@@ -126,28 +123,76 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         )
         self.assertIn("wave_cycle", cats(lint(text)))
 
+    def test_chained_cutover_cycle_caught(self):
+        # `a --> b --> a` on one line is a cycle too; a regex that matches once per line
+        # would see only the first edge and miss it
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            "  claims-db --> claims-intake --> claims-db",
+        )
+        self.assertIn("wave_cycle", cats(lint(text)))
+
+    def test_unspaced_cutover_cycle_caught(self):
+        # `a-->b-->a` is valid mermaid; a node pattern that admits `-` swallows the arrow's
+        # dashes, sees no edges, and reports an empty graph instead of the cycle
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            "  claims-db-->claims-intake-->claims-db",
+        )
+        result = lint(text)
+        self.assertIn("wave_cycle", cats(result))
+        self.assertNotIn("empty_graph", cats(result))
+
+    def test_unspaced_acyclic_cutover_passes(self):
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            "  claims-db-->claims-intake-->notify-svc",
+        )
+        self.assertTrue(lint(text)["ok"], lint(text)["findings"])
+
+    def test_semicolon_separated_edges_both_parsed(self):
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            "  claims-db --> claims-intake; claims-intake --> notify-svc",
+        )
+        result = lint(text)
+        self.assertNotIn("empty_graph", cats(result))
+        self.assertNotIn("wave_cycle", cats(result))
+
     def test_retire_without_decommission_criteria_caught(self):
         text = CLEAN.replace(DECOMMISSION_ROW, "")
+        self.assertIn("retire_no_criteria", cats(lint(text)))
+
+    def test_retire_with_name_only_decommission_row_caught(self):
+        # a row that names the component but leaves every required cell blank is not a
+        # decommission decision
+        text = CLEAN.replace(
+            DECOMMISSION_ROW,
+            "| notify-svc | | | | |\n",
+        )
         self.assertIn("retire_no_criteria", cats(lint(text)))
 
     def test_progressive_ramp_without_criteria_caught(self):
         text = CLEAN.replace(RAMP_ROW + "\n", "")
         self.assertIn("ramp_no_criteria", cats(lint(text)))
 
+    def test_ramp_row_present_but_empty_caught(self):
+        # a row naming the wave but leaving both threshold cells blank must not count as
+        # coverage — it is the same defect as no row at all
+        text = CLEAN.replace(RAMP_ROW, "| wave-2 / 10% | | |")
+        self.assertIn("ramp_no_criteria", cats(lint(text)))
+
     def test_identical_advance_and_rollback_thresholds_caught(self):
         # advance and rollback fire at different times; identical values mean one is wrong
         text = CLEAN.replace(
             RAMP_ROW,
-            "| wave-2 / 10% | Error rate <= baseline + 0.1%"
-            " | Error rate <= baseline + 0.1% |",
+            "| wave-2 / 10% | Error rate <= baseline + 0.1% | Error rate <= baseline + 0.1% |",
         )
         self.assertIn("ramp_no_criteria", cats(lint(text)))
 
     def test_gap_without_strategy_caught(self):
         text = CLEAN.replace(
-            "### claims-db — Replatform\n\n"
-            "- **Rollout mechanism:** Direct cutover\n"
-            "- **Risk tier:** Medium\n\n",
+            "### claims-db — Replatform\n\n- **Rollout mechanism:** Direct cutover\n- **Risk tier:** Medium\n\n",
             "",
         )
         self.assertIn("orphan_component", cats(lint(text)))
@@ -173,9 +218,7 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         self.assertNotIn("orphan_component", cats(lint(text)))
 
     def test_empty_cutover_graph_caught(self):
-        text = CLEAN.replace(
-            "  claims-db --> claims-intake\n  claims-intake --> notify-svc\n", ""
-        )
+        text = CLEAN.replace("  claims-db --> claims-intake\n  claims-intake --> notify-svc\n", "")
         self.assertIn("empty_graph", cats(lint(text)))
 
     def test_placeholder_marker_caught(self):
@@ -192,8 +235,7 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         # and the block is falsely reported empty
         text = CLEAN.replace(
             "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
-            "  claims-db -->|shares data| claims-intake\n"
-            "  claims-intake -->|calls| claims-db",
+            "  claims-db -->|shares data| claims-intake\n  claims-intake -->|calls| claims-db",
         )
         result = lint(text)
         self.assertIn("wave_cycle", cats(result))
@@ -203,8 +245,7 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         # a node shape on the source (`a[Label] --> b`) must not defeat edge parsing
         text = CLEAN.replace(
             "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
-            "  claims-db[Claims DB] --> claims-intake\n"
-            "  claims-intake --> claims-db",
+            "  claims-db[Claims DB] --> claims-intake\n  claims-intake --> claims-db",
         )
         self.assertIn("wave_cycle", cats(lint(text)))
 
@@ -225,17 +266,29 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         )
         self.assertIn("ramp_no_criteria", cats(lint(text)))
 
+    def test_rejected_ramp_in_alternatives_not_flagged(self):
+        # only the chosen rollout mechanism makes a component a ramp; naming a rejected
+        # ramp under "Alternatives considered" must not demand ramp criteria for it
+        text = CLEAN.replace(
+            "- **Rollout mechanism:** Direct cutover\n- **Risk tier:** Medium",
+            "- **Rollout mechanism:** Direct cutover\n- **Risk tier:** Medium\n"
+            "- **Alternatives considered:** Progressive ramp — rejected, the store cannot split writes",
+        )
+        result = lint(text)
+        self.assertTrue(result["ok"], result["findings"])
+
     def test_missing_document_reports_error_not_crash(self):
         # exit code is always 0 — findings and errors travel in the JSON
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "out.json"
-            self.assertEqual(
-                main(["/nonexistent-roadmap.md", "-o", str(report)]), 0
-            )
-            payload = json.loads(report.read_text())
+            self.assertEqual(main(["/nonexistent-roadmap.md", "-o", str(report)]), 0)
+            payload = json.loads(report.read_text(encoding="utf-8-sig"))
         self.assertFalse(payload["ok"])
         self.assertIn("not found", payload["error"])
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     unittest.main()

@@ -105,10 +105,7 @@ DECOMMISSION_ROW = (
     "| notify-svc | 0 jobs for 7d | Schedules ported, parity verified"
     " | 14d elapsed | claims-intake on native eventing |\n"
 )
-RAMP_ROW = (
-    "| wave-2 / 10% | Error rate <= baseline + 0.1%"
-    " | Error rate > baseline + 0.5% |"
-)
+RAMP_ROW = "| wave-2 / 10% | Error rate <= baseline + 0.1% | Error rate > baseline + 0.5% |"
 
 
 def cats(result):
@@ -191,16 +188,13 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         # advance and rollback fire at different times; identical values mean one is wrong
         text = CLEAN.replace(
             RAMP_ROW,
-            "| wave-2 / 10% | Error rate <= baseline + 0.1%"
-            " | Error rate <= baseline + 0.1% |",
+            "| wave-2 / 10% | Error rate <= baseline + 0.1% | Error rate <= baseline + 0.1% |",
         )
         self.assertIn("ramp_no_criteria", cats(lint(text)))
 
     def test_gap_without_strategy_caught(self):
         text = CLEAN.replace(
-            "### claims-db — Replatform\n\n"
-            "- **Rollout mechanism:** Direct cutover\n"
-            "- **Risk tier:** Medium\n\n",
+            "### claims-db — Replatform\n\n- **Rollout mechanism:** Direct cutover\n- **Risk tier:** Medium\n\n",
             "",
         )
         self.assertIn("orphan_component", cats(lint(text)))
@@ -226,9 +220,7 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         self.assertNotIn("orphan_component", cats(lint(text)))
 
     def test_empty_cutover_graph_caught(self):
-        text = CLEAN.replace(
-            "  claims-db --> claims-intake\n  claims-intake --> notify-svc\n", ""
-        )
+        text = CLEAN.replace("  claims-db --> claims-intake\n  claims-intake --> notify-svc\n", "")
         self.assertIn("empty_graph", cats(lint(text)))
 
     def test_placeholder_marker_caught(self):
@@ -245,8 +237,7 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         # and the block is falsely reported empty
         text = CLEAN.replace(
             "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
-            "  claims-db -->|shares data| claims-intake\n"
-            "  claims-intake -->|calls| claims-db",
+            "  claims-db -->|shares data| claims-intake\n  claims-intake -->|calls| claims-db",
         )
         result = lint(text)
         self.assertIn("wave_cycle", cats(result))
@@ -256,8 +247,7 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         # a node shape on the source (`a[Label] --> b`) must not defeat edge parsing
         text = CLEAN.replace(
             "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
-            "  claims-db[Claims DB] --> claims-intake\n"
-            "  claims-intake --> claims-db",
+            "  claims-db[Claims DB] --> claims-intake\n  claims-intake --> claims-db",
         )
         self.assertIn("wave_cycle", cats(lint(text)))
 
@@ -290,12 +280,10 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         self.assertTrue(result["ok"], result["findings"])
 
     def test_missing_document_reports_error_not_crash(self):
-        # findings and errors travel in the JSON; a missing document is a non-zero exit
+        # exit code is always 0 — findings and errors travel in the JSON
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "out.json"
-            self.assertEqual(
-                main(["/nonexistent-roadmap.md", "-o", str(report)]), 1
-            )
+            self.assertEqual(main(["/nonexistent-roadmap.md", "-o", str(report)]), 0)
             payload = json.loads(report.read_text())
         self.assertFalse(payload["ok"])
         self.assertIn("not found", payload["error"])

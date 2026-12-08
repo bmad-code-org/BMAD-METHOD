@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # ///
 """lint-modernization-roadmap — the mechanical half of roadmap integrity, done deterministically.
 
@@ -26,6 +26,7 @@ mermaid graphs don't trip false positives AND reported line numbers still line u
 real file. Reported lines are absolute file lines (frontmatter offset added). Exit code is
 always 0 — findings travel in the JSON; the caller decides what to do with them.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,21 +36,22 @@ import sys
 from pathlib import Path
 
 HEADING = re.compile(r"^#{1,6}\s", re.MULTILINE)
+SECTION_HEADING = re.compile(r"^#{1,2}\s", re.MULTILINE)
 FENCE = re.compile(r"```.*?```", re.DOTALL)
 PLACEHOLDER_WORD = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b")
 TEMPLATE_TOKEN = re.compile(r"\{[a-z_][a-z0-9_ /.-]*\}")
 STRATEGY_HEADING = re.compile(r"^###\s+(.+?)\s+—\s+(Rehost|Replatform|Refactor|Rebuild|Replace|Retire)\s*$", re.M)
-# Edge parsing survives realistic mermaid: longest-arrow-first alternation, optional node
-# shapes on the source (`a[Label] --> b`), and optional edge labels (`a -->|shares data| b`).
-# A naive `id --> id` regex silently drops decorated edges — missing cycles and falsely
-# reporting an empty graph.
+ROLLOUT_MECHANISM = re.compile(r"^-\s*\*\*Rollout mechanism:\*\*\s*(.+)$", re.MULTILINE)
+# Edge parsing survives realistic mermaid: chained statements (`a --> b --> c`), unspaced
+# arrows (`a-->b-->c`), semicolon-separated statements on one line, node shapes on the
+# source (`a[Label] --> b`), and edge labels (`a -->|shares data| b`). A naive per-line
+# `id --> id` regex only ever finds the first edge on a line and can swallow a following
+# arrow's dashes as part of a greedy node name — missing cycles and falsely reporting an
+# empty graph.
 ARROW = r"(?:-\.->|-->>|==>|-->|---|->>|=>|->)"
-MERMAID_EDGE = re.compile(
-    r"^[ \t]*([A-Za-z0-9_.\-]+?)\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})?\s*"
-    + ARROW
-    + r"\s*(?:\|[^|]*\|)?\s*([A-Za-z0-9_.\-]+)",
-    re.MULTILINE,
-)
+ARROW_RE = re.compile(ARROW)
+EDGE_LABEL_PREFIX = re.compile(r"^\s*\|[^|]*\|\s*")
+NODE_ID = re.compile(r"[A-Za-z0-9_.\-]+")
 SECTION_BUILD_GRAPH = "Build graph"
 SECTION_CUTOVER = "Cutover graph"
 SECTION_WAVES = "Wave sequencing"
@@ -76,7 +78,7 @@ def split_frontmatter(text: str) -> tuple[str, str, int]:
     if lines and lines[0] == "---":
         for i in range(1, len(lines)):
             if lines[i] == "---":
-                return "\n".join(lines[1:i]), "\n".join(lines[i + 1:]), i + 1
+                return "\n".join(lines[1:i]), "\n".join(lines[i + 1 :]), i + 1
     return "", text, 0
 
 
@@ -98,11 +100,15 @@ def _cells(row: str) -> list[str]:
 
 
 def section_rows(body: str, name: str) -> list[list[str]]:
-    """Data rows of the first markdown table under `## name` (fences blanked)."""
+    """Data rows of the first markdown table under `## name` (fences blanked).
+
+    Only a level-1/2 heading opens or closes a section: a deeper subheading (`###` and
+    below) placed ahead of the table — a `### Notes` aside, say — is section content, not
+    a boundary, and must not drop the table that follows it."""
     scan = blank_fences(body)
     rows, in_sec, header_seen = [], False, False
     for raw in scan.splitlines():
-        if HEADING.match(raw):
+        if SECTION_HEADING.match(raw):
             if in_sec and rows:
                 break
             in_sec = re.match(rf"^##\s+{re.escape(name)}\b", raw) is not None
@@ -127,15 +133,59 @@ def fenced_blocks(body: str, lang: str) -> list[tuple[str, int]]:
     return out
 
 
+def _node_id(chunk: str) -> str | None:
+    """Pull the leading node id out of a chunk between arrows, dropping a leading edge
+    label (`|...|`) and any trailing shape (`[...]`, `(...)`, `{...}`)."""
+    chunk = EDGE_LABEL_PREFIX.sub("", chunk).strip()
+    m = NODE_ID.match(chunk)
+    return m.group(0) if m else None
+
+
+def _mermaid_statements(content: str) -> list[str]:
+    """Mermaid statements in a block: one per line, further split on `;`, with `%%`
+    comments stripped. `graph LR` and bare declarations yield no arrow and drop out."""
+    stmts = []
+    for line in content.splitlines():
+        line = line.split("%%", 1)[0]
+        for part in line.split(";"):
+            part = part.strip()
+            if part:
+                stmts.append(part)
+    return stmts
+
+
+def parse_mermaid_edges(content: str) -> list[tuple[str, str]]:
+    """Directed edges from mermaid content, chaining `a --> b --> c` into (a, b), (b, c)
+    and parsing unspaced arrows (`a-->b-->c`) without one edge's node id swallowing the
+    next edge's arrow."""
+    edges = []
+    for stmt in _mermaid_statements(content):
+        chunks = ARROW_RE.split(stmt)
+        if len(chunks) < 2:
+            continue
+        ids = [_node_id(c) for c in chunks]
+        for a, b in zip(ids, ids[1:], strict=False):
+            if a and b:
+                edges.append((a, b))
+    return edges
+
+
 def find_placeholders(body: str, offset: int) -> list[dict]:
     findings = []
     scan = blank_fences(body)
-    for rx, label, sev in ((PLACEHOLDER_WORD, "placeholder marker", "high"),
-                           (TEMPLATE_TOKEN, "possible unfilled template token (verify)", "low")):
+    for rx, label, sev in (
+        (PLACEHOLDER_WORD, "placeholder marker", "high"),
+        (TEMPLATE_TOKEN, "possible unfilled template token (verify)", "low"),
+    ):
         for m in rx.finditer(scan):
-            findings.append({"category": "placeholder", "severity": sev,
-                             "detail": f"{label}: {m.group(0)!r}",
-                             "location": f"line {offset + line_of(scan, m.start())}"})
+            findings.append(
+                {
+                    "category": "placeholder",
+                    "severity": sev,
+                    "detail": f"{label}: {m.group(0)!r}",
+                    "location": f"line {offset + line_of(scan, m.start())}",
+                }
+            )
     return findings
 
 
@@ -143,13 +193,20 @@ def find_retire_without_criteria(body: str, offset: int) -> list[dict]:
     """Every component marked Retire needs a Decommission Criteria row.
     'A retirement with no criteria is not yet a decision.'"""
     findings = []
-    decommissioned = {_norm(r[0]) for r in section_rows(body, SECTION_DECOMMISSION) if r and r[0]}
+    # A row naming the component but leaving every criteria cell blank is not a decision —
+    # require at least one filled cell beyond the name.
+    decommissioned = {_norm(r[0]) for r in section_rows(body, SECTION_DECOMMISSION) if r and r[0] and any(r[1:])}
     for m in STRATEGY_HEADING.finditer(blank_fences(body)):
         comp, strat = m.group(1).strip(), m.group(2)
         if strat == "Retire" and _norm(comp) not in decommissioned:
-            findings.append({"category": "retire_no_criteria", "severity": "high",
-                             "detail": f"{_bare(comp)!r} is strategy Retire but has no Decommission Criteria row",
-                             "location": f"line {offset + line_of(blank_fences(body), m.start())}"})
+            findings.append(
+                {
+                    "category": "retire_no_criteria",
+                    "severity": "high",
+                    "detail": f"{_bare(comp)!r} is strategy Retire but has no Decommission Criteria row",
+                    "location": f"line {offset + line_of(blank_fences(body), m.start())}",
+                }
+            )
     return findings
 
 
@@ -165,8 +222,10 @@ def find_ramp_without_criteria(body: str, offset: int) -> list[dict]:
     findings = []
     scan = blank_fences(body)
     criteria_rows = section_rows(body, SECTION_RAMP_CRITERIA)
-    # Wave labels that have at least one criteria row (prefix before the "/ step").
-    covered_waves = {_norm(r[0].split("/")[0]) for r in criteria_rows if r and r[0]}
+    # Wave labels with at least one criteria row that actually fills both threshold cells
+    # (prefix before the "/ step") — a row naming the wave but leaving both cells blank is
+    # the same defect as no row at all.
+    covered_waves = {_norm(r[0].split("/")[0]) for r in criteria_rows if r and r[0] and len(r) >= 3 and r[1] and r[2]}
     # component -> set of wave labels it belongs to, from Wave sequencing.
     comp_waves: dict[str, set[str]] = {}
     for r in section_rows(body, SECTION_WAVES):
@@ -181,25 +240,43 @@ def find_ramp_without_criteria(body: str, offset: int) -> list[dict]:
     for m in STRATEGY_HEADING.finditer(scan):
         comp = m.group(1).strip()
         nxt = HEADING.search(scan, m.end())
-        block = scan[m.end():nxt.start()] if nxt else scan[m.end():]
-        if "progressive ramp" not in block.lower():
+        block = scan[m.end() : nxt.start()] if nxt else scan[m.end() :]
+        # Only the chosen rollout mechanism counts — a rejected ramp mentioned under
+        # "Alternatives considered" must not demand ramp criteria for this component.
+        rollout = ROLLOUT_MECHANISM.search(block)
+        if not rollout or "progressive ramp" not in rollout.group(1).lower():
             continue
         loc = f"line {offset + line_of(scan, m.start())}"
         if not criteria_rows:
-            findings.append({"category": "ramp_no_criteria", "severity": "high",
-                             "detail": f"{_bare(comp)!r} uses a progressive ramp but no Wave advance and rollback criteria rows exist",
-                             "location": loc})
+            findings.append(
+                {
+                    "category": "ramp_no_criteria",
+                    "severity": "high",
+                    "detail": f"{_bare(comp)!r} uses a progressive ramp but no Wave advance and rollback criteria rows exist",
+                    "location": loc,
+                }
+            )
             continue
         waves = comp_waves.get(_norm(comp))
         if waves and not (waves & covered_waves):
-            findings.append({"category": "ramp_no_criteria", "severity": "high",
-                             "detail": f"{_bare(comp)!r} uses a progressive ramp but its wave has no advance & rollback criteria row",
-                             "location": loc})
+            findings.append(
+                {
+                    "category": "ramp_no_criteria",
+                    "severity": "high",
+                    "detail": f"{_bare(comp)!r} uses a progressive ramp but its wave has no advance & rollback criteria row",
+                    "location": loc,
+                }
+            )
     for r in criteria_rows:
         if len(r) >= 3 and r[1] and r[1] == r[2]:
-            findings.append({"category": "ramp_no_criteria", "severity": "medium",
-                             "detail": f"step {r[0]!r} advance criteria and rollback trigger are identical; they fire at different times and must differ",
-                             "location": f"{SECTION_RAMP_CRITERIA}"})
+            findings.append(
+                {
+                    "category": "ramp_no_criteria",
+                    "severity": "medium",
+                    "detail": f"step {r[0]!r} advance criteria and rollback trigger are identical; they fire at different times and must differ",
+                    "location": f"{SECTION_RAMP_CRITERIA}",
+                }
+            )
     return findings
 
 
@@ -211,17 +288,24 @@ def find_graph_issues(body: str, offset: int) -> list[dict]:
         if idx < 0:
             continue
         nxt = body.find("\n## ", idx + 1)
-        chunk = body[idx: nxt if nxt > 0 else len(body)]
+        chunk = body[idx : nxt if nxt > 0 else len(body)]
         blocks = fenced_blocks(chunk, "mermaid")
         if not blocks:
             continue
         for content, rel in blocks:
-            edges = MERMAID_EDGE.findall(content)
-            line = offset + line_of(body, idx) + rel
+            edges = parse_mermaid_edges(content)
+            # `rel` is already 1-based relative to the chunk's own first line (the heading
+            # itself), so the heading's absolute line only adds `rel - 1` more lines.
+            line = offset + line_of(body, idx) + rel - 1
             if not edges:
-                findings.append({"category": "empty_graph", "severity": "high",
-                                 "detail": f"{label} mermaid block declares no edges",
-                                 "location": f"line ~{line}"})
+                findings.append(
+                    {
+                        "category": "empty_graph",
+                        "severity": "high",
+                        "detail": f"{label} mermaid block declares no edges",
+                        "location": f"line ~{line}",
+                    }
+                )
                 continue
             if section == SECTION_CUTOVER:
                 adj: dict[str, list[str]] = {}
@@ -229,9 +313,14 @@ def find_graph_issues(body: str, offset: int) -> list[dict]:
                     adj.setdefault(a, []).append(b)
                 cycle = _find_cycle(adj)
                 if cycle:
-                    findings.append({"category": "wave_cycle", "severity": "high",
-                                     "detail": f"cutover graph has a dependency cycle: {' -> '.join(cycle)}",
-                                     "location": f"line ~{line}"})
+                    findings.append(
+                        {
+                            "category": "wave_cycle",
+                            "severity": "high",
+                            "detail": f"cutover graph has a dependency cycle: {' -> '.join(cycle)}",
+                            "location": f"line ~{line}",
+                        }
+                    )
     return findings
 
 
@@ -246,7 +335,7 @@ def _find_cycle(adj: dict[str, list[str]]) -> list[str] | None:
         for m in adj.get(n, []):
             c = color.get(m, WHITE)
             if c == GREY:
-                return stack[stack.index(m):] + [m]
+                return stack[stack.index(m) :] + [m]
             if c == WHITE:
                 r = dfs(m)
                 if r:
@@ -278,17 +367,27 @@ def find_orphan_components(body: str, offset: int) -> list[dict]:
     strategies: set[str] = set()
     for r in section_rows(body, SECTION_GAPS):
         if r and r[0]:
-            k = _norm(r[0]); gaps.add(k); referenced.setdefault(k, _bare(r[0]))
+            k = _norm(r[0])
+            gaps.add(k)
+            referenced.setdefault(k, _bare(r[0]))
     for m in STRATEGY_HEADING.finditer(blank_fences(body)):
-        k = _norm(m.group(1)); strategies.add(k); referenced.setdefault(k, _bare(m.group(1)))
+        k = _norm(m.group(1))
+        strategies.add(k)
+        referenced.setdefault(k, _bare(m.group(1)))
     reported: set[str] = set()
 
     def report(key: str, severity: str, make_detail, section: str) -> None:
         if key in reported:
             return
         reported.add(key)
-        findings.append({"category": "orphan_component", "severity": severity,
-                         "detail": make_detail(referenced.get(key, key)), "location": section})
+        findings.append(
+            {
+                "category": "orphan_component",
+                "severity": severity,
+                "detail": make_detail(referenced.get(key, key)),
+                "location": section,
+            }
+        )
 
     # Not in Inventory is the root defect — report it before the downstream consequences.
     for c in sorted((gaps | strategies) - inventory):
@@ -312,8 +411,13 @@ def lint(text: str, document: str = "") -> dict:
     counts: dict[str, int] = {}
     for f in findings:
         counts[f["severity"]] = counts.get(f["severity"], 0) + 1
-    return {"ok": len(findings) == 0, "document": document,
-            "total_findings": len(findings), "by_severity": counts, "findings": findings}
+    return {
+        "ok": len(findings) == 0,
+        "document": document,
+        "total_findings": len(findings),
+        "by_severity": counts,
+        "findings": findings,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -328,11 +432,14 @@ def main(argv: list[str] | None = None) -> int:
         result = lint(p.read_text(encoding="utf-8"), document=str(p))
     out = json.dumps(result, indent=2)
     if args.output:
-        Path(args.output).write_text(out + "\n", encoding="utf-8")
+        Path(args.output).write_text(out + "\n", encoding="utf-8", newline="\n")
     else:
         print(out)
     return 0
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
     sys.exit(main())
