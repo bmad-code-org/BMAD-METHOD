@@ -161,6 +161,29 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         self.assertNotIn("empty_graph", cats(result))
         self.assertNotIn("wave_cycle", cats(result))
 
+    def test_lengthened_arrow_cycle_caught(self):
+        # mermaid lets authors add extra dashes to make room for a label (`--->`,
+        # `---->`); a fixed-length arrow pattern reads the extra dashes as a headless
+        # `---` plus a stray `>`, finds no edges, and reports an empty graph instead of
+        # parsing the arrow — which also hides a real cycle behind it
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            "  claims-db ---> claims-intake\n  claims-intake ----> notify-svc\n  notify-svc --> claims-db",
+        )
+        result = lint(text)
+        self.assertNotIn("empty_graph", cats(result))
+        self.assertIn("wave_cycle", cats(result))
+
+    def test_fan_out_edge_not_lost(self):
+        # `a --> b & c` fans out to two edges; a parser that only reads the node id
+        # immediately after the arrow drops the edge to `c` (here, the fan-out edge back
+        # to claims-db is what closes the cycle, so losing it would hide the cycle)
+        text = CLEAN.replace(
+            "  claims-intake --> notify-svc",
+            "  claims-intake --> notify-svc & claims-db",
+        )
+        self.assertIn("wave_cycle", cats(lint(text)))
+
     def test_retire_without_decommission_criteria_caught(self):
         text = CLEAN.replace(DECOMMISSION_ROW, "")
         self.assertIn("retire_no_criteria", cats(lint(text)))

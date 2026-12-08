@@ -44,11 +44,16 @@ STRATEGY_HEADING = re.compile(r"^###\s+(.+?)\s+—\s+(Rehost|Replatform|Refactor
 ROLLOUT_MECHANISM = re.compile(r"^-\s*\*\*Rollout mechanism:\*\*\s*(.+)$", re.MULTILINE)
 # Edge parsing survives realistic mermaid: chained statements (`a --> b --> c`), unspaced
 # arrows (`a-->b-->c`), semicolon-separated statements on one line, node shapes on the
-# source (`a[Label] --> b`), and edge labels (`a -->|shares data| b`). A naive per-line
-# `id --> id` regex only ever finds the first edge on a line and can swallow a following
-# arrow's dashes as part of a greedy node name — missing cycles and falsely reporting an
-# empty graph.
-ARROW = r"(?:-\.->|-->>|==>|-->|---|->>|=>|->)"
+# source (`a[Label] --> b`), edge labels (`a -->|shares data| b`), and lengthened arrows
+# (`a ---> b`, `a ====> b` — mermaid lets authors add dashes/equals to make room for a
+# label). A naive per-line `id --> id` regex only ever finds the first edge on a line and
+# can swallow a following arrow's dashes as part of a greedy node name — missing cycles
+# and falsely reporting an empty graph. Each branch below uses a quantifier rather than a
+# fixed dash/equals count, and is ordered so a head (`>`/`>>`) is matched greedily before
+# falling back to a headless line (`---`) — otherwise alternation's first-match-wins order
+# lets `---` consume the first three dashes of a longer `-->`-style arrow and strand the
+# trailing `>` as unparseable, which used to make `a ---> b` read as a graph with no edges.
+ARROW = r"(?:-\.-+>|-{2,}>>|={2,}>|-{2,}>|-{3,}|->>|=>|->)"
 ARROW_RE = re.compile(ARROW)
 EDGE_LABEL_PREFIX = re.compile(r"^\s*\|[^|]*\|\s*")
 NODE_ID = re.compile(r"[A-Za-z0-9_.\-]+")
@@ -133,12 +138,18 @@ def fenced_blocks(body: str, lang: str) -> list[tuple[str, int]]:
     return out
 
 
-def _node_id(chunk: str) -> str | None:
-    """Pull the leading node id out of a chunk between arrows, dropping a leading edge
-    label (`|...|`) and any trailing shape (`[...]`, `(...)`, `{...}`)."""
+def _node_ids(chunk: str) -> list[str]:
+    """Pull the node id(s) out of a chunk between arrows, dropping a leading edge label
+    (`|...|`) and any trailing shape (`[...]`, `(...)`, `{...}`) per id. A chunk can name
+    more than one node via mermaid's fan-out/fan-in `&` (`a --> b & c`, `b & c --> d`) —
+    each `&`-separated part is resolved on its own so none of them is lost."""
     chunk = EDGE_LABEL_PREFIX.sub("", chunk).strip()
-    m = NODE_ID.match(chunk)
-    return m.group(0) if m else None
+    ids = []
+    for part in chunk.split("&"):
+        m = NODE_ID.match(part.strip())
+        if m:
+            ids.append(m.group(0))
+    return ids
 
 
 def _mermaid_statements(content: str) -> list[str]:
@@ -155,18 +166,20 @@ def _mermaid_statements(content: str) -> list[str]:
 
 
 def parse_mermaid_edges(content: str) -> list[tuple[str, str]]:
-    """Directed edges from mermaid content, chaining `a --> b --> c` into (a, b), (b, c)
-    and parsing unspaced arrows (`a-->b-->c`) without one edge's node id swallowing the
-    next edge's arrow."""
+    """Directed edges from mermaid content, chaining `a --> b --> c` into (a, b), (b, c),
+    parsing unspaced arrows (`a-->b-->c`) without one edge's node id swallowing the next
+    edge's arrow, and expanding fan-out/fan-in (`a --> b & c`, `b & c --> d`) into an edge
+    per pair rather than losing every id after the first."""
     edges = []
     for stmt in _mermaid_statements(content):
         chunks = ARROW_RE.split(stmt)
         if len(chunks) < 2:
             continue
-        ids = [_node_id(c) for c in chunks]
-        for a, b in zip(ids, ids[1:], strict=False):
-            if a and b:
-                edges.append((a, b))
+        groups = [_node_ids(c) for c in chunks]
+        for left, right in zip(groups, groups[1:], strict=False):
+            for a in left:
+                for b in right:
+                    edges.append((a, b))
     return edges
 
 
