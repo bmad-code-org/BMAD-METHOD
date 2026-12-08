@@ -172,6 +172,16 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         self.assertNotIn("empty_graph", cats(result))
         self.assertIn("wave_cycle", cats(result))
 
+    def test_dotted_and_thick_arrow_cycle_caught(self):
+        # `-.->` (dotted, optionally labeled) and `==>`/`====>` (thick) are edges too
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            "  claims-db -.->|soft| claims-intake\n  claims-intake ====> notify-svc\n  notify-svc ==> claims-db",
+        )
+        result = lint(text)
+        self.assertNotIn("empty_graph", cats(result))
+        self.assertIn("wave_cycle", cats(result))
+
     def test_fan_out_edge_not_lost(self):
         # `a --> b & c` fans out to two edges; a parser that only reads the node id
         # immediately after the arrow drops the edge to `c` (here, the fan-out edge back
