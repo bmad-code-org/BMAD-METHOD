@@ -8,9 +8,12 @@
  * SVG. This component is the same behaviour for anywhere that *can* take a
  * component: an `.mdx` page, or a Starlight component override.
  *
+ * When a matching `src/diagrams/<name>.txt` sidecar exists, it also injects
+ * a visually hidden `.sr-only` description linked via `aria-describedby`.
+ *
  *   <Diagram name="build-run" />
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { labelDiagramSvg } from '../lib/diagram-svg.mjs';
 
@@ -25,7 +28,22 @@ const { name, label } = Astro.props;
 
 const dir = new URL('../diagrams/', import.meta.url);
 const rawSvg = readFileSync(fileURLToPath(new URL(`${name}.svg`, dir)), 'utf8');
-const svg = labelDiagramSvg(rawSvg, label);
+const txtPath = fileURLToPath(new URL(`${name}.txt`, dir));
+const sidecarText = existsSync(txtPath) ? readFileSync(txtPath, 'utf8').trim() : '';
+const descId = sidecarText ? `diagram-desc-${name}` : undefined;
+const paragraphs = sidecarText ? sidecarText.split(/\n{2,}/).map((block) => block.trim()).filter(Boolean) : [];
+const svg = labelDiagramSvg(rawSvg, label, descId);
 ---
 
-<Fragment set:html={svg} />
+{
+  descId ? (
+    <figure class="bmad-diagram-figure">
+      <Fragment set:html={svg} />
+      <div class="sr-only" id={descId}>
+        {paragraphs.length > 1 ? paragraphs.map((block) => <p>{block}</p>) : sidecarText}
+      </div>
+    </figure>
+  ) : (
+    <Fragment set:html={svg} />
+  )
+}

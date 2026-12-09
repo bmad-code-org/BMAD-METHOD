@@ -1,9 +1,11 @@
 ---
 /**
  * The page masthead, in the bmadcode.com register: an accent eyebrow naming
- * the Diataxis section, then the title in Instrument Serif (the serif comes
- * from custom.css, which styles `h1#_top`).
+ * the Diataxis section, the title in Instrument Serif (the serif comes from
+ * custom.css, which styles `h1#_top`), optional tip metadata, and quiet Foundry
+ * actions for reading or copying the lossless plain-text `.md` twin.
  */
+import { getMarkdownTwinHref, isDocPageId, normalizeBasePath } from '../lib/agent-docs.mjs';
 import { SECTION_LABELS } from '../sidebar.mjs';
 
 const { entry } = Astro.locals.starlightRoute;
@@ -15,11 +17,119 @@ const PAGE_TITLE_ID = '_top';
 
 /* Derived from the shared Starlight sidebar config so the eyebrow stays in sync
    with the section the reader navigated through. */
+const base = normalizeBasePath(import.meta.env.BASE_URL);
 const section = SECTION_LABELS[entry.id.split('/')[0] ?? ''];
+const markdownHref = isDocPageId(entry.id) ? getMarkdownTwinHref(entry.id, import.meta.env.BASE_URL) : undefined;
+
+const tipValidated = entry.data.validated;
+const tipContributor = entry.data.contributor;
+const tipTags = entry.data.tags ?? [];
+const hasTipMeta = Boolean(tipValidated || tipContributor || tipTags.length > 0);
 ---
 
 {section && <p class="eyebrow">{section}</p>}
 <h1 id={PAGE_TITLE_ID}>{entry.data.title}</h1>
+{
+  hasTipMeta && (
+    <div class="bmad-tip-meta" data-pagefind-ignore>
+      {tipValidated && <span class="bmad-tip-badge">{tipValidated}</span>}
+      {tipContributor && <span class="bmad-tip-credit">Credit: {tipContributor}</span>}
+      {tipTags.length > 0 && (
+        <span class="bmad-tip-meta-tags">
+          {tipTags.map((tag) => (
+            <a class="bmad-tip-tag" href={`${base}tips/?tag=${encodeURIComponent(tag.toLowerCase())}`}>
+              #{tag.toLowerCase()}
+            </a>
+          ))}
+        </span>
+      )}
+    </div>
+  )
+}
+{
+  markdownHref && (
+    <div class="bmad-agent-actions print:hidden" data-pagefind-ignore>
+      <a class="bmad-agent-action" href={markdownHref} type="text/markdown">
+        Plain text (.md)
+      </a>
+      <button
+        type="button"
+        class="bmad-agent-action"
+        data-copy-agent-md={markdownHref}
+        aria-label="Copy plain-text Markdown for AI agents"
+      >
+        <span data-copy-agent-label>Copy for Agent</span>
+      </button>
+      <span class="sr-only" role="status" aria-live="polite" data-copy-agent-status />
+    </div>
+  )
+}
+
+<script>
+  const cache = new Map<string, string>();
+
+  async function writeToClipboard(text: string) {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.append(textarea);
+    try {
+      textarea.select();
+      if (!document.execCommand('copy')) {
+        throw new Error('Clipboard copy failed');
+      }
+    } finally {
+      textarea.remove();
+    }
+  }
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-agent-md]')) {
+    let resetTimer: number | undefined;
+
+    button.addEventListener('click', async () => {
+      const mdUrl = button.dataset.copyAgentMd;
+      if (!mdUrl) return;
+
+      const label = button.querySelector<HTMLElement>('[data-copy-agent-label]');
+      const status = button.parentElement?.querySelector<HTMLElement>('[data-copy-agent-status]');
+
+      if (resetTimer) window.clearTimeout(resetTimer);
+      button.disabled = true;
+
+      try {
+        let markdown = cache.get(mdUrl);
+        if (markdown === undefined) {
+          const response = await fetch(mdUrl, { headers: { Accept: 'text/markdown, text/plain;q=0.9' } });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          markdown = await response.text();
+          cache.set(mdUrl, markdown);
+        }
+
+        await writeToClipboard(markdown);
+        button.dataset.state = 'copied';
+        if (label) label.textContent = 'Copied (.md)';
+        if (status) status.textContent = 'Copied plain-text Markdown to clipboard.';
+      } catch {
+        button.dataset.state = 'error';
+        if (label) label.textContent = 'Copy failed';
+        if (status) status.textContent = 'Could not copy plain-text Markdown.';
+      } finally {
+        button.disabled = false;
+        resetTimer = window.setTimeout(() => {
+          delete button.dataset.state;
+          if (label) label.textContent = 'Copy for Agent';
+          if (status) status.textContent = '';
+        }, 2200);
+      }
+    });
+  }
+</script>
 
 <style>
   .eyebrow {

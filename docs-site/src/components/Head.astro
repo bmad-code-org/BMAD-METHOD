@@ -1,0 +1,18 @@
+---
+/**
+ * Extends Starlight's default `<head>` with machine-readable links to the
+ * page's lossless plain-text Markdown twin (`.md`) and the site-wide
+ * plain-text documentation index (`docs-index.txt`).
+ */
+import Default from '@astrojs/starlight/components/Head.astro';
+import { getDocsIndexHref, getMarkdownTwinHref, isDocPageId } from '../lib/agent-docs.mjs';
+
+const { entry } = Astro.locals.starlightRoute;
+const showAlternate = isDocPageId(entry.id);
+const markdownHref = showAlternate ? getMarkdownTwinHref(entry.id, import.meta.env.BASE_URL) : undefined;
+const indexHref = showAlternate ? getDocsIndexHref(import.meta.env.BASE_URL) : undefined;
+---
+
+<Default {...Astro.props}><slot /></Default>
+{markdownHref && <link rel="alternate" type="text/markdown" href={markdownHref} title={`${entry.data.title} (Markdown)`} />}
+{indexHref && <link rel="alternate" type="text/plain" href={indexHref} title="BMad Method Documentation Plain-Text Index" />}

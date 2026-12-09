@@ -60,6 +60,11 @@ Optional modules extend the BMad ecosystem across software quality, startups, cr
 
 See [Add Modules](./customize/add-modules.md) for install commands, updates, and building your own modules with Toolsmith.
 
+## Pro Tips and Visual Field Guides
+
+- **[Pro Tips](./tips/index.md)** — Short, battle-tested BMad V7.1+ workflow patterns from Brian and the community, each published with a lossless plain-text `.md` twin.
+- **[Free Visual BMad V7 Field Guides](https://blog.bmadcode.com)** — Diagram-driven walkthroughs and deep-dive playbooks on the BMad Code blog. [Subscribe free](https://blog.bmadcode.com/#/portal/signup) to receive future Field Guides as they release.
+
 :::tip[Unsure where to start?]
 Talk to the BMad Agent (`bmad`) in your coding tool chat and describe what you are trying to do. See [The BMad Agent](./start/the-bmad-agent.md) for everything it handles, or [Get Answers About BMad](./start/get-answers-about-bmad.md) for community channels.
 :::

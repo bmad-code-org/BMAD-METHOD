@@ -45,14 +45,14 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | BMad Builder (`bmad-agent-builder`, `bmad-workflow-builder`, `bmad-module-builder`, `bmad-eval-runner`) | [Toolsmith](../toolsmith/toolsmith.md): Smithy (`bmad-toolsmith`) and `bmad-eval` |
 | Creative Intelligence Suite (`bmad-cis-*`) | [Creative](../creative/creative.md): Clio (`bmad-creative-agent-director`) |
 
-`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, `bmad-qa-generate-e2e-tests`, and `bmad-customize` keep their names, and several of them were rebuilt. If you customized any of them, `bmad setup` flags overrides that no longer apply.
+`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, `bmad-qa-generate-e2e-tests`, and `bmad-customize` keep their names, and several of them were rebuilt. If you customized any of them, review their files in `_bmad/custom/` with `bmad-customize` — setup only flags overrides for removed skills, and incompatible keys on a rebuilt skill can prevent it from starting.
 
 ## Choose Your Path
 
 | Your project | What to do |
 | --- | --- |
 | v6.5 to v6.12, with planning files you want to keep, such as `epics.md`, `sprint-status.yaml`, or dated PRD and architecture folders | Migrate it, as described below |
-| v6.0 to v6.4 | Start fresh in v7 at your next clean epic boundary, rather than migrating twice |
+| v6.0 to v6.4 | [Start fresh in v7](#start-fresh-in-v7) at your next clean epic boundary, rather than migrating twice |
 | In the middle of an epic | Finish the epic first, then migrate at the epic boundary |
 | Built on Game Dev Studio | Stay on v6 until its v7 module ships |
 | Not ready to move | Keep updating v6.12 with `npx bmad-method@6 install`; the v6 documentation stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) |
@@ -113,8 +113,16 @@ _bmad-output/
     migration-v6-v7.md         # the plan and what was checked
 ```
 
+## Start Fresh in v7
+
+For v6.0 to v6.4 projects (or when you do not need to carry forward old sprint files):
+
+1. Commit or archive your existing `_bmad/` and `_bmad-output/` folders so you keep a reference copy, then remove `_bmad/` from the project.
+2. Install v7 with `npx bmad-method` and run `/bmad setup`, as described in [Install BMad](./install-bmad.md).
+3. Run `bmad-project-context` to record repository rules in `AGENTS.md`, and use `bmad-ingest` on any v6 specs or notes you want v7 planning agents to reference.
+
 ## Tips
 
 - Customizations that replaced agent menu items by two-letter code no longer match, because v7 agents have no menu codes. Rewrite them with `bmad-customize`.
-- An override that still sets `review_layers` stops the skill from starting. v7 uses `workflow.review` instead.
+- An override that still sets `review_layers` stops the skill from starting. In v7, `workflow.review` selects the mode (`"quick"` or `"thorough"`), while custom review instructions go in `workflow.quick_lenses` or `workflow.thorough_lenses` (or rewrite them with `bmad-customize`).
 - If you built a module with BMad Builder, convert it with [Migrate an Old Module](../toolsmith/migrate-an-old-module.md).

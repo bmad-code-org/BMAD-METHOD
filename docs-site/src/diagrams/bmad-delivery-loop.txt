@@ -1,0 +1,33 @@
+Diagram: BMad v7 overview
+
+Coordinator hub:
+- Your Chief of Staff: BMad Agent (bmad)
+  Coordinates everything, answers every question, and grows with every module you add.
+  Orchestrates: Fast Lane (Small change), Clarify, Plan & Design, Slice, and Build & Verify.
+
+Two tracks into Build & Verify:
+
+1. FAST LANE
+   Small change -> (Go straight to build) -> Build & Verify
+
+2. FULL DEPTH
+   Big or fuzzy idea
+     -> Clarify: Mary (Analyst)
+     -> Plan & Design: John (PM), Sally (UX), Winston (Architect)
+     -> Slice: Sofia (PO)
+     -> Build & Verify
+
+Destination:
+- Build & Verify: Amelia (Dev)
+  Skills/actions: bmad-build, review, verify
+
+Feedback loop:
+- Build & Verify -> (Learn & adjust) -> Plan & Design
+
+Ecosystem expansion:
+- Expands with optional & custom modules:
+  - Smithy (Toolsmith)
+  - Nadia (Founder)
+  - Clio (Creative)
+  - Murat (TEA)
+  - + Your Modules

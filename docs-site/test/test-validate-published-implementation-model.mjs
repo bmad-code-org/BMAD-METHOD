@@ -42,19 +42,20 @@ describe('validatePublishedImplementationModel', () => {
     }
   });
 
-  it('lets the v6 upgrade page name retired v6 skills', () => {
+  it('lets the v6 upgrade page name retired v6 skills in HTML and its Markdown twin', () => {
     const siteDir = makeSiteDir();
     try {
       const page = path.join(siteDir, 'start', 'upgrade-from-v6');
       fs.mkdirSync(page, { recursive: true });
       fs.writeFileSync(path.join(page, 'index.html'), '<html><body><p>bmad-quick-dev is now bmad-build</p></body></html>\n');
+      fs.writeFileSync(path.join(siteDir, 'start', 'upgrade-from-v6.md'), '# Upgrade\n\nbmad-quick-dev is now bmad-build\n');
       validatePublishedImplementationModel(siteDir);
     } finally {
       fs.rmSync(siteDir, { recursive: true, force: true });
     }
   });
 
-  it('scans nested subdirectories recursively', () => {
+  it('scans nested subdirectories recursively across HTML and Markdown twins', () => {
     const siteDir = makeSiteDir();
     try {
       const nested = path.join(siteDir, 'guide', 'deep');
@@ -64,6 +65,16 @@ describe('validatePublishedImplementationModel', () => {
         () => validatePublishedImplementationModel(siteDir),
         (error) => {
           assert.match(error.message, /guide[\\/]deep[\\/]index\.html:2: bmad-dev-auto/);
+          return true;
+        },
+      );
+
+      fs.rmSync(path.join(nested, 'index.html'));
+      fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy quick-flow note\n');
+      assert.throws(
+        () => validatePublishedImplementationModel(siteDir),
+        (error) => {
+          assert.match(error.message, /guide[\\/]deep[\\/]page\.md:3: quick-flow/);
           return true;
         },
       );

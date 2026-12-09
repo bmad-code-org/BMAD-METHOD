@@ -1,0 +1,10 @@
+Diagram: Build from a Conversation, step by step
+
+Steps in order:
+1. [CLARIFY] Call or brainstorm: bmad-ingest turns a call into a cited note, or a brainstorm leaves a summary.
+2. [PLAN] Sofia: the initiative, answered.
+3. [PLAN] Sofia: epics, then the first epic's stories.
+4. [BUILD] bmad-build: one story per chat.
+5. [BUILD] You: mark each story done.
+6. [LEARN] bmad-retrospective: on the finished epic.
+7. [LEARN] Sofia: validates, closes the epic.

@@ -1,0 +1,16 @@
+Diagram: How v6 and v7 plan the work
+
+v6 (plan everything first):
+1. Brief, PRD, UX, architecture.
+2. Sprint planning: every epic and story, up front.
+3. Each story: create, build, review.
+4. Epic retrospective.
+
+v7 (plan each epic when it starts):
+1. Initiative: PRD, UX, and architecture only when needed.
+2. Epics under the initiative:
+   - Epic 1: stories planned (active)
+   - Epic 2: outline only
+   - Epic 3: outline only
+3. Stories (for the active epic): refined and built one at a time.
+4. Epic retrospective -> (next epic) back to the next outlined epic to plan its stories.

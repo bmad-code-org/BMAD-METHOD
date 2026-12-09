@@ -171,6 +171,18 @@ export const SIDEBAR = [
     ],
   },
   {
+    label: 'Pro Tips',
+    collapsed: true,
+    items: [
+      { label: 'All Pro Tips', slug: 'tips' },
+      { label: 'Conversational BMad Routing', slug: 'tips/conversational-bmad-routing' },
+      { label: 'Inline Skill Steering and Modes', slug: 'tips/inline-skill-steering-and-modes' },
+      { label: 'External CLI Second Opinions', slug: 'tips/external-cli-second-opinion' },
+      { label: 'AGENTS.md Only and IDE Guardrails', slug: 'tips/agents-md-only-and-ide-guardrails' },
+      { label: 'Large Inputs: Ingest and Indexing', slug: 'tips/large-input-ingest-and-single-file-indexing' },
+    ],
+  },
+  {
     label: 'Agents',
     collapsed: true,
     items: [

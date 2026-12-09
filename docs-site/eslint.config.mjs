@@ -4,9 +4,21 @@ import nodePlugin from 'eslint-plugin-n';
 import unicorn from 'eslint-plugin-unicorn';
 
 export default [
-  // Astro sources are a separate linting ecosystem; scripts/ and test/ are plain Node
+  // Astro/TS/asset sources use Astro's toolchain; JS/MJS under scripts/, test/, and src/ are plain Node/ESM
   {
-    ignores: ['src/**', '.astro/**', 'public/**', 'dist/**', 'astro.config.mjs', 'node_modules/**'],
+    ignores: [
+      'src/**/*.astro',
+      'src/**/*.ts',
+      'src/**/*.css',
+      'src/**/*.svg',
+      'src/**/*.txt',
+      'src/**/*.html',
+      '.astro/**',
+      'public/**',
+      'dist/**',
+      'astro.config.mjs',
+      'node_modules/**',
+    ],
   },
 
   // Base JavaScript recommended rules
@@ -32,9 +44,17 @@ export default [
     },
   },
 
-  // CLI scripts and tests for the docs site
+  // Astro/Vite loads src/**/*.js as ESM even without package.json "type": "module"
   {
-    files: ['scripts/**/*.js', 'scripts/**/*.mjs', 'test/**/*.js', 'test/**/*.mjs'],
+    files: ['src/**/*.js'],
+    languageOptions: {
+      sourceType: 'module',
+    },
+  },
+
+  // CLI scripts, tests, and plain JS/ESM modules for the docs site
+  {
+    files: ['scripts/**/*.js', 'scripts/**/*.mjs', 'test/**/*.js', 'test/**/*.mjs', 'src/**/*.js', 'src/**/*.mjs'],
     rules: {
       // Allow CommonJS patterns for Node CLI scripts
       'unicorn/prefer-module': 'off',

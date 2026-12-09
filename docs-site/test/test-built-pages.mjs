@@ -23,11 +23,62 @@ function page(relativePath) {
 }
 
 describe('built English site pages', () => {
-  it('renders section eyebrow, self link, and philosophy footer link on build page', () => {
+  it('renders section eyebrow, self link, philosophy footer link, agent actions, and accessible diagram on build page', () => {
     const buildPage = page('build/build-a-change/index.html');
     assert.match(buildPage, /<p class="eyebrow[^"]*">Build and Verify<\/p>/);
     assert.equal(buildPage.includes(`href="${base}/build/build-a-change/"`), true);
     assert.equal(buildPage.includes('href="https://www.bmadcode.com/philosophy"'), true);
+    assert.equal(buildPage.includes(`type="text/markdown" href="${base}/build/build-a-change.md"`), true);
+    assert.equal(buildPage.includes('aria-describedby="diagram-desc-build-run"'), true);
+    assert.equal(buildPage.includes('id="diagram-desc-build-run"'), true);
+    assert.equal(buildPage.includes('Plain text (.md)'), true);
+    assert.equal(buildPage.includes('Copy for Agent'), true);
+
+    const buildMd = page('build/build-a-change.md');
+    assert.match(buildMd, /^# /);
+    assert.equal(buildMd.includes('Diagram: The bmad-build run'), true);
+    assert.equal(/<svg\b/i.test(buildMd), false);
+  });
+
+  it('publishes plain-text twins, accessible home diagram, and docs-index.txt', () => {
+    const indexPage = page('index.html');
+    assert.equal(indexPage.includes(`type="text/markdown" href="${base}/index.md"`), true);
+    assert.equal(indexPage.includes('aria-describedby="diagram-desc-bmad-delivery-loop"'), true);
+    assert.equal(indexPage.includes('https://blog.bmadcode.com'), true);
+    assert.equal(indexPage.includes('https://blog.bmadcode.com/#/portal/signup'), true);
+
+    const docsIndex = page('docs-index.txt');
+    assert.equal(docsIndex.includes(`(${base}/index.md)`), true);
+    assert.equal(docsIndex.includes(`(${base}/start/how-bmad-works.md)`), true);
+    assert.equal(docsIndex.includes(`(${base}/tips.md)`), true);
+    assert.equal(docsIndex.includes(`(${base}/tips/conversational-bmad-routing.md)`), true);
+  });
+
+  it('renders Pro Tips wall, tip metadata, Field Guides links, and plain-text tips catalog', () => {
+    const tipsHubHtml = page('tips/index.html');
+    assert.match(tipsHubHtml, /<p class="eyebrow[^"]*">Pro Tips<\/p>/);
+    assert.equal(tipsHubHtml.includes(`type="text/markdown" href="${base}/tips.md"`), true);
+    assert.equal(tipsHubHtml.includes('data-tips-wall'), true);
+    assert.equal(tipsHubHtml.includes('data-tip-filter="routing"'), true);
+    assert.equal(tipsHubHtml.includes('Showing 5 of 5 tips'), true);
+    assert.equal(tipsHubHtml.includes('https://blog.bmadcode.com'), true);
+    assert.equal(tipsHubHtml.includes('https://blog.bmadcode.com/#/portal/signup'), true);
+
+    const tipsHubMd = page('tips.md');
+    assert.match(tipsHubMd, /^# Pro Tips/);
+    assert.equal(tipsHubMd.includes('## All Pro Tips (5)'), true);
+    assert.equal(tipsHubMd.includes(`(${base}/tips/conversational-bmad-routing.md)`), true);
+    assert.equal(tipsHubMd.includes('https://blog.bmadcode.com'), true);
+    assert.equal(/<svg\b|<article\b|<button\b/i.test(tipsHubMd), false);
+
+    const tipPageHtml = page('tips/inline-skill-steering-and-modes/index.html');
+    assert.match(tipPageHtml, /<p class="eyebrow[^"]*">Pro Tips<\/p>/);
+    assert.equal(tipPageHtml.includes('Credit: Brian &amp; Darq'), true);
+    assert.equal(tipPageHtml.includes(`type="text/markdown" href="${base}/tips/inline-skill-steering-and-modes.md"`), true);
+
+    const tipPageMd = page('tips/inline-skill-steering-and-modes.md');
+    assert.equal(tipPageMd.includes('Validated: v7.1+ | Contributor: Brian & Darq | Tags: steering, routing'), true);
+    assert.equal(/<svg\b/i.test(tipPageMd), false);
   });
 
   it('renders Start eyebrow on start section pages', () => {
@@ -35,10 +86,12 @@ describe('built English site pages', () => {
     assert.match(whyPage, /<p class="eyebrow[^"]*">Start<\/p>/);
   });
 
-  it('omits eyebrow on pages outside sidebar sections (404)', () => {
+  it('omits eyebrow and agent twin chrome on pages outside sidebar sections (404)', () => {
     const unknownSection = page('404.html');
     assert.equal(unknownSection.includes('id="_top"'), true);
     assert.equal(unknownSection.includes('class="eyebrow'), false);
+    assert.equal(unknownSection.includes('rel="alternate"'), false);
+    assert.equal(unknownSection.includes('bmad-agent-actions'), false);
   });
 
   it('validates English sidebar sections cleanly', () => {

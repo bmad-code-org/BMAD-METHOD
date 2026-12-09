@@ -1,0 +1,24 @@
+Diagram: Planning skills and what they produce
+Guidance: Pick the ones the gap calls for, in any order. Each lands in its own <type>-<slug>/ folder in the active initiative. Hand the results to Sofia.
+
+Column flow:
+  ANALYSIS -> PLANNING -> SOLUTIONING
+
+1. ANALYSIS (optional: explore and validate)
+   - bmad-brainstorming -> brainstorm-<slug>.md, brainstorm.html
+   - bmad-forge-idea -> forge-<slug>.md, forge-report.html
+   - bmad-deep-recon -> research-<slug>.md, HTML briefing
+   - bmad-agent-analyst (Mary, the Business Analyst) -> brief, prfaq or brd-<slug>/
+
+2. PLANNING (define what to build)
+   - bmad-agent-pm (John, the Product Manager) -> prd-<slug>/ + 11 other planning documents
+   - bmad-agent-ux-designer (Sally, the UX Designer) -> DESIGN.md, EXPERIENCE.md
+   Note: Use a PRD when needed. One session of work goes straight to Build.
+
+3. SOLUTIONING (decide how, divide the work)
+   - bmad-agent-architect (Winston, the System Architect) -> arch-spine-<slug>.md
+   - bmad-agent-po (Sofia, the Product Owner) -> Requirements + tickets.toml
+
+Hand-off target (from ANALYSIS, PLANNING, or SOLUTIONING):
+- bmad-build
+  One session per unit; build finishes at built -> user marks done; keep plans.

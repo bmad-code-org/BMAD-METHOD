@@ -33,8 +33,9 @@ Allow: /
 User-agent: cohere-ai
 Allow: /
 
-# Sitemap
+# Sitemap and Plain-Text Docs Index
 Sitemap: ${siteUrl}/sitemap-index.xml
+# Plain-text index for AI agents: ${siteUrl}/docs-index.txt
 `;
 
   return new Response(body, {
