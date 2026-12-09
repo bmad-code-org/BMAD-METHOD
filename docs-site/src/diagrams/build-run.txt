@@ -1,0 +1,34 @@
+Diagram: The bmad-build run
+
+Main flow:
+1. Initial intent -> (intent)
+2. Clarify and route -> (intent)
+3. Plan (investigate and plan)
+4. Approved plan
+5. Implement
+6. Fits AC? (decision gate)
+7. Review
+8. Present
+9. Result
+
+Routing shortcut:
+- Plan -> Implement: one-shot mode (<= 100 lines), bypassing Approved plan
+
+Human touchpoints:
+- You -> Plan: open questions if needed
+- You -> Approved plan: plan approval or review (full route)
+- Result -> You: you review the result
+
+Review lenses (feed into Review; quick: 1 lens, thorough: 4):
+- Blind Hunter: fresh eyes on the diff
+- Edge Cases Hunter: find forgotten corner cases
+- Verification Gap Finder: is this covered by tests?
+- Intent Alignment Auditor: does the diff match intent?
+
+Review outcomes and branches:
+- Pass: Review -> Present -> Result
+- patch: Review -> Review (patch work and re-review)
+- reject: Review -> Void (discarded)
+- defer: Review -> deferred-work.md
+- bad_plan: Review -> Plan
+- intent_gap: Review -> Clarify and route
