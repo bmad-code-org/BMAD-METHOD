@@ -1,11 +1,8 @@
 Diagram: Make a Small Change, step by step
-Scope: Every step is in Build and verify.
+Scope: Every step is in Build and verify (BUILD).
 
 Steps in order:
-1. [BUILD] bmad-build: your change, in one line
-   ->
-2. [BUILD] Your answers: what only you know
-   ->
-3. [BUILD] Code, tests, review: committed locally
-   ->
-4. [BUILD] You check it: nothing to mark done
+1. bmad-build: your change, in one line.
+2. Your answers: what only you know.
+3. Code, tests, review: committed locally.
+4. You check it: nothing to mark done.

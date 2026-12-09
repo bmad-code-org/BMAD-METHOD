@@ -6,38 +6,37 @@ Main flow:
 Activities, entry points, and artifacts written:
 
 1. Clarify
-   - Entry point: a rough idea or notes
+   - Entry: a rough idea or notes
    - Purpose: whether to build, and why
    - Roles/skills: Mary, forge, deep recon
    - Scope: any level
-   - Writes to project artifacts: decision document, or a clear intent
-   - Optional exit: or drop the idea
+   - Writes: decision document, or a clear intent
 
 2. Plan
-   - Entry point: clear, with several parts
+   - Entry: clear, with several parts
    - Purpose: what, how, in what order
    - Roles/skills: Sofia, John, Sally, Winston
    - Scope: initiative, epic
-   - Writes to project artifacts: initiative, epics, stories; PRD, UX, architecture
+   - Writes: initiative, epics, stories; PRD, UX, architecture
 
 3. Build and verify
-   - Entry point: one story or a small change
+   - Entry: one story or a small change
    - Purpose: make one change work
    - Roles/skills: Amelia, build, review
    - Scope: story
-   - Writes to project artifacts: code, tests, commit; build plan, deferred work
+   - Writes: code, tests, commit; build plan, deferred work
 
 4. Learn and adjust
-   - Entry point: a built epic or a change
+   - Entry: a built epic or a change
    - Purpose: judge work, replan changes
    - Roles/skills: retrospective, Sofia
    - Scope: epic, any change
-   - Writes to project artifacts: retrospective, verdict; closed epic, AGENTS.md rules
+   - Writes: retrospective, verdict; closed epic, AGENTS.md rules
 
 Loops and branches:
-- Clarify -> (exit, optional): or drop the idea
+- Clarify -> exit: or drop the idea
 - Build and verify -> Build and verify: next story
-- Build and verify -> Learn and adjust (optional): blocked or changed
+- Build and verify -> Learn and adjust (mid-flight): blocked or changed
 - Learn and adjust -> Plan: next epic, or a replan
 
 Shared layer and guidance:

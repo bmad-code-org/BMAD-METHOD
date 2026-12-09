@@ -79,9 +79,14 @@ const hasTipMeta = Boolean(tipValidated || tipContributor || tipTags.length > 0)
     textarea.style.position = 'fixed';
     textarea.style.opacity = '0';
     document.body.append(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    textarea.remove();
+    try {
+      textarea.select();
+      if (!document.execCommand('copy')) {
+        throw new Error('Clipboard copy failed');
+      }
+    } finally {
+      textarea.remove();
+    }
   }
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-agent-md]')) {

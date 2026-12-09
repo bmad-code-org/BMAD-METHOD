@@ -1,27 +1,11 @@
 Diagram: The initiative's states, in order
 
-Sequential states and next steps:
-
-1. [INITIATIVE] No initiative yet
-   Next step: Sofia writes it
-   ->
-2. [INITIATIVE] Open questions
-   Next step: Sofia walks them with you
-   ->
-3. [INITIATIVE] Not sliced
-   Next step: Sofia cuts it into epics
-   -> (optional)
-4. [INITIATIVE, optional] Shared design?
-   Next step: Sally, adopted
-   -> (optional)
-5. [INITIATIVE, optional] Shared decisions?
-   Next step: Winston, adopted
-   ->
-6. [EPIC] Epic not refined
-   Next step: Sofia refines it
-   ->
-7. [EPIC] No stories yet
-   Next step: Sofia plans them
-   ->
-8. [STORY] Stories ready
-   Next step: bmad-build, one per chat
+States in sequence (level, state: next step):
+1. [INITIATIVE] No initiative yet: Sofia writes it
+2. [INITIATIVE] Open questions: Sofia walks them with you
+3. [INITIATIVE] Not sliced: Sofia cuts it into epics
+4. [INITIATIVE, optional] Shared design?: Sally, adopted
+5. [INITIATIVE, optional] Shared decisions?: Winston, adopted
+6. [EPIC] Epic not refined: Sofia refines it
+7. [EPIC] No stories yet: Sofia plans them
+8. [STORY] Stories ready: bmad-build, one per chat

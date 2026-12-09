@@ -19,12 +19,48 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { fromHtml } from 'hast-util-from-html';
-import { SKIP, visit } from 'unist-util-visit';
 
 import { resolveImageSidecar } from './lib/agent-docs.mjs';
 
 /** Where the authored diagrams live, relative to the Astro site root. */
 const DIAGRAM_DIR = 'src/diagrams';
+
+/** Ancestor elements where injecting a block `<div>` would produce invalid HTML. */
+const PHRASING_ANCESTOR_TAGS = new Set([
+  'a',
+  'abbr',
+  'b',
+  'button',
+  'cite',
+  'code',
+  'del',
+  'dt',
+  'em',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'i',
+  'ins',
+  'kbd',
+  'label',
+  'mark',
+  'p',
+  'q',
+  's',
+  'samp',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'summary',
+  'sup',
+  'time',
+  'u',
+  'var',
+]);
 
 /**
  * Create a rehype plugin that replaces diagram images with inline SVG and
@@ -46,7 +82,7 @@ export default function rehypeInlineDiagrams(options = {}) {
    */
   function loadDiagram(name) {
     const svgPath = join(root, DIAGRAM_DIR, `${name}.svg`);
-    if (!existsSync(svgPath)) return undefined;
+    if (!existsSync(svgPath)) return;
 
     const txtPath = join(root, DIAGRAM_DIR, `${name}.txt`);
     const hasTxt = existsSync(txtPath);
@@ -75,7 +111,7 @@ export default function rehypeInlineDiagrams(options = {}) {
       docsRoot,
       sourceFilePath,
     });
-    if (!resolved) return undefined;
+    if (!resolved) return;
 
     const stamp = String(statSync(resolved.sidecarPath).mtimeMs);
     const cached = sidecarCache.get(resolved.sidecarPath);
@@ -93,8 +129,8 @@ export default function rehypeInlineDiagrams(options = {}) {
   return (tree, file) => {
     const usedIds = new Map();
 
-    visit(tree, 'element', (node, index, parent) => {
-      if (node.tagName !== 'img' || !parent || index === undefined) return;
+    visitElements(tree, [], (node, index, parent, ancestors) => {
+      if (node.tagName !== 'img') return;
 
       const src = node.properties?.src;
       if (typeof src !== 'string') return;
@@ -117,7 +153,7 @@ export default function rehypeInlineDiagrams(options = {}) {
 
         if (!diagram.sidecarText) {
           parent.children.splice(index, 1, ...fragment.children);
-          return [SKIP, index + fragment.children.length];
+          return index + fragment.children.length;
         }
 
         const descId = allocateDescId(usedIds, slug);
@@ -125,7 +161,7 @@ export default function rehypeInlineDiagrams(options = {}) {
           appendAriaDescribedBy(svg, descId);
         }
 
-        return attachWithDescription(parent, index, node, fragment.children, descId, diagram.sidecarText);
+        return attachWithDescription(parent, ancestors, index, node, fragment.children, descId, diagram.sidecarText);
       }
 
       // Non-/diagrams/*.svg image: attach sr-only sidecar only when a matching .txt exists.
@@ -135,9 +171,25 @@ export default function rehypeInlineDiagrams(options = {}) {
       const descId = allocateDescId(usedIds, sidecar.slug);
       appendAriaDescribedBy(node, descId);
 
-      return attachWithDescription(parent, index, node, [node], descId, sidecar.text);
+      return attachWithDescription(parent, ancestors, index, node, [node], descId, sidecar.text);
     });
   };
+}
+
+function visitElements(node, ancestors, visitor) {
+  if (!Array.isArray(node.children)) return;
+  ancestors.push(node);
+  for (let i = 0; i < node.children.length; i++) {
+    const child = node.children[i];
+    if (child?.type !== 'element') continue;
+    const nextIndex = visitor(child, i, node, ancestors);
+    if (typeof nextIndex === 'number') {
+      i = nextIndex - 1;
+      continue;
+    }
+    visitElements(child, ancestors, visitor);
+  }
+  ancestors.pop();
 }
 
 function allocateDescId(usedIds, slug) {
@@ -161,29 +213,27 @@ function appendAriaDescribedBy(element, descId) {
   element.properties.ariaDescribedBy = tokens.join(' ');
 }
 
-function attachWithDescription(parent, index, originalImg, mediaNodes, descId, sidecarText) {
+function attachWithDescription(parent, ancestors, index, originalImg, mediaNodes, descId, sidecarText) {
+  const outerAncestors = ancestors.slice(0, -1);
+  const hasOuterPhrasingAncestor = outerAncestors.some((el) => el.type === 'element' && PHRASING_ANCESTOR_TAGS.has(el.tagName));
+
   // Markdown wraps standalone images in `<p>`. Putting `<div class="sr-only">`
   // inside `<p>` is invalid HTML, so upgrade a sole-image `<p>` into `<figure>`.
-  if (parent.type === 'element' && parent.tagName === 'p') {
-    if (isSoleChildOfParagraph(parent, originalImg)) {
-      const descNode = createDescriptionElement('div', descId, sidecarText);
-      parent.tagName = 'figure';
-      parent.properties = { className: ['bmad-diagram-figure'] };
-      parent.children = [...mediaNodes, descNode];
-      return [SKIP, parent.children.length];
-    }
-
-    // Inline image sharing a paragraph with prose: use <span> to stay valid HTML.
-    const descSpan = createDescriptionElement('span', descId, sidecarText);
-    const replacement = [...mediaNodes, descSpan];
-    parent.children.splice(index, 1, ...replacement);
-    return [SKIP, index + replacement.length];
+  if (parent.type === 'element' && parent.tagName === 'p' && !hasOuterPhrasingAncestor && isSoleChildOfParagraph(parent, originalImg)) {
+    const descNode = createDescriptionElement('div', descId, sidecarText);
+    parent.tagName = 'figure';
+    parent.properties = { className: ['bmad-diagram-figure'] };
+    parent.children = [...mediaNodes, descNode];
+    return parent.children.length;
   }
 
-  const descNode = createDescriptionElement('div', descId, sidecarText);
+  // Inline image inside phrasing content (e.g., `<p>`, `<a>`, `<span>`): use `<span>`
+  // so browser HTML parsing never splits paragraphs or links.
+  const hasPhrasingAncestor = hasOuterPhrasingAncestor || (parent.type === 'element' && PHRASING_ANCESTOR_TAGS.has(parent.tagName));
+  const descNode = createDescriptionElement(hasPhrasingAncestor ? 'span' : 'div', descId, sidecarText);
   const replacement = [...mediaNodes, descNode];
   parent.children.splice(index, 1, ...replacement);
-  return [SKIP, index + replacement.length];
+  return index + replacement.length;
 }
 
 function isSoleChildOfParagraph(parent, targetNode) {

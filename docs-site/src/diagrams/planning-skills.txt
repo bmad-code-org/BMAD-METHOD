@@ -3,7 +3,6 @@ Guidance: Pick the ones the gap calls for, in any order. Each lands in its own <
 
 Column flow:
   ANALYSIS -> PLANNING -> SOLUTIONING
-  All three columns also hand off directly to bmad-build.
 
 1. ANALYSIS (optional: explore and validate)
    - bmad-brainstorming -> brainstorm-<slug>.md, brainstorm.html

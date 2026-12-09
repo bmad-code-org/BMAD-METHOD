@@ -7,15 +7,8 @@
  * enhances tag filter chips and `?tag=` deep links on the client.
  */
 import { getCollection } from 'astro:content';
-import { getMarkdownTwinHref, normalizeBasePath } from '../lib/agent-docs.mjs';
-
-const TIP_ORDER = [
-  'tips/conversational-bmad-routing',
-  'tips/inline-skill-steering-and-modes',
-  'tips/external-cli-second-opinion',
-  'tips/agents-md-only-and-ide-guardrails',
-  'tips/large-input-ingest-and-single-file-indexing',
-];
+import { getMarkdownTwinHref, normalizeBasePath, orderTipsBySidebar } from '../lib/agent-docs.mjs';
+import { SIDEBAR } from '../sidebar.mjs';
 
 const TAG_ORDER = ['routing', 'steering', 'reviews', 'context', 'ingest'];
 
@@ -30,8 +23,8 @@ const TAG_LABELS: Record<string, string> = {
 const base = normalizeBasePath(import.meta.env.BASE_URL);
 const allDocs = await getCollection('docs', ({ id, data }) => id.startsWith('tips/') && data.draft !== true);
 
-const tips = allDocs
-  .map((entry) => ({
+const tips = orderTipsBySidebar(
+  allDocs.map((entry) => ({
     id: entry.id,
     title: entry.data.title,
     description: entry.data.description ?? '',
@@ -40,14 +33,10 @@ const tips = allDocs
     validated: entry.data.validated ?? '',
     href: `${base}${entry.id}/`,
     mdHref: getMarkdownTwinHref(entry.id, base),
-  }))
-  .sort((a, b) => {
-    const ai = TIP_ORDER.indexOf(a.id);
-    const bi = TIP_ORDER.indexOf(b.id);
-    const aRank = ai === -1 ? Number.MAX_SAFE_INTEGER : ai;
-    const bRank = bi === -1 ? Number.MAX_SAFE_INTEGER : bi;
-    return aRank !== bRank ? aRank - bRank : a.id.localeCompare(b.id);
-  });
+  })),
+  SIDEBAR,
+  (tip) => tip.id,
+);
 
 const tagCounts = new Map<string, number>();
 for (const tip of tips) {

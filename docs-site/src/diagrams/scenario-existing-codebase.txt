@@ -1,10 +1,7 @@
 Diagram: Change an Existing Codebase, step by step
 
 Steps in order:
-1. [ANY TIME] bmad-project-context: rules agents must follow
-   -> (optional)
-2. [CLARIFY, optional] Learn the code: if nobody knows it
-   ->
-3. [BUILD] bmad-build: a small change first
-   ->
-4. [NEXT] The next route: for a larger change
+1. [ANY TIME] bmad-project-context: rules agents must follow.
+2. [CLARIFY, optional] Learn the code: if nobody knows it (skip straight to step 3 if known).
+3. [BUILD] bmad-build: a small change first.
+4. [NEXT] The next route: for a larger change.

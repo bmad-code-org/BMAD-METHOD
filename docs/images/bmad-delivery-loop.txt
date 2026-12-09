@@ -22,7 +22,7 @@ Destination:
   Skills/actions: bmad-build, review, verify
 
 Feedback loop:
-- Build & Verify -> (Learn & adjust, dashed return loop) -> Plan & Design
+- Build & Verify -> (Learn & adjust) -> Plan & Design
 
 Ecosystem expansion:
 - Expands with optional & custom modules:
@@ -30,4 +30,4 @@ Ecosystem expansion:
   - Nadia (Founder)
   - Clio (Creative)
   - Murat (TEA)
-  - + Your Modules (custom/extensible)
+  - + Your Modules

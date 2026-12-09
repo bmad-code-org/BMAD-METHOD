@@ -8,7 +8,7 @@ Subtitle: ONE DELIVERY PATTERN, RIGHT-SIZED FOUR WAYS. Larger paths add context 
    Intent -> Build (plan, build, review) -> Result
 
 3. EPIC-SIZED (One outcome, several Build units)
-   Intent -> Spec -> Stories -> Build x stories (one unit per story) -> Integrate -> retrospect (judge the combined result)
+   Intent -> Spec -> Stories -> Build x stories (one unit per story) -> Integrate and retrospect (judge the combined result)
 
 4. PROJECT-SIZED (Several epics or roughly 20+ sessions)
    Intent -> Shared contracts (product, UX, tech) -> Epics -> Epic path x epics (spec, stories, Build, retro) -> Integrated product

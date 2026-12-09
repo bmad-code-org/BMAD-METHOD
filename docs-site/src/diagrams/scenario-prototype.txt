@@ -1,14 +1,9 @@
 Diagram: Turn a Prototype into a Product, step by step
 
-Steps in order:
-1. [CLARIFY] The prototype: used for a week
-   ->
-2. [CLARIFY] Your notes: what it taught you
-   ->
-3. [PLAN] Sofia: the initiative and epics
-   ->
-4. [PLAN] UX, architecture: adopted by Sofia
-   ->
-5. [PLAN] Sofia: the first epic's stories
-   ->
-6. [BUILD] bmad-build: built again, properly (rebuilds story by story)
+Stages in order:
+- [CLARIFY] The prototype: used for a week.
+- [CLARIFY] Your notes: what it taught you.
+- [PLAN] Sofia: the initiative and epics.
+- [PLAN] UX, architecture: adopted by Sofia.
+- [PLAN] Sofia: the first epic's stories.
+- [BUILD] bmad-build: built again, properly (story by story).

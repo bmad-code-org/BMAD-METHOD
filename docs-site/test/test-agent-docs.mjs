@@ -130,6 +130,105 @@ Register the plugin marketplace.
     }
   });
 
+  it('preserves exact blank lines inside fenced code blocks while normalizing prose spacing', () => {
+    const { root, siteRoot, docsRoot } = makeTempProject();
+    try {
+      const raw = `---
+title: Code Whitespace
+description: Preserves literal blank lines inside fenced code.
+---
+
+Intro paragraph.
+
+
+
+\`\`\`python
+x = """a
+
+
+b"""
+\`\`\`
+
+
+
+Outro paragraph.
+`;
+      const result = convertDocToAgentMarkdown(raw, {
+        siteRoot,
+        docsRoot,
+        sourceFilePath: path.join(docsRoot, 'start', 'code-whitespace.md'),
+        entryId: 'start/code-whitespace',
+        basePath: '/',
+      });
+
+      assert.equal(result.markdown.includes('x = """a\n\n\nb"""'), true);
+      assert.equal(result.markdown.includes('Intro paragraph.\n\n```python'), true);
+      assert.equal(result.markdown.includes('```\n\nOutro paragraph.'), true);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves hero title/actions, rewrites HTML/route/LinkCard links, and handles multi-line imports, <br> in tables, and <Aside> code blocks', () => {
+    const { root, siteRoot, docsRoot } = makeTempProject();
+    try {
+      fs.writeFileSync(path.join(docsRoot, 'start', 'install-bmad.md'), '---\ntitle: Install\n---\n');
+      fs.writeFileSync(path.join(docsRoot, 'start', 'the-bmad-agent.md'), '---\ntitle: Agent\n---\n');
+
+      const raw = `---
+title: BMad Method
+description: Build software with AI.
+hero:
+  title: Turn ideas into software.
+  tagline: Think it through, then build it.
+  actions:
+    - text: Meet the Agent
+      link: ./start/the-bmad-agent/
+    - text: Install BMad
+      link: ./start/install-bmad/
+---
+import {
+  Aside,
+  LinkCard,
+} from '@astrojs/starlight/components';
+
+<Aside type="tip" title="Try it">
+Run this:
+
+\`\`\`bash
+npx bmad-method
+echo done
+\`\`\`
+</Aside>
+
+See <a href="./start/install-bmad.md#setup">Install</a> and <LinkCard title="Agent" href="/start/the-bmad-agent/" description="Start here" />.
+
+| Column | Details |
+| --- | --- |
+| Row 1 | Line A<br/>Line B |
+`;
+      const result = convertDocToAgentMarkdown(raw, {
+        siteRoot,
+        docsRoot,
+        sourceFilePath: path.join(docsRoot, 'index.md'),
+        entryId: '',
+        basePath: '/',
+      });
+
+      assert.match(result.markdown, /\*\*Turn ideas into software\.\*\*/);
+      assert.match(result.markdown, /- \[Meet the Agent\]\(\/start\/the-bmad-agent\.md\)/);
+      assert.match(result.markdown, /- \[Install BMad\]\(\/start\/install-bmad\.md\)/);
+      assert.equal(result.markdown.includes('LinkCard'), false);
+      assert.match(result.markdown, /> \[!TIP\] Try it/);
+      assert.match(result.markdown, /> ```bash\n> npx bmad-method\n> echo done\n> ```/);
+      assert.match(result.markdown, /\[Install\]\(\/start\/install-bmad\.md#setup\)/);
+      assert.match(result.markdown, /- \[Agent\]\(\/start\/the-bmad-agent\.md\): Start here/);
+      assert.match(result.markdown, /\| Row 1 \| Line A Line B \|/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('builds docs-index.txt ordered by sidebar sections with remaining pages grouped', () => {
     const index = buildDocsIndex(
       [
@@ -153,6 +252,12 @@ Register the plugin marketplace.
       /## Start\n\n- \[Welcome\]\(\/index\.md\): Start here\.\n- \[How BMad Works\]\(\/start\/how-bmad-works\.md\): Overview\./,
     );
     assert.match(index, /## Reference\n\n- \[Configuration\]\(\/reference\/config\.md\): All keys\./);
+
+    const subpathIndex = buildDocsIndex([{ entryId: '', title: 'Welcome', description: 'Start here.', mdHref: '/BMAD-METHOD/index.md' }], {
+      siteUrl: 'https://bmad-code-org.github.io/BMAD-METHOD',
+    });
+    assert.match(subpathIndex, /Base URL: https:\/\/bmad-code-org\.github\.io\n/);
+    assert.equal(subpathIndex.includes('Base URL: https://bmad-code-org.github.io/BMAD-METHOD'), false);
   });
 
   it('parses tip metadata (tags, contributor, validated) and formats Pro Tips catalog markdown', () => {
@@ -228,12 +333,40 @@ Use explicit mode keywords in chat.
       assert.equal(ok.routeCount, 2);
       assert.equal(ok.indexEntryCount, 2);
 
-      // Inject raw <svg> into .md twin and verify failure
+      // Literal `<svg>` in inline code or fenced code blocks is allowed
+      fs.writeFileSync(
+        path.join(distDir, 'start', 'how.md'),
+        '# How\n\nInline `<svg>` and `` `<svg viewBox="0 0 1 1">` `` stay valid.\n\n```html\n<svg></svg>\n```\n',
+      );
+      assert.doesNotThrow(() => verifyAgentDocs({ siteRoot, distDir, basePath: '/' }));
+
+      // Inject raw <svg> outside code into .md twin and verify failure
       fs.writeFileSync(path.join(distDir, 'start', 'how.md'), '# How\n\n<svg></svg>\n');
       assert.throws(() => verifyAgentDocs({ siteRoot, distDir, basePath: '/' }), /Raw <svg> tag found in \.md twin/);
 
-      // Restore .md twin, remove sidecar, and verify failure
+      // Inject broken internal .md link into .md twin and verify failure
+      fs.writeFileSync(path.join(distDir, 'start', 'how.md'), '# How\n\nSee [Missing](/start/missing.md).\n');
+      assert.throws(() => verifyAgentDocs({ siteRoot, distDir, basePath: '/' }), /Broken internal \.md link/);
+
+      // Inject unrewritten relative .md link into .md twin and verify failure
+      fs.writeFileSync(path.join(distDir, 'start', 'how.md'), '# How\n\nSee [Relative](./other.md).\n');
+      assert.throws(() => verifyAgentDocs({ siteRoot, distDir, basePath: '/' }), /Unrewritten internal \.md link/);
+
+      // Exported bmad-delivery-loop.txt parity drift fails verification
       fs.writeFileSync(path.join(distDir, 'start', 'how.md'), '# How\n\nClean.\n');
+      fs.writeFileSync(path.join(siteRoot, 'src', 'diagrams', 'bmad-delivery-loop.svg'), '<svg class="bmad-diagram"></svg>');
+      fs.writeFileSync(path.join(siteRoot, 'src', 'diagrams', 'bmad-delivery-loop.txt'), 'Diagram: Loop\n');
+      fs.writeFileSync(path.join(root, 'docs', 'images', 'bmad-delivery-loop.txt'), 'Diagram: Stale Loop\n');
+      assert.throws(() => verifyAgentDocs({ siteRoot, distDir, basePath: '/' }), /Exported sidecar drift/);
+      fs.writeFileSync(path.join(root, 'docs', 'images', 'bmad-delivery-loop.txt'), 'Diagram: Loop\n');
+
+      // Pro Tip missing required frontmatter fails verification
+      fs.mkdirSync(path.join(root, 'docs', 'tips'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'docs', 'tips', 'bad-tip.md'), '---\ntitle: Bad Tip\n---\nBody.\n');
+      assert.throws(() => verifyAgentDocs({ siteRoot, distDir, basePath: '/' }), /Pro Tip missing non-empty "tags"/);
+      fs.rmSync(path.join(root, 'docs', 'tips', 'bad-tip.md'));
+
+      // Remove sidecar and verify failure
       fs.rmSync(path.join(siteRoot, 'src', 'diagrams', 'flow.txt'));
       assert.throws(() => verifyAgentDocs({ siteRoot, distDir, basePath: '/' }), /Missing diagram sidecar: src\/diagrams\/flow\.txt/);
     } finally {

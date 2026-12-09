@@ -12,7 +12,7 @@ You never need to edit an installed skill file to steer a single run. V7 retired
 
 - `bmad-facilitate` (the adaptive document and coaching engine): choose `freeform`, `fast`, `step-by-step`, or `headless`.
 - `bmad-code-review`: combine `non-interactive`, `quick`, `thorough`, or `no-code`.
-- `bmad-build`: specify route (`oneshot` or `full`) and review depth (`none`, `quick`, `thorough`, or `auto`).
+- `bmad-build`: specify route (`oneshot` or `full`) and review depth (`none`, `quick`, or `thorough`).
 - `bmad-party-mode`: pass `--non-interactive` or choose `--mode session`, `--mode subagent`, or `--mode agent-team`.
 
 ## Try This in Chat
@@ -21,6 +21,6 @@ You never need to edit an installed skill file to steer a single run. V7 retired
 /bmad-code-review ticket 1.2 non-interactive thorough, and focus on auth edge cases.
 ```
 
-To make a preference sticky across future runs for yourself or your team, tell `bmad-customize` in everyday language (for example, `"Ask bmad-customize to default bmad-build to thorough reviews"`).
+To make a preference sticky across future runs for yourself or your team, tell `bmad-customize` in everyday language (for example, `"Default bmad-build to thorough reviews"`).
 
 See [Customize BMad](../customize/customize-bmad.md) and [Review a Change](../build/review-a-change.md).

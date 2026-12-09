@@ -8,9 +8,9 @@ contributor: Brian
 validated: v7.1+
 ---
 
-Make `bmad-ingest` your first step whenever you bring messy or oversized source material into a project: meeting transcripts, chat threads, voice memos, or long vendor reports. It distills concise cited notes and archives raw originals so downstream planning agents stay sharp and inexpensive.
+Make `bmad-ingest` your first step whenever you bring messy or oversized source material into a project: meeting transcripts, chat threads, voice memos, or long vendor reports. It distills concise cited notes while keeping raw originals intact so downstream planning agents stay sharp and inexpensive.
 
-When you have a long specification or reference manual that must stay in one file, legacy `bmad-shard-pro`'s standout feature is adding a clean top-of-file contents index with line ranges rather than breaking the file into dozens of fragments. Line-capped agent readers scan the index once and jump straight to the exact section without missing split shards.
+When you have a long specification or reference manual that must stay in one file, `bmad-shard-pro`'s standout single-file feature is adding a clean top-of-file contents index with line ranges rather than breaking the file into dozens of fragments. Line-capped agent readers scan the index once and jump straight to the exact section without missing split shards.
 
 ## Try This in Chat
 

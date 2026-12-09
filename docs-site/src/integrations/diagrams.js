@@ -92,7 +92,8 @@ export default function bmadDiagrams() {
           const previous = existsSync(stampPath) ? readFileSync(stampPath, 'utf8') : '';
           if (current === previous) return;
 
-          for (const store of stores.filter((path) => existsSync(path))) {
+          for (const store of stores) {
+            if (!existsSync(store)) continue;
             rmSync(store);
             logger.info('diagram changed, cleared the content layer cache');
           }

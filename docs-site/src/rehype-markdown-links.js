@@ -83,7 +83,7 @@ export default function rehypeMarkdownLinks(options = {}) {
 
       // Build absolute URL with base path, normalizing slashes only on the route
       // so URLs inside query/hash suffixes (e.g. ?next=https://example.org/) stay intact
-      const route = `${normalizedBase}/${urlPath.replace(/\/?$/, '/')}`.replace(/\/\/+/g, '/');
+      const route = `${normalizedBase}/${urlPath.replace(/\/?$/, '/')}`.replaceAll(/\/\/+/g, '/');
       node.properties.href = route + suffix;
     });
   };

@@ -524,6 +524,37 @@ describe('rehype-inline-diagrams', () => {
       assert.equal(pTree.children[0].children[0].tagName, 'svg');
       assert.equal(pTree.children[0].children[1].tagName, 'div');
 
+      // Linked image inside <p><a><img></a></p> uses <span> so HTML parsing never splits the link/paragraph
+      const linkedInParagraphTree = {
+        type: 'root',
+        children: [
+          {
+            type: 'element',
+            tagName: 'p',
+            properties: {},
+            children: [
+              { type: 'text', value: 'See ' },
+              {
+                type: 'element',
+                tagName: 'a',
+                properties: { href: '/build/' },
+                children: [{ type: 'element', tagName: 'img', properties: { src: '/diagrams/flow.svg', alt: 'flow' }, children: [] }],
+              },
+              { type: 'text', value: ' for details.' },
+            ],
+          },
+        ],
+      };
+      inlineDiagrams(linkedInParagraphTree, EN_PAGE, dRoot);
+      const paragraph = linkedInParagraphTree.children[0];
+      assert.equal(paragraph.tagName, 'p');
+      const link = paragraph.children[1];
+      assert.equal(link.tagName, 'a');
+      assert.equal(link.children[0].tagName, 'svg');
+      assert.equal(link.children[1].tagName, 'span');
+      assert.equal(link.children[1].properties.className?.includes('sr-only'), true);
+      assert.equal(link.children[1].properties.id, 'diagram-desc-flow');
+
       // Edited .txt sidecar busts cache on next run of the shared transform
       const initialSidecarTree = makeImgTree('/diagrams/flow.svg');
       sharedTransform(initialSidecarTree, { path: EN_PAGE });

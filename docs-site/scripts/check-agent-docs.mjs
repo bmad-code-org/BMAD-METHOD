@@ -22,8 +22,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getMarkdownTwinHref, getMarkdownTwinRelativePath, isDocPageId, normalizeBasePath } from '../src/lib/agent-docs.mjs';
+import {
+  getMarkdownTwinHref,
+  getMarkdownTwinRelativePath,
+  isDocPageId,
+  normalizeBasePath,
+  parseFrontmatter,
+  stripMarkdownCode,
+} from '../src/lib/agent-docs.mjs';
 import { getSiteUrl } from '../src/lib/site-url.mjs';
+import { isExternalHref, splitHref } from '../src/lib/url-parts.mjs';
 
 const RAW_SVG_RE = /<svg\b/i;
 const UNRESOLVED_DIAGRAM_IMG_RE = /!\[[^\]]*\]\([^)]*\/diagrams\/[^)]+\.svg\)/i;
@@ -47,6 +55,8 @@ export function verifyAgentDocs(options = {}) {
   const problems = [];
   const svgCount = checkSvgSidecars(siteRoot, problems);
   const rasterSidecarCount = checkExtraSidecars(siteRoot, problems);
+  checkExportedSidecarParity(siteRoot, problems);
+  checkProTipsFrontmatter(siteRoot, problems);
 
   if (!fs.existsSync(distDir)) {
     problems.push(`Build output directory not found: ${distDir} (run "npm run build" first)`);
@@ -134,6 +144,65 @@ function checkExtraSidecars(siteRoot, problems) {
   return count;
 }
 
+function checkExportedSidecarParity(siteRoot, problems) {
+  const srcSidecar = path.join(siteRoot, 'src', 'diagrams', 'bmad-delivery-loop.txt');
+  const exportedSidecar = path.resolve(siteRoot, '..', 'docs', 'images', 'bmad-delivery-loop.txt');
+  if (!fs.existsSync(srcSidecar) || !fs.existsSync(exportedSidecar)) return;
+
+  const srcText = fs.readFileSync(srcSidecar, 'utf8').replaceAll(/\r\n?/g, '\n').trim();
+  const exportedText = fs.readFileSync(exportedSidecar, 'utf8').replaceAll(/\r\n?/g, '\n').trim();
+  if (srcText !== exportedText) {
+    problems.push(
+      'Exported sidecar drift: docs/images/bmad-delivery-loop.txt differs from docs-site/src/diagrams/bmad-delivery-loop.txt (run "npm run export-readme-diagrams")',
+    );
+  }
+}
+
+function checkProTipsFrontmatter(siteRoot, problems) {
+  const tipsDir = path.resolve(siteRoot, '..', 'docs', 'tips');
+  if (!fs.existsSync(tipsDir)) return;
+
+  for (const name of fs.readdirSync(tipsDir).sort()) {
+    if (!name.endsWith('.md') || name === 'index.md') continue;
+    const tipPath = path.join(tipsDir, name);
+    const { data } = parseFrontmatter(fs.readFileSync(tipPath, 'utf8'));
+    if (data.draft) continue;
+
+    const rel = `docs/tips/${name}`;
+    if (!Array.isArray(data.tags) || data.tags.length === 0) {
+      problems.push(`Pro Tip missing non-empty "tags" frontmatter: ${rel}`);
+    }
+    if (!data.contributor || String(data.contributor).trim().length === 0) {
+      problems.push(`Pro Tip missing "contributor" frontmatter: ${rel}`);
+    }
+    if (!data.validated || String(data.validated).trim().length === 0) {
+      problems.push(`Pro Tip missing "validated" frontmatter: ${rel}`);
+    }
+  }
+}
+
+function checkMarkdownTwinLinks(mdWithoutCode, mdRelPath, distDir, basePath, problems) {
+  const linkRe = /(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  for (const match of mdWithoutCode.matchAll(linkRe)) {
+    const rawHref = match[1];
+    if (isExternalHref(rawHref) || rawHref.startsWith('#') || rawHref.startsWith('?')) continue;
+
+    const { pathname: linkPath } = splitHref(rawHref);
+    if (!linkPath || !linkPath.endsWith('.md')) continue;
+
+    if (!linkPath.startsWith(basePath)) {
+      problems.push(`Unrewritten internal .md link "${rawHref}" in .md twin: dist/${mdRelPath}`);
+      continue;
+    }
+
+    const relTarget = linkPath.slice(basePath.length);
+    const targetFile = path.join(distDir, relTarget);
+    if (!fs.existsSync(targetFile)) {
+      problems.push(`Broken internal .md link "${rawHref}" in .md twin: dist/${mdRelPath} (missing dist/${relTarget})`);
+    }
+  }
+}
+
 function collectBuiltDocRoutes(distDir) {
   const routes = [];
   walkHtmlIndexFiles(distDir, distDir, routes);
@@ -173,16 +242,17 @@ function checkRouteArtifacts({ entryId, htmlPath, html, distDir, basePath, probl
     if (md.trim().length === 0) {
       problems.push(`Empty .md twin: dist/${mdRelPath}`);
     }
-    if (RAW_SVG_RE.test(md)) {
+    const mdWithoutCode = stripMarkdownCode(md);
+    if (RAW_SVG_RE.test(mdWithoutCode)) {
       problems.push(`Raw <svg> tag found in .md twin: dist/${mdRelPath}`);
     }
-    if (UNRESOLVED_DIAGRAM_IMG_RE.test(md)) {
+    if (UNRESOLVED_DIAGRAM_IMG_RE.test(mdWithoutCode)) {
       problems.push(`Unresolved /diagrams/*.svg reference in .md twin: dist/${mdRelPath}`);
     }
-    const mdWithoutCodeBlocks = stripFencedCodeBlocks(md);
-    if (STARLIGHT_LEAK_RE.test(mdWithoutCodeBlocks)) {
+    if (STARLIGHT_LEAK_RE.test(mdWithoutCode)) {
       problems.push(`Raw Starlight/HTML directive leak found in .md twin: dist/${mdRelPath}`);
     }
+    checkMarkdownTwinLinks(mdWithoutCode, mdRelPath, distDir, basePath, problems);
   } else {
     problems.push(`Missing .md twin for route ${routeLabel}: expected dist/${mdRelPath}`);
   }
@@ -256,10 +326,6 @@ function checkDocsIndex({ distDir, routes, basePath, problems }) {
     }
   }
   return listed;
-}
-
-function stripFencedCodeBlocks(md) {
-  return md.replaceAll(/^(?:>\s*)*```[\s\S]*?^(?:>\s*)*```[ \t]*$/gm, '').replaceAll(/`[^`\n]+`/g, '');
 }
 
 function escapeRegExp(str) {

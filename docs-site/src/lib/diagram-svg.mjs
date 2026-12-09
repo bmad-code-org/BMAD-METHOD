@@ -25,11 +25,7 @@ export function labelDiagramSvg(svg, label, describedBy) {
 
   if (describedBy) {
     const existing = rootSvg.properties.ariaDescribedBy;
-    const tokens = Array.isArray(existing)
-      ? existing.map(String)
-      : existing
-        ? String(existing).split(/\s+/).filter(Boolean)
-        : [];
+    const tokens = Array.isArray(existing) ? existing.map(String) : existing ? String(existing).split(/\s+/).filter(Boolean) : [];
     if (!tokens.includes(describedBy)) {
       tokens.push(describedBy);
     }

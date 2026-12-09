@@ -26,6 +26,7 @@ import {
   getMarkdownTwinRelativePath,
   isDocPageId,
   normalizeBasePath,
+  orderTipsBySidebar,
 } from '../lib/agent-docs.mjs';
 
 /**
@@ -154,34 +155,7 @@ function findDocSourceFile(docsRoot, entryId) {
     const full = path.join(docsRoot, rel);
     if (existsSync(full)) return full;
   }
-  return undefined;
-}
-
-function orderTipsBySidebar(tips, sidebar) {
-  const order = new Map();
-  let pos = 0;
-
-  function scan(items) {
-    for (const item of items || []) {
-      if (typeof item === 'string' && item.startsWith('tips/')) {
-        order.set(item, pos++);
-      } else if (item?.slug?.startsWith('tips/')) {
-        order.set(item.slug, pos++);
-      } else if (Array.isArray(item?.items)) {
-        scan(item.items);
-      }
-    }
-  }
-
-  for (const group of sidebar || []) {
-    scan(group.items);
-  }
-
-  return [...tips].sort((a, b) => {
-    const ai = order.has(a.entryId) ? order.get(a.entryId) : Number.MAX_SAFE_INTEGER;
-    const bi = order.has(b.entryId) ? order.get(b.entryId) : Number.MAX_SAFE_INTEGER;
-    return ai !== bi ? ai - bi : a.entryId.localeCompare(b.entryId);
-  });
+  return;
 }
 
 function injectCatalogAfterSourceLine(markdown, catalogMd) {
@@ -189,6 +163,11 @@ function injectCatalogAfterSourceLine(markdown, catalogMd) {
   if (!match) {
     return `${markdown.trimEnd()}\n\n${catalogMd}\n`;
   }
-  const insertAt = match.index + match[0].length;
-  return `${markdown.slice(0, insertAt)}\n\n${catalogMd}${markdown.slice(insertAt)}`.replace(/\n{3,}/g, '\n\n');
+  const afterSource = match.index + match[0].length;
+  const blankLine = markdown.indexOf('\n\n', afterSource);
+  if (blankLine === -1) {
+    return `${markdown.trimEnd()}\n\n${catalogMd}\n`;
+  }
+  const tail = markdown.slice(blankLine + 2);
+  return `${markdown.slice(0, blankLine)}\n\n${catalogMd}\n\n${tail}`;
 }

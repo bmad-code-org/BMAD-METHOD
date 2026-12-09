@@ -25,7 +25,7 @@ Make the main point easy to find and act on. These rules apply to every page:
 | No `####` headers                | Use bold text or admonitions instead     |
 | No "Related" or "Next:" sections | Sidebar handles navigation               |
 | No deeply nested lists           | Break into sections instead              |
-| No code blocks for non-code      | Use admonitions for dialogue examples    |
+| No code blocks for non-code      | Use admonitions for multi-turn dialogue examples; fenced `text` (or `text wrap`) blocks are allowed for copyable single-turn chat prompts |
 | No bold paragraphs for callouts  | Use admonitions instead                  |
 | 1-2 admonitions per section max  | Tutorials allow 3-4 per major section    |
 | Table cells / list items         | 1-2 sentences max                        |
@@ -250,6 +250,28 @@ changing a source diagram that a README shows, regenerate them:
 ```bash
 cd docs-site && npm run export-readme-diagrams
 ```
+
+Every diagram in `docs-site/src/diagrams/<name>.svg` **must** have a matching
+plain-text sidecar `docs-site/src/diagrams/<name>.txt` (and any informative
+raster image in `docs/images/` or `docs-site/public/img/` should have a sibling
+`<name>.txt` sidecar). The docs build injects these sidecars into screen-reader
+descriptions (`aria-describedby` + `.sr-only`) and into every page's generated
+plain-text `.md` twin. Whenever you change labels, steps, or flow in a diagram
+SVG, update its `.txt` sidecar in the same commit (`npm run export-readme-diagrams`
+keeps exported README copies in sync, and `tools/check_diagram_freshness.py`
+enforces freshness in CI).
+
+## Plain-Text Agent Docs and Pro Tips
+
+Every published doc page under `docs/` automatically gets a plain-text Markdown
+twin (`dist/<route>.md`) and an entry in `dist/docs-index.txt` during `npm run build`
+(verified by `docs-site/scripts/check-agent-docs.mjs`).
+
+Pro Tips live under `docs/tips/<slug>.md`, must be listed in
+`docs-site/src/sidebar.mjs`, and must include `tags`, `contributor`, and
+`validated` in frontmatter. When quoting skill flags, modes, or workflow behavior
+in any doc or tip, verify them directly against the skill's `SKILL.md` or
+reference files rather than paraphrasing from memory.
 
 ## Reference Structure
 

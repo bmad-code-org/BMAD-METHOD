@@ -15,8 +15,6 @@ import yaml from 'yaml';
 import { SECTION_LABELS } from '../sidebar.mjs';
 import { isExternalHref, splitHref } from './url-parts.mjs';
 
-export { SECTION_LABELS };
-
 const KNOWN_HTML_TAGS = new Set([
   'a',
   'abbr',
@@ -110,9 +108,9 @@ export function normalizeBasePath(base = '/') {
  * @returns {boolean}
  */
 export function isDocPageId(entryId) {
-  const clean = String(entryId ?? '').replace(/^\/+|\/+$/g, '');
+  const clean = String(entryId ?? '').replaceAll(/^\/+|\/+$/g, '');
   if (clean === '404' || clean.endsWith('/404')) return false;
-  return !clean.split('/').some((segment) => segment.startsWith('_'));
+  return clean.split('/').every((segment) => !segment.startsWith('_'));
 }
 
 /**
@@ -128,7 +126,7 @@ export function isDocPageId(entryId) {
  */
 export function getMarkdownTwinRelativePath(entryId) {
   const clean = String(entryId ?? '')
-    .replace(/^\/+|\/+$/g, '')
+    .replaceAll(/^\/+|\/+$/g, '')
     .replace(/\.mdx?$/i, '')
     .replace(/\/index$/i, '');
   if (!clean || clean === 'index') return 'index.md';
@@ -173,12 +171,12 @@ export function getDocsIndexHref(baseUrl = '/') {
  * @returns {{ slug: string, sidecarPath: string, text: string } | undefined}
  */
 export function resolveImageSidecar(src, options = {}) {
-  if (typeof src !== 'string') return undefined;
+  if (typeof src !== 'string') return;
   const trimmed = src.trim();
-  if (!trimmed || trimmed.startsWith('#') || isExternalHref(trimmed)) return undefined;
+  if (!trimmed || trimmed.startsWith('#') || isExternalHref(trimmed)) return;
 
   const { pathname: cleanSrc } = splitHref(trimmed);
-  if (!cleanSrc) return undefined;
+  if (!cleanSrc) return;
 
   const { siteRoot, docsRoot, sourceFilePath } = options;
   const resolvedDocsRoot = docsRoot || (siteRoot ? path.resolve(siteRoot, '..', 'docs') : undefined);
@@ -228,7 +226,7 @@ export function resolveImageSidecar(src, options = {}) {
     }
   }
 
-  return undefined;
+  return;
 }
 
 /**
@@ -286,8 +284,26 @@ export function convertDocToAgentMarkdown(raw, options) {
   if (description) {
     headerLines.push('', `> ${description}`);
   }
+  if (data.hero?.title && data.hero.title !== title) {
+    headerLines.push('', `**${data.hero.title}**`);
+  }
   if (data.hero?.tagline && data.hero.tagline !== description) {
     headerLines.push('', data.hero.tagline);
+  }
+  if (Array.isArray(data.hero?.actions) && data.hero.actions.length > 0) {
+    const actionLinks = data.hero.actions
+      .filter((action) => action && typeof action === 'object' && action.text && action.link)
+      .map((action) => {
+        const resolved = resolveInternalLinkHref(String(action.link), {
+          docsRoot,
+          sourceFilePath,
+          basePath: normalizedBase,
+        });
+        return `- [${String(action.text).trim()}](${resolved})`;
+      });
+    if (actionLinks.length > 0) {
+      headerLines.push('', ...actionLinks);
+    }
   }
   headerLines.push('', `Source: ${canonicalUrl}`);
 
@@ -306,8 +322,27 @@ export function convertDocToAgentMarkdown(raw, options) {
     basePath: normalizedBase,
   });
 
-  const markdown = `${headerLines.join('\n')}\n\n${transformedBody}\n`.replace(/\n{3,}/g, '\n\n');
+  const header = headerLines
+    .join('\n')
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
+  const markdown = transformedBody ? `${header}\n\n${transformedBody}\n` : `${header}\n`;
   return { title, description, draft, tags, contributor, validated, markdown };
+}
+
+/**
+ * Strip fenced code blocks and inline code spans from Markdown so leak checks
+ * inspect prose without rejecting literal code examples (such as `` `<svg>` ``).
+ *
+ * @param {string} markdown
+ * @returns {string}
+ */
+export function stripMarkdownCode(markdown) {
+  const codeBlocks = [];
+  let text = protectFencedCodeBlocks(String(markdown || '').replaceAll(/\r\n?/g, '\n'), codeBlocks);
+  const inlineCode = [];
+  text = protectInlineCode(text, inlineCode);
+  return text.replaceAll(/@@BMAD_(?:CODEBLOCK|INLINECODE)_\d+@@/g, '');
 }
 
 /**
@@ -330,6 +365,45 @@ export function buildTipsCatalogMarkdown(tips) {
     if (tip.description) lines.push('', tip.description);
   }
   return lines.join('\n');
+}
+
+/**
+ * Order Pro Tip records according to the shared Starlight `SIDEBAR` order,
+ * falling back alphabetically for any tip not explicitly listed in `SIDEBAR`.
+ *
+ * @template T
+ * @param {T[]} tips
+ * @param {Array<object>} [sidebar=[]]
+ * @param {(tip: T) => string} [getId]
+ * @returns {T[]}
+ */
+export function orderTipsBySidebar(tips, sidebar = [], getId = (tip) => tip.entryId) {
+  const order = new Map();
+  let pos = 0;
+
+  function scan(items) {
+    for (const item of items || []) {
+      if (typeof item === 'string' && item.startsWith('tips/')) {
+        order.set(item, pos++);
+      } else if (item?.slug?.startsWith('tips/')) {
+        order.set(item.slug, pos++);
+      } else if (Array.isArray(item?.items)) {
+        scan(item.items);
+      }
+    }
+  }
+
+  for (const group of sidebar || []) {
+    scan(group.items);
+  }
+
+  return [...tips].sort((a, b) => {
+    const aId = getId(a);
+    const bId = getId(b);
+    const ai = order.has(aId) ? order.get(aId) : Number.MAX_SAFE_INTEGER;
+    const bi = order.has(bId) ? order.get(bId) : Number.MAX_SAFE_INTEGER;
+    return ai === bi ? aId.localeCompare(bId) : ai - bi;
+  });
 }
 
 /**
@@ -365,17 +439,20 @@ export function buildDocsIndex(pages, options = {}) {
     remainingByPrefix.get(label).push(page);
   }
 
-  for (const [label, list] of [...remainingByPrefix.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [label, list] of [...remainingByPrefix].sort((a, b) => a[0].localeCompare(b[0]))) {
     list.sort((a, b) => a.entryId.localeCompare(b.entryId));
     sections.push({ label, pages: list });
   }
 
   const lines = ['# BMad Method Documentation - Plain-Text Index', ''];
   if (siteUrl) {
-    lines.push(`Base URL: ${siteUrl.replace(/\/$/, '')}`);
+    const origin = extractSiteOrigin(siteUrl);
+    lines.push(`Base URL: ${origin}`);
   }
-  lines.push(`Pages: ${pages.length}`);
-  lines.push('Format: Every documentation page is published as clean plain-text Markdown (.md) with inline text diagrams.');
+  lines.push(
+    `Pages: ${pages.length}`,
+    'Format: Every documentation page is published as clean plain-text Markdown (.md) with inline text diagrams.',
+  );
 
   for (const section of sections) {
     lines.push('', `## ${section.label}`, '');
@@ -395,8 +472,8 @@ export function buildDocsIndex(pages, options = {}) {
 function toSlug(name) {
   return String(name)
     .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replaceAll(/[^a-z0-9-]+/g, '-')
+    .replaceAll(/^-+|-+$/g, '');
 }
 
 function deriveTitleFromEntryId(entryId) {
@@ -424,12 +501,13 @@ function transformMarkdownBody(body, context) {
   const inlineCode = [];
   text = protectInlineCode(text, inlineCode);
 
-  // 3. Strip top-level MDX import / export statements
-  text = text.replace(/^[ \t]*(?:import|export)\s+[^\n]+;?[ \t]*$/gm, '');
+  // 3. Strip top-level MDX import / export statements (single-line and multi-line)
+  text = text.replaceAll(/^[ \t]*import\s+[\s\S]*?\s+from\s+['"][^'"]+['"];?[ \t]*$/gm, '');
+  text = text.replaceAll(/^[ \t]*(?:import|export)\s+[^\n]+;?[ \t]*$/gm, '');
 
   // 4. Strip raw <svg>...</svg> blocks and HTML comments completely
-  text = text.replace(/<svg\b[\s\S]*?<\/svg>/gi, '');
-  text = text.replace(/<!--[\s\S]*?-->/g, '');
+  text = text.replaceAll(/<svg\b[\s\S]*?<\/svg>/gi, '');
+  text = text.replaceAll(/<!--[\s\S]*?-->/g, '');
 
   // 5. Flatten Starlight MDX components and HTML <details>/<summary>
   text = flattenStarlightComponents(text, context);
@@ -437,23 +515,34 @@ function transformMarkdownBody(body, context) {
   // 6. Replace markdown image references and HTML <img> tags with sidecar .txt or alt text
   text = replaceImagesWithSidecars(text, context);
 
-  // 7. Rewrite internal .md links to canonical site-relative .md twin URLs
-  text = rewriteInternalMarkdownLinks(text, context);
-
-  // 8. Strip remaining residual raw HTML tags while preserving inner text
+  // 7. Strip residual HTML tags (converting <a href> to markdown links and <br> safely)
   text = stripResidualHtml(text);
 
-  // 9. Restore inline code and fenced code blocks
+  // 8. Rewrite internal doc links (.md, .mdx, and internal routes) to canonical .md twin URLs
+  text = rewriteInternalMarkdownLinks(text, context);
+
+  // 9. Normalize prose trailing whitespace and excessive blank lines before
+  //    restoring code tokens so code examples keep exact whitespace/blank lines
+  text = text
+    .split('\n')
+    .map((line) => line.replaceAll(/[ \t]+$/g, ''))
+    .join('\n')
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
+
+  // 10. Restore inline code and fenced code blocks
   text = restoreTokens(text, inlineCode, 'INLINECODE');
   text = restoreTokens(text, codeBlocks, 'CODEBLOCK');
 
-  // 10. Normalize trailing whitespace and excessive blank lines
-  return text
-    .split('\n')
-    .map((line) => line.replace(/[ \t]+$/g, ''))
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return text;
+}
+
+function extractSiteOrigin(siteUrl) {
+  try {
+    return new URL(siteUrl).origin;
+  } catch {
+    return siteUrl.replace(/\/$/, '');
+  }
 }
 
 function flattenStarlightDirectives(input) {
@@ -465,13 +554,14 @@ function flattenStarlightDirectives(input) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    const fenceMatch = /^([ \t]*)(`{3,}|~{3,})/.exec(line);
+    const fenceMatch = /^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);
     if (fenceMatch) {
       const marker = fenceMatch[2];
+      const trailing = fenceMatch[3];
       if (!inCodeFence) {
         inCodeFence = true;
         codeFenceMarker = marker[0].repeat(marker.length);
-      } else if (marker[0] === codeFenceMarker[0] && marker.length >= codeFenceMarker.length) {
+      } else if (marker[0] === codeFenceMarker[0] && marker.length >= codeFenceMarker.length && trailing.trim() === '') {
         inCodeFence = false;
         codeFenceMarker = '';
       }
@@ -499,13 +589,14 @@ function flattenStarlightDirectives(input) {
 
     for (let j = i + 1; j < lines.length; j++) {
       const innerLine = lines[j];
-      const innerFence = /^([ \t]*)(`{3,}|~{3,})/.exec(innerLine);
+      const innerFence = /^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(innerLine);
       if (innerFence) {
         const marker = innerFence[2];
+        const trailing = innerFence[3];
         if (!nestedFence) {
           nestedFence = true;
           nestedMarker = marker[0].repeat(marker.length);
-        } else if (marker[0] === nestedMarker[0] && marker.length >= nestedMarker.length) {
+        } else if (marker[0] === nestedMarker[0] && marker.length >= nestedMarker.length && trailing.trim() === '') {
           nestedFence = false;
           nestedMarker = '';
         }
@@ -513,7 +604,7 @@ function flattenStarlightDirectives(input) {
         continue;
       }
 
-      if (!nestedFence && new RegExp(`^:{${colons},}\\s*$`).test(innerLine.trim())) {
+      if (!nestedFence && new RegExp(String.raw`^:{${colons},}\s*$`).test(innerLine.trim())) {
         i = j;
         break;
       }
@@ -555,7 +646,18 @@ function protectFencedCodeBlocks(input, store) {
   let buffer = [];
 
   for (const line of lines) {
-    if (!inFence) {
+    if (inFence) {
+      buffer.push(line);
+      const stripped = fencePrefix.includes('>') ? line.replace(/^(?:>\s*)+/, '') : line;
+      const closeRe = new RegExp(String.raw`^[ \t]*${fenceChar}{${fenceLen},}[ \t]*$`);
+      if (closeRe.test(stripped)) {
+        const token = `@@BMAD_CODEBLOCK_${store.length}@@`;
+        store.push(buffer.join('\n'));
+        out.push(token);
+        inFence = false;
+        buffer = [];
+      }
+    } else {
       // Allow optional blockquote prefix (> ) before opening code fence
       const open = /^((?:>\s*)*[ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);
       if (open) {
@@ -564,22 +666,11 @@ function protectFencedCodeBlocks(input, store) {
         fenceChar = open[2][0];
         fenceLen = open[2].length;
         // Strip Expressive Code visual-only fence hints like `wrap`
-        const info = open[3].replace(/\s+\b(?:wrap|showLineNumbers)\b/g, '').trimEnd();
+        const info = open[3].replaceAll(/\s+\b(?:wrap|showLineNumbers)\b/g, '').trimEnd();
         buffer = [`${fencePrefix}${open[2]}${info}`];
         continue;
       }
       out.push(line);
-    } else {
-      buffer.push(line);
-      const stripped = fencePrefix.includes('>') ? line.replace(/^(?:>\s*)+/, '') : line;
-      const closeRe = new RegExp(`^[ \\t]*${fenceChar}{${fenceLen},}[ \\t]*$`);
-      if (closeRe.test(stripped)) {
-        const token = `@@BMAD_CODEBLOCK_${store.length}@@`;
-        store.push(buffer.join('\n'));
-        out.push(token);
-        inFence = false;
-        buffer = [];
-      }
     }
   }
 
@@ -624,15 +715,15 @@ function protectInlineCode(input, store) {
       }
     }
 
-    if (closeStart !== -1) {
+    if (closeStart === -1) {
+      out += input.slice(i, tickEnd);
+      i = tickEnd;
+    } else {
       const span = input.slice(i, closeStart + tickCount);
       const token = `@@BMAD_INLINECODE_${store.length}@@`;
       store.push(span);
       out += token;
       i = closeStart + tickCount;
-    } else {
-      out += input.slice(i, tickEnd);
-      i = tickEnd;
     }
   }
 
@@ -643,7 +734,7 @@ function flattenStarlightComponents(input, context) {
   let text = input;
 
   // <Diagram name="build-run" />
-  text = text.replace(/<Diagram\b([^>]*)\/>/gi, (_match, attrs) => {
+  text = text.replaceAll(/<Diagram\b([^>]*)\/>/gi, (_match, attrs) => {
     const name = readHtmlAttr(attrs, 'name');
     if (!name) return '';
     const sidecar = resolveImageSidecar(`/diagrams/${name}.svg`, context);
@@ -653,24 +744,24 @@ function flattenStarlightComponents(input, context) {
   });
 
   // <Aside type="tip" title="Title">...</Aside>
-  text = text.replace(/<Aside\b([^>]*)>([\s\S]*?)<\/Aside>/gi, (_match, attrs, inner) => {
+  text = text.replaceAll(/<Aside\b([^>]*)>([\s\S]*?)<\/Aside>/gi, (_match, attrs, inner) => {
     const type = (readHtmlAttr(attrs, 'type') || 'note').toUpperCase();
     const title = readHtmlAttr(attrs, 'title') || '';
     return `\n${formatCalloutLines(type, title, inner.trim().split('\n')).join('\n')}\n`;
   });
 
   // <Tabs ...>...</Tabs> and <TabItem label="...">...</TabItem>
-  text = text.replace(/<\/?Tabs\b[^>]*>/gi, '');
-  text = text.replace(/<TabItem\b([^>]*)>([\s\S]*?)<\/TabItem>/gi, (_match, attrs, inner) => {
+  text = text.replaceAll(/<\/?Tabs\b[^>]*>/gi, '');
+  text = text.replaceAll(/<TabItem\b([^>]*)>([\s\S]*?)<\/TabItem>/gi, (_match, attrs, inner) => {
     const label = readHtmlAttr(attrs, 'label') || 'Option';
     return `\n#### ${label}\n\n${inner.trim()}\n`;
   });
 
   // <details><summary>Title</summary>...</details>
-  text = text.replace(/<details\b[^>]*>([\s\S]*?)<\/details>/gi, (_match, inner) => {
+  text = text.replaceAll(/<details\b[^>]*>([\s\S]*?)<\/details>/gi, (_match, inner) => {
     let heading = '';
     const rest = inner.replace(/<summary\b[^>]*>([\s\S]*?)<\/summary>/i, (_sMatch, summaryText) => {
-      heading = summaryText.replace(/<[^>]+>/g, '').trim();
+      heading = summaryText.replaceAll(/<[^>]+>/g, '').trim();
       return '';
     });
     const cleanedBody = rest.trim();
@@ -681,7 +772,7 @@ function flattenStarlightComponents(input, context) {
   });
 
   // <LinkCard title="..." href="..." description="..." />
-  text = text.replace(/<LinkCard\b([^>]*)\/?>/gi, (_match, attrs) => {
+  text = text.replaceAll(/<LinkCard\b([^>]*)\/?>/gi, (_match, attrs) => {
     const title = readHtmlAttr(attrs, 'title') || '';
     const href = readHtmlAttr(attrs, 'href') || '';
     const desc = readHtmlAttr(attrs, 'description') || '';
@@ -690,22 +781,22 @@ function flattenStarlightComponents(input, context) {
   });
 
   // <Card title="...">...</Card>
-  text = text.replace(/<Card\b([^>]*)>([\s\S]*?)<\/Card>/gi, (_match, attrs, inner) => {
+  text = text.replaceAll(/<Card\b([^>]*)>([\s\S]*?)<\/Card>/gi, (_match, attrs, inner) => {
     const title = readHtmlAttr(attrs, 'title') || '';
     return title ? `\n#### ${title}\n\n${inner.trim()}\n` : `\n${inner.trim()}\n`;
   });
 
   // <Badge text="..." />
-  text = text.replace(/<Badge\b([^>]*)\/?>/gi, (_match, attrs) => {
+  text = text.replaceAll(/<Badge\b([^>]*)\/?>/gi, (_match, attrs) => {
     const badgeText = readHtmlAttr(attrs, 'text') || '';
     return badgeText ? `[${badgeText}]` : '';
   });
 
   // Wrapper-only Starlight components
-  text = text.replace(/<\/?(?:Steps|CardGrid|FileTree)\b[^>]*>/gi, '');
+  text = text.replaceAll(/<\/?(?:Steps|CardGrid|FileTree)\b[^>]*>/gi, '');
 
   // <iframe ...></iframe>
-  text = text.replace(/<iframe\b([^>]*)>[\s\S]*?<\/iframe>/gi, (_match, attrs) => {
+  text = text.replaceAll(/<iframe\b([^>]*)>[\s\S]*?<\/iframe>/gi, (_match, attrs) => {
     const title = readHtmlAttr(attrs, 'title') || '';
     const src = readHtmlAttr(attrs, 'src') || '';
     if (title && src) return `[Embedded content: ${title} (${src})]`;
@@ -717,14 +808,14 @@ function flattenStarlightComponents(input, context) {
 }
 
 function readHtmlAttr(attrString, name) {
-  const re = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|\\{['"]([^'"]*)['"]\\})`, 'i');
+  const re = new RegExp(String.raw`\b${name}\s*=\s*(?:"([^"]*)"|'([^']*)'|\{['"]([^'"]*)['"]\})`, 'i');
   const match = re.exec(attrString);
   return match ? (match[1] ?? match[2] ?? match[3] ?? '').trim() : '';
 }
 
 function replaceImagesWithSidecars(input, context) {
   // Markdown images: ![alt](src "optional title")
-  let text = input.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_match, alt, src) => {
+  let text = input.replaceAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_match, alt, src) => {
     const sidecar = resolveImageSidecar(src, context);
     if (sidecar) {
       return `\n${formatSidecarBlock(sidecar.text)}\n`;
@@ -734,7 +825,7 @@ function replaceImagesWithSidecars(input, context) {
   });
 
   // Raw HTML <img src="..." alt="...">
-  text = text.replace(/<img\b([^>]*)\/?>/gi, (_match, attrs) => {
+  text = text.replaceAll(/<img\b([^>]*)\/?>/gi, (_match, attrs) => {
     const src = readHtmlAttr(attrs, 'src');
     const alt = readHtmlAttr(attrs, 'alt');
     const sidecar = resolveImageSidecar(src, context);
@@ -752,52 +843,89 @@ function formatSidecarBlock(sidecarText) {
 }
 
 function rewriteInternalMarkdownLinks(input, context) {
-  const { docsRoot, sourceFilePath, basePath } = context;
+  const { docsRoot, sourceFilePath } = context;
   if (!docsRoot || !sourceFilePath) return input;
 
-  return input.replace(/\[([^\]]+)\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (match, label, rawHref, titlePart = '') => {
-    if (isExternalHref(rawHref) || rawHref.startsWith('#') || rawHref.startsWith('?')) {
-      return match;
-    }
-
-    const { pathname: linkPath, suffix } = splitHref(rawHref);
-    if (!linkPath.endsWith('.md')) {
-      return match;
-    }
-
-    let targetPath;
-    if (linkPath.startsWith('/docs/')) {
-      targetPath = path.join(docsRoot, linkPath.slice(5));
-    } else if (linkPath.startsWith('/')) {
-      targetPath = path.join(docsRoot, linkPath);
-    } else {
-      targetPath = path.resolve(path.dirname(sourceFilePath), linkPath);
-    }
-
-    const rel = path.relative(docsRoot, targetPath).split(path.sep).join('/');
-    if (rel.startsWith('..')) return match;
-
-    const targetHref = getMarkdownTwinHref(rel, basePath);
-    return `[${label}](${targetHref}${suffix}${titlePart})`;
+  return input.replaceAll(/\[([^\]]+)\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (match, label, rawHref, titlePart = '') => {
+    const rewritten = resolveInternalLinkHref(rawHref, context);
+    return rewritten === rawHref ? match : `[${label}](${rewritten}${titlePart})`;
   });
+}
+
+function resolveInternalLinkHref(rawHref, context) {
+  const { docsRoot, sourceFilePath, basePath = '/' } = context;
+  if (!rawHref || !docsRoot || !sourceFilePath) return rawHref;
+  if (isExternalHref(rawHref) || rawHref.startsWith('#') || rawHref.startsWith('?')) {
+    return rawHref;
+  }
+
+  const { pathname: linkPath, suffix } = splitHref(rawHref);
+  if (!linkPath) return rawHref;
+
+  // Explicit .md / .mdx doc link
+  if (/\.(?:md|mdx)$/i.test(linkPath)) {
+    const targetPath = resolveAgainstDocsRoot(linkPath, docsRoot, sourceFilePath);
+    const rel = path.relative(docsRoot, targetPath).split(path.sep).join('/');
+    if (rel.startsWith('..')) return rawHref;
+    return `${getMarkdownTwinHref(rel, basePath)}${suffix}`;
+  }
+
+  // Skip links to non-doc file extensions (e.g. .png, .pdf, .json, .txt)
+  const lastSeg = linkPath.split('/').findLast(Boolean) || '';
+  if (lastSeg.includes('.')) return rawHref;
+
+  // Internal route link (e.g. './start/the-bmad-agent/', '/start/install-bmad/', or '/BMAD-METHOD/start/install-bmad/')
+  const normalizedBase = normalizeBasePath(basePath);
+  let routePath = linkPath;
+  if (normalizedBase !== '/' && routePath.startsWith(normalizedBase)) {
+    routePath = `/${routePath.slice(normalizedBase.length)}`;
+  }
+
+  const targetBase = resolveAgainstDocsRoot(routePath, docsRoot, sourceFilePath);
+  const rel = path
+    .relative(docsRoot, targetBase)
+    .split(path.sep)
+    .join('/')
+    .replaceAll(/^\/+|\/+$/g, '');
+  if (rel.startsWith('..')) return rawHref;
+
+  const candidates = rel === '' ? ['index.md', 'index.mdx'] : [`${rel}.md`, `${rel}.mdx`, `${rel}/index.md`, `${rel}/index.mdx`];
+  if (candidates.some((candidate) => existsSync(path.join(docsRoot, candidate)))) {
+    return `${getMarkdownTwinHref(rel, basePath)}${suffix}`;
+  }
+
+  return rawHref;
+}
+
+function resolveAgainstDocsRoot(linkPath, docsRoot, sourceFilePath) {
+  if (linkPath.startsWith('/docs/')) {
+    return path.join(docsRoot, linkPath.slice(5));
+  }
+  if (linkPath.startsWith('/')) {
+    return path.join(docsRoot, linkPath);
+  }
+  return path.resolve(path.dirname(sourceFilePath), linkPath);
 }
 
 function stripResidualHtml(input) {
   let text = input;
 
   // Convert <a href="...">text</a> into markdown links
-  text = text.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_match, attrs, inner) => {
+  text = text.replaceAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_match, attrs, inner) => {
     const href = readHtmlAttr(attrs, 'href');
-    const cleanInner = inner.replace(/<[^>]+>/g, '').trim();
+    const cleanInner = inner.replaceAll(/<[^>]+>/g, '').trim();
     if (!href) return cleanInner;
     return `[${cleanInner || href}](${href})`;
   });
 
-  // Convert <br> to newline
-  text = text.replace(/<br\s*\/?>/gi, '\n');
+  // Convert <br> to a space inside Markdown table rows so cells never split, and newline elsewhere
+  text = text
+    .split('\n')
+    .map((line) => (/^[ \t]*\|/.test(line) ? line.replaceAll(/<br\s*\/?>/gi, ' ') : line.replaceAll(/<br\s*\/?>/gi, '\n')))
+    .join('\n');
 
   // Strip known HTML tags and PascalCase JSX tags while preserving inner text
-  text = text.replace(/<\/?([A-Za-z][A-Za-z0-9-]*)(\s[^>]*)?\/?>/g, (match, tagName) => {
+  text = text.replaceAll(/<\/?([A-Za-z][A-Za-z0-9-]*)(\s[^>]*)?\/?>/g, (match, tagName) => {
     if (KNOWN_HTML_TAGS.has(tagName.toLowerCase()) || /^[A-Z]/.test(tagName)) {
       return '';
     }
@@ -808,7 +936,18 @@ function stripResidualHtml(input) {
 }
 
 function restoreTokens(input, store, kind) {
-  return input.replace(new RegExp(`@@BMAD_${kind}_(\\d+)@@`, 'g'), (_match, idx) => store[Number(idx)] ?? '');
+  if (kind === 'CODEBLOCK') {
+    return input
+      .replaceAll(/^((?:>[ \t]*)+)@@BMAD_CODEBLOCK_(\d+)@@$/gm, (_match, prefix, idx) => {
+        const block = store[Number(idx)] ?? '';
+        return block
+          .split('\n')
+          .map((line) => (line.trim() === '' ? prefix.trimEnd() : `${prefix}${line}`))
+          .join('\n');
+      })
+      .replaceAll(/@@BMAD_CODEBLOCK_(\d+)@@/g, (_match, idx) => store[Number(idx)] ?? '');
+  }
+  return input.replace(new RegExp(String.raw`@@BMAD_${kind}_(\d+)@@`, 'g'), (_match, idx) => store[Number(idx)] ?? '');
 }
 
 function collectSidebarPages(items, pageById, placed, target) {
@@ -822,9 +961,11 @@ function collectSidebarPages(items, pageById, placed, target) {
       continue;
     }
     if (item.autogenerate?.directory) {
-      const dirPrefix = `${item.autogenerate.directory.replace(/^\/+|\/+$/g, '')}/`;
-      const matching = [...pageById.values()]
+      const dirPrefix = `${item.autogenerate.directory.replaceAll(/^\/+|\/+$/g, '')}/`;
+      const matching = pageById
+        .values()
         .filter((page) => page.entryId.startsWith(dirPrefix) && !placed.has(page.entryId))
+        .toArray()
         .sort((a, b) => a.entryId.localeCompare(b.entryId));
       for (const page of matching) {
         placed.add(page.entryId);
@@ -839,10 +980,12 @@ function collectSidebarPages(items, pageById, placed, target) {
 }
 
 function addPageBySlug(slug, pageById, placed, target) {
-  const normalized = slug === 'index' ? '' : slug.replace(/^\/+|\/+$/g, '');
+  const normalized = slug === 'index' ? '' : slug.replaceAll(/^\/+|\/+$/g, '');
   const page = pageById.get(normalized);
   if (page && !placed.has(page.entryId)) {
     placed.add(page.entryId);
     target.push(page);
   }
 }
+
+export { SECTION_LABELS } from '../sidebar.mjs';
