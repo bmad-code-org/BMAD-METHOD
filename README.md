@@ -190,6 +190,8 @@ Ask for `bmad status` (or run `npx bmad-method status`) to check installed modul
 
 ## Support and Contributing
 
+BMad Method is built and maintained by [BMad Code](https://bmadcode.com), together with its open source contributors.
+
 BMad is free and open source, with no paywalled workflows or gated community. Star the repository, [buy me a coffee](https://buymeacoffee.com/bmad), or email <contact@bmadcode.com> for corporate sponsorship.
 
 Contributions are welcome — talk to us on [Discord](https://discord.gg/gk8jAdXWmj) and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. See [CONTRIBUTORS.md](CONTRIBUTORS.md) for how contributors are credited.
