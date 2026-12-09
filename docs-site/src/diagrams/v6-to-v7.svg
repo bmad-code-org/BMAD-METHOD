@@ -1,0 +1,49 @@
+<svg class="bmad-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 306" role="img" aria-labelledby="v6-to-v7-title v6-to-v7-desc">
+<title id="v6-to-v7-title">How v6 and v7 plan the work</title>
+<desc id="v6-to-v7-desc">In v6, a brief, PRD, UX, and architecture come first, then sprint planning writes every epic and story up front, then each story is created, built, and reviewed, and the epic retrospective runs at the end. In v7, the initiative comes first, with a PRD, UX, and architecture only when it needs them, stories are planned only for the epic that is starting while later epics stay outlines, those stories are refined and built one at a time, and after the retrospective the next epic is planned.</desc>
+<defs>
+<marker id="v6-to-v7-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+<marker id="v6-to-v7-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
+</defs>
+<text class="k panel-title" x="1" y="14">v6 · plan everything first</text>
+<rect class="panel" x="1" y="24" width="340" height="280" rx="2"/>
+<rect class="node" x="21" y="48" width="300" height="36" rx="2"/>
+<text class="n" x="171" y="71">Brief, PRD, UX, architecture</text>
+<path class="edge" d="M171 84 V107" marker-end="url(#v6-to-v7-arrow)"/>
+<rect class="node" x="21" y="108" width="300" height="44" rx="2"/>
+<text class="n" x="171" y="127">Sprint planning</text>
+<text class="sub mid" x="171" y="144">every epic and story, up front</text>
+<path class="edge" d="M171 152 V175" marker-end="url(#v6-to-v7-arrow)"/>
+<rect class="node" x="21" y="176" width="300" height="44" rx="2"/>
+<text class="n" x="171" y="195">Each story</text>
+<text class="sub mid" x="171" y="212">create, build, review</text>
+<path class="edge" d="M171 220 V243" marker-end="url(#v6-to-v7-arrow)"/>
+<rect class="node" x="21" y="244" width="300" height="36" rx="2"/>
+<text class="n" x="171" y="267">Epic retrospective</text>
+<text class="k panel-title" x="381" y="14">v7 · plan each epic when it starts</text>
+<rect class="panel" x="381" y="24" width="378" height="280" rx="2"/>
+<rect class="node" x="401" y="40" width="338" height="44" rx="2"/>
+<text class="n" x="570" y="59">Initiative</text>
+<text class="sub mid" x="570" y="76">PRD, UX, and architecture only when needed</text>
+<path class="edge" d="M453 84 V105" marker-end="url(#v6-to-v7-arrow)"/>
+<path class="edge soft" d="M570 84 V105" marker-end="url(#v6-to-v7-arrow-soft)"/>
+<path class="edge soft" d="M687 84 V105" marker-end="url(#v6-to-v7-arrow-soft)"/>
+<rect class="node hot" x="401" y="106" width="104" height="44" rx="2"/>
+<text class="n" x="453" y="125">Epic 1</text>
+<text class="sub mid" x="453" y="142">stories planned</text>
+<rect class="node" x="518" y="106" width="104" height="44" rx="2"/>
+<text class="n" x="570" y="125">Epic 2</text>
+<text class="sub mid" x="570" y="142">outline only</text>
+<rect class="node" x="635" y="106" width="104" height="44" rx="2"/>
+<text class="n" x="687" y="125">Epic 3</text>
+<text class="sub mid" x="687" y="142">outline only</text>
+<path class="edge" d="M453 150 V191" marker-end="url(#v6-to-v7-arrow)"/>
+<rect class="node" x="401" y="192" width="338" height="44" rx="2"/>
+<text class="n" x="570" y="211">Stories</text>
+<text class="sub mid" x="570" y="228">refined and built one at a time</text>
+<path class="edge" d="M453 236 V257" marker-end="url(#v6-to-v7-arrow)"/>
+<rect class="node" x="401" y="258" width="338" height="36" rx="2"/>
+<text class="n" x="570" y="281">Epic retrospective</text>
+<path class="edge" d="M739 276 H751 V164 H570 V152" marker-end="url(#v6-to-v7-arrow)"/>
+<text class="sub mid" x="660" y="180">next epic</text>
+</svg>

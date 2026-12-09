@@ -27,6 +27,10 @@ export const SIDEBAR = [
         slug: 'start/install-bmad',
       },
       {
+        label: 'Upgrade from v6',
+        slug: 'start/upgrade-from-v6',
+      },
+      {
         label: 'Build Your First Change',
         slug: 'start/build-your-first-change',
       },

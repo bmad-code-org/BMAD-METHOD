@@ -42,6 +42,19 @@ describe('validatePublishedImplementationModel', () => {
     }
   });
 
+  it('lets the v6 upgrade page name retired v6 skills in HTML and its Markdown twin', () => {
+    const siteDir = makeSiteDir();
+    try {
+      const page = path.join(siteDir, 'start', 'upgrade-from-v6');
+      fs.mkdirSync(page, { recursive: true });
+      fs.writeFileSync(path.join(page, 'index.html'), '<html><body><p>bmad-quick-dev is now bmad-build</p></body></html>\n');
+      fs.writeFileSync(path.join(siteDir, 'start', 'upgrade-from-v6.md'), '# Upgrade\n\nbmad-quick-dev is now bmad-build\n');
+      validatePublishedImplementationModel(siteDir);
+    } finally {
+      fs.rmSync(siteDir, { recursive: true, force: true });
+    }
+  });
+
   it('scans nested subdirectories recursively across HTML and Markdown twins', () => {
     const siteDir = makeSiteDir();
     try {
