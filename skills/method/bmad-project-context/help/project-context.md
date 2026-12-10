@@ -23,4 +23,4 @@ related: [method/greenfield-vs-brownfield, method/preparing-a-repo-for-agents]
 
 - **Include:** Policies code cannot show (branch/release/security rules), non-obvious run/test requirements, conventions differing from ecosystem defaults, observed pitfalls, and cross-component invariants.
 - **Exclude:** Repo overviews, directory trees, stack lists, obvious commands, pasted code, and plans (coding agents read code better than prose summaries, and bloated `AGENTS.md` files degrade adherence across every session).
-- **Maintenance:** Delete a rule only when its target is gone, enforced by a hook/CI check, or explicitly retired. For tools reading another file, emit a one-line `@AGENTS.md` import. See `method/greenfield-vs-brownfield` for broader onboarding.
+- **Maintenance:** Delete a rule only when its target is gone, enforced by a hook/CI check, or explicitly retired. See `method/greenfield-vs-brownfield` for broader onboarding.
