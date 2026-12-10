@@ -9,7 +9,7 @@ validated: v7.1+
 
 Keep two clean boundaries across every coding tool and integrated development environment (IDE) your team uses:
 
-1. **Standardize repositories on `AGENTS.md`**: Maintain one concise project instruction block at the repository root through `bmad-project-context`. Avoid adding competing repo-level vendor files that duplicate or split instructions beside it. If a tool requires another root filename such as `CLAUDE.md`, keep project rules in `AGENTS.md` and use a verified one-line `@AGENTS.md` import bridge rather than a separate instruction set. Personal operating-system user-home profiles (such as `~/.claude/CLAUDE.md`) stay safe for individual preferences across projects.
+1. **Standardize repositories on `AGENTS.md`**: Maintain one concise project instruction block at the repository root through `bmad-project-context`. Avoid adding competing repo-level vendor files that duplicate or split instructions beside it. Do not keep a `CLAUDE.md` that only imports `@AGENTS.md`; tools such as Claude Code read `AGENTS.md` directly, and the shim can load it twice. Personal operating-system user-home profiles (such as `~/.claude/CLAUDE.md`) stay safe for individual preferences across projects.
 2. **Invoke BMad skills directly inside IDEs**: In editors such as Cursor, call BMad agents and `bmad-build` directly in chat rather than switching into a generic built-in "Create Plan" mode that bypasses your `_bmad-output/` ticket state.
 
 ## Try This in Chat

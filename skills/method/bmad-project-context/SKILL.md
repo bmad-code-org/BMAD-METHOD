@@ -94,7 +94,7 @@ Same steps, step 1 as a diff. Read the provenance line, re-verify every path and
 
 Refresh against instructions this skill has never touched. Nothing was settled by a prior run, so the full interview applies — and the file itself is maintainer testimony, so the ledger is the run's main output: the user should be able to read it and see where each of their instructions went.
 
-The proposal states what remains of every file instructions were moved out of — commonly a `CLAUDE.md` reduced to `@AGENTS.md`, once that import is verified for every harness in use, like any loading mechanism. No instruction lives in two loaded files, where it is paid for twice; a duplicate, verbatim or reworded, is kept once — the block keeps the survivor — and that settles both entries.
+The proposal states what remains of every file instructions were moved out of. A `CLAUDE.md` whose instructions all moved into `AGENTS.md` is proposed for removal, not reduced to an `@AGENTS.md` import: the harnesses read `AGENTS.md` directly, and the import would load it twice. No instruction lives in two loaded files, where it is paid for twice; a duplicate, verbatim or reworded, is kept once — the block keeps the survivor — and that settles both entries.
 
 ### Greenfield
 
