@@ -5,7 +5,7 @@
 """Validate all CSV data files under skills/.
 
 Checks structural integrity and catalog invariants deterministically:
-  - Strict UTF-8 decoding and strict RFC-4180 CSV parsing (`strict=True`).
+  - Strict UTF-8 decoding (a leading BOM is tolerated) and strict RFC-4180 CSV parsing (`strict=True`).
   - Non-empty, trimmed, unique column headers.
   - Exact header column count on every data row and zero blank rows.
   - Non-empty, unique entry names when a key column (`name`, `technique_name`, `method_name`) exists.
@@ -40,7 +40,8 @@ METHOD_CATALOG_REQUIRED = ("category", "name", "key_questions")
 def validate_csv_file(path: Path, rel_path: str) -> list[str]:
     """Validate one CSV file and return human-readable error strings."""
     try:
-        raw = path.read_text(encoding="utf-8")
+        # utf-8-sig: the runtime catalog readers tolerate a leading BOM, so validate the same bytes
+        raw = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as exc:
         return [f"{rel_path}: invalid UTF-8 ({exc})"]
     except OSError as exc:
