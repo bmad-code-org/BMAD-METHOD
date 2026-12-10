@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -131,6 +132,33 @@ class BmodUtilsTests(unittest.TestCase):
             roster_data = json.loads(roster_res.stdout)
             self.assertIn("demo-agent", roster_data["agents"])
             self.assertEqual(roster_data["problems"], [])
+
+    def test_semver_accepts_and_rejects_prerelease_identifiers(self):
+        valid = {
+            "1.0.0-alpha": "alpha",
+            "1.0.0-alpha.1": "alpha.1",
+            "1.0.0-0.3.7": "0.3.7",
+            "1.0.0-x.7.z.92": "x.7.z.92",
+            "1.0.0-x-y-z.--": "x-y-z.--",
+            "1.0.0-0A.is.legal": "0A.is.legal",
+            "1.0.0-123-": "123-",
+            "1.0.0-rc.1+build.1": "rc.1",
+        }
+        for version, prerelease in valid.items():
+            with self.subTest(version=version):
+                match = bmod_utils.SEMVER.fullmatch(version)
+                self.assertIsNotNone(match)
+                assert match is not None
+                self.assertEqual(match.group("prerelease"), prerelease)
+        for version in ("1.0.0-01", "1.0.0-alpha..1", "1.0.0-alpha_beta", "1.0.0-", "1.0.0-+build"):
+            with self.subTest(version=version):
+                self.assertIsNone(bmod_utils.SEMVER.fullmatch(version))
+
+    def test_semver_rejects_malformed_prerelease_in_linear_time(self):
+        value = "0.0.0-0." + "--." * 25 + "!"
+        start = time.perf_counter()
+        self.assertIsNone(bmod_utils.SEMVER.fullmatch(value))
+        self.assertLess(time.perf_counter() - start, 1.0)
 
 
 if __name__ == "__main__":
