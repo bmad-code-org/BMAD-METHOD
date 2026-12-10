@@ -5,17 +5,17 @@ sidebar:
   order: 8
 ---
 
-`bmad-ingest` converts raw source material (meeting transcripts, chat or email threads, voice memos, user interviews, and long documents) into concise, cited markdown notes that people and agents can act on without rereading the raw source. Every claim links back to its location in the original, nothing is invented beyond the raw input, and an independent review pass verifies attribution, reversals, and open commitments before finishing.
+`bmad-ingest` condenses sprawling source material (transcripts, threads, voice memos, interviews, and long documents) into concise notes you can pass to the next session without blowing up its context window. When given two or more sources, it creates a condensed note for each and then unites them into one top-down note.
 
-## How `bmad-ingest` Stores Originals and Notes
+## How `bmad-ingest` Stores Sources and Notes
 
 | Behavior | Rule |
 | --- | --- |
-| Original preservation (`workflow.raw_folder`, default `{output_folder}/raw`) | Originals from outside the project are copied unchanged as `YYYY-MM-DD-<slug>` (dated from the input itself, or undated when the input carries no date). Originals already inside the project stay in place; fetched URLs are saved alongside their URL record. |
-| Note placement (`workflow.notes_folder`, default `{output_folder}/notes`) | Written to the first matching target: a caller-specified folder, an active document's `sources/` folder, the template's `output` frontmatter, or `workflow.notes_folder`. |
-| Note frontmatter | Every generated note includes `title`, `description`, `template`, `ingested` (date), and `source` (relative path to the raw file or URL). |
+| Source preservation (`workflow.raw_folder`, default `{output_folder}/raw`) | Sources from outside the project are copied unchanged as `YYYY-MM-DD-<slug>` (dated from the input itself, or undated when the input carries no date). Sources already inside the project stay in place; fetched URLs are saved alongside their URL record. |
+| Note placement (`workflow.notes_folder`, default `{output_folder}/notes`) | Written to the first matching target: a caller-specified folder, an active document's `sources/` folder, the template's `output` frontmatter, or `workflow.notes_folder`. In multi-source runs, per-source notes follow the same priority and the united note uses the caller folder, active `sources/` folder, or `workflow.notes_folder`. |
+| Note frontmatter | Single-source notes include `title`, `description`, `template`, `ingested` (date), and `source` (relative raw path or URL). United multi-source notes use `title`, `description`, `ingested`, `sources`, and `notes`, omitting `template`. |
 | Unsettled source passages | Inaudible passages, ambiguous speakers, or conflicting raw statements go under a closing `## Unclear in the source` section (omitted when none exist). |
-| Headless runs | When invoked non-interactively, `bmad-ingest` asks nothing and finishes with one JSON object containing `note`, `raw`, `template`, and `unclear` (the count of items under `## Unclear in the source`). |
+| Headless runs | When invoked non-interactively, `bmad-ingest` asks nothing and finishes with one JSON object: `note`, `raw`, `template`, and `unclear` for a single source, or `note` (when united), `notes` (per-source array), and optional `skipped` for multiple sources. |
 
 Use `bmad-customize` on `bmad-ingest` to change `raw_folder`, `notes_folder`, or `template_libraries`.
 
@@ -28,7 +28,7 @@ Shipped in `bmod-core-tools/ingest-templates/`:
 | `meeting` | `general` | Any multi-person meeting or call from a transcript, recording notes, or write-up (default fallback for conversations) | Summary, Decisions, Action items, Open questions, Discussion | Every decision and commitment lists its owner and condition; proposals are not shown as decided; reversals show final state |
 | `thread` | `general` | Email threads, chat channel exports, or message chains where later messages can overturn earlier ones | Where it stands, Decisions, Commitments, Waiting on an answer, Superseded *(optional)* | State as of the last message is clear; every open commitment and unanswered question is listed; overturned items are not shown as current |
 | `voice-memo` | `general` | One person thinking aloud in a voice memo, dictation, or recorded walk | Summary, To-dos, Ideas, Questions | Every spoken to-do is listed, and ideas are not turned into decisions |
-| `document` | `general` | Long written documents such as reports, articles, papers, contracts, specifications, or slide decks (default fallback for non-conversations) | Summary, Key points, Asks and obligations, Terms *(optional)* | Every ask, obligation, and deadline is listed, and every figure matches the source |
+| `document` | `general` | Long written documents such as reports, articles, papers, contracts, specifications, or slide decks (default fallback for non-conversations) | Summary, Key points, Asks and obligations *(optional)*, Terms *(optional)* | Governing thoughts and grouped key points cover main arguments and caveats; every figure matches the source; any asks, obligations, or deadlines are listed with dates |
 | `one-on-one` | `people` | Recurring private conversations between a manager and direct report | Topics, Commitments, Follow-ups from last time *(optional)*, For next time | Every commitment appears under its owner; off-the-record content is omitted with a single note that something was left out |
 
 ## BMad Method Ingest Templates
@@ -45,7 +45,7 @@ Shipped in `bmod-method/ingest-templates/`:
 
 ## Template Selection Rules
 
-If you or a calling skill names a template id, path, or URL, `bmad-ingest` uses it directly. Otherwise it picks from the installed template descriptions, explains its choice in one line, and names close alternatives. When no specialized template fits, it falls back to `meeting` for conversations and `document` for everything else.
+If you or a calling skill names a template id, path, or URL, `bmad-ingest` uses it directly. Otherwise it picks from the installed template descriptions, explains its choice in one line, and names close alternatives. When no specialized template fits, it falls back to `meeting` for conversations and `document` for everything else. Templates apply to each individual input, including every per-source note in a multi-source run; the united multi-source note omits `template` and organizes material top-down as a pyramid (governing thoughts, claim-headed themes, and numbered points).
 
 ## Add, Replace, or Extend an Ingest Template
 

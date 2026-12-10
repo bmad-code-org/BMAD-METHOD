@@ -174,7 +174,7 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 ### bmad-ingest
 
-Turns raw source material (meeting transcripts, chat or email threads, voice memos, or long documents) into concise, cited notes that link every claim back to its place in the original without inventing facts.
+Condenses sprawling source material (transcripts, threads, voice memos, or long documents) into concise notes you can pass to the next session without blowing up its context window.
 
 - Core Tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`.
 - BMad Method adds `standup`, `retrospective`, `sprint-review`, `discovery-workshop`, and `user-interview`.
@@ -182,7 +182,7 @@ Turns raw source material (meeting transcripts, chat or email threads, voice mem
 
 See [Ingest Templates](./ingest-templates.md) for every shipped template and its output structure.
 
-**Output:** The unchanged original in `{output_folder}/raw/` (unless already inside the project) and the cited note in the caller's folder or `{output_folder}/notes/`.
+**Output:** The unchanged source in `{output_folder}/raw/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one united note alongside the per-source notes when ingesting two or more sources.
 
 ## BMad Method Workflow Skills
 
