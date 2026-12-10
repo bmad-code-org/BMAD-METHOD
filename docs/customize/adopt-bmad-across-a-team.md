@@ -155,6 +155,31 @@ You can organize `_bmad/` and your installed skills to fit single-repo or multi-
 
 ## Troubleshooting
 
+- In a scattered polyrepo, `bmad.workspace` lets the configuration scripts find the shared workspace. Some skills, including `bmad-build`, look for `_bmad/` in the current directory and its parents before they call those scripts. If the skill says BMad is missing after you link the workspace, use a local directory link as described below.
 - When an override does not take effect, ask `bmad-customize` to inspect your overrides, or verify the file under `_bmad/custom/` matches the exact skill directory name (for example, `bmad-agent-dev.toml`, not `bmad-dev.toml`).
 - When an MCP tool does not run, confirm the exact tool name exposed by your connected MCP server in the current session, because a rule naming a disconnected server is skipped until that server is active.
 - When you need exact TOML keys or CLI inspection commands, see [Configuration and Customization Reference](../reference/configuration.md). For multi-team planning workflows, see [Plan Inside an Organization](../plan/plan-inside-an-organization.md).
+
+### Link the Shared Runtime Into a Scattered Repository
+
+In the shared workspace, set `core.output_folder` to an absolute path inside that workspace. If the workspace is shared with other clones, use `bmad-customize` to put that machine-specific path in the personal `_bmad/custom/config.user.toml` rather than the committed `_bmad/custom/config.toml`. This keeps planning output shared when you run a skill from a linked code repository.
+
+From the root of a code repository that has no local `_bmad/`, remove the `bmad.workspace` pointer and link the shared `_bmad/` into the repository. If both remain, the shared workspace is still treated as an outer layer, and its `{project-root}`-relative paths follow the workspace instead of the code repository. Use the actual path to your shared installation.
+
+On macOS or Linux, create a symbolic link.
+
+```bash
+ln -s "/absolute/path/to/planning/_bmad" _bmad
+git config --local --unset bmad.workspace
+printf '\n/_bmad\n' >> "$(git rev-parse --git-path info/exclude)"
+```
+
+On Windows, create a directory junction in PowerShell.
+
+```powershell
+New-Item -ItemType Junction -Path _bmad -Target "C:\path\to\planning\_bmad"
+git config --local --unset bmad.workspace
+Add-Content -Path (git rev-parse --git-path info/exclude) -Value "`n/_bmad"
+```
+
+Run your skill from the code repository. Run `bmad setup` and `bmad status` from the shared workspace, where the actual runtime lives. A linked worktree does not inherit the repository's directory link; create the same link in each worktree where you run a skill.
