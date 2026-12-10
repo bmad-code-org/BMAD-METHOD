@@ -79,7 +79,7 @@ Never commit.
 
 - What went in, what was left out and why, and — after adoption or refresh — where each existing instruction landed.
 - Why, in the user's terms, from `best-practices.md` — why it is small, why what the repo already states stays out, why a pitfall stays until its cause is gone.
-- How it loads.
+- How it loads (root `AGENTS.md` loads automatically; any child or linked files load on their verified path or trigger).
 - Any branch, ticket, commit, or pull request rules that apply when the user submits these instruction changes.
 - Maintenance: re-run after significant change, `record` the moment an agent gets something wrong, prefer a check over a new line.
 - Rules repeating across their projects, or personal rather than the team's, belong in their global agent config.
@@ -94,7 +94,7 @@ Same steps, step 1 as a diff. Read the provenance line, re-verify every path and
 
 Refresh against instructions this skill has never touched. Nothing was settled by a prior run, so the full interview applies — and the file itself is maintainer testimony, so the ledger is the run's main output: the user should be able to read it and see where each of their instructions went.
 
-The proposal states what remains of every file instructions were moved out of; if all its instructions moved into `AGENTS.md`, propose removing that file. No instruction lives in two loaded files, where it is paid for twice; a duplicate, verbatim or reworded, is kept once — the block keeps the survivor — and that settles both entries.
+The proposal states what remains of every file instructions were moved out of; if nothing remains in it, propose removing that file. No instruction lives in two loaded files, where it is paid for twice; a duplicate, verbatim or reworded, is kept once — the block keeps the survivor — and that settles both entries.
 
 ### Greenfield
 
