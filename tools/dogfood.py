@@ -148,6 +148,7 @@ def setup_bmad(project_root: Path) -> None:
             "uv", "run", "--no-cache", str(scripts[0]),
             "--project-root", str(project_root),
             "--skill", str(skill),
+            "--module-answers", str(Path(__file__).with_name("dogfood-answers.toml")),
             *[arg for script in scripts for arg in ("--root", str(script.parents[2]))],
         ],
         project_root,
