@@ -1,6 +1,6 @@
 ---
 title: 'Eval Runner'
-description: 'Measure whether a skill works with bmad-eval: baseline, variant, quality, trigger and trigger-matrix runs in a clean working directory, with a permanent record of each run.'
+description: 'Measure whether a skill works with bmad-eval: baseline, variant, quality, trigger and trigger-matrix runs in a clean working directory, grading of finished sessions, with a permanent record of each run.'
 sidebar:
   order: 13
 ---
@@ -9,13 +9,14 @@ sidebar:
 
 Smithy offers a trigger eval at the end of every build and runs `bmad-eval` through his `EVAL` mode, so you will often reach it through him. Invoke `bmad-eval` directly whenever you already have a skill and test cases and want measured results.
 
-## The Five Modes
+## The Six Modes
 
 | Mode | Question it answers | Use it when |
 | --- | --- | --- |
 | Baseline | Does the skill beat the bare model on the same input? | You want to know whether a skill earns its keep, or before a release |
 | Variant | Does a section earn its place, or does a stripped or prior version do as well? | You cut or revised something and want proof it mattered |
 | Quality | Does the output meet each case's rubric? | You know what good output looks like and want automated grading |
+| Session | Does work that is already done meet a rubric? | You want finished work checked by someone other than the agent that did it |
 | Trigger | Does the description fire when it should and stay quiet otherwise? | A skill is newly built, fails to fire, or loads on wrong requests |
 | Matrix | With every skill of an install staged together, does each prompt load the intended skill? | Before a release, after editing descriptions, or when two skills seem to overlap |
 
@@ -45,6 +46,18 @@ Each test case in `cases.json` holds an input prompt, a grading rubric, an optio
 - Use `state_prefix` to set up what already happened in earlier turns so a single message can test a clarifying question or correction step mid-workflow.
 
 Interactive coaching and facilitation skills are difficult to grade automatically with rubrics; review those outputs by eye and still run trigger evals on their descriptions.
+
+## Grade a Finished Session
+
+Session mode grades work that already exists instead of running a case. Name a rubric file and the work:
+
+```text
+Grade the PRD in docs/careflow against _bmad/rubrics/prd.yaml.
+```
+
+A fresh, read-only grader finds its own evidence and cites it, so the agent that did the work never grades itself. Each check passes, fails, or comes back not applicable when it does not apply or its evidence cannot be observed at all. Not applicable checks stay out of the pass rate, and a check left without a verdict is reported as ungraded.
+
+Cases can share the same rubric file through `rubric_from`; see [Eval Format](../reference/eval-format.md#shared-rubrics).
 
 ## How Many Runs
 

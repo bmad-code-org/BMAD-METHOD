@@ -1,6 +1,6 @@
 ---
 title: Eval Format
-description: 'The files bmad-eval reads and writes: cases, trigger queries, rubric expectations, runner commands and flags, harness keys, and run folders.'
+description: 'The files bmad-eval reads and writes: cases, shared rubrics, trigger queries, rubric expectations, runner commands and flags, harness keys, and run folders.'
 sidebar:
   order: 5
 ---
@@ -49,11 +49,37 @@ Evals live outside the skill folder so installing the skill never copies them. `
 | `id` | Stable identifier used as the case's folder name in the run output |
 | `input` | Realistic user prompt sent after any `state_prefix` |
 | `rubric` | Concrete grading checks, each evaluated to `{text, passed, evidence}` |
+| `rubric_from` | Optional shared rubric file whose checks come ahead of `rubric` |
 | `state_prefix` | Optional bracketed context placing the skill mid-workflow (`null` or absent starts cold) |
 | `files` | Optional fixtures staged into the clean working directory |
 | `skills` | Optional companion skill folders staged beside the skill under test (omitted in `bare` mode) |
 
 Each entry in `files` can be a relative path (from `--project-root` or the cases file's folder), a pinned GitHub file URL (`https://github.com/<owner>/<repo>/blob/<ref>/<path>`), or `{"from": "<path or GitHub URL>", "to": "<workspace-relative path>"}`. Rooted, drive-qualified, `~`, and `..` paths are rejected so cases stay portable, and duplicate destinations or missing fixtures fail fast before any case starts. Companion folders in `skills` must be relative paths containing a `SKILL.md` with unique folder names.
+
+## Shared Rubrics
+
+A case that produces a whole deliverable can point `rubric_from` at a rubric file and add its own checks in `rubric`:
+
+```json
+{
+  "id": "careflow",
+  "input": "Write a PRD from files/careflow-brief.md",
+  "rubric_from": "_bmad/rubrics/prd.yaml",
+  "rubric": ["Names CareFlow's no-show target of 12%"]
+}
+```
+
+The path is relative to `--project-root`, then to the cases file's folder. The file is YAML or JSON with a `rubric` list. Each entry is a sentence, or a mapping whose `text` is the sentence; other fields are ignored:
+
+```yaml
+rubric:
+  - States at least one measurable success metric
+  - text: Lists explicit non-goals
+    id: PRD-2
+    required: true
+```
+
+A case can add checks but not change or drop a shared one. The agent under test never sees the file, and each result records its path and SHA-256. A missing or unreadable file stops the run. Session mode takes the same file on its own.
 
 ## `state_prefix`
 
@@ -122,7 +148,7 @@ Single-shot eval modes require the skill to finish without stopping for input. S
 
 ## Running Evals and Helper Scripts
 
-Invoke `bmad-eval` (or ask the BMad Agent to run evals for a skill) and describe the mode you want: baseline, variant, quality, single-skill triggers, or a multi-skill trigger matrix. `bmad-eval` handles invoking the underlying Python scripts automatically, including configuring repeat counts, concurrency, timeouts, pass thresholds, benchmark aggregation across runs, and converting legacy eval files.
+Invoke `bmad-eval` (or ask the BMad Agent to run evals for a skill) and describe the mode you want: baseline, variant, quality, session, single-skill triggers, or a multi-skill trigger matrix. `bmad-eval` handles invoking the underlying Python scripts automatically, including configuring repeat counts, concurrency, timeouts, pass thresholds, benchmark aggregation across runs, and converting legacy eval files.
 
 If you want to run evals directly from CI or inspect exact CLI flags and exit codes, see the runner scripts (`run_evals.py`, `run_triggers.py`, `run_matrix.py`, `aggregate_benchmark.py`, and `convert_cases.py`) inside the `bmad-eval` skill's `scripts/` folder in the repository.
 
@@ -166,6 +192,9 @@ Each run creates a dated folder under the skill's own `.eval-results/` folder (`
 | `stderr.txt` | Standard error output |
 | `cwd/` | Workspace state after the run |
 | `timing.json` | Elapsed time and usage metrics |
-| `grading.json` | Rubric grades (when quality mode ran) |
+| `case.json` | The case as run, shared rubric checks included |
+| `grading.json` | Rubric grades (when quality or session mode ran); a `passed` of `null` is not applicable |
+
+A session run folder holds only `case.json` and `grading.json`.
 
 Run folders are never overwritten, rotated, or deleted automatically.
