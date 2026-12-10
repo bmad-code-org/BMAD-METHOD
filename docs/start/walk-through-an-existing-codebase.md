@@ -45,7 +45,7 @@ Open `http://127.0.0.1:8000/` and pick a name. The seed loads 30 sample people a
 
 ### 2. Give Agents a Project Context
 
-A project context is a short, verified block in `AGENTS.md` that every later coding session reads: how to run the tests, where files live, and what must not change. The skill may also add or offer a short `CLAUDE.md` pointing Claude Code at `AGENTS.md`. In a new session, run:
+A project context is a short, verified block in `AGENTS.md` that every later coding session reads: how to run the tests, where files live, and what must not change. In a new session, run:
 
 ```text wrap
 /bmad-project-context
@@ -58,12 +58,11 @@ It detects no existing instruction file, reads the repository, and checks each f
 - When it asks anything else an inheritor cannot know (such as team branching rules or where the real employee directory lives), say "I don't know." If it asks about the missing decision documents cited in code comments, say "Those documents are gone."
 - If it offers extra lines or checks for the block, accept its recommendation.
 - When it shows the drafted block, say "Write it."
-- If it offers to create a `CLAUDE.md` pointing to `AGENTS.md`, say "Yes" if you use Claude Code.
 
-`bmad-project-context` never commits automatically. Check `git status` and commit the files it created (typically `AGENTS.md` and `CLAUDE.md`; omit any file not listed):
+`bmad-project-context` never commits automatically. Check `git status` and commit the file it created (typically `AGENTS.md`):
 
 ```bash
-git add AGENTS.md CLAUDE.md && git commit -m "docs: add agent instructions"
+git add AGENTS.md && git commit -m "docs: add agent instructions"
 ```
 
 ## Part 1: Make a Small Change

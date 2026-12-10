@@ -43,7 +43,7 @@ It then asks only what a scan cannot answer: what agents keep getting wrong, wha
 
 ## Step 4: Approve the Block
 
-You review the full block before anything is written. Once you approve, the skill splices the block between the `<!-- bmad:context -->` and `<!-- /bmad:context -->` markers in `AGENTS.md` at the repository root. The skill does not create a `CLAUDE.md` that imports `@AGENTS.md`; when instructions are moved out of an existing `CLAUDE.md`, it proposes removing that file so rules are not loaded twice. Everything outside those markers stays untouched across future runs.
+You review the full block before anything is written. Once you approve, the skill splices the block between the `<!-- bmad:context -->` and `<!-- /bmad:context -->` markers in `AGENTS.md` at the repository root. The skill does not create a `CLAUDE.md` that imports `@AGENTS.md`; when every instruction in an existing `CLAUDE.md` has moved into `AGENTS.md`, it proposes removing that file so rules are not loaded twice. Everything outside those markers stays untouched across future runs.
 
 The skill never commits on its own, leaving changes in your working tree for review. At the end, it summarizes what went in, what stayed out, and why.
 
