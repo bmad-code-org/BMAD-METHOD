@@ -79,7 +79,7 @@ rubric:
     required: true
 ```
 
-A case can add checks but not change or drop a shared one. The agent under test never sees the file, and each result records its path and SHA-256. A missing or unreadable file stops the run. Session mode takes the same file on its own.
+A case can add checks but not change, drop or repeat a shared one. The agent under test never sees the file, and each result records its path and SHA-256. A missing or unreadable file stops the run. Session mode takes the same file on its own.
 
 ## `state_prefix`
 

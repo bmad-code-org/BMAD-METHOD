@@ -81,6 +81,7 @@ class SessionGradingTest(unittest.TestCase):
 
     def test_missing_or_malformed_files_are_clear_errors(self):
         bad = ("", "- a list\n", "rubric: text\n", "rubric: []\n", "rubric:\n  - id: X\n", "rubric: [unclosed\n")
+        bad += ("rubric:\n  - Same check\n  - text: Same check\n",)
         for text in (None, *bad):
             with self.subTest(text=text):
                 path = self.root / "bad.yaml"
@@ -135,6 +136,7 @@ class RubricFromTest(unittest.TestCase):
             ({"rubric_from": str(self.root / "broken.yaml")}, "must be a path relative"),
             ({"rubric_from": ""}, "must be a path relative"),
             ({"rubric_from": "broken.yaml"}, "cannot read rubric"),
+            ({"rubric_from": "_bmad/rubrics/prd.yaml", "rubric": ["Has a metric "]}, "more than once"),
             ({"rubric_from": "skills/greet/rubric.yaml"}, "would read it"),
             ({"rubric_from": "_bmad/rubrics/prd.yaml", "files": ["_bmad/rubrics/prd.yaml"]}, "would read it"),
         ):

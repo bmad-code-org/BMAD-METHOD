@@ -80,7 +80,7 @@ from eval_common import (
     utc_now_iso,
     write_json,
 )
-from rubric import load_rubric
+from rubric import load_rubric, reject_duplicates
 
 FAILURE_STATUSES = ("error", "timeout", "exception", "harness-missing")
 
@@ -243,7 +243,9 @@ def with_shared_rubric(case: dict, project_root: Path, cases_dir: Path, skills: 
     if path in staged or any(path.is_relative_to(s) and path.relative_to(s).parts[0] not in unstaged for s in skills):
         raise ValueError(f"rubric_from {entry}: staged into the workspace, where the agent under test would read it")
     checks, source = load_rubric(path)
-    return {**case, "rubric": [*checks, *(case.get("rubric") or [])], "rubric_from": {**source, "path": entry}}
+    own = [c.strip() if isinstance(c, str) else c for c in case.get("rubric") or []]
+    merged = reject_duplicates([*checks, *own], f"rubric_from {entry}")
+    return {**case, "rubric": merged, "rubric_from": {**source, "path": entry}}
 
 
 def stage_fixtures(fixtures: list[tuple[Path, str]], cwd: Path) -> None:

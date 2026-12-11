@@ -33,6 +33,14 @@ import frontmatter
 from eval_common import make_run_dir, read_json, write_json
 
 
+def reject_duplicates(checks: list[str], where: str) -> list[str]:
+    """The checks as given. ValueError when two share a text, since a verdict is matched to its check by text."""
+    repeated = sorted({c for c in checks if isinstance(c, str) and checks.count(c) > 1})
+    if repeated:
+        raise ValueError(f"{where}: the same check appears more than once: {'; '.join(repeated)}")
+    return checks
+
+
 def load_rubric(path: Path) -> tuple[list[str], dict[str, str]]:
     """The checks of a rubric file and its record, {path, sha256}. ValueError when it cannot be used."""
     try:
@@ -43,7 +51,8 @@ def load_rubric(path: Path) -> tuple[list[str], dict[str, str]]:
     checks = [e.get("text") if isinstance(e, dict) else e for e in entries] if isinstance(entries, list) else []
     if not checks or not all(isinstance(c, str) and c.strip() for c in checks):
         raise ValueError(f"cannot read rubric {path}: it needs a `rubric` list of sentences, or of entries with `text`")
-    return [c.strip() for c in checks], {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
+    checks = reject_duplicates([c.strip() for c in checks], f"cannot read rubric {path}")
+    return checks, {"path": str(path), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def open_session(rubric_file: Path, output_dir: Path) -> dict:

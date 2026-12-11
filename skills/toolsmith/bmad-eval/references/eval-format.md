@@ -51,7 +51,7 @@ rubric:
     required: true
 ```
 
-The case adds checks and cannot change or drop a shared one. The merged list and the file's path and sha256 land in the case folder's `case.json`. A file that is missing, unreadable, or staged where the agent under test would read it stops the run.
+The case adds checks and cannot change, drop or repeat a shared one. The merged list and the file's path and sha256 land in the case folder's `case.json`. A file that is missing, unreadable, or staged where the agent under test would read it stops the run.
 
 ## state_prefix: turn simulation in one shot
 
@@ -142,7 +142,7 @@ uv run "{skill-root}/scripts/run_evals.py" \
 
 `--runs` defaults to 1 for a quick look; a result counts as settled only at 3 or more. Case subsets, timeouts and workers are in the script's `--help`.
 
-For quality, spawn the grader in `references/grader.md` per case with the `rubric` in the case folder's `case.json`, transcript path, artifacts dir (the case's `cwd/`) and `grading_path` of `<case-folder>/grading.json`. For a case with `rubric_from`, then run `uv run "{skill-root}/scripts/rubric.py" complete <case-folder>`, which records the rubric file in `grading.json` and lists any check left ungraded. Relay the grader's rubric feedback. If a grader errors, mark the case `grading_error`, never a default verdict.
+For quality, spawn the grader in `references/grader.md` per case with the `rubric` in the case folder's `case.json`, transcript path, artifacts dir (the case's `cwd/`) and `grading_path` of `<case-folder>/grading.json`. For a case with `rubric_from`, then run `uv run "{skill-root}/scripts/rubric.py" complete "<case-folder>"`, which records the rubric file in `grading.json` and lists any check left ungraded. Relay the grader's rubric feedback. If a grader errors, mark the case `grading_error`, never a default verdict.
 
 When `--runs` is greater than one, `uv run "{skill-root}/scripts/aggregate_benchmark.py" --baseline <run-dir>/<config-a> --variant <run-dir>/<config-b>` gives mean, sample standard deviation, min, max and delta (`--runs <run-dir>/<config>` for one config).
 
