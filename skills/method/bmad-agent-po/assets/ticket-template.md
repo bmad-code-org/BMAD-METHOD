@@ -24,7 +24,7 @@ risk: [low|medium|high; container: a best guess until sliced, then its children'
 
 ## Description
 
-[Container: a short paragraph — what is true when done and why, pointing at inputs or parent. Story: 1–2 outcome sentences; with numbered criteria, 2–4 on how it advances the epic without restating them.]
+[Container: a short paragraph — what is true when done and why, pointing at inputs or parent. Story: what changes and where in the product, by the pyramid principle: lead with the main point, then group the supporting points under it, each group labelled, for a reader who has not read the epic and knows nothing about the project yet. Try to keep it under 300 tokens, for the reader's attention and the context window.]
 
 ## Outcome
 
