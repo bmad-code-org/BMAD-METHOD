@@ -1,0 +1,9 @@
+[skill]
+bmod = "bmod-core-tools"
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+
+[skill.help]
+phase = "anytime"
+when = "Adversarially refines and pressure-tests one idea or a set of ideas into a concise record"
+not_when = "Divergent ideation (bmad-brainstorming) or research (bmad-deep-recon)"
+writes = "{output_folder}/{active_initiative}/forge-<slug>/forge-<slug>.md"
