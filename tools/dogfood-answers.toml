@@ -1,0 +1,3 @@
+# Answers tools/dogfood.py gives to the setup questions of the modules it installs.
+[modules.method]
+repo_topology = "monorepo"
