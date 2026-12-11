@@ -164,6 +164,10 @@ You can organize `_bmad/` and your installed skills to fit single-repo or multi-
 
 In the shared workspace, set `core.output_folder` to an absolute path inside that workspace. If the workspace is shared with other clones, use `bmad-customize` to put that machine-specific path in the personal `_bmad/custom/config.user.toml` rather than the committed `_bmad/custom/config.toml`. This keeps planning output shared when you run a skill from a linked code repository.
 
+:::caution[Check for linked worktrees]
+Run `git worktree list` in the code repository. Use this workaround only if the list shows a single checkout. If it shows multiple worktrees, keep `bmad.workspace` and skip the steps below. Both procedures unset that setting in the Git config shared by every worktree of the code repository.
+:::
+
 From the root of a code repository that has no local `_bmad/`, remove the `bmad.workspace` pointer and link the shared `_bmad/` into the repository. If both remain, the shared workspace is still treated as an outer layer, and its `{project-root}`-relative paths follow the workspace instead of the code repository. Use the actual path to your shared installation.
 
 On macOS or Linux, create a symbolic link.
@@ -182,4 +186,4 @@ git config --local --unset bmad.workspace
 Add-Content -Path (git rev-parse --git-path info/exclude) -Value "`n/_bmad"
 ```
 
-Run your skill from the code repository. Run `bmad setup` and `bmad status` from the shared workspace, where the actual runtime lives. A linked worktree does not inherit the repository's directory link; create the same link in each worktree where you run a skill.
+Run your skill from the code repository. Run `bmad setup` and `bmad status` from the shared workspace, where the actual runtime lives.
