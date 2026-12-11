@@ -54,6 +54,7 @@ import argparse
 import contextlib
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -94,13 +95,24 @@ def stage_skill(skill_path: Path, cwd: Path, skills_subdir: str) -> Path:
     the other cases. A skill's own `evals/` and `.eval-results/` stay behind, so the run never sees its rubric or earlier reports.
     """
     dest = cwd / skills_subdir / skill_path.name
-    skip = shutil.ignore_patterns("__pycache__", ".git", RESULTS_DIR)
-
-    def ignore(folder: str, names: list[str]) -> set[str]:
-        return skip(folder, names) | ({"evals"} if Path(folder) == skill_path else set())
-
-    shutil.copytree(skill_path, dest, dirs_exist_ok=True, ignore=ignore)
+    shutil.copytree(skill_path, dest, dirs_exist_ok=True, ignore=lambda f, n: unstaged_names(skill_path, f, n))
     return dest
+
+
+def unstaged_names(skill_path: Path, folder: str, names: list[str]) -> set[str]:
+    """The entries of one skill folder that staging leaves behind."""
+    skip = shutil.ignore_patterns("__pycache__", ".git", RESULTS_DIR)
+    return skip(folder, names) | ({"evals"} if Path(folder) == skill_path else set())
+
+
+def staged_sources(skill_path: Path) -> set[Path]:
+    """Every file staging copies for a skill, as its real path: a link is copied as what it points at."""
+    found: set[Path] = set()
+    for folder, dirs, files in os.walk(skill_path, followlinks=True):
+        left = unstaged_names(skill_path, folder, [*dirs, *files])
+        dirs[:] = [d for d in dirs if d not in left]
+        found.update((Path(folder) / f).resolve() for f in files if f not in left)
+    return found
 
 
 GITHUB_FILE = re.compile(r"^https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/blob/(?P<ref>[^/]+)/(?P<path>.+)$")
@@ -239,8 +251,7 @@ def with_shared_rubric(case: dict, project_root: Path, cases_dir: Path, skills: 
     staged = {
         (root / fixture_entry(f)[0]).resolve() for f in case.get("files") or [] for root in (project_root, cases_dir)
     }
-    unstaged = ("evals", RESULTS_DIR)
-    if path in staged or any(path.is_relative_to(s) and path.relative_to(s).parts[0] not in unstaged for s in skills):
+    if path in staged or any(path in staged_sources(s) for s in skills):
         raise ValueError(f"rubric_from {entry}: staged into the workspace, where the agent under test would read it")
     checks, source = load_rubric(path)
     own = [c.strip() if isinstance(c, str) else c for c in case.get("rubric") or []]

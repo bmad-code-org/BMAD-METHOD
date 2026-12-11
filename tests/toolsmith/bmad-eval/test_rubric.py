@@ -149,6 +149,19 @@ class RubricFromTest(unittest.TestCase):
             self.run_case(rubric_from="skills/greet/evals/rubric.yaml").returncode, 0, "evals/ is unstaged"
         )
 
+    def test_a_link_in_the_skill_to_the_rubric_stops_the_run(self):
+        (self.skill / "assets").mkdir(exist_ok=True)
+        (self.skill / "assets" / "prd.yaml").symlink_to(self.root / "_bmad" / "rubrics" / "prd.yaml")
+        (self.skill / "shared").symlink_to(self.root / "_bmad" / "rubrics", target_is_directory=True)
+        for link in ("assets/prd.yaml", "shared"):
+            with self.subTest(link=link):
+                res = self.run_case(rubric_from="_bmad/rubrics/prd.yaml")
+                self.assertEqual(res.returncode, 2)
+                self.assertIn("would read it", res.stderr)
+                self.assertFalse((self.root / "out").exists())
+                (self.skill / link).unlink()
+        self.assertEqual(self.run_case(rubric_from="_bmad/rubrics/prd.yaml").returncode, 0)
+
     def test_a_case_without_it_is_recorded_as_written(self):
         res = self.run_case()
         summary = json.loads(res.stdout)

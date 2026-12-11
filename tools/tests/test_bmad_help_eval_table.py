@@ -660,6 +660,28 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         self.assertIsNotNone(bad_grep)
         self.assertFalse(bad_grep["passed"])
 
+    def test_a_run_where_no_check_applied_is_neither_passed_nor_failed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for cid, verdict in (("case-ok", True), ("case-na", None)):
+                folder = root / "m1" / "skill" / cid
+                folder.mkdir(parents=True)
+                _write_json(folder / "case.json", {"id": cid, "input": "q", "rubric": ["ok"]})
+                _write_json(
+                    folder / "grading.json",
+                    {"case_id": cid, "expectations": [{"text": "ok", "passed": verdict, "evidence": "e"}]},
+                )
+            dirs = [("m1", root / "m1")]
+            summary = summarize_evals.summarize_models(dirs, suites_toml=BMAD_EVAL_DIR / "suites.toml")
+            ov = summary["models"]["m1"]["overall"]
+            self.assertEqual((ov["runs"], ov["not_applicable"], ov["run_pass_rate"]), (1, 1, 1.0))
+            self.assertEqual(summary["models"]["m1"]["flaky_or_failing"], [])
+            self.assertIn("Not applicable, left out of the rates: 1 run(s)", summarize_evals.render_markdown(summary))
+            cases = summarize_evals.collect_review_cases(dirs, suites_toml=BMAD_EVAL_DIR / "suites.toml")
+            trial = next(c for c in cases if c["case_id"] == "case-na")["models"]["m1"][0]
+            self.assertTrue(trial["not_applicable"])
+            self.assertFalse(next(c for c in cases if c["case_id"] == "case-na")["any_failed"])
+
     def test_summarize_missing_grades_validation_tokens_and_compile_guards(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
