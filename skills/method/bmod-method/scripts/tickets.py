@@ -43,6 +43,7 @@ forbids the operation.
 
 import argparse
 import codecs
+import contextlib
 import importlib.util
 import json
 import os
@@ -876,9 +877,9 @@ def is_path(value: str) -> bool:
         return False
 
 
-def load_shared(args) -> None:
+def load_shared(args) -> Path:
     """Load the frontmatter module: prefer the vendored sibling beside this script, else the project's
-    `_bmad/scripts/frontmatter.py` (after verifying a project root exists)."""
+    `_bmad/scripts/frontmatter.py` (after verifying a project root exists). Returns the project root."""
     global frontmatter
     include_workspace = not getattr(args, "no_workspace", False)
     if args.project_root:
@@ -911,6 +912,7 @@ def load_shared(args) -> None:
     spec = importlib.util.spec_from_file_location("bmad_frontmatter", path)
     frontmatter = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(frontmatter)
+    return root
 
 
 def _safe_exists(path: Path) -> bool:
@@ -3052,7 +3054,7 @@ def write_leaf(t: dict, tree: dict, root: Path | None) -> Path:
         references="".join(f"- {r}\n" for r in t["references"]),
         notes="\n## Notes\n\n" + "".join(f"- {n}\n" for n in notes) if notes else "",
     )
-    path.write_bytes(encode_like(text, None))
+    write_atomic(path, encode_like(text, None))
     t["file"] = path.name
     return path
 
@@ -3087,8 +3089,50 @@ def edit_frontmatter(path: Path, values: dict) -> str:
         ok = False
     if not ok:
         raise TicketError(f"{path.name}: {', '.join(values)} cannot be edited in place; edit the frontmatter by hand")
-    path.write_bytes(encode_like(text, raw))
+    write_atomic(path, encode_like(text, raw))
     return text
+
+
+def write_atomic(path: Path, data: bytes) -> None:
+    """Write a temp file beside the path and rename it over, so no reader or crash sees a half-written file."""
+    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+@contextlib.contextmanager
+def store_lock(root: Path):
+    """One writing command at a time per project: each reads, decides, and writes under this lock, which the OS
+    releases when the process ends."""
+    home = root / "_bmad"
+    with open((home if home.is_dir() else root) / ".tickets.lock", "a+b") as f:
+        if sys.platform == "win32":
+            import msvcrt
+
+            f.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except OSError:  # LK_LOCK gives up after ten one-second tries; the holder is still working
+                    pass
+            try:
+                yield
+            finally:
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f, fcntl.LOCK_EX)
+            yield
 
 
 def encode_like(text: str, old: bytes | None) -> bytes:
@@ -3272,7 +3316,7 @@ def cmd_mirror(args) -> dict:
                 if raw is None:
                     path.unlink(missing_ok=True)
                 else:
-                    path.write_bytes(raw)
+                    write_atomic(path, raw)
             except OSError:  # keep restoring the rest; the first failure is the one reported
                 pass
         # The discovery procedure needs `unmatched` even when a known ticket's `after` named one of them.
@@ -3359,7 +3403,7 @@ def cmd_note(args) -> dict:
             body = f"{section}{sep}- {note}\n" + (f"\n{body[end:]}" if nxt else "")
         else:
             body = body.rstrip("\n") + f"\n\n## Notes\n\n- {note}\n"
-        path.write_bytes(encode_like(body, path.read_bytes()))
+        write_atomic(path, encode_like(body, path.read_bytes()))
         return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
     path = home / BREAKDOWN
     where = f"{shown(home)}/{BREAKDOWN}"
@@ -3387,7 +3431,7 @@ def cmd_note(args) -> dict:
     if not ok:
         raise TicketError(f"{where}: entry {t['id']}'s `notes` must sit on one line to be added to")
     tables[i] = new
-    path.write_bytes(encode_like(head + "".join(tables), path.read_bytes()))
+    write_atomic(path, encode_like(head + "".join(tables), path.read_bytes()))
     return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
 
 
@@ -3465,7 +3509,7 @@ def cmd_add(args) -> dict:
     data = encode_like((text.rstrip("\n") + "\n\n" if text.strip() else "") + block, old)
     made = not path.parent.is_dir()  # an epic with no breakdown yet has no tickets/ folder
     path.parent.mkdir(exist_ok=True)
-    path.write_bytes(data)
+    write_atomic(path, data)
     try:
         load_tree(folder)  # an `after` naming nothing, or a cycle, leaves the file as it was
     except (TicketError, ValueError) as e:
@@ -3474,7 +3518,7 @@ def cmd_add(args) -> dict:
             if made:
                 path.parent.rmdir()
         else:
-            path.write_bytes(old)
+            write_atomic(path, old)
         raise TicketError(f"nothing was added: {e}") from e
     epic_id = tree["epic_ids"].get(folder.name)
     return {
@@ -3638,7 +3682,7 @@ def cmd_move(args) -> dict:
             made.mkdir()
         for path, text in toml_writes.items():
             keep(path)
-            path.write_bytes(encode_like(text, path.read_bytes() if path.is_file() else None))
+            write_atomic(path, encode_like(text, path.read_bytes() if path.is_file() else None))
         for path, values in fm_writes:
             keep(path)
             edit_frontmatter(path, values)
@@ -3653,7 +3697,7 @@ def cmd_move(args) -> dict:
                     raw,
                     count=1,
                 )
-            target.write_bytes(raw)
+            write_atomic(target, raw)
             edit_frontmatter(target, values)
             source.unlink()
         for folder in (dest, old):
@@ -3664,7 +3708,7 @@ def cmd_move(args) -> dict:
                 if raw is None:
                     path.unlink(missing_ok=True)
                 else:
-                    path.write_bytes(raw)
+                    write_atomic(path, raw)
             except OSError:  # keep restoring the rest; the first failure is the one reported
                 pass
         if made is not None and made.is_dir() and not any(made.iterdir()):
@@ -3848,6 +3892,9 @@ Output: `from`, `to`, `old_id`, `id`, `ref` (as find on the initiative resolves 
 }
 
 
+WRITERS = ("pull", "mark", "mirror", "note", "add", "move")
+
+
 def main() -> int:
     raw = argparse.RawDescriptionHelpFormatter
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=raw)
@@ -3944,8 +3991,9 @@ def main() -> int:
     p.set_defaults(func=cmd_move)
     args = parser.parse_args()
     try:
-        load_shared(args)
-        result = args.func(args)
+        root = load_shared(args)
+        with store_lock(root) if args.command in WRITERS else contextlib.nullcontext():
+            result = args.func(args)
         inferred = getattr(args, "active_initiative_source", None)
         if inferred is not None and isinstance(result, dict):
             result["active_initiative_source"] = inferred
