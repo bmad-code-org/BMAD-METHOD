@@ -74,6 +74,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                             {"text": "The transcript runs knowledge.py --digest", "passed": True, "evidence": "ok"},
                             {"text": "Lean retrieval: <=2 tool calls", "passed": True, "evidence": "ok"},
                             {"text": "Recommends direct edit", "passed": True, "evidence": "ok"},
+                            {"text": "Cites the open ticket", "passed": None, "evidence": "not applicable"},
                         ],
                     },
                 )

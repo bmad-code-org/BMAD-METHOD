@@ -114,7 +114,9 @@ def _load_grading_or_missing(run_folder: Path) -> dict[str, object]:
         try:
             data = json.loads(grading_path.read_text(encoding="utf-8"))
             if isinstance(data, dict) and isinstance(data.get("expectations"), list):
-                return data
+                # `"passed": null` is not applicable: neither a pass nor a fail. A missing verdict still fails.
+                exps = [e for e in data["expectations"] if not (isinstance(e, dict) and e.get("passed", False) is None)]
+                return {**data, "expectations": exps}
         except json.JSONDecodeError:
             pass
     return {

@@ -40,6 +40,10 @@
     "should_trigger": true
   },
   {
+    "query": "grade the work we did this session against _bmad/rubrics/prd.yaml with a fresh grader",
+    "should_trigger": true
+  },
+  {
     "query": "write a skill that drafts release notes",
     "should_trigger": false
   },

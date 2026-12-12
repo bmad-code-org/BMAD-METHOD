@@ -23,6 +23,7 @@ Field semantics:
 - `id`: stable identifier; used as the case's folder name in the run.
 - `input`: the realistic, messy user request. Use real file paths, company names, typos, and casual speech, because a polished input tests a situation the skill rarely meets. The runner sends this verbatim to the invocation, after prepending any `state_prefix`.
 - `rubric`: a list of named expectations, each gradeable to `{text, passed, evidence}` by the grader. The strong-versus-weak taxonomy below decides whether each one is worth keeping.
+- `rubric_from`: optional shared rubric file, checked ahead of the case's own `rubric` (see below).
 - `state_prefix`: optional bracketed prime that places the skill mid-workflow (see below). Null or absent means the skill starts cold.
 - `files`: optional fixtures staged into the case's clean working directory before the run. Each is a path relative to `--project-root` or the cases file's directory, or a GitHub file URL (`https://github.com/<owner>/<repo>/blob/<ref>/<path>`, pinned to a commit or tag) for data kept in another repo. A relative path keeps its directory structure, so the input can reference it verbatim; a GitHub file lands at the workspace root under its file name. Absolute and `~` paths are refused, because cases must run on anyone's machine, and a missing fixture stops the run before it starts.
 - `files` entry as `{"from": <path or URL>, "to": <workspace path>}`: stages a fixture under another name, so cases sharing one folder can each carry their own `_bmad/config.toml` or customization.
@@ -31,6 +32,26 @@ Field semantics:
 For trigger cases the shape is lighter: a `query` and a `should_trigger` boolean, because there is no artifact to grade, only whether the skill fired.
 
 A skill-creator `evals.json` converts with `uv run "{skill-root}/scripts/convert_cases.py" <evals.json> --output <cases.json>`; `--to skill-creator` reverses it.
+
+## rubric_from: a shared rubric
+
+A case that produces a whole deliverable can point at a rubric file shared with other cases and with session mode, and add its own checks:
+
+```json
+{"id": "careflow", "input": "Write a PRD from files/careflow-brief.md", "rubric_from": "_bmad/rubrics/prd.yaml", "rubric": ["Names CareFlow's no-show target of 12%"]}
+```
+
+The path resolves like a relative `files` entry: from `--project-root`, then the cases file's directory. The file is YAML or JSON with a top-level `rubric` list, each entry a sentence or a mapping with `text`; other fields are ignored:
+
+```yaml
+rubric:
+  - States at least one measurable success metric
+  - text: Lists explicit non-goals
+    id: PRD-2
+    required: true
+```
+
+The case adds checks and cannot change, drop or repeat a shared one. The merged list and the file's path and sha256 land in the case folder's `case.json`. A file that is missing, unreadable, or staged where the agent under test would read it stops the run.
 
 ## state_prefix: turn simulation in one shot
 
@@ -121,7 +142,7 @@ uv run "{skill-root}/scripts/run_evals.py" \
 
 `--runs` defaults to 1 for a quick look; a result counts as settled only at 3 or more. Case subsets, timeouts and workers are in the script's `--help`.
 
-For quality, spawn the grader in `references/grader.md` per case with its rubric, transcript path, artifacts dir (the case's `cwd/`) and `grading_path` of `<case-folder>/grading.json`. Relay its rubric feedback. If a grader errors, mark the case `grading_error`, never a default verdict.
+For quality, spawn the grader in `references/grader.md` per case with the `rubric` in the case folder's `case.json`, transcript path, artifacts dir (the case's `cwd/`) and `grading_path` of `<case-folder>/grading.json`. For a case with `rubric_from`, then run `uv run "{skill-root}/scripts/rubric.py" complete "<case-folder>"`, which records the rubric file in `grading.json` and lists any check left ungraded. Relay the grader's rubric feedback. If a grader errors, mark the case `grading_error`, never a default verdict.
 
 When `--runs` is greater than one, `uv run "{skill-root}/scripts/aggregate_benchmark.py" --baseline <run-dir>/<config-a> --variant <run-dir>/<config-b>` gives mean, sample standard deviation, min, max and delta (`--runs <run-dir>/<config>` for one config).
 
