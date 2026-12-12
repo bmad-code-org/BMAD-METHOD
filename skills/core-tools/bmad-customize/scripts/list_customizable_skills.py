@@ -44,7 +44,15 @@ import frontmatter  # noqa: E402
 # Top-level TOML blocks that indicate a customization surface.
 SURFACE_KEYS = ("agent", "workflow")
 _FALLBACK_RESERVED_CUSTOM_FILES: frozenset[str] = frozenset(
-    {"config.toml", "config.user.toml", "bmad-state.user.toml", "rules.toml", "rules.user.toml"}
+    {
+        "config.toml",
+        "config.user.toml",
+        "bmad-state.user.toml",
+        "rules.toml",
+        "rules.user.toml",
+        "hooks.toml",
+        "hooks.user.toml",
+    }
 )
 
 
@@ -221,6 +229,8 @@ def scan_skills(
     user_central = custom_dir / "config.user.toml"
     team_rules = custom_dir / "rules.toml"
     user_rules = custom_dir / "rules.user.toml"
+    team_hooks = custom_dir / "hooks.toml"
+    user_hooks = custom_dir / "hooks.user.toml"
 
     return {
         "project_root": str(project_root),
@@ -243,6 +253,12 @@ def scan_skills(
             "user_rules_path": str(user_rules),
             "has_team_rules": team_rules.is_file(),
             "has_user_rules": user_rules.is_file(),
+        },
+        "hooks": {
+            "team_hooks_path": str(team_hooks),
+            "user_hooks_path": str(user_hooks),
+            "has_team_hooks": team_hooks.is_file(),
+            "has_user_hooks": user_hooks.is_file(),
         },
         "errors": errors,
     }

@@ -1,28 +1,28 @@
 <svg class="bmad-diagram" viewBox="0 0 940 762" role="img" xmlns="http://www.w3.org/2000/svg" aria-labelledby="bd-title">
-<title id="bd-title">The bmad-build run: intent is clarified, investigated and planned (routing small changes directly to one-shot implementation or full changes through plan approval), implemented, then reviewed with quick or thorough lenses. Review can patch the work, send it back to plan or clarification, void it, or defer it to deferred-work.md, before the result is presented to you.</title>
+<title id="bd-title">The bmad-agent-dev run: intent and callers are traced, triaged into LIGHT (direct fix, test, commit) or HEAVY (persisted plan, optional interactive plan gate or auto mode), implemented with behavior tests, then verified and reviewed (terse, fresh-context, or cross-model) with deterministic hooks and bounded loops before recording AC proof, committing locally, and surfacing any out-of-scope follow-ups.</title>
 <defs>
 <marker id="bd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="bd-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head soft" d="M0 0 L10 5 L0 10 z"/></marker>
 <g id="bd-person"><circle cx="0" cy="-7" r="6.5"/><path d="M-11 12a11 11 0 0 1 22 0z"/></g>
 </defs>
 <rect class="node cap" x="322.0" y="20.0" width="156" height="40" rx="20"/>
-<text class="n" x="400" y="45">Initial intent</text>
+<text class="n" x="400" y="45">Intent or ticket</text>
 <rect class="node" x="300.0" y="102.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="127">Clarify and route</text>
+<text class="n" x="400" y="127">Recon &amp; triage</text>
 <rect class="node" x="300.0" y="184.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="209">Plan</text>
+<text class="n" x="400" y="209">Plan (HEAVY)</text>
 <rect class="node cap" x="322.0" y="266.0" width="156" height="40" rx="20"/>
-<text class="n" x="400" y="291">Approved plan</text>
+<text class="n" x="400" y="291">Approved / auto</text>
 <rect class="node" x="300.0" y="348.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="373">Implement</text>
+<text class="n" x="400" y="373">Implement &amp; test</text>
 <path class="node gate" d="M400 424 L482 450 L400 476 L318 450 z"/>
-<text class="n" x="400" y="455">Fits AC?</text>
+<text class="n" x="400" y="455">Checks green?</text>
 <rect class="node" x="300.0" y="512.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="537">Review</text>
+<text class="n" x="400" y="537">Bounded review</text>
 <rect class="node" x="300.0" y="594.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="619">Present</text>
+<text class="n" x="400" y="619">AC proof &amp; commit</text>
 <rect class="node cap" x="322.0" y="676.0" width="156" height="40" rx="20"/>
-<text class="n" x="400" y="701">Result</text>
+<text class="n" x="400" y="701">Built / blocked</text>
 <path class="edge" d="M400 60.0 V102.0" marker-end="url(#bd-arrow)"/>
 <path class="edge" d="M400 142.0 V184.0" marker-end="url(#bd-arrow)"/>
 <path class="edge" d="M400 224.0 V266.0" marker-end="url(#bd-arrow)"/>
@@ -31,53 +31,53 @@
 <path class="edge" d="M400 476 V512.0" marker-end="url(#bd-arrow)"/>
 <path class="edge" d="M400 552.0 V594.0" marker-end="url(#bd-arrow)"/>
 <path class="edge" d="M400 634.0 V676.0" marker-end="url(#bd-arrow)"/>
-<text class="k" x="410" y="78">intent</text>
-<text class="k" x="410" y="160">intent</text>
-<path class="edge" d="M300.0 218 H266 Q254 218 254 230 V356 Q254 368 266 368 H298.0" marker-end="url(#bd-arrow)"/>
-<text class="k" x="150" y="332">one-shot mode</text>
-<text class="k" x="150" y="344">&lt;= 100 lines</text>
+<text class="k" x="410" y="78">inputs</text>
+<text class="k" x="410" y="160">HEAVY</text>
+<path class="edge" d="M300.0 132 H266 Q254 132 254 144 V356 Q254 368 266 368 H298.0" marker-end="url(#bd-arrow)"/>
+<text class="k" x="154" y="332">LIGHT tier</text>
+<text class="k" x="154" y="344">localized fix</text>
 <path class="edge" d="M360 512 C 350 484 262 488 258 512 C 254 532 276 530 298.0 527" marker-end="url(#bd-arrow)"/>
-<text class="k" x="252" y="478">patch</text>
+<text class="k" x="230" y="478">fix &amp; re-verify</text>
 <path class="edge" d="M300.0 545 H183" marker-end="url(#bd-arrow)"/>
-<text class="k" x="215" y="538">reject</text>
+<text class="k" x="200" y="538">discard noise</text>
 <g class="glyph" transform="translate(170 545)"><rect x="-9" y="-14" width="18" height="3" rx="1.5"/><rect x="-4" y="-18" width="8" height="3" rx="1.5"/><path d="M-8 -8h16l-1.6 18a2 2 0 0 1-2 1.8h-8.8a2 2 0 0 1-2-1.8z"/></g>
-<text class="sub mid" x="170" y="588">Void</text>
+<text class="sub mid" x="170" y="588">No padding</text>
 <path class="edge" d="M500.0 552 C 556 566 580 640 610 651" marker-end="url(#bd-arrow)"/>
-<text class="k" x="524" y="606">defer</text>
+<text class="k" x="524" y="606">out-of-scope</text>
 <g class="glyph" transform="translate(614 632)"><path d="M0 0h20l10 10v30H0z"/><path class="fold" d="M20 0v10h10z"/></g>
-<text class="sub" x="600" y="694">deferred-work.md</text>
-<path class="edge" d="M500.0 524 H540 Q552 524 552 512 V216 Q552 204 540 204 H502.0" marker-end="url(#bd-arrow)"/>
-<text class="k" x="546" y="368" transform="rotate(-90 546 368)">bad_plan</text>
-<path class="edge" d="M500.0 540 H592 Q604 540 604 528 V134 Q604 122 592 122 H502.0" marker-end="url(#bd-arrow)"/>
-<text class="k" x="598" y="330" transform="rotate(-90 598 330)">intent_gap</text>
+<text class="sub" x="596" y="694">Follow-ups bullet</text>
+<path class="edge" d="M500.0 524 H540 Q552 524 552 512 V380 Q552 368 540 368 H502.0" marker-end="url(#bd-arrow)"/>
+<text class="k" x="546" y="446" transform="rotate(-90 546 446)">max_loops</text>
+<path class="edge" d="M500.0 540 H592 Q604 540 604 528 V216 Q604 204 592 204 H502.0" marker-end="url(#bd-arrow)"/>
+<text class="k" x="598" y="370" transform="rotate(-90 598 370)">re-check plan</text>
 <use href="#bd-person" class="glyph" transform="translate(96 196)"/>
 <path class="edge soft" d="M128 200 H298.0" marker-end="url(#bd-arrow-soft)"/>
-<text class="k" x="142" y="182">open questions</text>
-<text class="k" x="142" y="194">if needed</text>
+<text class="k" x="142" y="182">open decisions</text>
+<text class="k" x="142" y="194">if interactive</text>
 <use href="#bd-person" class="glyph" transform="translate(96 282)"/>
 <path class="edge soft" d="M128 286 H320.0" marker-end="url(#bd-arrow-soft)"/>
 <text class="k" x="142" y="266">plan approval</text>
-<text class="k" x="142" y="278">or review</text>
+<text class="k" x="142" y="278">(skipped in auto)</text>
 <use href="#bd-person" class="glyph" transform="translate(96 692)"/>
 <path class="edge soft" d="M322.0 696 H111" marker-end="url(#bd-arrow-soft)"/>
-<text class="k" x="150" y="686">you review the result</text>
+<text class="k" x="140" y="686">you verify &amp; mark done</text>
 <rect class="panel" x="660" y="292" width="260" height="262" rx="2"/>
-<text class="k panel-title" x="676" y="314">Review lenses</text>
-<text class="sub" x="676" y="329">quick: 1 lens · thorough: 4</text>
+<text class="k panel-title" x="676" y="314">Review &amp; guardrails</text>
+<text class="sub" x="676" y="329">terse · fresh-context · cross-model</text>
 <rect class="node" x="676" y="340" width="228" height="44" rx="2"/>
-<text class="n small" x="688" y="359">Blind Hunter</text>
-<text class="sub" x="688" y="374">fresh eyes on the diff</text>
+<text class="n small" x="688" y="359">8 Engineering Lenses</text>
+<text class="sub" x="688" y="374">spec, edge cases, concurrency, security</text>
 <path class="edge soft lens" d="M676 362 C 620 362 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="392" width="228" height="44" rx="2"/>
-<text class="n small" x="688" y="411">Edge Cases Hunter</text>
-<text class="sub" x="688" y="426">find forgotten corner cases</text>
+<text class="n small" x="688" y="411">Deterministic Hooks</text>
+<text class="sub" x="688" y="426">hooks.toml pre-tool &amp; Stop checks</text>
 <path class="edge soft lens" d="M676 414 C 620 414 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="444" width="228" height="44" rx="2"/>
-<text class="n small" x="688" y="463">Verification Gap Finder</text>
-<text class="sub" x="688" y="478">is this covered by tests?</text>
+<text class="n small" x="688" y="463">Test Validity Check</text>
+<text class="sub" x="688" y="478">no tautologies, mock drift, or skips</text>
 <path class="edge soft lens" d="M676 466 C 620 466 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="496" width="228" height="44" rx="2"/>
-<text class="n small" x="688" y="515">Intent Alignment Auditor</text>
-<text class="sub" x="688" y="530">does the diff match intent?</text>
+<text class="n small" x="688" y="515">Truthful AC Proof</text>
+<text class="sub" x="688" y="530">every traced ID tied to live test output</text>
 <path class="edge soft lens" d="M676 518 C 620 518 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 </svg>

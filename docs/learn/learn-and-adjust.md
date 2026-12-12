@@ -1,18 +1,18 @@
 ---
 title: Learn and Adjust
-description: 'The Learn and adjust activity: wrap up finished epics, handle mid-flight scope changes, triage deferred findings, and turn recurring lessons into permanent team rules.'
+description: 'The Learn and adjust activity: wrap up finished epics, handle mid-flight scope changes, triage follow-ups, and turn recurring lessons into permanent team rules.'
 sidebar:
   order: 1
 ---
 
-Use this page when an epic finishes, when requirements change mid-flight, or when deferred findings build up across runs. Every story already passed its own isolated review, so Learn and adjust evaluates the whole epic together, routes changes back to the right document, and feeds lessons into your team's future runs.
+Use this page when an epic finishes, when requirements change mid-flight, or when follow-ups build up across runs. Every story already passed its own isolated review, so Learn and adjust evaluates the whole epic together, routes changes back to the right document, and feeds lessons into your team's future runs.
 
 | | Learn and adjust |
 | --- | --- |
-| **You start with** | A finished epic, a mid-flight change, or deferred findings from builds |
+| **You start with** | A finished epic, a mid-flight change, or follow-up findings from builds |
 | **You produce** | An epic retrospective with verdict and action items, a closed epic or initiative, updated specs, and sharper project rules |
-| **It is done when** | The verdict is recorded, the work is closed, and action items or findings are filed, turned into rules, or explicitly dropped |
-| **Skip it when** | Rarely at an epic boundary, since this is the check no single story review performs. Mid-epic, run it only when a change or deferred finding calls for it |
+| **It is done when** | The verdict is recorded, the work is closed, and action items or follow-ups are filed, turned into rules, or explicitly dropped |
+| **Skip it when** | Rarely at an epic boundary, since this is the check no single story review performs. Mid-epic, run it only when a change or follow-up calls for it |
 | **What comes next** | Plan the next epic in [Plan the Work](../plan/plan-the-work.md), or close the initiative once its epics finish |
 
 Pick the step that matches what you have:
@@ -22,8 +22,8 @@ Pick the step that matches what you have:
 | An epic whose stories are all built, done, or dropped | `bmad-retrospective`, then Sofia validates and closes the epic | [Finish an Epic](#finish-an-epic-or-initiative) |
 | A requirement that changed while you were building | Sofia: "this changed, what now" | [A Change Mid-Flight](#a-change-mid-flight) |
 | A change that breaks a PRD, UX design, or shared architecture | The owning agent first (John, Sally, or Winston), then Sofia | [A Change Mid-Flight](#a-change-mid-flight) |
-| Deferred findings from builds | Review `deferred-work.md` with Sofia before the next epic | [Deferred Findings](#deferred-findings) |
-| The same agent mistake in two stories or reviews | `bmad-project-context`, to record it in `AGENTS.md` | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
+| Follow-up issues surfaced during builds or reviews | Turn real issues into `backlog/` tickets with Sofia | [Follow-Up Findings](#follow-up-findings) |
+| The same agent mistake in two stories or reviews | `bmad-project-context` (`AGENTS.md`) and `bmad-customize` (`hooks.toml`) | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
 
 ## Finish an Epic (or Initiative)
 
@@ -86,20 +86,17 @@ Then you bring the update to Sofia:
 **Sofia:** Added story 2.3 and logged the dated decision on both the initiative and epic 2.
 :::
 
-## Deferred Findings
+## Follow-Up Findings
 
-Builds stay focused on one goal, so real issues spotted outside the current story are set aside rather than derailing the session:
+Builds and code reviews fix verified in-scope defects right away. Genuine pre-existing bugs spotted outside the current story are surfaced as 1-line `Follow-ups:` bullets in the closing summary (and inside `## Code Review` on ticket plans) rather than piled into a write-only sidecar ledger.
 
-- Interactive `bmad-build` and `bmad-code-review` runs append deferred items to `deferred-work.md` in your active initiative folder (or output folder when no initiative is active).
-- Unattended `bmad-build-auto` runs record deferred findings inside each story's build plan (and Amelia collects them into her summary report when a batch finishes).
-
-Nothing turns deferred items into tickets automatically. Before planning your next epic, review `deferred-work.md` and any unattended run summaries with Sofia so every item either becomes a story or backlog bug or gets intentionally dropped with a recorded reason.
+Nothing turns a follow-up into a ticket automatically. When a follow-up matters, ask Sofia (`bmad-agent-po`) to file it in `backlog/` or fold it into the next epic; leave minor noise out of disk state.
 
 ## Turning Lessons into Team Rules
 
 A retrospective is most valuable when recurring mistakes stop happening in future epics. When the same pitfall shows up twice across stories or reviews, feed it back into your project's standing rules:
 
-- Run `bmad-project-context` to record repository conventions, build commands, codebase quirks, or concrete agent mistakes in `AGENTS.md` so every future coding and review session reads them automatically.
-- Invoke `bmad-customize` to add a custom code-review lens, adjust default review depth, or add team-specific planning checks for Sofia, John, Sally, or Winston.
+- Run `bmad-project-context` to record repository conventions, scoped commands, codebase quirks, or concrete agent mistakes in `AGENTS.md` so every future coding and review session reads them automatically.
+- Invoke `bmad-customize` to add deterministic repository checks in `_bmad/custom/hooks.toml`, append custom code-review lenses (`extra_review_lenses`), adjust default review modes, or add team-specific planning checks for Sofia, John, Sally, or Winston.
 
 Taking two minutes to record a recurring lesson after an epic prevents repeating the same fix in the next one.

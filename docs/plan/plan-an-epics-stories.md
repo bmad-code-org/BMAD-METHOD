@@ -42,13 +42,13 @@ If John wrote an epic PRD with a chunky story slice map, Sofia adopts its story 
 
 Each story is one complete user capability a person can see working end to end and verify in one sitting. Stories are intentionally chunky: most epics hold one to three stories rather than a long list of tiny tasks. Implementation steps stay inside the build session's own plan and never become separate tickets. Sofia merges slices that cannot be verified on their own, and splits a story rather than leaving placeholders wired up later. Initial setup belongs in the first story that needs it, tests go in every story, and production rollout belongs in the final story unless you specifically ask for a separate end-to-end test suite.
 
-The first story proves the riskiest end-to-end path early. Inside a large story, `bmad-build` often starts with a thin vertical slice across every layer the story touches and expands from there; that sequencing lives in the build plan rather than separate tickets. Cleanup work deferred during builds is not turned into a story either, because the retrospective you run when the epic finishes collects it.
+The first story proves the riskiest end-to-end path early. Inside a large story, `bmad-agent-dev` often starts with a thin vertical slice across every layer the story touches and expands from there; that sequencing lives in the build plan rather than separate tickets. Cleanup work deferred during builds is not turned into a story either, because the retrospective you run when the epic finishes collects it.
 
 Once you approve the breakdown, Sofia writes the ordered story list into the epic's `tickets/tickets.toml` linking any UX or architecture files. By default, she then immediately writes a full refined story file (`tickets/story-<slug>.md`) for every story in the epic, complete with flat atomic EARS requirements, verification checks, boundaries, and verified references, so coding agents have clear checks from the start. She then asks you to approve the story files. If you prefer to keep later stories light until you reach them, tell Sofia to detail only the next story now and leave the rest as lightweight entries until pickup.
 
 ### 3. Decide Who Builds What
 
-Build the risky and foundational stories interactively with `bmad-build` so you can guide the patterns that later stories follow. Stories whose behavior and contracts are already settled can run unattended with `bmad-build-auto`, where nobody answers questions mid-run.
+Build the risky and foundational stories interactively with `bmad-agent-dev` so you can guide the patterns that later stories follow. Stories whose behavior and contracts are already settled can run unattended with `bmad-agent-dev` in `auto` mode, where nobody answers questions mid-run.
 
 - Tell Sofia when a story includes manual or real-world human steps (such as pairing physical hardware or requesting vendor access) so she marks it as needing a human and keeps unattended loops from picking it up.
 - Set unattended checkpoints with Sofia when you plan to run stories unattended. She asks whether any story should pause for your approval before coding starts or pause after it finishes before the next story begins, proposing a pre-coding approval pause on risky stories. You can adjust default workflow behavior anytime with `bmad-customize`; see [Build and Verify](../build/build-and-verify.md#run-stories-unattended).
@@ -72,7 +72,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 
 **You:** Approve.
 
-Sofia writes the ordered entries to `tickets/tickets.toml` and creates the three refined story files beside it: `tickets/story-show-each-room-on-its-door-tablet.md`, `tickets/story-check-in-at-the-door.md`, and `tickets/story-show-todays-bookings-and-next-free-slot.md`. Each story file holds concrete acceptance criteria ready for `bmad-build`, while Story 1.1's entry notes the manual pairing step so unattended runners skip it.
+Sofia writes the ordered entries to `tickets/tickets.toml` and creates the three refined story files beside it: `tickets/story-show-each-room-on-its-door-tablet.md`, `tickets/story-check-in-at-the-door.md`, and `tickets/story-show-todays-bookings-and-next-free-slot.md`. Each story file holds concrete acceptance criteria ready for `bmad-agent-dev`, while Story 1.1's entry notes the manual pairing step so unattended runners skip it.
 :::
 
 ### 4. Refine or Refresh a Story Later

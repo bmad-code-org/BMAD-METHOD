@@ -7,14 +7,14 @@ sidebar:
 
 When you have an existing repository and incoming change requests (bugs, tickets, or new features), most of the knowledge about your application is already in the source code. Modern coding agents read source code accurately, while prose descriptions of code they can already inspect create contradictions, stale copies, and wasted context. That includes original planning documents from when the app was first built: keep those archived for the few sessions that need them, and out of the default path for ordinary changes.
 
-For a small change, go straight to [bmad-build](../build/build-a-change.md). For a larger change, one capability that needs several stories, plan an epic (a cohesive feature container). When product questions are open, [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), writes an epic PRD first; when they are settled, go straight to [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`). She writes the requirements and breaks them into ordered stories. Then run `bmad-build` on each story. When the epic is finished, run `bmad-retrospective` to verify the combined result against the requirements, and keep the local build plans because they track live status and review history. For multi-feature work, follow [How BMad Works](../start/how-bmad-works.md#size-and-stakes).
+For a small change, go straight to [bmad-agent-dev](../build/build-a-change.md). For a larger change, one capability that needs several stories, plan an epic (a cohesive feature container). When product questions are open, [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), writes an epic PRD first; when they are settled, go straight to [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`). She writes the requirements and breaks them into ordered stories. Then run `bmad-agent-dev` on each story. When the epic is finished, run `bmad-retrospective` to verify the combined result against the requirements, and keep the local build plans because they track live status and review history. For multi-feature work, follow [How BMad Works](../start/how-bmad-works.md#size-and-stakes).
 
 Too little planning costs one Build run, because Build reads the code first and stops to ask when intent is unclear. Too much planning produces documents nobody reads. When you are unsure which path fits, ask `bmad` in your chat instead of guessing. It inspects the project, answers questions like "I have an existing Rails app, where should I start?", and suggests next steps at the end of each workflow.
 
 Often the codebase is enough to start, though pairing it with a short, verified block of agent instructions in `AGENTS.md` prevents repeated mistakes across sessions.
 
 :::note[Introducing BMad to an Existing Team]
-If you are a product manager or engineering manager rolling BMad out on an established repository, you do not need an upfront documentation pass before engineers start shipping. Begin with a small verified `AGENTS.md` block, run a few bounded changes through `bmad-build`, and add specs or architecture docs only when multi-story work calls for them. When you want a structured look at how well a repository supports AI-assisted delivery (test speed, conventions, modularity, and guardrails), ask [Winston, the System Architect](../agents/winston-architect.md) to run an agent-readiness assessment.
+If you are a product manager or engineering manager rolling BMad out on an established repository, you do not need an upfront documentation pass before engineers start shipping. Begin with a small verified `AGENTS.md` block, run a few bounded changes through `bmad-agent-dev`, and add specs or architecture docs only when multi-story work calls for them. When you want a structured look at how well a repository supports AI-assisted delivery (test speed, conventions, modularity, and guardrails), ask [Winston, the System Architect](../agents/winston-architect.md) to run an agent-readiness assessment.
 :::
 
 ## Prepare Project Context, or Skip It
@@ -35,7 +35,7 @@ Architecture work with [Winston](../agents/winston-architect.md) should build on
 
 ## Build Follows What It Finds
 
-You do not need to inventory your team's conventions ahead of time. On every run, `bmad-build` inspects the repository, notes which existing patterns to reuse and which areas not to touch, and follows them without stopping to ask whether to match the codebase.
+You do not need to inventory your team's conventions ahead of time. On every run, `bmad-agent-dev` inspects the repository, notes which existing patterns to reuse and which areas not to touch, and follows them without stopping to ask whether to match the codebase.
 
 If you want a change to break an existing pattern, say so in the request and record why in the spec so later sessions follow the new rule. If you dislike a pattern but have no plan to migrate it, leave it unmentioned so Build stays consistent with the surrounding code. Changing one file while leaving the rest untouched creates two competing patterns with no record of which one wins.
 

@@ -21,7 +21,7 @@ Sally coaches users — including non-designers — through brand kits, psycholo
 | `ux-audit` | No | 6-dimension usability, visual craft, edge-state, and accessibility scorecard on an existing UI |
 | `ux-system` / `ux-epic` | Yes | Shared `DESIGN.md` tokens & IA (`initiative-*`) or per-epic flows/states/mockups (`epic-*`) |
 
-**Typical UX-first flow:** Start with `trigger-map` when user psychology is unsettled, lock aesthetic posture via `brand-identity` (reusable org kit) or `design-direction` (fast comp/taste lock), then write `website-design`, `ux-quick`, or `ux-system` + `ux-epic` so Sofia (`bmad-agent-po`) adopts `DESIGN.md`/`EXPERIENCE.md` for `bmad-build`.
+**Typical UX-first flow:** Start with `trigger-map` when user psychology is unsettled, lock aesthetic posture via `brand-identity` (reusable org kit) or `design-direction` (fast comp/taste lock), then write `website-design`, `ux-quick`, or `ux-system` + `ux-epic` so Sofia (`bmad-agent-po`) adopts `DESIGN.md`/`EXPERIENCE.md` for `bmad-agent-dev`.
 
 ## Creative tools, external handoffs & standards
 

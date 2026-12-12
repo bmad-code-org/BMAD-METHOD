@@ -19,11 +19,11 @@ why = "Skip skill overhead for trivial bounded edits."
 
 [[routes]]
 kind = "entry"
-when = "1 bounded story (even 2+ sessions)"
-recommend = "bmad-build"
+when = "1 bounded story, bugfix, or unattended build"
+recommend = "bmad-agent-dev"
 alt = ["bmad-agent-po (backlog/)"]
-why = "60s preamble + 1-line check; promote on cross-epic coupling."
-topic = "method/altitudes"
+why = "Plans, implements, tests, and reviews in interactive or auto mode."
+topic = "method/implementation-skills"
 
 [[routes]]
 kind = "entry"
@@ -82,8 +82,8 @@ topic = "method/ticketing-and-epics"
 [[routes]]
 kind = "state"
 when = "Refined/ready stories exist"
-recommend = "bmad-build"
-why = "Fresh chat per story covering every AC."
+recommend = "bmad-agent-dev"
+why = "Fresh chat per story covering every AC (interactive or auto mode)."
 topic = "method/implementation-skills"
 
 [[routes]]

@@ -9,7 +9,7 @@ Use this route when a decision came out of a conversation or brainstorm and nobo
 
 The example uses the [room booker](../start/how-bmad-works.md#the-example-app). On a call, the office manager and the facilities lead talked through rooms that are booked and left empty. The office manager has decision authority, and you saved the call transcript.
 
-![Build from a Conversation: in Clarify, bmad-ingest turns a call into a cited note, or a brainstorm leaves a summary; Sofia writes the initiative from it, then the epics and the first epic's stories in Plan; bmad-build builds one story per chat and you mark each done; the retrospective judges the finished epic, then Sofia validates and closes it](/diagrams/scenario-conversation.svg)
+![Build from a Conversation: in Clarify, bmad-ingest turns a call into a cited note, or a brainstorm leaves a summary; Sofia writes the initiative from it, then the epics and the first epic's stories in Plan; bmad-agent-dev builds one story per chat and you mark each done; the retrospective judges the finished epic, then Sofia validates and closes it](/diagrams/scenario-conversation.svg)
 
 ## Steps
 
@@ -55,10 +55,10 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
 
 6. Build story by story, starting each story in a fresh chat and marking each one done after you verify it. See [Build and Verify](../build/build-and-verify.md).
 
-   Because story `1.1` includes a manual step, run `bmad-build` on it, have facilities mount and pair the tablets, confirm a tablet displays its room, and then ask Sofia to mark it done.
+   Because story `1.1` includes a manual step, run `bmad-agent-dev` on it, have facilities mount and pair the tablets, confirm a tablet displays its room, and then ask Sofia to mark it done.
 
    ```text wrap
-   /bmad-build 1.1
+   /bmad-agent-dev 1.1
    ```
 
    ```text wrap
@@ -66,7 +66,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    ```
 
    ```text wrap
-   /bmad-build 1.2
+   /bmad-agent-dev 1.2
    ```
 
    Build, verify, and mark each remaining story done the same way, then close the epic in step 7. Repeat steps 5 through 7 for the second epic.
@@ -87,7 +87,7 @@ You finish with the cited call note, the initiative and epic specifications, a r
 
 ## Shorter and Longer Routes
 
-- If the note describes a single self-contained change, hand it straight to `bmad-build` as shown in [Make a Small Change](./make-a-small-change.md).
+- If the note describes a single self-contained change, hand it straight to `bmad-agent-dev` as shown in [Make a Small Change](./make-a-small-change.md).
 - If the whole effort is one capability with a few stories, ask Sofia for a standalone epic instead of an initiative.
 - If the decision is already written clearly in an issue or short paragraph, skip step 1 and hand that text directly to Sofia.
 - If several stakeholders need to align before coding starts, use [Plan a Feature as a Team](./plan-a-feature-as-a-team.md).

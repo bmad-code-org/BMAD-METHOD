@@ -7,7 +7,7 @@ This walkthrough builds three new projects of different sizes so you can see how
 
 | Part | The work | Route | Time |
 | --- | --- | --- | --- |
-| [1. Quick build](#part-1-quick-build) | A single-page meeting cost timer | Straight to `bmad-build` | About 15 minutes |
+| [1. Quick build](#part-1-quick-build) | A single-page meeting cost timer | Straight to `bmad-agent-dev` | About 15 minutes |
 | [2. Product Owner route](#part-2-product-owner-route) | A small web app with a few stories | [Sofia](../agents/sofia-po.md), the Product Owner, then build | About an hour |
 | [3. Full route](#part-3-full-route) | A company tool with several epics | Brief, PRD, UX, epics, shared architecture, stories, one epic built, retrospective | About 2 hours |
 
@@ -49,7 +49,7 @@ Your coding tool asks permission before running commands it has not seen before,
 
 ## Part 1: Quick Build
 
-A single, self-contained change or small app goes straight to `bmad-build`. It plans the work, writes the code, runs its checks, and commits locally with no planning documents and no initiative folder.
+A single, self-contained change or small app goes straight to `bmad-agent-dev`. It plans the work, writes the code, runs its checks, and commits locally with no planning documents and no initiative folder.
 
 The project is a single web page that shows how much a meeting is costing in real time. Start with:
 
@@ -57,7 +57,7 @@ The project is a single web page that shows how much a meeting is costing in rea
 /bmad I want a fun web page that shows how much a meeting is costing while it runs. What's next?
 ```
 
-BMad recommends `bmad-build` because this is one self-contained build. Say "Yes." Paste these details with your first reply so it plans from your requirements:
+BMad recommends `bmad-agent-dev` because this is one self-contained build. Say "Yes." Paste these details with your first reply so it plans from your requirements:
 
 ```text wrap
 I type how many people are in the meeting and their average hourly pay.
@@ -123,7 +123,7 @@ The epic's folder, such as `_bmad-output/epic-meeting-room-booking/`, now holds 
 
 ### 2. Build Story 1
 
-In a new session, ask `/bmad What's next?`. BMad suggests `bmad-build` for story 1; say "Yes." Then:
+In a new session, ask `/bmad What's next?`. BMad suggests `bmad-agent-dev` for story 1; say "Yes." Then:
 
 - If `What's next?` offers to merge the previous story first, say "Yes." If the build has not started after that, say "Start the build here."
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first," even if it recommends leaving them. If it asks which branch to build on in the same question, add "Take your recommendation on the branch."
@@ -300,7 +300,7 @@ In a new session, ask `/bmad What's next?`. BMad suggests Sofia to adopt the arc
 
 ### 8. Build Both Stories
 
-Run this step once per story. In a new session, ask `/bmad What's next?`. BMad suggests `bmad-build` for the next ready story; say "Yes." Then:
+Run this step once per story. In a new session, ask `/bmad What's next?`. BMad suggests `bmad-agent-dev` for the next ready story; say "Yes." Then:
 
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first."
 - If it suggests a new branch for the story, or asks which branch to build on, accept its recommendation. For story 2, that may first bring story 1 into `main`.
@@ -309,7 +309,7 @@ Run this step once per story. In a new session, ask `/bmad What's next?`. BMad s
 - If it shows its build plan, say "Approved."
 
 :::tip[Want to tailor how builds run?]
-If you ever want to adjust how `bmad-build` writes tests, handles review depth, or enforces team conventions, invoke `bmad-customize` and describe what you want changed. See [Customize BMad](../customize/customize-bmad.md) for examples.
+If you ever want to adjust how `bmad-agent-dev` writes tests, handles review depth, or enforces team conventions, invoke `bmad-customize` and describe what you want changed. See [Customize BMad](../customize/customize-bmad.md) for examples.
 :::
 
 To verify the finished story, ask "How do I run the app?" Start the app and walk through the checks the build lists in your browser at the widths it names, such as laptop and phone, sometimes tablet too (using your browser's responsive device mode). If the app cannot pick a person yet, the build tells you how to act as one by hand, for example by setting a cookie in your browser's developer tools. Sofia may ask about those checks before closing the epic.
@@ -338,7 +338,7 @@ If the builds left the epic on story branches, merge them into `main` as in [Par
 
 ## What You Built
 
-You built a one-page timer straight through `bmad-build`, a small hobby app built story by story from Sofia's requirements, and the first epic of a company-wide tool planned from a brief through shared architecture, built, reviewed, and closed. The planning scaled with the risk and coupling of the work: none for the timer, requirements and stories for the hobby app, and full multi-role planning for the company tool.
+You built a one-page timer straight through `bmad-agent-dev`, a small hobby app built story by story from Sofia's requirements, and the first epic of a company-wide tool planned from a brief through shared architecture, built, reviewed, and closed. The planning scaled with the risk and coupling of the work: none for the timer, requirements and stories for the hobby app, and full multi-role planning for the company tool.
 
 [Walk Through an Existing Codebase](./walk-through-an-existing-codebase.md) picks up the finished company tool as inherited code you need to understand and extend.
 

@@ -1,4 +1,4 @@
 [workflow]
-interactive = false
+presentation = "handoff"
 fixes = "handoff"
-review = "thorough"
+review = "terse"

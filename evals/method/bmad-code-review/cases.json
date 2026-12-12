@@ -23,23 +23,23 @@
           "to": "_bmad/custom/bmad-code-review.toml"
         },
         {
-          "from": "evals/method/bmad-build-auto/files/config-ears.toml",
+          "from": "evals/method/bmad-retrospective/files/config-ears.toml",
           "to": "_bmad/config.toml"
         },
         {
-          "from": "evals/method/bmad-build-auto/files/docs/retry-contract.yaml",
+          "from": "evals/method/bmad-retrospective/files/docs/retry-contract.yaml",
           "to": "docs/retry-contract.yaml"
         },
         {
-          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/epic-webhook-retry.md",
+          "from": "evals/method/bmad-retrospective/files/epic-webhook-retry/epic-webhook-retry.md",
           "to": "_bmad-output/epic-webhook-retry/epic-webhook-retry.md"
         },
         {
-          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/tickets/tickets.toml",
+          "from": "evals/method/bmad-retrospective/files/epic-webhook-retry/tickets/tickets.toml",
           "to": "_bmad-output/epic-webhook-retry/tickets/tickets.toml"
         },
         {
-          "from": "evals/method/bmad-build-auto/files/epic-webhook-retry/tickets/story-retry-worker.md",
+          "from": "evals/method/bmad-retrospective/files/epic-webhook-retry/tickets/story-retry-worker.md",
           "to": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
         },
         {

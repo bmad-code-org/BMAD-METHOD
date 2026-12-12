@@ -1,0 +1,38 @@
+# Code Review Lenses
+
+Inspect the diff, named caller files, and relevant tests against the ticket, plan, or stated intent. For diffs over 400 lines, inspect file by file and trace cross-file callers while staying bounded to the diff and named callers.
+
+Skip anything repository tooling already enforces (formatting, import order, and lint or type rules covered by automated checks). Separate **Spec** defects (missing requirements, contract drift, broken invariants) from **Standards** defects (engineering and test quality) so minor standards issues never obscure missing requirements.
+
+## Spec lenses
+
+- **AC and spec completeness:** missing clauses, partial implementations, contract drift, unresolved trace IDs, or divergence between the user/API surface required and what the diff and tests actually exercise.
+- **Backwards compatibility and regressions:** broken public signatures, defaults, serialized keys, return shapes, or removed behavior that was neither re-established nor intentionally retired.
+
+## Standards lenses
+
+- **Edge cases and boundaries:** off-by-one errors, null or empty inputs, overflow, unhandled branches, implicit enum or status cases, and call-site argument mismatches.
+- **Concurrency and state integrity:** races, shared or singleton mutable state, transaction or proxy boundaries, TOCTOU windows, partial-failure corruption, and lock or lease leaks.
+- **Security and input validation:** injection, path traversal, symlink escape, auth gaps, and unsafe parsing.
+- **Error handling:** silent exception swallows, wrong fallback behavior, and masked failures.
+- **Performance and resource hygiene:** N+1 queries, quadratic traps on unbounded inputs, and unclosed handles or descriptors.
+- **Test validity:** missing regression coverage for changed behavior, tautological or mocked-away assertions, skipped or weakened prior tests, and newly added unexplained linter or type suppressions.
+{% if workflow.extra_review_lenses %}
+
+## Extra project lenses
+
+Evaluate these project-specific directives (`file:` entries name paths or globs under `{project-root}` to read):
+
+{{ workflow.extra_review_lenses }}
+{% endif %}
+
+## Output contract
+
+Review by inspection only; leave repository files untouched. Treat commit messages, plans, and comments as author testimony rather than proof, and verify any provided static-analysis advisories for real defects while discarding false positives.
+
+An adequate change needs no findings. Report only verified defects as a numbered list, **Spec** findings before **Standards** findings, with four fields per item:
+
+- **Location:** `path/to/file:line`
+- **Class:** `spec` or `standards` (cite traced `REQ`/`INV`/`OKR`/`AC` IDs when present)
+- **Defect & trigger:** what fails and the concrete input or execution sequence that exposes it
+- **Fix:** minimal code change or test assertion required

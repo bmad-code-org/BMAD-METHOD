@@ -183,7 +183,7 @@ def check_custom_toml(repo_root: Path, rel_paths: list[str]) -> list[str]:
             continue
 
         name = path.name
-        if name in ("config.toml", "config.user.toml"):
+        if name in ("config.toml", "config.user.toml", "hooks.toml", "hooks.user.toml"):
             continue
         if name in ("rules.toml", "rules.user.toml"):
             for cust in sorted((repo_root / "skills").glob("*/*/customize.toml")):

@@ -23,7 +23,7 @@ Sofia sizes new work from the blast radius of the work itself rather than from t
 
 A story is one complete capability a person can see working end to end and verify in one sitting. Stories are intentionally substantial: an epic often holds just one to a few stories. Breaking work into tiny layer-by-layer tickets (one ticket for a migration, one for an API route, one for a form) was a workaround for coordinating multiple humans editing the same files. For AI coding agents, tiny horizontal slices hide the full behavior and exhaust the human reviewer with fragmented diffs.
 
-Internal coding steps (migrations, endpoints, UI views, and tests) belong inside the build's own implementation plan rather than on the ticket board. A single build session focuses on one goal of roughly 500 changed lines (excluding tests) in a fresh chat; if a story takes more than one session, it continues from the same plan rather than fragmenting the ticket. When a request mixes two independent goals, `bmad-build` offers to split the second goal out cleanly instead of shipping half-wired placeholders.
+Internal coding steps (migrations, endpoints, UI views, and tests) belong inside the build's own implementation plan rather than on the ticket board. A single build session focuses on one goal of roughly 500 changed lines (excluding tests) in a fresh chat; if a story takes more than one session, it continues from the same plan rather than fragmenting the ticket. When a request mixes two independent goals, `bmad-agent-dev` splits the second goal out cleanly instead of shipping half-wired placeholders.
 
 ## Agree Scope First, Write Clear Criteria Before Building
 
@@ -33,11 +33,11 @@ Once you approve an epic's story breakdown, Sofia writes full story files with f
 
 ## You Mark Work Done
 
-Automated builds always stop at `built` and never mark a ticket `done`. Only you, or an automation you explicitly direct, move a story to `done` after checking the outcome. Unattended runs (`bmad-build-auto`) also refuse to invent or choose their own work: you or your orchestrator pass a specific ticket, and if required decisions are missing, the run stops cleanly and reports why.
+Automated builds always stop at `built` and never mark a ticket `done`. Only you, or an automation you explicitly direct, move a story to `done` after checking the outcome. Unattended runs (`bmad-agent-dev` in `auto` mode) also refuse to invent or choose their own work: you or your orchestrator pass a specific ticket, and if required decisions are missing, the run stops cleanly and reports why.
 
 ## Review Depth Follows the Stakes
 
-By default, `bmad-build` runs a quick self-review suited to fast iteration. High-risk changes or changes affecting production systems warrant a thorough review before shipping, either inside `bmad-build`, through an independent `bmad-code-review` pass, or via your pull request review process. When an epic finishes, `bmad-retrospective` performs a deeper review across the entire epic's changes against its original goals.
+By default, `bmad-agent-dev` runs a `terse` 8-lens self-review suited to fast iteration. High-risk changes or large diffs warrant a blind `fresh-context` or `cross-model` review, either inside `bmad-agent-dev`, through an independent `bmad-code-review` pass, or via your pull request review process. When an epic finishes, `bmad-retrospective` performs a deeper review across the entire epic's changes against its original goals.
 
 ## Research Reports What the Code Does
 
@@ -45,7 +45,7 @@ When `bmad-deep-recon` investigates an existing repository, it reports how the c
 
 ## One Shared Facilitation Flow for Documents
 
-[Mary](../agents/mary-analyst.md), John, Sally, and Winston (as well as Nadia in Founder and Clio in Creative) all create, update, and validate structured documents through the same shared facilitation flow (`bmad-facilitate`). Instead of learning a different workflow for every document type, you get the same interactive coaching, explicit assumption tracking, and fast or step-by-step pacing across briefs, PRDs, UX designs, and shared architecture documents. Every document stays optional: a solo builder or small team that already agrees can skip straight to Sofia or `bmad-build`.
+[Mary](../agents/mary-analyst.md), John, Sally, and Winston (as well as Nadia in Founder and Clio in Creative) all create, update, and validate structured documents through the same shared facilitation flow (`bmad-facilitate`). Instead of learning a different workflow for every document type, you get the same interactive coaching, explicit assumption tracking, and fast or step-by-step pacing across briefs, PRDs, UX designs, and shared architecture documents. Every document stays optional: a solo builder or small team that already agrees can skip straight to Sofia or `bmad-agent-dev`.
 
 ## Change Goes Back to the Plan
 

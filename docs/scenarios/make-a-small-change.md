@@ -1,6 +1,6 @@
 ---
 title: Make a Small Change
-description: 'Scenario: one clear, self-contained change handed straight to bmad-build with no planning documents.'
+description: 'Scenario: one clear, self-contained change handed straight to bmad-agent-dev with no planning documents.'
 sidebar:
   order: 1
 ---
@@ -9,14 +9,14 @@ Use this route when you know what needs to change and the work is one clear, sel
 
 The example uses the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app. You want the room list to display each room's seating capacity next to its name.
 
-![Make a Small Change: describe the change to bmad-build, answer what only you know, let it build, review and commit, then check the result. Every step is in Build and verify](/diagrams/scenario-small-change.svg)
+![Make a Small Change: describe the change to bmad-agent-dev, answer what only you know, let it build, review and commit, then check the result. Every step is in Build and verify](/diagrams/scenario-small-change.svg)
 
 ## Steps
 
-1. Hand the change to `bmad-build` in a fresh chat inside the repository, starting from a clean Git working tree.
+1. Hand the change to `bmad-agent-dev` in a fresh chat inside the repository, starting from a clean Git working tree.
 
    ```text wrap
-   /bmad-build show each room's capacity next to its name in the room list
+   /bmad-agent-dev show each room's capacity next to its name in the room list
    ```
 
 2. Answer only the product choices it cannot read from code, such as whether capacity should display as a plain number or alongside an icon; it inspects the repository for everything else.
@@ -24,7 +24,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app), 
 4. Review what it reports once it writes the change and its tests, reviews its own diff, commits locally, and offers to open a pull request if the repository has a Git remote.
 5. Verify the result yourself; because this change has no ticket on a board, there is nothing to mark done afterward.
 
-[Build a Change](../build/build-a-change.md) walks through every step of a run. If you want to change when `bmad-build` pauses for plan approval or always require a plan, invoke `bmad-customize` and describe the rule you want; see [Customize BMad](../customize/customize-bmad.md).
+[Build a Change](../build/build-a-change.md) walks through every step of a run. If you want to change when `bmad-agent-dev` pauses for plan approval or always require a plan, invoke `bmad-customize` and describe the rule you want; see [Customize BMad](../customize/customize-bmad.md).
 
 ## What You Have at the End
 
@@ -32,7 +32,7 @@ One local commit containing the change and its tests, plus a build plan file rec
 
 ## Skip Ahead When
 
-The edit is a typo, a renamed label, or a minor formatting adjustment. Ask your AI coding tool directly; `bmad-build` stays out of obvious, low-risk edits.
+The edit is a typo, a renamed label, or a minor formatting adjustment. Ask your AI coding tool directly; `bmad-agent-dev` stays out of obvious, low-risk edits.
 
 ## When It Turns Out Bigger
 

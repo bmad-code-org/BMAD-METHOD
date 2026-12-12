@@ -41,7 +41,7 @@ An unrefined ticket may be published with `refined: false`; refinement updates t
 
 Offer the first `ready_to_start` row of `next` in build order, or every unassigned one when work can run in parallel. `find` it with the row's `ref`, refine a `ready_to_refine` one first per `ticket.md`, and confirm it is unassigned; the builder reads the ticket.
 
-With the user's approval, start it: on a tracker, publish it if needed, `write` it to `[tickets.status].in-progress` and mirror; on the repo store, write nothing. Recommend starting a **fresh chat** when handing off to `bmad-build` or `bmad-build-auto`.
+With the user's approval, start it: on a tracker, publish it if needed, `write` it to `[tickets.status].in-progress` and mirror; on the repo store, write nothing. Recommend starting a **fresh chat** when handing off to `bmad-agent-dev`.
 
 Only an unattended run's orchestrator honors the row's `plan_checkpoint` and `done_checkpoint`.
 
@@ -49,7 +49,7 @@ Only an unattended run's orchestrator honors the row's `plan_checkpoint` and `do
 
 The plan is `<type>-<slug>-plan.md` beside where the leaf's file is or would be, linked by its `ticket`; the leaf file's `status` counts only without a plan.
 
-The builds write `draft` through `built`, and `bmad-build-auto` writes `blocked` when it halts; an orchestrator may set `done` through `mark`. Sofia sets `done`, `dropped`, or an assignee only when the user says so (a ticket done or dropped, or a person working it by hand).
+`bmad-agent-dev` writes `draft` through `built` (and `blocked` when it halts); an orchestrator may set `done` through `mark`. Sofia sets `done`, `dropped`, or an assignee only when the user says so (a ticket done or dropped, or a person working it by hand).
 
 - **Repo store.** `tickets.py mark [<folder>] <ref> <status> [--assignee <who>] [--blocked <reason>]`, then commit. `mark` writes only the plan; the checks here are yours.
 - **Tracker.** `write` transitions the item to `[tickets.status].<state>`, with `<state>` as `tickets.py status` reports it, never a `status` word, and sets its assignee; then mirror. `mark` refuses a tracker store.

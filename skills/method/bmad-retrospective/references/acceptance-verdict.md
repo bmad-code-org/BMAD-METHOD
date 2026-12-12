@@ -20,7 +20,7 @@ Compile fix-now findings and process lessons into specific, owned action items. 
 
 ## Decision records
 
-Propose a decision from a plan's `<frozen-after-approval>` block (`<intent-contract>` in a plan `bmad-build-auto` wrote), Design Notes or Implementation Notes as a decision record (ADR) when it is hard to reverse, surprising without context, and the result of a real trade-off, and no `adr-*.md` file or decisions-folder record in the repository already records it.
+Propose a decision as a decision record (ADR) when it is hard to reverse, surprising without context, and the result of a real trade-off, and no `adr-*.md` file or decisions-folder record already records it. Check each plan's `## Intent & Invariants` and `## Design & Files` (or legacy `<frozen-after-approval>` / `<intent-contract>` blocks, Design Notes, and Implementation Notes).
 
 Write each approved record as one file, `adr-<decision-slug>.md`, with a title stating the decision and one paragraph (context, decision, why) naming the plan, the commit, and any governed `REQ` or `INV` IDs. Apply pragmatic ASD-STE100 technical prose: active voice, concrete verbs, short sentences up to 25 words, and no vague qualifiers. The why comes from the plan, the commit or a session log, and when none gives it the record says so, since a reason the retrospective supplies is later read as the team's.
 

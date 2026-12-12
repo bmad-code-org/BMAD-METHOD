@@ -57,7 +57,7 @@ Hey John, review this draft product spec read-only and flag missing edge cases o
 
 - Start with [Mary](mary-analyst.md) when you still need market research or a business case for why to build at all.
 - Pair with [Sally](sally-ux-designer.md) whenever visual direction, brand identity, or screen flows help shape the product.
-- Hand a small, settled idea straight to [Amelia](amelia-dev.md) (`bmad-build`) to build, or bring a multi-part plan to [Sofia](sofia-po.md) to break down into buildable steps.
+- Hand a small, settled idea straight to [Amelia](amelia-dev.md) (`bmad-agent-dev`) to build, or bring a multi-part plan to [Sofia](sofia-po.md) to break down into buildable steps.
 
 See [Write a PRD](../plan/write-a-prd.md) and [Plan Inside an Organization](../plan/plan-inside-an-organization.md) for walkthroughs.
 

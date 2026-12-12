@@ -87,7 +87,7 @@ claude
 Then enter this prompt in chat:
 
 ```text
-/bmad-build Add JSON output support to django-admin diffsettings. Preserve
+/bmad-agent-dev Add JSON output support to django-admin diffsettings. Preserve
 the existing output formats, add focused tests, and update the command
 documentation. Leave the implementation in the working tree for local
 inspection.
@@ -150,7 +150,7 @@ Run Build once for each story, in order, completing each run before starting the
 ### Story 1: Filters
 
 ```text
-/bmad-build Implement story 1, filters, from
+/bmad-agent-dev Implement story 1, filters, from
 the epic-diffsettings-audit ticket tree.
 ```
 
@@ -168,7 +168,7 @@ The output should list `DEBUG` and `SECRET_KEY`, omit `DATABASES`, and end with 
 ### Story 2: Redaction
 
 ```text
-/bmad-build Implement story 2, redaction, from
+/bmad-agent-dev Implement story 2, redaction, from
 the epic-diffsettings-audit ticket tree.
 ```
 
@@ -191,7 +191,7 @@ exit: 0
 ### Story 3: CI Status
 
 ```text
-/bmad-build Implement story 3, CI status, from
+/bmad-agent-dev Implement story 3, CI status, from
 the epic-diffsettings-audit ticket tree.
 ```
 
@@ -234,4 +234,4 @@ Retrospective reads the epic's `tickets.toml` along with the local build plans a
 
 ## 12. Keep Building
 
-When you are ready to apply this to your own codebase, [install BMad in your repository](../start/install-bmad.md) and start with `bmad-build` on a real task. See [Build a Change](../build/build-a-change.md) for the attended Build flow, and [How BMad Works](../start/how-bmad-works.md) to judge when a change needs a spec, automation, or full project planning.
+When you are ready to apply this to your own codebase, [install BMad in your repository](../start/install-bmad.md) and start with `bmad-agent-dev` on a real task. See [Build a Change](../build/build-a-change.md) for the attended Build flow, and [How BMad Works](../start/how-bmad-works.md) to judge when a change needs a spec, automation, or full project planning.

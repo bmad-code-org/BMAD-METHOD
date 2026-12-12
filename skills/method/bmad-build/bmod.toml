@@ -1,10 +1,9 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+required_skills = ["bmad-agent-dev"]
 
 [skill.help]
 phase = "implement"
-when = "Interactive story/ticket delivery (60s preamble if standalone)"
-not_when = "Trivial typo/config edits"
-writes = "story-<slug>-plan.md, deferred-work.md"
-after = ["bmad-code-review", "bmad-walkthrough", "bmad-retrospective"]
+when = "Deprecated slash-command alias; forwards to bmad-agent-dev"
+not_when = "New sessions (invoke bmad-agent-dev directly)"

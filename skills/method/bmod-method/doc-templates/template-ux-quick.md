@@ -5,7 +5,7 @@ label: "Quick UX Spec"
 version: 1.0.0
 category: ux-product
 description: "Lightweight single-flow UX spec: compact EXPERIENCE.md, states, and interactive mockup or wireframe."
-not_for: "Multi-epic shared design systems (`ux-system`); full multi-screen epic contracts under an initiative (`ux-epic`); public marketing websites (`website-design`); trivial UI edits matching existing patterns (`bmad-build`)."
+not_for: "Multi-epic shared design systems (`ux-system`); full multi-screen epic contracts under an initiative (`ux-epic`); public marketing websites (`website-design`); trivial UI edits matching existing patterns (`bmad-agent-dev`)."
 agents: [bmad-agent-ux-designer]
 companions: [EXPERIENCE.md]
 mode: fast
@@ -25,7 +25,7 @@ updated: ""
 
 <!-- inputs: Ticket or user prompt, existing UI styles/components (if brownfield), `imports/`, and desired flow/state behavior. -->
 
-<!-- companions: Write compact `{run}/EXPERIENCE.md` with clear `#<section>` anchors linkable from a story or `bmad-build`. Add a compact `{run}/DESIGN.md` only if no existing UI exists and custom visual tokens are needed. -->
+<!-- companions: Write compact `{run}/EXPERIENCE.md` with clear `#<section>` anchors linkable from a story or `bmad-agent-dev`. Add a compact `{run}/DESIGN.md` only if no existing UI exists and custom visual tokens are needed. -->
 
 <!-- writing:
   - Keep `{doc}` brief as a summary pointing to `{run}/EXPERIENCE.md` and any promoted interactive mockup or wireframe.

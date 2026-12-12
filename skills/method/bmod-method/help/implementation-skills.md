@@ -1,24 +1,23 @@
 ---
 title: "Implementation Skills in Detail"
-when: "bmad-build: 60s preamble, contracts, ACs, REPLAN"
-tags: [implementation, bmad-build, amelia, micro-preamble, contracts, replan, refined-story]
-related: [method/review-choices, method/ticketing-and-epics]
+when: "bmad-agent-dev (Amelia): LIGHT/HEAVY, auto mode, hooks, AC proof"
+tags: [implementation, bmad-agent-dev, amelia, auto, hooks, contracts, replan, refined-story, bmad-build]
+related: [method/review-choices, method/ticketing-and-epics, method/preparing-a-repo-for-agents]
 ---
 
 # Implementation Skills in Detail
 
-`bmad-build` delivers one bounded story/change per session: clarifies intent, plans, implements, reviews, and commits locally (never pushes).
+Amelia (`bmad-agent-dev`) is the single builder for stories, features, bug fixes, and unattended runs: she clarifies intent, plans when needed, implements, tests, reviews, and commits locally (never pushes). `/bmad-build` remains a deprecated slash-command alias forwarding directly to `bmad-agent-dev`.
 
-## Inputs & contract loading
+## Modes, sizing & contract loading
 
-- **Accepted inputs:** Free text, ticket ref (`1.2`, file, or title), nothing (next ready ticket), an existing plan to resume, an intent file, or conversation context.
-- **Parent-chain `context:`:** Reads the story file (or entry) and epic file in full, copies story `context:` paths plus linked `companions:` (`DESIGN.md`, `EXPERIENCE.md`, mockups, architecture contracts) as `{project-root}`-relative entries into plan `context:`, walks `parent:` upward only when the epic defers something, and skips re-reading already-distilled `sources:`.
-- **Standalone `(Story ->) bmad-build`:** From free text with no ticket, Amelia runs a quick repo scan + 60-second micro-preamble confirming scope and a one-line success signal before planning, escalating only if multi-story coupling surfaces.
-- **Traced intent contract:** Copies story `REQ`/`CAP`/`FR`/`R<n>`, `INV-N`, and `OKR-N` IDs verbatim into the plan's frozen intent block without editing ticket files.
-- **Acceptance criteria:** Full plans write atomic EARS acceptance criteria in `## Tasks & Acceptance` (preserving legacy Given/When/Then criteria on older stories).
+- **Accepted inputs:** Free text, ticket ref (`1.2`, file, or title), nothing (next ready ticket), an existing plan to resume, an intent file, or conversation context. Pass `auto` (or `mode=auto`) for unattended single-ticket or factory runs (`Halt after planning.` supported).
+- **Proportional `LIGHT` vs. `HEAVY`:** Localized low-risk fixes with no ticket and no explicit ACs take `LIGHT` (direct fix, regression test, scoped checks, commit — no plan file). Any ticket (`tickets.toml` entry, fleshed or unfleshed), explicit ACs, or risky/ambiguous work takes `HEAVY` with a persistent `<type>-<slug>-plan.md` (and pauses for plan approval in `interactive` mode).
+- **Parent-chain `context:` & continuity:** Reads the story (or entry), epic, `AGENTS.md`, governing `context:`/`companions:` (`DESIGN.md`, `EXPERIENCE.md`, mockups, architecture contracts), and prior sibling plans' `## Intent & Invariants` and `## Design & Files`. Copies story `REQ`/`CAP`/`FR`/`R<n>`, `INV-N`, and `OKR-N` IDs verbatim without editing ticket files.
+- **Truthful AC proof & ticket status:** Appends `## Verification & AC Proof` mapping every traced ID to post-edit file:line and executed test results, advances plan `status` to `built` via `tickets.py mark` (or `blocked` with `blocked_reason`), and reports genuine out-of-scope pre-existing bugs as 1-line `Follow-ups:` bullets in the closing summary.
 
-## Sizing, review & midstream changes
+## Verification hooks, review & midstream changes
 
-- Target ~500 changed lines (excluding tests) per fresh session; split independent goals rather than shipping half-wired placeholders.
-- Built-in review defaults to `quick` (one lens); `thorough` runs four independent lenses (`method/review-choices`). Advances plan `status` to `built` so the user or orchestrator marks `done`.
+- **Deterministic hooks:** Configure `_bmad/custom/hooks.toml` (and personal `.user.toml`) through `bmad-customize` (`Hooks`) to enforce pre-tool guards (config tamper, unexplained suppressions) and `Stop` checks (`off` | `light` | `standard` | `strict`) across Claude Code, Antigravity, Codex, and Cursor.
+- **Bounded review & loops:** Built-in review defaults to `terse` (inline 8-lens checklist against `git diff` plus any static hook advisories), with `fresh-context`, `cross-model`, and `none` options (`method/review-choices`), capped by `max_loops`.
 - **Midstream pivots/blockers:** Start a fresh chat with Sofia (`bmad-agent-po`) to `REPLAN` ("this changed, what now") rather than patching future stories ad hoc.

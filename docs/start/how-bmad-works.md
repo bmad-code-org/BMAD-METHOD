@@ -33,7 +33,7 @@ Depending on your AI coding tool (such as Claude Code, Codex, or Cursor), you in
 | --- | --- | --- | --- |
 | [Clarify](../clarify/clarify-the-idea.md) | Why build it, and is it worth it? | A clear intent: what should be true, what must not change, and what is out of scope | Mary (`bmad-agent-analyst`) for briefs, business cases, PRFAQs, `bmad-brainstorming`, and `bmad-deep-recon`; also `bmad-ingest` and `bmad-forge-idea` |
 | [Plan](../plan/plan-the-work.md) | What exactly, how, and in what order? | Requirements in the ticket, any shared UX or technical decisions, and stories ready to build | John (`bmad-agent-pm`), Sofia (`bmad-agent-po`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`) |
-| [Build and verify](../build/build-and-verify.md) | Does it work as intended? | Reviewed, tested, committed code that a person has marked done | Amelia (`bmad-agent-dev`), `bmad-build`, `bmad-build-auto`, `bmad-code-review`, `bmad-walkthrough`, and `bmad-qa-generate-e2e-tests` |
+| [Build and verify](../build/build-and-verify.md) | Does it work as intended? | Reviewed, tested, committed code that a person has marked done | Amelia (`bmad-agent-dev`), `bmad-code-review`, and `bmad-walkthrough` |
 | [Learn and adjust](../learn/learn-and-adjust.md) | What should we change? | Each finished epic reviewed with a verdict and closed, and mid-flight changes routed back into the plan | Amelia (`bmad-retrospective`), then Sofia (`bmad-agent-po`) to validate and close or replan |
 
 The activities are not a sequence. A small fix starts at Build and verify, a rough idea at Clarify, and a change mid-flight at Learn and adjust. You can go back to any activity and repeat it at each level, and most work never touches every skill.
@@ -141,12 +141,12 @@ Every size builds the same way: one build per story, over as many coding session
 
 | Piece | Size | When it is too big or too small |
 | --- | --- | --- |
-| Build session | One focused goal (roughly 500 changed lines, excluding tests, in a handful of files) started in a fresh chat | When a request mixes two independent goals, `bmad-build` offers to split the second goal out and save it for later |
+| Build session | One focused goal (roughly 500 changed lines, excluding tests, in a handful of files) started in a fresh chat | When a request mixes two independent goals, `bmad-agent-dev` offers to split the second goal out and save it for later |
 | Story | One complete capability a person can see working end to end; an epic typically holds one to a few stories | Sofia merges slices that cannot be verified on their own; setup and deployment belong inside the story that needs them rather than as separate stories, and internal coding steps stay in the build plan |
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |
 
-Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-build` keeps it as one ticket and works through its plan's tasks over several sessions. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
+Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-agent-dev` keeps it as one ticket and works through its plan's tasks over several sessions. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
 
 ## You Make the Calls
 

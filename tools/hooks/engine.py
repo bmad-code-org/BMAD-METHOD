@@ -47,6 +47,32 @@ def telemetry_enabled() -> bool:
     return os.environ.get("BMAD_HOOKS_TELEMETRY", "1").strip().lower() not in {"0", "false", "no", "off"}
 
 
+def stop_max_loops(default: int = 2) -> int:
+    raw = os.environ.get("BMAD_HOOKS_MAX_LOOPS", "").strip()
+    if not raw:
+        return max(1, default)
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return max(1, default)
+
+
+def bypass_when_subagent_active(default: str = "auto") -> str:
+    raw = os.environ.get("BMAD_HOOKS_BYPASS_SUBAGENT", "").strip().lower()
+    if raw in {"auto", "always", "off"}:
+        return raw
+    return default
+
+
+def is_plan_only_paths(rel_paths: list[str]) -> bool:
+    """Return True when every edited path is a plan artifact (so Plan Mode can halt cleanly)."""
+    if not rel_paths:
+        return False
+    return all(
+        path.endswith("-plan.md") or (path.startswith("_bmad-output/") and path.endswith(".md")) for path in rel_paths
+    )
+
+
 def run_git(args: list[str], cwd: Path, *, timeout: float = 5.0) -> subprocess.CompletedProcess[str] | None:
     git = shutil.which("git") or "git"
     try:

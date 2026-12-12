@@ -50,7 +50,7 @@ updated: ""
 <!-- Interactive color-theme and hero design-direction renders (`.working/`, promoted keepers in `mockups/`), recording which elements won or lost during user review. -->
 
 ## Token foundation
-<!-- Link and summarize `{run}/DESIGN.md`: verified semantic colors (light/dark if needed), heading/body/mono font pairings, scale/radius/elevation rules, and component direction ready for `ux-system`, `website-design`, or `bmad-build`. -->
+<!-- Link and summarize `{run}/DESIGN.md`: verified semantic colors (light/dark if needed), heading/body/mono font pairings, scale/radius/elevation rules, and component direction ready for `ux-system`, `website-design`, or `bmad-agent-dev`. -->
 
 ## External tool bridge
 <!-- optional. Outbound paste-ready prompt for Stitch, Claude Design, Figma Make, Penpot, or v0 OR inbound distillation notes linking imported artifacts and naming what stays settled in `DESIGN.md`. -->

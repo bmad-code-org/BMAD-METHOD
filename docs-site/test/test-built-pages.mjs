@@ -36,7 +36,7 @@ describe('built English site pages', () => {
 
     const buildMd = page('build/build-a-change.md');
     assert.match(buildMd, /^# /);
-    assert.equal(buildMd.includes('Diagram: The bmad-build run'), true);
+    assert.equal(buildMd.includes('Diagram: The bmad-agent-dev run'), true);
     assert.equal(/<svg\b/i.test(buildMd), false);
   });
 

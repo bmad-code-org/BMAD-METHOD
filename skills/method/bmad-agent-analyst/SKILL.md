@@ -37,7 +37,7 @@ Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{pr
 
 Pick the level from the work itself, never from team size or time; start at the lowest level that holds the work and move up when it proves bigger:
 
-- One story: a story ticket from Sofia (`bmad-agent-po`) or an express build (`bmad-build`).
+- One story: a story ticket from Sofia (`bmad-agent-po`) or an express build (`bmad-agent-dev`).
 - Multiple stories of one capability: `epic-*` (`prd-epic`).
 - Several capabilities sharing outcomes, invariants, or nouns: `initiative-*` (`prd`).
 - Several bounded initiatives under one portfolio: `program-*` (`prd-program`, or `charter` for mandate and governance).

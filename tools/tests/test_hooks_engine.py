@@ -13,7 +13,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.hooks.adapter import HookDecision, extract_apply_patch_paths, format_response, parse_event
+from tools.hooks.adapter import (
+    HookDecision,
+    extract_apply_patch_paths,
+    format_response,
+    parse_event,
+    should_dedup_cursor_claude,
+)
 from tools.hooks.checks._lint import check_custom_toml, check_skill_script_hygiene
 from tools.hooks.checks.post_tool import run_post_tool_use
 from tools.hooks.checks.pre_tool import (
@@ -132,6 +138,24 @@ class AdapterDialectTest(unittest.TestCase):
         code, out, err = format_response("codex", "pre_tool_use", HookDecision(action="block", reason="blocked"))
         self.assertEqual((code, out, err), (2, "", "blocked\n"))
 
+        # Codex SessionStart & PostToolUse emit model-visible hookSpecificOutput.additionalContext.
+        code, ss_out, _ = format_response(
+            "codex", "session_start", HookDecision(action="advise", additional_context="setup hint")
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            json.loads(ss_out),
+            {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "setup hint"}},
+        )
+        code, pt_out, _ = format_response(
+            "codex", "post_tool_use", HookDecision(action="advise", additional_context="jit tip")
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            json.loads(pt_out),
+            {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "jit tip"}},
+        )
+
     def test_cursor_dialects(self):
         ev = parse_event(
             "cursor",
@@ -148,6 +172,19 @@ class AdapterDialectTest(unittest.TestCase):
         code, out, _ = format_response("cursor", "stop", HookDecision(action="block", reason="fix ruff"))
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), {"followup_message": "fix ruff"})
+
+        # Cursor postToolUse emits additional_context (not silent afterFileEdit).
+        code, pt_out, _ = format_response(
+            "cursor", "post_tool_use", HookDecision(action="advise", additional_context="cursor jit")
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(pt_out), {"additional_context": "cursor jit"})
+
+        # Cursor double-firing dedup short-circuits --harness claude when CURSOR_PROJECT_DIR/CURSOR_VERSION is set.
+        self.assertTrue(should_dedup_cursor_claude("claude", REPO_ROOT, {"CURSOR_PROJECT_DIR": str(REPO_ROOT)}))
+        self.assertTrue(should_dedup_cursor_claude("claude", REPO_ROOT, {"CURSOR_VERSION": "2.0.0"}))
+        self.assertFalse(should_dedup_cursor_claude("cursor", REPO_ROOT, {"CURSOR_VERSION": "2.0.0"}))
+        self.assertFalse(should_dedup_cursor_claude("claude", REPO_ROOT, {}))
 
 
 class ShellGuardTest(unittest.TestCase):
@@ -559,15 +596,17 @@ class FileEditAndLintGuardTest(unittest.TestCase):
             # Real-boundary test invoking resolve_customization.py --check against a real skill schema.
             bmad_scripts_dst = root / "skills" / "core-tools" / "bmad" / "scripts"
             shutil.copytree(REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts", bmad_scripts_dst)
-            skill_dst = root / "skills" / "method" / "bmad-build"
+            skill_dst = root / "skills" / "method" / "bmad-walkthrough"
             skill_dst.mkdir(parents=True)
             shutil.copy2(
-                REPO_ROOT / "skills" / "method" / "bmad-build" / "customize.toml", skill_dst / "customize.toml"
+                REPO_ROOT / "skills" / "method" / "bmad-walkthrough" / "customize.toml", skill_dst / "customize.toml"
             )
-            (custom_dir / "bmad-build.toml").write_text('nonexistent_key_xyz = "bad"\n', encoding="utf-8", newline="\n")
-            schema_errs = check_custom_toml(root, ["_bmad/custom/bmad-build.toml"])
+            (custom_dir / "bmad-walkthrough.toml").write_text(
+                'nonexistent_key_xyz = "bad"\n', encoding="utf-8", newline="\n"
+            )
+            schema_errs = check_custom_toml(root, ["_bmad/custom/bmad-walkthrough.toml"])
             self.assertTrue(schema_errs, "expected schema error from resolve_customization.py --check")
-            self.assertIn("bmad-build.toml", schema_errs[0])
+            self.assertIn("bmad-walkthrough.toml", schema_errs[0])
 
     def test_skill_script_hygiene_ast_check(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -845,16 +884,16 @@ class StopGateTest(unittest.TestCase):
             sub_ev = parse_event("claude", "stop", {"session_id": "s2", "agent_id": "sub1", "cwd": str(root)})
             self.assertEqual(run_stop_gate(sub_ev, root).action, "allow")
 
-            # 4. Real session edit with deterministic failure -> blocks ONCE, then loop breaker allows!
+            # 4. 3-layer Stop termination: bounded retries up to max_loops=2 (blocks #1 and #2, then allows #3!).
             ev2 = parse_event("claude", "stop", {"session_id": "s2", "cwd": str(root)})
             first = run_stop_gate(ev2, root)
             self.assertEqual(first.action, "block")
             self.assertIn("newline=", first.reason)
 
-            # Same hash -> allowed immediately
+            # Same unchanged hash -> Layer 2 zero-progress breaker allows immediately.
             self.assertEqual(run_stop_gate(ev2, root).action, "allow")
 
-            # Later turn with a new broken edit (new hash, stop_hook_active=False) MUST STILL BLOCK (not disabled for session!).
+            # New broken edit (retry #2, hash 2) -> STILL BLOCKS (does not exit prematurely after 1 attempt!).
             bad_py.write_text(
                 'from pathlib import Path\nPath("b").write_text("y", encoding="utf-8")\n',
                 encoding="utf-8",
@@ -862,10 +901,68 @@ class StopGateTest(unittest.TestCase):
             )
             self.assertEqual(run_stop_gate(ev2, root).action, "block")
 
-            # stop_hook_active=True -> always allows (native harness loop breaker)
-            ev_active = parse_event("claude", "stop", {"session_id": "s3", "stop_hook_active": True, "cwd": str(root)})
-            record_session_edits(root, "s3", "claude", ["skills/demo/s/scripts/bad.py"])
-            self.assertEqual(run_stop_gate(ev_active, root).action, "allow")
+            # Third broken edit (hash 3) -> Layer 3 max_loops=2 reached -> allows with advisory!
+            bad_py.write_text(
+                'from pathlib import Path\nPath("c").write_text("z", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            third = run_stop_gate(ev2, root)
+            self.assertEqual(third.action, "advise")
+            self.assertEqual(third.check_id, "stop-max-loops")
+
+            # Antigravity `continuationActive: false` across retries still honors max_loops=2 without looping forever!
+            record_session_edits(root, "ag-loop", "antigravity", ["skills/demo/s/scripts/bad.py"])
+            ev_ag = parse_event(
+                "antigravity",
+                "stop",
+                {"conversationId": "ag-loop", "continuationActive": False, "fullyIdle": True, "cwd": str(root)},
+            )
+            bad_py.write_text(
+                'from pathlib import Path\nPath("ag1").write_text("1", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(run_stop_gate(ev_ag, root).action, "block")
+            bad_py.write_text(
+                'from pathlib import Path\nPath("ag2").write_text("2", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(run_stop_gate(ev_ag, root).action, "block")
+            bad_py.write_text(
+                'from pathlib import Path\nPath("ag3").write_text("3", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            ag_third = run_stop_gate(ev_ag, root)
+            self.assertEqual(ag_third.action, "advise")
+            self.assertEqual(ag_third.check_id, "stop-max-loops")
+
+            # Active-subagent bypass (`agy` `fullyIdle: false` & Claude `background_tasks`) + plan-mode bypass.
+            ev_ag_sub = parse_event(
+                "antigravity",
+                "stop",
+                {"conversationId": "ag-sub", "fullyIdle": False, "cwd": str(root)},
+            )
+            record_session_edits(root, "ag-sub", "antigravity", ["skills/demo/s/scripts/bad.py"])
+            self.assertEqual(run_stop_gate(ev_ag_sub, root).action, "allow")
+
+            ev_cl_bg = parse_event(
+                "claude",
+                "stop",
+                {"session_id": "cl-bg", "background_tasks": ["task-1"], "cwd": str(root)},
+            )
+            record_session_edits(root, "cl-bg", "claude", ["skills/demo/s/scripts/bad.py"])
+            self.assertEqual(run_stop_gate(ev_cl_bg, root).action, "allow")
+
+            ev_plan = parse_event(
+                "claude",
+                "stop",
+                {"session_id": "cl-plan", "permission_mode": "plan", "cwd": str(root)},
+            )
+            record_session_edits(root, "cl-plan", "claude", ["skills/demo/s/scripts/bad.py"])
+            self.assertEqual(run_stop_gate(ev_plan, root).action, "allow")
 
     def test_stop_gate_catches_shell_edits_custom_toml_mutations_and_timeouts(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1022,6 +1119,28 @@ class StopGateTest(unittest.TestCase):
             second = run_post_tool_use(ev, root)
             self.assertEqual(second.action, "allow")
 
+            # Codex and Cursor also receive PostToolUse advisories; Antigravity stays strictly silent.
+            for harness, expected in (("codex", "advise"), ("cursor", "advise"), ("antigravity", "allow")):
+                with self.subTest(harness=harness):
+                    if harness == "antigravity":
+                        p = {
+                            "conversationId": f"jit-{harness}",
+                            "cwd": str(root),
+                            "toolCall": {
+                                "name": "edit_file",
+                                "args": {"Path": str(root / "skills/method/bmad-walkthrough/SKILL.md")},
+                            },
+                        }
+                    else:
+                        p = {
+                            "tool_name": "Edit",
+                            "tool_input": {"file_path": str(root / "skills/method/bmad-walkthrough/SKILL.md")},
+                            "session_id": f"jit-{harness}",
+                            "cwd": str(root),
+                        }
+                    res = run_post_tool_use(parse_event(harness, "post_tool_use", p), root)
+                    self.assertEqual(res.action, expected)
+
     def test_cli_smoke_and_disable_switch(self):
         payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}})
         res = subprocess.run(
@@ -1062,6 +1181,28 @@ class StopGateTest(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(res_disabled.returncode, 0)
+
+        # Cursor double-firing dedup: --harness claude with CURSOR_PROJECT_DIR short-circuits to exit 0 allow!
+        env_cursor = {**os.environ, "CURSOR_PROJECT_DIR": str(REPO_ROOT)}
+        res_dedup = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(REPO_ROOT / "tools" / "hooks" / "cli.py"),
+                "--harness",
+                "claude",
+                "--event",
+                "pre_tool_use",
+            ],
+            input=payload,
+            cwd=REPO_ROOT,
+            env=env_cursor,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        self.assertEqual(res_dedup.returncode, 0)
+        self.assertEqual(res_dedup.stderr, "")
 
 
 if __name__ == "__main__":

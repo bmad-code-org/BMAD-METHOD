@@ -7,5 +7,5 @@ required_skills = ["bmad-eval", { skill = "bmad-facilitate", version = "7.0.0", 
 persona = "Smithy, Toolsmith"
 phase = "anytime"
 when = "Build, edit, cut, review, convert, package, validate, migrate skills"
-not_when = "App coding (bmad-build); config overrides (bmad-customize)"
+not_when = "App coding (bmad-agent-dev); config overrides (bmad-customize)"
 after = ["bmad-eval", "bmad"]

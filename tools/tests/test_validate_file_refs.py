@@ -187,8 +187,8 @@ class TestMapping(unittest.TestCase):
         for ref in (
             "_config/settings.yaml",
             "custom/mine.md",
-            "render/bmad-build/x.md",
-            "render/bmad-build-auto/x.md",
+            "render/bmad-agent-dev/x.md",
+            "render/bmad-code-review/x.md",
         ):
             self.assertIsNone(self.map(ref), ref)
 

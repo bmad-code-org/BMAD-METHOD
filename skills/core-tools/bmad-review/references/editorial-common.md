@@ -55,6 +55,10 @@ The editorial lenses render as a findings table rather than the canonical JSON f
 | structure | §Setup — full section (~180 words)                    | MERGE into §Installation                      | Duplicates the install steps; one source of truth (saves ~150 words) |
 | prose     | The system will processes data and it handles errors. | The system processes data and handles errors. | Fixed subject-verb agreement; removed redundant "it"                 |
 
-Structure rows name the section or passage in **Original Text** and carry the tagged disposition (with move target or condensed rewrite) in **Revised Text**; prose rows quote the exact text and its revision. Order rows by comprehension impact; when a long document would produce more rows than an author can realistically act on, present the highest-impact rows and roll the rest into one closing line — "N further minor fixes; ask to expand." Above the table, give the purpose/audience read plus — when the structure pass ran — the chosen structure model. When the structure pass ran, close with a summary: total recommendations, estimated reduction (approximate words and % of original) if all are accepted, whether a provided length target is met, and any comprehension trade-offs (cuts that sacrifice reader engagement for brevity). A pass that finds nothing is a valid result; say so.
+Structure rows name the section or passage in **Original Text** and carry the tagged disposition (with move target or condensed rewrite) in **Revised Text**; prose rows quote the exact text and its revision.
+
+Order rows by comprehension impact. When a long document would produce more rows than an author can realistically act on, present the highest-impact rows and roll the rest into one closing line: `"N further minor fixes; ask to expand."`
+
+Above the table, give the purpose/audience read plus — when the structure pass ran — the chosen structure model. When the structure pass ran, close with a summary of total recommendations, estimated reduction (words and % of original), whether any length target is met, and comprehension trade-offs. A pass that finds nothing is a valid result; say so.
 
 Shape the table per `{workflow.output_preferences}`.

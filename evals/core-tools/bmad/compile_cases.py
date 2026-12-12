@@ -64,10 +64,8 @@ METHOD_SKILLS = [
     "skills/method/bmad-agent-po",
     "skills/method/bmad-agent-ux-designer",
     "skills/method/bmad-build",
-    "skills/method/bmad-build-auto",
     "skills/method/bmad-code-review",
     "skills/method/bmad-project-context",
-    "skills/method/bmad-qa-generate-e2e-tests",
     "skills/method/bmad-retrospective",
     "skills/method/bmad-walkthrough",
 ]

@@ -22,6 +22,6 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 | `"What's ready?"` / `"What's next?"` | Reports `ready_to_refine`, `ready_to_start`, `in_progress`, `blocked` (with recursive program rollup). |
 | `"Mark story 1.2 done"` | Updates plan status via `tickets.py mark` (`done` is always human/orchestrator-marked). |
 
-## Handoff to `bmad-build`
+## Handoff to `bmad-agent-dev`
 
-Start a fresh chat per story (`"build story 1.2"`). `bmad-build` loads the Refined Story, epic, and linked UX/arch companions into plan `context:` and advances status to `built`.
+Start a fresh chat per story (`"build story 1.2"`). Amelia (`bmad-agent-dev`) loads the Refined Story, epic, and linked UX/arch companions into plan `context:`, implements and verifies the work, and advances status to `built`.

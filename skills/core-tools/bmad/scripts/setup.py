@@ -200,6 +200,16 @@ SHARED_SCRIPTS = frozenset(
         "setup_check.py",
     }
 )
+SHARED_HOOK_SCRIPTS = frozenset(
+    {
+        "adapter.py",
+        "checks_core.py",
+        "cli.py",
+        "config.py",
+        "engine.py",
+        "sync_hooks.py",
+    }
+)
 RETIRED_NAME = "retired.toml"
 TEAM_CONFIG = "_bmad/config.toml"
 USER_CONFIG = "_bmad/custom/config.user.toml"
@@ -2332,10 +2342,18 @@ def read_plain_tree(root: Path) -> PlainTree:
 def shared_scripts_tree(src: Path) -> PlainTree:
     """Only the shared runtime scripts belong in `_bmad/scripts/`; installer and authoring tools stay in the skill."""
     tree = read_plain_tree(src)
-    return PlainTree(
-        (),
-        tuple(item for item in tree.files if len(item[0].parts) == 1 and item[0].name in SHARED_SCRIPTS),
+    files = tuple(
+        item
+        for item in tree.files
+        if (len(item[0].parts) == 1 and item[0].name in SHARED_SCRIPTS)
+        or (len(item[0].parts) == 2 and item[0].parts[0] == "hooks" and item[0].name in SHARED_HOOK_SCRIPTS)
     )
+    directories = (
+        (PurePosixPath("hooks"),)
+        if any(len(item[0].parts) == 2 and item[0].parts[0] == "hooks" for item in files)
+        else ()
+    )
+    return PlainTree(directories, files)
 
 
 def tree_matches(root: Path, expected: PlainTree) -> bool:

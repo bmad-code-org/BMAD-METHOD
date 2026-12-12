@@ -2,18 +2,15 @@
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 recommended_skills = [
-  "bmad-build",
-  "bmad-build-auto",
   "bmad-code-review",
   "bmad-walkthrough",
-  "bmad-qa-generate-e2e-tests",
   "bmad-retrospective",
   "bmad-agent-po",
+  "bmad-customize",
 ]
 
 [skill.help]
 persona = "Amelia, Dev"
 phase = "implement"
-when = "Choosing build/review depth, unblocking runs, or unattended loop guidance"
-not_when = "Direct coding execution of one story (bmad-build)"
-after = ["bmad-build", "bmad-code-review", "bmad-retrospective"]
+when = "Implementing a story, bug fix, or feature interactively or in auto/unattended mode, resuming a build, or retrying a blocked ticket"
+after = ["bmad-code-review", "bmad-walkthrough", "bmad-retrospective"]

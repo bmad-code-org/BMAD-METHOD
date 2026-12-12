@@ -70,13 +70,13 @@ Because the retrospective never files tickets itself, you ask Sofia to log the f
 
 The retrospective proposes; you decide what changes. Nothing alters your codebase or specs automatically:
 
-- Take fix-now action items straight into `bmad-build`, or ask Sofia to file follow-up stories or backlog bugs.
+- Take fix-now action items straight into `bmad-agent-dev`, or ask Sofia to file follow-up stories or backlog bugs.
 - Bring documented spec reconciliations to Sofia ("this changed, what now") so she updates the spec cleanly instead of letting code and docs drift apart.
 - Review any proposed Architecture Decision Records (ADRs), which capture significant technical choices made during implementation. Only the ADRs you approve get written (each one concise ASD-STE100 Simplified Technical English paragraph citing the plan, commit, and governed IDs beside the code it governs or in your decisions folder), and committing them stays up to you.
 
 ### When the Verdict Is `rejected`
 
-A `rejected` verdict means either an epic ticket is still unfinished or one or more completion criteria failed verification. Work through the blocking items listed in the report (finish the remaining story, apply fixes with `bmad-build`, or reconcile a changed requirement with Sofia), then run `/bmad-retrospective` on the same epic again.
+A `rejected` verdict means either an epic ticket is still unfinished or one or more completion criteria failed verification. Work through the blocking items listed in the report (finish the remaining story, apply fixes with `bmad-agent-dev`, or reconcile a changed requirement with Sofia), then run `/bmad-retrospective` on the same epic again.
 
 Re-running `/bmad-retrospective` on an epic that already has a retrospective file automatically loads the existing report, reconciles it against the new commits and answers, and resumes from the first incomplete phase instead of starting over from scratch. Once the updated verdict is `accepted` (or `accepted-with-open-items` with your agreement), ask Sofia to close the epic.
 

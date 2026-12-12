@@ -1,7 +1,7 @@
 Diagram: The bmad-walkthrough run
 
 Inputs (either enters Orientation):
-- bmad-build plan file
+- bmad-agent-dev plan file
 - PR / commit branch
 
 Stages:

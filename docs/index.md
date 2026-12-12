@@ -13,13 +13,13 @@ hero:
       variant: secondary
 ---
 
-BMad adds a set of named commands, called skills, to AI coding tools such as Claude Code, Codex, and Cursor. Some skills help you think: explore an idea, research it, challenge its weak spots, and write down what you settle on. Others help you build: give `bmad-build` a change you want made, and it plans, writes, reviews, and commits the code.
+BMad adds a set of named commands, called skills, to AI coding tools such as Claude Code, Codex, and Cursor. Some skills help you think: explore an idea, research it, challenge its weak spots, and write down what you settle on. Others help you build: give `bmad-agent-dev` a change you want made, and it plans, writes, reviews, and commits the code.
 
 ## Start with the BMad Agent
 
 Before reading through all the guides, read [The BMad Agent](./start/the-bmad-agent.md). In BMad v7, the BMad Agent (`bmad`) is your Chief of Staff inside your coding tool: it keeps BMad up to date, adds and removes modules, answers questions from what you actually have installed, runs or customizes skills on request, and coaches you on using BMad cohesively alongside any non-BMad skills you like (such as `grill-me`, which [Toolsmith](./toolsmith/toolsmith.md) can even optimize or make customizable for you). The fastest way to learn BMad and figure out what to run next is simply to ask it.
 
-You can use BMad's thinking skills and building skills together or on their own. Powered by the BMad Facilitation Engine, each specialist agent brings deep capabilities it recommends organically without flooding your context window with dozens of single-purpose skills, and a single clear change goes straight to `bmad-build` with no planning documents at all.
+You can use BMad's thinking skills and building skills together or on their own. Powered by the BMad Facilitation Engine, each specialist agent brings deep capabilities it recommends organically without flooding your context window with dozens of single-purpose skills, and a single clear change goes straight to `bmad-agent-dev` with no planning documents at all.
 
 ## Find Your Starting Point
 
@@ -31,7 +31,7 @@ Every path runs the same loop. Work with more moving parts or shared decisions e
 | --- | --- |
 | Questions about what BMad can do, what to run next, or keeping your install current | [The BMad Agent](./start/the-bmad-agent.md): ask `bmad` directly in your coding tool chat |
 | Nothing yet, and you want to see BMad work | [Build Your First Change](./start/build-your-first-change.md), a guided first build in an empty project |
-| One clear, self-contained change or small new app | [Make a Small Change](./scenarios/make-a-small-change.md): run `bmad-build` and describe what you want |
+| One clear, self-contained change or small new app | [Make a Small Change](./scenarios/make-a-small-change.md): run `bmad-agent-dev` and describe what you want |
 | A clear idea with several connected parts and no plan yet | [Write and Slice the Initiative](./plan/write-and-slice-the-initiative.md): Sofia, the Product Owner (`bmad-agent-po`), sizes the work and writes the initiative (the top-level plan) or epic (one cohesive capability) |
 | A decision made in a conversation or brainstorm with one decision-maker | [Build from a Conversation](./scenarios/build-from-a-conversation.md) |
 | A feature several people must agree on first | [Plan a Feature as a Team](./scenarios/plan-a-feature-as-a-team.md), starting with a PRD (product requirements document) from John, the Product Manager (`bmad-agent-pm`) |

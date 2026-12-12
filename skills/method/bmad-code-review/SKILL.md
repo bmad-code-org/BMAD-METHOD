@@ -1,22 +1,22 @@
 ---
 name: bmad-code-review
-description: 'Review code changes with several independent reviewers in parallel, then triage and present the findings. Use when the user says "run code review" or "review this code"'
+description: 'Reviews a PR, branch, commit, diff, or built ticket against specs and engineering lenses, verifies findings against callers, and reports or patches real defects. Use when the user says ''run code review'', ''review this PR'', ''review this branch'', or ''review this code''.'
 ---
 
-Run the following command exactly once without changing the current working directory.
+Run the command below once without changing the working directory.
 
-Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
-Replace `{skill-root}` with the absolute path to this skill's directory.
+Replace `{project-root}` with the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Replace `{skill-root}` with the absolute path to this skill's folder.
 
-If the invocation asks for a `quick` or `thorough` review, append `--set workflow.review=<value>` to the command.
-If the invocation asks for a `no-code` review, append `--set workflow.fixes=handoff` to the command.
+Append `--set` flags when the invocation asks for them:
 
-If the invocation is clearly non-interactive -- it says not to ask questions, or a bot, a CI job or another workflow is running the review -- append `--set workflow.interactive=false`. When in doubt, don't.
+- `terse`, `fresh-context`, or `cross-model` review: `--set workflow.review=<value>`
+- Non-interactive, CI, bot, or another workflow calling without a human: `--set workflow.presentation=handoff`
+- `no-code` or coding-agent handoff: `--set workflow.fixes=handoff`; `report-only` or read-only: `--set workflow.fixes=report`; auto-apply patches: `--set workflow.fixes=apply`
 
 ```bash
 uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
 ```
 
-- The command prints the skill's workflow: follow it. `HALT: <reason>`: report the reason and stop.
-- If the script does not exist, or it halts over `--require-version`, BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
-- On any other output or failure, including `uv` being unavailable, report the command output and stop. Do not run any workflow source directly.
+- Follow the workflow the command prints. On `HALT: <reason>`, report the reason and stop.
+- If the script is missing or halts over `--require-version`, offer to invoke the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
+- On any other failure, report the output and stop rather than running workflow source directly.

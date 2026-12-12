@@ -37,7 +37,7 @@ _bmad-output/
             tickets/
               tickets.toml            # [[entry]] items, in build order
               story-<slug>.md         # Refined Story (leaf file; written by default at epic inception)
-              story-<slug>-plan.md    # local build plan written by bmad-build / bmad-build-auto
+              story-<slug>-plan.md    # local build plan written by bmad-agent-dev
   backlog/                            # standalone tickets with no epic, and their plans
 ```
 
@@ -175,8 +175,8 @@ On the repository store, a ticket's live `status` lives in its local build plan 
 | No plan and no leaf file (bare entry) | Nobody yet | `planned` |
 | Leaf file with no plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build as it plans | `backlog` |
 | `in-progress` | Build | `in-progress` |
-| `blocked` | `bmad-build-auto` when it halts, with `blocked_reason` | `in-progress` |
-| `in-review`, `built` | Build (`built` is the final status any build writes) | `review` |
+| `blocked` | `bmad-agent-dev` when it halts or exhausts `max_loops`, with `blocked_reason` | `in-progress` |
+| `in-review`, `built` | `bmad-agent-dev` (`built` is the final status any build writes) | `review` |
 | `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 
@@ -184,15 +184,12 @@ Key frontmatter fields on `<type>-<slug>-plan.md`:
 
 | Key | Holds |
 | --- | --- |
-| `ticket` | The entry's id, or the file stem for a standalone `backlog/` ticket |
+| `title` | Concise work item title |
+| `ticket` | The entry's exact id, or the file stem for a standalone `backlog/` ticket |
 | `status` | One of the statuses above |
 | `baseline_revision` | Commit SHA recorded before implementation begins (used by code review and retrospective) |
-| `type` | `feature`, `bugfix`, `refactor`, or `chore` |
-| `route` | `oneshot` or `full` |
-| `risk` | `low`, `medium`, or `high` (started from the entry; Build Auto never lowers it) |
 | `context` | `{project-root}`-relative story `context:` paths and governing UX/architecture contracts |
 | `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
-| `deferred`, `followup_review_recommended` | Deferred findings and follow-up review flag written by `bmad-build-auto` |
 
 `bmad-code-review` appends dated findings under `## Code Review` in the plan and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` plan still places an open story in Blocked).
 
