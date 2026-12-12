@@ -23,6 +23,7 @@ AGENTS = {
 class TestAlias(unittest.TestCase):
     def test_strips_known_prefixes(self):
         self.assertEqual(rp._alias("bmad-agent-analyst"), "analyst")
+        self.assertEqual(rp._alias("bmad-founder-agent-advisor"), "advisor")
         self.assertEqual(rp._alias("bmad-foo"), "foo")
 
     def test_passes_through_unprefixed(self):
@@ -58,6 +59,34 @@ class TestBuildPool(unittest.TestCase):
         self.assertEqual(custom, [])
         self.assertEqual(set(pool), {"bmad-agent-analyst", "bmad-agent-pm"})
 
+    def test_module_alias_override_lands_on_installed_slot_without_a_duplicate(self):
+        agents = {"bmad-founder-agent-advisor": {"name": "Ada"}}
+        pool, idx, installed, custom = rp.build_pool(agents, [{"code": "advisor", "name": "Custom Advisor"}])
+        self.assertEqual(list(pool), ["bmad-founder-agent-advisor"])
+        self.assertEqual(installed, list(agents))
+        self.assertEqual(custom, [])
+        self.assertEqual(idx["advisor"], "bmad-founder-agent-advisor")
+        self.assertEqual(pool["bmad-founder-agent-advisor"]["name"], "Custom Advisor")
+        self.assertEqual(pool["bmad-founder-agent-advisor"]["source"], "custom")
+
+    def test_ambiguous_alias_resolves_to_neither_but_full_codes_work(self):
+        agents = {"bmad-agent-dev": {"name": "Amelia"}, "bmad-cis-agent-dev": {"name": "Alex"}}
+        pool, idx, _, _ = rp.build_pool(agents, [{"code": "bmad-agent-dev", "title": "Custom Dev"}])
+        self.assertNotIn("dev", idx)
+        for code in agents:
+            self.assertEqual(idx[code], code)
+        (party,) = rp.resolve_parties([{"id": "devs", "members": ["dev", *agents]}], pool, idx)
+        self.assertEqual([member["code"] for member in party["members"]], list(agents))
+
+    def test_alias_does_not_overwrite_a_full_code_or_name(self):
+        for agents in (
+            {"dev": {"name": "Developer"}, "bmad-agent-dev": {"name": "Amelia"}},
+            {"bmad-agent-pm": {"name": "Dev"}, "bmad-agent-dev": {"name": "Amelia"}},
+        ):
+            with self.subTest(agents=agents):
+                _, idx, _, _ = rp.build_pool(agents, [])
+                self.assertEqual(idx["dev"], next(iter(agents)))
+
     def test_custom_rename_does_not_hijack_another_agents_name(self):
         # Override the analyst slot, renaming it to "John" — the PM's name.
         # The PM's name lookup must survive (last-writer-wins would corrupt it).
@@ -91,6 +120,15 @@ class TestResolveParties(unittest.TestCase):
     def test_unknown_member_dropped_silently(self):
         parties = rp.resolve_parties([{"id": "g", "members": ["analyst", "ghost"]}], self.pool, self.idx)
         self.assertEqual([m["name"] for m in parties[0]["members"]], ["Mary"])
+
+    def test_resolves_module_agents_by_short_alias(self):
+        agents = {
+            "bmad-founder-agent-advisor": {"name": "Ada"},
+            "bmad-creative-agent-director": {"name": "Morgan"},
+        }
+        pool, idx, _, _ = rp.build_pool(agents, [])
+        (party,) = rp.resolve_parties([{"id": "team", "members": ["advisor", "director"]}], pool, idx)
+        self.assertEqual([member["code"] for member in party["members"]], list(agents))
 
     def test_member_resolution_is_case_insensitive(self):
         # A TOML author naturally writes "Analyst"/"Shark"; the filter accepts
