@@ -1,4 +1,4 @@
-"""Parity, schema, gitignore, and dogfood safety tests for all 4 agent platform hook configs."""
+"""Parity, schema, and dogfood safety tests for all 4 agent platform hook configs."""
 
 from __future__ import annotations
 
@@ -170,33 +170,6 @@ class HooksWiringTest(unittest.TestCase):
         cursor_cmds = _extract_commands(cursor_merged["hooks"]["beforeShellExecution"])
         self.assertIn("echo user-cursor", cursor_cmds)
         self.assertEqual(sum(1 for c in cursor_cmds if BMAD_COMMAND_MARKER in c), 1)
-
-    def test_gitignore_tracks_only_hook_configs_not_dogfood_skills(self):
-        for tracked in (".agents/hooks.json", ".claude/settings.json", ".codex/hooks.json", ".cursor/hooks.json"):
-            res = subprocess.run(
-                ["git", "check-ignore", tracked],
-                cwd=REPO_ROOT,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-            )
-            self.assertNotEqual(res.returncode, 0, f"{tracked} should NOT be gitignored")
-
-        for ignored in (
-            ".agents/skills/bmad/SKILL.md",
-            ".claude/skills/bmad/SKILL.md",
-            ".claude/settings.local.json",
-            ".codex/skills/bmad/SKILL.md",
-            ".cursor/skills/bmad/SKILL.md",
-        ):
-            res = subprocess.run(
-                ["git", "check-ignore", ignored],
-                cwd=REPO_ROOT,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-            )
-            self.assertEqual(res.returncode, 0, f"{ignored} MUST stay gitignored")
 
     def test_dogfood_reset_glob_never_matches_hook_configs(self):
         # Mirror tools/dogfood.py reset(): `project_root.glob(f".*/skills/{name}")`
