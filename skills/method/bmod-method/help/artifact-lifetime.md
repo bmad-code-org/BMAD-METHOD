@@ -18,5 +18,5 @@ Long-running projects accumulate hundreds of planning files and oversized code f
 
 ## Code bloat & follow-up hygiene
 
-- **Prevent oversized files & duplication:** Agent-built code drifts toward duplication and god-files across many stories. Enable diff-scoped hooks via `bmad-customize` (`_bmad/custom/hooks.toml`) to flag bloat early, and run explicit refactoring passes at epic boundaries (driven by `bmad-retrospective` drift findings) as dedicated `bmad-agent-dev` changes.
+- **Prevent oversized files & duplication:** Agent-built code drifts toward duplication and oversized files across many stories. Keep review focused on cohesion, and run explicit refactoring passes at epic boundaries (driven by `bmad-retrospective` drift findings) as dedicated `bmad-agent-dev` changes.
 - **Track real follow-ups as real tickets:** Builds and reviews surface genuine out-of-scope pre-existing bugs as 1-line `Follow-ups:` bullets in the closing summary or `## Code Review` block. Promote anything worth fixing into `backlog/` or the next epic via Sofia (`bmad-agent-po`), and leave minor noise out of disk state.

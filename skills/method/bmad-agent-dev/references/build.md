@@ -66,28 +66,27 @@ Run up to {{ workflow.max_loops }} passes with a 2-strike brake: after two faile
   - `{{ cmd }}`
 {% endfor %}
 {% else %}
-- **Checks:** Run scoped commands from `AGENTS.md` or repository manifests (touched-code lint, typecheck, architecture, and affected tests while iterating, then cumulative unit/integration tests before finishing; mark unrun slow or external suites `NOT VERIFIED`).
+- **Checks:** Run scoped commands from `AGENTS.md` or repository manifests (touched-code lint, typecheck, and affected tests while iterating, then cumulative unit/integration tests before finishing; mark unrun slow or external suites `NOT VERIFIED`).
 {% endif %}
+  Verify tests pass with the repo's default test invocation (no ad-hoc `PYTHONPATH` workarounds) before recording `AC Proof`. Fix code rather than adding unexplained linter or type suppressions or weakening analyzer configs.
 {% if workflow.stop_gate != "off" %}
-  Fix code rather than adding unexplained linter or type suppressions or weakening `{{ workflow.stop_gate }}` stop-gate hooks (`{project-root}/_bmad/custom/hooks.toml`) or analyzer configs.
-{% else %}
-  Fix code rather than adding unexplained linter or type suppressions or weakening analyzer configs.
+  Repository `{{ workflow.stop_gate }}` stop-gate hooks (`{project-root}/_bmad/custom/hooks.toml`) verify ticket status, plan invariants, and verbatim AC proof at `Stop` across Claude Code, Antigravity, Codex, and Cursor.
 {% endif %}
 {% if workflow.review == "terse" %}
-- **Review (`terse`):** Read `{{ rendered("references/review-lenses.md") }}` fully and inspect `git diff` plus `.git/bmad-hooks/advisory.md` (if present) inline against all ACs and invariants.
+- **Review (`terse`):** Read `{{ rendered("references/review-lenses.md") }}` fully and inspect `git diff` inline against all ACs and invariants.
 {% elif workflow.review == "fresh-context" %}
-- **Review (`fresh-context`):** Dispatch one blind reviewer with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (`git diff HEAD`, named caller files, ticket/plan contract, and `.git/bmad-hooks/advisory.md` if present; omit paraphrased summaries and rationale).
+- **Review (`fresh-context`):** Dispatch one blind reviewer with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (`git diff HEAD`, named caller files, and ticket/plan contract; omit paraphrased summaries and rationale).
 {% elif workflow.review == "cross-model" %}
-- **Review (`cross-model`):** Dispatch one blind cross-model reviewer (second model family when available, else fresh-context) with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (`git diff HEAD`, named caller files, ticket/plan contract, and `.git/bmad-hooks/advisory.md` if present; omit paraphrased summaries and rationale).
+- **Review (`cross-model`):** Dispatch one blind cross-model reviewer (second model family when available, else fresh-context) with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (`git diff HEAD`, named caller files, and ticket/plan contract; omit paraphrased summaries and rationale).
 {% endif %}
 {% if workflow.review != "none" %}
-  An adequate change needs no findings; verify any static advisories for true defects, discard false positives, fix verified in-scope defects now, and re-verify.
+  An adequate change needs no findings; fix verified in-scope defects now and re-verify.
 {% endif %}
 - **Exhausted:** If checks stay red after {{ workflow.max_loops }} passes, set `status: blocked` with `blocked_reason` and failing output, and stop.
 
 ## 5. Truthful AC Proof and Finalize
 
-- **AC Proof (`HEAVY` or explicit ACs):** Append `## Verification & AC Proof` (`| ID | Implementation (file:line) | Executed Test / Command | Observed Result |`) listing every traced AC, REQ, CAP, INV, and OKR ID individually and verbatim (no range shorthand) with post-edit executed test function names or commands. Mark unrun items `NOT VERIFIED`, leave zero placeholders (`TBD`, `TODO`, unchecked boxes), and update `## Design & Files` if shipped seams changed.
+- **AC Proof (`HEAVY` or explicit ACs):** Append `## Verification & AC Proof` (`| ID | Implementation (file:line) | Executed Test / Command | Observed Result |`) listing every traced AC, REQ, CAP, INV, and OKR ID individually and verbatim (no range shorthand) with post-edit executed test function names or commands. For UI error/guard ACs, cite an executed test asserting the rendered alert/dialog state (not just compilation), or mark `NOT VERIFIED`. Mark unrun items `NOT VERIFIED`, leave zero placeholders (`TBD`, `TODO`, unchecked boxes), and update `## Design & Files` if shipped seams changed.
 - **Status:** Mark `status: built` (only users or orchestrators mark `done`). When a ticket tree (`tickets.toml`) exists, write status exclusively to `<story-stem>-plan.md` via `tickets.py mark <ref> built` and leave the story file immutable; edit a standalone story file's status only when no ticket tree exists. Add a 1-line `tickets.py note` when downstream tickets depend on a seam decision.
 - **Finish:** Confirm clean touched-code checks and passing tests after the last edit and commit locally on a feature branch without pushing. Close concisely with changed files, any unverified risk, and 1-line `Follow-ups:` bullets for genuine pre-existing out-of-scope bugs (fix verified in-scope defects now; keep follow-ups in the reply only rather than creating separate files).
 {% if workflow.on_complete %}

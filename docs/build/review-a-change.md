@@ -33,7 +33,7 @@ With no target named in `interactive` mode, `bmad-code-review` checks `tickets.p
 
 ## What a Run Does
 
-`bmad-code-review` skips anything linters and typecheckers already enforce and inspects the diff, named caller files, tests, contract, and `.git/bmad-hooks/advisory.md` (when present) across eight engineering lenses: AC/spec compliance, edge cases, concurrency/transactions/proxies, security, error handling, backwards compatibility, N+1/resource hygiene, and test validity (rejecting tautological tests, mock drift, and unexplained suppressions).
+`bmad-code-review` skips anything linters and typecheckers already enforce and inspects the diff, named caller files, tests, and contract across eight engineering lenses: AC/spec compliance, edge cases, concurrency/transactions/proxies, security, error handling, backwards compatibility, N+1/resource hygiene, and test validity (rejecting tautological tests, mock drift, and unexplained suppressions).
 
 Every candidate finding is verified independently against surrounding callers and guards before surviving triage:
 
@@ -50,8 +50,8 @@ Three review modes come built in (`workflow.review`):
 
 | Mode | What it runs |
 | --- | --- |
-| `terse` (default) | Single-pass inline review over the diff, callers, tests, contract, and static hook advisories — fast, zero subagents, zero padded quotas |
-| `fresh-context` | One bounded blind reviewer subagent given pointers only (diff, named caller files, verbatim contract, static advisories — no author summary) |
+| `terse` (default) | Single-pass inline review over the diff, callers, tests, and contract — fast, zero subagents, zero padded quotas |
+| `fresh-context` | One bounded blind reviewer subagent given pointers only (diff, named caller files, verbatim contract — no author summary) |
 | `cross-model` | Same blind pointer-only reviewer dispatched on a second model family when your host supports model selection (falls back cleanly to `fresh-context`) |
 
 Say `terse`, `fresh-context`, or `cross-model` in your prompt to override the mode for one run. Invoke `bmad-customize` to change defaults permanently or append project-specific rules to `workflow.extra_review_lenses`.
@@ -69,6 +69,6 @@ For an automated read-only PR bot, configure `presentation = "handoff"` and `fix
 
 ## Keep Reviews Fast and High-Signal
 
-- **Pair with deterministic hooks:** Configure `_bmad/custom/hooks.toml` via `bmad-customize` so formatting, lint, typecheck, suppression, and test-skip gates run deterministically before review, letting review focus on logic and contracts.
+- **Pair with lifecycle hooks:** Configure `_bmad/custom/hooks.toml` via `bmad-customize` so ticket status, plan invariants, and verbatim AC proof are verified deterministically at `Stop` before review, letting review focus on logic and contracts.
 - **Keep `AGENTS.md` lean:** Bloated repo instruction files dilute attention on large diffs; trim them with `bmad-project-context`.
 - **Stop after diminishing returns:** If repeated passes still uncover serious issues, fix the upstream spec or repo conventions rather than looping review endlessly.

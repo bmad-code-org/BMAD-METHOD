@@ -23,7 +23,7 @@ Determine the surface and load the matching reference before authoring. A change
 - **Cross-skill rule** (same rule across multiple skills or matching a pattern) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/rules.toml` or `rules.user.toml`.
 - **Central or module setting** (`[core]` or `[modules.<code>]`) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/config.toml` or `config.user.toml` (never editing setup-owned `_bmad/config.toml`).
 - **Document template** (sections, prompts, rubric, or format of a facilitated document) -> read `references/document-templates.md`.
-- **Verification hooks** (profiles, lint/test/quality gates, protected paths, or 4-platform hook shims) -> read `references/hooks.md` and author `{project-root}/_bmad/custom/hooks.toml` or `hooks.user.toml`.
+- **Verification hooks** (profiles, stop-gate settings, plugin tables, or 4-platform hook shims) -> read `references/hooks.md` and author `{project-root}/_bmad/custom/hooks.toml` or `hooks.user.toml`.
 - **Audit / explore** ("what can I customize?" or review active overrides) -> run Discovery below first.
 
 ## Step 2: Discovery

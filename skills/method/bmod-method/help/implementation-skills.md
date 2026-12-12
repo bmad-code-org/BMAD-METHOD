@@ -18,6 +18,6 @@ Amelia (`bmad-agent-dev`) is the single builder for stories, features, bug fixes
 
 ## Verification hooks, review & midstream changes
 
-- **Deterministic hooks:** Configure `_bmad/custom/hooks.toml` (and personal `.user.toml`) through `bmad-customize` (`Hooks`) to enforce pre-tool guards (config tamper, unexplained suppressions) and `Stop` checks (`off` | `light` | `standard` | `strict`) across Claude Code, Antigravity, Codex, and Cursor.
-- **Bounded review & loops:** Built-in review defaults to `terse` (inline 8-lens checklist against `git diff` plus any static hook advisories), with `fresh-context`, `cross-model`, and `none` options (`method/review-choices`), capped by `max_loops`.
+- **Lifecycle hooks:** Configure `_bmad/custom/hooks.toml` (and personal `.user.toml`) through `bmad-customize` (`Hooks`) to verify ticket status, plan invariants, and verbatim AC proof at `Stop` plus compaction context survival (`SessionStart` / `PreCompact`) across Claude Code, Antigravity, Codex, and Cursor (`off` | `light` | `standard` | `strict`).
+- **Bounded review & loops:** Built-in review defaults to `terse` (inline 8-lens checklist against `git diff`), with `fresh-context`, `cross-model`, and `none` options (`method/review-choices`), capped by `max_loops`.
 - **Midstream pivots/blockers:** Start a fresh chat with Sofia (`bmad-agent-po`) to `REPLAN` ("this changed, what now") rather than patching future stories ad hoc.

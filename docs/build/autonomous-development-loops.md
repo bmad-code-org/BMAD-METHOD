@@ -32,7 +32,7 @@ Unattended execution enforces strict boundaries so a runaway loop cannot leave a
 - **Clean local commits only:** Amelia commits locally on a feature branch when checks pass and never pushes to a remote automatically.
 - **Repository ticket store:** Status transitions (`in-progress`, `built`, `blocked`) record directly in each story's build plan via `tickets.py mark`, keeping story files immutable.
 - **Explicit human checkpoints:** Orchestrators skip `hitl: true` stories and pass `Halt after planning.` to pause at `ready-for-dev` when `plan_checkpoint` is set.
-- **Bounded loops + deterministic hooks:** `max_loops` (default `2`) with a 2-strike brake stops thrashing cleanly at `status: blocked`, and `_bmad/custom/hooks.toml` enforces deterministic pre-tool and `Stop` checks across Claude Code, Antigravity, Codex, and Cursor.
+- **Bounded loops + lifecycle hooks:** `max_loops` (default `2`) with a 2-strike brake stops thrashing cleanly at `status: blocked`, and `_bmad/custom/hooks.toml` enforces deterministic ticket-status, plan-invariant, and AC-proof checks at `Stop` plus compaction survival across Claude Code, Antigravity, Codex, and Cursor.
 - **Human acceptance:** Amelia never marks work `done`; she stops at `built`.
 
 ## Start an Unattended Run

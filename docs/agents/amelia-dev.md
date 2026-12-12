@@ -60,4 +60,4 @@ See [Build a Change](../build/build-a-change.md), [Review a Change](../build/rev
 
 ## Tailoring Amelia and Hooks
 
-To adjust Amelia's defaults (`mode`, `max_loops`, `review`, `stop_gate`, `open_plan`, `verify_commands`, `extra_review_lenses`, `on_complete`), customize `bmad-code-review`, or configure deterministic pre-tool and `Stop` hooks in `_bmad/custom/hooks.toml`, invoke `bmad-customize` and describe what you want changed.
+To adjust Amelia's defaults (`mode`, `max_loops`, `review`, `stop_gate`, `open_plan`, `verify_commands`, `extra_review_lenses`, `on_complete`), customize `bmad-code-review`, or configure lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`) in `_bmad/custom/hooks.toml`, invoke `bmad-customize` and describe what you want changed.

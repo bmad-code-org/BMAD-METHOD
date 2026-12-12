@@ -73,7 +73,7 @@ If the diff exceeds about 3,000 lines, offer to chunk the review by file group a
 ## 2. Run review
 {% if workflow.review == "terse" %}
 
-Read `{{ rendered("references/review-lenses.md") }}` and inspect the diff, named caller files, relevant tests, contract, and `.git/bmad-hooks/advisory.md` (when present) inline in one pass without launching subagents.
+Read `{{ rendered("references/review-lenses.md") }}` and inspect the diff, named caller files, relevant tests, and contract inline in one pass without launching subagents.
 {% else %}
 
 Stage the diff to a unique temp file outside the repo when needed, then launch one synchronous blind reviewer subagent with pointers only:
@@ -82,7 +82,7 @@ Stage the diff to a unique temp file outside the repo when needed, then launch o
 - Target model: dispatch on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
 {% endif %}
 - Instructions: `{{ rendered("references/review-lenses.md") }}`
-- Pointers: the diff path (or exact `git diff` range), named caller files, verbatim ticket or plan contract, and `.git/bmad-hooks/advisory.md` when present.
+- Pointers: the diff path (or exact `git diff` range), named caller files, and verbatim ticket or plan contract.
 - Constraints: omit your own hypotheses or author rationale; inspection only (no file edits, skills, or nested subagents).
 
 If subagents are unavailable, read `{{ rendered("references/review-lenses.md") }}` inline and note that isolated review was unavailable.

@@ -68,7 +68,6 @@ class CodeReviewRenderTests(unittest.TestCase):
         self.assertIn("{plan_file}", workflow)
         self.assertIn("## Code Review", workflow)
         self.assertIn("baseline_revision", workflow)
-        self.assertIn(".git/bmad-hooks/advisory.md", workflow)
         self.assertIn("inline in one pass without launching subagents", workflow)
 
         # Empty optional customization blocks compile completely out.

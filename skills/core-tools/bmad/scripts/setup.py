@@ -203,13 +203,20 @@ SHARED_SCRIPTS = frozenset(
 SHARED_HOOK_SCRIPTS = frozenset(
     {
         "adapter.py",
-        "checks_core.py",
         "cli.py",
         "config.py",
         "engine.py",
         "sync_hooks.py",
     }
 )
+HOOK_HARNESS_SPECS = (
+    ("antigravity", ".agents", ".agents/hooks.json"),
+    ("claude", ".claude", ".claude/settings.json"),
+    ("codex", ".codex", ".codex/hooks.json"),
+    ("cursor", ".cursor", ".cursor/hooks.json"),
+)
+HOOK_BMAD_COMMAND_MARKER = "_bmad/scripts/hooks/cli.py"
+HOOK_ANTIGRAVITY_KEY = "bmad-hooks"
 RETIRED_NAME = "retired.toml"
 TEAM_CONFIG = "_bmad/config.toml"
 USER_CONFIG = "_bmad/custom/config.user.toml"
@@ -602,6 +609,7 @@ def setup(
         "duplicate_skills": duplicates_json(installation.duplicates, project_root),
         "problems": problems,
         **retirement_json(retirement),
+        "hooks": hooks_report(project_root),
         "current": (next_command is None and not unmet and not problems and not installation.missing_records),
         "next": next_command,
     }
@@ -2058,6 +2066,7 @@ def status_report(
         "unmet_recommendations": unmet_recommendations(installation, skill_root, module=code),
         "problems": problems,
         **retirement_json(retirement),
+        "hooks": hooks_report(project_root),
         "current": (
             next_command is None
             and not unmet
@@ -2066,6 +2075,48 @@ def status_report(
             and all(state in settled for state in update_states)
         ),
         "next": next_command,
+    }
+
+
+def _contains_bmad_hook_marker(node: object) -> bool:
+    if isinstance(node, dict):
+        cmd = node.get("command")
+        if isinstance(cmd, str) and HOOK_BMAD_COMMAND_MARKER in cmd:
+            return True
+        return any(_contains_bmad_hook_marker(value) for value in node.values())
+    if isinstance(node, list):
+        return any(_contains_bmad_hook_marker(item) for item in node)
+    return False
+
+
+def _has_bmad_hook_shim(harness: str, config_path: Path) -> bool:
+    if not config_path.is_file():
+        return False
+    try:
+        data = json.loads(config_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    target = data.get(HOOK_ANTIGRAVITY_KEY) if harness == "antigravity" else data.get("hooks")
+    return isinstance(target, dict) and _contains_bmad_hook_marker(target)
+
+
+def hooks_report(project_root: Path) -> dict[str, object]:
+    """Summarize detected harnesses, hooks.toml presence, and synced BMAD hook shims."""
+    detected: list[str] = []
+    synced: list[str] = []
+    for harness, folder, rel_config in HOOK_HARNESS_SPECS:
+        if (project_root / folder).is_dir():
+            detected.append(harness)
+            if _has_bmad_hook_shim(harness, project_root / rel_config):
+                synced.append(harness)
+    config_exists = (project_root / "_bmad" / "custom" / "hooks.toml").is_file()
+    return {
+        "detected_harnesses": detected,
+        "config_exists": config_exists,
+        "synced_harnesses": synced,
+        "offer_setup": bool(detected) and not config_exists and not synced,
     }
 
 

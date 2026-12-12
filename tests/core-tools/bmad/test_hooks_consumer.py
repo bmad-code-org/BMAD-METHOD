@@ -2,13 +2,14 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Comprehensive tests for the consumer offline polyglot hooks engine under skills/core-tools/bmad/scripts/hooks/."""
+"""Tests for the lean 4-harness consumer lifecycle hooks engine under skills/core-tools/bmad/scripts/hooks/."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,8 +18,9 @@ from pathlib import Path
 from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-HOOKS_DIR = REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts" / "hooks"
-BMAD_SCRIPTS_DIR = REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts"
+BMAD_SKILL_DIR = REPO_ROOT / "skills" / "core-tools" / "bmad"
+HOOKS_DIR = BMAD_SKILL_DIR / "scripts" / "hooks"
+BMAD_SCRIPTS_DIR = BMAD_SKILL_DIR / "scripts"
 
 
 def _load(name: str, path: Path):
@@ -36,23 +38,27 @@ if str(HOOKS_DIR) not in sys.path:
 adapter = _load("consumer_hooks_adapter", HOOKS_DIR / "adapter.py")
 config_mod = _load("consumer_hooks_config", HOOKS_DIR / "config.py")
 engine = _load("consumer_hooks_engine", HOOKS_DIR / "engine.py")
-checks_core = _load("consumer_hooks_checks", HOOKS_DIR / "checks_core.py")
 sync_hooks = _load("consumer_hooks_sync", HOOKS_DIR / "sync_hooks.py")
 cli = _load("consumer_hooks_cli", HOOKS_DIR / "cli.py")
 
 
 def _init_git_repo(root: Path) -> None:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     for cmd in (
         ["git", "init", "-q", "-b", "feat/demo"],
         ["git", "config", "user.email", "test@example.com"],
         ["git", "config", "user.name", "Test"],
         ["git", "config", "commit.gpgsign", "false"],
     ):
-        subprocess.run(cmd, cwd=root, check=True, capture_output=True)
+        subprocess.run(cmd, cwd=root, env=env, check=True, capture_output=True)
     (root / "README.md").write_text("# demo\n", encoding="utf-8", newline="\n")
-    subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+    subprocess.run(["git", "add", "."], cwd=root, env=env, check=True, capture_output=True)
     subprocess.run(
-        ["git", "commit", "-q", "--no-verify", "-m", "chore: init"], cwd=root, check=True, capture_output=True
+        ["git", "commit", "-q", "--no-verify", "-m", "chore: init"],
+        cwd=root,
+        env=env,
+        check=True,
+        capture_output=True,
     )
 
 
@@ -63,36 +69,36 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_profiles_defaults_and_layer_merge(self):
+    def test_profiles_defaults_layer_merge_and_plugin_subtables(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
 
-            # Default without hooks.toml -> standard profile.
+            # Default without hooks.toml -> standard profile, no bloated quality/safety/checks keys.
             default_res = config_mod.load_hooks_config(root)
             self.assertTrue(default_res["ok"])
             self.assertEqual(default_res["config"]["profile"], "standard")
             self.assertEqual(default_res["config"]["stop"]["max_loops"], 2)
-            self.assertEqual(default_res["config"]["quality"]["typecheck_mode"], "advisory")
+            self.assertNotIn("quality", default_res["config"])
+            self.assertNotIn("safety", default_res["config"])
+            self.assertNotIn("checks", default_res["config"])
 
-            # Strict profile escalates max_loops=3 and typecheck_mode=block.
+            # Strict profile escalates max_loops=3 and wall_budget_secs=45, preserving arbitrary plugin tables.
             (custom / "hooks.toml").write_text(
-                '[hooks]\nprofile = "strict"\n\n'
-                '[[hooks.checks]]\nid = "lint"\nkind = "lint"\nmode = "block"\nfilter = "diff_hunks"\n'
-                'extensions = [".py"]\ncmd = ["ruff", "check", "{files}"]\ntimeout_secs = 10\n',
+                '[hooks]\nprofile = "strict"\n\n[hooks.demo]\nmode = "block"\n',
                 encoding="utf-8",
                 newline="\n",
             )
             strict_res = config_mod.load_hooks_config(root)
             self.assertTrue(strict_res["ok"], strict_res["errors"])
             self.assertEqual(strict_res["config"]["stop"]["max_loops"], 3)
-            self.assertEqual(strict_res["config"]["quality"]["typecheck_mode"], "block")
+            self.assertEqual(strict_res["config"]["stop"]["wall_budget_secs"], 45)
+            self.assertEqual(strict_res["config"]["demo"]["mode"], "block")
 
-            # Personal hooks.user.toml overrides profile & merges [[hooks.checks]] by `id`.
+            # Personal hooks.user.toml overrides profile & deep-merges plugin tables.
             (custom / "hooks.user.toml").write_text(
-                '[hooks]\nprofile = "light"\nskip = ["linter_configs"]\n\n'
-                '[[hooks.checks]]\nid = "lint"\nmode = "advisory"\n',
+                '[hooks]\nprofile = "light"\nskip = ["pre-compact"]\n\n[hooks.demo]\nmode = "advisory"\n',
                 encoding="utf-8",
                 newline="\n",
             )
@@ -100,12 +106,10 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
             self.assertTrue(merged["ok"], merged["errors"])
             self.assertEqual(merged["config"]["profile"], "light")
             self.assertEqual(merged["config"]["stop"]["max_loops"], 1)
-            self.assertIn("linter_configs", merged["config"]["skip"])
-            self.assertEqual(len(merged["config"]["checks"]), 1)
-            self.assertEqual(merged["config"]["checks"][0]["mode"], "advisory")
-            self.assertEqual(merged["config"]["checks"][0]["cmd"], ["ruff", "check", "{files}"])
+            self.assertIn("pre-compact", merged["config"]["skip"])
+            self.assertEqual(merged["config"]["demo"]["mode"], "advisory")
 
-            # Off profile disables checks.
+            # Off profile sets max_loops=0.
             (custom / "hooks.user.toml").write_text('[hooks]\nprofile = "off"\n', encoding="utf-8", newline="\n")
             off_res = config_mod.load_hooks_config(root)
             self.assertTrue(off_res["ok"])
@@ -117,8 +121,8 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
             (custom / "hooks.toml").write_text(
-                '[hooks]\nprofile = "standard"\n\n[hooks.safety]\nno_verify = true\n\n[hooks.quality]\n'
-                'suppression_guard = "maybe"\n',
+                '[hooks]\nprofile = "standard"\n\n[hooks.stop]\nplan_only_behavior = "maybe"\n\n'
+                "[hooks.demo]\nenabled = true\n",
                 encoding="utf-8",
                 newline="\n",
             )
@@ -126,9 +130,8 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
             self.assertFalse(res["ok"])
             joined = "\n".join(res["errors"])
             self.assertIn("boolean", joined)
-            self.assertIn("suppression_guard", joined)
+            self.assertIn("plan_only_behavior", joined)
 
-            # CLI --check exits non-zero on invalid config.
             proc = subprocess.run(
                 [sys.executable, "-B", str(HOOKS_DIR / "config.py"), "--project-root", str(root), "--check"],
                 capture_output=True,
@@ -139,39 +142,70 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
 
 
 class ConsumerAdapterAndSyncTest(unittest.TestCase):
-    def test_cursor_dedup_and_codex_cursor_outputs(self):
+    def test_4_harness_lifecycle_only_shims_and_retired_tool_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            # Sync static shims for all 4 harnesses.
+            # Pre-seed stale BMAD tool hooks + a user-owned PreToolUse hook to verify clean migration.
+            (root / ".claude").mkdir(parents=True)
+            (root / ".claude" / "settings.json").write_text(
+                json.dumps(
+                    {
+                        "hooks": {
+                            "PreToolUse": [
+                                {"hooks": [{"type": "command", "command": "echo user-hook"}]},
+                                {
+                                    "hooks": [
+                                        {
+                                            "type": "command",
+                                            "command": "uv run _bmad/scripts/hooks/cli.py --harness claude --event pre_tool_use",
+                                        }
+                                    ]
+                                },
+                            ],
+                            "PostToolUse": [
+                                {
+                                    "hooks": [
+                                        {
+                                            "type": "command",
+                                            "command": "uv run _bmad/scripts/hooks/cli.py --harness claude --event post_tool_use",
+                                        }
+                                    ]
+                                }
+                            ],
+                        }
+                    }
+                ),
+                encoding="utf-8",
+                newline="\n",
+            )
+
             rc = sync_hooks.main(["--project-root", str(root), "--write"])
             self.assertEqual(rc, 0)
             self.assertEqual(sync_hooks.main(["--project-root", str(root), "--check"]), 0)
+
+            claude_cfg = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))
+            self.assertIn("SessionStart", claude_cfg["hooks"])
+            self.assertIn("PreCompact", claude_cfg["hooks"])
+            self.assertIn("Stop", claude_cfg["hooks"])
+            # User-owned PreToolUse survives; BMAD PreToolUse/PostToolUse shims are gone.
+            self.assertEqual(len(claude_cfg["hooks"]["PreToolUse"]), 1)
+            self.assertEqual(claude_cfg["hooks"]["PreToolUse"][0]["hooks"][0]["command"], "echo user-hook")
+            self.assertNotIn("PostToolUse", claude_cfg["hooks"])
+
+            agy_cfg = json.loads((root / ".agents" / "hooks.json").read_text(encoding="utf-8-sig"))
+            self.assertEqual(set(agy_cfg["bmad-hooks"].keys()), {"SessionStart", "Stop"})
+
+            codex_cfg = json.loads((root / ".codex" / "hooks.json").read_text(encoding="utf-8-sig"))
+            self.assertEqual(set(codex_cfg["hooks"].keys()), {"SessionStart", "Stop"})
+
+            cursor_cfg = json.loads((root / ".cursor" / "hooks.json").read_text(encoding="utf-8-sig"))
+            self.assertEqual(set(cursor_cfg["hooks"].keys()), {"sessionStart", "stop"})
 
             # Cursor dedup triggers for --harness claude when CURSOR_PROJECT_DIR or CURSOR_VERSION is set.
             self.assertTrue(adapter.should_dedup_cursor_claude("claude", root, {"CURSOR_PROJECT_DIR": str(root)}))
             self.assertTrue(adapter.should_dedup_cursor_claude("claude", root, {"CURSOR_VERSION": "2.1.0"}))
             self.assertFalse(adapter.should_dedup_cursor_claude("cursor", root, {"CURSOR_VERSION": "2.1.0"}))
             self.assertFalse(adapter.should_dedup_cursor_claude("claude", root, {}))
-
-            # Codex SessionStart & PostToolUse emit model-visible hookSpecificOutput.additionalContext.
-            dec = adapter.HookDecision(action="advise", additional_context="active capsule")
-            _, ss_out, _ = adapter.format_response("codex", "session_start", dec)
-            self.assertEqual(
-                json.loads(ss_out),
-                {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "active capsule"}},
-            )
-            _, pt_out, _ = adapter.format_response("codex", "post_tool_use", dec)
-            self.assertEqual(
-                json.loads(pt_out),
-                {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "active capsule"}},
-            )
-
-            # Cursor postToolUse emits additional_context (not silent afterFileEdit).
-            _, cur_out, _ = adapter.format_response("cursor", "post_tool_use", dec)
-            self.assertEqual(json.loads(cur_out), {"additional_context": "active capsule"})
-            cursor_cfg = json.loads((root / ".cursor" / "hooks.json").read_text(encoding="utf-8-sig"))
-            self.assertIn("postToolUse", cursor_cfg["hooks"])
-            self.assertNotIn("afterFileEdit", cursor_cfg["hooks"])
 
             # Codex static shim stays byte-identical after editing hooks.toml (preserving trusted_hash!).
             codex_before = (root / ".codex" / "hooks.json").read_text(encoding="utf-8")
@@ -183,254 +217,93 @@ class ConsumerAdapterAndSyncTest(unittest.TestCase):
             codex_after = (root / ".codex" / "hooks.json").read_text(encoding="utf-8")
             self.assertEqual(codex_before, codex_after)
 
-    def test_setup_shared_scripts_tree_installs_hooks_subdir(self):
+    def test_adapter_events_and_4_harness_formatting(self):
+        self.assertEqual(adapter.EVENTS, frozenset({"session_start", "pre_compact", "stop"}))
+        with self.assertRaises(ValueError):
+            adapter.parse_event("claude", "pre_tool_use", {})
+        with self.assertRaises(ValueError):
+            adapter.parse_event("claude", "post_tool_use", {})
+
+        adv = adapter.HookDecision(action="advise", additional_context="capsule", plain_stdout="capsule")
+        blk = adapter.HookDecision(action="block", reason="fix ticket status")
+
+        # SessionStart context injection across all 4 harnesses.
+        self.assertEqual(
+            json.loads(adapter.format_response("claude", "session_start", adv)[1]),
+            {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "capsule"}},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("codex", "session_start", adv)[1]),
+            {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "capsule"}},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("antigravity", "session_start", adv)[1]),
+            {"injectSteps": [{"systemMessage": {"systemMessage": "capsule"}}]},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("cursor", "session_start", adv)[1]),
+            {"additional_context": "capsule"},
+        )
+
+        # PreCompact plain stdout on Claude.
+        self.assertEqual(adapter.format_response("claude", "pre_compact", adv), (0, "capsule\n", ""))
+
+        # Stop block across all 4 harnesses.
+        self.assertEqual(
+            json.loads(adapter.format_response("claude", "stop", blk)[1]),
+            {"decision": "block", "reason": "fix ticket status"},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("codex", "stop", blk)[1]),
+            {"decision": "block", "reason": "fix ticket status"},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("antigravity", "stop", blk)[1]),
+            {"decision": "continue", "reason": "fix ticket status"},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("cursor", "stop", blk)[1]),
+            {"followup_message": "fix ticket status"},
+        )
+
+    def test_setup_shared_scripts_tree_installs_lean_hooks_subdir(self):
         setup_mod = _load("bmad_setup_hooks_test", BMAD_SCRIPTS_DIR / "setup.py")
         tree = setup_mod.shared_scripts_tree(BMAD_SCRIPTS_DIR)
         installed_rel = {p.as_posix() for p, _ in tree.files}
-        for name in ("adapter.py", "checks_core.py", "cli.py", "config.py", "engine.py", "sync_hooks.py"):
+        for name in ("adapter.py", "cli.py", "config.py", "engine.py", "sync_hooks.py"):
             self.assertIn(f"hooks/{name}", installed_rel)
+        self.assertNotIn("hooks/checks_core.py", installed_rel)
 
 
-class ConsumerPreToolAndQualityTest(unittest.TestCase):
+class ConsumerLifecycleEngineTest(unittest.TestCase):
     def setUp(self) -> None:
         clean = {k: v for k, v in os.environ.items() if not k.startswith(("BMAD_HOOKS_", "GIT_", "BMAD_SUBAGENT_"))}
         patcher = mock.patch.dict(os.environ, clean, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_pre_tool_config_tamper_and_bmad_runtime(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            cfg = config_mod.load_hooks_config(root)["config"]
-
-            # Creating a brand-new ruff.toml is ALLOWED (ENOENT).
-            ev_new = adapter.parse_event(
-                "claude",
-                "pre_tool_use",
-                {
-                    "tool_name": "Write",
-                    "tool_input": {"file_path": str(root / "ruff.toml"), "content": "line-length = 100\n"},
-                    "cwd": str(root),
-                },
-            )
-            self.assertEqual(checks_core.run_pre_tool_use(ev_new, root, cfg, []).action, "allow")
-
-            # Editing an EXISTING ruff.toml or eslint.config.mjs is BLOCKED.
-            (root / "ruff.toml").write_text("line-length = 100\n", encoding="utf-8", newline="\n")
-            res_block = checks_core.run_pre_tool_use(ev_new, root, cfg, [])
-            self.assertEqual(res_block.action, "block")
-            self.assertEqual(res_block.check_id, "linter-configs")
-
-            # Editing managed _bmad/scripts/cli.py is BLOCKED; _bmad/custom/foo.toml is ALLOWED.
-            ev_rt = adapter.parse_event(
-                "claude",
-                "pre_tool_use",
-                {
-                    "tool_name": "Edit",
-                    "tool_input": {"file_path": str(root / "_bmad/scripts/hooks/cli.py")},
-                    "cwd": str(root),
-                },
-            )
-            self.assertEqual(checks_core.run_pre_tool_use(ev_rt, root, cfg, []).action, "block")
-            ev_cust = adapter.parse_event(
-                "claude",
-                "pre_tool_use",
-                {
-                    "tool_name": "Write",
-                    "tool_input": {"file_path": str(root / "_bmad/custom/foo.toml"), "content": "a = 1\n"},
-                    "cwd": str(root),
-                },
-            )
-            self.assertEqual(checks_core.run_pre_tool_use(ev_cust, root, cfg, []).action, "allow")
-
-    def test_polyglot_suppression_guard_blocks_unjustified_and_allows_justified(self):
-        unjustified = (
-            "x = 1  # noqa",
-            "x = 1  # noqa: E501",
-            "x = 1  # noqa: E501 -- short",
-            "x: int = 'a'  # type: ignore",
-            "fn() //nolint",
-            "fn() //nolint:errcheck",
-            "#[allow(dead_code)]",
-            "#pragma warning disable CS8602",
-            "# rubocop:disable Metrics/AbcSize",
-            "// eslint-disable-next-line no-eval",
-            "// @ts-ignore",
-            '@SuppressWarnings("all") // -- hiding every single warning here',
-            "int x = 1; // NOSONAR",
-        )
-        for line in unjustified:
-            with self.subTest(block=line):
-                self.assertTrue(checks_core.is_unexplained_suppression(line, "required"), f"should block: {line}")
-
-        justified = (
-            "x = 1  # noqa: S603 -- validated fixed CLI argv tuple",
-            "x = 1  # noqa: S603 - validated fixed CLI argv tuple",
-            "x = 1  # noqa: S603 reason: validated fixed CLI argv tuple",
-            "x: int = 'a'  # type: ignore[arg-type] -- third-party stub omits str",
-            "fn() //nolint:errcheck -- best-effort close during shutdown",
-            "#[allow(dead_code)] // -- public FFI entry point invoked from C",
-            "#pragma warning disable CS8602 // reason: guaranteed non-null after guard",
-            "# rubocop:disable Metrics/AbcSize -- state table mirrors wire protocol",
-            "// eslint-disable-next-line no-eval -- sandboxed expression evaluator",
-            "// @ts-expect-error TS2345 -- legacy widget API widens event payload",
-            '@SuppressWarnings("deprecation") // -- legacy JDK 17 shim until v2',
-            "int x = 1; // NOSONAR S1234 -- validated constant lookup table",
-        )
-        for line in justified:
-            with self.subTest(allow=line):
-                self.assertFalse(checks_core.is_unexplained_suppression(line, "required"), f"should allow: {line}")
-
-        # PreToolUse blocks unexplained suppression immediately on Edit tool input.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            cfg = config_mod.load_hooks_config(root)["config"]
-            ev = adapter.parse_event(
-                "claude",
-                "pre_tool_use",
-                {
-                    "tool_name": "Edit",
-                    "tool_input": {
-                        "file_path": str(root / "src/app.py"),
-                        "old_string": "x = 1\n",
-                        "new_string": "x = 1  # noqa\n",
-                    },
-                    "cwd": str(root),
-                },
-            )
-            res = checks_core.run_pre_tool_use(ev, root, cfg, [])
-            self.assertEqual(res.action, "block")
-            self.assertEqual(res.check_id, "suppression-guard")
-
-    def test_stop_gate_3_layer_termination_subagent_bypass_advisories_and_plugins(self):
+    def test_dynamic_plugin_lifecycle_3_layer_stop_and_subagent_bypass(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _init_git_repo(root)
 
-            # Seed a 510-LOC legacy file in HEAD to verify legacy god-file immunity.
-            src_dir = root / "src"
-            src_dir.mkdir()
-            legacy = src_dir / "legacy.py"
-            legacy.write_text("\n".join(f"L{i} = {i}" for i in range(510)) + "\n", encoding="utf-8", newline="\n")
-            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
-            subprocess.run(
-                ["git", "commit", "-q", "--no-verify", "-m", "chore: seed legacy"],
-                cwd=root,
-                check=True,
-                capture_output=True,
-            )
-
-            # Configure a pluggable check with a nonexistent binary (must fail-open gracefully!).
-            custom = root / "_bmad" / "custom"
-            custom.mkdir(parents=True)
-            (custom / "hooks.toml").write_text(
-                '[hooks]\nprofile = "standard"\n\n[hooks.stop]\nmax_loops = 2\n\n'
-                '[[hooks.checks]]\nid = "missing-cli"\nkind = "lint"\nmode = "block"\nfilter = "none"\n'
-                'extensions = [".py"]\ncmd = ["definitely-not-installed-bmad-tool-xyz", "{files}"]\ntimeout_secs = 5\n',
-                encoding="utf-8",
-                newline="\n",
-            )
+            # With zero plugins installed, Stop is a fast allow.
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
             cfg = config_mod.load_hooks_config(root)["config"]
+            ev_no_plug = adapter.parse_event("claude", "stop", {"session_id": "s0", "cwd": str(root)})
+            self.assertEqual(engine.run_stop_gate(ev_no_plug, root, cfg, []).action, "allow")
 
-            # 1. Small 2-line edit to 510-LOC legacy file -> 0 god-file advisories, missing CLI fails open cleanly!
-            legacy.write_text(
-                legacy.read_text(encoding="utf-8") + "EXTRA_A = 1\nEXTRA_B = 2\n", encoding="utf-8", newline="\n"
-            )
-            engine.record_session_edits(root, "s-leg", "claude", ["src/legacy.py"])
-            ev_leg = adapter.parse_event("claude", "stop", {"session_id": "s-leg", "cwd": str(root)})
-            res_leg = checks_core.run_stop_gate(ev_leg, root, cfg, [])
-            self.assertEqual(res_leg.action, "advise")  # Only the fail-open SKIPPED advisory for missing CLI
-            self.assertIn("SKIPPED missing-cli", res_leg.system_message)
-            self.assertNotIn("GOD_FILE", res_leg.system_message)
-            # Runtime files live under .git/bmad-hooks/, never dirtying working tree!
-            adv_file = root / ".git" / "bmad-hooks" / "advisory.md"
-            self.assertTrue(adv_file.is_file())
-            self.assertNotIn("advisory.md", engine.git_porcelain_z(root)[1])
-
-            # 2. Active-subagent bypass (agy fullyIdle: false) -> instant allow even with broken stub!
-            bad = src_dir / "broken.py"
-            bad.write_text("def f():\n    # TODO: implement\n    pass\n", encoding="utf-8", newline="\n")
-            engine.record_session_edits(root, "s-agy", "antigravity", ["src/broken.py"])
-            ev_sub = adapter.parse_event(
-                "antigravity",
-                "stop",
-                {"conversationId": "s-agy", "cwd": str(root), "fullyIdle": False},
-            )
-            res_sub = checks_core.run_stop_gate(ev_sub, root, cfg, [])
-            self.assertEqual(res_sub.action, "allow")
-            self.assertEqual(res_sub.check_id, "subagent-active-bypass")
-
-            # 3. 3-layer Stop termination across agy `continuationActive: false`:
-            #    Blocks loop 1 (hash 1), blocks loop 2 (hash 2), allows on attempt 3 (max_loops=2 reached)!
-            ev_agy = adapter.parse_event(
-                "antigravity",
-                "stop",
-                {"conversationId": "s-agy", "cwd": str(root), "continuationActive": False, "fullyIdle": True},
-            )
-            r1 = checks_core.run_stop_gate(ev_agy, root, cfg, [])
-            self.assertEqual(r1.action, "block")
-            # Unchanged tree -> Layer 2 zero-progress breaker allows immediately.
-            r1_same = checks_core.run_stop_gate(ev_agy, root, cfg, [])
-            self.assertEqual(r1_same.action, "allow")
-            self.assertEqual(r1_same.check_id, "unchanged-tree-bypass")
-
-            # Modify file (still broken with test-skip) -> Block #2.
-            bad.write_text("@pytest.mark.skip\ndef test_x():\n    pass\n", encoding="utf-8", newline="\n")
-            r2 = checks_core.run_stop_gate(ev_agy, root, cfg, [])
-            self.assertEqual(r2.action, "block")
-
-            # Modify file a 3rd time (still broken) -> max_loops=2 exhausted -> ALLOW with advisory!
-            bad.write_text("def t():\n    t.Skip('nope')\n", encoding="utf-8", newline="\n")
-            r3 = checks_core.run_stop_gate(ev_agy, root, cfg, [])
-            self.assertEqual(r3.action, "advise")
-            self.assertEqual(r3.check_id, "stop-max-loops")
-
-    def test_god_file_and_all_non_public_single_caller_anti_shredding(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _init_git_repo(root)
-            src = root / "src"
-            src.mkdir()
-
-            # New >500 LOC file triggers GOD_FILE advisory.
-            big = src / "big.py"
-            big.write_text("\n".join(f"X_{i} = {i}" for i in range(520)) + "\n", encoding="utf-8", newline="\n")
-            god_hits = checks_core.scan_god_files(root, ["src/big.py"], loc_threshold=500, growth_delta=100)
-            self.assertEqual(len(god_hits), 1)
-            self.assertIn("GOD_FILE src/big.py", god_hits[0])
-
-            # 4 tiny <=5 NLOC helpers WITHOUT leading `_` (closing the Suite H-B bypass!) trigger FRAGMENTATION.
-            shred = src / "shred.py"
-            shred.write_text(
-                "__all__ = ['process']\n\n"
-                "def step_one(x):\n    return x + 1\n\n"
-                "def step_two(x):\n    return x * 2\n\n"
-                "def step_three(x):\n    return x - 3\n\n"
-                "def step_four(x):\n    return x // 2\n\n"
-                "def process(x):\n    return step_four(step_three(step_two(step_one(x))))\n",
-                encoding="utf-8",
-                newline="\n",
-            )
-            frag_all = checks_core.scan_fragmentation(
-                root, ["src/shred.py"], scope="all_non_public_single_caller", min_helpers=4, max_median_nloc=5
-            )
-            self.assertEqual(len(frag_all), 1)
-            self.assertIn("FRAGMENTATION src/shred.py", frag_all[0])
-
-            # Under private_only scope, non-underscore helpers are NOT flagged.
-            frag_priv = checks_core.scan_fragmentation(
-                root, ["src/shred.py"], scope="private_only", min_helpers=4, max_median_nloc=5
-            )
-            self.assertEqual(frag_priv, [])
-
-    def test_dynamic_plugin_discovery_without_hardcoded_module_names(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _init_git_repo(root)
+            # Install a dynamic plugin under `_bmad/demo-mod/scripts/hooks/hook_checks_demo.py`.
             plugin_dir = root / "_bmad" / "demo-mod" / "scripts" / "hooks"
             plugin_dir.mkdir(parents=True)
             (plugin_dir / "hook_checks_demo.py").write_text(
                 'PLUGIN_NAME = "demo"\n'
+                "def on_session_start(event, ctx):\n"
+                '    if getattr(event, "source", "") == "compact":\n'
+                '        return {"context": ["restored capsule"], "check_id": "demo-resume"}\n'
+                "    return {}\n"
+                "def on_pre_compact(event, ctx):\n"
+                '    return {"context": ["compact:" + ",".join(ctx.get("session_edits") or [])], "check_id": "demo-compact"}\n'
                 "def on_stop(event, ctx):\n"
                 '    return {"failures": ["demo plugin failure"], "advisories": [], "check_id": "demo-check"}\n',
                 encoding="utf-8",
@@ -439,13 +312,173 @@ class ConsumerPreToolAndQualityTest(unittest.TestCase):
             plugins = engine.discover_plugins(root)
             self.assertEqual(len(plugins), 1)
 
-            (root / "app.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
-            engine.record_session_edits(root, "p1", "claude", ["app.py"])
-            cfg = config_mod.load_hooks_config(root)["config"]
-            ev = adapter.parse_event("claude", "stop", {"session_id": "p1", "cwd": str(root)})
-            res = checks_core.run_stop_gate(ev, root, cfg, plugins)
-            self.assertEqual(res.action, "block")
-            self.assertIn("demo plugin failure", res.reason)
+            # SessionStart establishes baseline and injects capsule on compact.
+            ev_ss = adapter.parse_event(
+                "claude", "session_start", {"session_id": "s1", "cwd": str(root), "source": "compact"}
+            )
+            res_ss = engine.run_session_start(ev_ss, root, cfg, plugins)
+            self.assertEqual(res_ss.action, "advise")
+            self.assertEqual(res_ss.additional_context, "restored capsule")
+
+            # PreCompact passes baseline-detected changed files without needing PostToolUse!
+            (root / "changed.py").write_text("y = 2\n", encoding="utf-8", newline="\n")
+            ev_pc = adapter.parse_event("claude", "pre_compact", {"session_id": "s1", "cwd": str(root)})
+            res_pc = engine.run_pre_compact(ev_pc, root, cfg, plugins)
+            self.assertEqual(res_pc.action, "advise")
+            self.assertIn("changed.py", res_pc.plain_stdout)
+
+            # Active-subagent bypass (Antigravity fullyIdle: false) -> instant allow.
+            ev_sub = adapter.parse_event(
+                "antigravity",
+                "stop",
+                {"conversationId": "s-agy", "cwd": str(root), "fullyIdle": False},
+            )
+            res_sub = engine.run_stop_gate(ev_sub, root, cfg, plugins)
+            self.assertEqual(res_sub.action, "allow")
+            self.assertEqual(res_sub.check_id, "subagent-active-bypass")
+
+            # 3-layer Stop termination across Antigravity `continuationActive: false` (max_loops=2):
+            ev_agy = adapter.parse_event(
+                "antigravity",
+                "stop",
+                {"conversationId": "s-agy", "cwd": str(root), "continuationActive": False, "fullyIdle": True},
+            )
+            r1 = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            self.assertEqual(r1.action, "block")
+            self.assertIn("demo plugin failure", r1.reason)
+
+            # Unchanged tree -> Layer 2 zero-progress circuit breaker allows immediately.
+            r1_same = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            self.assertEqual(r1_same.action, "allow")
+            self.assertEqual(r1_same.check_id, "unchanged-tree-bypass")
+
+            # Modify file -> Block #2.
+            (root / "changed.py").write_text("y = 3\n", encoding="utf-8", newline="\n")
+            r2 = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            self.assertEqual(r2.action, "block")
+
+            # Modify file a 3rd time -> max_loops=2 exhausted -> ALLOW with advisory!
+            (root / "changed.py").write_text("y = 4\n", encoding="utf-8", newline="\n")
+            r3 = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            self.assertEqual(r3.action, "advise")
+            self.assertEqual(r3.check_id, "stop-max-loops")
+
+            # Runtime files live under .git/bmad-hooks/, never dirtying working tree!
+            self.assertTrue((root / ".git" / "bmad-hooks" / "sessions").is_dir())
+            self.assertFalse(any("bmad-hooks" in p for p in engine.git_porcelain_z(root)[1]))
+
+
+class SetupHooksOfferTest(unittest.TestCase):
+    def _make_project(self, base: Path, *, harness_dirs: tuple[str, ...] = ()) -> tuple[Path, Path, Path]:
+        project = base / "project"
+        project.mkdir(parents=True, exist_ok=True)
+        for folder in harness_dirs:
+            (project / folder).mkdir(parents=True, exist_ok=True)
+        # Keep the skills root outside harness_dirs so tests control detected harnesses independently.
+        skills_root = base / "external-skills"
+        bmad_skill = skills_root / "bmad"
+        shutil.copytree(BMAD_SKILL_DIR, bmad_skill)
+        record_dir = skills_root / "bmod-core-tools"
+        record_dir.mkdir(parents=True, exist_ok=True)
+        (record_dir / "bmod.toml").write_text(
+            '[bmod]\ncode = "core-tools"\nversion = "1.0.0"\nupdate_source = "plugin:demo"\nskills = ["bmad"]\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        return project, bmad_skill, skills_root
+
+    def test_offer_setup_true_when_harness_present_without_config_or_shims_and_current_unaffected(self):
+        setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            project, bmad_skill, skills_root = self._make_project(
+                Path(tmp).resolve(), harness_dirs=(".claude", ".agents")
+            )
+            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+            self.assertTrue(setup_res["current"])
+            self.assertEqual(
+                setup_res["hooks"],
+                {
+                    "detected_harnesses": ["antigravity", "claude"],
+                    "config_exists": False,
+                    "synced_harnesses": [],
+                    "offer_setup": True,
+                },
+            )
+
+            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+            self.assertTrue(status_res["current"])
+            self.assertEqual(status_res["hooks"], setup_res["hooks"])
+
+    def test_offer_setup_false_when_hooks_toml_exists(self):
+        setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            project, bmad_skill, skills_root = self._make_project(Path(tmp).resolve(), harness_dirs=(".claude",))
+            setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+            (project / "_bmad" / "custom" / "hooks.toml").write_text(
+                '[hooks]\nprofile = "off"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+            expected = {
+                "detected_harnesses": ["claude"],
+                "config_exists": True,
+                "synced_harnesses": [],
+                "offer_setup": False,
+            }
+            self.assertEqual(setup_res["hooks"], expected)
+            self.assertEqual(status_res["hooks"], expected)
+
+    def test_offer_setup_false_when_shims_already_synced(self):
+        setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            project, bmad_skill, skills_root = self._make_project(
+                Path(tmp).resolve(), harness_dirs=(".claude", ".agents")
+            )
+            setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+            self.assertEqual(
+                sync_hooks.main(["--project-root", str(project), "--harnesses", "claude", "--write"]),
+                0,
+            )
+
+            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+            expected_partial = {
+                "detected_harnesses": ["antigravity", "claude"],
+                "config_exists": False,
+                "synced_harnesses": ["claude"],
+                "offer_setup": False,
+            }
+            self.assertEqual(setup_res["hooks"], expected_partial)
+            self.assertEqual(status_res["hooks"], expected_partial)
+
+            self.assertEqual(sync_hooks.main(["--project-root", str(project), "--write"]), 0)
+            status_all = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+            self.assertEqual(
+                status_all["hooks"],
+                {
+                    "detected_harnesses": ["antigravity", "claude", "codex", "cursor"],
+                    "config_exists": False,
+                    "synced_harnesses": ["antigravity", "claude", "codex", "cursor"],
+                    "offer_setup": False,
+                },
+            )
+
+    def test_offer_setup_false_when_no_harness_folders_exist(self):
+        setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            project, bmad_skill, skills_root = self._make_project(Path(tmp).resolve(), harness_dirs=())
+            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+            expected = {
+                "detected_harnesses": [],
+                "config_exists": False,
+                "synced_harnesses": [],
+                "offer_setup": False,
+            }
+            self.assertEqual(setup_res["hooks"], expected)
+            self.assertEqual(status_res["hooks"], expected)
 
 
 if __name__ == "__main__":

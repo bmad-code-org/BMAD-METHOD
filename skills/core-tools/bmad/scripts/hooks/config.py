@@ -4,9 +4,8 @@
 # ///
 """Strict TOML configuration loader and validator for `_bmad/custom/hooks.toml` (+ `hooks.user.toml`).
 
-Supports four profiles (`off` | `light` | `standard` | `strict`), strict enum modes
-(`"block"` | `"advisory"` | `"off"` with zero boolean toggles), keyed `[[hooks.checks]]`
-merging by `id`, linked-worktree read-only fallback for `hooks.user.toml`, and arbitrary
+Supports four profiles (`off` | `light` | `standard` | `strict`), strict enum modes with zero
+boolean toggles, linked-worktree read-only fallback for `hooks.user.toml`, and arbitrary
 plugin sub-tables under `[hooks.<plugin>]` without coupling to any module.
 
 Usage:
@@ -28,238 +27,36 @@ sys.dont_write_bytecode = True
 
 PROFILES = ("off", "light", "standard", "strict")
 HARNESS_NAMES = ("claude", "antigravity", "codex", "cursor")
-MODES_3 = ("block", "advisory", "off")
-MODES_ADVISORY = ("advisory", "off")
-MODES_BLOCK_OFF = ("block", "off")
 PLAN_BEHAVIORS = ("skip", "advisory", "block")
 SUBAGENT_BYPASS_MODES = ("auto", "always", "off")
-SCOPES = ("hunk", "changed", "module", "full")
-BASE_REFS = ("HEAD", "merge-base")
-SUPPRESSION_JUSTIFICATIONS = ("required", "forbid_all", "off")
-FRAGMENTATION_SCOPES = ("all_non_public_single_caller", "private_only")
-CHECK_KINDS = ("lint", "sast", "typecheck", "complexity", "architecture", "duplication", "dead_code", "test", "custom")
-CHECK_FILTERS = ("diff_hunks", "fn_delta", "clone_overlap", "none")
 
-_DEFAULT_DUPLICATION_IGNORE = [
-    "**/_bmad-output/**",
-    "**/*.md",
-    "**/node_modules/**",
-    "**/.git/**",
-    "**/tests/**",
-]
+_PROFILE_MAX_LOOPS = {
+    "off": 0,
+    "light": 1,
+    "standard": 2,
+    "strict": 3,
+}
+_PROFILE_WALL_BUDGET = {
+    "off": 30,
+    "light": 30,
+    "standard": 30,
+    "strict": 45,
+}
 
 
 def _profile_defaults(profile: str) -> dict[str, Any]:
-    if profile == "off":
-        return {
-            "profile": "off",
-            "harnesses": list(HARNESS_NAMES),
-            "skip": [],
-            "enable": [],
-            "stop": {
-                "max_loops": 0,
-                "wall_budget_secs": 30,
-                "plan_only_behavior": "skip",
-                "bypass_when_subagent_active": "auto",
-                "scope": "hunk",
-                "base_ref": "HEAD",
-                "affected_test_cmd": "",
-                "full_test_cmd": "",
-                "test_mode": "off",
-                "test_timeout_secs": 20,
-            },
-            "quality": {
-                "suppression_guard": "off",
-                "suppression_justification": "off",
-                "stub_skip_scan": "off",
-                "sast_lint_mode": "off",
-                "architecture_mode": "off",
-                "typecheck_mode": "off",
-                "complexity_mode": "off",
-                "complexity_new_warn": 15,
-                "complexity_legacy_delta_warn": 3,
-                "complexity_legacy_delta_tol": 2,
-                "duplication_mode": "off",
-                "duplication_min_lines": 10,
-                "duplication_min_tokens": 50,
-                "duplication_ignore": list(_DEFAULT_DUPLICATION_IGNORE),
-                "dead_code_mode": "off",
-                "god_file_mode": "off",
-                "god_file_loc_threshold": 500,
-                "god_file_growth_delta": 100,
-                "fragmentation_mode": "off",
-                "fragmentation_scope": "all_non_public_single_caller",
-                "fragmentation_min_helpers": 4,
-                "fragmentation_max_median_nloc": 5,
-            },
-            "safety": {
-                "no_verify": "off",
-                "bmad_runtime": "off",
-                "linter_configs": "off",
-                "protected_branches": ["main"],
-                "protected_branches_mode": "off",
-                "extra_protected_paths": [],
-            },
-            "checks": [],
-        }
-
-    if profile == "light":
-        return {
-            "profile": "light",
-            "harnesses": list(HARNESS_NAMES),
-            "skip": [],
-            "enable": [],
-            "stop": {
-                "max_loops": 1,
-                "wall_budget_secs": 30,
-                "plan_only_behavior": "skip",
-                "bypass_when_subagent_active": "auto",
-                "scope": "hunk",
-                "base_ref": "HEAD",
-                "affected_test_cmd": "",
-                "full_test_cmd": "",
-                "test_mode": "off",
-                "test_timeout_secs": 20,
-            },
-            "quality": {
-                "suppression_guard": "advisory",
-                "suppression_justification": "required",
-                "stub_skip_scan": "advisory",
-                "sast_lint_mode": "block",
-                "architecture_mode": "off",
-                "typecheck_mode": "off",
-                "complexity_mode": "off",
-                "complexity_new_warn": 15,
-                "complexity_legacy_delta_warn": 3,
-                "complexity_legacy_delta_tol": 2,
-                "duplication_mode": "off",
-                "duplication_min_lines": 10,
-                "duplication_min_tokens": 50,
-                "duplication_ignore": list(_DEFAULT_DUPLICATION_IGNORE),
-                "dead_code_mode": "off",
-                "god_file_mode": "off",
-                "god_file_loc_threshold": 500,
-                "god_file_growth_delta": 100,
-                "fragmentation_mode": "off",
-                "fragmentation_scope": "all_non_public_single_caller",
-                "fragmentation_min_helpers": 4,
-                "fragmentation_max_median_nloc": 5,
-            },
-            "safety": {
-                "no_verify": "block",
-                "bmad_runtime": "block",
-                "linter_configs": "off",
-                "protected_branches": ["main"],
-                "protected_branches_mode": "advisory",
-                "extra_protected_paths": [],
-            },
-            "checks": [],
-        }
-
-    if profile == "strict":
-        return {
-            "profile": "strict",
-            "harnesses": list(HARNESS_NAMES),
-            "skip": [],
-            "enable": [],
-            "stop": {
-                "max_loops": 3,
-                "wall_budget_secs": 45,
-                "plan_only_behavior": "skip",
-                "bypass_when_subagent_active": "auto",
-                "scope": "hunk",
-                "base_ref": "HEAD",
-                "affected_test_cmd": "",
-                "full_test_cmd": "",
-                "test_mode": "block",
-                "test_timeout_secs": 25,
-            },
-            "quality": {
-                "suppression_guard": "block",
-                "suppression_justification": "required",
-                "stub_skip_scan": "block",
-                "sast_lint_mode": "block",
-                "architecture_mode": "block",
-                "typecheck_mode": "block",
-                "complexity_mode": "advisory",
-                "complexity_new_warn": 15,
-                "complexity_legacy_delta_warn": 3,
-                "complexity_legacy_delta_tol": 2,
-                "duplication_mode": "advisory",
-                "duplication_min_lines": 8,
-                "duplication_min_tokens": 40,
-                "duplication_ignore": list(_DEFAULT_DUPLICATION_IGNORE),
-                "dead_code_mode": "advisory",
-                "god_file_mode": "advisory",
-                "god_file_loc_threshold": 500,
-                "god_file_growth_delta": 100,
-                "fragmentation_mode": "advisory",
-                "fragmentation_scope": "all_non_public_single_caller",
-                "fragmentation_min_helpers": 4,
-                "fragmentation_max_median_nloc": 5,
-            },
-            "safety": {
-                "no_verify": "block",
-                "bmad_runtime": "block",
-                "linter_configs": "block",
-                "protected_branches": ["main"],
-                "protected_branches_mode": "block",
-                "extra_protected_paths": [],
-            },
-            "checks": [],
-        }
-
-    # Default: "standard"
+    effective = profile if profile in PROFILES else "standard"
     return {
-        "profile": "standard",
+        "profile": effective,
         "harnesses": list(HARNESS_NAMES),
         "skip": [],
         "enable": [],
         "stop": {
-            "max_loops": 2,
-            "wall_budget_secs": 30,
+            "max_loops": _PROFILE_MAX_LOOPS[effective],
+            "wall_budget_secs": _PROFILE_WALL_BUDGET[effective],
             "plan_only_behavior": "skip",
             "bypass_when_subagent_active": "auto",
-            "scope": "hunk",
-            "base_ref": "HEAD",
-            "affected_test_cmd": "",
-            "full_test_cmd": "",
-            "test_mode": "block",
-            "test_timeout_secs": 20,
         },
-        "quality": {
-            "suppression_guard": "block",
-            "suppression_justification": "required",
-            "stub_skip_scan": "block",
-            "sast_lint_mode": "block",
-            "architecture_mode": "block",
-            "typecheck_mode": "advisory",
-            "complexity_mode": "advisory",
-            "complexity_new_warn": 15,
-            "complexity_legacy_delta_warn": 3,
-            "complexity_legacy_delta_tol": 2,
-            "duplication_mode": "advisory",
-            "duplication_min_lines": 10,
-            "duplication_min_tokens": 50,
-            "duplication_ignore": list(_DEFAULT_DUPLICATION_IGNORE),
-            "dead_code_mode": "advisory",
-            "god_file_mode": "advisory",
-            "god_file_loc_threshold": 500,
-            "god_file_growth_delta": 100,
-            "fragmentation_mode": "advisory",
-            "fragmentation_scope": "all_non_public_single_caller",
-            "fragmentation_min_helpers": 4,
-            "fragmentation_max_median_nloc": 5,
-        },
-        "safety": {
-            "no_verify": "block",
-            "bmad_runtime": "block",
-            "linter_configs": "block",
-            "protected_branches": ["main"],
-            "protected_branches_mode": "block",
-            "extra_protected_paths": [],
-        },
-        "checks": [],
     }
 
 
@@ -333,30 +130,10 @@ def _reject_booleans(node: Any, prefix: str, errors: list[str]) -> None:
             _reject_booleans(item, f"{prefix}[{idx}]", errors)
 
 
-def _merge_checks(base: list[dict[str, Any]], override: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    merged = [copy.deepcopy(item) for item in base]
-    index_by_id = {str(item["id"]): idx for idx, item in enumerate(merged) if isinstance(item, dict) and item.get("id")}
-    for entry in override:
-        if not isinstance(entry, dict):
-            continue
-        cid = entry.get("id")
-        if isinstance(cid, str) and cid in index_by_id:
-            target = merged[index_by_id[cid]]
-            target.update(copy.deepcopy(entry))
-        else:
-            if isinstance(cid, str) and cid:
-                index_by_id[cid] = len(merged)
-            merged.append(copy.deepcopy(entry))
-    return merged
-
-
 def _merge_hooks_tables(base: dict[str, Any], layer: dict[str, Any]) -> dict[str, Any]:
     out = copy.deepcopy(base)
     for key, val in layer.items():
-        if key == "checks" and isinstance(val, list):
-            existing = out.get("checks") if isinstance(out.get("checks"), list) else []
-            out["checks"] = _merge_checks(existing, val)
-        elif key in ("skip", "enable") and isinstance(val, list):
+        if key in ("skip", "enable") and isinstance(val, list):
             existing_list = out.get(key) if isinstance(out.get(key), list) else []
             out[key] = list(dict.fromkeys([*existing_list, *val]))
         elif isinstance(val, dict) and isinstance(out.get(key), dict):
@@ -426,95 +203,10 @@ def validate_hooks_config(hooks: dict[str, Any]) -> tuple[list[str], list[str]]:
     if isinstance(stop, dict):
         _check_int(stop, "max_loops", "hooks.stop", errors, min_value=0)
         _check_int(stop, "wall_budget_secs", "hooks.stop", errors, min_value=1)
-        _check_int(stop, "test_timeout_secs", "hooks.stop", errors, min_value=1)
         _check_enum(stop, "plan_only_behavior", PLAN_BEHAVIORS, "hooks.stop", errors)
         _check_enum(stop, "bypass_when_subagent_active", SUBAGENT_BYPASS_MODES, "hooks.stop", errors)
-        _check_enum(stop, "scope", SCOPES, "hooks.stop", errors)
-        _check_enum(stop, "base_ref", BASE_REFS, "hooks.stop", errors)
-        _check_enum(stop, "test_mode", MODES_3, "hooks.stop", errors)
-        for cmd_key in ("affected_test_cmd", "full_test_cmd"):
-            if cmd_key in stop and not isinstance(stop[cmd_key], (str, list)):
-                errors.append(f"hooks.stop.{cmd_key}: expected command string or argv list")
     elif stop is not None:
         errors.append("hooks.stop: must be a table")
-
-    quality = hooks.get("quality")
-    if isinstance(quality, dict):
-        for k in (
-            "suppression_guard",
-            "stub_skip_scan",
-            "sast_lint_mode",
-            "architecture_mode",
-            "typecheck_mode",
-            "complexity_mode",
-            "duplication_mode",
-        ):
-            _check_enum(quality, k, MODES_3, "hooks.quality", errors)
-        for k in ("dead_code_mode", "god_file_mode", "fragmentation_mode"):
-            _check_enum(quality, k, MODES_ADVISORY, "hooks.quality", errors)
-        _check_enum(quality, "suppression_justification", SUPPRESSION_JUSTIFICATIONS, "hooks.quality", errors)
-        _check_enum(quality, "fragmentation_scope", FRAGMENTATION_SCOPES, "hooks.quality", errors)
-        for k in (
-            "complexity_new_warn",
-            "complexity_legacy_delta_warn",
-            "complexity_legacy_delta_tol",
-            "duplication_min_lines",
-            "duplication_min_tokens",
-            "god_file_loc_threshold",
-            "god_file_growth_delta",
-            "fragmentation_min_helpers",
-            "fragmentation_max_median_nloc",
-        ):
-            _check_int(quality, k, "hooks.quality", errors, min_value=0)
-        _check_str_list(quality, "duplication_ignore", "hooks.quality", errors)
-    elif quality is not None:
-        errors.append("hooks.quality: must be a table")
-
-    safety = hooks.get("safety")
-    if isinstance(safety, dict):
-        for k in ("no_verify", "linter_configs", "protected_branches_mode"):
-            _check_enum(safety, k, MODES_3, "hooks.safety", errors)
-        _check_enum(safety, "bmad_runtime", MODES_BLOCK_OFF, "hooks.safety", errors)
-        _check_str_list(safety, "protected_branches", "hooks.safety", errors)
-        _check_str_list(safety, "extra_protected_paths", "hooks.safety", errors)
-    elif safety is not None:
-        errors.append("hooks.safety: must be a table")
-
-    checks = hooks.get("checks")
-    if checks is not None:
-        if not isinstance(checks, list):
-            errors.append("hooks.checks: must be an array of tables (`[[hooks.checks]]`)")
-        else:
-            seen_ids: set[str] = set()
-            for idx, entry in enumerate(checks):
-                sec = f"hooks.checks[{idx}]"
-                if not isinstance(entry, dict):
-                    errors.append(f"{sec}: must be a table")
-                    continue
-                cid = entry.get("id")
-                if not isinstance(cid, str) or not cid.strip():
-                    errors.append(f"{sec}.id: non-empty string required")
-                elif cid in seen_ids:
-                    warnings.append(f"{sec}.id: duplicate check id {cid!r}")
-                else:
-                    seen_ids.add(cid)
-                _check_enum(entry, "kind", CHECK_KINDS, sec, errors)
-                _check_enum(entry, "scope", SCOPES, sec, errors)
-                _check_enum(entry, "mode", MODES_3, sec, errors)
-                _check_enum(entry, "filter", CHECK_FILTERS, sec, errors)
-                _check_str_list(entry, "extensions", sec, errors)
-                _check_int(entry, "timeout_secs", sec, errors, min_value=1)
-                cmd = entry.get("cmd")
-                if cmd is None:
-                    errors.append(f"{sec}.cmd: command string or argv list required")
-                elif isinstance(cmd, str):
-                    if not cmd.strip():
-                        errors.append(f"{sec}.cmd: must not be empty")
-                elif isinstance(cmd, list):
-                    if not cmd or not all(isinstance(tok, str) and tok for tok in cmd):
-                        errors.append(f"{sec}.cmd: must be a non-empty list of strings")
-                else:
-                    errors.append(f"{sec}.cmd: expected string or list of strings")
 
     return errors, warnings
 
@@ -547,7 +239,6 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
         _reject_booleans(hooks_table, f"{candidate.name}:hooks", errors)
         raw_layers.append((candidate, hooks_table))
 
-    # Determine effective profile from highest layer (or env override) before applying defaults.
     profile = "standard"
     for _path, layer in raw_layers:
         p = layer.get("profile")

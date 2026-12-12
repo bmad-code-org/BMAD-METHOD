@@ -2,10 +2,10 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Consumer offline hook runtime engine: git diff extraction, session state, caching, telemetry, and plugins.
+"""Consumer lifecycle hook runtime engine: session baselines, bounded stop loops, telemetry, and plugins.
 
-Writes all runtime state, telemetry, and `<300`-token static advisories under `.git/bmad-hooks/`
-(per-worktree git metadata dir, with OS cache fallback when outside git) so working trees stay clean.
+Writes all runtime state and telemetry under `.git/bmad-hooks/` (per-worktree git metadata dir,
+with OS cache fallback when outside git) so working trees stay clean.
 Discovers optional module-provided hook plugins dynamically from `_bmad/*/scripts/hooks/hook_checks_*.py`.
 100% stdlib-only and module-agnostic.
 """
@@ -16,8 +16,6 @@ import hashlib
 import importlib.util
 import json
 import os
-import posixpath
-import re
 import secrets
 import shutil
 import subprocess
@@ -29,21 +27,28 @@ from typing import Any
 
 sys.dont_write_bytecode = True
 
-_HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+_HOOKS_DIR = str(Path(__file__).resolve().parent)
+if _HOOKS_DIR not in sys.path:
+    sys.path.insert(0, _HOOKS_DIR)
+
+from adapter import HookDecision, HookEvent  # noqa: E402
+
 _MAX_EXTRA_UNTRACKED_HASH_FILES = 64
 _MAX_HASH_FILE_BYTES = 256 * 1024
-_ADVISORY_MAX_LINES = 8
-_ADVISORY_MAX_CHARS = 1100  # Keeps advisory strictly <300 tokens across tokenizers.
 
-
-def reconfigure_stdio() -> None:
-    """Ensure UTF-8 stdio on Windows pipes while preserving each stream's error handler."""
-    if sys.platform != "win32":
-        return
-    for stream in (sys.stdin, sys.stdout, sys.stderr):
-        reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:
-            reconfigure(encoding="utf-8", errors=getattr(stream, "errors", None) or "strict")
+_NON_NORMAL_REASONS = frozenset(
+    {
+        "USER_CANCELED",
+        "ERROR",
+        "MAX_INVOCATIONS",
+        "MAX_FORCED_INVOCATIONS",
+        "MAX_TOKEN_BUDGET_EXCEEDED",
+        "TERMINAL_CUSTOM_HOOK",
+        "aborted",
+        "error",
+    }
+)
+_PLAN_DOC_EXTENSIONS = frozenset({".md", ".markdown", ".txt", ".rst", ".adoc"})
 
 
 def hooks_disabled() -> bool:
@@ -110,14 +115,6 @@ def find_git_dir(repo_root: Path) -> Path | None:
     return raw if raw.is_absolute() else (repo_root / raw)
 
 
-def find_git_common_dir(repo_root: Path) -> Path | None:
-    res = run_git(["rev-parse", "--git-common-dir"], repo_root)
-    if res is None or res.returncode != 0 or not res.stdout.strip():
-        return None
-    raw = Path(res.stdout.strip())
-    return raw if raw.is_absolute() else (repo_root / raw)
-
-
 def os_cache_dir() -> Path:
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
@@ -140,10 +137,6 @@ def runtime_dir(repo_root: Path) -> Path:
     if git_dir is not None:
         return git_dir / "bmad-hooks"
     return os_cache_dir() / "projects" / project_hash(repo_root)
-
-
-def advisory_path(repo_root: Path) -> Path:
-    return runtime_dir(repo_root) / "advisory.md"
 
 
 def telemetry_path(repo_root: Path) -> Path:
@@ -182,33 +175,6 @@ def atomic_write_json(path: Path, data: Any) -> bool:
     return atomic_write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
-def write_advisory(repo_root: Path, lines: list[str]) -> Path | None:
-    """Write `<300`-token structured advisories to `.git/bmad-hooks/advisory.md` (removes stale file if empty)."""
-    target = advisory_path(repo_root)
-    cleaned = [line.strip() for line in lines if line and line.strip()]
-    if not cleaned:
-        try:
-            target.unlink(missing_ok=True)
-        except OSError:
-            pass
-        return None
-    header = "# BMAD Quality Advisories (diff-scoped, non-blocking)\n\n"
-    selected: list[str] = []
-    budget = _ADVISORY_MAX_CHARS - len(header)
-    for item in cleaned[:_ADVISORY_MAX_LINES]:
-        bullet = item if item.startswith("- ") else f"- {item}"
-        if len(bullet) > 220:
-            bullet = bullet[:217].rstrip() + "..."
-        if budget - (len(bullet) + 1) < 0:
-            break
-        selected.append(bullet)
-        budget -= len(bullet) + 1
-    body = header + "\n".join(selected) + "\n"
-    if atomic_write_text(target, body):
-        return target
-    return None
-
-
 def _safe_session_key(session_id: str, harness: str) -> str:
     seed = f"{harness}:{session_id.strip()}" if session_id and session_id.strip() else f"{harness}-default"
     return hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16]
@@ -218,19 +184,9 @@ def session_state_path(repo_root: Path, session_id: str, harness: str) -> Path:
     return runtime_dir(repo_root) / "sessions" / f"{_safe_session_key(session_id, harness)}.json"
 
 
-def session_edits_dir(repo_root: Path, session_id: str, harness: str) -> Path:
-    base = session_state_path(repo_root, session_id, harness)
-    return base.with_name(f"{base.stem}.edits")
-
-
 def session_baseline_path(repo_root: Path, session_id: str, harness: str) -> Path:
     base = session_state_path(repo_root, session_id, harness)
     return base.with_name(f"{base.stem}.baseline.json")
-
-
-def session_reminded_dir(repo_root: Path, session_id: str, harness: str) -> Path:
-    base = session_state_path(repo_root, session_id, harness)
-    return base.with_name(f"{base.stem}.reminded")
 
 
 def load_session_state(repo_root: Path, session_id: str, harness: str) -> dict[str, Any]:
@@ -239,40 +195,6 @@ def load_session_state(repo_root: Path, session_id: str, harness: str) -> dict[s
 
 def save_session_state(repo_root: Path, session_id: str, harness: str, state: dict[str, Any]) -> bool:
     return atomic_write_json(session_state_path(repo_root, session_id, harness), state)
-
-
-def record_session_edits(repo_root: Path, session_id: str, harness: str, rel_paths: list[str]) -> list[str]:
-    """Append edited paths via collision-free per-event JSON file (<5ms, safe under parallel PostToolUse)."""
-    if not rel_paths:
-        return []
-    edits_dir = session_edits_dir(repo_root, session_id, harness)
-    try:
-        edits_dir.mkdir(parents=True, exist_ok=True)
-        entry_path = edits_dir / f"{time.time_ns()}-{secrets.token_hex(6)}.json"
-        payload = {"ts": int(time.time()), "paths": list(dict.fromkeys(rel_paths))}
-        entry_path.write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-    except OSError:
-        return []
-    return list(dict.fromkeys(rel_paths))
-
-
-def get_session_edits(repo_root: Path, session_id: str, harness: str) -> list[str]:
-    seen: list[str] = []
-    edits_dir = session_edits_dir(repo_root, session_id, harness)
-    if not edits_dir.is_dir():
-        return seen
-    try:
-        files = sorted(edits_dir.glob("*.json"))
-    except OSError:
-        return seen
-    for path in files:
-        record = read_json_safe(path)
-        paths = record.get("paths")
-        if isinstance(paths, list):
-            for rel in paths:
-                if isinstance(rel, str) and rel not in seen:
-                    seen.append(rel)
-    return seen
 
 
 def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
@@ -332,13 +254,6 @@ def ensure_session_baseline(repo_root: Path, session_id: str, harness: str, *, f
     payload = {"ts": int(time.time()), "files": snap}
     if force_refresh:
         atomic_write_json(baseline_path, payload)
-        if not session_id:
-            for stale_dir in (
-                session_edits_dir(repo_root, session_id, harness),
-                session_reminded_dir(repo_root, session_id, harness),
-            ):
-                if stale_dir.is_dir():
-                    shutil.rmtree(stale_dir, ignore_errors=True)
         return
     try:
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
@@ -402,151 +317,6 @@ def compute_tree_hash(
     return h.hexdigest()[:16]
 
 
-def _resolve_diff_base(repo_root: Path, base_ref: str) -> str:
-    if base_ref == "merge-base":
-        for candidate in ("origin/main", "origin/dev", "main", "dev"):
-            mb = run_git(["merge-base", candidate, "HEAD"], repo_root)
-            if mb is not None and mb.returncode == 0 and mb.stdout.strip():
-                return mb.stdout.strip()
-    head_ok = run_git(["rev-parse", "--verify", "HEAD"], repo_root)
-    if head_ok is not None and head_ok.returncode == 0:
-        return "HEAD"
-    return ""
-
-
-def git_diff_hunks(
-    repo_root: Path,
-    *,
-    base_ref: str = "HEAD",
-    untracked_paths: list[str] | None = None,
-) -> tuple[dict[str, set[int]], list[tuple[str, int, str]]]:
-    """Return `(changed_lines_by_rel, added_lines)` across working tree + staged diff + untracked files."""
-    changed_lines: dict[str, set[int]] = {}
-    added_lines: list[tuple[str, int, str]] = []
-
-    resolved_base = _resolve_diff_base(repo_root, base_ref)
-    if resolved_base:
-        diff_cmds = [["diff", "-U0", "--no-color", resolved_base]]
-    else:
-        diff_cmds = [["diff", "--cached", "-U0", "--no-color"], ["diff", "-U0", "--no-color"]]
-
-    for cmd in diff_cmds:
-        res = run_git(cmd, repo_root, timeout=8.0)
-        if res is None or res.returncode != 0 or not res.stdout:
-            continue
-        cur_file = ""
-        cur_line = 0
-        for raw_line in res.stdout.splitlines():
-            if raw_line.startswith("+++ b/"):
-                cur_file = raw_line[6:].strip()
-                continue
-            if raw_line.startswith("+++ /dev/null"):
-                cur_file = ""
-                continue
-            if raw_line.startswith("@@ "):
-                m = _HUNK_HEADER_RE.match(raw_line)
-                if m:
-                    cur_line = int(m.group(1))
-                continue
-            if not cur_file:
-                continue
-            if raw_line.startswith("+") and not raw_line.startswith("+++"):
-                changed_lines.setdefault(cur_file, set()).add(cur_line)
-                added_lines.append((cur_file, cur_line, raw_line[1:]))
-                cur_line += 1
-            elif not raw_line.startswith("-"):
-                cur_line += 1
-
-    if untracked_paths is None:
-        _, _, untracked_paths = git_porcelain_z(repo_root)
-    for rel in untracked_paths:
-        target = repo_root / rel
-        if not target.is_file():
-            continue
-        try:
-            if target.stat().st_size > _MAX_HASH_FILE_BYTES:
-                continue
-            text = target.read_text(encoding="utf-8-sig", errors="replace")
-        except OSError:
-            continue
-        lines = text.splitlines()
-        if lines:
-            line_set = changed_lines.setdefault(rel, set())
-            for lineno, content in enumerate(lines, start=1):
-                line_set.add(lineno)
-                added_lines.append((rel, lineno, content))
-
-    return changed_lines, added_lines
-
-
-def git_show_file(repo_root: Path, rel_path: str, ref: str = "HEAD") -> str | None:
-    res = run_git(["show", f"{ref}:{rel_path}"], repo_root, timeout=5.0)
-    if res is None or res.returncode != 0:
-        return None
-    return res.stdout
-
-
-def _normalize_slash(raw: str) -> str:
-    norm = raw.replace("\\", "/")
-    if norm.startswith("//?/UNC/"):
-        return "//" + norm[len("//?/UNC/") :]
-    if norm.startswith("//?/"):
-        return norm[len("//?/") :]
-    return norm
-
-
-def _is_windows_abs(path_str: str) -> bool:
-    return (len(path_str) >= 3 and path_str[1] == ":" and path_str[2] == "/") or path_str.startswith("//")
-
-
-def lexical_relpath(raw_path: str, repo_root: Path, cwd: str | None = None) -> str | None:
-    if not raw_path or not raw_path.strip():
-        return None
-    norm_raw = _normalize_slash(raw_path.strip())
-    norm_root = posixpath.normpath(_normalize_slash(str(repo_root))).rstrip("/")
-
-    if norm_raw.startswith("/") or _is_windows_abs(norm_raw):
-        abs_norm = posixpath.normpath(norm_raw)
-    else:
-        if cwd and cwd.strip():
-            norm_cwd = _normalize_slash(cwd.strip())
-            if norm_cwd.startswith("/") or _is_windows_abs(norm_cwd):
-                base_str = posixpath.normpath(norm_cwd)
-            else:
-                base_str = posixpath.normpath(f"{norm_root}/{norm_cwd}")
-        else:
-            base_str = norm_root
-        abs_norm = posixpath.normpath(f"{base_str.rstrip('/')}/{norm_raw}")
-
-    case_fold = sys.platform == "win32" or _is_windows_abs(abs_norm) or _is_windows_abs(norm_root)
-    cmp_abs = abs_norm.lower() if case_fold else abs_norm
-    cmp_root = norm_root.lower() if case_fold else norm_root
-
-    if cmp_abs == cmp_root:
-        return "."
-    if cmp_abs.startswith(cmp_root + "/"):
-        return abs_norm[len(norm_root) + 1 :]
-
-    try:
-        if not repo_root.exists():
-            return None
-        resolved_root = repo_root.resolve()
-    except OSError:
-        return None
-
-    parts = abs_norm.split("/")
-    for idx in range(1, len(parts) + 1):
-        cand_str = "/".join(parts[:idx]) or "/"
-        try:
-            cand = Path(cand_str)
-            if cand.exists() and cand.resolve() == resolved_root:
-                suffix = "/".join(parts[idx:])
-                return suffix or "."
-        except OSError:
-            continue
-    return None
-
-
 def log_telemetry(repo_root: Path, record: dict[str, Any]) -> None:
     if not telemetry_enabled():
         return
@@ -601,7 +371,6 @@ def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[
         "failures": [],
         "advisories": [],
         "context": [],
-        "skip_code_checks": False,
         "check_id": "",
     }
     for plugin in plugins:
@@ -621,8 +390,158 @@ def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[
             vals = res.get(key)
             if isinstance(vals, list):
                 merged[key].extend(str(v) for v in vals if v)
-        if res.get("skip_code_checks"):
-            merged["skip_code_checks"] = True
         if res.get("check_id") and not merged["check_id"]:
             merged["check_id"] = str(res["check_id"])
     return merged
+
+
+def _is_skipped(check_id: str, config: dict[str, Any]) -> bool:
+    skip = config.get("skip")
+    return isinstance(skip, list) and check_id in skip
+
+
+def _is_plan_or_doc_only(rel_paths: list[str]) -> bool:
+    if not rel_paths:
+        return False
+    return all(Path(rel).suffix.lower() in _PLAN_DOC_EXTENSIONS for rel in rel_paths)
+
+
+def run_session_start(
+    event: HookEvent,
+    repo_root: Path,
+    config: dict[str, Any],
+    plugins: list[Any],
+) -> HookDecision:
+    ensure_session_baseline(repo_root, event.session_id, event.harness, force_refresh=True)
+    if config.get("profile") == "off" or _is_skipped("session-start", config):
+        return HookDecision(action="allow")
+
+    ctx = {"repo_root": repo_root, "config": config}
+    plug = invoke_plugins(plugins, "on_session_start", event, ctx)
+    if plug["context"]:
+        return HookDecision(
+            action="advise",
+            check_id=plug["check_id"] or "session-start",
+            additional_context="\n".join(plug["context"]),
+        )
+    return HookDecision(action="allow")
+
+
+def run_pre_compact(
+    event: HookEvent,
+    repo_root: Path,
+    config: dict[str, Any],
+    plugins: list[Any],
+) -> HookDecision:
+    if config.get("profile") == "off" or _is_skipped("pre-compact", config):
+        return HookDecision(action="allow")
+
+    baseline = load_session_baseline(repo_root, event.session_id, event.harness)
+    changed = detect_changed_since_baseline(repo_root, baseline)
+    if not changed:
+        _porcelain, dirty_paths, _untracked = git_porcelain_z(repo_root)
+        changed = dirty_paths
+
+    ctx = {
+        "repo_root": repo_root,
+        "config": config,
+        "session_edits": changed,
+    }
+    plug = invoke_plugins(plugins, "on_pre_compact", event, ctx)
+    if plug["context"]:
+        text = "\n".join(plug["context"])
+        return HookDecision(
+            action="advise",
+            check_id=plug["check_id"] or "pre-compact",
+            additional_context=text,
+            plain_stdout=text,
+        )
+    return HookDecision(action="allow")
+
+
+def run_stop_gate(
+    event: HookEvent,
+    repo_root: Path,
+    config: dict[str, Any],
+    plugins: list[Any],
+) -> HookDecision:
+    if config.get("profile") == "off" or _is_skipped("stop-gate", config) or not plugins:
+        return HookDecision(action="allow")
+
+    stop_cfg = config.get("stop", {})
+    max_loops = int(stop_cfg.get("max_loops", 2))
+    if max_loops <= 0:
+        return HookDecision(action="allow")
+
+    # Layer 1: fast bypasses (subagent, active-subagent yield, non-normal termination, plan mode).
+    if event.is_subagent:
+        return HookDecision(action="allow")
+    if event.termination_reason and event.termination_reason in _NON_NORMAL_REASONS:
+        return HookDecision(action="allow")
+
+    state = load_session_state(repo_root, event.session_id, event.harness)
+    bypass_sub = str(stop_cfg.get("bypass_when_subagent_active", "auto"))
+    if bypass_sub in ("auto", "always") and event.has_active_subagents:
+        return HookDecision(action="allow", check_id="subagent-active-bypass")
+
+    plan_behavior = str(stop_cfg.get("plan_only_behavior", "skip"))
+    if event.permission_mode.lower() == "plan" and plan_behavior == "skip":
+        return HookDecision(action="allow", check_id="plan-mode-bypass")
+
+    porcelain, dirty_paths, untracked_paths = git_porcelain_z(repo_root)
+    if not porcelain.strip():
+        return HookDecision(action="allow")
+
+    baseline = load_session_baseline(repo_root, event.session_id, event.harness)
+    changed = detect_changed_since_baseline(repo_root, baseline)
+    dirty_set = set(dirty_paths)
+    scoped_paths = [p for p in changed if p in dirty_set] if changed else list(dirty_paths)
+    if not scoped_paths:
+        return HookDecision(action="allow")
+
+    plan_or_doc_only = _is_plan_or_doc_only(scoped_paths)
+
+    # Layer 2: unchanged-tree zero-progress circuit breaker & pass cache.
+    tree_hash = compute_tree_hash(repo_root, porcelain, untracked_paths, scoped_paths)
+    if tree_hash in (state.get("last_passed_hash"), state.get("last_blocked_hash")):
+        return HookDecision(action="allow", check_id="unchanged-tree-bypass")
+
+    ctx = {
+        "repo_root": repo_root,
+        "config": config,
+        "scoped_paths": scoped_paths,
+        "plan_only": plan_or_doc_only or event.permission_mode.lower() == "plan",
+    }
+    plug = invoke_plugins(plugins, "on_stop", event, ctx)
+    failures = plug["failures"]
+    advisories = plug["advisories"]
+
+    # Layer 3: bounded retry counter (`max_loops`), resilient to harnesses with `continuationActive: false`.
+    if failures:
+        prior_blocks = int(state.get("consecutive_blocks", 0) or 0)
+        effective_blocks = max(prior_blocks, event.loop_count, 1 if event.stop_hook_active else 0)
+        state["last_blocked_hash"] = tree_hash
+        if effective_blocks >= max_loops:
+            state["consecutive_blocks"] = 0
+            save_session_state(repo_root, event.session_id, event.harness, state)
+            msg = (
+                f"Stop gate reached max_loops ({max_loops}); allowing stop with remaining failures:\n\n"
+                + "\n\n".join(failures)
+            )
+            return HookDecision(action="advise", check_id="stop-max-loops", system_message=msg)
+
+        state["consecutive_blocks"] = effective_blocks + 1
+        save_session_state(repo_root, event.session_id, event.harness, state)
+        reason = "Stop gate found verification failures:\n\n" + "\n\n".join(failures)
+        if advisories:
+            reason += "\n\nAdvisories:\n- " + "\n- ".join(advisories[:5])
+        return HookDecision(action="block", check_id=plug["check_id"] or "stop-gate", reason=reason)
+
+    state["consecutive_blocks"] = 0
+    state["last_passed_hash"] = tree_hash
+    save_session_state(repo_root, event.session_id, event.harness, state)
+
+    if advisories:
+        summary = "BMAD hook advisories:\n- " + "\n- ".join(advisories[:5])
+        return HookDecision(action="advise", check_id="stop-advisory", system_message=summary)
+    return HookDecision(action="allow")

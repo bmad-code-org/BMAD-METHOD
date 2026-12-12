@@ -2,10 +2,12 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Static 4-platform hook shim generator and non-destructive JSON merger for consumer projects.
+"""Static 4-platform lifecycle hook shim generator and non-destructive JSON merger for consumer projects.
 
-Generates static shims targeting `_bmad/scripts/hooks/cli.py` across Claude Code, Antigravity,
-Codex, and Cursor so tuning `_bmad/custom/hooks.toml` never invalidates Codex `trusted_hash`.
+Generates static shims targeting `_bmad/scripts/hooks/cli.py` for lifecycle events only
+(`SessionStart`, `PreCompact` where supported, and `Stop` — zero tool-call shims) across
+Claude Code, Antigravity, Codex, and Cursor so tuning `_bmad/custom/hooks.toml` never
+invalidates Codex `trusted_hash` approvals.
 
 Usage:
   uv run _bmad/scripts/hooks/sync_hooks.py --project-root <path> --write
@@ -31,6 +33,9 @@ from config import HARNESS_NAMES, load_hooks_config  # noqa: E402
 
 BMAD_COMMAND_MARKER = "_bmad/scripts/hooks/cli.py"
 ANTIGRAVITY_HOOK_KEY = "bmad-hooks"
+
+_RETIRED_CLAUDE_CODEX_EVENTS = ("PreToolUse", "PostToolUse")
+_RETIRED_CURSOR_EVENTS = ("beforeShellExecution", "preToolUse", "postToolUse", "afterFileEdit")
 
 
 def platform_files(project_root: Path) -> dict[str, Path]:
@@ -82,30 +87,6 @@ def desired_claude_hooks() -> dict[str, list[dict[str, Any]]]:
                 ]
             }
         ],
-        "PreToolUse": [
-            {
-                "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": _cmd("claude", "pre_tool_use"),
-                        "timeout": 10,
-                    }
-                ],
-            }
-        ],
-        "PostToolUse": [
-            {
-                "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": _cmd("claude", "post_tool_use"),
-                        "timeout": 10,
-                    }
-                ],
-            }
-        ],
         "PreCompact": [
             {
                 "hooks": [
@@ -123,7 +104,7 @@ def desired_claude_hooks() -> dict[str, list[dict[str, Any]]]:
                     {
                         "type": "command",
                         "command": _cmd("claude", "stop"),
-                        "timeout": 45,
+                        "timeout": 30,
                     }
                 ]
             }
@@ -140,35 +121,11 @@ def desired_antigravity_entry() -> dict[str, Any]:
                 "timeout": 10,
             }
         ],
-        "PreToolUse": [
-            {
-                "matcher": "run_command|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": _cmd("antigravity", "pre_tool_use", relative_prefix="../"),
-                        "timeout": 10,
-                    }
-                ],
-            }
-        ],
-        "PostToolUse": [
-            {
-                "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": _cmd("antigravity", "post_tool_use", relative_prefix="../"),
-                        "timeout": 10,
-                    }
-                ],
-            }
-        ],
         "Stop": [
             {
                 "type": "command",
                 "command": _cmd("antigravity", "stop", relative_prefix="../"),
-                "timeout": 45,
+                "timeout": 30,
             }
         ],
     }
@@ -187,37 +144,13 @@ def desired_codex_hooks() -> dict[str, list[dict[str, Any]]]:
                 ]
             }
         ],
-        "PreToolUse": [
-            {
-                "matcher": "Bash|apply_patch",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": _cmd("codex", "pre_tool_use"),
-                        "timeout": 10,
-                    }
-                ],
-            }
-        ],
-        "PostToolUse": [
-            {
-                "matcher": "Bash|apply_patch",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": _cmd("codex", "post_tool_use"),
-                        "timeout": 10,
-                    }
-                ],
-            }
-        ],
         "Stop": [
             {
                 "hooks": [
                     {
                         "type": "command",
                         "command": _cmd("codex", "stop"),
-                        "timeout": 45,
+                        "timeout": 30,
                     }
                 ]
             }
@@ -233,31 +166,11 @@ def desired_cursor_hooks(*, max_loops: int = 2) -> dict[str, list[dict[str, Any]
                 "timeout": 10,
             }
         ],
-        "beforeShellExecution": [
-            {
-                "command": _cmd("cursor", "pre_tool_use"),
-                "timeout": 10,
-            }
-        ],
-        "preToolUse": [
-            {
-                "command": _cmd("cursor", "pre_tool_use"),
-                "matcher": "Write|Edit|StrReplace|Delete",
-                "timeout": 10,
-            }
-        ],
-        "postToolUse": [
-            {
-                "command": _cmd("cursor", "post_tool_use"),
-                "matcher": "Write|Edit|StrReplace|Delete",
-                "timeout": 10,
-            }
-        ],
         "stop": [
             {
                 "command": _cmd("cursor", "stop"),
                 "loop_limit": max(1, max_loops),
-                "timeout": 45,
+                "timeout": 30,
             }
         ],
     }
@@ -291,6 +204,17 @@ def _merge_event_list(existing: Any, managed: list[dict[str, Any]]) -> list[dict
     return [*preserved, *copy.deepcopy(managed)]
 
 
+def _strip_retired_events(merged_hooks: dict[str, Any], retired_events: tuple[str, ...]) -> None:
+    for event_name in retired_events:
+        if event_name not in merged_hooks:
+            continue
+        remaining = _merge_event_list(merged_hooks.get(event_name), [])
+        if remaining:
+            merged_hooks[event_name] = remaining
+        else:
+            merged_hooks.pop(event_name, None)
+
+
 def merge_platform_config(
     platform: str,
     existing: dict[str, Any] | None,
@@ -307,12 +231,7 @@ def merge_platform_config(
         base.setdefault("version", 1)
         hooks_map = base.get("hooks") if isinstance(base.get("hooks"), dict) else {}
         merged_hooks = copy.deepcopy(hooks_map)
-        if "afterFileEdit" in merged_hooks:
-            remaining = _merge_event_list(merged_hooks.get("afterFileEdit"), [])
-            if remaining:
-                merged_hooks["afterFileEdit"] = remaining
-            else:
-                merged_hooks.pop("afterFileEdit", None)
+        _strip_retired_events(merged_hooks, _RETIRED_CURSOR_EVENTS)
         for event_name, entries in desired_cursor_hooks(max_loops=max_loops).items():
             merged_hooks[event_name] = _merge_event_list(merged_hooks.get(event_name), entries)
         base["hooks"] = merged_hooks
@@ -322,6 +241,7 @@ def merge_platform_config(
         desired = desired_claude_hooks() if platform == "claude" else desired_codex_hooks()
         hooks_map = base.get("hooks") if isinstance(base.get("hooks"), dict) else {}
         merged_hooks = copy.deepcopy(hooks_map)
+        _strip_retired_events(merged_hooks, _RETIRED_CLAUDE_CODEX_EVENTS)
         for event_name, entries in desired.items():
             merged_hooks[event_name] = _merge_event_list(merged_hooks.get(event_name), entries)
         base["hooks"] = merged_hooks

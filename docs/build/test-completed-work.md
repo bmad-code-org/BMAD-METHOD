@@ -36,12 +36,12 @@ Open a **fresh chat** and ask `bmad-agent-dev` to add API or end-to-end coverage
 
 Amelia inspects your existing test setup, writes deterministic behavior tests at public seams (avoiding tautological checks, mocked-away integration logic, or skipped assertions), runs the suite, and reports exact pass/fail evidence.
 
-## Pair with Deterministic Hooks
+## Pair with Lifecycle Hooks
 
-Configure `_bmad/custom/hooks.toml` through `bmad-customize` so every coding session enforces:
+Configure `_bmad/custom/hooks.toml` through `bmad-customize` so every ticketed coding session enforces:
 
-- Pre-tool guards against weakening analyzer configs or adding unexplained linter/type suppressions
-- `Stop` checks that scan for newly introduced test skips or unimplemented stubs and run scoped test commands automatically across Claude Code, Antigravity, Codex, and Cursor
+- `Stop` verification of terminal ticket status, plan invariants, and verbatim non-placeholder AC proof across Claude Code, Antigravity, Codex, and Cursor
+- Compaction context survival (`PreCompact` and `SessionStart`) so active ticket IDs and baselines survive long sessions
 
 ## When to Use TEA
 

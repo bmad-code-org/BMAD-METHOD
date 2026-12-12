@@ -13,7 +13,7 @@ This page specifies the exact machine contract between an external orchestrator 
 
 ### Harness and Subagent Portability
 
-Default `review = "terse"` runs inline in the session with zero subagents, so headless CI and harnesses without nested subagent support execute cleanly without blocking. When configured with `review = "fresh-context"` or `review = "cross-model"`, Amelia dispatches a single bounded blind reviewer passing pointers only (diff, named caller files, verbatim contract, and `.git/bmad-hooks/advisory.md` when present).
+Default `review = "terse"` runs inline in the session with zero subagents, so headless CI and harnesses without nested subagent support execute cleanly without blocking. When configured with `review = "fresh-context"` or `review = "cross-model"`, Amelia dispatches a single bounded blind reviewer passing pointers only (diff, named caller files, and verbatim contract).
 
 ### Version Control and `NO_VCS`
 
@@ -85,7 +85,7 @@ On completion, Amelia closes with a compact machine-readable summary naming the 
 
 ## Deterministic Stop-Gate Hooks
 
-Orchestrators and teams can pair `bmad-agent-dev` (`auto`) with repository hooks in `_bmad/custom/hooks.toml` (synced via `_bmad/scripts/hooks/sync_hooks.py --write` across Claude Code, Antigravity, Codex, and Cursor). The `method` hook plugin (`_bmad/method/scripts/hooks/hook_checks_method.py`) deterministically verifies `status: built|blocked`, `baseline_revision`, and non-placeholder verbatim AC proof at `Stop` before the session exits, while built-in core hooks enforce analyzer config integrity, unexplained suppression blocking, test-skip scanning, and bounded retry safety.
+Orchestrators and teams can pair `bmad-agent-dev` (`auto`) with lifecycle hooks in `_bmad/custom/hooks.toml` (synced via `_bmad/scripts/hooks/sync_hooks.py --write` across Claude Code, Antigravity, Codex, and Cursor). The `method` hook plugin (`_bmad/method/scripts/hooks/hook_checks_method.py`) deterministically verifies `status: built|blocked`, `baseline_revision`, and non-placeholder verbatim AC proof at `Stop` before the session exits, preserves active ticket state across compaction (`PreCompact` and `SessionStart`), and enforces bounded retry safety (`max_loops`).
 
 ## Orchestrator Responsibilities
 

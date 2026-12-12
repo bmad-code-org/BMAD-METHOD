@@ -75,8 +75,8 @@ Once approved, Amelia marks ticketed work `in-progress` via `tickets.py mark <re
 
 She then runs up to `max_loops` (default `2`) verification and review passes with a 2-strike brake:
 
-- **Deterministic checks and hooks:** Runs `verify_commands` or scoped `AGENTS.md`/manifest checks plus cumulative tests, honoring repository hooks configured in `_bmad/custom/hooks.toml` (pre-tool config-tamper and unexplained-suppression guards, plus `Stop` checks across Claude Code, Antigravity, Codex, and Cursor).
-- **Bounded review (`review` selector):** Defaults to `terse` (inline 8-lens pass over `git diff` plus any `.git/bmad-hooks/advisory.md` advisories, zero subagents, zero padded finding quotas). Set `fresh-context` or `cross-model` for a single blind pointer-only reviewer, or `none` for throwaway spikes.
+- **Deterministic checks and hooks:** Runs `verify_commands` or scoped `AGENTS.md`/manifest checks plus cumulative tests, honoring repository lifecycle hooks configured in `_bmad/custom/hooks.toml` (ticket status, plan invariants, and verbatim AC proof at `Stop`, plus compaction context survival across Claude Code, Antigravity, Codex, and Cursor).
+- **Bounded review (`review` selector):** Defaults to `terse` (inline 8-lens pass over `git diff`, zero subagents, zero padded finding quotas). Set `fresh-context` or `cross-model` for a single blind pointer-only reviewer, or `none` for throwaway spikes.
 - **Exhausted loops:** If checks stay red after `max_loops`, Amelia records `status: blocked` with `blocked_reason` and failing output, and stops.
 
 For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).

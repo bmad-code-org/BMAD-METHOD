@@ -299,7 +299,9 @@ class ShellGuardTest(unittest.TestCase):
             # Foreign (non-BMAD) git repo on `main` must NOT be blocked by BMAD's `main` guard!
             foreign = base / "foreign"
             foreign.mkdir()
-            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=foreign, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "init", "-q", "-b", "main"], cwd=foreign, env=clean_env, check=True, capture_output=True
+            )
             self.assertEqual(check_shell_command("git commit -m 'feat: x'", REPO_ROOT, str(foreign)).action, "allow")
 
             # Simulated BMAD checkout at `base/a/b`: successive `-C a -C b` resolves to it and blocks `main`.
@@ -311,16 +313,19 @@ class ShellGuardTest(unittest.TestCase):
                 ["git", "config", "user.email", "t@e.com"],
                 ["git", "config", "user.name", "T"],
             ):
-                subprocess.run(cmd, cwd=nested, check=True, capture_output=True)
+                subprocess.run(cmd, cwd=nested, env=clean_env, check=True, capture_output=True)
             res = check_shell_command("git -C a -C b commit -m 'feat: x'", base, str(base))
             self.assertEqual(res.action, "block")
             self.assertEqual(res.check_id, "main-commit")
 
             # Feature branch with `remote.origin.push = HEAD:refs/heads/main` blocks bare `git push origin`.
-            subprocess.run(["git", "checkout", "-q", "-b", "feat/safe"], cwd=nested, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "checkout", "-q", "-b", "feat/safe"], cwd=nested, env=clean_env, check=True, capture_output=True
+            )
             subprocess.run(
                 ["git", "config", "remote.origin.push", "HEAD:refs/heads/main"],
                 cwd=nested,
+                env=clean_env,
                 check=True,
                 capture_output=True,
             )
@@ -491,7 +496,9 @@ class ShellGuardTest(unittest.TestCase):
             nested = base / "repo"
             (nested / "tools" / "hooks").mkdir(parents=True)
             (nested / "tools" / "hooks" / "cli.py").write_text("# marker\n", encoding="utf-8", newline="\n")
-            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=nested, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "init", "-q", "-b", "main"], cwd=nested, env=clean_env, check=True, capture_output=True
+            )
             res = check_shell_command(f"git -C{nested} commit -m 'feat: x'", base, str(base))
             self.assertEqual(res.action, "block")
             self.assertEqual(res.check_id, "main-commit")
@@ -740,21 +747,37 @@ class CommitMsgAndPrePushTest(unittest.TestCase):
                 ["git", "config", "user.name", "Test"],
                 ["git", "config", "commit.gpgsign", "false"],
             ):
-                subprocess.run(cmd, cwd=root, check=True, capture_output=True)
+                subprocess.run(cmd, cwd=root, env=clean_env, check=True, capture_output=True)
             (root / "README.md").write_text("# init\n", encoding="utf-8", newline="\n")
-            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "chore: init"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, env=clean_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "chore: init"], cwd=root, env=clean_env, check=True
+            )
             base_sha = subprocess.run(
-                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True, encoding="utf-8"
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                env=clean_env,
+                check=True,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
             ).stdout.strip()
 
             page = root / "docs-site" / "café page.md"
             page.parent.mkdir(parents=True)
             page.write_text("# café\n", encoding="utf-8", newline="\n")
-            subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "docs: add page"], cwd=root, check=True)
+            subprocess.run(["git", "add", "."], cwd=root, env=clean_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "docs: add page"], cwd=root, env=clean_env, check=True
+            )
             head_sha = subprocess.run(
-                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True, encoding="utf-8"
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                env=clean_env,
+                check=True,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
             ).stdout.strip()
 
             updates = [("refs/heads/feat", head_sha, "refs/heads/feat", base_sha)]
@@ -843,19 +866,21 @@ class StopGateTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def _init_temp_repo(self, root: Path) -> None:
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         for cmd in (
             ["git", "init", "-q"],
             ["git", "config", "user.email", "test@example.com"],
             ["git", "config", "user.name", "Test"],
             ["git", "config", "commit.gpgsign", "false"],
         ):
-            subprocess.run(cmd, cwd=root, check=True, capture_output=True)
+            subprocess.run(cmd, cwd=root, env=clean_env, check=True, capture_output=True)
         (root / "pyproject.toml").write_text('[project]\nrequires-python = ">=3.11"\n', encoding="utf-8", newline="\n")
         (root / "README.md").write_text("# demo\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)
+        subprocess.run(["git", "add", "."], cwd=root, env=clean_env, check=True, capture_output=True)
         subprocess.run(
             ["git", "commit", "-q", "--no-verify", "-m", "chore: init"],
             cwd=root,
+            env=clean_env,
             check=True,
             capture_output=True,
         )

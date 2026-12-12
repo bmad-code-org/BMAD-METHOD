@@ -2,12 +2,11 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Unified stdlib-only CLI entrypoint invoked by all 4 consumer platform hook shims.
+"""Unified stdlib-only CLI entrypoint invoked by all 4 consumer platform lifecycle hook shims.
 
 Usage:
-  uv run --no-cache --no-project _bmad/scripts/hooks/cli.py --harness <claude|antigravity|codex|cursor> --event <event>
+  uv run --no-cache --no-project _bmad/scripts/hooks/cli.py --harness <claude|antigravity|codex|cursor> --event <session_start|pre_compact|stop>
   uv run --no-cache --no-project _bmad/scripts/hooks/cli.py --stats [--project-root <path>]
-  uv run --no-cache --no-project _bmad/scripts/hooks/cli.py --report-advisory [--project-root <path>]
 """
 
 from __future__ import annotations
@@ -81,24 +80,17 @@ from adapter import (  # noqa: E402
     parse_event,
     should_dedup_cursor_claude,
 )
-from checks_core import (  # noqa: E402
-    collect_advisories,
-    run_post_tool_use,
-    run_pre_compact,
-    run_pre_tool_use,
-    run_session_start,
-    run_stop_gate,
-)
 from config import load_hooks_config  # noqa: E402
 from engine import (  # noqa: E402
     debug_enabled,
     discover_plugins,
     find_project_root,
-    git_porcelain_z,
     hooks_disabled,
     log_telemetry,
+    run_pre_compact,
+    run_session_start,
+    run_stop_gate,
     telemetry_path,
-    write_advisory,
 )
 
 
@@ -139,23 +131,7 @@ def _print_stats(project_root: Path) -> int:
     return 0
 
 
-def _report_advisory(project_root: Path) -> int:
-    cfg = load_hooks_config(project_root)["config"]
-    _porcelain, dirty_paths, _untracked = git_porcelain_z(project_root)
-    advisories = collect_advisories(project_root, dirty_paths, cfg)
-    adv_file = write_advisory(project_root, advisories)
-    if adv_file is not None and adv_file.is_file():
-        sys.stdout.write(adv_file.read_text(encoding="utf-8-sig"))
-    else:
-        sys.stdout.write("No quality advisories.\n")
-    return 0
-
-
 def _dispatch(event_obj: Any, project_root: Path, config: dict[str, Any], plugins: list[Any]) -> HookDecision:
-    if event_obj.event == "pre_tool_use":
-        return run_pre_tool_use(event_obj, project_root, config, plugins)
-    if event_obj.event == "post_tool_use":
-        return run_post_tool_use(event_obj, project_root, config, plugins)
     if event_obj.event == "session_start":
         return run_session_start(event_obj, project_root, config, plugins)
     if event_obj.event == "pre_compact":
@@ -167,22 +143,19 @@ def _dispatch(event_obj: Any, project_root: Path, config: dict[str, Any], plugin
 
 def main(argv: list[str] | None = None) -> int:
     _reconfigure_stdio()
-    parser = argparse.ArgumentParser(description="BMAD cross-platform offline consumer hook runner.")
+    parser = argparse.ArgumentParser(description="BMAD cross-platform offline consumer lifecycle hook runner.")
     parser.add_argument("--harness", choices=sorted(HARNESSES), help="Calling agent harness")
     parser.add_argument("--event", choices=sorted(EVENTS), help="Canonical lifecycle event")
     parser.add_argument("--project-root", type=Path, default=None, help="Override project root")
     parser.add_argument("--stats", action="store_true", help="Print local hook telemetry summary")
-    parser.add_argument("--report-advisory", action="store_true", help="Emit diff-scoped quality advisories")
     args = parser.parse_args(argv)
 
     default_root = args.project_root.expanduser().resolve() if args.project_root else find_project_root()
 
     if args.stats:
         return _print_stats(default_root)
-    if args.report_advisory:
-        return _report_advisory(default_root)
     if not args.harness or not args.event:
-        parser.error("--harness and --event are required unless --stats or --report-advisory is given")
+        parser.error("--harness and --event are required unless --stats is given")
 
     if hooks_disabled():
         code, stdout_str, stderr_str = format_response(args.harness, args.event, HookDecision(action="allow"))

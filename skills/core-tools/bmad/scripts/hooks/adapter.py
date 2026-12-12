@@ -2,45 +2,25 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Cross-platform hook I/O adapter for Claude Code, Antigravity, Codex, and Cursor.
+"""Cross-platform lifecycle hook I/O adapter for Claude Code, Antigravity, Codex, and Cursor.
 
-Normalizes stdin payloads into a canonical HookEvent and formats HookDecision
-outputs into each harness's strict wire schema. Stdlib-only and 100% module-agnostic.
+Normalizes stdin payloads for `session_start`, `pre_compact`, and `stop` into a canonical
+HookEvent and formats HookDecision outputs into each harness's strict wire schema.
+Stdlib-only and 100% module-agnostic.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 HARNESSES = frozenset({"claude", "antigravity", "codex", "cursor"})
-EVENTS = frozenset({"session_start", "pre_tool_use", "post_tool_use", "pre_compact", "stop"})
+EVENTS = frozenset({"session_start", "pre_compact", "stop"})
 
-_SHELL_TOOLS = frozenset({"bash", "powershell", "run_command", "shell", "shell_command"})
-_EDIT_TOOLS = frozenset(
-    {
-        "edit",
-        "write",
-        "multiedit",
-        "notebookedit",
-        "edit_file",
-        "write_file",
-        "write_to_file",
-        "replace_file_content",
-        "multi_replace_file_content",
-        "strreplace",
-        "delete",
-        "apply_patch",
-    }
-)
-_SUBAGENT_TOOLS = frozenset({"invoke_subagent", "agent", "task", "spawn_agent"})
-
-_PATCH_HEADER_RE = re.compile(r"^\*\*\* (?:(?:Update|Add|Delete) File|Move to): (.+?)\s*$", re.MULTILINE)
 _WAITING_SUBAGENT_REASONS = frozenset(
     {"WAITING_FOR_SUBAGENT", "WAITING_FOR_BACKGROUND_TASKS", "SUBAGENT_PENDING", "YIELDING"}
 )
@@ -50,10 +30,6 @@ _WAITING_SUBAGENT_REASONS = frozenset(
 class HookEvent:
     harness: str
     event: str
-    tool_name: str = ""
-    canonical_tool: str = ""
-    command: str = ""
-    file_paths: tuple[str, ...] = ()
     cwd: str = ""
     session_id: str = ""
     stop_hook_active: bool = False
@@ -125,74 +101,12 @@ def _safe_int(value: Any, default: int = 0) -> int:
         return default
 
 
-def extract_apply_patch_paths(patch_text: str) -> list[str]:
-    """Extract only target/destination paths from apply_patch headers, ignoring hunk bodies."""
-    if not patch_text:
-        return []
-    paths: list[str] = []
-    for match in _PATCH_HEADER_RE.finditer(patch_text):
-        path = match.group(1).strip()
-        if path and path not in paths:
-            paths.append(path)
-    return paths
-
-
-def _canonical_tool(tool_name: str, harness: str, event: str, payload: dict[str, Any]) -> str:
-    lower = tool_name.lower()
-    if lower in _SHELL_TOOLS:
-        return "shell"
-    if lower in _EDIT_TOOLS:
-        return "edit"
-    if lower in _SUBAGENT_TOOLS:
-        return "subagent"
-    if harness == "cursor":
-        hook_name = str(payload.get("hook_event_name") or "")
-        if hook_name == "beforeShellExecution" or (event == "pre_tool_use" and "command" in payload):
-            return "shell"
-        if hook_name in ("afterFileEdit", "postToolUse"):
-            return "edit"
-    return lower
-
-
 def _extract_str(mapping: dict[str, Any], *keys: str) -> str:
     for key in keys:
         val = mapping.get(key)
         if isinstance(val, str) and val:
             return val
     return ""
-
-
-def _extract_file_paths(tool_name: str, tool_input: dict[str, Any], payload: dict[str, Any]) -> list[str]:
-    paths: list[str] = []
-
-    def _add(val: Any) -> None:
-        if isinstance(val, str) and val.strip():
-            cleaned = val.strip()
-            if cleaned not in paths:
-                paths.append(cleaned)
-
-    if tool_name.lower() == "apply_patch":
-        patch_text = _extract_str(tool_input, "input", "patch", "raw_input", "command")
-        if not patch_text and isinstance(payload.get("tool_input"), str):
-            patch_text = payload["tool_input"]
-        for path in extract_apply_patch_paths(patch_text):
-            _add(path)
-        for key in ("file_path", "path"):
-            _add(tool_input.get(key))
-        return paths
-
-    for source in (tool_input, payload):
-        for key in ("file_path", "FilePath", "Path", "path", "TargetFile", "notebook_path", "target_file"):
-            _add(source.get(key))
-        for list_key in ("files", "edits"):
-            entries = source.get(list_key)
-            if isinstance(entries, list):
-                for entry in entries:
-                    if isinstance(entry, str):
-                        _add(entry)
-                    elif isinstance(entry, dict):
-                        _add(entry.get("file_path") or entry.get("path") or entry.get("Path"))
-    return paths
 
 
 def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
@@ -205,13 +119,8 @@ def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
     env_subagent_active = os.environ.get("BMAD_SUBAGENT_ACTIVE", "").strip().lower() in {"1", "true", "yes"}
 
     if harness == "antigravity":
-        tool_call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
-        tool_name = str(tool_call.get("name") or "")
-        tool_args = tool_call.get("args") if isinstance(tool_call.get("args"), dict) else {}
-        command = _extract_str(tool_args, "CommandLine", "command")
-        file_paths = _extract_file_paths(tool_name, tool_args, payload)
         workspace_paths = payload.get("workspacePaths")
-        cwd = _extract_str(tool_args, "Cwd", "cwd") or _extract_str(payload, "cwd")
+        cwd = _extract_str(payload, "cwd")
         if not cwd and isinstance(workspace_paths, list) and workspace_paths and isinstance(workspace_paths[0], str):
             cwd = workspace_paths[0]
         session_id = _extract_str(payload, "conversationId")
@@ -230,10 +139,6 @@ def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
         return HookEvent(
             harness=harness,
             event=event,
-            tool_name=tool_name,
-            canonical_tool=_canonical_tool(tool_name, harness, event, payload),
-            command=command,
-            file_paths=tuple(file_paths),
             cwd=cwd,
             session_id=session_id,
             stop_hook_active=stop_active,
@@ -245,15 +150,6 @@ def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
             source=str(payload.get("source") or ""),
             raw=payload,
         )
-
-    tool_name = str(payload.get("tool_name") or "")
-    raw_tool_input = payload.get("tool_input")
-    tool_input = raw_tool_input if isinstance(raw_tool_input, dict) else {}
-    canonical = _canonical_tool(tool_name, harness, event, payload)
-    command = (
-        (_extract_str(tool_input, "command", "cmd") or _extract_str(payload, "command")) if canonical == "shell" else ""
-    )
-    file_paths = _extract_file_paths(tool_name, tool_input, payload)
 
     cwd = _extract_str(payload, "cwd", "workspace_cwd")
     if not cwd:
@@ -282,10 +178,6 @@ def parse_event(harness: str, event: str, payload: dict[str, Any]) -> HookEvent:
     return HookEvent(
         harness=harness,
         event=event,
-        tool_name=tool_name,
-        canonical_tool=canonical,
-        command=command,
-        file_paths=tuple(file_paths),
         cwd=cwd,
         session_id=session_id,
         stop_hook_active=stop_active,
@@ -306,13 +198,6 @@ def _dump(obj: dict[str, Any]) -> str:
 def format_response(harness: str, event: str, decision: HookDecision) -> tuple[int, str, str]:
     """Translate a canonical HookDecision into `(exit_code, stdout, stderr)` for the target harness."""
     if harness == "antigravity":
-        if event == "pre_tool_use":
-            if decision.action == "block":
-                return 0, _dump({"decision": "deny", "reason": decision.reason}), ""
-            return 0, _dump({"decision": "allow"}), ""
-        if event == "post_tool_use":
-            # Never emit overwriteResult for advisories; it replaces the tool output in Antigravity.
-            return 0, "{}\n", ""
         if event == "session_start":
             msg = decision.additional_context or decision.system_message
             if decision.action == "advise" and msg:
@@ -325,25 +210,6 @@ def format_response(harness: str, event: str, decision: HookDecision) -> tuple[i
         return 0, "{}\n", ""
 
     if harness == "claude":
-        if event == "pre_tool_use":
-            if decision.action == "block":
-                return 2, "", decision.reason + "\n"
-            return 0, "", ""
-        if event == "post_tool_use":
-            if decision.action == "advise" and decision.additional_context:
-                return (
-                    0,
-                    _dump(
-                        {
-                            "hookSpecificOutput": {
-                                "hookEventName": "PostToolUse",
-                                "additionalContext": decision.additional_context,
-                            }
-                        }
-                    ),
-                    "",
-                )
-            return 0, "", ""
         if event == "session_start":
             msg = decision.additional_context or decision.system_message
             if decision.action == "advise" and msg:
@@ -376,25 +242,6 @@ def format_response(harness: str, event: str, decision: HookDecision) -> tuple[i
             return 0, "", ""
 
     if harness == "codex":
-        if event == "pre_tool_use":
-            if decision.action == "block":
-                return 2, "", decision.reason + "\n"
-            return 0, "", ""
-        if event == "post_tool_use":
-            if decision.action == "advise" and decision.additional_context:
-                return (
-                    0,
-                    _dump(
-                        {
-                            "hookSpecificOutput": {
-                                "hookEventName": "PostToolUse",
-                                "additionalContext": decision.additional_context,
-                            }
-                        }
-                    ),
-                    "",
-                )
-            return 0, "", ""
         if event == "session_start":
             msg = decision.additional_context or decision.system_message
             if decision.action == "advise" and msg:
@@ -421,24 +268,6 @@ def format_response(harness: str, event: str, decision: HookDecision) -> tuple[i
             return 0, "", ""
 
     if harness == "cursor":
-        if event == "pre_tool_use":
-            if decision.action == "block":
-                return (
-                    0,
-                    _dump(
-                        {
-                            "permission": "deny",
-                            "user_message": decision.reason,
-                            "agent_message": decision.reason,
-                        }
-                    ),
-                    "",
-                )
-            return 0, _dump({"permission": "allow"}), ""
-        if event == "post_tool_use":
-            if decision.action == "advise" and decision.additional_context:
-                return 0, _dump({"additional_context": decision.additional_context}), ""
-            return 0, "{}\n", ""
         if event == "session_start":
             msg = decision.additional_context or decision.system_message
             if decision.action == "advise" and msg:
