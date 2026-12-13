@@ -194,7 +194,8 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | `bmad-code-review` | Review code changes in `terse`, `fresh-context`, or `cross-model` mode and triage findings | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
 | `bmad-retrospective` | Review a completed epic against its evidence and decide whether to accept it | [Finish an Epic](../learn/finish-an-epic.md) |
-| `bmad-build` *(deprecated alias)* | Slash-command-only alias forwarding directly to `bmad-agent-dev` | [Build a Change](../build/build-a-change.md) |
+| `bmad-build` | Direct slash-command interactive build runner (upgraded and integrated into `bmad-agent-dev`) | [Build a Change](../build/build-a-change.md) |
+| `bmad-build-auto` | Direct slash-command autonomous build runner (upgraded and integrated into `bmad-agent-dev` in `auto` mode) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
 
 ## Toolsmith Skills
 

@@ -1,13 +1,13 @@
 ---
 title: "Implementation Skills in Detail"
 when: "bmad-agent-dev (Amelia): LIGHT/HEAVY, auto mode, hooks, AC proof"
-tags: [implementation, bmad-agent-dev, amelia, auto, hooks, contracts, replan, refined-story, bmad-build]
+tags: [implementation, bmad-agent-dev, amelia, auto, hooks, contracts, replan, refined-story, bmad-build, bmad-build-auto]
 related: [method/review-choices, method/ticketing-and-epics, method/preparing-a-repo-for-agents]
 ---
 
 # Implementation Skills in Detail
 
-Amelia (`bmad-agent-dev`) is the single builder for stories, features, bug fixes, and unattended runs: she clarifies intent, plans when needed, implements, tests, reviews, and commits locally (never pushes). `/bmad-build` remains a deprecated slash-command alias forwarding directly to `bmad-agent-dev`.
+Amelia (`bmad-agent-dev`) is the single builder for stories, features, refactors, debugging, bug fixes, and unattended runs: she clarifies intent, plans when needed, implements, tests, reviews, and commits locally (never pushes). `/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners with a one-line notice pointing to `bmad-agent-dev`.
 
 ## Modes, sizing & contract loading
 
@@ -18,6 +18,6 @@ Amelia (`bmad-agent-dev`) is the single builder for stories, features, bug fixes
 
 ## Verification hooks, review & midstream changes
 
-- **Lifecycle hooks:** Configure `_bmad/custom/hooks.toml` (and personal `.user.toml`) through `bmad-customize` (`Hooks`) to verify ticket status, plan invariants, and verbatim AC proof at `Stop` plus compaction context survival (`SessionStart` / `PreCompact`) across Claude Code, Antigravity, Codex, and Cursor (`off` | `light` | `standard` | `strict`).
-- **Bounded review & loops:** Built-in review defaults to `terse` (inline 8-lens checklist against `git diff`), with `fresh-context`, `cross-model`, and `none` options (`method/review-choices`), capped by `max_loops`.
+- **Lifecycle hooks:** Configure `_bmad/custom/hooks.toml` (and personal `.user.toml`) through `bmad-customize` (`Hooks`) to verify ticket status, plan invariants, and verbatim AC proof at `Stop` plus compaction context survival (`SessionStart` / `PreCompact`) across Claude Code, Antigravity, Codex, and Cursor (`off` | `advisory` | `block`).
+- **Bounded review & loops:** Built-in review defaults to `quick` (inline adversarial 8-lens checklist against `git diff`), with `thorough` and `none` options (`method/review-choices`), capped by `max_loops`.
 - **Midstream pivots/blockers:** Start a fresh chat with Sofia (`bmad-agent-po`) to `REPLAN` ("this changed, what now") rather than patching future stories ad hoc.

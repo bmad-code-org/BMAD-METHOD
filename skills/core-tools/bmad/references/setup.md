@@ -60,7 +60,7 @@ Report what changed, `custom_not_renamed` (both files exist: the user merges the
 
 **Lifecycle hooks.** When `hooks.offer_setup` is `true`, ask once whether to enable optional lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`; zero edit-time hooks) for `hooks.detected_harnesses`:
 
-- **Yes:** write `[hooks]\nprofile = "standard"\n` to `{project-root}/_bmad/custom/hooks.toml` and run `uv run "{project-root}/_bmad/scripts/hooks/sync_hooks.py" --project-root "{project-root}" --write` (if `codex` is in `detected_harnesses`, remind them to run `/hooks` once).
+- **Yes:** write `[hooks]\nprofile = "block"\n` to `{project-root}/_bmad/custom/hooks.toml` and run `uv run "{project-root}/_bmad/scripts/hooks/sync_hooks.py" --project-root "{project-root}" --write` (if `codex` is in `detected_harnesses`, remind them to run `/hooks` once).
 - **No:** write `[hooks]\nprofile = "off"\n` to `{project-root}/_bmad/custom/hooks.toml` so future setup runs stay silent, noting they can enable hooks anytime via the `bmad-customize` skill.
 
 **Remove and install.** When a path is `global`, say that deleting it affects every project on this machine.

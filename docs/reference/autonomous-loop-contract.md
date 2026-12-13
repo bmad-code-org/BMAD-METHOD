@@ -13,7 +13,7 @@ This page specifies the exact machine contract between an external orchestrator 
 
 ### Harness and Subagent Portability
 
-Default `review = "terse"` runs inline in the session with zero subagents, so headless CI and harnesses without nested subagent support execute cleanly without blocking. When configured with `review = "fresh-context"` or `review = "cross-model"`, Amelia dispatches a single bounded blind reviewer passing pointers only (diff, named caller files, and verbatim contract).
+Default `review = "quick"` runs inline in the session with zero subagents, so headless CI and harnesses without nested subagent support execute cleanly without blocking. When configured with `review = "thorough"`, Amelia dispatches a single fresh-context blind reviewer subagent passing pointers only (diff, named caller files, and verbatim contract). Use `review = "none"` when an external orchestrator runs `bmad-code-review` or a cross-model review loop outside the build session.
 
 ### Version Control and `NO_VCS`
 
@@ -24,7 +24,7 @@ Version control is recommended but optional:
 
 ## Invocation Contract
 
-Pass `auto` (plus optional `max_loops=<n>`, `review=terse|fresh-context|cross-model|none`, `stop_gate=off|light|standard|strict`) alongside one target:
+Pass `auto` (plus optional `max_loops=<n>`, `review=quick|thorough|none`) alongside one target:
 
 | Input shape | How `bmad-agent-dev` (`auto`) handles it |
 | --- | --- |

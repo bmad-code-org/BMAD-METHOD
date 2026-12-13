@@ -1,11 +1,19 @@
 ---
 name: bmad-build
-description: 'Deprecated: use bmad-agent-dev instead. Slash-command alias forwarding directly to Amelia (bmad-agent-dev).'
+description: 'Direct interactive build workflow. Upgraded and integrated into bmad-agent-dev (Amelia), where all dev capabilities live.'
 disable-model-invocation: true
 ---
 
-Tell the user in one sentence that `/bmad-build` is deprecated and replaced by `bmad-agent-dev` (Amelia), then invoke the `bmad-agent-dev` skill directly with the user's full request intact.
+Run the following command exactly once without changing the current working directory.
 
-Preserve every ticket reference, plan path, specification, and mode intent from the request — pass `auto` or unattended intent straight through to `bmad-agent-dev`.
+Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
+Replace `{skill-root}` with the absolute path to this skill's directory.
 
-If the user asks about existing `_bmad/custom/bmad-build*.toml` overrides, point them to the `bmad-customize` skill to migrate transferable keys to `_bmad/custom/bmad-agent-dev*.toml`.
+```bash
+uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
+```
+
+- When the invocation specifies run parameters, append `--set` flags before running: `auto` / `unattended` / `end-to-end` / `build without asking` / headless / `'Halt after planning.'` -> `--set workflow.mode=auto` (`interactive` -> `--set workflow.mode=interactive`); `max_loops=<n>` or `max <n> loops` -> `--set workflow.max_loops=<n>`; `review=quick|thorough|none` (`skip review` / `no review` -> `none`) -> `--set workflow.review=<value>`.
+- The command prints the skill's workflow: follow it. `HALT: <reason>`: report the reason and stop.
+- If the script does not exist, or it halts over `--require-version`, BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
+- On any other output or failure, including `uv` being unavailable, report the command output and stop. Do not run any workflow source directly.

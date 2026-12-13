@@ -244,7 +244,7 @@ class ScannerTest(unittest.TestCase):
         self.assertIn("hooks", payload)
         self.assertFalse(payload["hooks"]["has_team_hooks"])
         self.assertFalse(payload["hooks"]["has_user_hooks"])
-        (self.custom / "hooks.toml").write_text('[hooks]\nprofile = "standard"\n', encoding="utf-8")
+        (self.custom / "hooks.toml").write_text('[hooks]\nprofile = "block"\n', encoding="utf-8")
         res_with_hooks = MODULE.scan_skills([self.skills], self.root)
         self.assertTrue(res_with_hooks["hooks"]["has_team_hooks"])
 

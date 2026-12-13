@@ -70,6 +70,5 @@ removed = [
   "bmad-generate-project-context",
   "bmad-quick-dev",
   "bmad-dev-auto",
-  "bmad-build-auto",
   "bmad-qa-generate-e2e-tests",
 ]

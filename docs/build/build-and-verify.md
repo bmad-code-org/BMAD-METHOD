@@ -48,7 +48,7 @@ As a ticketed story progresses, its build plan records its status so you can pau
 | `built` | Implementation, tests, review, AC proof, and local commit finished; waiting for your acceptance |
 | `blocked` | Halted on an unresolved blocker or exhausted `max_loops`, with `blocked_reason` recorded |
 
-Amelia runs a `terse` inline 8-lens review by default (with `fresh-context`, `cross-model`, and `none` options). Pair her with `_bmad/custom/hooks.toml` (configured through `bmad-customize`) to verify ticket status, plan invariants, and verbatim AC proof automatically at `Stop`. When an epic finishes, `bmad-retrospective` reviews the entire epic's combined diff.
+Amelia runs a `quick` inline adversarial 8-lens review by default (with `thorough` and `none` options). Pair her with `_bmad/custom/hooks.toml` (configured through `bmad-customize`) to verify ticket status, plan invariants, and verbatim AC proof automatically at `Stop`. When an epic finishes, `bmad-retrospective` reviews the entire epic's combined diff.
 
 Once you have verified the result, tell Sofia to mark the story done:
 
@@ -71,7 +71,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 
 **You:** Anyone at the door. Go ahead.
 
-**Amelia (`bmad-agent-dev`):** Implements the change and behavior tests, runs scoped checks and `terse` review, records `## Verification & AC Proof`, commits locally, and marks `status: built`.
+**Amelia (`bmad-agent-dev`):** Implements the change and behavior tests, runs scoped checks and `quick` review, records `## Verification & AC Proof`, commits locally, and marks `status: built`.
 
 After testing on a tablet, you tell Sofia:
 

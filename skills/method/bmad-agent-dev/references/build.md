@@ -10,6 +10,8 @@ Read named tickets (`tickets.py find <ref>`), stories, existing plans, `AGENTS.m
 
 Trace live callers, DI/event bindings, serialization contracts, and shared helpers using LSP (`findReferences`/`goToDefinition`), `ast-grep`, or `rg` before triaging or editing. Re-verify any cited recon-doc paths against `git diff`.
 
+When invoked with external review findings (from a user, PR, or orchestrator), verify each finding against live code and the ticket/plan contract before editing: fix confirmed in-scope defects, re-run verification, and briefly explain any rejected false positive or out-of-scope item.
+
 Default to `LIGHT` and ratchet permanently to `HEAVY` on any trigger (upgrade mid-work if discovered; do not downgrade):
 
 - **`LIGHT`:** Localized, low-risk fix with no ticket and no explicit ACs. Fix directly, add a regression test for the exact bug, run scoped checks, commit locally without pushing, and report concisely. Skip plan files.
@@ -33,18 +35,16 @@ Default to `LIGHT` and ratchet permanently to `HEAVY` on any trigger (upgrade mi
   2. `## Design & Files`: paths, contracts, callers/blast radius, reused seams, and edge cases.
   3. `## Acceptance Criteria`: verbatim story ACs or testable derived ACs.
   4. `## Verification Plan`: exact scoped and cumulative lint, typecheck, and test commands.
+- **Open plan:** Try to open the newly written plan file for the user.
 {% if workflow.mode == "interactive" %}
 - **Interactive Plan Gate:** For a new `ready-for-dev` plan, leave code and tests untouched, report the plan path and open decisions, and wait for approval.
-{% if workflow.open_plan %}
-  {{ workflow.open_plan }}
-{% endif %}
 {% else %}
 - **Factory / Halt:** For `'Halt after planning.'` or factory orchestrator handoffs, read `{{ rendered("references/factory-contract.md") }}` fully and follow it.
 {% endif %}
 
 ## 3. Implement and Test
 
-Before editing code, run `tickets.py mark <ref> in-progress` whenever a ticket tree exists (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets) and set plan `status: in-progress`. Reuse existing helpers and seams before creating parallel ones; extract cohesive domain helpers when touched code introduces duplication or crosses complexity/boundary limits (avoid tiny single-caller pass-through wrappers), leaving unrelated legacy debt untouched.
+Before editing code, run `tickets.py mark <ref> in-progress` whenever a ticket tree exists (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets) and set plan `status: in-progress`. For a standalone ticket with `status:` frontmatter and no `tickets.toml`, stop and ask if `status: done`; otherwise set `status: in-progress` before editing and `status: built` when verified. Reuse existing helpers and seams before creating parallel ones; extract cohesive domain helpers when touched code introduces duplication or crosses complexity/boundary limits (avoid tiny single-caller pass-through wrappers), leaving unrelated legacy debt untouched.
 {% if workflow.mode == "auto" %}
 
 Resolve minor ambiguities inline (`Ruling: <decision> - <why> - <cost if wrong>`). Set `status: blocked` with `blocked_reason` only on irreversible actions, security decisions, external side effects, or ungrounded specs.
@@ -69,15 +69,10 @@ Run up to {{ workflow.max_loops }} passes with a 2-strike brake: after two faile
 - **Checks:** Run scoped commands from `AGENTS.md` or repository manifests (touched-code lint, typecheck, and affected tests while iterating, then cumulative unit/integration tests before finishing; mark unrun slow or external suites `NOT VERIFIED`).
 {% endif %}
   Verify tests pass with the repo's default test invocation (no ad-hoc `PYTHONPATH` workarounds) before recording `AC Proof`. Fix code rather than adding unexplained linter or type suppressions or weakening analyzer configs.
-{% if workflow.stop_gate != "off" %}
-  Repository `{{ workflow.stop_gate }}` stop-gate hooks (`{project-root}/_bmad/custom/hooks.toml`) verify ticket status, plan invariants, and verbatim AC proof at `Stop` across Claude Code, Antigravity, Codex, and Cursor.
-{% endif %}
-{% if workflow.review == "terse" %}
-- **Review (`terse`):** Read `{{ rendered("references/review-lenses.md") }}` fully and inspect `git diff` inline against all ACs and invariants.
-{% elif workflow.review == "fresh-context" %}
-- **Review (`fresh-context`):** Dispatch one blind reviewer with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (`git diff HEAD`, named caller files, and ticket/plan contract; omit paraphrased summaries and rationale).
-{% elif workflow.review == "cross-model" %}
-- **Review (`cross-model`):** Dispatch one blind cross-model reviewer (second model family when available, else fresh-context) with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (`git diff HEAD`, named caller files, and ticket/plan contract; omit paraphrased summaries and rationale).
+{% if workflow.review == "quick" %}
+- **Review (`quick`):** Read `{{ rendered("references/review-lenses.md") }}` fully and run an inline adversarial 8-lens pass over `git diff` against all ACs and invariants.
+{% elif workflow.review == "thorough" %}
+- **Review (`thorough`):** Dispatch one fresh-context blind reviewer subagent with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (`git diff HEAD`, named caller files, and ticket/plan contract; omit paraphrased summaries and rationale).
 {% endif %}
 {% if workflow.review != "none" %}
   An adequate change needs no findings; fix verified in-scope defects now and re-verify.

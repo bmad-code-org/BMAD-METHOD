@@ -42,7 +42,7 @@ Read the target skill's `customize.toml` and any existing `{project-root}/_bmad/
 - **Workflow surface** (`[workflow]`): output path, template choice, step hooks (`activation_steps_prepend`/`append`), completion hooks (`on_complete`), workflow-specific options.
 - **Several specific skills or cross-cutting rules:** prefer `{project-root}/_bmad/custom/rules.toml` (or `.user.toml`) per `references/central-and-rules.md` instead of repeating identical overrides across files.
 - **Missing field in `customize.toml`:** state what is unexposed and offer `activation_steps_prepend`/`append` or `persistent_facts`, or suggest `bmad-toolsmith` to build a custom skill.
-- **Migrating overrides from a deprecated or renamed skill:** read the replacement skill's `customize.toml`, transfer only matching keys (such as `activation_steps_*`, `persistent_facts`, `on_complete`, `open_plan`, or `review`) into `{project-root}/_bmad/custom/<target-skill>.toml` or `.user.toml`, drop retired keys, confirm the diff, and validate in Step 6.
+- **Migrating overrides from a deprecated or renamed skill:** read the replacement skill's `customize.toml`, transfer only matching keys (such as `activation_steps_*`, `persistent_facts`, `on_complete`, or `review`) into `{project-root}/_bmad/custom/<target-skill>.toml` or `.user.toml`, drop retired keys, confirm the diff, and validate in Step 6.
 
 ## Step 4: Compose sparse TOML
 

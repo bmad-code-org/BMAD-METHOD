@@ -4,9 +4,9 @@
 # ///
 """Strict TOML configuration loader and validator for `_bmad/custom/hooks.toml` (+ `hooks.user.toml`).
 
-Supports four profiles (`off` | `light` | `standard` | `strict`), strict enum modes with zero
+Supports three plain-English profiles (`off` | `advisory` | `block`), strict enum modes with zero
 boolean toggles, linked-worktree read-only fallback for `hooks.user.toml`, and arbitrary
-plugin sub-tables under `[hooks.<plugin>]` without coupling to any module.
+plugin sub-tables under `[hooks.<module>]` without coupling to any module.
 
 Usage:
   uv run _bmad/scripts/hooks/config.py --project-root <path> [--check]
@@ -25,38 +25,22 @@ from typing import Any
 
 sys.dont_write_bytecode = True
 
-PROFILES = ("off", "light", "standard", "strict")
+PROFILES = ("off", "advisory", "block")
 HARNESS_NAMES = ("claude", "antigravity", "codex", "cursor")
-PLAN_BEHAVIORS = ("skip", "advisory", "block")
-SUBAGENT_BYPASS_MODES = ("auto", "always", "off")
-
-_PROFILE_MAX_LOOPS = {
-    "off": 0,
-    "light": 1,
-    "standard": 2,
-    "strict": 3,
-}
-_PROFILE_WALL_BUDGET = {
-    "off": 30,
-    "light": 30,
-    "standard": 30,
-    "strict": 45,
-}
+DEFAULT_PROFILE = "block"
+DEFAULT_MAX_LOOPS = 2
+WALL_BUDGET_SECS = 30
+PLAN_ONLY_BEHAVIOR = "skip"
+BYPASS_WHEN_SUBAGENT_ACTIVE = "auto"
+_TOP_LEVEL_KEYS = frozenset({"profile", "harnesses", "max_loops"})
 
 
 def _profile_defaults(profile: str) -> dict[str, Any]:
-    effective = profile if profile in PROFILES else "standard"
+    effective = profile if profile in PROFILES else DEFAULT_PROFILE
     return {
         "profile": effective,
-        "harnesses": list(HARNESS_NAMES),
-        "skip": [],
-        "enable": [],
-        "stop": {
-            "max_loops": _PROFILE_MAX_LOOPS[effective],
-            "wall_budget_secs": _PROFILE_WALL_BUDGET[effective],
-            "plan_only_behavior": "skip",
-            "bypass_when_subagent_active": "auto",
-        },
+        "harnesses": "auto",
+        "max_loops": 0 if effective == "off" else DEFAULT_MAX_LOOPS,
     }
 
 
@@ -133,10 +117,7 @@ def _reject_booleans(node: Any, prefix: str, errors: list[str]) -> None:
 def _merge_hooks_tables(base: dict[str, Any], layer: dict[str, Any]) -> dict[str, Any]:
     out = copy.deepcopy(base)
     for key, val in layer.items():
-        if key in ("skip", "enable") and isinstance(val, list):
-            existing_list = out.get(key) if isinstance(out.get(key), list) else []
-            out[key] = list(dict.fromkeys([*existing_list, *val]))
-        elif isinstance(val, dict) and isinstance(out.get(key), dict):
+        if isinstance(val, dict) and isinstance(out.get(key), dict):
             out[key] = _merge_hooks_tables(out[key], val)
         else:
             out[key] = copy.deepcopy(val)
@@ -166,14 +147,6 @@ def _check_int(
         errors.append(f"{section}.{key}: expected integer >= {min_value}, got {val!r}")
 
 
-def _check_str_list(table: dict[str, Any], key: str, section: str, errors: list[str]) -> None:
-    if key not in table:
-        return
-    val = table[key]
-    if not isinstance(val, list) or not all(isinstance(item, str) for item in val):
-        errors.append(f"{section}.{key}: expected list of strings")
-
-
 def validate_hooks_config(hooks: dict[str, Any]) -> tuple[list[str], list[str]]:
     """Validate merged `[hooks]` config dict, returning `(errors, warnings)`."""
     errors: list[str] = []
@@ -196,17 +169,17 @@ def validate_hooks_config(hooks: dict[str, Any]) -> tuple[list[str], list[str]]:
         else:
             errors.append("hooks.harnesses: expected 'auto' or list of strings")
 
-    _check_str_list(hooks, "skip", "hooks", errors)
-    _check_str_list(hooks, "enable", "hooks", errors)
+    _check_int(hooks, "max_loops", "hooks", errors, min_value=0)
 
-    stop = hooks.get("stop")
-    if isinstance(stop, dict):
-        _check_int(stop, "max_loops", "hooks.stop", errors, min_value=0)
-        _check_int(stop, "wall_budget_secs", "hooks.stop", errors, min_value=1)
-        _check_enum(stop, "plan_only_behavior", PLAN_BEHAVIORS, "hooks.stop", errors)
-        _check_enum(stop, "bypass_when_subagent_active", SUBAGENT_BYPASS_MODES, "hooks.stop", errors)
-    elif stop is not None:
-        errors.append("hooks.stop: must be a table")
+    for key, val in hooks.items():
+        if key in _TOP_LEVEL_KEYS:
+            continue
+        if key == "stop":
+            errors.append("hooks.stop: removed; set top-level `max_loops` under `[hooks]` instead")
+        elif not isinstance(val, dict):
+            errors.append(
+                f"hooks.{key}: unknown top-level key; allowed keys are profile, harnesses, max_loops, or [hooks.<module>] tables"
+            )
 
     return errors, warnings
 
@@ -239,7 +212,7 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
         _reject_booleans(hooks_table, f"{candidate.name}:hooks", errors)
         raw_layers.append((candidate, hooks_table))
 
-    profile = "standard"
+    profile = DEFAULT_PROFILE
     for _path, layer in raw_layers:
         p = layer.get("profile")
         if isinstance(p, str):
@@ -248,7 +221,7 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
     if env_profile:
         profile = env_profile
 
-    base = _profile_defaults(profile if profile in PROFILES else "standard")
+    base = _profile_defaults(profile if profile in PROFILES else DEFAULT_PROFILE)
     base["profile"] = profile
     merged = base
     for _path, layer in raw_layers:
@@ -257,14 +230,10 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
     if env_profile:
         merged["profile"] = env_profile
 
-    env_skip = [part.strip() for part in os.environ.get("BMAD_HOOKS_SKIP", "").split(",") if part.strip()]
-    if env_skip:
-        merged["skip"] = list(dict.fromkeys([*merged.get("skip", []), *env_skip]))
-
     env_max_loops = os.environ.get("BMAD_HOOKS_MAX_LOOPS", "").strip()
     if env_max_loops:
         try:
-            merged.setdefault("stop", {})["max_loops"] = max(0, int(env_max_loops))
+            merged["max_loops"] = max(0, int(env_max_loops))
         except ValueError:
             errors.append(f"BMAD_HOOKS_MAX_LOOPS: invalid integer {env_max_loops!r}")
 

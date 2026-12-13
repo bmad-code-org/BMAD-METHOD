@@ -1,9 +1,8 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
-required_skills = ["bmad-agent-dev"]
 
 [skill.help]
 phase = "implement"
-when = "Deprecated slash-command alias; forwards to bmad-agent-dev"
+when = "Direct slash-command build runner (interactive default); upgraded and integrated into bmad-agent-dev"
 not_when = "New sessions (invoke bmad-agent-dev directly)"

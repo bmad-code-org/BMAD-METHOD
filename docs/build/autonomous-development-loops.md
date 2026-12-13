@@ -28,7 +28,7 @@ Before starting an unattended batch, ask Sofia to double-check the epic's storie
 
 Unattended execution enforces strict boundaries so a runaway loop cannot leave a broken repository behind:
 
-- **Zero mandatory subagent requirement:** Default `review = "terse"` runs inline with zero subagents, so headless CI and harnesses without nested subagent support work cleanly (use `review=fresh-context` or `cross-model` when you want a separate blind reviewer).
+- **Zero mandatory subagent requirement:** Default `review = "quick"` runs inline with zero subagents, so headless CI and harnesses without nested subagent support work cleanly (use `review=thorough` for a fresh-context blind reviewer, or `review=none` when your orchestrator runs `bmad-code-review` externally).
 - **Clean local commits only:** Amelia commits locally on a feature branch when checks pass and never pushes to a remote automatically.
 - **Repository ticket store:** Status transitions (`in-progress`, `built`, `blocked`) record directly in each story's build plan via `tickets.py mark`, keeping story files immutable.
 - **Explicit human checkpoints:** Orchestrators skip `hitl: true` stories and pass `Halt after planning.` to pause at `ready-for-dev` when `plan_checkpoint` is set.
@@ -69,4 +69,4 @@ Once you have verified the finished stories (or walked through them with `bmad-w
 
 ## Customize Unattended Behavior
 
-Pass per-run flags directly in the prompt (`auto`, `max_loops=3`, `review=fresh-context`, `stop_gate=strict`) or invoke `bmad-customize` to persist defaults in `_bmad/custom/bmad-agent-dev.toml` and `_bmad/custom/hooks.toml`. For exact override files and settings, see [Configuration](../reference/configuration.md). For full machine-readable contracts and exit states for external orchestrators, see [Autonomous Loop Contract](../reference/autonomous-loop-contract.md).
+Pass per-run flags directly in the prompt (`auto`, `max_loops=3`, `review=thorough`) or invoke `bmad-customize` to persist defaults in `_bmad/custom/bmad-agent-dev.toml` and `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`). For exact override files and settings, see [Configuration](../reference/configuration.md). For full machine-readable contracts and exit states for external orchestrators, see [Autonomous Loop Contract](../reference/autonomous-loop-contract.md).

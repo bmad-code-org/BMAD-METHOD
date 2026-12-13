@@ -14,6 +14,8 @@ REPO = Path(__file__).resolve().parents[3]
 BMAD_SCRIPTS = REPO / "skills/core-tools/bmad/scripts"
 CONFIG_TEMPLATE = REPO / "skills/core-tools/bmad/assets/config.template.toml"
 DEV_SKILL = REPO / "skills/method/bmad-agent-dev"
+BUILD_SKILL = REPO / "skills/method/bmad-build"
+BUILD_AUTO_SKILL = REPO / "skills/method/bmad-build-auto"
 
 SHARED_SCRIPTS = (
     "bmod_utils.py",
@@ -70,7 +72,7 @@ class DevAgentRenderTests(unittest.TestCase):
             check=False,
         )
 
-    def test_default_interactive_terse_render_and_progressive_disclosure(self):
+    def test_default_interactive_quick_render_and_progressive_disclosure(self):
         workflow = rs.render(self.project, DEV_SKILL)
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
@@ -93,25 +95,29 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("bmad-walkthrough", wf_text)
         self.assertIn("bmad-retrospective", wf_text)
         self.assertIn("bmad-customize", wf_text)
+        self.assertIn("`REFACTOR`:", wf_text)
+        self.assertIn("`DEBUG`:", wf_text)
         self.assertIn((self.project.resolve() / "_bmad-output").as_posix(), wf_text)
         self.assertNotIn("_None._", wf_text)
         self.assertNotIn("Autonomous mode:", wf_text)
         self.assertNotIn("Interactive Plan Gate", wf_text)
 
         build_text = build_path.read_text(encoding="utf-8")
+        self.assertIn("Try to open the newly written plan file for the user.", build_text)
         self.assertIn("Interactive Plan Gate", build_text)
-        self.assertIn("Review (`terse`)", build_text)
+        self.assertIn("Review (`quick`)", build_text)
         self.assertIn(lenses_path.as_posix(), build_text)
-        self.assertIn("`standard` stop-gate hooks", build_text)
+        self.assertNotIn("stop-gate hooks", build_text)
         self.assertIn("Run up to 2 passes", build_text)
         # Dead branches compiled out.
-        self.assertNotIn("fresh-context", build_text)
+        self.assertNotIn("Review (`thorough`)", build_text)
         self.assertNotIn("cross-model", build_text)
         self.assertNotIn("factory-contract.md", build_text)
         self.assertNotIn("Ruling:", build_text)
         self.assertNotIn("Run configured commands below", build_text)
 
         lenses_text = lenses_path.read_text(encoding="utf-8")
+        self.assertIn("skeptical adversarial reviewer", lenses_text)
         self.assertIn("An adequate change needs no findings.", lenses_text)
 
     def test_active_initiative_resolves_in_workflow_and_build(self):
@@ -131,11 +137,6 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn(f"`{expected}/plan-<slug>.md`", build_text)
 
     def test_auto_mode_strips_interactive_branches_and_includes_factory_contract(self):
-        # Persistent open_plan must compile completely out in auto mode without error.
-        (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
-            '[workflow]\nopen_plan = "OPEN-PLAN-SENTINEL {project-root} {plan_file}"\n',
-            encoding="utf-8",
-        )
         workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.mode=auto"])
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
@@ -151,13 +152,13 @@ class DevAgentRenderTests(unittest.TestCase):
 
         self.assertIn(factory_path.as_posix(), build_text)
         self.assertIn("Ruling:", build_text)
+        self.assertIn("Try to open the newly written plan file for the user.", build_text)
         self.assertNotIn("Interactive Plan Gate", build_text)
-        self.assertNotIn("OPEN-PLAN-SENTINEL", build_text)
-        self.assertNotIn("fresh-context", build_text)
+        self.assertNotIn("Review (`thorough`)", build_text)
         self.assertNotIn("cross-model", build_text)
 
     def test_every_review_selector_value(self):
-        for review in ("terse", "fresh-context", "cross-model", "none"):
+        for review in ("quick", "thorough", "none"):
             with self.subTest(review=review):
                 workflow = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.review={review}"])
                 snap = workflow.parent
@@ -175,21 +176,8 @@ class DevAgentRenderTests(unittest.TestCase):
                     self.assertIn(f"Review (`{review}`)", build_text)
                     self.assertIn(lenses_path.as_posix(), build_text)
                     self.assertIn("## 4. Verify and Bounded Review (2 passes)", build_text)
-                    for other in {"terse", "fresh-context", "cross-model"} - {review}:
+                    for other in {"quick", "thorough"} - {review}:
                         self.assertNotIn(f"Review (`{other}`)", build_text)
-
-    def test_every_stop_gate_selector_value(self):
-        for profile in ("off", "light", "standard", "strict"):
-            with self.subTest(stop_gate=profile):
-                workflow = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.stop_gate={profile}"])
-                snap = workflow.parent
-                self._assert_clean_snapshot(snap)
-                build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-                if profile == "off":
-                    self.assertNotIn("stop-gate hooks", build_text)
-                    self.assertNotIn("hooks.toml", build_text)
-                else:
-                    self.assertIn(f"`{profile}` stop-gate hooks", build_text)
 
     def test_max_loops_and_optional_overrides(self):
         workflow = rs.render(
@@ -197,7 +185,6 @@ class DevAgentRenderTests(unittest.TestCase):
             DEV_SKILL,
             assignments=[
                 "workflow.max_loops=4",
-                'workflow.open_plan=Run `code -r "{project-root}" "{plan_file}"`, root first.',
                 'workflow.verify_commands=["uv run ruff check", "uv run pytest -q"]',
                 'workflow.extra_review_lenses=["**Tenant isolation:** enforce tenant_id on all SQL queries."]',
                 "workflow.on_complete=Post build summary to #releases.",
@@ -219,7 +206,6 @@ class DevAgentRenderTests(unittest.TestCase):
 
         self.assertIn("Run up to 4 passes", build_text)
         self.assertIn("after 4 passes", build_text)
-        self.assertIn('Run `code -r "{project-root}" "{plan_file}"`, root first.', build_text)
         self.assertIn("- `uv run ruff check`", build_text)
         self.assertIn("- `uv run pytest -q`", build_text)
         self.assertNotIn("Run scoped commands from `AGENTS.md`", build_text)
@@ -240,8 +226,8 @@ class DevAgentRenderTests(unittest.TestCase):
     def test_invalid_selectors_halt_deterministically(self):
         cases = (
             ("workflow.mode=turbo", "workflow.mode must be interactive or auto, not turbo"),
-            ("workflow.review=thorough", "workflow.review must be terse, fresh-context, cross-model, or none"),
-            ("workflow.stop_gate=mega", "workflow.stop_gate must be off, light, standard, or strict, not mega"),
+            ("workflow.review=cross-model", "workflow.review must be quick, thorough, or none"),
+            ("workflow.review=terse", "workflow.review must be quick, thorough, or none"),
             ("workflow.max_loops=0", "workflow.max_loops must be at least 1, not 0"),
             ("workflow.max_loops=-1", "workflow.max_loops must be at least 1, not -1"),
             ("workflow.max_loops=many", "invalid TOML value"),
@@ -276,6 +262,38 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("# Amelia — Builder", res.stdout)
         self.assertFalse(res.stdout.startswith("HALT:"))
+
+    def test_zero_hop_build_skills_reference_parity_and_render(self):
+        shared_refs = ("build.md", "review-lenses.md", "factory-contract.md")
+        for ref_name in shared_refs:
+            dev_bytes = (DEV_SKILL / "references" / ref_name).read_bytes()
+            for sibling in (BUILD_SKILL, BUILD_AUTO_SKILL):
+                with self.subTest(sibling=sibling.name, ref=ref_name):
+                    self.assertEqual(
+                        (sibling / "references" / ref_name).read_bytes(),
+                        dev_bytes,
+                        f"{sibling.name}/references/{ref_name} drifted from bmad-agent-dev",
+                    )
+
+        # bmad-build renders cleanly in interactive mode by default with zero hop.
+        build_wf = rs.render(self.project, BUILD_SKILL)
+        self._assert_clean_snapshot(build_wf.parent)
+        build_wf_text = build_wf.read_text(encoding="utf-8")
+        self.assertIn("bmad-agent-dev", build_wf_text)
+        self.assertIn((build_wf.parent / "references" / "build.md").as_posix(), build_wf_text)
+        self.assertIn(
+            "Interactive Plan Gate", (build_wf.parent / "references" / "build.md").read_text(encoding="utf-8")
+        )
+        self.assertFalse((build_wf.parent / "references" / "factory-contract.md").exists())
+
+        # bmad-build-auto renders cleanly in auto mode by default with zero hop.
+        auto_wf = rs.render(self.project, BUILD_AUTO_SKILL)
+        self._assert_clean_snapshot(auto_wf.parent)
+        auto_wf_text = auto_wf.read_text(encoding="utf-8")
+        self.assertIn("bmad-agent-dev", auto_wf_text)
+        self.assertIn("Autonomous mode:", auto_wf_text)
+        self.assertIn((auto_wf.parent / "references" / "build.md").as_posix(), auto_wf_text)
+        self.assertTrue((auto_wf.parent / "references" / "factory-contract.md").is_file())
 
 
 if __name__ == "__main__":

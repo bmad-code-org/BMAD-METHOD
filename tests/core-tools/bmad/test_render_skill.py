@@ -800,7 +800,8 @@ class RenderSkillTests(unittest.TestCase):
             with self.subTest(name):
                 ws = self._workspace()
                 skill = self._skill(ws, name)
-                workflow = rs.render(ws.project, skill, assignments=["workflow.review=fresh-context"])
+                review = "thorough" if name == "bmad-agent-dev" else "fresh-context"
+                workflow = rs.render(ws.project, skill, assignments=[f"workflow.review={review}"])
                 snap = self._assert_rendered(workflow, ws.project, name)
                 lenses = snap / "references" / "review-lenses.md"
                 self.assertTrue(lenses.is_file())
@@ -839,7 +840,7 @@ class RenderSkillTests(unittest.TestCase):
 
     def test_dev_agent_renders_each_pinned_mode(self):
         for mode in ("interactive", "auto"):
-            for review in ("terse", "fresh-context", "cross-model", "none"):
+            for review in ("quick", "thorough", "none"):
                 with self.subTest(mode=mode, review=review):
                     ws = self._workspace()
                     skill = self._skill(ws, "bmad-agent-dev")
@@ -850,13 +851,13 @@ class RenderSkillTests(unittest.TestCase):
                     )
                     self._assert_rendered(workflow, ws.project, "bmad-agent-dev")
 
-    def test_dev_agent_defaults_to_interactive_terse_review(self):
+    def test_dev_agent_defaults_to_interactive_quick_review(self):
         ws = self._workspace()
         skill = self._skill(ws, "bmad-agent-dev")
         snap = rs.render(ws.project, skill).parent
         markdown = _markdown(snap)
         self.assertIn("Interactive Plan Gate", markdown)
-        self.assertIn("Review (`terse`)", markdown)
+        self.assertIn("Review (`quick`)", markdown)
         self.assertIn((snap / "references" / "review-lenses.md").as_posix(), markdown)
 
     def test_skill_root_binds_bundled_scripts_to_the_installed_skill(self):
@@ -1069,20 +1070,23 @@ class RenderSkillTests(unittest.TestCase):
             (snap / "references" / "review-lenses.md").read_text(encoding="utf-8"),
         )
 
-    def test_non_empty_open_plan_override_reaches_interactive_build_and_omits_in_auto(self):
+    def test_non_empty_on_complete_override_reaches_both_interactive_and_auto_builds(self):
         ws = self._workspace()
         skill = self._skill(ws, "bmad-agent-dev")
         (ws.bmad / "custom" / f"{skill.name}.user.toml").write_text(
-            '[workflow]\nopen_plan = "OPEN-PLAN-SENTINEL {project-root} {plan_file}"\n',
+            '[workflow]\non_complete = "ON-COMPLETE-SENTINEL {project-root}"\n',
             encoding="utf-8",
         )
         interactive_snap = rs.render(ws.project, skill).parent
         self.assertIn(
-            "OPEN-PLAN-SENTINEL {project-root} {plan_file}",
+            "ON-COMPLETE-SENTINEL {project-root}",
             (interactive_snap / "references" / "build.md").read_text(encoding="utf-8"),
         )
         auto_snap = rs.render(ws.project, skill, assignments=["workflow.mode=auto"]).parent
-        self.assertNotIn("OPEN-PLAN-SENTINEL", (auto_snap / "references" / "build.md").read_text(encoding="utf-8"))
+        self.assertIn(
+            "ON-COMPLETE-SENTINEL {project-root}",
+            (auto_snap / "references" / "build.md").read_text(encoding="utf-8"),
+        )
 
     def test_installed_renderer_identity_change_publishes_a_new_generation(self):
         ws = self._workspace()

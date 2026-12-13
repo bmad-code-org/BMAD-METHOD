@@ -7,8 +7,8 @@ sidebar:
 
 The core implementation skill is `bmad-agent-dev` (Amelia). Give her any expression of what you want — a sentence, an issue link, a spec, or a ticket from your tree — and she investigates your codebase and contracts, right-sizes the process (`LIGHT` or `HEAVY`), implements the change with behavior tests, verifies and reviews the result, and commits locally.
 
-:::note[Deprecated alias]
-`/bmad-build` remains installed as a slash-command-only alias that forwards your full request directly to `bmad-agent-dev`. New sessions and docs should invoke `bmad-agent-dev` directly.
+:::note[Direct slash-command runners]
+`/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners (with a one-line notice pointing to `bmad-agent-dev`). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `REFACTOR`, `DEBUG`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
 :::
 
 ## Size the Work
@@ -42,10 +42,10 @@ Describe what you want before, with, or after the command. A rough paragraph, a 
 ```
 
 ```text
-/bmad-agent-dev auto ticket 2.3 review=fresh-context
+/bmad-agent-dev auto ticket 2.3 review=thorough
 ```
 
-You can steer a single run in plain words or explicit options: `auto` / `unattended`, `max_loops=<n>`, `review=terse|fresh-context|cross-model|none`, and `stop_gate=off|light|standard|strict`.
+You can steer a single run in plain words or explicit options: `auto` / `unattended`, `max_loops=<n>`, and `review=quick|thorough|none`.
 
 ### 3. Recon and `LIGHT` vs. `HEAVY` Triage
 
@@ -76,7 +76,7 @@ Once approved, Amelia marks ticketed work `in-progress` via `tickets.py mark <re
 She then runs up to `max_loops` (default `2`) verification and review passes with a 2-strike brake:
 
 - **Deterministic checks and hooks:** Runs `verify_commands` or scoped `AGENTS.md`/manifest checks plus cumulative tests, honoring repository lifecycle hooks configured in `_bmad/custom/hooks.toml` (ticket status, plan invariants, and verbatim AC proof at `Stop`, plus compaction context survival across Claude Code, Antigravity, Codex, and Cursor).
-- **Bounded review (`review` selector):** Defaults to `terse` (inline 8-lens pass over `git diff`, zero subagents, zero padded finding quotas). Set `fresh-context` or `cross-model` for a single blind pointer-only reviewer, or `none` for throwaway spikes.
+- **Bounded review (`review` selector):** Defaults to `quick` (inline adversarial 8-lens pass over `git diff`, zero subagents, zero padded finding quotas). Set `thorough` for a single fresh-context blind pointer-only reviewer, or `none` for throwaway spikes and external orchestrator review loops.
 - **Exhausted loops:** If checks stay red after `max_loops`, Amelia records `status: blocked` with `blocked_reason` and failing output, and stops.
 
 For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).
@@ -125,4 +125,4 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 
 ## Tailoring Builds and Hooks
 
-Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`mode`, `max_loops`, `review`, `stop_gate`, `open_plan`, `verify_commands`, `extra_review_lenses`, `on_complete`) or configure deterministic repository hooks in `_bmad/custom/hooks.toml` (`off`, `light`, `standard`, or `strict`). See [Customize BMad](../customize/customize-bmad.md).
+Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`mode`, `max_loops`, `review`, `verify_commands`, `extra_review_lenses`, `on_complete`) or configure deterministic repository hooks in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`). See [Customize BMad](../customize/customize-bmad.md).

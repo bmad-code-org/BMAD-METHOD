@@ -264,7 +264,7 @@ def _collect_required_ids(
 
 
 def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
-    profile = str(config.get("profile", "standard"))
+    profile = str(config.get("profile", "block"))
     if profile == "off":
         defaults: dict[str, Any] = {
             "ticket_status": "off",
@@ -273,12 +273,12 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
             "ac_proof": "off",
             "context_survival": "off",
         }
-    elif profile == "light":
+    elif profile == "advisory":
         defaults = {
             "ticket_status": "advisory",
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
-            "plan_invariants": "off",
-            "ac_proof": "off",
+            "plan_invariants": "advisory",
+            "ac_proof": "advisory",
             "context_survival": "active",
         }
     else:

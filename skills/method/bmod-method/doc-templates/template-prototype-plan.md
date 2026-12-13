@@ -58,7 +58,7 @@ updated: ""
 <!-- include when: the conversation settled something the sections above do not. One line per decision with its reason, not a transcript. -->
 
 ## Build
-<!-- Opens by saying this is a prototype, to build autonomously with `bmad-agent-dev` (`auto` mode) once the user agrees, stopping as little as possible. Then what it may fake or skip, and the review depth: `none` for a throwaway, `terse` otherwise. -->
+<!-- Opens by saying this is a prototype, to build autonomously with `bmad-agent-dev` (`auto` mode) once the user agrees, stopping as little as possible. Then what it may fake or skip, and the review depth: `none` for a throwaway, `quick` otherwise. -->
 
 ## Outcome
 <!-- include when: the prototype has run; written through an Update. The verdict first (proven, disproven or conditional), what it taught, what was faked, the decision to keep, throw away or drop, and a line that the prototype's effort is not an estimate of the real build. -->

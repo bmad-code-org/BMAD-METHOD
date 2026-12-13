@@ -41,6 +41,16 @@ description = "Plan, implement, verify, and review a ticket, story, feature, or 
 prompt = "Read `{skill-root}/references/build.md` fully and follow it."
 
 [[agent.menu]]
+code = "REFACTOR"
+description = "Safely refactor code against a green test baseline"
+prompt = "Read `{skill-root}/references/refactor.md` fully and follow it."
+
+[[agent.menu]]
+code = "DEBUG"
+description = "Reproduce, isolate root cause, and fix a bug"
+prompt = "Read `{skill-root}/references/debug.md` fully and follow it."
+
+[[agent.menu]]
 code = "REVIEW"
 description = "Run a standalone code review on a PR, branch, diff, or built ticket"
 skill = "bmad-code-review"
@@ -69,19 +79,10 @@ mode = "interactive"
 # Lands in workflow.md and references/build.md.
 max_loops = 2
 
-# Built-in review pass: "terse" (inline 8-lens diff review), "fresh-context" (one bounded blind reviewer),
-# "cross-model" (second model family when available), or "none". Any other value halts the render.
+# Built-in review pass: "quick" (inline 8-lens adversarial diff review), "thorough" (one fresh-context
+# blind reviewer), or "none" (skip review, e.g. for external orchestrators). Any other value halts the render.
 # Lands in workflow.md, references/build.md, and references/review-lenses.md.
-review = "terse"
-
-# Expected repository Stop-hook profile configured in _bmad/custom/hooks.toml:
-# "off" | "light" | "standard" | "strict". Any other value halts the render.
-# Lands in workflow.md and references/build.md.
-stop_gate = "standard"
-
-# Optional instruction to open a new HEAVY plan at the interactive Plan Gate; empty renders nothing.
-# {project-root} and {plan_file} are substituted at runtime. Lands in references/build.md (interactive mode only).
-open_plan = ""
+review = "quick"
 
 # Explicit lint, typecheck, and test commands; empty auto-discovers from AGENTS.md or repository manifests.
 # Lands in references/build.md.

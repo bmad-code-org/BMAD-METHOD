@@ -1,0 +1,8 @@
+[skill]
+bmod = "bmod-method"
+source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+
+[skill.help]
+phase = "implement"
+when = "Direct slash-command autonomous build runner (auto default); upgraded and integrated into bmad-agent-dev"
+not_when = "New sessions (invoke bmad-agent-dev with auto directly)"

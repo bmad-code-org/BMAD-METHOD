@@ -42,7 +42,7 @@ class MethodHookChecksTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def _default_cfg(self, profile: str = "standard") -> dict:
+    def _default_cfg(self, profile: str = "block") -> dict:
         return {"profile": profile}
 
     def test_fleshed_story_valid_built_plan_passes(self):
@@ -345,7 +345,7 @@ class MethodHookChecksTest(unittest.TestCase):
             )
             (mod_scripts / "hooks" / "hook_checks_method.py").write_bytes(PLUGIN_PATH.read_bytes())
             plugins = core_engine.discover_plugins(root)
-            cfg = {"profile": "standard", "stop": {"max_loops": 2, "plan_only_behavior": "skip"}}
+            cfg = {"profile": "block", "max_loops": 2}
 
             # SessionStart sets baseline.
             ev_start = core_adapter.parse_event("claude", "session_start", {"session_id": "e2e", "cwd": str(root)})

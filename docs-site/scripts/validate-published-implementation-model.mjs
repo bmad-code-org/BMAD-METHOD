@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const FORBIDDEN_TERMS = [
-  /\bbmad-(?:quick-dev|dev-auto|build-auto|qa-generate-e2e-tests)\b/gi,
+  /\bbmad-(?:quick-dev|dev-auto|qa-generate-e2e-tests)\b/gi,
   /\bQuick[ -]?Dev\b/gi,
   /(?<![a-z0-9-])Dev[ -]?Auto\b/gi,
   /\bbmad-(?:create|dev)-story\b/gi,

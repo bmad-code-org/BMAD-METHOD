@@ -35,6 +35,9 @@ from adapter import HookDecision, HookEvent  # noqa: E402
 
 _MAX_EXTRA_UNTRACKED_HASH_FILES = 64
 _MAX_HASH_FILE_BYTES = 256 * 1024
+WALL_BUDGET_SECS = 30
+PLAN_ONLY_BEHAVIOR = "skip"
+BYPASS_WHEN_SUBAGENT_ACTIVE = "auto"
 
 _NON_NORMAL_REASONS = frozenset(
     {
@@ -395,11 +398,6 @@ def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[
     return merged
 
 
-def _is_skipped(check_id: str, config: dict[str, Any]) -> bool:
-    skip = config.get("skip")
-    return isinstance(skip, list) and check_id in skip
-
-
 def _is_plan_or_doc_only(rel_paths: list[str]) -> bool:
     if not rel_paths:
         return False
@@ -413,7 +411,7 @@ def run_session_start(
     plugins: list[Any],
 ) -> HookDecision:
     ensure_session_baseline(repo_root, event.session_id, event.harness, force_refresh=True)
-    if config.get("profile") == "off" or _is_skipped("session-start", config):
+    if config.get("profile") == "off":
         return HookDecision(action="allow")
 
     ctx = {"repo_root": repo_root, "config": config}
@@ -433,7 +431,7 @@ def run_pre_compact(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
-    if config.get("profile") == "off" or _is_skipped("pre-compact", config):
+    if config.get("profile") == "off":
         return HookDecision(action="allow")
 
     baseline = load_session_baseline(repo_root, event.session_id, event.harness)
@@ -465,11 +463,11 @@ def run_stop_gate(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
-    if config.get("profile") == "off" or _is_skipped("stop-gate", config) or not plugins:
+    profile = str(config.get("profile", "block"))
+    if profile == "off" or not plugins:
         return HookDecision(action="allow")
 
-    stop_cfg = config.get("stop", {})
-    max_loops = int(stop_cfg.get("max_loops", 2))
+    max_loops = int(config.get("max_loops", 2))
     if max_loops <= 0:
         return HookDecision(action="allow")
 
@@ -480,12 +478,10 @@ def run_stop_gate(
         return HookDecision(action="allow")
 
     state = load_session_state(repo_root, event.session_id, event.harness)
-    bypass_sub = str(stop_cfg.get("bypass_when_subagent_active", "auto"))
-    if bypass_sub in ("auto", "always") and event.has_active_subagents:
+    if BYPASS_WHEN_SUBAGENT_ACTIVE in ("auto", "always") and event.has_active_subagents:
         return HookDecision(action="allow", check_id="subagent-active-bypass")
 
-    plan_behavior = str(stop_cfg.get("plan_only_behavior", "skip"))
-    if event.permission_mode.lower() == "plan" and plan_behavior == "skip":
+    if event.permission_mode.lower() == "plan" and PLAN_ONLY_BEHAVIOR == "skip":
         return HookDecision(action="allow", check_id="plan-mode-bypass")
 
     porcelain, dirty_paths, untracked_paths = git_porcelain_z(repo_root)
@@ -515,6 +511,10 @@ def run_stop_gate(
     plug = invoke_plugins(plugins, "on_stop", event, ctx)
     failures = plug["failures"]
     advisories = plug["advisories"]
+
+    if profile == "advisory" and failures:
+        advisories = [*failures, *advisories]
+        failures = []
 
     # Layer 3: bounded retry counter (`max_loops`), resilient to harnesses with `continuationActive: false`.
     if failures:

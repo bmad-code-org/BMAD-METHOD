@@ -15,31 +15,23 @@ Detect active harness folders (`.claude/`, `.agents/`, `.codex/`, `.cursor/`) or
 
 ## 2. Choose a profile and placement
 
-Pick a profile preset under `[hooks]` (`profile = "off" | "light" | "standard" | "strict"`):
+Pick a profile under `[hooks]` (`profile = "off" | "advisory" | "block"`):
 
 - `off`: disables all plugin checks (`max_loops = 0`) while keeping static shims installed.
-- `light`: advisory-only stop checks (`max_loops = 1`) with compaction context survival active.
-- `standard` (default): blocking plugin stop checks (`max_loops = 2`) with compaction context survival active.
-- `strict`: raises `max_loops = 3` and `wall_budget_secs = 45` for unattended runs.
+- `advisory`: reports stop-check findings as non-blocking advisories with compaction context survival active.
+- `block` (default): blocks stop on plugin check failures up to `max_loops` with compaction context survival active.
 
-Write shared team defaults to `{project-root}/_bmad/custom/hooks.toml` (committed) and personal overrides (such as switching `profile = "light"` or adding entries to `skip`) to `{project-root}/_bmad/custom/hooks.user.toml` (gitignored, with read-only main-checkout fallback inside linked worktrees).
+Write shared team defaults to `{project-root}/_bmad/custom/hooks.toml` (committed) and personal overrides (such as switching `profile = "advisory"` or `profile = "off"`) to `{project-root}/_bmad/custom/hooks.user.toml` (gitignored, with read-only main-checkout fallback inside linked worktrees).
 
 ## 3. Author sparse TOML (strict enums only)
 
-Every mode uses explicit strings (`"block"`, `"advisory"`, `"off"`, or named string options); boolean toggles are rejected by validation. Write only fields that differ from the chosen profile:
+Every mode uses explicit strings (`"block"`, `"advisory"`, `"off"`, or named string options); boolean toggles are rejected by validation. `[hooks]` takes three top-level keys plus optional `[hooks.<module>]` plugin tables:
 
 ```toml
 [hooks]
-profile = "standard"
+profile = "block"
 harnesses = "auto"
-skip = []
-enable = []
-
-[hooks.stop]
 max_loops = 2
-wall_budget_secs = 30
-plan_only_behavior = "skip"
-bypass_when_subagent_active = "auto"
 ```
 
 Optional module plugins discovered under `_bmad/*/scripts/hooks/hook_checks_*.py` read their own `[hooks.<module>]` table when installed.

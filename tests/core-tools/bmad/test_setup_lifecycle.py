@@ -84,9 +84,9 @@ skills = ["bmad"]
             encoding="utf-8",
         )
         hooks_file = custom / "hooks.toml"
-        hooks_file.write_text('[hooks]\nprofile = "standard"\n', encoding="utf-8")
+        hooks_file.write_text('[hooks]\nprofile = "block"\n', encoding="utf-8")
         hooks_user_file = custom / "hooks.user.toml"
-        hooks_user_file.write_text('[hooks]\nprofile = "light"\n', encoding="utf-8")
+        hooks_user_file.write_text('[hooks]\nprofile = "advisory"\n', encoding="utf-8")
         stray_file = custom / "bmad-nonexistent.toml"
         stray_file.write_text('[workflow]\na = "b"\n', encoding="utf-8")
 

@@ -48,11 +48,23 @@
     "should_trigger": true
   },
   {
-    "query": "talk to the dev agent: should 2.5 run interactive or auto with fresh-context review?",
+    "query": "talk to the dev agent: should 2.5 run interactive or auto with thorough review?",
     "should_trigger": true
   },
   {
     "query": "hey Amelia, build ticket 2.3 end-to-end without asking and skip review",
+    "should_trigger": true
+  },
+  {
+    "query": "hey amelia _bmad-output/epic-auth/tickets/story-01-login.md",
+    "should_trigger": true
+  },
+  {
+    "query": "hey amelia lets review _bmad-output/epic-auth/tickets/story-01-login.md before we do a code review",
+    "should_trigger": true
+  },
+  {
+    "query": "refactor the auth middleware so it stops duplicating JWT parsing",
     "should_trigger": true
   },
   {
@@ -93,6 +105,10 @@
   },
   {
     "query": "what should I do next with bmad?",
+    "should_trigger": false
+  },
+  {
+    "query": "hey review _bmad-output/epic-auth/tickets/story-01-login.md",
     "should_trigger": false
   }
 ]

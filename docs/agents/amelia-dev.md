@@ -53,11 +53,11 @@ Hey Amelia, review the changes on my current branch for edge cases and missing t
 
 - Obvious typos or one-line edits you review yourself need no skill at all.
 - Start a **fresh chat** per story so Amelia works with clean context focused solely on that story.
-- `/bmad-build` remains a deprecated slash-command alias that forwards directly to `bmad-agent-dev`.
+- `/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners with a one-line notice pointing to `bmad-agent-dev`.
 - For bigger multi-part projects, ask [Sofia](sofia-po.md) to break the work into ordered stories first so Amelia builds one focused piece at a time.
 
 See [Build a Change](../build/build-a-change.md), [Review a Change](../build/review-a-change.md), [Walk Through a Change](../build/walk-through-a-change.md), [Test Completed Work](../build/test-completed-work.md), [Autonomous Development Loops](../build/autonomous-development-loops.md), and [Finish an Epic](../learn/finish-an-epic.md).
 
 ## Tailoring Amelia and Hooks
 
-To adjust Amelia's defaults (`mode`, `max_loops`, `review`, `stop_gate`, `open_plan`, `verify_commands`, `extra_review_lenses`, `on_complete`), customize `bmad-code-review`, or configure lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`) in `_bmad/custom/hooks.toml`, invoke `bmad-customize` and describe what you want changed.
+To adjust Amelia's defaults (`mode`, `max_loops`, `review`, `verify_commands`, `extra_review_lenses`, `on_complete`), customize `bmad-code-review`, or configure lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`) in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`), invoke `bmad-customize` and describe what you want changed.

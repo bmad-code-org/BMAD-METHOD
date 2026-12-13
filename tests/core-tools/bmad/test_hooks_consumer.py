@@ -75,53 +75,52 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
 
-            # Default without hooks.toml -> standard profile, no bloated quality/safety/checks keys.
+            # Default without hooks.toml -> block profile, 3 top-level keys only.
             default_res = config_mod.load_hooks_config(root)
             self.assertTrue(default_res["ok"])
-            self.assertEqual(default_res["config"]["profile"], "standard")
-            self.assertEqual(default_res["config"]["stop"]["max_loops"], 2)
-            self.assertNotIn("quality", default_res["config"])
-            self.assertNotIn("safety", default_res["config"])
-            self.assertNotIn("checks", default_res["config"])
+            self.assertEqual(default_res["config"]["profile"], "block")
+            self.assertEqual(default_res["config"]["harnesses"], "auto")
+            self.assertEqual(default_res["config"]["max_loops"], 2)
+            self.assertEqual(set(default_res["config"].keys()), {"profile", "harnesses", "max_loops"})
 
-            # Strict profile escalates max_loops=3 and wall_budget_secs=45, preserving arbitrary plugin tables.
+            # Custom max_loops + arbitrary [hooks.<module>] plugin sub-table.
             (custom / "hooks.toml").write_text(
-                '[hooks]\nprofile = "strict"\n\n[hooks.demo]\nmode = "block"\n',
+                '[hooks]\nprofile = "block"\nmax_loops = 3\n\n[hooks.demo]\nmode = "block"\n',
                 encoding="utf-8",
                 newline="\n",
             )
-            strict_res = config_mod.load_hooks_config(root)
-            self.assertTrue(strict_res["ok"], strict_res["errors"])
-            self.assertEqual(strict_res["config"]["stop"]["max_loops"], 3)
-            self.assertEqual(strict_res["config"]["stop"]["wall_budget_secs"], 45)
-            self.assertEqual(strict_res["config"]["demo"]["mode"], "block")
+            block_res = config_mod.load_hooks_config(root)
+            self.assertTrue(block_res["ok"], block_res["errors"])
+            self.assertEqual(block_res["config"]["max_loops"], 3)
+            self.assertEqual(block_res["config"]["demo"]["mode"], "block")
 
             # Personal hooks.user.toml overrides profile & deep-merges plugin tables.
             (custom / "hooks.user.toml").write_text(
-                '[hooks]\nprofile = "light"\nskip = ["pre-compact"]\n\n[hooks.demo]\nmode = "advisory"\n',
+                '[hooks]\nprofile = "advisory"\nharnesses = ["claude", "cursor"]\n\n[hooks.demo]\nmode = "advisory"\n',
                 encoding="utf-8",
                 newline="\n",
             )
             merged = config_mod.load_hooks_config(root)
             self.assertTrue(merged["ok"], merged["errors"])
-            self.assertEqual(merged["config"]["profile"], "light")
-            self.assertEqual(merged["config"]["stop"]["max_loops"], 1)
-            self.assertIn("pre-compact", merged["config"]["skip"])
+            self.assertEqual(merged["config"]["profile"], "advisory")
+            self.assertEqual(merged["config"]["harnesses"], ["claude", "cursor"])
+            self.assertEqual(merged["config"]["max_loops"], 3)
             self.assertEqual(merged["config"]["demo"]["mode"], "advisory")
 
-            # Off profile sets max_loops=0.
-            (custom / "hooks.user.toml").write_text('[hooks]\nprofile = "off"\n', encoding="utf-8", newline="\n")
+            # Off profile sets max_loops=0 when not explicitly overridden.
+            (custom / "hooks.toml").write_text('[hooks]\nprofile = "off"\n', encoding="utf-8", newline="\n")
+            (custom / "hooks.user.toml").unlink()
             off_res = config_mod.load_hooks_config(root)
             self.assertTrue(off_res["ok"])
-            self.assertEqual(off_res["config"]["stop"]["max_loops"], 0)
+            self.assertEqual(off_res["config"]["max_loops"], 0)
 
-    def test_rejects_booleans_and_invalid_enums(self):
+    def test_rejects_booleans_and_invalid_enums_and_removed_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
             (custom / "hooks.toml").write_text(
-                '[hooks]\nprofile = "standard"\n\n[hooks.stop]\nplan_only_behavior = "maybe"\n\n'
+                '[hooks]\nprofile = "standard"\nskip = ["stop-gate"]\n\n[hooks.stop]\nmax_loops = 2\n\n'
                 "[hooks.demo]\nenabled = true\n",
                 encoding="utf-8",
                 newline="\n",
@@ -130,7 +129,9 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
             self.assertFalse(res["ok"])
             joined = "\n".join(res["errors"])
             self.assertIn("boolean", joined)
-            self.assertIn("plan_only_behavior", joined)
+            self.assertIn("hooks.profile", joined)
+            self.assertIn("hooks.skip", joined)
+            self.assertIn("hooks.stop", joined)
 
             proc = subprocess.run(
                 [sys.executable, "-B", str(HOOKS_DIR / "config.py"), "--project-root", str(root), "--check"],
@@ -179,9 +180,16 @@ class ConsumerAdapterAndSyncTest(unittest.TestCase):
                 newline="\n",
             )
 
-            rc = sync_hooks.main(["--project-root", str(root), "--write"])
+            rc = sync_hooks.main(
+                ["--project-root", str(root), "--harnesses", "claude", "antigravity", "codex", "cursor", "--write"]
+            )
             self.assertEqual(rc, 0)
-            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--check"]), 0)
+            self.assertEqual(
+                sync_hooks.main(
+                    ["--project-root", str(root), "--harnesses", "claude", "antigravity", "codex", "cursor", "--check"]
+                ),
+                0,
+            )
 
             claude_cfg = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))
             self.assertIn("SessionStart", claude_cfg["hooks"])
@@ -211,7 +219,7 @@ class ConsumerAdapterAndSyncTest(unittest.TestCase):
             codex_before = (root / ".codex" / "hooks.json").read_text(encoding="utf-8")
             (root / "_bmad" / "custom").mkdir(parents=True)
             (root / "_bmad" / "custom" / "hooks.toml").write_text(
-                '[hooks]\nprofile = "strict"\n', encoding="utf-8", newline="\n"
+                '[hooks]\nprofile = "advisory"\n', encoding="utf-8", newline="\n"
             )
             self.assertEqual(sync_hooks.main(["--project-root", str(root), "--write"]), 0)
             codex_after = (root / ".codex" / "hooks.json").read_text(encoding="utf-8")
@@ -363,6 +371,13 @@ class ConsumerLifecycleEngineTest(unittest.TestCase):
             self.assertEqual(r3.action, "advise")
             self.assertEqual(r3.check_id, "stop-max-loops")
 
+            # Advisory profile downgrades plugin failures to non-blocking advisories.
+            (root / "changed.py").write_text("y = 5\n", encoding="utf-8", newline="\n")
+            adv_cfg = {**cfg, "profile": "advisory"}
+            r_adv = engine.run_stop_gate(ev_agy, root, adv_cfg, plugins)
+            self.assertEqual(r_adv.action, "advise")
+            self.assertIn("demo plugin failure", r_adv.system_message)
+
             # Runtime files live under .git/bmad-hooks/, never dirtying working tree!
             self.assertTrue((root / ".git" / "bmad-hooks" / "sessions").is_dir())
             self.assertFalse(any("bmad-hooks" in p for p in engine.git_porcelain_z(root)[1]))
@@ -458,9 +473,9 @@ class SetupHooksOfferTest(unittest.TestCase):
             self.assertEqual(
                 status_all["hooks"],
                 {
-                    "detected_harnesses": ["antigravity", "claude", "codex", "cursor"],
+                    "detected_harnesses": ["antigravity", "claude"],
                     "config_exists": False,
-                    "synced_harnesses": ["antigravity", "claude", "codex", "cursor"],
+                    "synced_harnesses": ["antigravity", "claude"],
                     "offer_setup": False,
                 },
             )

@@ -1,0 +1,41 @@
+# DO NOT EDIT -- overwritten on every update.
+#
+# Customize the workflow points below. Override files:
+#   {project-root}/_bmad/custom/bmad-build-auto.toml       (team)
+#   {project-root}/_bmad/custom/bmad-build-auto.user.toml  (personal)
+# One run: `--set workflow.<key>=<value>`.
+# Merge: strings replace, lists append, tables merge key by key.
+
+[workflow]
+# Steps run before starting the build. Lands in workflow.md.
+activation_steps_prepend = []
+
+# Steps run after facts and before the build starts. Lands in workflow.md.
+activation_steps_append = []
+
+# Standing session context: literal rules or `file:` paths/globs under {project-root}. Lands in workflow.md.
+persistent_facts = []
+
+# Execution mode: "auto" (runs end-to-end) or "interactive" (pauses after writing a HEAVY plan).
+# Any other value halts the render. Lands in workflow.md and references/build.md.
+mode = "auto"
+
+# Maximum verify-and-review repair iterations (integer >= 1) before marking status: blocked.
+# Lands in workflow.md and references/build.md.
+max_loops = 2
+
+# Built-in review pass: "quick" (inline 8-lens adversarial diff review), "thorough" (one fresh-context
+# blind reviewer), or "none" (skip review, e.g. for external orchestrators). Any other value halts the render.
+# Lands in workflow.md, references/build.md, and references/review-lenses.md.
+review = "quick"
+
+# Explicit lint, typecheck, and test commands; empty auto-discovers from AGENTS.md or repository manifests.
+# Lands in references/build.md.
+verify_commands = []
+
+# Additional team review lenses appended to references/review-lenses.md when review != "none"; empty renders nothing.
+extra_review_lenses = []
+
+# Optional instruction run after a build finishes cleanly; empty renders nothing.
+# Lands in references/build.md.
+on_complete = ""

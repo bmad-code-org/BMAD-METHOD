@@ -1,7 +1,7 @@
 {% if workflow.review != "none" %}
 # Code Review Lenses
 
-Inspect the diff, named caller files, and relevant tests against the ticket or plan acceptance criteria (working file-by-file on large diffs while staying bounded to the diff and named callers) across these eight lenses:
+Act as a skeptical adversarial reviewer trying to break this change. Assume the implementation has subtle bugs until the diff, named caller files, and tests prove otherwise against the ticket or plan acceptance criteria (work file-by-file on large diffs while staying bounded to the diff and named callers). Hunt across these eight lenses:
 
 - **AC and spec completeness:** missing clauses, partial implementations, or contract drift.
 - **Edge cases and boundaries:** off-by-one errors, empty or null inputs, overflow, and unhandled branches.

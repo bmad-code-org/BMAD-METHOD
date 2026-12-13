@@ -73,11 +73,11 @@ describe('validatePublishedImplementationModel', () => {
       );
 
       fs.rmSync(path.join(nested, 'index.html'));
-      fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy bmad-build-auto note\n');
+      fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy bmad-qa-generate-e2e-tests note\n');
       assert.throws(
         () => validatePublishedImplementationModel(siteDir),
         (error) => {
-          assert.match(error.message, /guide[\\/]deep[\\/]page\.md:3: bmad-build-auto/);
+          assert.match(error.message, /guide[\\/]deep[\\/]page\.md:3: bmad-qa-generate-e2e-tests/);
           return true;
         },
       );

@@ -281,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     project_root = args.project_root.expanduser().resolve()
     cfg_result = load_hooks_config(project_root)
     cfg = cfg_result["config"]
-    max_loops = max(1, int(cfg.get("stop", {}).get("max_loops", 2) or 2))
+    max_loops = max(1, int(cfg.get("max_loops", 2) or 2))
 
     if args.harnesses:
         targets = list(args.harnesses)

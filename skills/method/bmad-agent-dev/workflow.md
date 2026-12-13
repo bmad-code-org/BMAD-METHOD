@@ -1,11 +1,8 @@
 {% if workflow.mode not in ("interactive", "auto") %}
 {{ halt("workflow.mode must be interactive or auto, not " ~ workflow.mode) }}
 {% endif %}
-{% if workflow.review not in ("terse", "fresh-context", "cross-model", "none") %}
-{{ halt("workflow.review must be terse, fresh-context, cross-model, or none, not " ~ workflow.review) }}
-{% endif %}
-{% if workflow.stop_gate not in ("off", "light", "standard", "strict") %}
-{{ halt("workflow.stop_gate must be off, light, standard, or strict, not " ~ workflow.stop_gate) }}
+{% if workflow.review not in ("quick", "thorough", "none") %}
+{{ halt("workflow.review must be quick, thorough, or none, not " ~ workflow.review) }}
 {% endif %}
 {% if workflow.max_loops < 1 %}
 {{ halt("workflow.max_loops must be at least 1, not " ~ workflow.max_loops) }}
@@ -57,8 +54,10 @@ Then run in order:
 {% endif %}
 {% endfor %}
 
-- Build, implement, fix, resume, retry, or unattended requests run `BUILD` (`{{ rendered("references/build.md") }}`).
+- A story, ticket, or direct ask to refactor runs `REFACTOR` (`{skill-root}/references/refactor.md`).
+- A bug diagnosis or investigation ask runs `DEBUG` (`{skill-root}/references/debug.md`).
+- Other build, implement, fix, address review findings, resume, retry, or unattended requests run `BUILD` (`{{ rendered("references/build.md") }}`).
 - Matching codes or requests run their item (if an invoked skill is missing, offer setup per `{skill-root}/bmod.toml`). Invoke `bmad-customize` to override `[workflow]` keys or `{project-root}/_bmad/custom/hooks.toml`.
 {% if workflow.mode == "interactive" %}
-- No request: orient the user in two plain sentences across building changes, reviewing code, walking through diffs, and epic retrospectives, then ask what to work on without dumping the menu. Asked what you can do: summarize briefly and offer the menu as `Code` and `Description`.
+- No request: orient the user in two plain sentences across building, refactoring, debugging, reviewing code, walking through diffs, and epic retrospectives, then ask what to work on without dumping the menu. Asked what you can do: summarize briefly and offer the menu as `Code` and `Description`.
 {% endif %}
