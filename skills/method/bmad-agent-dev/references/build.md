@@ -43,7 +43,7 @@ Default to `LIGHT` and ratchet permanently to `HEAVY` on any trigger (upgrade mi
   4. `## Verification Plan`: exact scoped and cumulative lint, typecheck, and test commands.
 {% if workflow.mode == "interactive" %}
 - **Open plan:** Try to open the newly written plan file for the user.
-- **Interactive Plan Gate:** For a new `ready-for-dev` plan, leave code and tests untouched, report the plan path and open decisions, and wait for approval.
+- **Interactive Plan Gate:** For a new `ready-for-dev` plan, leave code and tests untouched. Never silently invent answers to material ambiguities or spec contradictions — propose your recommended default in the plan, highlight each real choice with alternatives when reporting the plan path, and wait for approval so the user can confirm or adjust in one reply.
 {% else %}
 - **Plan Checkpoint:** When `'Halt after planning.'` is passed or `tickets.toml` sets `plan_checkpoint = true` on a new plan (not resuming an already approved `ready-for-dev` plan), leave code and tests untouched at `status: ready-for-dev` and exit per `{{ rendered("references/factory-contract.md") }}`.
 {% endif %}

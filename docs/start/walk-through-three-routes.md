@@ -71,7 +71,7 @@ When it passes 100, 500 and 1,000, show a funny message.
 One page that opens in my browser. Nothing to install.
 ```
 
-If it presents a plan, say "Approved." Very small changes (around 100 lines or fewer) go straight to code without waiting for plan approval. At the end you have a working meeting cost timer you can open in your browser.
+If it presents a plan, say "Approved." Localized, low-risk fixes with no ticket or explicit acceptance criteria take the `LIGHT` tier and go straight to code without writing a plan or pausing for approval; larger or newly specified work takes `HEAVY` and pauses once at the Plan Gate. At the end you have a working meeting cost timer you can open in your browser.
 
 ## Part 2: Product Owner Route
 

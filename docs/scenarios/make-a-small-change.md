@@ -20,7 +20,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app), 
    ```
 
 2. Answer only the product choices it cannot read from code, such as whether capacity should display as a plain number or alongside an icon; it inspects the repository for everything else.
-3. Let it build: very small changes (roughly 100 lines or fewer) go straight to code while the plan file records the run, whereas larger changes pause with a written plan for your approval before editing code.
+3. Let it build: localized, low-risk fixes with no ticket or explicit acceptance criteria take the `LIGHT` tier and go straight to code with no plan file, whereas larger, riskier, or ambiguous changes take `HEAVY`, write a local `plan-<slug>.md`, and pause once at the Plan Gate for your approval before editing code.
 4. Review what it reports once it writes the change and its tests, reviews its own diff, commits locally, and offers to open a pull request if the repository has a Git remote.
 5. Verify the result yourself; because this change has no ticket on a board, there is nothing to mark done afterward.
 
@@ -28,7 +28,23 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app), 
 
 ## What You Have at the End
 
-One local commit containing the change and its tests, plus a build plan file recording what was verified. No initiative, epic, or story was created because the change did not need one.
+One local commit containing the change and its tests — plus a local `plan-<slug>.md` recording what was verified if the run took the `HEAVY` tier (`LIGHT` runs skip plan files). No initiative, epic, or story was created because the change did not need one.
+
+## Want a Ticket First or Tracker Sync? (Sofia → Amelia)
+
+If you want a quick change without an initiative, epic, or PRD — but still want to settle requirements before touching code or track the work on a board — start with [Sofia](../agents/sofia-po.md) (`bmad-agent-po`) before handing off to [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`).
+
+Sofia creates a standalone ticket under `_bmad-output/backlog/story-<slug>.md` (or your configured Obeya folder, such as `_bmad-obeya/backlog/`) with zero initiative, epic, or PRD overhead. Use it when you want to work out requirements and edge cases first before editing code, or hand off a clean spec to a fresh interactive or headless (`auto`) Amelia session.
+
+:::note[Tracker and Obeya Sync]
+Amelia's local `*-plan.md` stays strictly local and is never pushed to an external tracker (Jira, Linear, or GitHub Issues). Creating a standalone ticket file through Sofia is how a quick change appears in your Obeya board and syncs to your configured tracker alongside Amelia's local build plan; see [Map Your Tracker to the Ticket Tree](../reference/map-your-tracker.md).
+:::
+
+| Route | Best for | Artifacts created | Tracker / Obeya sync |
+| --- | --- | --- | --- |
+| **Straight to Amelia** (`bmad-agent-dev`) | Clear, self-contained fix or small addition you want built right away | Code, tests, and local commit; local `plan-<slug>.md` on `HEAVY` runs only (`LIGHT` skips plans) | None (local plans are never pushed to external trackers) |
+| **Sofia Standalone Ticket → Amelia** (`bmad-agent-po` → `bmad-agent-dev`) | Quick change where you want to work out requirements and edge cases first, hand off to `auto` mode, or track the work | `_bmad-output/backlog/story-<slug>.md` (or your Obeya folder) plus Amelia's local `<story-stem>-plan.md` | Yes — tracked in your Obeya board and synced to Jira, Linear, or GitHub Issues |
+| **Full Epic / Initiative Route** | Multi-feature work with shared UX, architecture, or cross-story dependencies | Initiative or epic spec, `tickets.toml`, refined story files, and per-story build plans | Yes — full hierarchy synced to your configured tracker |
 
 ## Skip Ahead When
 
