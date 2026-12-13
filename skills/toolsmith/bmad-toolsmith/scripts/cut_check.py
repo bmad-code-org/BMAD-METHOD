@@ -19,11 +19,12 @@ Output, one JSON object on stdout:
   {"files": [{"path", "missing", "lost": [str]}], "missing": [path], "lost": [path],
    "tokens": {"files": [{"path", "before", "after", "percent"}], "total": {"before", "after", "percent"},
               "method": "tiktoken" | "fallback"}}
-A file's lost lists each Jinja construct ({{ }} or {% %}) and {skill-root} or {project-root} path that is
-gone, "frontmatter" when the frontmatter changed, "protected" or "protected: <heading>" for a --protect file
-or section no longer kept word for word (a heading inside a code fence does not end a section), and
-"protected text: <passage start>" for a --protect-text passage that is gone. Top-level missing and lost list
-the files with any.
+A file's lost lists each Jinja construct ({{ }} or {% %}), {skill-root} or {project-root} path, Markdown heading
+outside code fences ("heading: <hashes> <title>"; newly added headings are allowed), and bare backticked relative
+file reference outside code fences ("ref: <path>") that is gone, "frontmatter" when the frontmatter changed,
+"protected" or "protected: <heading>" for a --protect file or section no longer kept word for word (a heading
+inside a code fence does not end a section), and "protected text: <passage start>" for a --protect-text passage
+that is gone. Top-level missing and lost list the files with any.
 tokens covers the prompt files of both folders, counted as count_tokens.py counts them: after is 0 for a
 missing file, before is 0 for a new one, and percent is the change from before, negative when the file
 shrank (null when before is 0).
@@ -43,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from count_tokens import count_tokens, read_text  # noqa: E402
 from init_skill import frontmatter  # noqa: E402
+from scan_paths import BACKTICK_REF_RE  # noqa: E402
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
 JINJA_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
@@ -138,12 +140,28 @@ def raw_frontmatter(text: str) -> str | None:
         return None
 
 
+def _headings(text: str) -> Counter[str]:
+    return Counter(f"{m.group(1)} {m.group(2)}" for m in HEADING_RE.finditer(blank_fences(text)))
+
+
+def _backtick_refs(text: str) -> set[str]:
+    found = set()
+    for match in BACKTICK_REF_RE.finditer(blank_fences(text)):
+        raw = match.group(1)
+        if "://" in raw or any(ch in raw for ch in "*<{"):
+            continue
+        found.add(raw)
+    return found
+
+
 def lost_in(before: str, after: str, protects: list[str | None]) -> list[str]:
     jinja = Counter(" ".join(m.split()) for m in JINJA_RE.findall(before))
     jinja -= Counter(" ".join(m.split()) for m in JINJA_RE.findall(after))
     lost = list(jinja.elements())
     after_paths = {p.rstrip(".:") for p in ROOT_PATH_RE.findall(after)}
     lost += sorted({p.rstrip(".:") for p in ROOT_PATH_RE.findall(before)} - after_paths)
+    lost += [f"heading: {h}" for h in (_headings(before) - _headings(after)).elements()]
+    lost += [f"ref: {r}" for r in sorted(_backtick_refs(before) - _backtick_refs(after))]
     fm_before = raw_frontmatter(before)
     if fm_before is not None and fm_before != raw_frontmatter(after):
         lost.append("frontmatter")

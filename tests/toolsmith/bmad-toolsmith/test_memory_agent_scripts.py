@@ -490,6 +490,43 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertIn("MODE: WAKING", out)
         self.assertIn("Dominion not read:", out)
 
+    def test_nonexistent_paths_are_rejected_and_multiline_description_name_matches(self):
+        res = run(self.wake, self.project / "does-not-exist")
+        self.assertEqual(res.returncode, 2)
+        res = run(self.init, self.project / "does-not-exist", self.skill)
+        self.assertEqual(res.returncode, 2)
+        res = run(self.init, self.project, self.skill / "does-not-exist")
+        self.assertEqual(res.returncode, 2)
+
+        self.birth()
+        (self.sanctum / "PERSONA.md").write_text("- **Name:** Sage\n", encoding="utf-8")
+        (self.skill / "SKILL.md").write_text(
+            "---\nname: acme-agent-sage\ndescription: >-\n  Personal guide.\n  Use when the user asks for Sage.\n---\n\n# Sage\n",
+            encoding="utf-8",
+        )
+        out = run(self.wake, self.project).stdout
+        self.assertNotIn("===== description =====", out)
+
+    def test_bom_broken_capability_and_broken_skill_md_frontmatter_are_reported(self):
+        self.birth()
+        (self.sanctum / "PERSONA.md").write_text("- **Name:** Sage\n", encoding="utf-8")
+        learned = self.sanctum / "capabilities"
+        (learned / "bom-bad.md").write_text("\ufeff---\nname: [unclosed\n---\nbody\n", encoding="utf-8")
+        (self.skill / "SKILL.md").write_text("---\nname: [broken\n---\nbody\n", encoding="utf-8")
+        (self.sanctum / "raw" / "2026-10-05-flow.md").write_text("raw\n", encoding="utf-8")
+        topics = self.sanctum / "memory" / "topics"
+        topics.mkdir(exist_ok=True)
+        (topics / "flow.md").write_text("---\nsource: [raw/2026-10-05-flow.md]\n---\nfacts\n", encoding="utf-8")
+        (topics / "body-only.md").write_text("# Note\n\nsource: raw/2026-10-06-unlisted.md\n", encoding="utf-8")
+        (self.sanctum / "raw" / "2026-10-06-unlisted.md").write_text("raw\n", encoding="utf-8")
+        out = run(self.wake, self.project).stdout
+        self.assertIn("capabilities/bom-bad.md: its frontmatter does not parse", self.capabilities_section(out))
+        self.assertIn("Frontmatter in", out)
+        self.assertNotIn("is missing from the description", out)
+        undistilled = out.split("Undistilled raw")[1].split("=====")[0]
+        self.assertNotIn("2026-10-05-flow.md", undistilled)
+        self.assertIn("2026-10-06-unlisted.md", undistilled)
+
 
 if __name__ == "__main__":
     unittest.main()

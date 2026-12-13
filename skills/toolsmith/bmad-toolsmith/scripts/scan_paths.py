@@ -5,8 +5,9 @@
 """scan_paths: lint a skill's Markdown files and customize.toml, and its eval JSON for absolute paths, for path conventions.
 
 Rules, each a `rule` value in the findings:
-  bare-script-call   `uv run scripts/x.py` or `uv run ./scripts/x.py`; a skill's own scripts run as
-                     `uv run "{skill-root}/scripts/x.py"` because the agent's working directory is the project
+  bare-script-call   `uv run scripts/x.py`, `uv run ./scripts/x.py`, or `run`/`execute`/`invoke` on a bare
+                     `scripts/x.py` path; a skill's own scripts run as `uv run "{skill-root}/scripts/x.py"`
+                     because the agent's working directory is the project
   unquoted-root-path a `{project-root}` or `{skill-root}` argument in a `uv run` command that is not wrapped
                      in double quotes as a complete argument (paths with spaces would split)
   installed-path     `{installed_path}` or an `installed_path` definition, a pre-skill leftover
@@ -15,23 +16,21 @@ Rules, each a `rule` value in the findings:
   cross-skill-ref    a path into another skill's folder (skills/<other>/..., .claude/skills/<other>/..., or
                      a ../ path that leaves this skill); to use another skill, invoke it by name
   missing-file       a backticked bare path (`references/x.md`) that does not exist from the skill root, when its
-                     first folder exists from the skill root or the file's folder (otherwise it is prose); one
-                     that exists only from the file's folder is reported with its skill-root form; or a
-                     `{skill-root}/...` path, backticked or not and inside `uv run` command lines and fences too,
+                     first folder is `references` or exists from the skill root or the file's folder (otherwise it
+                     is prose); one that exists only from the file's folder is reported with its skill-root form; or
+                     a `{skill-root}/...` path, backticked or not and inside `uv run` command lines and fences too,
                      that does not exist under the skill root. Paths holding a placeholder (`<`, `*`, `{`, `[`)
                      are not resolved. Files under assets/ and files named sample-* are not checked, they
                      describe emitted output
-  old-module-format  a `module.yaml` or `module-help.csv` mention, unless the same line calls the format old or
-                     forbids the file: old, legacy or v6 right before "format", "module" or the filename
-                     ("old format", "old-format module", "legacy module.yaml"), the filename right before one
-                     ("`module.yaml` (the v6 format)"), or never right before the filename, a verb allowed
-                     between ("never write `module.yaml`"); modules are described by bmod.toml now
+  old-module-format  a `module.yaml` or `module-help.csv` mention; modules are described by bmod.toml now. Pass
+                     `--allow old-module-format` for skills that document the old format on purpose
   python-call        `python x.py`, `python3 -m x` or `pip install`; every script runs as `uv run <path>`,
                      which reads the script's PEP 723 header for its dependencies
   retired-skill      a skill name an installed module retired, read from the `retired.toml` files beside the target and
                      beside this script (and one level up from a skills/<module>/ folder) (`renamed` gives the successor
-                     as the fix); a line that says retired, renamed, removed, deprecated, shim or
-                     formerly is describing it and is skipped
+                     as the fix). Pass `--allow retired-skill` when a skill names retired skills on purpose
+  eval-json-invalid  a JSON file under the skill's evals folder that fails to parse
+  manifest-invalid   a `bmod.toml` or `retired.toml` file read during scanning that cannot be read or fails to parse
 
 Fenced code blocks are checked for bare-script-call, installed-path, absolute-path, old-module-format, python-call
 and `{skill-root}/...` paths (a wrong example teaches the wrong call), and skipped for backticked bare paths.
@@ -51,7 +50,6 @@ Exit 0 when clean, 1 when there are findings, 2 on a usage error.
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import os
 import re
@@ -63,7 +61,10 @@ SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv"}
 EXAMPLE_DIR = "assets"
 EXAMPLE_PREFIX = "sample-"
 
-BARE_SCRIPT_RE = re.compile(r"\buv\s+run\b[^`\n]*?\s(?:\./)?scripts/\S+")
+BARE_SCRIPT_RE = re.compile(
+    r"(?:\buv\s+run\b[^`\n]*?\s(?:\./)?scripts/\S+|\b(?:run|execute|invoke)\s+`?(?:\./)?scripts/[^\s`]+\.py\b)",
+    re.IGNORECASE,
+)
 UV_RUN_RE = re.compile(r"\buv\s+run\b")
 ROOT_ANCHOR_RE = re.compile(r"\{(?:project-root|skill-root)\}")
 CODE_FENCE_RE = re.compile(
@@ -75,16 +76,6 @@ SHELL_FENCE_LANGS = {"", "bash", "sh", "zsh", "shell", "console", "pwsh", "power
 INSTALLED_PATH_RE = re.compile(r"\{installed_path\}|\binstalled_path\s*[:=]")
 ABS_PATH_RE = re.compile(r"(?:/Users/|/home/|\b[A-Za-z]:[\\/])\S*")
 OLD_FORMAT_RE = re.compile(r"\bmodule\.yaml\b|\bmodule-help\.csv\b")
-# A line that calls the format old, or forbids the file, describes it rather than using it. The context word
-# must touch the format or the filename: "legacy config values > `module.yaml`" is still a real use.
-_OLD_FILE = r"`?[\w./{}-]*?\b(?:module\.yaml|module-help\.csv)\b`?"
-OLD_FORMAT_CONTEXT_RE = re.compile(
-    r"\b(?:old|legacy|v6)[\s-]+(?:module[\s-]+)?(?:format|module)\b"
-    rf"|\b(?:old|legacy|v6)\s+{_OLD_FILE}"
-    rf"|\bnever\s+(?:[a-z]+\s+)?{_OLD_FILE}"
-    rf"|{_OLD_FILE}\s*\(?(?:is\s+|are\s+)?(?:the\s+)?(?:old|legacy|v6)\b",
-    re.IGNORECASE,
-)
 SKILL_ROOT_PATH_RE = re.compile(r"\{skill-root\}/([^\s`'\"(),;|#]*)")
 PLACEHOLDER_CHARS = "<*{["
 PYTHON_CALL_RE = re.compile(r"(?<![\w/.-])(?:python3?|pip3?)\s+(?:-m\s+\S+|\S+\.py\b|install\b)")
@@ -101,6 +92,8 @@ RULES = {
     "old-module-format",
     "python-call",
     "retired-skill",
+    "eval-json-invalid",
+    "manifest-invalid",
 }
 BMAD_RUNTIME_DIRS = {"scripts", "config", "custom", "memory", "render", "_config", "knowledge"}
 
@@ -149,22 +142,8 @@ def scan_regex_rules(content: str, rel: str) -> list[dict]:
         ),
     ):
         for match in regex.finditer(content):
-            if rule == "old-module-format" and OLD_FORMAT_CONTEXT_RE.search(clause_text(content, match.start())):
-                continue
             findings.append(finding(rel, line_of(content, match.start()), rule, match.group(0), fix))
     return findings
-
-
-def clause_text(content: str, offset: int) -> str:
-    """The clause of the line around offset, cut at `;` and at sentence ends, so context words in one clause
-    do not excuse a filename in the next."""
-    line = line_text(content, offset)
-    at = offset - (content.rfind("\n", 0, offset) + 1)
-    bounds = [0, *(m.end() for m in re.finditer(r";\s*|[.!?]\s+(?=[A-Z`])", line)), len(line)]
-    for start, end in itertools.pairwise(bounds):
-        if start <= at < end:
-            return line[start:end]
-    return line
 
 
 def line_text(content: str, offset: int) -> str:
@@ -369,26 +348,45 @@ def scan_references(content: str, rel: Path, skill_root: Path) -> list[dict]:
             continue
         roots = [file_dir, skill_root]
         first_dir = raw.split("/")[0]
-        if any((root / first_dir).is_dir() for root in roots):
+        if first_dir == "references" or any((root / first_dir).is_dir() for root in roots):
             findings.append(
                 finding(rel.as_posix(), line, "missing-file", raw, "fix the path or remove the dead reference")
             )
     return findings
 
 
-RETIRED_CONTEXT_RE = re.compile(
-    r"\b(?:retired|renamed|removed|deprecated|shim|formerly|was called|replaced by)\b", re.IGNORECASE
-)
+def _toml_error_line(err: Exception) -> int:
+    match = re.search(r"at line (\d+)", str(err))
+    return int(match.group(1)) if match else 1
 
 
-def own_module_skills(skill_root: Path) -> set[str]:
+def _display_path(path: Path, skill_root: Path) -> str:
+    try:
+        return path.resolve().relative_to(skill_root.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def own_module_skills(skill_root: Path, errors: list[dict] | None = None) -> set[str]:
     """The skills the target's own module ships, from its record's [bmod] skills list: the target's own
     bmod.toml for a record, else the record its [skill] names, beside it or one folder up."""
 
     def load(path: Path) -> dict:
+        if not path.is_file():
+            return {}
         try:
             return tomllib.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError) as err:
+            if errors is not None:
+                errors.append(
+                    finding(
+                        _display_path(path, skill_root),
+                        _toml_error_line(err),
+                        "manifest-invalid",
+                        str(err),
+                        "fix or make readable the TOML manifest",
+                    )
+                )
             return {}
 
     data = load(skill_root / "bmod.toml")
@@ -403,7 +401,7 @@ def own_module_skills(skill_root: Path) -> set[str]:
     return {str(n) for n in listed} if isinstance(listed, list) else set()
 
 
-def retired_names(skill_root: Path) -> dict[str, str]:
+def retired_names(skill_root: Path, errors: list[dict] | None = None) -> dict[str, str]:
     """Retired skill name -> fix, from the retired.toml of every module record in the skills folders that hold
     the target skill and this script's own skill (the folders where installed modules sit side by side)."""
     # A skill's parent holds its sibling skills; the folder above counts only when it is a `skills/` folder
@@ -419,7 +417,17 @@ def retired_names(skill_root: Path) -> dict[str, str]:
         for record in records:
             try:
                 data = tomllib.loads(record.read_text(encoding="utf-8-sig"))
-            except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError) as err:
+                if errors is not None:
+                    errors.append(
+                        finding(
+                            _display_path(record, skill_root),
+                            _toml_error_line(err),
+                            "manifest-invalid",
+                            str(err),
+                            "fix or make readable retired.toml",
+                        )
+                    )
                 continue
             for entry in data.get("renamed") or []:
                 if isinstance(entry, dict) and entry.get("from") and entry.get("to"):
@@ -427,7 +435,7 @@ def retired_names(skill_root: Path) -> dict[str, str]:
             for name in data.get("removed") or []:
                 names.setdefault(str(name), "retired with no successor: remove the reference")
     # A module never flags a skill it still ships, even when a newer module retired that name.
-    for name in {skill_root.name, *own_module_skills(skill_root)}:
+    for name in {skill_root.name, *own_module_skills(skill_root, errors)}:
         names.pop(name, None)
     return names
 
@@ -439,8 +447,6 @@ def scan_retired(content: str, rel: str, retired: dict[str, str]) -> list[dict]:
     pattern = re.compile(rf"(?<![\w-])({alternatives})(?![\w-])")
     findings = []
     for match in pattern.finditer(content):
-        if RETIRED_CONTEXT_RE.search(line_text(content, match.start())):
-            continue
         name = match.group(1)
         findings.append(finding(rel, line_of(content, match.start()), "retired-skill", name, retired[name]))
     return findings
@@ -471,7 +477,7 @@ def eval_files(skill_root: Path) -> list[tuple[Path, str]]:
 def scan_skill(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
     findings: list[dict] = []
     count = 0
-    retired = retired_names(skill_root)
+    retired = retired_names(skill_root, findings)
     for path in iter_md_files(skill_root):
         count += 1
         rel = path.relative_to(skill_root)
@@ -497,7 +503,8 @@ def scan_skill(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
         content = path.read_text(encoding="utf-8", errors="replace")
         try:
             data = json.loads(content)
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as err:
+            findings.append(finding(rel, err.lineno or 1, "eval-json-invalid", str(err), "fix the JSON syntax"))
             continue
         cases = data.get("cases", []) if isinstance(data, dict) else data
         entries = [str(f) for c in cases if isinstance(c, dict) for f in c.get("files") or []]

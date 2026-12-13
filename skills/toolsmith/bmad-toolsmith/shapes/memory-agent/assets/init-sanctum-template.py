@@ -55,7 +55,7 @@ def shipped_name(skill_path: Path) -> str:
     """The agent name customize.toml ships; empty when the agent names itself at First Breath."""
     try:
         text = (skill_path / "customize.toml").read_text(encoding="utf-8-sig")
-    except OSError:
+    except FileNotFoundError:
         return ""
     agent = tomllib.loads(text).get("agent", {})
     name = agent.get("name", "") if isinstance(agent, dict) else ""
@@ -70,14 +70,18 @@ def main() -> int:
 
     project_root = args.project_root.resolve()
     skill_path = args.skill_path.resolve()
+    if not project_root.is_dir():
+        parser.error(f"not a directory: {args.project_root}")
+    if not skill_path.is_dir():
+        parser.error(f"not a directory: {args.skill_path}")
     sanctum_path = project_root / "_bmad" / "memory" / SKILL_NAME
     assets_dir = skill_path / "assets"
 
     existed = sanctum_path.is_dir()
-    # PERSONA.md is written once, so a name lost to a parse error would never come back.
+    # PERSONA.md is written once, so a name lost to a parse or read error would never come back.
     try:
         name = shipped_name(skill_path)
-    except tomllib.TOMLDecodeError as error:
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         print(f"Cannot read {skill_path / 'customize.toml'}: {error}", file=sys.stderr)
         return 1
     variables = {

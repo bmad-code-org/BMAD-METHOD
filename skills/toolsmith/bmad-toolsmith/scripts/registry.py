@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
 """registry: what BMad knows about in a project, so a new skill's registration can be guessed.
 
@@ -24,6 +25,7 @@ Output, one JSON object on stdout:
    "skills_repo": bool,
    "records": [{"code", "folder", "path", "scope", "version", "update_source", "prefix",
                 "skills": [...], "has_help", "has_roster", "single_skill"}, ...],
+   "skills": [{"name", "path", "scope", "description"}, ...],
    "unregistered": [{"skill", "path"}, ...],
    "invalid": [{"skill", "path", "error"}, ...]}
 
@@ -44,7 +46,27 @@ import sys
 import tomllib
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import frontmatter  # noqa: E402
+
 RUNTIME_RE = re.compile(r"_bmad/scripts/")
+
+
+def read_description(skill_md: Path) -> tuple[str, str | None]:
+    """Return (description, error_or_None) from SKILL.md frontmatter."""
+    try:
+        text = skill_md.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        return "", f"unreadable SKILL.md: {exc}"
+    try:
+        block, _ = frontmatter.split(text)
+        meta = frontmatter.load(block, typed=True)
+    except ValueError as exc:
+        return "", f"invalid SKILL.md frontmatter: {exc}"
+    desc = meta.get("description", "") if isinstance(meta, dict) else ""
+    return (desc.rstrip("\n") if isinstance(desc, str) else ""), None
 
 
 def default_roots(project_root: Path) -> list[Path]:
@@ -67,10 +89,16 @@ def load_toml(path: Path) -> tuple[dict | None, str | None]:
         return None, str(error)
 
 
-def skill_folders(root: Path) -> list[Path]:
+def skill_folders(root: Path, invalid: list[dict] | None = None) -> list[Path]:
     """Folders holding SKILL.md in root, or one level down under a folder that holds none."""
     found = []
-    for folder in sorted(root.iterdir(), key=lambda p: p.as_posix()):
+    try:
+        entries = sorted(root.iterdir(), key=lambda p: p.as_posix())
+    except OSError as exc:
+        if invalid is not None:
+            invalid.append({"skill": root.name, "path": str(root), "error": f"unreadable: {exc.strerror or exc}"})
+        return []
+    for folder in entries:
         if not folder.is_dir():
             continue
         if (folder / "SKILL.md").is_file():
@@ -78,7 +106,11 @@ def skill_folders(root: Path) -> list[Path]:
         else:
             try:
                 children = sorted(folder.iterdir(), key=lambda p: p.as_posix())
-            except OSError:
+            except OSError as exc:
+                if invalid is not None:
+                    invalid.append(
+                        {"skill": folder.name, "path": str(folder), "error": f"unreadable: {exc.strerror or exc}"}
+                    )
                 continue
             found.extend(p for p in children if p.is_dir() and (p / "SKILL.md").is_file())
     return found
@@ -104,6 +136,7 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
     seen: set[Path] = set()
     records: dict[str, dict] = {}
     members: dict[str, list[str]] = {}
+    inventory: list[dict] = []
     unregistered: list[dict] = []
     invalid: list[dict] = []
     home = Path.home().resolve()
@@ -111,13 +144,24 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
     for root in roots:
         if not root.is_dir():
             continue
-        for folder in skill_folders(root):
+        for folder in skill_folders(root, invalid):
             real = folder.resolve()
             if real in seen:
                 continue
             seen.add(real)
             scope = (
                 "user" if real.is_relative_to(home) and not real.is_relative_to(project_root.resolve()) else "project"
+            )
+            desc, desc_err = read_description(folder / "SKILL.md")
+            if desc_err:
+                invalid.append({"skill": folder.name, "path": str(folder / "SKILL.md"), "error": desc_err})
+            inventory.append(
+                {
+                    "name": folder.name,
+                    "path": str(folder),
+                    "scope": scope,
+                    "description": desc,
+                }
             )
             manifest = folder / "bmod.toml"
             if not manifest.is_file():
@@ -170,6 +214,7 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
         "bmad": {"present": bmad_dir.is_dir(), "version": core["version"] if core else None},
         "skills_repo": skills_repo,
         "records": out,
+        "skills": sorted(inventory, key=lambda s: (s["name"], s["path"])),
         "unregistered": unregistered,
         "invalid": invalid,
     }

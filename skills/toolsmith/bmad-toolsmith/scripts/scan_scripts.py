@@ -10,7 +10,7 @@ Rules, each a `rule` value in the findings:
   test-missing     no test_<name>.py (hyphens as underscores) in the skill's folder under tests/ at the root
                    holding it (the first folder above with .git or _bmad/, mirroring the skill's path below
                    skills/), nor in the skill's own scripts/tests/; an exact copy (line endings aside)
-                   of the memory-agent shape's wake.py or init-sanctum.py is tested in Toolsmith and never flagged
+                   of the memory-agent shape's wake.py, init-sanctum.py or frontmatter.py is tested in Toolsmith and never flagged
   network-call     imports a network module (urllib.request, requests, httpx, socket, http.client, aiohttp);
                    a skill script should work offline unless its docstring says why it cannot
   model-id         a string literal naming a model id (claude-*, gpt-*, gemini-*); users run any model,
@@ -44,6 +44,10 @@ import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from scan_paths import project_mirror  # noqa: E402
 
 FLOOR = (3, 11)
 SKILL_ROOT = Path(__file__).resolve().parent.parent
@@ -203,18 +207,6 @@ def scan_script(
         findings.append(finding(rel, 1, "argparse-missing", path.name, "parse arguments with argparse"))
     findings.extend(scan_ast(tree, rel, custom_io))
     return info, findings
-
-
-def project_mirror(skill_root: Path) -> tuple[Path, Path] | None:
-    """The first folder above the skill holding `.git` or `_bmad/`, and the skill's path below the nearest
-    `skills/` folder in it (its name when none holds it): `evals/` and `tests/` there mirror that path."""
-    skill = skill_root.resolve()
-    for root in skill.parents:
-        if (root / ".git").exists() or (root / "_bmad").is_dir():
-            parts = skill.relative_to(root).parts
-            below = next((parts[i + 1 :] for i in range(len(parts) - 2, -1, -1) if parts[i] == "skills"), parts[-1:])
-            return root, Path(*below)
-    return None
 
 
 def scan_scripts(skill_root: Path) -> dict:

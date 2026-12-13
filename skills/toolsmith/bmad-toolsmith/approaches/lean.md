@@ -24,7 +24,7 @@ What the trace means:
 - The same helper rewritten each run: bundle it as a script.
 - A line the run never needed: cut it.
 
-Fix what the trace shows, once, and add each fix as a line under `## Changes` in `{reports_folder}/<name>-build/plan.md`, or keep it in the conversation when there is no `_bmad/`.
+Fix what the trace shows, once, and add each fix as a line under `## Changes` in `{reports_folder}/<name>-build/plan.md` (if `{reports_folder}` left context, recover it via `SKILL.md` activation steps 1 and 5: `resolve_customization.py --key workflow` and `resolve_config.py --key core.output_folder`; without `_bmad/` keep it in the conversation).
 
 Where discovery ran the trigger phrase bare, compare against it: a line that changed nothing goes. Otherwise judge the trace against the execution plan's outcome and bar.
 

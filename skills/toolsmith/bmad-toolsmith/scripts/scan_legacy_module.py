@@ -34,7 +34,7 @@ legacy_reads lists every line that names _bmad/config.yaml, _bmad/<code>/config.
 module.yaml, module-help.csv, module-setup.md, a bmad-*-setup skill or the module's own setup skill.
 legacy_placeholders lists every `{key}` naming a v6 config value v7 does not provide (V6_ONLY_CONFIG_KEYS),
 one entry per use. Both cover the .md, .toml, .yaml, .yml, .json and .py files outside files_to_delete.
-Exit 0 on success, 1 when no module.yaml is found, 2 on a usage error.
+Exit 0 on success, 1 when no module.yaml is found or module.yaml is not a valid YAML mapping, 2 on a usage error.
 """
 
 from __future__ import annotations
@@ -110,8 +110,19 @@ def rel(root: Path, path: Path) -> str:
 
 
 def load_module_yaml(path: Path) -> dict:
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return data if isinstance(data, dict) else {}
+    try:
+        raw = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"{path} is not readable: {exc}") from exc
+    try:
+        data = yaml.safe_load(raw)
+    except yaml.YAMLError as exc:
+        detail = str(exc).splitlines()[0]
+        raise ValueError(f"{path} is not a valid YAML mapping: {detail}") from exc
+    if not isinstance(data, dict):
+        kind = "empty" if data is None else type(data).__name__
+        raise ValueError(f"{path} is not a valid YAML mapping (got {kind})")
+    return data
 
 
 def config_key(key: str, spec: dict) -> dict:
@@ -237,7 +248,11 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if not args.module.is_dir():
         p.error(f"not a directory: {args.module}")
-    result = scan(args.module)
+    try:
+        result = scan(args.module)
+    except ValueError as exc:
+        print(f"scan_legacy_module: {exc}", file=sys.stderr)
+        return 1
     if result is None:
         print(f"scan_legacy_module: no module.yaml under {args.module}", file=sys.stderr)
         return 1

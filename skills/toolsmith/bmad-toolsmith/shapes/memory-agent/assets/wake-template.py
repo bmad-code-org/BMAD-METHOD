@@ -67,8 +67,6 @@ IDENTITY_FILES = [
 
 RECENT_COUNT = 8
 DATED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
-# A distillation opens with `source: raw/<file>`, on one line or as a YAML list under it.
-SOURCE_RE = re.compile(r"^source:[^\n]*(?:\n[ \t]*-[^\n]*)*", re.MULTILINE)
 PERSONA_NAME_RE = re.compile(r"^- \*\*Name:\*\* ([^{*\s][^{*\n]*)$", re.MULTILINE)
 # A template placeholder is prose in braces, such as {learned at First Breath}; a bare token has no spaces.
 PLACEHOLDER_RE = re.compile(r"\{[^{}\n]*\s[^{}\n]*\}")
@@ -106,20 +104,51 @@ def recent_dated(root: Path) -> list[str]:
     return [p.relative_to(root.parent).as_posix() for p in dated[:RECENT_COUNT]]
 
 
-def undistilled(sanctum: Path) -> list[str]:
-    """Raw files that no file under memory/ names as its source."""
+def _extract_sources(path: Path) -> tuple[list[str], str | None]:
+    """Return (cited source strings from YAML frontmatter or leading source header, error message if broken)."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    clean = text.removeprefix("\ufeff")
+    if clean.startswith("---"):
+        try:
+            meta = frontmatter.load(frontmatter.split(clean)[0])
+        except ValueError:
+            return [], "frontmatter failed to parse"
+    elif clean.startswith("source:"):
+        header = clean.split("\n\n", 1)[0]
+        try:
+            meta = frontmatter.load(header)
+        except ValueError:
+            return [], "source header failed to parse"
+    else:
+        return [], None
+    src = meta.get("source")
+    if isinstance(src, str):
+        return [src], None
+    if isinstance(src, list):
+        return [str(item) for item in src if item is not None], None
+    return [], None
+
+
+def undistilled(sanctum: Path) -> tuple[list[str], list[str]]:
+    """Return (raw files no memory/ file cites as source, unreadable or broken memory file errors)."""
     raw, memory = sanctum / "raw", sanctum / "memory"
     if not raw.is_dir():
-        return []
-    sources = []
-    for p in memory.rglob("*.md") if memory.is_dir() else []:
+        return [], []
+    sources: list[str] = []
+    errors: list[str] = []
+    for p in sorted(memory.rglob("*.md")) if memory.is_dir() else []:
+        rel = p.relative_to(sanctum).as_posix()
         try:
-            sources.extend(SOURCE_RE.findall(p.read_text(encoding="utf-8", errors="replace")[:4096]))
-        except OSError:
+            found, err = _extract_sources(p)
+        except OSError as exc:
+            errors.append(f"{rel}: {exc.strerror or exc}")
             continue
+        if err:
+            errors.append(f"{rel}: {err}")
+        sources.extend(found)
     cited = "\n".join(sources)
     names = sorted(p.name for p in raw.iterdir() if p.is_file() and not p.name.startswith("."))
-    return [name for name in names if not re.search(rf"raw/{re.escape(name)}(?![\w.-])", cited)]
+    return [name for name in names if not re.search(rf"raw/{re.escape(name)}(?![\w.-])", cited)], errors
 
 
 def tending_line(sanctum: Path) -> str:
@@ -149,10 +178,13 @@ def emit_map(sanctum: Path) -> None:
         print("\nNewest:")
         print("\n".join(f"  {r}" for r in recent))
     print(f"\n{tending_line(sanctum)}")
-    raw = undistilled(sanctum)
+    raw, read_errors = undistilled(sanctum)
     if raw:
         print(f"\nUndistilled raw ({len(raw)}):")
         print("\n".join(f"  raw/{r}" for r in raw))
+    if read_errors:
+        print(f"\nMemory read errors ({len(read_errors)}):")
+        print("\n".join(f"  {e}" for e in read_errors))
     pending = sanctum / "memory" / "pending.md"
     if pending.is_file() and pending.read_text(encoding="utf-8").strip():
         emit(pending)
@@ -164,7 +196,7 @@ def read_frontmatter(path: Path) -> dict | None:
     try:
         return frontmatter.load(frontmatter.split(text)[0])
     except ValueError:
-        return None if text.startswith("---") else {}
+        return None if text.removeprefix("\ufeff").startswith("---") else {}
 
 
 def is_true(value: object) -> bool:
@@ -330,8 +362,15 @@ def emit_lost_name(sanctum: Path, project_root: Path) -> None:
     if not named:
         return
     called = named[1].strip()
-    lines = skill_md.read_text(encoding="utf-8").splitlines()
-    if not any(line.startswith("description:") and called in line for line in lines):
+    meta = read_frontmatter(skill_md)
+    if meta is None:
+        print("\n===== description =====")
+        print(
+            f"Frontmatter in {skill_md} failed to parse; fix its YAML frontmatter so your name, {called}, stays in description."
+        )
+        return
+    desc = str(meta.get("description", ""))
+    if called not in desc:
         print("\n===== description =====")
         print(
             f"Your name, {called}, is missing from the description in {skill_md}. Put it back so `Use when` opens "
@@ -346,6 +385,8 @@ def main() -> int:
     args = parser.parse_args()
     pulse = args.pulse
     project_root = args.project_root.resolve()
+    if not project_root.is_dir():
+        parser.error(f"not a directory: {args.project_root}")
     sanctum = project_root / "_bmad" / "memory" / SKILL_NAME
 
     missing = [name for name in IDENTITY_FILES if not (sanctum / name).is_file()]

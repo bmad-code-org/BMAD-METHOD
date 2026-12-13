@@ -1,6 +1,6 @@
 # Package
 
-Wrap one or more existing skills into a module so `bmad` sets them up, answers help about them and checks them for updates. The outcome: a record, a `[skill]` file in each member, and skills that read their config through it.
+Wrap one or more existing skills into a module so `bmad` sets them up, answers help about them and checks them for updates. The outcome: a record, a `[skill]` file in each member, and skills that read their config through it. Bare paths resolve from `{skill-root}`.
 
 ## Read what exists
 

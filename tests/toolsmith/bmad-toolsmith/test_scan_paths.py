@@ -42,20 +42,32 @@ class ScanPathsTest(unittest.TestCase):
             _, data = scan(skill)
             self.assertEqual(rules(data), [])
 
-    def test_old_format_context_covers_only_its_own_clause(self):
+    def test_old_format_and_retired_rules_fire_deterministically_unless_allowed(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = make_skill(
                 Path(tmp),
                 {
                     "SKILL.md": "---\nname: bmad-demo\ndescription: 'Demo. Use when testing.'\n---\n\n"
                     "Never write module.yaml; read module-help.csv first.\n"
-                    "Never write module.yaml or module-help.csv.\n",
+                    "Install it in `~/.claude/skills/<name>` or `~/.agents/skills/<name>`.\n",
                 },
             )
-            _, data = scan(skill)
-            found = [(f["line"], f["detail"] if "detail" in f else f.get("match")) for f in data["findings"]]
-            self.assertEqual([f["rule"] for f in data["findings"]], ["old-module-format"], found)
-            self.assertEqual(data["findings"][0]["line"], 6)
+            code, data = scan(skill)
+            self.assertEqual(code, 1)
+            self.assertEqual(
+                [(f["line"], f["rule"], f["text"]) for f in data["findings"]],
+                [
+                    (6, "old-module-format", "module.yaml"),
+                    (6, "old-module-format", "module-help.csv"),
+                ],
+            )
+            res = subprocess.run(
+                [sys.executable, str(SCRIPT), str(skill), "--allow", "old-module-format"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(json.loads(res.stdout)["findings"], [])
 
     def test_retired_skill_names_from_installed_records(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -81,6 +93,39 @@ class ScanPathsTest(unittest.TestCase):
                 [
                     (6, "acme-helper", "renamed: use `acme`"),
                     (7, "acme-old-review", "retired with no successor: remove the reference"),
+                    (8, "acme-old-review", "retired with no successor: remove the reference"),
+                ],
+            )
+            res = subprocess.run(
+                [sys.executable, str(SCRIPT), str(skill), "--allow", "retired-skill"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0)
+            self.assertEqual(json.loads(res.stdout)["findings"], [])
+
+    def test_invalid_eval_json_and_corrupt_manifests_report_findings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            record = Path(tmp) / "bmod-broken"
+            record.mkdir()
+            (record / "retired.toml").write_text("renamed = [not valid toml\n", encoding="utf-8")
+            skill = make_skill(
+                Path(tmp),
+                {
+                    "SKILL.md": "---\nname: bmad-demo\ndescription: 'Demo. Use when testing.'\n---\n\nBody.\n",
+                    "bmod.toml": "[skill\nbroken\n",
+                    "evals/cases.json": "{not json",
+                },
+            )
+            code, data = scan(skill)
+            self.assertEqual(code, 1)
+            got = sorted((f["rule"], Path(f["path"]).name) for f in data["findings"])
+            self.assertEqual(
+                got,
+                [
+                    ("eval-json-invalid", "cases.json"),
+                    ("manifest-invalid", "bmod.toml"),
+                    ("manifest-invalid", "retired.toml"),
                 ],
             )
 
@@ -371,34 +416,15 @@ class ScanPathsTest(unittest.TestCase):
             )
             self.assertIn("`shapes/a/guides/g.md`", data["findings"][0]["fix"])
 
-    def test_old_format_named_as_old_and_home_paths_are_not_flagged(self):
+    def test_home_paths_are_not_flagged(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = make_skill(
                 Path(tmp),
-                {
-                    "SKILL.md": (
-                        "Never write `module.yaml` or `module-help.csv`.\n"
-                        "A legacy module.yaml converts in place.\n"
-                        "Convert an old-format module (module.yaml, a setup skill).\n"
-                        "Drop `module-help.csv` (the v6 format).\n"
-                        "Install it in `~/.claude/skills/<name>` or `~/.agents/skills/<name>`.\n"
-                        "Then write module.yaml.\n"
-                        "Migrate `module-help.csv` into help files.\n"
-                        "Legacy config values beat `./assets/module.yaml` defaults.\n"
-                        "Never skip a step: read `./assets/module.yaml` first.\n"
-                    )
-                },
+                {"SKILL.md": "Install it in `~/.claude/skills/<name>` or `~/.agents/skills/<name>`.\n"},
             )
             code, data = scan(skill)
-            self.assertEqual(
-                [(f["line"], f["rule"]) for f in data["findings"]],
-                [
-                    (6, "old-module-format"),
-                    (7, "old-module-format"),
-                    (8, "old-module-format"),
-                    (9, "old-module-format"),
-                ],
-            )
+            self.assertEqual(code, 0, data)
+            self.assertEqual(data["findings"], [])
 
     def test_prose_path_without_existing_folder_is_not_flagged(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -445,6 +471,22 @@ class ScanPathsTest(unittest.TestCase):
             self.assertEqual(
                 [(f["line"], f["rule"], f["text"]) for f in data["findings"]],
                 [(2, "unquoted-root-path", "{project-root}/_bmad/scripts/resolve_config.py")],
+            )
+
+    def test_bare_prose_script_call_and_missing_references_folder_are_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                {
+                    "SKILL.md": "Read `references/ghost.md` first, then run `scripts/check.py`.\n",
+                    "scripts/check.py": "print('ok')\n",
+                },
+            )
+            code, data = scan(skill)
+            self.assertEqual(code, 1)
+            self.assertEqual(
+                sorted((f["rule"], f["text"]) for f in data["findings"]),
+                [("bare-script-call", "run `scripts/check.py"), ("missing-file", "references/ghost.md")],
             )
 
     def test_not_a_directory(self):

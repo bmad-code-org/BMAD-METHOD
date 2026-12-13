@@ -103,6 +103,23 @@ class RegistryTest(unittest.TestCase):
             self.assertEqual(len(data["records"]), 3)
             self.assertEqual(len(data["unregistered"]), 2)
             self.assertEqual(data["invalid"], [])
+            by_skill = {s["name"]: s for s in data["skills"]}
+            self.assertEqual(
+                sorted(by_skill),
+                [
+                    "acme-agent-scout",
+                    "acme-release-notes",
+                    "bmad",
+                    "bmod-acme",
+                    "bmod-core-tools",
+                    "doc-standards",
+                    "joke",
+                    "plain",
+                    "random-generator",
+                ],
+            )
+            self.assertEqual(by_skill["plain"]["description"], "x")
+            self.assertEqual(by_skill["plain"]["scope"], "project")
             self.assertEqual(
                 data["roots"],
                 [{"path": r, "exists": True, "real_path": str(Path(r).resolve())} for r in roots],
@@ -180,6 +197,13 @@ class RegistryTest(unittest.TestCase):
             data = run(project, "--root", str(project / "skills"))
             self.assertTrue(data["skills_repo"])
             self.assertEqual(data["records"][0]["code"], "x")
+
+    def test_malformed_skill_frontmatter_is_reported_in_invalid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "repo"
+            write(project / "skills" / "broken-skill" / "SKILL.md", "---\nname: [unclosed\n---\nBody\n")
+            data = run(project, "--root", str(project / "skills"))
+            self.assertTrue(any(i["skill"] == "broken-skill" for i in data["invalid"]))
 
 
 if __name__ == "__main__":

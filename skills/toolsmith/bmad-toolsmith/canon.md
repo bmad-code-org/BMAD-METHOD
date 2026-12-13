@@ -50,9 +50,9 @@ They apply to every file a model reads: the entry, each reference, each route or
 5. **Number only true sequences.** Numbering says order matters, so the model marches. Number steps that feed each other; bullet independent ones; steps that were never separate are one goal sentence when that sentence stays short.
 6. **Carve by relevance, not size.** The entry is paid on every invocation, a reference only when its branch fires: carve what only some branches need, keep a routing map in the entry, and leave in place what is too small to repay the indirection. The budget is what one run loads, not the skill's total. A carved file stands alone, because the entry can drop from context; references stay one level deep.
 7. **Close every step on a condition the model can check.** A step that ends on "once it is clear" or "when ready" lets the model declare itself done early. Name what has to be true at the end, covering everything the step touched, and make it something the model can verify from what is in front of it.
-8. **Keep an example only when it fixes a shape.** A format line beats a worked artifact. Delete the example and run the rule alone on a fresh model: if the output conforms, the example was explanation; if it diverges in a way one more clause cannot fix, keep the smallest fragment that shows the divergence, beside the rule it fixes. General knowledge, such as what a good bug report looks like, needs no example. Where the project will hold its own instances after the first run, point at those rather than ship a sample.
+8. **Keep an example only when it fixes a shape.** Prefer a format line over a worked artifact, and omit general-knowledge samples (such as a bug report). Test an example by deleting it and running the rule alone on a fresh model: keep only the smallest fragment that prevents a divergence another clause cannot fix. Once a first run produces real project instances, point to those instead.
 9. **One topic to a paragraph.** A rule's paragraph or section is its scope, so a paragraph of several topics leaves the model guessing how far each rule reaches. Give each topic its own paragraph or heading and each decision its own sentence; bullet what is enumerable and write conditional logic as cases.
-10. **State the mechanism plainly.** Reject LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms. Name the concrete actor, condition, and operation rather than hiding a rule behind a tidy slogan, decorative imagery, or invented label; cut hype adjectives, filler transitions, bold-slogan restatements, and stacked "X, not Y" contrasts.
+10. **State the mechanism plainly.** Name the concrete actor, condition, and operation in standard terms instead of LLM slop, coined jargon, gratuitous metaphors, or hollow aphorisms (see Plain words and literal mechanisms below).
 
 ## Explain the why, not the MUST
 
@@ -63,8 +63,6 @@ Say what to do rather than what to avoid. A sentence about the wrong behaviour p
 ## Plain words and literal mechanisms
 
 A term the model met in training arrives with its meaning attached: idempotent, execution plan, dry run. Choose it over a coined word, invented framework, or branded ceremony label that forces the reader to decode a private vocabulary, and over an adjective run that circles the plain word. Keep the user's own domain terms intact, and reuse each chosen term consistently rather than cycling synonyms.
-
-State what actually happens — who acts, under what condition, and what changes — rather than writing an aphorism or poetic maxim that sounds wise while hiding the rule. Short slogans fail the leanness bar when a model or reviewer has to guess the operational step behind them.
 
 Replace gratuitous metaphors (`spine`, `DNA`, `load-bearing`, `north star`, `silver bullet`, `tapestry`, `woven into`, `pillars`, `heavy lifting`, `landscape`) with literal operations: decorative imagery muddies checkable conditions and bleeds into the skill's own output. Standard dead technical terms (`tree`, `branch`, `pipeline`, `sandbox`) and one deliberate character reference in an agent's `identity` stay.
 
@@ -78,7 +76,13 @@ When the skill's output is a specification, requirement set, ticket, invariant, 
 
 The description is all the model sees when deciding whether to load the skill, so it is the whole trigger, and every character of it is paid on every session whether the skill fires or not. Two parts: a five-to-eight-word summary of what the skill does, in the third person, then `Use when the user says 'phrase' or 'phrase'.` with the quoted phrases a user types.
 
-Most BMad skills are asked for explicitly, so default to those phrases; describe a context ("when code imports the anthropic SDK") only for a skill that must fire unasked. Anchors beat adjectives: file types, tool names, artifact names. Each phrase covers a different situation; two wordings of one situation are one phrase. Name the user's problem rather than a tool's symptom, unless the skill is about that tool. Add `Not for ...`, naming the sibling skill, only when a trigger eval or a known sibling shows the skill taking its neighbour's requests.
+Rules for the `Use when` clause:
+
+- Default to explicit user phrases; describe an ambient context ("when code imports the anthropic SDK") only for a skill that must fire unasked.
+- Use concrete anchors (file types, tool names, artifact names) instead of adjectives.
+- Keep one phrase per distinct situation; collapse duplicate wordings.
+- Name the user's problem rather than a tool's symptom, unless the skill is about that tool.
+- Add `Not for ...` naming a sibling skill only when a trigger eval or known collision shows misrouting.
 
 An agent's `Use when` opens with the user asking to talk to it by name, then carries the phrases and concepts of every capability that lives inside it, because the agent's description is the only trigger those capabilities have; a menu item that invokes an installed skill needs none, since that skill triggers itself. The summary stays short; the phrase list grows with the agent's internal capabilities and is not cut to a length.
 
@@ -103,7 +107,7 @@ You cannot judge structure from inside one run. Write the smallest version, arou
 | Small one rougher but recoverable in a turn or two | The structure adds convenience only. Keep it, and say that is why. |
 | Small one materially worse and stays worse | The structure is needed, for now. |
 
-Cheaper signals: one input five times (identical means over-determined, scattered means under-specified); different inputs (alike outputs mean the template overrides the input); steps followed in a fixed order.
+Cheaper signals: one input five times (identical means over-determined, scattered means under-specified); different inputs (alike outputs mean the template overrides the input); steps followed in a fixed order across varied inputs (means over-scripted).
 
 ## The bare model
 

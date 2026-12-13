@@ -265,6 +265,16 @@ class ScanLegacyModuleTest(unittest.TestCase):
         res = subprocess.run([sys.executable, str(SCRIPT), "/nonexistent"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 2)
 
+    def test_invalid_or_non_mapping_module_yaml_exits_nonzero(self):
+        for label, body in (("empty", ""), ("list", "- a\n- b\n"), ("syntax", "code: [unclosed\n")):
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "module.yaml").write_text(body, encoding="utf-8")
+                code, data, err = run(root)
+                self.assertEqual(code, 1)
+                self.assertIsNone(data)
+                self.assertIn("not a valid YAML mapping", err)
+
 
 if __name__ == "__main__":
     unittest.main()

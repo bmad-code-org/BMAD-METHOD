@@ -56,7 +56,13 @@ class CutCheckTest(unittest.TestCase):
         lost = {f["path"]: f["lost"] for f in data["files"]}
         self.assertEqual(
             lost["SKILL.md"],
-            ['{{ rendered("a.md") }}', "{skill-root}/scripts/x.py", "frontmatter", "protected: Keep"],
+            [
+                '{{ rendered("a.md") }}',
+                "{skill-root}/scripts/x.py",
+                "heading: ## Other",
+                "frontmatter",
+                "protected: Keep",
+            ],
         )
         self.assertEqual((data["lost"], data["missing"]), (["SKILL.md"], ["references/r.md"]))
 
@@ -107,6 +113,20 @@ class CutCheckTest(unittest.TestCase):
         (self.after / "SKILL.md").write_text(text.replace("After the fence.", "Changed."), encoding="utf-8")
         data = self.check("--protect", "SKILL.md#Keep")
         self.assertEqual({f["path"]: f["lost"] for f in data["files"]}["SKILL.md"], ["protected: Keep"])
+
+    def test_dropped_headings_and_backtick_refs_are_reported_while_new_headings_pass(self):
+        old_text = (
+            "# X\n\n## First\n\nRead `references/r.md` and `https://example.com/a.md`.\n\n"
+            "```md\n## Ignored Heading\nSee `references/fenced.md`\n```\n\n## Second\n\nDone.\n"
+        )
+        new_text = "# X\n\n## First\n\n## Added Split\n\nDone.\n"
+        (self.before / "SKILL.md").write_text(old_text, encoding="utf-8")
+        (self.after / "SKILL.md").write_text(new_text, encoding="utf-8")
+        data = self.check()
+        self.assertEqual(
+            {f["path"]: f["lost"] for f in data["files"]}["SKILL.md"],
+            ["heading: ## Second", "ref: references/r.md"],
+        )
 
 
 if __name__ == "__main__":
