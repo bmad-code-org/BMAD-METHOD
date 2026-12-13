@@ -15,7 +15,7 @@ These settle a skill:
 - The phrases a user would type to reach it, and the nearby requests it must stay quiet on.
 - What it runs on, and where the know-how lives that a model would not have, the corrections the user keeps making included.
 - Where it will run: the user's own agent and model, an organisation whose harness and model are known, or people whose model is unknown.
-- Whether the output can be checked objectively.
+- Whether the output can be checked objectively. When the consumer is a coding agent, QA verifier, or compliance reviewer acting on specs, requirements, policies, or acceptance criteria, propose EARS and pragmatic ASD-STE100 as the output contract (keep them out of persuasive, narrative, or creative outputs).
 
 Name only the one shape the answers reach; an agent that writes documents also names the document template:
 

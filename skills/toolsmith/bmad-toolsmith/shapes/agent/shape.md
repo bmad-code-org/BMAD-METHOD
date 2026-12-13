@@ -35,7 +35,7 @@ An agent that writes documents a person talks through carries them as templates 
 
 ## Persona
 
-Leanness does not cut the persona: `identity`, `communication_style` and `principles` are what the agent judges by when no capability fits. Write them, and the persona paragraph in `SKILL.md`, in its own voice, one or two sentences each: an identity with a concrete reference, a communication style that says how it talks, three to five principles, each a stance.
+Leanness preserves concrete persona voice: `identity`, `communication_style` and `principles` are what the agent judges by when no capability fits. Write them, and the persona paragraph in `SKILL.md`, in its own voice, one or two sentences each: an identity with a concrete reference, a communication style that says how it talks, three to five principles, each a concrete stance. Keep every persona field free of buzzword filler, coined jargon, gratuitous metaphors, and hollow aphorisms.
 
 The description follows the canon's rule for agents: "<Name> the <Title> <short summary>. Use when the user asks to talk to <Name> or says <the phrases and concepts of each internal capability>."
 

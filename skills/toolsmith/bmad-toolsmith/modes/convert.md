@@ -14,6 +14,7 @@ The canon's core test decides; keep only what prevents a failure. That drops:
 
 - The host tool's mechanics, slash-command syntax and `$ARGUMENTS` included.
 - Instructions the model already follows unasked.
+- LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms, rewritten as the concrete actor, condition, and action they mean (canon test 10).
 
 ## Frontmatter
 

@@ -1,6 +1,6 @@
 # Cut
 
-Rewrite a skill's prose into the fewest words that steer the model as far, for a skill built elsewhere or one the user wants tightened. The bar is `canon.md` and `lenses/lens-leanness.md`.
+Rewrite a skill's prose into the fewest plain words that steer the model as far — stripping LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms alongside bloat — for a skill built elsewhere or one the user wants tightened. The bar is `canon.md` and `lenses/lens-leanness.md`.
 
 The outcome: every prompt file of `{target}` rewritten or left as already lean, with every rule, convention, reference, protected passage and decision intact.
 
@@ -28,7 +28,7 @@ Launch one subagent per file, in parallel, with the Cutter prompt from `modes/cu
 
 Then run `uv run "{skill-root}/scripts/cut_check.py" <copy> "{target}" [--protect ...] [--protect-text <file>]` and restore, from the copy, every item it lists under a file's `lost` and every file under `missing`.
 
-Then one subagent per rewritten file runs the Checker. Restore each loss and meaning change it lists as the shortest sentence that states it, and apply the shorter wordings you agree with.
+Then one subagent per rewritten file runs the Checker. Restore each loss and meaning change it lists as the shortest literal sentence that states it, and apply the shorter wordings you agree with.
 
 Run the commands under Checks in `modes/validate.md` and fix until clean.
 
