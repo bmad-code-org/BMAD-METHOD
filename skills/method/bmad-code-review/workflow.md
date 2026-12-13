@@ -58,7 +58,7 @@ When no target was named, diff the current non-default branch against the defaul
 
 On every review, read root and touched-directory `AGENTS.md` (or equivalent), plus `REVIEW.md` from the base/default branch (`git show <base>:REVIEW.md`, falling back to the working tree if local-only, else `.github/copilot-instructions.md`), honoring its `Always check` and `Skip` rules. Read `CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, or `SECURITY.md` when triggered by the changed files.
 
-For a ticket ref or a `{plan_file}` with frontmatter `ticket`, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>` to resolve `{ticket_file}` (story file, else epic file plus entry fields) and `{plan_file}`. Read `{ticket_file}`, any existing `{plan_file}` (do not create one if absent), and any `{plan_file}` frontmatter `context:` files.
+For a bare ticket ref, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>`; for a `{plan_file}` with frontmatter `ticket`, pass the plan's parent folder (`find <folder> <ref>`) so plans outside the active initiative resolve in their own tree. Use the result to resolve `{ticket_file}` (story file, else epic file plus entry fields) and `{plan_file}`, then read `{ticket_file}`, any existing `{plan_file}` (do not create one if absent), and any `{plan_file}` frontmatter `context:` files.
 
 Open `{ticket_file}` `sources:` or `companions:` only for cited sections, and keep all ticket files untouched. Assemble the verbatim contract: traced `REQ`, `CAP`, `INV`, and `OKR` IDs (noting any undeclared ID), acceptance criteria or frozen intent block, or the user's stated goal.
 

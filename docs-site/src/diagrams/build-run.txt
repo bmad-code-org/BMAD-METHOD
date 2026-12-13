@@ -19,9 +19,9 @@ Human touchpoints:
 - You -> Approved / auto: plan approval (skipped in auto mode unless Halt after planning.)
 - Built / blocked -> You: you verify & mark done
 
-Review & guardrails (feed into Bounded review; modes: terse, fresh-context, cross-model, or none):
+Review & guardrails (feed into Bounded review; modes: quick, thorough, or none):
 - 8 Engineering Lenses: spec, edge cases, concurrency, security
-- Deterministic Hooks: hooks.toml pre-tool & Stop checks
+- Deterministic Hooks: hooks.toml lifecycle checks
 - Test Validity Check: no tautologies, mock drift, or skips
 - Truthful AC Proof: every traced ID tied to live test output
 

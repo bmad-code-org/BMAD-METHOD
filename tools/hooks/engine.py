@@ -64,13 +64,26 @@ def bypass_when_subagent_active(default: str = "auto") -> str:
     return default
 
 
+_REPO_SOURCE_PREFIXES = ("skills/", "tools/", "tests/", "docs/", "docs-site/", "evals/")
+
+
+def _is_plan_artifact_path(rel_path: str) -> bool:
+    norm = rel_path.replace("\\", "/").lstrip("./")
+    if norm.startswith("_bmad-output/") and norm.endswith(".md"):
+        return True
+    if norm.startswith(_REPO_SOURCE_PREFIXES):
+        return False
+    name = posixpath.basename(norm)
+    return (name.endswith("-plan.md") and len(name) > len("-plan.md")) or (
+        name.startswith("plan-") and name.endswith(".md") and len(name) > len("plan-.md")
+    )
+
+
 def is_plan_only_paths(rel_paths: list[str]) -> bool:
     """Return True when every edited path is a plan artifact (so Plan Mode can halt cleanly)."""
     if not rel_paths:
         return False
-    return all(
-        path.endswith("-plan.md") or (path.startswith("_bmad-output/") and path.endswith(".md")) for path in rel_paths
-    )
+    return all(_is_plan_artifact_path(path) for path in rel_paths)
 
 
 def run_git(args: list[str], cwd: Path, *, timeout: float = 5.0) -> subprocess.CompletedProcess[str] | None:
@@ -128,7 +141,9 @@ def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
         return "", [], []
     raw = res.stdout
     dirty: list[str] = []
+    dirty_seen: set[str] = set()
     untracked: list[str] = []
+    untracked_seen: set[str] = set()
     entries = raw.split("\0")
     i = 0
     while i < len(entries):
@@ -138,9 +153,11 @@ def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
             continue
         code = entry[:2]
         path = entry[3:].replace("\\", "/")
-        if path and path not in dirty:
+        if path and path not in dirty_seen:
+            dirty_seen.add(path)
             dirty.append(path)
-        if code == "??" and path and path not in untracked:
+        if code == "??" and path and path not in untracked_seen:
+            untracked_seen.add(path)
             untracked.append(path)
         # Rename/copy entries emit a second NUL-terminated original-path field.
         if code[0] in ("R", "C") or code[1] in ("R", "C"):

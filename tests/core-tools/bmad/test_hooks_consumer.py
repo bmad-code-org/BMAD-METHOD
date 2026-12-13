@@ -42,8 +42,22 @@ sync_hooks = _load("consumer_hooks_sync", HOOKS_DIR / "sync_hooks.py")
 cli = _load("consumer_hooks_cli", HOOKS_DIR / "cli.py")
 
 
-def _init_git_repo(root: Path) -> None:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+def _isolated_git_env(xdg_dir: Path | None = None) -> dict[str, str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("GIT_", "BMAD_HOOKS_", "BMAD_SUBAGENT_"))
+        and k not in ("CURSOR_PROJECT_DIR", "CURSOR_VERSION", "XDG_CONFIG_HOME")
+    }
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    if xdg_dir is not None:
+        env["XDG_CONFIG_HOME"] = str(xdg_dir)
+    return env
+
+
+def _init_git_repo(root: Path, *, xdg_dir: Path | None = None) -> dict[str, str]:
+    env = _isolated_git_env(xdg_dir)
     for cmd in (
         ["git", "init", "-q", "-b", "feat/demo"],
         ["git", "config", "user.email", "test@example.com"],
@@ -60,11 +74,12 @@ def _init_git_repo(root: Path) -> None:
         check=True,
         capture_output=True,
     )
+    return env
 
 
 class ConsumerConfigAndProfilesTest(unittest.TestCase):
     def setUp(self) -> None:
-        clean = {k: v for k, v in os.environ.items() if not k.startswith(("BMAD_HOOKS_", "GIT_"))}
+        clean = _isolated_git_env()
         patcher = mock.patch.dict(os.environ, clean, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -165,8 +180,65 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
                 self.assertTrue(res_zero["ok"], res_zero["errors"])
                 self.assertEqual(res_zero["config"]["max_loops"], 0)
 
+    def test_config_cli_serializes_toml_dates_and_validates_plugin_subtables(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+            plugin_dir = root / "_bmad" / "demo-mod" / "scripts" / "hooks"
+            plugin_dir.mkdir(parents=True)
+            (plugin_dir / "hook_checks_demo.py").write_text(
+                'PLUGIN_NAME = "demo"\n'
+                "def validate_config(table):\n"
+                "    errs = []\n"
+                '    if table.get("mode") not in (None, "block", "advisory", "off"):\n'
+                "        errs.append(f\"hooks.demo.mode: invalid {table.get('mode')!r}\")\n"
+                "    return errs\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            # Valid TOML date in plugin sub-table serializes cleanly without TypeError (CR-59).
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\n\n[hooks.demo]\nmode = "block"\nexpires = 2026-12-31\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            proc_ok = subprocess.run(
+                [sys.executable, "-B", str(HOOKS_DIR / "config.py"), "--project-root", str(root), "--check"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+            parsed = json.loads(proc_ok.stdout)
+            self.assertTrue(parsed["ok"])
+            self.assertEqual(parsed["config"]["demo"]["expires"], "2026-12-31")
+
+            # Invalid plugin sub-table setting fails `--check` via plugin's `validate_config` (B15).
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\n\n[hooks.demo]\nmode = "blcok"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            proc_bad = subprocess.run(
+                [sys.executable, "-B", str(HOOKS_DIR / "config.py"), "--project-root", str(root), "--check"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(proc_bad.returncode, 1)
+            bad_parsed = json.loads(proc_bad.stdout)
+            self.assertFalse(bad_parsed["ok"])
+            self.assertTrue(any("hooks.demo.mode" in e for e in bad_parsed["errors"]))
+
 
 class ConsumerAdapterAndSyncTest(unittest.TestCase):
+    def setUp(self) -> None:
+        clean = _isolated_git_env()
+        patcher = mock.patch.dict(os.environ, clean, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_4_harness_lifecycle_only_shims_and_retired_tool_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -325,10 +397,117 @@ class ConsumerAdapterAndSyncTest(unittest.TestCase):
             self.assertIn(f"hooks/{name}", installed_rel)
         self.assertNotIn("hooks/checks_core.py", installed_rel)
 
+    def test_cli_pep723_declares_pyyaml_and_shims_resolve_cached_pyyaml(self):
+        cli_text = (HOOKS_DIR / "cli.py").read_text(encoding="utf-8-sig")
+        self.assertIn('dependencies = ["pyyaml>=6.0.2,<7"]', cli_text)
+        for harness in ("claude", "antigravity", "codex", "cursor"):
+            cmd = sync_hooks._cmd(harness, "stop")
+            self.assertIn('--with "pyyaml>=6.0.2,<7"', cmd)
+            self.assertNotIn("--no-cache", cmd)
+            self.assertIn("--git-common-dir", cmd)
+            self.assertIn(sync_hooks.BMAD_COMMAND_MARKER, cmd)
+
+        # Corrupt UTF-8 bytes in pyvenv.cfg return False instead of raising UnicodeError (CR-63).
+        with tempfile.TemporaryDirectory() as tmp:
+            venv = Path(tmp) / ".venv"
+            venv.mkdir()
+            (venv / "pyvenv.cfg").write_bytes(b"\xff\xfe\x80invalid")
+            self.assertFalse(cli._venv_abi_matches(venv))
+
+    def test_deselected_harnesses_stripped_and_invalid_config_or_json_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\nharnesses = ["claude", "cursor"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            # Pre-seed a user-owned Cursor hook so we verify stripping preserves user entries.
+            (root / ".cursor").mkdir()
+            (root / ".cursor" / "hooks.json").write_text(
+                json.dumps({"version": 1, "hooks": {"stop": [{"command": "echo user-cursor-stop"}]}}) + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--write"]), 0)
+            self.assertTrue((root / ".claude" / "settings.json").is_file())
+            self.assertTrue((root / ".cursor" / "hooks.json").is_file())
+
+            # Narrow harnesses to ["claude"] -> --check flags stale cursor hooks, --write strips only BMAD entries (B3).
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\nharnesses = ["claude"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--check"]), 1)
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--write"]), 0)
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--check"]), 0)
+            cursor_after = json.loads((root / ".cursor" / "hooks.json").read_text(encoding="utf-8-sig"))
+            self.assertEqual(cursor_after["hooks"], {"stop": [{"command": "echo user-cursor-stop"}]})
+            self.assertFalse((root / ".codex" / "hooks.json").exists())
+            self.assertFalse((root / ".agents" / "hooks.json").exists())
+
+            # Invalid hooks.toml exits non-zero from sync_hooks.py (B17 / CR-57).
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\nharnesses = ["curosr"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--write"]), 1)
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--check"]), 1)
+
+            # Non-object JSON array in platform config is rejected without overwriting (B17 / CR-58).
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\nharnesses = ["claude"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            (root / ".claude" / "settings.json").write_text("[]\n", encoding="utf-8", newline="\n")
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--write"]), 1)
+            self.assertEqual((root / ".claude" / "settings.json").read_text(encoding="utf-8"), "[]\n")
+
+    def test_cursor_dedup_preserves_pre_compact_unconfigured_events_and_handles_bad_utf8(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(
+                sync_hooks.main(["--project-root", str(root), "--harnesses", "claude", "cursor", "--write"]),
+                0,
+            )
+            env = {"CURSOR_VERSION": "2.1.0"}
+            # Cursor has sessionStart & stop, NOT preCompact -> never drop Claude PreCompact (B16 / CR-21).
+            self.assertTrue(adapter.should_dedup_cursor_claude("claude", root, env, event="session_start"))
+            self.assertTrue(adapter.should_dedup_cursor_claude("claude", root, env, event="stop"))
+            self.assertFalse(adapter.should_dedup_cursor_claude("claude", root, env, event="pre_compact"))
+
+            # If `.cursor/hooks.json` only configures `sessionStart`, do NOT suppress `stop`.
+            (root / ".cursor" / "hooks.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "hooks": {
+                            "sessionStart": [
+                                {"command": "uv run _bmad/scripts/hooks/cli.py --harness cursor --event session_start"}
+                            ]
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertTrue(adapter.should_dedup_cursor_claude("claude", root, env, event="session_start"))
+            self.assertFalse(adapter.should_dedup_cursor_claude("claude", root, env, event="stop"))
+
+            # Invalid UTF-8 bytes in `.cursor/hooks.json` fail open to False (CR-69).
+            (root / ".cursor" / "hooks.json").write_bytes(b"\xff\xfe\x80")
+            self.assertFalse(adapter.should_dedup_cursor_claude("claude", root, env, event="stop"))
+
 
 class ConsumerLifecycleEngineTest(unittest.TestCase):
     def setUp(self) -> None:
-        clean = {k: v for k, v in os.environ.items() if not k.startswith(("BMAD_HOOKS_", "GIT_", "BMAD_SUBAGENT_"))}
+        clean = _isolated_git_env()
         patcher = mock.patch.dict(os.environ, clean, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -426,10 +605,13 @@ class ConsumerLifecycleEngineTest(unittest.TestCase):
             self.assertFalse(any("bmad-hooks" in p for p in engine.git_porcelain_z(root)[1]))
 
     def test_post_commit_stop_verifies_committed_changes_and_tracks_head_sha(self):
-        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _init_git_repo(root)
+            base = Path(tmp)
+            root = base / "repo"
+            root.mkdir()
+            xdg = base / "xdg"
+            xdg.mkdir()
+            git_env = _init_git_repo(root, xdg_dir=xdg)
 
             seen_scopes: list[list[str]] = []
 
@@ -642,6 +824,262 @@ class ConsumerLifecycleEngineTest(unittest.TestCase):
             out_typo = json.loads(proc_typo.stdout)
             self.assertNotEqual(out_typo.get("decision"), "block")
             self.assertIn("disabled", out_typo["systemMessage"])
+
+    def test_linked_worktree_bmad_lookup_keeps_git_scoped_to_active_worktree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            main_repo = base / "main-repo"
+            main_repo.mkdir()
+            xdg = base / "xdg"
+            xdg.mkdir()
+            git_env = _init_git_repo(main_repo, xdg_dir=xdg)
+
+            # Install consumer hook scripts, config, and a demo plugin ONLY in main_repo/_bmad/.
+            shutil.copytree(HOOKS_DIR, main_repo / "_bmad" / "scripts" / "hooks")
+            shutil.copy2(BMAD_SCRIPTS_DIR / "config_utils.py", main_repo / "_bmad" / "scripts" / "config_utils.py")
+            custom = main_repo / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\nmax_loops = 3\n', encoding="utf-8", newline="\n"
+            )
+            (custom / "hooks.user.toml").write_text(
+                '[hooks]\nharnesses = ["claude", "antigravity", "codex", "cursor"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            plugin_dir = main_repo / "_bmad" / "demo-mod" / "scripts" / "hooks"
+            plugin_dir.mkdir(parents=True)
+            (plugin_dir / "hook_checks_demo.py").write_text(
+                'PLUGIN_NAME = "demo"\n'
+                "def on_stop(event, ctx):\n"
+                '    scoped = ",".join(ctx.get("scoped_paths") or [])\n'
+                '    return {"failures": [f"wt-failure:{scoped}"], "advisories": [], "check_id": "demo-wt"}\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+
+            # Create BOTH a sibling linked worktree AND a nested linked worktree (neither has `_bmad/`).
+            wt_dir = base / "linked-wt"
+            nested_wt = main_repo / ".worktrees" / "nested-wt"
+            nested_wt.parent.mkdir(parents=True)
+            subprocess.run(
+                ["git", "worktree", "add", "-q", "-b", "feat/wt", str(wt_dir)],
+                cwd=main_repo,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "worktree", "add", "-q", "-b", "feat/nested", str(nested_wt)],
+                cwd=main_repo,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            self.assertFalse((wt_dir / "_bmad").exists())
+            self.assertFalse((nested_wt / "_bmad").exists())
+
+            # find_project_root stays scoped to the active worktree (even when nested inside main_repo!).
+            self.assertEqual(engine.find_project_root(wt_dir).resolve(), wt_dir.resolve())
+            self.assertEqual(engine.find_project_root(nested_wt).resolve(), nested_wt.resolve())
+
+            # Config & plugins fall back to main_repo/_bmad/ via commondir / git-common-dir.
+            cfg_res = config_mod.load_hooks_config(wt_dir)
+            self.assertTrue(cfg_res["ok"], cfg_res["errors"])
+            self.assertEqual(cfg_res["config"]["max_loops"], 3)
+            plugins = engine.discover_plugins(wt_dir)
+            self.assertEqual(len(plugins), 1)
+            self.assertEqual(getattr(plugins[0], "PLUGIN_NAME", ""), "demo")
+
+            # Dirty a file ONLY in main_repo and a different file ONLY in wt_dir -> Stop in wt_dir sees ONLY wt_dir!
+            (main_repo / "main_only.py").write_text("m = 1\n", encoding="utf-8", newline="\n")
+            (wt_dir / "wt_only.py").write_text("w = 1\n", encoding="utf-8", newline="\n")
+            ev_stop = adapter.parse_event("claude", "stop", {"session_id": "wt-s", "cwd": str(wt_dir)})
+            res = engine.run_stop_gate(ev_stop, wt_dir, cfg_res["config"], plugins)
+            self.assertEqual(res.action, "block")
+            self.assertIn("wt_only.py", res.reason)
+            self.assertNotIn("main_only.py", res.reason)
+
+            # Verify generated shim command executes from a linked-worktree subdirectory & `.agents/` (B2).
+            (wt_dir / ".agents").mkdir()
+            (wt_dir / "sub").mkdir()
+            for harness, run_cwd, payload in (
+                ("claude", wt_dir / "sub", {"session_id": "wt-cli-cl", "cwd": str(wt_dir)}),
+                ("antigravity", wt_dir / ".agents", {"conversationId": "wt-cli-ag", "workspacePaths": [str(wt_dir)]}),
+            ):
+                with self.subTest(harness=harness):
+                    cmd = sync_hooks._cmd(harness, "stop")
+                    proc = subprocess.run(
+                        cmd,
+                        shell=True,
+                        cwd=run_cwd,
+                        env=git_env,
+                        input=json.dumps(payload),
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                    )
+                    self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+                    out = json.loads(proc.stdout)
+                    self.assertIn("wt_only.py", out.get("reason", ""))
+                    self.assertNotIn("main_only.py", out.get("reason", ""))
+
+    def test_deselected_harness_skipped_at_runtime_and_policy_change_busts_stop_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_git_repo(root)
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
+
+            class FailPlugin:
+                PLUGIN_NAME = "demo"
+
+                @staticmethod
+                def on_session_start(event, ctx):
+                    return {"context": ["note"], "check_id": "demo-ss"}
+
+                @staticmethod
+                def on_pre_compact(event, ctx):
+                    return {"context": ["compact"], "check_id": "demo-pc"}
+
+                @staticmethod
+                def on_stop(event, ctx):
+                    return {"failures": ["must fix"], "advisories": [], "check_id": "demo-stop"}
+
+            plugins = [FailPlugin()]
+            only_claude = {"profile": "block", "harnesses": ["claude"], "max_loops": 2}
+            # Deselected cursor harness is skipped across all lifecycle events (B3).
+            for ev_name, fn in (
+                ("session_start", engine.run_session_start),
+                ("pre_compact", engine.run_pre_compact),
+                ("stop", engine.run_stop_gate),
+            ):
+                ev = adapter.parse_event("cursor", ev_name, {"conversation_id": "c-off", "cwd": str(root)})
+                res = fn(ev, root, only_claude, plugins)
+                self.assertEqual(res.action, "allow")
+                self.assertEqual(res.check_id, "harness-deselected")
+
+            # B13: Switching profile from advisory -> block on the exact same tree MUST bust Stop cache!
+            ev_stop = adapter.parse_event("claude", "stop", {"session_id": "pol-s", "cwd": str(root)})
+            res_adv = engine.run_stop_gate(ev_stop, root, {"profile": "advisory", "max_loops": 2}, plugins)
+            self.assertEqual(res_adv.action, "advise")
+            # Second advisory call hits unchanged-tree-bypass.
+            res_adv_cached = engine.run_stop_gate(ev_stop, root, {"profile": "advisory", "max_loops": 2}, plugins)
+            self.assertEqual(res_adv_cached.check_id, "unchanged-tree-bypass")
+            # Switching to block (without editing any tracked file) invalidates cache and blocks!
+            res_block = engine.run_stop_gate(ev_stop, root, {"profile": "block", "max_loops": 2}, plugins)
+            self.assertEqual(res_block.action, "block")
+            self.assertIn("must fix", res_block.reason)
+
+            # Switching a plugin sub-table option also invalidates the cache hash.
+            res_plugin_cfg = engine.run_stop_gate(
+                ev_stop, root, {"profile": "block", "max_loops": 2, "demo": {"mode": "strict"}}, plugins
+            )
+            self.assertEqual(res_plugin_cfg.action, "block")
+
+    def test_stop_fails_open_when_state_unwritable_and_resets_blocks_on_clean_stop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_git_repo(root)
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
+
+            class FailPlugin:
+                PLUGIN_NAME = "demo"
+
+                @staticmethod
+                def on_stop(event, ctx):
+                    return {"failures": ["still broken"], "advisories": [], "check_id": "demo-stop"}
+
+            cfg = {"profile": "block", "max_loops": 2}
+            ev_stop = adapter.parse_event("claude", "stop", {"session_id": "rw-s", "cwd": str(root)})
+
+            # B14: When save_session_state returns False, fail open with advise instead of risking unbounded block loops.
+            with mock.patch.object(engine, "save_session_state", return_value=False):
+                res_unwritable = engine.run_stop_gate(ev_stop, root, cfg, [FailPlugin()])
+                self.assertEqual(res_unwritable.action, "advise")
+                self.assertEqual(res_unwritable.check_id, "stop-state-unwritable")
+                self.assertIn("still broken", res_unwritable.system_message)
+
+            # B20: Block once, revert edit (clean Stop resets consecutive_blocks), then later edits get full max_loops=2!
+            r1 = engine.run_stop_gate(ev_stop, root, cfg, [FailPlugin()])
+            self.assertEqual(r1.action, "block")
+            self.assertEqual(engine.load_session_state(root, "rw-s", "claude").get("consecutive_blocks"), 1)
+
+            (root / "app.py").unlink()
+            r_clean = engine.run_stop_gate(ev_stop, root, cfg, [FailPlugin()])
+            self.assertEqual(r_clean.action, "allow")
+            self.assertEqual(engine.load_session_state(root, "rw-s", "claude").get("consecutive_blocks"), 0)
+
+            (root / "app.py").write_text("x = 2\n", encoding="utf-8", newline="\n")
+            self.assertEqual(engine.run_stop_gate(ev_stop, root, cfg, [FailPlugin()]).action, "block")
+            (root / "app.py").write_text("x = 3\n", encoding="utf-8", newline="\n")
+            self.assertEqual(engine.run_stop_gate(ev_stop, root, cfg, [FailPlugin()]).action, "block")
+            (root / "app.py").write_text("x = 4\n", encoding="utf-8", newline="\n")
+            r_cap = engine.run_stop_gate(ev_stop, root, cfg, [FailPlugin()])
+            self.assertEqual(r_cap.action, "advise")
+            self.assertEqual(r_cap.check_id, "stop-max-loops")
+
+    def test_unborn_branch_git_committed_since_retains_all_commits_and_bmad_workspace_output_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            xdg = base / "xdg"
+            xdg.mkdir()
+            git_env = _isolated_git_env(xdg)
+
+            # B18: Unborn branch (baseline_head == "") retains commit 1 files even after commit 2 lands.
+            unborn = base / "unborn"
+            unborn.mkdir()
+            for cmd in (
+                ["git", "init", "-q", "-b", "feat/new"],
+                ["git", "config", "user.email", "test@example.com"],
+                ["git", "config", "user.name", "Test"],
+                ["git", "config", "commit.gpgsign", "false"],
+            ):
+                subprocess.run(cmd, cwd=unborn, env=git_env, check=True, capture_output=True)
+            self.assertEqual(engine.git_head_sha(unborn), "")
+
+            (unborn / "first.py").write_text("a = 1\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "first.py"], cwd=unborn, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: first"],
+                cwd=unborn,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            (unborn / "second.py").write_text("b = 2\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "second.py"], cwd=unborn, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: second"],
+                cwd=unborn,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            head = engine.git_head_sha(unborn)
+            committed = engine.git_committed_since(unborn, "", head)
+            self.assertEqual(set(committed), {"first.py", "second.py"})
+
+            # B12: `git config bmad.workspace` resolves workspace `core.output_folder` in engine._resolve_core_output_dir.
+            ws = base / "workspace"
+            (ws / "_bmad").mkdir(parents=True)
+            (ws / "_bmad" / "config.toml").write_text(
+                '[core]\noutput_folder = "shared-output"\n', encoding="utf-8", newline="\n"
+            )
+            subprocess.run(
+                ["git", "config", "--local", "bmad.workspace", str(ws)],
+                cwd=unborn,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            resolved_out = engine._resolve_core_output_dir(unborn)
+            self.assertEqual(resolved_out.resolve(), (ws / "shared-output").resolve())
+            self.assertTrue(
+                engine._is_plan_or_doc_only(
+                    [(ws / "shared-output" / "epic-1" / "tickets.toml").as_posix()],
+                    repo_root=unborn,
+                )
+            )
 
 
 class SetupHooksOfferTest(unittest.TestCase):

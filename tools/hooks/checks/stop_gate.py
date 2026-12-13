@@ -159,16 +159,24 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
         if p.startswith("_bmad/custom/") and ((repo_root / p).is_file() or p in baseline_changed)
     ]
 
+    def _reset_blocks_if_needed() -> None:
+        if int(state.get("consecutive_blocks", 0) or 0) > 0:
+            state["consecutive_blocks"] = 0
+            save_session_state(repo_root, event.session_id, event.harness, state)
+
     porcelain, dirty_paths, untracked_paths = git_porcelain_z(repo_root)
     if not porcelain.strip() and not custom_edits:
+        _reset_blocks_if_needed()
         return HookDecision(action="allow")
 
     if not session_edits:
+        _reset_blocks_if_needed()
         return HookDecision(action="allow")
 
     dirty_set = set(dirty_paths)
     scoped_paths = [p for p in session_edits if p in dirty_set or p in custom_edits]
     if not scoped_paths or is_plan_only_paths(scoped_paths):
+        _reset_blocks_if_needed()
         return HookDecision(action="allow")
 
     # 3. Diff-hash cache (uncapped for scoped paths + gitignored `_bmad/custom/` contents).
@@ -288,7 +296,14 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
             )
             return HookDecision(action="advise", check_id="stop-max-loops", system_message=summary)
         state["consecutive_blocks"] = effective_blocks + 1
-        save_session_state(repo_root, event.session_id, event.harness, state)
+        if not save_session_state(repo_root, event.session_id, event.harness, state):
+            summary = (
+                "Stop gate could not persist session loop state; allowing stop with deterministic check failures:\n\n"
+                + "\n\n".join(failures)
+            )
+            if advisories:
+                summary += "\n\nAlso note:\n- " + "\n- ".join(advisories)
+            return HookDecision(action="advise", check_id="stop-state-unwritable", system_message=summary)
         reason = "Stop gate found deterministic check failures:\n\n" + "\n\n".join(failures)
         if advisories:
             reason += "\n\nAlso note:\n- " + "\n- ".join(advisories)

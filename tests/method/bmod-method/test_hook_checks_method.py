@@ -35,12 +35,28 @@ method_hook = _load("hook_checks_method_test_mod", PLUGIN_PATH)
 core_engine = _load("core_hooks_engine_for_method_test", CORE_HOOKS_DIR / "engine.py")
 
 
+def _isolated_git_env(xdg_dir: Path | None = None) -> dict[str, str]:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("GIT_", "BMAD_HOOKS_", "BMAD_SUBAGENT_"))
+        and k not in ("CURSOR_PROJECT_DIR", "CURSOR_VERSION", "XDG_CONFIG_HOME")
+    }
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    if xdg_dir is not None:
+        env["XDG_CONFIG_HOME"] = str(xdg_dir)
+    return env
+
+
 class MethodHookChecksTest(unittest.TestCase):
     def setUp(self) -> None:
-        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        clean_env = _isolated_git_env()
         patcher = mock.patch.dict(os.environ, clean_env, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        method_hook._FRONTMATTER_CACHE.clear()
+        method_hook._UV_YAML_UNAVAILABLE = False
 
     def _default_cfg(self, profile: str = "block") -> dict:
         return {"profile": profile}
@@ -318,9 +334,13 @@ class MethodHookChecksTest(unittest.TestCase):
 
     def test_end_to_end_engine_session_start_pre_compact_and_stop(self):
         core_adapter = _load("core_hooks_adapter_for_method_test", CORE_HOOKS_DIR / "adapter.py")
-        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            base = Path(tmp)
+            root = base / "repo"
+            root.mkdir()
+            xdg = base / "xdg"
+            xdg.mkdir()
+            git_env = _isolated_git_env(xdg)
             for cmd in (
                 ["git", "init", "-q", "-b", "feat/e2e"],
                 ["git", "config", "user.email", "test@example.com"],
@@ -387,9 +407,9 @@ class MethodHookChecksTest(unittest.TestCase):
             res_pass = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
             self.assertEqual(res_pass.action, "allow")
 
-    def _init_git_repo_with_plugin(self, root: Path):
+    def _init_git_repo_with_plugin(self, root: Path, *, xdg_dir: Path | None = None):
         core_adapter = _load("core_hooks_adapter_for_method_test", CORE_HOOKS_DIR / "adapter.py")
-        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        git_env = _isolated_git_env(xdg_dir)
         for cmd in (
             ["git", "init", "-q", "-b", "feat/test"],
             ["git", "config", "user.email", "test@example.com"],
@@ -484,8 +504,12 @@ class MethodHookChecksTest(unittest.TestCase):
 
     def test_post_commit_stop_and_gitignored_bmad_output_plans_are_verified(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            core_adapter, git_env, plugins = self._init_git_repo_with_plugin(root)
+            base = Path(tmp)
+            root = base / "repo"
+            root.mkdir()
+            xdg = base / "xdg"
+            xdg.mkdir()
+            core_adapter, git_env, plugins = self._init_git_repo_with_plugin(root, xdg_dir=xdg)
             cfg = {"profile": "block", "max_loops": 2}
 
             # 1. Tracked plan + code committed locally -> porcelain empty, Stop STILL blocks broken plan!
@@ -512,6 +536,16 @@ class MethodHookChecksTest(unittest.TestCase):
                 check=True,
                 capture_output=True,
             )
+            # Assert plan is actually tracked in git (not silently ignored by host global gitignore, CR-67).
+            tracked = subprocess.run(
+                ["git", "ls-files", "--error-unmatch", "_bmad-output/epic-1/tickets/story-1-plan.md"],
+                cwd=root,
+                env=git_env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(tracked.returncode, 0, tracked.stderr)
             self.assertEqual(core_engine.git_porcelain_z(root)[0], "")
 
             ev_stop = core_adapter.parse_event("claude", "stop", {"session_id": "post-commit", "cwd": str(root)})
@@ -609,6 +643,7 @@ class MethodHookChecksTest(unittest.TestCase):
             )
             res_ok = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
             self.assertEqual(res_ok.action, "allow")
+            self.assertNotEqual(res_ok.check_id, "unchanged-tree-bypass")
 
     def test_compaction_keeps_pre_compaction_dirty_plan_in_stop_scope_and_recovers_capsule(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -970,9 +1005,11 @@ class MethodHookChecksTest(unittest.TestCase):
             self.assertEqual(res_ok["failures"], [])
 
     def test_absolute_output_folder_and_linked_worktree_user_config_fallback(self):
-        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp).resolve()
+            xdg = base / "xdg"
+            xdg.mkdir()
+            git_env = _isolated_git_env(xdg)
             main_repo = base / "main-repo"
             main_repo.mkdir()
             external_out = base / "external-bmad-output"
@@ -1038,6 +1075,222 @@ class MethodHookChecksTest(unittest.TestCase):
                 },
             )
             self.assertTrue(any("plan-wt-task.md" in f for f in res["failures"]))
+
+    def test_ac_proof_table_matches_column_1_only_and_rejects_blank_test_or_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdir = root / "_bmad-output" / "epic-ac" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-ac-plan.md"
+
+            # B10: AC-2 mentioned in AC-1's Observed Result column MUST NOT credit AC-2!
+            plan.write_text(
+                '---\ntitle: "Pay"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1, AC-2.\n\n"
+                "## Verification & AC Proof\n"
+                "| ID | Implementation | Executed Test | Observed Result |\n"
+                "| --- | --- | --- | --- |\n"
+                "| AC-1 | src/pay.py:12 | pytest tests/test_pay.py::test_1 | Passed; see AC-2 |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_col1 = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-ac/tickets/story-ac-plan.md", "src/pay.py"],
+                    "plan_only": False,
+                },
+            )
+            joined_col1 = "\n".join(res_col1["failures"])
+            self.assertIn("missing verbatim ID", joined_col1)
+            self.assertIn("AC-2", joined_col1)
+            self.assertNotIn("AC-1", joined_col1)
+
+            # B11: Blank Executed Test or Observed Result cells MUST fail as weak, while NOT VERIFIED passes!
+            plan.write_text(
+                '---\ntitle: "Pay"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1, AC-2, AC-3, AC-4, AC-5.\n\n"
+                "## Verification & AC Proof\n"
+                "| ID | Implementation | Executed Test | Observed Result |\n"
+                "| --- | --- | --- | --- |\n"
+                "| AC-1 | src/payment.py:12 | | |\n"
+                "| AC-2 | src/payment.py:20 | pytest tests/test_pay.py::test_2 | |\n"
+                "| AC-3 | src/payment.py:30 | | 1 passed |\n"
+                "| AC-4 | src/payment.py:40 | - | — |\n"
+                "| AC-5 | src/payment.py:50 | NOT VERIFIED (no live gateway) | NOT VERIFIED |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_blank = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-ac/tickets/story-ac-plan.md", "src/payment.py"],
+                    "plan_only": False,
+                },
+            )
+            joined_blank = "\n".join(res_blank["failures"])
+            for ac_id in ("AC-1", "AC-2", "AC-3", "AC-4"):
+                self.assertIn(ac_id, joined_blank)
+            self.assertNotIn("AC-5", joined_blank)
+
+    def test_frontmatter_cache_and_offline_pyyaml_fail_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdir = root / "_bmad-output" / "epic-cache" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-cache-plan.md"
+            plan.write_text(
+                '---\ntitle: "Cache"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n\n"
+                "## Verification & AC Proof\n"
+                "| AC-1 | src/c.py:1 | pytest tests/test_c.py | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+
+            # B4: Repeated reads of an unchanged file hit in-memory (resolved_path, mtime_ns) cache.
+            fm_mod = method_hook._load_frontmatter_module(root)
+            self.assertIsNotNone(fm_mod)
+            with mock.patch.object(fm_mod, "load", wraps=fm_mod.load) as spy_load:
+                fm1, _ = method_hook.read_frontmatter_and_body(plan, root)
+                fm2, _ = method_hook.read_frontmatter_and_body(plan, root)
+                self.assertEqual(fm1["status"], "built")
+                self.assertEqual(fm2["status"], "built")
+                self.assertEqual(spy_load.call_count, 1)
+
+                # Mutating the file invalidates cache and re-parses.
+                plan.write_text(
+                    plan.read_text(encoding="utf-8").replace("status: built", "status: draft"),
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                fm3, _ = method_hook.read_frontmatter_and_body(plan, root)
+                self.assertEqual(fm3["status"], "draft")
+                self.assertEqual(spy_load.call_count, 2)
+
+            # B4 / CR-14: Offline unavailable PyYAML returns advisory (zero false blocks) and avoids repeated uv spawns.
+            method_hook._FRONTMATTER_CACHE.clear()
+            method_hook._UV_YAML_UNAVAILABLE = False
+            failed_uv = subprocess.CompletedProcess(["uv"], 1, "", "offline error")
+            with (
+                mock.patch.object(method_hook, "_load_frontmatter_module", return_value=None),
+                mock.patch.object(method_hook.subprocess, "run", return_value=failed_uv) as mock_sub,
+            ):
+                res1 = method_hook.check_plan_and_ticket(
+                    plan, None, root, method_hook._method_settings({"profile": "block"})
+                )
+                res2 = method_hook.check_plan_and_ticket(
+                    plan, None, root, method_hook._method_settings({"profile": "block"})
+                )
+                self.assertEqual(res1["failures"], [])
+                self.assertEqual(res2["failures"], [])
+                self.assertTrue(any("PyYAML is unavailable" in a for a in res1["advisories"]))
+                self.assertEqual(mock_sub.call_count, 1)
+
+    def test_bmad_workspace_output_folder_and_context_hash_fragments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            xdg = base / "xdg"
+            xdg.mkdir()
+            git_env = _isolated_git_env(xdg)
+
+            # Workspace holding `_bmad/` and custom `output_folder` + `active_initiative`.
+            ws = base / "workspace"
+            (ws / "_bmad").mkdir(parents=True)
+            (ws / "_bmad" / "config.toml").write_text(
+                '[core]\noutput_folder = "ws-output"\nactive_initiative = "init-ws"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            init_dir = ws / "ws-output" / "init-ws"
+            init_dir.mkdir(parents=True)
+            plan = init_dir / "plan-ws-feature.md"
+            # CR-64: `#fragment` in `context:` must be stripped before matching edited files!
+            plan.write_text(
+                '---\ntitle: "WS"\nstatus: in-progress\nbaseline_revision: "abcdef1"\n'
+                'context: ["src/ws_mod.py#L10-L45"]\n---\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+
+            repo = base / "service-repo"
+            repo.mkdir()
+            for cmd in (
+                ["git", "init", "-q", "-b", "feat/ws"],
+                ["git", "config", "user.email", "test@example.com"],
+                ["git", "config", "user.name", "Test"],
+                ["git", "config", "--local", "bmad.workspace", str(ws)],
+            ):
+                subprocess.run(cmd, cwd=repo, env=git_env, check=True, capture_output=True)
+
+            # B12: hook_checks_method resolves workspace output folder via `git config bmad.workspace`.
+            self.assertEqual(method_hook._resolve_output_dir(repo).resolve(), (ws / "ws-output").resolve())
+            res = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": repo,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["src/ws_mod.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("plan-ws-feature.md" in f for f in res["failures"]))
+
+    def test_config_check_validates_method_plugin_settings_and_hardens_runtime(self):
+        config_mod = _load("core_hooks_config_for_method_test", CORE_HOOKS_DIR / "config.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mod_hooks = root / "_bmad" / "method" / "scripts" / "hooks"
+            mod_hooks.mkdir(parents=True)
+            (mod_hooks / "hook_checks_method.py").write_bytes(PLUGIN_PATH.read_bytes())
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+
+            # B15: Invalid `[hooks.method]` settings fail config.py --check!
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\n\n[hooks.method]\n'
+                'ticket_status = "blcok"\nallowed_terminal_statuses = 1\nextra_bogus = "x"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_bad = config_mod.load_hooks_config(root)
+            self.assertFalse(res_bad["ok"])
+            joined = "\n".join(res_bad["errors"])
+            self.assertIn("hooks.method.ticket_status", joined)
+            self.assertIn("hooks.method.allowed_terminal_statuses", joined)
+            self.assertIn("hooks.method.extra_bogus", joined)
+
+            # Valid `[hooks.method]` passes cleanly!
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "block"\n\n[hooks.method]\n'
+                'ticket_status = "block"\nallowed_terminal_statuses = ["built", "blocked"]\n'
+                'plan_invariants = "advisory"\nac_proof = "block"\ncontext_survival = "active"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_ok = config_mod.load_hooks_config(root)
+            self.assertTrue(res_ok["ok"], res_ok["errors"])
+
+            # Runtime fallback when malformed `allowed_terminal_statuses = 1` is passed directly does not raise TypeError.
+            pdir = root / "_bmad-output" / "epic-h" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-h-plan.md"
+            plan.write_text(
+                '---\ntitle: "H"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_rt = method_hook.check_plan_and_ticket(
+                plan,
+                None,
+                root,
+                method_hook._method_settings({"profile": "block", "method": {"allowed_terminal_statuses": 1}}),
+            )
+            self.assertEqual(res_rt["failures"], [])
 
 
 if __name__ == "__main__":

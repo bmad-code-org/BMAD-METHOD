@@ -20,7 +20,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app), 
    ```
 
 2. Answer only the product choices it cannot read from code, such as whether capacity should display as a plain number or alongside an icon; it inspects the repository for everything else.
-3. Let it build: localized, low-risk fixes with no ticket or explicit acceptance criteria take the `LIGHT` tier and go straight to code with no plan file, whereas larger, riskier, or ambiguous changes take `HEAVY`, write a local `plan-<slug>.md`, and pause once at the Plan Gate for your approval before editing code.
+3. Let it build: localized, low-risk fixes with no ticket or explicit acceptance criteria take the `LIGHT` tier and go straight to code with no plan file, whereas larger, riskier, ambiguous, or `CODEOWNERS`-protected changes take `HEAVY`, write a local `plan-<slug>.md`, and pause once at the Plan Gate for your approval before editing code.
 4. Review what it reports once it writes the change and its tests, reviews its own diff, commits locally, and offers to open a pull request if the repository has a Git remote.
 5. Verify the result yourself; because this change has no ticket on a board, there is nothing to mark done afterward.
 
@@ -43,7 +43,7 @@ Amelia's local `*-plan.md` stays strictly local and is never pushed to an extern
 | Route | Best for | Artifacts created | Tracker / Obeya sync |
 | --- | --- | --- | --- |
 | **Straight to Amelia** (`bmad-agent-dev`) | Clear, self-contained fix or small addition you want built right away | Code, tests, and local commit; local `plan-<slug>.md` on `HEAVY` runs only (`LIGHT` skips plans) | None (local plans are never pushed to external trackers) |
-| **Sofia Standalone Ticket → Amelia** (`bmad-agent-po` → `bmad-agent-dev`) | Quick change where you want to work out requirements and edge cases first, hand off to `auto` mode, or track the work | `_bmad-output/backlog/story-<slug>.md` (or your Obeya folder) plus Amelia's local `<story-stem>-plan.md` | Yes — tracked in your Obeya board and synced to Jira, Linear, or GitHub Issues |
+| **Sofia Standalone Ticket → Amelia** (`bmad-agent-po` → `bmad-agent-dev`) | Quick change where you want to work out requirements and edge cases first, hand off to `auto` mode, or track the work | `_bmad-output/backlog/story-<slug>.md` (or your Obeya folder) plus Amelia's local `<story-stem>-plan.md` | Tracked in your Obeya board; synced to Jira, Linear, or GitHub Issues via Sofia when an external tracker is configured |
 | **Full Epic / Initiative Route** | Multi-feature work with shared UX, architecture, or cross-story dependencies | Initiative or epic spec, `tickets.toml`, refined story files, and per-story build plans | Yes — full hierarchy synced to your configured tracker |
 
 ## Skip Ahead When

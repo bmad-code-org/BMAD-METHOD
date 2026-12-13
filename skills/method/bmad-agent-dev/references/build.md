@@ -20,8 +20,8 @@ When invoked with external review findings (from a user, PR, or orchestrator), v
 
 Default to `LIGHT` and ratchet permanently to `HEAVY` on any trigger (upgrade mid-work if discovered; do not downgrade):
 
-- **`LIGHT`:** Localized, low-risk fix with no ticket and no explicit ACs. Fix directly, add a regression test for the exact bug, run scoped checks, commit locally without pushing (skip commit when `NO_VCS`), and report concisely. Skip plan files.
-- **`HEAVY`:** Any ticket (`tickets.toml` entry, fleshed or unfleshed), any explicit ACs, `CODEOWNERS`-protected paths, or non-trivial, risky, or ambiguous work (persistence, concurrency, auth/security, migrations, public APIs, or brownfield blast radius). Follow Sections 2 through 5.
+- **`LIGHT`:** Localized, low-risk fix with no ticket, no explicit ACs, and no planning checkpoint (`'Halt after planning.'` or `plan_checkpoint`). Fix directly, add a regression test for the exact bug, run any configured `verify_commands` (Section 4) or scoped checks, skip plan files and built-in review, commit locally without pushing (skip commit when `NO_VCS`), and report concisely.
+- **`HEAVY`:** Any ticket (`tickets.toml` entry, fleshed or unfleshed), any explicit ACs, `'Halt after planning.'` / `plan_checkpoint` / planning-only requests, `CODEOWNERS`-protected paths, or non-trivial, risky, or ambiguous work (persistence, concurrency, auth/security, migrations, public APIs, or brownfield blast radius). Follow Sections 2 through 5.
 
 ## 2. Plan File (`HEAVY`)
 
@@ -50,17 +50,17 @@ Default to `LIGHT` and ratchet permanently to `HEAVY` on any trigger (upgrade mi
 
 ## 3. Implement and Test
 
-Before editing code, run `tickets.py mark <ref> in-progress` whenever a ticket tree exists (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets) and set plan `status: in-progress`.
 {% if workflow.mode == "interactive" %}
-For a standalone ticket with `status:` frontmatter and no `tickets.toml`, stop and ask if `status: done`; otherwise set `status: in-progress` before editing and `status: built` when verified.
+Before editing code, check whether the ticket or its existing plan is already `status: done`; if so, stop and ask before reopening it.
 {% else %}
-For a standalone ticket with `status:` frontmatter and no `tickets.toml`, if `status: done` leave code untouched and report `status: blocked` (`blocked_reason`: ticket is already `done`); otherwise set `status: in-progress` before editing and `status: built` when verified.
+Before editing code, check whether the ticket or its existing plan is already `status: done`; if so (unless explicitly reopening or running a follow-up review pass), leave code and status untouched and report `status: blocked` (`blocked_reason`: ticket is already `done`).
 {% endif %}
+When a ticket tree exists, run `tickets.py mark <ref> in-progress` (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets) and set plan `status: in-progress`; if `tickets.py mark` exits `2` on a configured tracker store, update the local plan frontmatter `status: in-progress` directly (keeping story files immutable). For a standalone ticket with `status:` frontmatter and no `tickets.toml`, set `status: in-progress` before editing and `status: built` when verified.
 
 Reuse existing helpers and seams before creating parallel ones; extract cohesive domain helpers when touched code introduces duplication or crosses complexity/boundary limits (avoid tiny single-caller pass-through wrappers), leaving unrelated legacy debt untouched. Keep ticket refs, plan IDs, and workflow metadata out of source code.
 {% if workflow.mode == "auto" %}
 
-Resolve minor ambiguities inline (`Ruling: <decision> - <why> - <cost if wrong>`). Record blocks via `tickets.py mark <ref> blocked --blocked "<reason>"` (never bare `mark blocked`, which clears `blocked_reason`, or set `status: blocked` and `blocked_reason:` in standalone plan frontmatter) only on irreversible actions, security decisions, external side effects, or ungrounded specs.
+Resolve minor ambiguities inline (`Ruling: <decision> - <why> - <cost if wrong>`). Record blocks via `tickets.py mark <ref> blocked --blocked "<reason>"` (never bare `mark blocked`, which clears `blocked_reason`; if `tickets.py mark` exits `2` on a tracker store, or on standalone work, write `status: blocked` and `blocked_reason:` directly in plan frontmatter) only on irreversible actions, security decisions, external side effects, or ungrounded specs.
 {% endif %}
 
 Test behavior at public seams rather than internals, covering every AC, failure path, edge case, and removed behavior while keeping all prior-story tests green without weakening or deleting assertions. Every test fails when the behavior it verifies breaks: avoid tautological assertions, mock drift (mocking away the logic under test), and skipped tests.
@@ -82,7 +82,7 @@ Run up to {{ workflow.max_loops }} passes with a 2-strike brake: after two faile
 - **Checks:** Run scoped commands from `AGENTS.md` or single-gate verify commands from `Makefile`, `justfile`, repository manifests, or `.pre-commit-config.yaml` (touched-code lint, typecheck, and affected tests while iterating, then cumulative unit/integration tests before finishing; mark unrun slow or external suites `NOT VERIFIED`).
 {% endif %}
   Verify tests pass with the repo's default test invocation (no ad-hoc `PYTHONPATH` workarounds) before recording `AC Proof`. Fix code rather than adding unexplained linter or type suppressions or weakening analyzer configs.
-{% if workflow.review == "quick" %}
+{% if workflow.review in ("quick", "auto") %}
 - **Review (`quick`):** Read `{{ rendered("references/review-lenses.md") }}` fully plus `REVIEW.md` from the base/default branch (`git show <base>:REVIEW.md`, falling back to working tree if local-only, else `.github/copilot-instructions.md`). Run an inline adversarial 8-lens pass over all changes since `baseline_revision` (including staged and untracked files, or all working-tree changes when `NO_VCS`) against all ACs and invariants.
 {% elif workflow.review == "thorough" %}
 - **Review (`thorough`):** Dispatch one fresh-context blind reviewer subagent with `{{ rendered("references/review-lenses.md") }}`, passing pointers only (full diff from `baseline_revision` including staged and untracked files, named caller files, ticket/plan contract, `AGENTS.md`, and base-branch `REVIEW.md` via `git show <base>:REVIEW.md` with working-tree or `.github/copilot-instructions.md` fallback; omit paraphrased summaries and rationale).
@@ -90,12 +90,12 @@ Run up to {{ workflow.max_loops }} passes with a 2-strike brake: after two faile
 {% if workflow.review != "none" %}
   An adequate change needs no findings; fix verified in-scope defects now and re-verify.
 {% endif %}
-- **Exhausted:** If checks stay red after {{ workflow.max_loops }} passes, block via `tickets.py mark <ref> blocked --blocked "<reason>"` (never bare `mark blocked`, which clears `blocked_reason`, or set `status: blocked` and `blocked_reason:` in standalone plan frontmatter) with failing output, and stop.
+- **Exhausted:** If checks stay red after {{ workflow.max_loops }} passes, block via `tickets.py mark <ref> blocked --blocked "<reason>"` (never bare `mark blocked`, which clears `blocked_reason`; if `tickets.py mark` exits `2` on a tracker store, or on standalone work, write `status: blocked` and `blocked_reason:` directly in plan frontmatter) with failing output, and stop.
 
 ## 5. Truthful AC Proof and Finalize
 
 - **AC Proof (`HEAVY` or explicit ACs):** Append `## Verification & AC Proof` (`| ID | Implementation (file:line) | Executed Test / Command | Observed Result |`) listing every traced AC, REQ, CAP, INV, and OKR ID individually and verbatim (no range shorthand) with post-edit executed test function names or commands. For UI error/guard ACs, cite an executed test asserting the rendered alert/dialog state (not just compilation), or mark `NOT VERIFIED`. Mark unrun items `NOT VERIFIED`, leave zero placeholders (`TBD`, `TODO`, unchecked boxes), and update `## Design & Files` if shipped seams changed.
-- **Status:** Mark `status: built` (only users or orchestrators mark `done`; when `tickets.toml` sets `done_checkpoint = true`, surface it explicitly in the closing summary for sign-off). When a ticket tree (`tickets.toml`) exists, write status exclusively to `<story-stem>-plan.md` via `tickets.py mark <ref> built` and leave the story file immutable; edit a standalone story file's status only when no ticket tree exists. Add a 1-line `tickets.py note` when downstream tickets depend on a seam decision.
+- **Status:** Mark `status: built` (only users or orchestrators mark `done`; when `tickets.toml` sets `done_checkpoint = true`, surface it explicitly in the closing summary for sign-off). When a ticket tree (`tickets.toml`) exists, write status to `<story-stem>-plan.md` via `tickets.py mark <ref> built` — or update `<story-stem>-plan.md` frontmatter `status: built` directly when `tickets.py mark` exits `2` on a configured tracker store — and leave the story file immutable; edit a standalone story file's status only when no ticket tree exists. Add a 1-line `tickets.py note` when downstream tickets depend on a seam decision.
 - **Finish:** Confirm clean touched-code checks and passing tests after the last edit and commit locally on a feature branch without pushing (skip commit when `baseline_revision` is `NO_VCS`). Close concisely with changed files, any unverified risk, and 1-line `Follow-ups:` bullets for genuine pre-existing out-of-scope bugs (fix verified in-scope defects now; keep follow-ups in the reply only rather than creating separate files).
 {% if workflow.on_complete %}
 

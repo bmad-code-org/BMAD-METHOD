@@ -25,7 +25,8 @@ mode = "interactive"
 max_loops = 2
 
 # Built-in review pass: "quick" (inline 8-lens adversarial diff review), "thorough" (one fresh-context
-# blind reviewer), or "none" (skip review, e.g. for external orchestrators). Any other value halts the render.
+# blind reviewer), "none" (skip review, e.g. for external orchestrators), or deprecated alias "auto"
+# (runs as "quick"). Any other value halts the render.
 # Lands in workflow.md, references/build.md, and references/review-lenses.md.
 review = "quick"
 

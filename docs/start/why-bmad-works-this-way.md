@@ -33,7 +33,7 @@ Once you approve an epic's story breakdown, Sofia writes full story files with f
 
 ## You Mark Work Done
 
-Automated builds always stop at `built` and never mark a ticket `done`. Only you, or an automation you explicitly direct, move a story to `done` after checking the outcome. Unattended runs (`bmad-agent-dev` in `auto` mode) also refuse to invent or choose their own work: you or your orchestrator pass a specific ticket, and if required decisions are missing, the run stops cleanly and reports why.
+Automated builds always stop at `built` and never mark a ticket `done`. Only you, or an automation you explicitly direct, move a story to `done` after checking the outcome. Unattended runs (`bmad-agent-dev` in `auto` mode) also refuse to invent or choose their own work: you or your orchestrator pass a specific ticket or named target, and if required decisions are missing, the run stops cleanly and reports why.
 
 ## Review Depth Follows the Stakes
 

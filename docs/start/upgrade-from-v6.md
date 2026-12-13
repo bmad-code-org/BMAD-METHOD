@@ -44,7 +44,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | BMad Builder (`bmad-agent-builder`, `bmad-workflow-builder`, `bmad-module-builder`, `bmad-eval-runner`) | [Toolsmith](../toolsmith/toolsmith.md): Smithy (`bmad-toolsmith`) and `bmad-eval` |
 | Creative Intelligence Suite (`bmad-cis-*`) | [Creative](../creative/creative.md): Clio (`bmad-creative-agent-director`) |
 
-`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, and `bmad-customize` keep their names, and several of them were rebuilt. If you customized any of them (or have older `_bmad/custom/bmad-build*.toml` overrides), review their files in `_bmad/custom/` with `bmad-customize` — setup only flags overrides for removed skills, and incompatible keys on a rebuilt skill can prevent it from starting.
+`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, and `bmad-customize` keep their names, and several of them were rebuilt. `bmad setup` flags incompatible overrides on installed skills via `custom_incompatible` (undeclared keys or invalid values that prevent a skill from starting); update or remove them with `bmad-customize`. If you have older `_bmad/custom/bmad-build*.toml` overrides, `bmad-agent-dev` does not read them — transfer compatible settings (`workflow.review`, `workflow.on_complete`, `agent.persistent_facts`, `agent.activation_steps_*`) into `_bmad/custom/bmad-agent-dev.toml` with `bmad-customize`.
 
 ## Choose Your Path
 

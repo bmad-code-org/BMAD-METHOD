@@ -332,10 +332,14 @@ def main(argv: list[str] | None = None) -> int:
                 raw_bytes = path.read_bytes()
                 if raw_bytes.startswith(b"\xef\xbb\xbf"):
                     drifted.append(f"{path.relative_to(REPO_ROOT).as_posix()}: contains UTF-8 BOM")
-                existing = json.loads(raw_bytes.decode("utf-8-sig"))
-            except (OSError, ValueError) as exc:
+                parsed = json.loads(raw_bytes.decode("utf-8-sig"))
+            except (OSError, UnicodeError, ValueError) as exc:
                 print(f"error: failed to read {path}: {exc}", file=sys.stderr)
                 return 1
+            if not isinstance(parsed, dict):
+                print(f"error: expected JSON object in {path}, got {type(parsed).__name__}", file=sys.stderr)
+                return 1
+            existing = parsed
 
         merged = merge_platform_config(platform, existing)
         expected_text = format_json(merged)

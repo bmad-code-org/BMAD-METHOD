@@ -2931,7 +2931,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/artifact-lifetime`.",
-      "Explains archiving completed epics/initiatives out of active `_bmad-output/`, promoting real `Follow-ups:` into `backlog/` or the next epic via Sofia (leaving minor noise out of disk state), and running diff-scoped hooks plus targeted refactoring passes to eliminate duplicated/bloated code."
+      "Explains archiving completed epics/initiatives out of active `_bmad-output/`, promoting real `Follow-ups:` into `backlog/` or the next epic via Sofia (leaving minor noise out of disk state), and preventing duplicated/bloated code through cohesion-focused review, `bmad-retrospective` (sharpening checks and pruning bloated rules), and explicit `bmad-agent-dev` (`REFACTOR`) passes."
     ],
     "files": [
       {
@@ -3019,8 +3019,8 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/working-in-an-organization` / `bmad-project-context/project-context` / `core-tools/team-adoption`.",
-      "Explains keeping `AGENTS.md` short for universal repo rules (`bmad-project-context`) and wiring team coding standards via `_bmad/custom/` `persistent_facts` pointers plus `_bmad/custom/hooks.toml` checks.",
-      "Explains keeping `DESIGN.md` / `EXPERIENCE.md` faithful by attaching them as `companions:` on the initiative/epic so `bmad-agent-dev` loads them into plan context."
+      "Explains keeping `AGENTS.md` short for universal repo rules (`bmad-project-context`), wiring team coding standards via `_bmad/custom/` `persistent_facts` pointers, and enforcing lint/test/suppression checks through repo-native `.pre-commit-config.yaml`/CI and `REVIEW.md` (using `_bmad/custom/hooks.toml` for ticket-state and compaction lifecycle hooks).",
+      "Explains keeping `DESIGN.md` / `EXPERIENCE.md` faithful by attaching them as `companions:` on the initiative/epic and citing them in each UI story's `context:` via Sofia so `bmad-agent-dev` loads them (plus repo-native `DESIGN.md` on UI edits)."
     ],
     "files": [
       {
@@ -3284,7 +3284,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic method/implementation-skills`.",
-      "Explains `bmad-agent-dev` (Amelia) handles both interactive builds (pausing for plan approval on `HEAVY` work) and `auto` unattended single-ticket / factory runs (with `Halt after planning.` and `max_loops` support), while `/bmad-build` remains a direct slash-command build runner with a notice pointing to `bmad-agent-dev`."
+      "Explains `bmad-agent-dev` (Amelia) handles both interactive builds (pausing for plan approval on `HEAVY` work) and `auto` unattended single-ticket / factory runs (with `Halt after planning.` and `max_loops` support), while `bmad-build` remains a deprecated compatibility alias usable by name (emitting a notice pointing to `bmad-agent-dev` in interactive mode)."
     ],
     "files": [
       {

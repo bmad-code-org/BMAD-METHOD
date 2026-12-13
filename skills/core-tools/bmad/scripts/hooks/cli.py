@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
-"""Unified stdlib-only CLI entrypoint invoked by all 4 consumer platform lifecycle hook shims.
+"""Unified CLI entrypoint invoked by all 4 consumer platform lifecycle hook shims.
 
 Usage:
-  uv run --no-cache --no-project _bmad/scripts/hooks/cli.py --harness <claude|antigravity|codex|cursor> --event <session_start|pre_compact|stop>
-  uv run --no-cache --no-project _bmad/scripts/hooks/cli.py --stats [--project-root <path>]
+  uv run --no-project _bmad/scripts/hooks/cli.py --harness <claude|antigravity|codex|cursor> --event <session_start|pre_compact|stop>
+  uv run --no-project _bmad/scripts/hooks/cli.py --stats [--project-root <path>]
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ def _venv_abi_matches(venv: Path) -> bool | None:
         return None
     try:
         text = cfg.read_text(encoding="utf-8-sig")
-    except OSError:
+    except (OSError, UnicodeError):
         return False
     values: dict[str, str] = {}
     for line in text.splitlines():
@@ -80,7 +81,7 @@ from adapter import (  # noqa: E402
     parse_event,
     should_dedup_cursor_claude,
 )
-from config import load_hooks_config  # noqa: E402
+from config import find_bmad_root, load_hooks_config  # noqa: E402
 from engine import (  # noqa: E402
     debug_enabled,
     discover_plugins,
@@ -180,10 +181,13 @@ def main(argv: list[str] | None = None) -> int:
         event_obj = parse_event(args.harness, args.event, payload)
         if event_obj.cwd and args.project_root is None:
             project_root = find_project_root(Path(event_obj.cwd))
-        if should_dedup_cursor_claude(args.harness, project_root):
+        if should_dedup_cursor_claude(args.harness, project_root, event=args.event):
             decision = HookDecision(action="allow", check_id="cursor-dedup")
         else:
             _attach_venv_site_packages(project_root)
+            bmad_root = find_bmad_root(project_root)
+            if bmad_root is not None and bmad_root != project_root:
+                _attach_venv_site_packages(bmad_root)
             cfg_res = load_hooks_config(project_root)
             cfg = dict(cfg_res["config"])
             if not cfg_res["ok"]:

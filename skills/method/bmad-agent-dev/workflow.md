@@ -55,7 +55,7 @@ Then run in order:
 {% endfor %}
 
 - A direct ask to add black-box E2E, API, or browser tests without changing product code runs `TEST` (`{{ rendered("references/test-e2e.md") }}`).
-- A story, ticket, or direct ask to refactor runs `REFACTOR` (`{{ rendered("references/refactor.md") }}`).
+- A refactor story, refactor ticket, or direct ask to refactor runs `REFACTOR` (`{{ rendered("references/refactor.md") }}`).
 - A bug diagnosis or investigation ask runs `DEBUG` (`{{ rendered("references/debug.md") }}`).
 - Other build, implement, fix, address review findings, resume, retry, or unattended requests run `BUILD` (`{{ rendered("references/build.md") }}`).
 {% if workflow.mode == "interactive" %}

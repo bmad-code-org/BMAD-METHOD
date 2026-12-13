@@ -59,19 +59,27 @@ def detect_harnesses(project_root: Path) -> list[str]:
 
 
 def _cmd(harness: str, event: str, *, relative_prefix: str = "") -> str:
-    if harness in ("claude", "codex"):
-        finder = (
-            "import os,pathlib,runpy,sys;"
-            "bases=([pathlib.Path(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])"
-            "+[pathlib.Path.cwd(),*pathlib.Path.cwd().parents];"
-            f"r=next((p for p in bases if (p/'{BMAD_COMMAND_MARKER}').is_file()),None);"
-            f"sys.argv=[str(r/'{BMAD_COMMAND_MARKER}'),*sys.argv[1:]] if r else sys.argv;"
-            "r and runpy.run_path(sys.argv[0],run_name='__main__')"
-        )
-        return (
-            f'uv run --no-cache --no-project --python ">=3.11" python -c "{finder}" --harness {harness} --event {event}'
-        )
-    return f"uv run --no-cache --no-project {relative_prefix}{BMAD_COMMAND_MARKER} --harness {harness} --event {event}"
+    del relative_prefix
+    finder = (
+        "import os,pathlib,runpy,shutil,subprocess,sys;"
+        "P=pathlib.Path;"
+        "b=([P(os.environ['CLAUDE_PROJECT_DIR'])] if os.environ.get('CLAUDE_PROJECT_DIR') else [])"
+        "+[P.cwd(),*P.cwd().parents];"
+        f"m='{BMAD_COMMAND_MARKER}';"
+        "r=next((p for p in b if (p/m).is_file()),None);"
+        "git=None if r else shutil.which('git');"
+        "wd=next((p for p in b if p.is_dir()),None);"
+        "g=(subprocess.run([git,'rev-parse','--path-format=absolute','--git-common-dir'],"
+        "cwd=wd,capture_output=True,text=True,encoding='utf-8',errors='replace') if git else None);"
+        "c=P(g.stdout.strip()).parent if g and g.returncode==0 and g.stdout.strip() else None;"
+        "r=r or (next((p for p in (c,*c.parents) if (p/m).is_file()),None) if c else None);"
+        "sys.argv=[str(r/m),*sys.argv[1:]] if r else sys.argv;"
+        "r and runpy.run_path(sys.argv[0],run_name='__main__')"
+    )
+    return (
+        f'uv run --no-project --with "pyyaml>=6.0.2,<7" --python ">=3.11" '
+        f'python -c "{finder}" --harness {harness} --event {event}'
+    )
 
 
 def desired_claude_hooks() -> dict[str, list[dict[str, Any]]]:
@@ -250,6 +258,53 @@ def merge_platform_config(
     raise ValueError(f"unsupported platform: {platform}")
 
 
+def strip_platform_config(platform: str, existing: dict[str, Any]) -> dict[str, Any]:
+    """Remove only BMAD-managed hook entries from an existing platform config while preserving user entries."""
+    base = copy.deepcopy(existing)
+
+    if platform == "antigravity":
+        base.pop(ANTIGRAVITY_HOOK_KEY, None)
+        return base
+
+    if platform in ("claude", "codex", "cursor"):
+        hooks_map = base.get("hooks")
+        if not isinstance(hooks_map, dict):
+            return base
+        cleaned_hooks = copy.deepcopy(hooks_map)
+        for event_name in list(cleaned_hooks.keys()):
+            remaining = _merge_event_list(cleaned_hooks.get(event_name), [])
+            if remaining:
+                cleaned_hooks[event_name] = remaining
+            else:
+                cleaned_hooks.pop(event_name, None)
+        base["hooks"] = cleaned_hooks
+        return base
+
+    raise ValueError(f"unsupported platform: {platform}")
+
+
+def _read_existing_json_object(
+    path: Path,
+    project_root: Path,
+    drifted: list[str],
+) -> tuple[bool, dict[str, Any] | None]:
+    """Read an existing JSON config file, rejecting malformed or non-object JSON."""
+    if not path.is_file():
+        return True, None
+    try:
+        raw_bytes = path.read_bytes()
+        if raw_bytes.startswith(b"\xef\xbb\xbf"):
+            drifted.append(f"{path.relative_to(project_root).as_posix()}: contains UTF-8 BOM")
+        parsed = json.loads(raw_bytes.decode("utf-8-sig"))
+    except (OSError, UnicodeError, ValueError) as exc:
+        sys.stderr.write(f"error: failed to read {path}: {exc}\n")
+        return False, None
+    if not isinstance(parsed, dict):
+        sys.stderr.write(f"error: expected JSON object in {path}, got {type(parsed).__name__}\n")
+        return False, None
+    return True, parsed
+
+
 def format_json(data: dict[str, Any]) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
@@ -280,29 +335,28 @@ def main(argv: list[str] | None = None) -> int:
 
     project_root = args.project_root.expanduser().resolve()
     cfg_result = load_hooks_config(project_root)
+    if not cfg_result["ok"]:
+        for err in cfg_result["errors"]:
+            sys.stderr.write(f"error: invalid hooks config: {err}\n")
+        return 1
     cfg = cfg_result["config"]
     max_loops = max(1, int(cfg.get("max_loops", 2) or 2))
 
     if args.harnesses:
         targets = list(args.harnesses)
+        deselected: list[str] = []
     else:
         raw_h = cfg.get("harnesses", "auto")
         targets = detect_harnesses(project_root) if raw_h == "auto" else [h for h in raw_h if h in HARNESS_NAMES]
+        deselected = [h for h in HARNESS_NAMES if h not in targets]
 
     files_map = platform_files(project_root)
     drifted: list[str] = []
     for platform in targets:
         path = files_map[platform]
-        existing: dict[str, Any] | None = None
-        if path.is_file():
-            try:
-                raw_bytes = path.read_bytes()
-                if raw_bytes.startswith(b"\xef\xbb\xbf"):
-                    drifted.append(f"{path.relative_to(project_root).as_posix()}: contains UTF-8 BOM")
-                existing = json.loads(raw_bytes.decode("utf-8-sig"))
-            except (OSError, ValueError) as exc:
-                sys.stderr.write(f"error: failed to read {path}: {exc}\n")
-                return 1
+        ok, existing = _read_existing_json_object(path, project_root, drifted)
+        if not ok:
+            return 1
 
         merged = merge_platform_config(platform, existing, max_loops=max_loops)
         expected_text = format_json(merged)
@@ -315,9 +369,26 @@ def main(argv: list[str] | None = None) -> int:
             if not path.is_file():
                 drifted.append(f"{path.relative_to(project_root).as_posix()}: missing")
             else:
-                current_text = path.read_text(encoding="utf-8")
+                current_text = path.read_text(encoding="utf-8-sig")
                 if current_text != expected_text:
                     drifted.append(f"{path.relative_to(project_root).as_posix()}: out of sync")
+
+    for platform in deselected:
+        path = files_map[platform]
+        if not path.is_file():
+            continue
+        ok, existing = _read_existing_json_object(path, project_root, drifted)
+        if not ok or existing is None:
+            return 1
+        stripped = strip_platform_config(platform, existing)
+        if stripped == existing:
+            continue
+        rel = path.relative_to(project_root).as_posix()
+        if args.write:
+            path.write_text(format_json(stripped), encoding="utf-8", newline="\n")
+            sys.stdout.write(f"cleaned {rel}\n")
+        else:
+            drifted.append(f"{rel}: contains stale BMAD hooks for deselected harness {platform}")
 
     if args.check and drifted:
         for item in drifted:

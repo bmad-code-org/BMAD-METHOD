@@ -15,7 +15,7 @@ Every altitude above Story manages only the seams between its direct children. A
 
 | Altitude | Horizon | Product Spec | UX Spec | Architecture Spec |
 |---|---|---|---|---|
-| **3. Story** (verification unit) | Epic inception or pickup | End-to-end EARS clauses citing `E0X-REQ-xx`, `INV-N`, `OKR-N` (legacy GWT still supported) | Specific `EXPERIENCE.md#<section>` and mockup files in `context:` per UI story | Ephemeral `story-<slug>-plan.md` (`bmad-agent-dev`): traced IDs, files, tasks, AC proof, `context:` |
+| **3. Story** (verification unit) | Epic inception or pickup | End-to-end EARS clauses citing `E0X-REQ-xx`, `INV-N`, `OKR-N` (legacy GWT still supported) | Specific `EXPERIENCE.md#<section>` and mockup files in `context:` per UI story | Per-story `story-<slug>-plan.md` (`bmad-agent-dev`): traced IDs, `Design & Files`, `Verification Plan`, `AC Proof`, `context:` |
 | **2. Epic** (inception) | Just in time | Atomic EARS `E0X-REQ-xx`, `INV-N`, target `OKR-N` band, Chunky Story Map (`prd-epic`) | Epic UX (`ux-epic`): inherits `DESIGN.md`; flows, states, microcopy, mockups (or `ux-quick`) | Epic tech design (`arch-epic`): migrations, payloads, state flows vs live code (+ `contract.yaml`) |
 | **1. Initiative** (thin spine) | Upfront | Problem, non-goals, tiered `OKR-N`, `INV-N`, shared nouns, `CAP-N` Capabilities Matrix (`prd`) | System UX (`ux-system`): `DESIGN.md` tokens, `EXPERIENCE.md` IA, accessibility | System spine (`arch-spine`): stack, seams, auth/tenancy, telemetry, Contract Index |
 | **0. Program** (optional multi-initiative) | Across initiatives | Outcome, tiered `OKR-N`, shared guardrails, `INIT-01`.. map (`narrative`/`charter` if loose; `prd-program` if coupled) | Optional shared brand/system standards (`ux-system`) | Skip if initiatives are independent; add `arch-enterprise` if cross-domain seams exist |
@@ -43,7 +43,7 @@ Facilitation adapts via one Spine Preamble: child runs inherit the parent and as
 ## Artifacts & tiered OKRs
 
 - **Specs** (`program-*.md`, `initiative-*.md`, `epic-*.md` Minimal Altitude SOT + companions) hold agreed decisions and provenance.
-- **Tickets** (`tickets.toml`) hold 1–2 outcome sentences + `verify`, `covers`, `okrs`, `invariants`, and `context`; **Refined Stories** (`story-*.md`) hold flat atomic EARS `E0X-REQ-xx` clauses and compact verification; **Build Plans** (`story-*-plan.md`) hold traced IDs, local tasks, and status.
+- **Tickets** (`tickets.toml`) hold 1–2 outcome sentences + `verify`, `covers`, `okrs`, `invariants`, and `context`; **Refined Stories** (`story-*.md`) hold flat atomic EARS `E0X-REQ-xx` clauses and compact verification; **Build Plans** (`story-*-plan.md`) hold traced IDs, `Design & Files`, `Verification Plan`, `AC Proof`, and status.
 - **Binary invariants (`INV-N` / `BR-N` / `RULE-N`):** Pass/fail non-negotiables (isolation, RBAC, audit).
 - **Tiered OKRs (`OKR-N`):** `Passable` (ship floor/rollback line), `Good` (target), `Excellent` (long-horizon moat). Every key result must name production measurement mapped by Sofia to an owning epic; Winston verifies `AD-n` decisions against those bounds.
 - **Mary's upstream role:** Mary (`bmad-agent-analyst`) owns pre-commitment discovery (`brief`, `prfaq`, `opportunity`, `business-case`, `narrative`, `brd`, plus shared `charter`/`experiment`), feeding John or Sofia's SOT directly.

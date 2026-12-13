@@ -36,6 +36,7 @@ from tools.hooks.commit_msg import find_attribution_violations, validate_commit_
 from tools.hooks.engine import (
     atomic_write_json,
     get_session_edits,
+    is_plan_only_paths,
     lexical_relpath,
     load_session_state,
     record_session_edits,
@@ -101,6 +102,13 @@ class AdapterDialectTest(unittest.TestCase):
         code, out, _ = format_response("antigravity", "stop", HookDecision(action="block", reason="fix tests"))
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), {"decision": "continue", "reason": "fix tests"})
+
+        # B19: Antigravity Stop advisories are preserved with decision=allow (never dropped to {}).
+        code, out, _ = format_response(
+            "antigravity", "stop", HookDecision(action="advise", system_message="stop advisory note")
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), {"decision": "allow", "reason": "stop advisory note"})
 
     def test_codex_apply_patch_header_only_parsing(self):
         patch = (
@@ -173,6 +181,13 @@ class AdapterDialectTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), {"followup_message": "fix ruff"})
 
+        # B19: Cursor Stop advisories are preserved via user_message (never dropped to {}).
+        code, out, _ = format_response(
+            "cursor", "stop", HookDecision(action="advise", system_message="cursor stop note")
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), {"user_message": "cursor stop note"})
+
         # Cursor postToolUse emits additional_context (not silent afterFileEdit).
         code, pt_out, _ = format_response(
             "cursor", "post_tool_use", HookDecision(action="advise", additional_context="cursor jit")
@@ -185,6 +200,13 @@ class AdapterDialectTest(unittest.TestCase):
         self.assertTrue(should_dedup_cursor_claude("claude", REPO_ROOT, {"CURSOR_VERSION": "2.0.0"}))
         self.assertFalse(should_dedup_cursor_claude("cursor", REPO_ROOT, {"CURSOR_VERSION": "2.0.0"}))
         self.assertFalse(should_dedup_cursor_claude("claude", REPO_ROOT, {}))
+
+        # CR-69: Corrupt UTF-8 bytes in `.cursor/hooks.json` fail open to False.
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_root = Path(tmp)
+            (bad_root / ".cursor").mkdir()
+            (bad_root / ".cursor" / "hooks.json").write_bytes(b"\xff\xfe\x80")
+            self.assertFalse(should_dedup_cursor_claude("claude", bad_root, {"CURSOR_VERSION": "2.0.0"}))
 
 
 class ShellGuardTest(unittest.TestCase):
@@ -859,14 +881,23 @@ class RuntimeHardeningTest(unittest.TestCase):
 
 class StopGateTest(unittest.TestCase):
     def setUp(self) -> None:
-        # Scrub inherited GIT_* vars when pytest runs inside a git pre-commit hook.
-        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        # Scrub inherited GIT_*, BMAD_HOOKS_*, BMAD_SUBAGENT_*, and Cursor vars (CR-01, CR-76).
+        clean_env = {
+            k: v
+            for k, v in os.environ.items()
+            if not k.startswith(("GIT_", "BMAD_HOOKS_", "BMAD_SUBAGENT_"))
+            and k not in ("CURSOR_PROJECT_DIR", "CURSOR_VERSION", "XDG_CONFIG_HOME")
+        }
+        clean_env["GIT_CONFIG_GLOBAL"] = os.devnull
+        clean_env["GIT_CONFIG_NOSYSTEM"] = "1"
         patcher = mock.patch.dict(os.environ, clean_env, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def _init_temp_repo(self, root: Path) -> None:
-        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "XDG_CONFIG_HOME"}
+        clean_env["GIT_CONFIG_GLOBAL"] = os.devnull
+        clean_env["GIT_CONFIG_NOSYSTEM"] = "1"
         for cmd in (
             ["git", "init", "-q"],
             ["git", "config", "user.email", "test@example.com"],
@@ -1228,6 +1259,79 @@ class StopGateTest(unittest.TestCase):
         )
         self.assertEqual(res_dedup.returncode, 0)
         self.assertEqual(res_dedup.stderr, "")
+
+    def test_stop_gate_resets_blocks_on_clean_stop_fails_open_on_unwritable_state_and_narrows_plan_only(self):
+        # B21: Repo source templates ending in `-plan.md` MUST NOT be exempted as plan-only artifacts!
+        self.assertFalse(is_plan_only_paths(["skills/method/bmod-method/doc-templates/template-prototype-plan.md"]))
+        self.assertFalse(is_plan_only_paths(["docs/migration-plan.md"]))
+        self.assertFalse(is_plan_only_paths(["tools/release-plan.md"]))
+        self.assertFalse(is_plan_only_paths(["tests/test-plan.md"]))
+        self.assertTrue(is_plan_only_paths(["_bmad-output/epic-1/story-1-plan.md"]))
+        self.assertTrue(is_plan_only_paths(["plan-local-notes.md"]))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._init_temp_repo(root)
+
+            # Editing `skills/.../template-prototype-plan.md` does NOT bypass Stop gate skill checks.
+            tpl = root / "skills" / "method" / "bmod-method" / "doc-templates" / "template-prototype-plan.md"
+            tpl.parent.mkdir(parents=True)
+            tpl.write_text("# template\n", encoding="utf-8", newline="\n")
+            record_session_edits(
+                root, "tpl1", "claude", ["skills/method/bmod-method/doc-templates/template-prototype-plan.md"]
+            )
+            tpl_res = run_stop_gate(parse_event("claude", "stop", {"session_id": "tpl1", "cwd": str(root)}), root)
+            self.assertEqual(tpl_res.action, "advise")
+            self.assertIn(".venv missing", tpl_res.system_message)
+
+            # B14 / CR-23: save_session_state() returning False fails open with advise instead of blocking.
+            bad_py = root / "skills" / "demo" / "s" / "scripts" / "bad.py"
+            bad_py.parent.mkdir(parents=True)
+            bad_py.write_text(
+                'from pathlib import Path\nPath("a").write_text("x", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            record_session_edits(root, "unw", "claude", ["skills/demo/s/scripts/bad.py"])
+            ev_unw = parse_event("claude", "stop", {"session_id": "unw", "cwd": str(root)})
+            with mock.patch("tools.hooks.checks.stop_gate.save_session_state", return_value=False):
+                res_unw = run_stop_gate(ev_unw, root)
+                self.assertEqual(res_unw.action, "advise")
+                self.assertEqual(res_unw.check_id, "stop-state-unwritable")
+                self.assertIn("newline=", res_unw.system_message)
+
+            # B20 / CR-71: Clean Stop resets consecutive_blocks so a later turn gets full max_loops=2.
+            record_session_edits(root, "rst", "claude", ["skills/demo/s/scripts/bad.py"])
+            ev_rst = parse_event("claude", "stop", {"session_id": "rst", "cwd": str(root)})
+            self.assertEqual(run_stop_gate(ev_rst, root).action, "block")
+            self.assertEqual(load_session_state(root, "rst", "claude").get("consecutive_blocks"), 1)
+
+            # Remove the dirty file -> clean Stop resets consecutive_blocks to 0.
+            bad_py.unlink()
+            self.assertEqual(run_stop_gate(ev_rst, root).action, "allow")
+            self.assertEqual(load_session_state(root, "rst", "claude").get("consecutive_blocks"), 0)
+
+            # Later broken edits get full max_loops=2 blocks before stop-max-loops!
+            bad_py.write_text(
+                'from pathlib import Path\nPath("b1").write_text("1", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(run_stop_gate(ev_rst, root).action, "block")
+            bad_py.write_text(
+                'from pathlib import Path\nPath("b2").write_text("2", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(run_stop_gate(ev_rst, root).action, "block")
+            bad_py.write_text(
+                'from pathlib import Path\nPath("b3").write_text("3", encoding="utf-8")\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            cap = run_stop_gate(ev_rst, root)
+            self.assertEqual(cap.action, "advise")
+            self.assertEqual(cap.check_id, "stop-max-loops")
 
 
 if __name__ == "__main__":

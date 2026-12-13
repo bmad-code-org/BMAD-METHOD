@@ -1,5 +1,5 @@
 <svg class="bmad-diagram" viewBox="0 0 940 762" role="img" xmlns="http://www.w3.org/2000/svg" aria-labelledby="bd-title">
-<title id="bd-title">The bmad-agent-dev run: intent and callers are traced, triaged into LIGHT (direct fix, test, commit) or HEAVY (persisted plan, optional interactive plan gate or auto mode), implemented with behavior tests, then verified and reviewed (terse, fresh-context, or cross-model) with deterministic hooks and bounded loops before recording AC proof, committing locally, and surfacing any out-of-scope follow-ups.</title>
+<title id="bd-title">The bmad-agent-dev run: intent and callers are traced, triaged into LIGHT (direct fix, test, commit) or HEAVY (persisted plan, optional interactive plan gate or auto mode), implemented with behavior tests, then verified and reviewed (quick, thorough, or none) with deterministic hooks and bounded loops before recording AC proof, committing locally, and surfacing any out-of-scope follow-ups.</title>
 <defs>
 <marker id="bd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="bd-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head soft" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -63,14 +63,14 @@
 <text class="k" x="140" y="686">you verify &amp; mark done</text>
 <rect class="panel" x="660" y="292" width="260" height="262" rx="2"/>
 <text class="k panel-title" x="676" y="314">Review &amp; guardrails</text>
-<text class="sub" x="676" y="329">terse · fresh-context · cross-model</text>
+<text class="sub" x="676" y="329">quick · thorough · none</text>
 <rect class="node" x="676" y="340" width="228" height="44" rx="2"/>
 <text class="n small" x="688" y="359">8 Engineering Lenses</text>
 <text class="sub" x="688" y="374">spec, edge cases, concurrency, security</text>
 <path class="edge soft lens" d="M676 362 C 620 362 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="392" width="228" height="44" rx="2"/>
 <text class="n small" x="688" y="411">Deterministic Hooks</text>
-<text class="sub" x="688" y="426">hooks.toml pre-tool &amp; Stop checks</text>
+<text class="sub" x="688" y="426">hooks.toml lifecycle checks</text>
 <path class="edge soft lens" d="M676 414 C 620 414 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="444" width="228" height="44" rx="2"/>
 <text class="n small" x="688" y="463">Test Validity Check</text>

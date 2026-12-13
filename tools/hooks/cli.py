@@ -36,7 +36,7 @@ def _venv_abi_matches(venv: Path) -> bool | None:
         return None
     try:
         text = cfg.read_text(encoding="utf-8-sig")
-    except OSError:
+    except (OSError, UnicodeError):
         return False
     values: dict[str, str] = {}
     for line in text.splitlines():

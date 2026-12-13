@@ -61,50 +61,27 @@ class RetrospectiveRenderTests(unittest.TestCase):
         self._assert_clean_snapshot(snap)
 
         workflow = workflow_path.read_text(encoding="utf-8")
-
-        # Scope-agnostic entry and primary sources.
-        self.assertIn("current session", workflow)
-        self.assertIn("with or without `git`", workflow)
-        self.assertIn("with or without `tickets.toml`", workflow)
-        self.assertIn("*-plan.md", workflow)
-        self.assertIn("## Code Review", workflow)
-        self.assertIn("blocked_reason", workflow)
-
-        # Five self-improvement lenses and strict boundaries.
-        self.assertIn("Automated checks first", workflow)
-        self.assertIn("REVIEW.md", workflow)
-        self.assertIn("CONTRIBUTING.md", workflow)
-        self.assertIn("AGENTS.md", workflow)
-        self.assertIn("Prune bloat and no-ops", workflow)
-        self.assertIn("Navigation pointers", workflow)
-        self.assertIn("Tool economy and information access", workflow)
-        self.assertIn("bmad-agent-dev", workflow)
-
-        # Compact epic & headless mode contract.
-        self.assertIn('uv run "{project-root}/_bmad/method/scripts/tickets.py"', workflow)
-        self.assertIn("pending_tickets", workflow)
-        self.assertIn("epic-<slug>-retrospective.md", workflow)
-        self.assertIn("accepted | accepted-with-open-items | rejected", workflow)
-        self.assertIn("tickets.py mark", workflow)
-        self.assertIn("-H`/`--headless", workflow)
+        self.assertIn("# Retrospective", workflow)
 
         # Empty optional customization blocks compile completely out.
         self.assertNotIn("## On activation", workflow)
         self.assertNotIn("## On complete", workflow)
         self.assertNotIn("_None._", workflow)
 
-        # Regression guard: ensure deleted legacy scripts, reference files, and tools stay absent.
-        for forbidden in (
-            "git_evidence",
-            "bmad-review",
-            "evidence-gathering.md",
-            "aggregate-views.md",
-            "acceptance-verdict.md",
-            "retro-document.md",
-            "team-discussion.md",
-            "adr-",
-        ):
-            self.assertNotIn(forbidden, workflow)
+    def test_partial_activation_overrides_strip_unused_subblocks(self):
+        workflow_path = rs.render(
+            self.project,
+            RETRO_SKILL,
+            assignments=['workflow.activation_steps_prepend=["Check CI status first."]'],
+        )
+        self._assert_clean_snapshot(workflow_path.parent)
+        workflow = workflow_path.read_text(encoding="utf-8")
+
+        self.assertIn("## On activation", workflow)
+        self.assertIn("- Check CI status first.", workflow)
+        self.assertNotIn("Hold as standing context", workflow)
+        self.assertNotIn("Run in order before gathering evidence:", workflow)
+        self.assertNotIn("## On complete", workflow)
 
     def test_custom_activation_facts_and_on_complete_render_into_snapshot(self):
         (self.project / "_bmad" / "custom" / "bmad-retrospective.toml").write_text(

@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-[`bmad-agent-dev`](build-a-change.md) (Amelia) writes behavior-focused tests alongside every change she builds, and includes a dedicated `TEST` workflow for adding black-box E2E, API, or browser regression tests to completed features without altering production code. When you need full test architecture across a large system, add the optional **TEA** (Test Architect Enterprise) module.
+[`bmad-agent-dev`](build-a-change.md) (Amelia) writes behavior-focused tests alongside every change she builds, and includes a dedicated `TEST` workflow for adding black-box E2E, API, or browser regression tests to completed features without altering product behavior (except minimal test hooks such as `data-testid`). When you need full test architecture across a large system, add the optional **TEA** (Test Architect Enterprise) module.
 
 Testing complements code review ([Review a Change](review-a-change.md)) and human comprehension ([Walk Through a Change](walk-through-a-change.md)).
 
@@ -45,10 +45,10 @@ Amelia follows three strict black-box QA disciplines:
 
 ## Pair with Lifecycle Hooks
 
-Configure `_bmad/custom/hooks.toml` through `bmad-customize` so every ticketed coding session enforces:
+Configure opt-in lifecycle hooks in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`) through `bmad-customize` to add:
 
-- `Stop` verification of terminal ticket status, plan invariants, and verbatim non-placeholder AC proof across Claude Code, Antigravity, Codex, and Cursor
-- Compaction context survival (`PreCompact` and `SessionStart`) so active ticket IDs and baselines survive long sessions
+- Bounded `Stop` verification of terminal ticket status, plan invariants, and verbatim non-placeholder AC proof across Claude Code, Antigravity, Codex, and Cursor (capped by `max_loops` and an unchanged-tree circuit breaker)
+- Compaction context survival on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`) so active ticket IDs and baselines survive long sessions
 
 ## When to Use TEA
 

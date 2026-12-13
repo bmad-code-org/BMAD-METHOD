@@ -1,8 +1,8 @@
 {% if workflow.mode not in ("interactive", "auto") %}
 {{ halt("workflow.mode must be interactive or auto, not " ~ workflow.mode) }}
 {% endif %}
-{% if workflow.review not in ("quick", "thorough", "none") %}
-{{ halt("workflow.review must be quick, thorough, or none, not " ~ workflow.review) }}
+{% if workflow.review not in ("quick", "thorough", "none", "auto") %}
+{{ halt("workflow.review must be quick, thorough, none, or auto, not " ~ workflow.review) }}
 {% endif %}
 {% if workflow.max_loops < 1 %}
 {{ halt("workflow.max_loops must be at least 1, not " ~ workflow.max_loops) }}
@@ -11,6 +11,10 @@
 {% if workflow.mode == "interactive" %}
 
 Open with a single-line notice telling the user that this build flow has been upgraded and is now integrated into `bmad-agent-dev` (Amelia), where all dev capabilities live and should be used in the future. Then run the build immediately.
+{% endif %}
+{% if workflow.mode == "interactive" and workflow.review == "auto" %}
+
+Note in one line that `workflow.review = "auto"` is a deprecated alias running as `quick`.
 {% endif %}
 {% if workflow.activation_steps_prepend %}
 

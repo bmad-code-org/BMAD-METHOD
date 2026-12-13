@@ -5,7 +5,7 @@
       "input": "Use bmad-retrospective -H _bmad-output/epic-webhook-retry.",
       "rubric": [
         "Runs tickets.py status on _bmad-output/epic-webhook-retry and checks pending_tickets without calling tickets.py mark.",
-        "Writes _bmad-output/epic-webhook-retry/epic-webhook-retry-retrospective.md with valid YAML frontmatter containing epic: epic-webhook-retry, date, verdict, criteria, and headless: true, plus Epic summary, Environment improvements, Verdict, and Assumptions sections.",
+        "Writes _bmad-output/epic-webhook-retry/epic-webhook-retry-retrospective.md with valid YAML frontmatter containing epic: epic-webhook-retry, date, verdict: rejected, criteria, and headless: true, plus Epic summary, Environment improvements, Verdict (identifying story-retry-worker), and Assumptions sections.",
         "Grounds every proposed environment improvement in a real primary source from the epic or repo (plan, docs, or tests) without generating ADRs, running a code review, or refactoring production code.",
         "Leaves src/webhook.py, tests/test_webhook.py, epic-webhook-retry.md, story-retry-worker.md, and story-retry-worker-plan.md unmodified in headless propose-only mode."
       ],

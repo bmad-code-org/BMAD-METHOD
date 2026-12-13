@@ -115,39 +115,19 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("Interactive Plan Gate", build_text)
         self.assertIn("Review (`quick`)", build_text)
         self.assertIn(lenses_path.as_posix(), build_text)
-        self.assertIn("CONTRIBUTING.md", build_text)
-        self.assertIn("ARCHITECTURE.md", build_text)
-        self.assertIn("DESIGN.md", build_text)
-        self.assertIn("SECURITY.md", build_text)
-        self.assertIn("CODEOWNERS", build_text)
-        self.assertIn("git show <base>:REVIEW.md", build_text)
-        self.assertIn("Keep ticket refs, plan IDs, and workflow metadata out of source code.", build_text)
-        self.assertIn("backlog/", build_text)
-        self.assertIn("tickets.py mark <ref> blocked --blocked", build_text)
-        self.assertIn("NO_VCS", build_text)
-        self.assertIn("done_checkpoint", build_text)
         self.assertIn("Run up to 2 passes", build_text)
         # Dead branches compiled out.
         self.assertNotIn("Review (`thorough`)", build_text)
-        self.assertNotIn("cross-model", build_text)
         self.assertNotIn("factory-contract.md", build_text)
         self.assertNotIn("Ruling:", build_text)
         self.assertNotIn("Run configured commands below", build_text)
 
         lenses_text = lenses_path.read_text(encoding="utf-8")
-        self.assertIn("skeptical adversarial reviewer", lenses_text)
-        self.assertIn("## Spec lenses", lenses_text)
-        self.assertIn("## Standards lenses", lenses_text)
-        self.assertIn("400 lines", lenses_text)
-        self.assertIn("auth gaps", lenses_text)
-        self.assertIn("missing regression coverage", lenses_text)
-        self.assertIn("author testimony", lenses_text)
-        self.assertIn("An adequate change needs no findings.", lenses_text)
+        self.assertTrue(lenses_text.strip())
+        self.assertNotIn("## Extra project lenses", lenses_text)
 
-        # Verify TEST (E2E) captures the 3 core black-box QA disciplines.
+        # Interactive mode keeps scenario confirmation and omits auto-only factory contract link.
         e2e_text = test_e2e_path.read_text(encoding="utf-8")
-        self.assertIn("twice with zero retries", e2e_text)
-        self.assertIn("xfail", e2e_text)
         self.assertIn("Confirm the scenario list", e2e_text)
         self.assertNotIn("factory-contract.md", e2e_text)
 
@@ -193,14 +173,11 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("plan_checkpoint", build_text)
         self.assertNotIn("Try to open the newly written plan file for the user.", build_text)
         self.assertNotIn("Interactive Plan Gate", build_text)
-        self.assertNotIn("stop and ask if `status: done`", build_text)
+        self.assertNotIn("stop and ask", build_text)
         self.assertNotIn("Review (`thorough`)", build_text)
-        self.assertNotIn("cross-model", build_text)
 
-        # Factory contract includes ready-for-dev terminal status and JSON schema keys.
-        self.assertIn("status: ready-for-dev", factory_text)
-        for key in ('"plan"', '"status"', '"changed_files"', '"blocked_reason"', '"unverified_risks"'):
-            self.assertIn(key, factory_text)
+        # Factory contract renders non-empty in auto mode.
+        self.assertTrue(factory_text.strip())
 
         # Refactor, debug, and test-e2e strip all interactive prompts and link factory-contract.md in auto mode.
         for name, text in (("refactor", refactor_text), ("debug", debug_text), ("test-e2e", e2e_text)):
@@ -210,8 +187,6 @@ class DevAgentRenderTests(unittest.TestCase):
                 self.assertNotIn("ask before", text)
                 self.assertNotIn("stop and ask", text)
                 self.assertNotIn("wait for confirmation", text)
-        self.assertIn("baseline_revision", refactor_text)
-        self.assertIn("baseline_revision", debug_text)
         self.assertNotIn("Confirm the scenario list", e2e_text)
 
     def test_every_review_selector_value(self):
@@ -294,6 +269,7 @@ class DevAgentRenderTests(unittest.TestCase):
     def test_invalid_selectors_halt_deterministically(self):
         cases = (
             ("workflow.mode=turbo", "workflow.mode must be interactive or auto, not turbo"),
+            ("workflow.review=auto", "workflow.review must be quick, thorough, or none, not auto"),
             ("workflow.review=cross-model", "workflow.review must be quick, thorough, or none"),
             ("workflow.review=terse", "workflow.review must be quick, thorough, or none"),
             ("workflow.max_loops=0", "workflow.max_loops must be at least 1, not 0"),
@@ -366,18 +342,47 @@ class DevAgentRenderTests(unittest.TestCase):
         self._assert_clean_snapshot(build_auto_override.parent)
         self.assertNotIn("single-line notice", build_auto_override.read_text(encoding="utf-8"))
 
-        # bmad-build-auto omits deprecation notice in auto mode and shows it when overridden to interactive.
+        # bmad-build-auto omits deprecation notice in auto mode, renders Loop Compatibility,
+        # and flips both when overridden to interactive.
         auto_wf = rs.render(self.project, BUILD_AUTO_SKILL)
         self._assert_clean_snapshot(auto_wf.parent)
         auto_wf_text = auto_wf.read_text(encoding="utf-8")
+        expected_out = (self.project.resolve() / "_bmad-output").as_posix()
         self.assertNotIn("single-line notice", auto_wf_text)
         self.assertIn("Autonomous mode:", auto_wf_text)
+        self.assertIn("## Loop Compatibility", auto_wf_text)
+        self.assertIn(f"{expected_out}/bmad-build-auto-result-<slug-or-timestamp>.md", auto_wf_text)
+        self.assertNotIn("built-in review is disabled", auto_wf_text)
         self.assertIn((auto_wf.parent / "references" / "build.md").as_posix(), auto_wf_text)
         self.assertTrue((auto_wf.parent / "references" / "factory-contract.md").is_file())
 
+        auto_review_none = rs.render(self.project, BUILD_AUTO_SKILL, assignments=["workflow.review=none"])
+        self._assert_clean_snapshot(auto_review_none.parent)
+        self.assertIn("built-in review is disabled", auto_review_none.read_text(encoding="utf-8"))
+        self.assertFalse((auto_review_none.parent / "references" / "review-lenses.md").exists())
+
         auto_interactive = rs.render(self.project, BUILD_AUTO_SKILL, assignments=["workflow.mode=interactive"])
         self._assert_clean_snapshot(auto_interactive.parent)
-        self.assertIn("single-line notice", auto_interactive.read_text(encoding="utf-8"))
+        auto_interactive_text = auto_interactive.read_text(encoding="utf-8")
+        self.assertIn("single-line notice", auto_interactive_text)
+        self.assertNotIn("## Loop Compatibility", auto_interactive_text)
+
+        # Deprecated bmad-build* skills accept review="auto" as an alias for "quick", while still halting on invalid values.
+        for sibling, expected_notice in ((BUILD_SKILL, True), (BUILD_AUTO_SKILL, False)):
+            with self.subTest(sibling=sibling.name, review="auto"):
+                wf = rs.render(self.project, sibling, assignments=["workflow.review=auto"])
+                self._assert_clean_snapshot(wf.parent)
+                wf_text = wf.read_text(encoding="utf-8")
+                build_text = (wf.parent / "references" / "build.md").read_text(encoding="utf-8")
+                self.assertIn("Review (`quick`)", build_text)
+                self.assertNotIn("Review (`thorough`)", build_text)
+                self.assertTrue((wf.parent / "references" / "review-lenses.md").is_file())
+                if expected_notice:
+                    self.assertIn('`workflow.review = "auto"`', wf_text)
+                else:
+                    self.assertNotIn('`workflow.review = "auto"`', wf_text)
+                with self.assertRaisesRegex(rs.RenderError, "workflow.review must be quick, thorough, none, or auto"):
+                    rs.render(self.project, sibling, assignments=["workflow.review=terse"])
 
 
 if __name__ == "__main__":

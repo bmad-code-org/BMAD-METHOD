@@ -32,7 +32,7 @@ Each artifact has one owning agent so downstream specs never conflict silently (
 ## Enforcing coding standards & `DESIGN.md`
 
 - **Coding standards & hooks:** Keep `AGENTS.md` short for universal repo rules (`bmad-project-context`), wire team coding standards or doc pointers into `_bmad/custom/bmad-agent-dev.toml` / `bmad-code-review.toml` via `persistent_facts` (`core-tools/team-adoption`), enforce lint, test, and suppression checks via repo-native `.pre-commit-config.yaml`/CI plus `REVIEW.md`, and use `_bmad/custom/hooks.toml` (`bmad-customize`) for ticket-state and compaction lifecycle hooks.
-- **Faithful `DESIGN.md` builds:** Attach `DESIGN.md`, `EXPERIENCE.md`, and mockups as `companions:` on the initiative/epic (via Sofia's reconcile pass). `bmad-agent-dev` walks the `Story -> Epic -> Initiative -> Program` parent chain and loads them into plan `context:`.
+- **Faithful `DESIGN.md` builds:** Attach `DESIGN.md`, `EXPERIENCE.md`, and mockups as `companions:` on the initiative/epic via Sofia's reconcile pass, and let Sofia cite the relevant paths in each UI story's `context:` when slicing. `bmad-agent-dev` loads the story's `context:` contracts into its plan and reads repo-native `DESIGN.md` on UI or frontend edits.
 
 ## Multi-team, multi-app & sign-off gates
 

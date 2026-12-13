@@ -26,7 +26,7 @@ updated: ""
 
 <!-- done when: A builder with only this file knows what to build, where, on what, and what it must show; the result that would drop the idea is written down; and no open question would stop the build. -->
 
-<!-- next: Once `status` is `final`, ask whether to build now. On yes, invoke `bmad-agent-dev` in `auto` mode with this file's path and the review depth the Build section names; offer to commit this run or make a branch if the working tree is dirty. When it reports back, ask the user to decide on purpose whether to throw the prototype away, keep it or drop the idea, and write Outcome through an Update. A prototype they like comes back to John, who plans it through the full BMad or `bmad-agent-dev` process, so it is hardened with planned quality and testing; the `bmad` skill gives the route from there. -->
+<!-- next: Once `status` is `final`, ask whether to build now. On yes, invoke `bmad-agent-dev` in `auto` mode with this file's path and the review depth the Build section names; offer to commit or stash existing changes (and optionally create a branch) if the working tree is dirty so unrelated edits are not swept into the prototype build. When it reports back, ask the user to decide on purpose whether to throw the prototype away, keep it or drop the idea, and write Outcome through an Update. A prototype they like comes back to John, who plans it through the full BMad or `bmad-agent-dev` process, so it is hardened with planned quality and testing; the `bmad` skill gives the route from there. -->
 
 # {title}
 

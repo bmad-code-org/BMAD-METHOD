@@ -9,7 +9,11 @@ This page specifies the exact machine contract between an external orchestrator 
 
 ## Execution Model and Prerequisites
 
-`bmad-agent-dev` in `auto` mode (`--set workflow.mode=auto` or passing `auto` / `unattended` in the prompt) executes one bounded implementation, refactor, debug, or E2E test iteration per invocation without interactive pauses, stopping cleanly at `ready-for-dev`, `built`, or `blocked`. It never picks the next ticket across a backlog or runs epic retrospectives on its own.
+`bmad-agent-dev` in `auto` mode (`--set workflow.mode=auto` or passing `auto` / `unattended` in the prompt) executes one bounded implementation, refactor, debug, or E2E test iteration per invocation without interactive pauses, stopping cleanly at `ready-for-dev`, `built`, or `blocked` with a fenced JSON summary (E2E `TEST` runs skip plan files, leave ticket files and ticket `status` untouched, and report `"plan": null` with `"status": "built"` or `"blocked"`). It never picks the next ticket across a backlog or runs epic retrospectives on its own.
+
+:::note[Legacy `bmad-build-auto` compatibility]
+`bmad-build-auto` remains installed as a deprecated compatibility alias (callable by name from users, wrapper skills, or orchestrators without `disable-model-invocation: true`) that preserves the legacy `bmad-loop` output contract (`followup_review_recommended`, `## Auto Run Result`, pre-plan `bmad-build-auto-result-*.md` fallback, and preserving `done` on follow-up review passes).
+:::
 
 ### Harness and Subagent Portability
 
@@ -31,9 +35,9 @@ Pass `auto` (plus optional `max_loops=<n>`, `review=quick|thorough|none`) alongs
 | Ticket from the tree | A ticket ref (`ticket 1.2` or `1.2`), ticket file path, or title resolved via `tickets.py find <ref>`. Always takes `HEAVY` tier and writes/updates the per-ticket plan file. |
 | Existing plan file | A path to a plan file; verifies frontmatter `ticket:` matches before resuming from its current `status`. |
 | Spec or intent file path | A path to a spec, prototype plan, or intent document. |
-| Free-form change request | A bounded task description (`LIGHT` if localized low-risk with no ticket and no explicit ACs; `HEAVY` otherwise). |
+| Free-form change request | A bounded task description (`LIGHT` skips plan files and emits `"plan": null` in the JSON summary if localized low-risk with no ticket, no explicit ACs, and no planning checkpoint; `HEAVY` writes a plan file). |
 
-Include `'Halt after planning.'` in the prompt when enforcing an external `plan_checkpoint`: Amelia writes the `ready-for-dev` plan file, leaves code and tests untouched, and exits cleanly.
+Include `'Halt after planning.'` in the prompt when enforcing an external `plan_checkpoint` on a new plan (always taking `HEAVY` tier, not resuming an already approved plan): Amelia writes the `ready-for-dev` plan file, leaves code and tests untouched, and exits cleanly.
 
 ### Ticket Tree Interactions (`tickets.py`)
 
@@ -45,7 +49,7 @@ Include `'Halt after planning.'` in the prompt when enforcing an external `plan_
 | Read-only ticket files | When `tickets.toml` exists, Amelia reads story/epic/companion files without editing them and never runs `tickets.py pull`. |
 | Traceability verification | Orchestrators can run `tickets.py trace <dir>` before and after builds to verify requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` path existence, and plan alignment deterministically. |
 | Forward handoff notes | On the repo store only, Amelia may append a one-line note to a downstream unstarted ticket via `tickets.py note <folder> <entry id> "<note>"`. |
-| Status writes | Amelia runs `tickets.py mark <ref> in-progress` upfront (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets), then `tickets.py mark <ref> built` on success or `tickets.py mark <ref> blocked --blocked "<reason>"` on halt (never bare `mark blocked`, which clears `blocked_reason`). She never marks `done`. On external tracker stores (`tickets.py mark` exit code `2`), Sofia (`bmad-agent-po`) owns tracker status transitions. |
+| Status writes | Amelia runs `tickets.py mark <ref> in-progress` upfront (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets), then `tickets.py mark <ref> built` on success or `tickets.py mark <ref> blocked --blocked "<reason>"` on halt (never bare `mark blocked`, which clears `blocked_reason`). She never marks `done` (leaving an already-`done` ticket untouched and reporting `blocked` unless explicitly reopening). On external tracker stores (`tickets.py mark` exit code `2`), Amelia updates local `<story-stem>-plan.md` frontmatter `status:` directly (keeping story files immutable), while Sofia (`bmad-agent-po`) owns external tracker status transitions. |
 | Checkpoints (`plan_checkpoint` and `done_checkpoint`) | Amelia honors `plan_checkpoint = true` on new plans (pausing at `ready-for-dev`, matching `Halt after planning.`) and surfaces `done_checkpoint = true` at `built`; orchestrators enforce both flags externally across batches as well. |
 
 ## Plan Artifact Schema
@@ -73,11 +77,11 @@ For a ticket from the tree, the plan lives at the `plan` path returned by `ticke
 
 ## Exit States and Blocking Conditions
 
-Every factory invocation terminates cleanly in one of three plan statuses:
+Every planned (`HEAVY`) factory invocation terminates cleanly in one of three plan statuses (ticketless `LIGHT` runs and E2E `TEST` runs skip plan files, with `TEST` also leaving ticket files and ticket `status` untouched, and report `"plan": null` with `"status": "built"` or `"blocked"` in the JSON summary):
 
 | Terminal status | Meaning |
 | --- | --- |
-| `ready-for-dev` | Returned when the invocation requested `Halt after planning.`; code and tests remain untouched |
+| `ready-for-dev` | Returned when the invocation requested `Halt after planning.` or `tickets.toml` sets `plan_checkpoint = true` on a new plan; code and tests remain untouched |
 | `built` | Implementation, verification, bounded review, AC proof, and local commit succeeded |
 | `blocked` | Unattended execution halted safely (`blocked_reason` recorded): irreversible action, security decision, external side effect, ungrounded spec, or checks still red after `max_loops` |
 
@@ -95,13 +99,13 @@ On completion, Amelia closes with one fenced `json` summary block matching the f
 
 ## Deterministic Stop-Gate Hooks
 
-Orchestrators and teams can pair `bmad-agent-dev` (`auto`) with lifecycle hooks in `_bmad/custom/hooks.toml` (synced via `_bmad/scripts/hooks/sync_hooks.py --write` across Claude Code, Antigravity, Codex, and Cursor). The `method` hook plugin (`_bmad/method/scripts/hooks/hook_checks_method.py`) deterministically verifies `status: built|blocked`, `baseline_revision`, and non-placeholder verbatim AC proof at `Stop` before the session exits, preserves active ticket state across compaction (`PreCompact` and `SessionStart`), and enforces bounded retry safety (`max_loops`).
+Orchestrators and teams can opt into lifecycle hooks in `_bmad/custom/hooks.toml` (plus personal `hooks.user.toml`, with `profile = "off" | "advisory" | "block"`, synced via `_bmad/scripts/hooks/sync_hooks.py --write`). When enabled, the `method` hook plugin (`_bmad/method/scripts/hooks/hook_checks_method.py`) runs bounded `Stop` checks (`status: built|blocked`, `baseline_revision`, and non-placeholder verbatim AC proof) across Claude Code, Antigravity, Codex, and Cursor, and injects active ticket context across compaction on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart` — not Antigravity or Cursor). `Stop` enforcement is advisory rather than blocking under `profile = "advisory"`, skips when unchanged-tree bypass (`unchanged-tree-bypass`), subagent, or plan-mode bypasses trigger, and allows exit with remaining failures once `max_loops` is reached — so external orchestrators must still verify terminal plan frontmatter after exit.
 
 ## Orchestrator Responsibilities
 
-- Dispatch one ticket (`ticket <ref>`) or one bounded intent per invocation in a fresh session.
+- Dispatch one ticket (`ticket <ref>`) or one bounded intent per invocation in a fresh session (pass a ticket or explicit ACs to guarantee `HEAVY` plan output).
 - Pass the same ticket ref (or standalone plan path) on resume so status updates target the same plan.
-- Read terminal state from plan frontmatter (`status`, `blocked_reason`) rather than scraping chat prose.
+- Read terminal state from plan frontmatter (`status`, `blocked_reason`) for ticketed / `HEAVY` runs (or the fenced JSON summary for ticketless `LIGHT` and E2E `TEST` runs) rather than scraping chat prose.
 - Identify a ticket's commit range with `<baseline_revision>..<next ticket's baseline_revision>` (or `<baseline_revision>..HEAD`).
 - Call `tickets.py mark <ref> done` (or transition via Sofia on tracker stores) once a `built` ticket is accepted.
 - Enforce `hitl`, `plan_checkpoint`, and `done_checkpoint` externally.

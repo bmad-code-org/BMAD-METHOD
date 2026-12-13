@@ -32,7 +32,8 @@ Unattended execution enforces strict boundaries so a runaway loop cannot leave a
 - **Clean local commits only:** Amelia commits locally on a feature branch when checks pass and never pushes to a remote automatically.
 - **Repository ticket store:** Status transitions (`in-progress`, `built`, `blocked`) record directly in each story's build plan via `tickets.py mark`, keeping story files immutable.
 - **Explicit human checkpoints:** Orchestrators skip `hitl: true` stories, and Amelia pauses new plans at `ready-for-dev` when `Halt after planning.` is passed or `plan_checkpoint = true` is set in `tickets.toml` (surfacing `done_checkpoint = true` at `built`).
-- **Bounded loops + lifecycle hooks:** `max_loops` (default `2`) with a 2-strike brake stops thrashing cleanly at `status: blocked`, and `_bmad/custom/hooks.toml` enforces deterministic ticket-status, plan-invariant, and AC-proof checks at `Stop` plus compaction survival across Claude Code, Antigravity, Codex, and Cursor.
+- **Bounded loops:** After two failed fixes on the same check, the 2-strike brake investigates and tests the shared assumption instead of patching symptoms; if checks stay red after `max_loops` (default `2`), Amelia stops cleanly at `status: blocked`.
+- **Opt-in lifecycle hooks:** When enabled in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`), bounded `Stop` checks verify ticket status, plan invariants, and verbatim AC proof across Claude Code, Antigravity, Codex, and Cursor (capped by `max_loops` and an unchanged-tree circuit breaker so sessions cannot loop indefinitely), while compaction survival runs on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`).
 - **Human acceptance:** Amelia never marks work `done`; she stops at `built`.
 
 ## Start an Unattended Run
@@ -55,7 +56,7 @@ Inspect the generated plan (`status: ready-for-dev`), and when it looks right, i
 
 ### Drive a full epic with an orchestrator
 
-For multi-story unattended runs across an epic or ticket tree, use an external deterministic loop such as [BMad Loop](https://github.com/bmad-code-org/bmad-loop) that queries `tickets.py next`, launches a fresh coding-agent session running `bmad-agent-dev` (`mode=auto`) per story, honors `plan_checkpoint` / `done_checkpoint` / `hitl`, and reads terminal frontmatter (`status: built | blocked`) from each story's plan file.
+For multi-story unattended runs across an epic or ticket tree, use an external deterministic loop such as [BMad Loop](https://github.com/bmad-code-org/bmad-loop) that queries `tickets.py next`, launches a fresh coding-agent session running `bmad-agent-dev` (`mode=auto`) per story, honors `plan_checkpoint` / `done_checkpoint` / `hitl`, and reads terminal frontmatter (`status: built | blocked`) from each story's plan file. Existing `bmad-loop` setups invoking `bmad-build-auto` continue to work through its deprecated compatibility alias (preserving `## Auto Run Result` and `followup_review_recommended`).
 
 ## Check Results and Handle Blocked Runs
 

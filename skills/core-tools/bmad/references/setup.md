@@ -20,7 +20,7 @@ Run with `--status`; it writes nothing. On a first install (`bmad_exists` false)
 
 - Call the installation current only when the top-level `current` is true.
 - `absent_skills` are skills the user opted out of or that are new to the module, and `unmet_recommendations` are suggested additions. Both are optional, not faults.
-- `hooks`: when `offer_setup` is `true`, optional lifecycle hooks are available for `detected_harnesses` (not a fault).
+- `hooks`: when `offer_setup` is `true`, optional lifecycle hooks can be enabled for `detected_harnesses` (or synced for `unsynced_harnesses` when `config_exists` is `true`) — not a fault.
 - `newer-available` and `pinned` updates include a clickable `changelog_url` when available — show it beside the version jump so the user knows what changed.
 - `scope_warning`: project and global BMad installs are mixed, which causes partial updates and shadowing; surface the warning clearly.
 - `workspace_link`: when present with `status` other than `"ok"`, warn that `git config bmad.workspace` points to a missing, unreadable, or uninitialized workspace target.
@@ -28,6 +28,7 @@ Run with `--status`; it writes nothing. On a first install (`bmad_exists` false)
 - `pinned`: the install is held at a tag, so `npx skills update` cannot raise it. Relay its `instruction`; run its `install` only if the user wants the newer version.
 - `unknown-version`: the installed copy predates module records; `npx skills update` fixes it.
 - `custom_gitignore` `unprotected`: personal answers may be committed. Only the user edits that `.gitignore`.
+- `custom_incompatible`: overrides under `_bmad/custom/` with undeclared keys, invalid values, or parse errors that will halt those skills on their next run; list each file with its flagged keys or values and point the user to the `bmad-customize` skill to update or remove them.
 - `newer_copy_unused`: the duplicate in use is older than another copy.
 
 Then list what can be done and ask which to do, unless the request already said. End with `next` when it is not null.
@@ -56,11 +57,13 @@ When `--list-config-questions` was non-empty, write the user's answers (using `"
 
 Run `setup.py` with no mode flag, adding `--module-answers <file>` when written, then delete that file. It refreshes `_bmad/scripts` and module scripts, records answers, seeds module `config_defaults` silently without overwriting existing values, and moves `custom_renames` under `_bmad/custom/`.
 
-Report what changed, `custom_not_renamed` (both files exist: the user merges them), and `custom_unused` (customizations of removed skills). Show verbatim once the `post_install_message` of each module whose `first_setup` is `true` or whose `version` changed from the kept check, including modules added since.
+Report what changed, `custom_not_renamed` (both files exist: the user merges them), `custom_unused` (customizations of removed skills), and `custom_incompatible` (overrides whose undeclared keys, invalid values, or parse errors will halt installed skills — direct the user to the `bmad-customize` skill to update or remove them).
 
-**Lifecycle hooks.** When `hooks.offer_setup` is `true`, ask once whether to enable optional lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`; zero edit-time hooks) for `hooks.detected_harnesses`:
+Show verbatim once the `post_install_message` of each module whose `first_setup` is `true` or whose `version` changed from the kept check, including modules added since.
 
-- **Yes:** write `[hooks]\nprofile = "block"\n` to `{project-root}/_bmad/custom/hooks.toml` and run `uv run "{project-root}/_bmad/scripts/hooks/sync_hooks.py" --project-root "{project-root}" --write` (if `codex` is in `detected_harnesses`, remind them to run `/hooks` once).
+**Lifecycle hooks.** When `hooks.offer_setup` is `true`, ask once whether to enable or sync optional lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`; zero edit-time hooks) for `hooks.unsynced_harnesses` (when present) or `hooks.detected_harnesses`:
+
+- **Yes:** if `hooks.config_exists` is `false`, write `[hooks]\nprofile = "block"\n` to `{project-root}/_bmad/custom/hooks.toml`; then run `uv run "{project-root}/_bmad/scripts/hooks/sync_hooks.py" --project-root "{project-root}" --write` (if `codex` is in `detected_harnesses`, remind them to run `/hooks` once).
 - **No:** write `[hooks]\nprofile = "off"\n` to `{project-root}/_bmad/custom/hooks.toml` so future setup runs stay silent, noting they can enable hooks anytime via the `bmad-customize` skill.
 
 **Remove and install.** When a path is `global`, say that deleting it affects every project on this machine.

@@ -194,8 +194,8 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | `bmad-code-review` | Review code changes in `quick`, `thorough`, or `cross-model` mode and triage findings | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
 | `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
-| `bmad-build` | Direct slash-command interactive build runner (upgraded and integrated into `bmad-agent-dev`) | [Build a Change](../build/build-a-change.md) |
-| `bmad-build-auto` | Direct slash-command autonomous build runner (upgraded and integrated into `bmad-agent-dev` in `auto` mode) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
+| `bmad-build` | Deprecated interactive build compatibility alias for explicit by-name or wrapper invocation (use `bmad-agent-dev` for new sessions) | [Build a Change](../build/build-a-change.md) |
+| `bmad-build-auto` | Deprecated autonomous build compatibility alias preserving `bmad-loop` output contracts (use `bmad-agent-dev` in `auto` mode for new sessions) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
 
 ## Toolsmith Skills
 

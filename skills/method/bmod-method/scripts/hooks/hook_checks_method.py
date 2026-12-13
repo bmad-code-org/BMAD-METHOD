@@ -19,6 +19,7 @@ Reads YAML frontmatter strictly through `frontmatter.py` (never hand-parsed YAML
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
@@ -89,7 +90,55 @@ _CODE_EXTENSIONS = frozenset(
     }
 )
 
+_FRONTMATTER_OPEN_RE = re.compile(r"^---[ \t]*(?:\r?\n|\Z)")
 _FRONTMATTER_MOD: Any = None
+_FRONTMATTER_CACHE: dict[tuple[Path, int], tuple[int, bytes, dict[str, Any], str]] = {}
+_UV_YAML_UNAVAILABLE: bool = False
+_CONFIG_UTILS_CACHE: dict[Path, Any] = {}
+_TABLE_SEP_CELL_RE = re.compile(r"^:?-{2,}:?$")
+_ESCAPED_PIPE_SPLIT_RE = re.compile(r"(?<!\\)\|")
+_METHOD_MODE_KEYS = ("ticket_status", "plan_invariants", "ac_proof")
+_METHOD_MODES = ("block", "advisory", "off")
+_CONTEXT_SURVIVAL_MODES = ("active", "off")
+_METHOD_ALLOWED_KEYS = frozenset(
+    {"ticket_status", "allowed_terminal_statuses", "plan_invariants", "ac_proof", "context_survival"}
+)
+
+
+def _find_git_common_parent(project_root: Path) -> Path | None:
+    """Resolve main-checkout root via `.git` -> `commondir`, falling back to `git rev-parse --git-common-dir`."""
+    counterpart = _find_worktree_counterpart(project_root)
+    if counterpart is not None:
+        return counterpart
+    try:
+        resolved = project_root.resolve()
+    except OSError:
+        resolved = project_root
+    probe = resolved if resolved.is_dir() else resolved.parent
+    if not probe.is_dir():
+        return None
+    git = shutil.which("git")
+    if not git:
+        return None
+    try:
+        res = subprocess.run(
+            [git, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=probe,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5.0,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if res.returncode != 0 or not res.stdout.strip():
+        return None
+    try:
+        main_root = Path(res.stdout.strip()).resolve().parent
+    except OSError:
+        return None
+    return None if main_root == resolved else main_root
 
 
 def _locate_script(name: str, repo_root: Path | None = None) -> Path | None:
@@ -111,6 +160,18 @@ def _locate_script(name: str, repo_root: Path | None = None) -> Path | None:
     for cand in candidates:
         if cand.is_file():
             return cand
+    if repo_root is not None:
+        common_parent = _find_git_common_parent(repo_root)
+        if common_parent is not None:
+            for root in (common_parent, *common_parent.parents):
+                for cand in (
+                    root / "_bmad" / "method" / "scripts" / name,
+                    root / "_bmad" / "scripts" / name,
+                    root / "skills" / "method" / "bmod-method" / "scripts" / name,
+                    root / "skills" / "core-tools" / "bmad" / "scripts" / name,
+                ):
+                    if cand.is_file():
+                        return cand
     return None
 
 
@@ -133,36 +194,61 @@ def _load_frontmatter_module(repo_root: Path | None = None) -> Any | None:
         return None
 
 
-def read_frontmatter_and_body(path: Path, repo_root: Path | None = None) -> tuple[dict[str, Any], str]:
-    """Parse YAML frontmatter and body strictly via `frontmatter.py` (in-process or `uv run` fallback)."""
+def _read_frontmatter_result(path: Path, repo_root: Path | None = None) -> tuple[dict[str, Any], str, bool]:
+    """Parse YAML frontmatter via `frontmatter.py`, returning `(fm, body, parser_unavailable)`."""
+    global _UV_YAML_UNAVAILABLE
     if not path.is_file():
-        return {}, ""
+        return {}, "", False
     try:
-        text = path.read_text(encoding="utf-8-sig")
+        resolved = path.resolve()
+        st = resolved.stat()
+        text = resolved.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeError):
-        return {}, ""
+        return {}, "", False
+
+    cache_key = (resolved, st.st_mtime_ns)
+    digest = hashlib.blake2b(text.encode("utf-8", errors="replace"), digest_size=16).digest()
+    cached = _FRONTMATTER_CACHE.get(cache_key)
+    if cached is not None and cached[0] == st.st_size and cached[1] == digest:
+        return dict(cached[2]), cached[3], False
+
+    def _store(fm_val: dict[str, Any], body_val: str) -> tuple[dict[str, Any], str, bool]:
+        if len(_FRONTMATTER_CACHE) >= 512:
+            _FRONTMATTER_CACHE.clear()
+        _FRONTMATTER_CACHE[cache_key] = (st.st_size, digest, dict(fm_val), body_val)
+        return dict(fm_val), body_val, False
+
+    if _FRONTMATTER_OPEN_RE.match(text) is None:
+        return _store({}, text)
 
     mod = _load_frontmatter_module(repo_root)
     if mod is not None:
         try:
             fm_raw, body = mod.split(text)
             data = mod.load(fm_raw, typed=True)
-            return ({k: ("" if v is None else v) for k, v in data.items()}, body)
+            return _store({k: ("" if v is None else v) for k, v in data.items()}, body)
         except ValueError:
-            return {}, text
+            return _store({}, text)
+
+    if _UV_YAML_UNAVAILABLE:
+        return {}, text, True
 
     # Fallback: run `frontmatter.py` inside a `uv run --with pyyaml` subprocess (never hand-parsing YAML).
     fm_path = _locate_script("frontmatter.py", repo_root)
     uv = shutil.which("uv")
     if fm_path is None or uv is None:
-        return {}, text
+        _UV_YAML_UNAVAILABLE = True
+        return {}, text, True
     helper = (
         "import importlib.util, json, pathlib, sys;"
         "spec = importlib.util.spec_from_file_location('fm', sys.argv[1]);"
         "mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod);"
         "txt = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8-sig');"
-        "fm, body = mod.split(txt); data = mod.load(fm, typed=True);"
-        "print(json.dumps({'fm': {k: ('' if v is None else v) for k, v in data.items()}, 'body': body}))"
+        "\ntry:\n"
+        " fm, body = mod.split(txt); data = mod.load(fm, typed=True)\n"
+        " print(json.dumps({'ok': True, 'fm': {k: ('' if v is None else v) for k, v in data.items()}, 'body': body}))\n"
+        "except ValueError:\n"
+        " print(json.dumps({'ok': True, 'fm': {}, 'body': txt}))\n"
     )
     try:
         res = subprocess.run(
@@ -175,11 +261,18 @@ def read_frontmatter_and_body(path: Path, repo_root: Path | None = None) -> tupl
         )
         if res.returncode == 0 and res.stdout.strip():
             parsed = json.loads(res.stdout)
-            if isinstance(parsed, dict) and isinstance(parsed.get("fm"), dict):
-                return parsed["fm"], str(parsed.get("body", ""))
+            if isinstance(parsed, dict) and parsed.get("ok") is True and isinstance(parsed.get("fm"), dict):
+                return _store(parsed["fm"], str(parsed.get("body", "")))
     except (OSError, subprocess.SubprocessError, ValueError):
         pass
-    return {}, text
+    _UV_YAML_UNAVAILABLE = True
+    return {}, text, True
+
+
+def read_frontmatter_and_body(path: Path, repo_root: Path | None = None) -> tuple[dict[str, Any], str]:
+    """Parse YAML frontmatter and body strictly via `frontmatter.py` (in-process or `uv run` fallback)."""
+    fm, body, _unavailable = _read_frontmatter_result(path, repo_root)
+    return fm, body
 
 
 def _load_tickets_toml(folder: Path) -> dict[str, Any]:
@@ -284,6 +377,31 @@ def _has_section_heading(body: str, heading_keywords: tuple[str, ...]) -> bool:
     return False
 
 
+def _parse_table_row(line: str) -> list[str] | None:
+    """Parse a Markdown pipe-table row into trimmed cells, returning `None` for non-table or divider lines."""
+    stripped = line.strip()
+    if not stripped or "|" not in stripped:
+        return None
+    has_outer_pipes = stripped.startswith("|") and stripped.count("|") >= 2
+    if has_outer_pipes:
+        inner = stripped[1:]
+        if inner.endswith("|") and not inner.endswith(r"\|"):
+            inner = inner[:-1]
+        raw_cells = _ESCAPED_PIPE_SPLIT_RE.split(inner)
+    else:
+        if _UNCHECKED_BOX_RE.match(stripped) or _CHECKED_LIST_PREFIX_RE.match(stripped):
+            return None
+        raw_cells = _ESCAPED_PIPE_SPLIT_RE.split(stripped)
+        if len(raw_cells) < 3:
+            return None
+    cells = [c.strip().replace(r"\|", "|") for c in raw_cells]
+    if len(cells) < 2:
+        return None
+    if any(_TABLE_SEP_CELL_RE.match(c) for c in cells) and all(c == "" or _TABLE_SEP_CELL_RE.match(c) for c in cells):
+        return None
+    return cells
+
+
 def _is_placeholder_cell(text: str) -> bool:
     cleaned = text.strip(" `*~_()[]")
     if not cleaned:
@@ -291,22 +409,40 @@ def _is_placeholder_cell(text: str) -> bool:
     return bool(_PLACEHOLDER_RE.match(cleaned) or _PLACEHOLDER_PREFIX_RE.match(cleaned))
 
 
-def _has_concrete_proof_line(line: str, id_rx: re.Pattern[str]) -> bool:
+def _has_concrete_proof_line(
+    line: str,
+    id_rx: re.Pattern[str],
+    *,
+    table_cells: list[str] | None = None,
+) -> bool:
     stripped = line.lstrip()
     if _UNCHECKED_BOX_RE.match(stripped):
         return False
-    if "|" in stripped:
-        raw_cells = stripped.strip("|").split("|")
-        evidence_cells: list[str] = []
-        for raw_cell in raw_cells:
+    cells = table_cells if table_cells is not None else _parse_table_row(line)
+    if cells is not None:
+        if not cells or not id_rx.search(cells[0]):
+            return False
+        value_cells = cells[1:]
+        cleaned_values: list[str] = []
+        for raw_cell in value_cells:
             cell = raw_cell.strip()
-            without_id = id_rx.sub("", cell).strip(" :#*`~_-()[]")
-            if not without_id:
-                continue
-            if _is_placeholder_cell(cell) or _is_placeholder_cell(without_id):
+            if cell and _is_placeholder_cell(cell):
                 return False
-            evidence_cells.append(without_id)
-        return len(" ".join(evidence_cells).strip()) >= 8
+            cleaned = cell.strip(" :#*`~_-()[]\t—–")
+            if cleaned and _is_placeholder_cell(cleaned):
+                return False
+            cleaned_values.append(cleaned)
+        if len(cells) >= 4:
+            # Standard 4+ col proof table (`| ID | Implementation | Executed Test | Observed Result |`):
+            # require non-empty Executed Test (col 2) and Observed Result (col 3).
+            if not cleaned_values[1] or not cleaned_values[2]:
+                return False
+        elif len(cells) == 3:
+            if not cleaned_values[0] or not cleaned_values[1]:
+                return False
+        elif not cleaned_values or not cleaned_values[0]:
+            return False
+        return len(" ".join(c for c in cleaned_values if c).strip()) >= 8
     body = _CHECKED_LIST_PREFIX_RE.sub("", stripped)
     remainder = id_rx.sub("", body).strip(" |:-#*`~_\t—–")
     if not remainder or _is_placeholder_cell(remainder):
@@ -350,6 +486,30 @@ def _collect_required_ids(
                 _add(found)
 
     return ordered
+
+
+def validate_config(table: dict[str, Any]) -> list[str]:
+    """Validate `[hooks.method]` configuration settings for `config.py --check`."""
+    errors: list[str] = []
+    if not isinstance(table, dict):
+        return [f"hooks.method: expected table, got {type(table).__name__}"]
+    for key, val in table.items():
+        if key not in _METHOD_ALLOWED_KEYS:
+            allowed = ", ".join(sorted(_METHOD_ALLOWED_KEYS))
+            errors.append(f"hooks.method.{key}: unknown setting; expected one of {allowed}")
+            continue
+        if key in _METHOD_MODE_KEYS:
+            if not isinstance(val, str) or val not in _METHOD_MODES:
+                errors.append(f"hooks.method.{key}: invalid value {val!r}; expected one of {', '.join(_METHOD_MODES)}")
+        elif key == "context_survival":
+            if not isinstance(val, str) or val not in _CONTEXT_SURVIVAL_MODES:
+                errors.append(
+                    f"hooks.method.{key}: invalid value {val!r}; expected one of {', '.join(_CONTEXT_SURVIVAL_MODES)}"
+                )
+        elif key == "allowed_terminal_statuses":
+            if not isinstance(val, list) or not val or not all(isinstance(item, str) and item.strip() for item in val):
+                errors.append(f"hooks.method.{key}: expected non-empty list of status strings, got {val!r}")
+    return errors
 
 
 def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
@@ -399,7 +559,7 @@ def _find_worktree_counterpart(project_root: Path) -> Path | None:
             continue
         try:
             first = git_entry.read_text(encoding="utf-8-sig").splitlines()[0].strip()
-        except (OSError, IndexError):
+        except (OSError, UnicodeError, IndexError):
             return None
         if not first.startswith("gitdir:"):
             return None
@@ -410,7 +570,7 @@ def _find_worktree_counterpart(project_root: Path) -> Path | None:
             continue
         try:
             raw_common = commondir_file.read_text(encoding="utf-8-sig").splitlines()[0].strip()
-        except (OSError, IndexError):
+        except (OSError, UnicodeError, IndexError):
             return None
         common = Path(raw_common) if Path(raw_common).is_absolute() else (gitdir / raw_common)
         try:
@@ -423,41 +583,159 @@ def _find_worktree_counterpart(project_root: Path) -> Path | None:
     return None
 
 
-def _load_core_config(repo_root: Path) -> dict[str, Any]:
-    """Read merged `[core]` settings from `_bmad/` config layers (with linked-worktree user fallback)."""
-    merged_core: dict[str, Any] = {}
-    local_user = repo_root / "_bmad" / "custom" / "config.user.toml"
-    user_cfg: Path | None = local_user if local_user.is_file() else None
-    if user_cfg is None:
-        counterpart = _find_worktree_counterpart(repo_root)
-        if counterpart is not None:
-            cand = counterpart / "_bmad" / "custom" / "config.user.toml"
-            if cand.is_file():
-                user_cfg = cand
-    for cfg_file in (
-        repo_root / "_bmad" / "config.toml",
-        repo_root / "_bmad" / "custom" / "config.toml",
-        user_cfg,
-    ):
-        if cfg_file is None or not cfg_file.is_file():
-            continue
+def _load_config_utils(repo_root: Path) -> Any | None:
+    here = Path(__file__).resolve()
+    candidates: list[Path] = [
+        repo_root / "_bmad" / "scripts" / "config_utils.py",
+    ]
+    # Installed layout (`_bmad/method/scripts/hooks/hook_checks_method.py` -> `_bmad/scripts/config_utils.py`)
+    if len(here.parents) > 3:
+        candidates.append(here.parents[3] / "scripts" / "config_utils.py")
+    # Source layout (`skills/method/bmod-method/scripts/hooks/hook_checks_method.py` -> `skills/core-tools/bmad/scripts/config_utils.py`)
+    if len(here.parents) > 4:
+        candidates.append(here.parents[4] / "core-tools" / "bmad" / "scripts" / "config_utils.py")
+    candidates.append(repo_root / "skills" / "core-tools" / "bmad" / "scripts" / "config_utils.py")
+
+    def _try_load(paths: list[Path]) -> Any | None:
+        for cand in paths:
+            if not cand.is_file():
+                continue
+            try:
+                key = cand.resolve()
+            except OSError:
+                key = cand
+            if key in _CONFIG_UTILS_CACHE:
+                return _CONFIG_UTILS_CACHE[key]
+            try:
+                spec = importlib.util.spec_from_file_location("bmad_method_hook_config_utils", cand)
+                if spec is None or spec.loader is None:
+                    continue
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                _CONFIG_UTILS_CACHE[key] = mod
+                return mod
+            except Exception:  # noqa: BLE001 — fall back to local TOML reader
+                continue
+        return None
+
+    loaded = _try_load(candidates)
+    if loaded is not None:
+        return loaded
+    common_parent = _find_git_common_parent(repo_root)
+    if common_parent is not None:
+        return _try_load([r / "_bmad" / "scripts" / "config_utils.py" for r in (common_parent, *common_parent.parents)])
+    return None
+
+
+def _load_core_config_and_anchor(repo_root: Path) -> tuple[dict[str, Any], Path, Any | None]:
+    """Read merged `[core]` config and its anchor root across local, linked-worktree, and `bmad.workspace` layers."""
+    cu = _load_config_utils(repo_root)
+    if cu is not None:
         try:
-            data = tomllib.loads(cfg_file.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
-            continue
-        core = data.get("core")
-        if isinstance(core, dict):
-            merged_core.update(core)
+            roots = cu.find_bmad_roots(repo_root, include_workspace=True)
+            if roots:
+                layers = cu.central_config_layers_for_roots(roots, require_project=False, include_module_defaults=False)
+                merged = cu.merge_layers(layers)
+                core = merged.get("core")
+                return (dict(core) if isinstance(core, dict) else {}), roots[-1], cu
+        except Exception:  # noqa: BLE001 — fall back to local TOML reader
+            pass
+
+    merged_core: dict[str, Any] = {}
+    roots_fallback: list[Path] = []
+    # Check local `git config bmad.workspace` if config_utils.py was not installed next to the plugin.
+    git = shutil.which("git")
+    if git and repo_root.is_dir():
+        try:
+            ws_res = subprocess.run(
+                [git, "config", "--local", "--get", "bmad.workspace"],
+                cwd=repo_root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=3.0,
+            )
+            if ws_res.returncode == 0 and ws_res.stdout.strip():
+                raw_ws = Path(ws_res.stdout.strip())
+                ws_cand = raw_ws if raw_ws.is_absolute() else (repo_root / raw_ws)
+                ws_root = ws_cand.parent if ws_cand.name == "_bmad" else ws_cand
+                if (ws_root / "_bmad").is_dir():
+                    roots_fallback.append(ws_root.resolve())
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    local_bmad = (repo_root / "_bmad").is_dir()
+    common_parent = _find_git_common_parent(repo_root)
+    if local_bmad:
+        roots_fallback.append(repo_root)
+    elif common_parent is not None:
+        for cand_root in (common_parent, *common_parent.parents):
+            if (cand_root / "_bmad").is_dir():
+                roots_fallback.append(cand_root)
+                break
+
+    anchor = roots_fallback[-1] if roots_fallback else repo_root
+    for r in roots_fallback:
+        for cfg_file in (
+            r / "_bmad" / "config.toml",
+            r / "_bmad" / "custom" / "config.toml",
+            r / "_bmad" / "custom" / "config.user.toml",
+        ):
+            if not cfg_file.is_file():
+                continue
+            try:
+                data = tomllib.loads(cfg_file.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+                continue
+            core = data.get("core")
+            if isinstance(core, dict):
+                merged_core.update(core)
+    if common_parent is not None and local_bmad and not (repo_root / "_bmad" / "custom" / "config.user.toml").is_file():
+        cand = common_parent / "_bmad" / "custom" / "config.user.toml"
+        if cand.is_file():
+            try:
+                data = tomllib.loads(cand.read_text(encoding="utf-8-sig"))
+                core = data.get("core")
+                if isinstance(core, dict):
+                    merged_core.update(core)
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+                pass
+    return merged_core, anchor, None
+
+
+def _load_core_config(repo_root: Path) -> dict[str, Any]:
+    """Read merged `[core]` settings from `_bmad/` config layers (linked-worktree & `bmad.workspace` aware)."""
+    merged_core, _anchor, _cu = _load_core_config_and_anchor(repo_root)
     return merged_core
 
 
 def _resolve_output_dir(repo_root: Path) -> Path:
-    merged_core = _load_core_config(repo_root)
+    merged_core, anchor_root, cu = _load_core_config_and_anchor(repo_root)
     raw_output = str(merged_core.get("output_folder") or "_bmad-output").strip()
-    expanded = raw_output.replace("{project-root}", str(repo_root))
+    try:
+        resolved_repo = repo_root.resolve()
+    except OSError:
+        resolved_repo = repo_root
+    if cu is not None:
+        fallback = cu.resolve_worktree_path_fallback(raw_output, resolved_repo)
+        if fallback is not None:
+            return fallback
+    raw_path = Path(raw_output).expanduser()
+    if raw_path.is_absolute():
+        return raw_path
+    wt_counterpart = (
+        cu._worktree_counterpart_root(resolved_repo) if cu is not None else _find_worktree_counterpart(resolved_repo)
+    )
+    if wt_counterpart is not None and anchor_root == wt_counterpart:
+        local_expanded = Path(raw_output.replace("{project-root}", str(resolved_repo))).expanduser()
+        local_cand = local_expanded if local_expanded.is_absolute() else (resolved_repo / local_expanded)
+        if local_cand.is_dir():
+            return local_cand
+    expanded = raw_output.replace("{project-root}", str(anchor_root))
     output_path = Path(expanded).expanduser()
     if not output_path.is_absolute():
-        output_path = repo_root / output_path
+        output_path = anchor_root / output_path
     return output_path
 
 
@@ -596,9 +874,9 @@ def _discover_active_plans(
         if not isinstance(ctx_paths, list):
             continue
         norm_ctx = {
-            str(item).replace("{project-root}/", "").replace("\\", "/").lstrip("./")
+            str(item).split("#", 1)[0].strip().replace("{project-root}/", "").replace("\\", "/").lstrip("./")
             for item in ctx_paths
-            if isinstance(item, str) and item.strip()
+            if isinstance(item, str) and item.split("#", 1)[0].strip()
         }
         if norm_ctx & scoped_norm:
             _add_plan(plan_file)
@@ -617,8 +895,16 @@ def check_plan_and_ticket(
     failures: list[str] = []
     advisories: list[str] = []
 
-    fm, plan_body = read_frontmatter_and_body(plan_path, repo_root)
+    fm, plan_body, parser_unavailable = _read_frontmatter_result(plan_path, repo_root)
     rel_plan = _to_scoped_rel(plan_path, repo_root)
+    if parser_unavailable:
+        return {
+            "failures": [],
+            "advisories": [
+                f"Skipped `{rel_plan}` frontmatter checks because PyYAML is unavailable offline; "
+                "run via `uv` or install PyYAML in `.venv`."
+            ],
+        }
     status = str(fm.get("status", "")).strip()
     is_plan_file = _is_plan_filename(plan_path.name)
 
@@ -646,9 +932,11 @@ def check_plan_and_ticket(
 
     # 1. Terminal ticket status check.
     status_mode = str(settings.get("ticket_status", "block"))
-    allowed_statuses = [
-        str(s) for s in (settings.get("allowed_terminal_statuses") or ["built", "in-review", "blocked"])
-    ]
+    raw_allowed = settings.get("allowed_terminal_statuses")
+    if isinstance(raw_allowed, list) and raw_allowed and all(isinstance(s, str) and s.strip() for s in raw_allowed):
+        allowed_statuses = [s.strip() for s in raw_allowed]
+    else:
+        allowed_statuses = ["built", "in-review", "blocked"]
     if status_mode != "off":
         if status == "done" and "done" not in allowed_statuses:
             _record(
@@ -720,15 +1008,22 @@ def check_plan_and_ticket(
                 )
             else:
                 proof_lines = proof_sec.splitlines()
+                parsed_rows = [(ln, _parse_table_row(ln)) for ln in proof_lines]
                 missing: list[str] = []
                 weak: list[str] = []
                 for req_id in required_ids:
                     id_rx = re.compile(rf"(?<![A-Za-z0-9_.-]){re.escape(req_id)}(?![A-Za-z0-9_-]|\.[0-9A-Za-z])")
-                    matching = [ln for ln in proof_lines if id_rx.search(ln)]
+                    matching: list[tuple[str, list[str] | None]] = []
+                    for ln, cells in parsed_rows:
+                        if cells is not None:
+                            if cells and id_rx.search(cells[0]):
+                                matching.append((ln, cells))
+                        elif id_rx.search(ln):
+                            matching.append((ln, None))
                     if not matching:
                         missing.append(req_id)
                         continue
-                    if not any(_has_concrete_proof_line(ln, id_rx) for ln in matching):
+                    if not any(_has_concrete_proof_line(ln, id_rx, table_cells=cells) for ln, cells in matching):
                         weak.append(req_id)
                 if missing:
                     _record(ac_mode, f"`{rel_plan}` AC proof missing verbatim ID(s): {', '.join(missing[:8])}.")

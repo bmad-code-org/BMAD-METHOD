@@ -33,7 +33,14 @@ if _HOOKS_DIR not in sys.path:
     sys.path.insert(0, _HOOKS_DIR)
 
 from adapter import HookDecision, HookEvent  # noqa: E402
-from config import PROFILES, _find_worktree_counterpart  # noqa: E402
+from config import (  # noqa: E402
+    PROFILES,
+    _json_scalar,
+    find_bmad_roots_for_hooks,
+    load_hook_plugins,
+)
+
+_CONFIG_UTILS_CACHE: dict[Path, Any] = {}
 
 _MAX_EXTRA_UNTRACKED_HASH_FILES = 64
 _MAX_HASH_FILE_BYTES = 256 * 1024
@@ -95,7 +102,7 @@ def find_git_toplevel(start: Path) -> Path | None:
 
 
 def find_project_root(start: Path | None = None) -> Path:
-    """Resolve the active project root: nearest `_bmad/`, else git top-level, else cwd."""
+    """Resolve the active project/worktree root: nearest `_bmad/` within git repo, else git top-level, else cwd."""
     probe = start if start is not None else Path.cwd()
     try:
         resolved = probe.resolve()
@@ -103,10 +110,18 @@ def find_project_root(start: Path | None = None) -> Path:
         resolved = probe
     if resolved.is_file():
         resolved = resolved.parent
+    git_top = find_git_toplevel(resolved)
+    git_top_resolved: Path | None = None
+    if git_top is not None:
+        try:
+            git_top_resolved = git_top.resolve()
+        except OSError:
+            git_top_resolved = git_top
     for candidate in (resolved, *resolved.parents):
         if (candidate / "_bmad").is_dir():
             return candidate
-    git_top = find_git_toplevel(resolved)
+        if git_top_resolved is not None and candidate == git_top_resolved:
+            return git_top
     if git_top is not None:
         return git_top
     return resolved
@@ -208,7 +223,9 @@ def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
         return "", [], []
     raw = res.stdout
     dirty: list[str] = []
+    dirty_seen: set[str] = set()
     untracked: list[str] = []
+    untracked_seen: set[str] = set()
     entries = raw.split("\0")
     i = 0
     while i < len(entries):
@@ -218,9 +235,11 @@ def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
             continue
         code = entry[:2]
         path = entry[3:].replace("\\", "/")
-        if path and path not in dirty:
+        if path and path not in dirty_seen:
+            dirty_seen.add(path)
             dirty.append(path)
-        if code == "??" and path and path not in untracked:
+        if code == "??" and path and path not in untracked_seen:
+            untracked_seen.add(path)
             untracked.append(path)
         if code[0] in ("R", "C") or code[1] in ("R", "C"):
             i += 1
@@ -263,10 +282,7 @@ def git_committed_since(repo_root: Path, baseline_head: str | None, current_head
     if not current_head or baseline_head is None or baseline_head == current_head:
         return []
     if baseline_head == "":
-        res = run_git(
-            ["diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", current_head],
-            repo_root,
-        )
+        res = run_git(["ls-tree", "-r", "--name-only", "-z", current_head], repo_root)
     else:
         res = run_git(["diff", "--name-only", "-z", baseline_head, current_head], repo_root)
     if res is None or res.returncode != 0 or not res.stdout:
@@ -395,6 +411,16 @@ def _hash_file_into(h: hashlib._Hash, label: str, target: Path) -> None:
             pass
 
 
+def _policy_fingerprint(config: dict[str, Any]) -> str:
+    subset: dict[str, Any] = {"profile": str(config.get("profile", "block")).strip()}
+    for key, val in config.items():
+        if key in ("profile", "harnesses", "max_loops", "_config_errors"):
+            continue
+        if isinstance(val, dict):
+            subset[key] = val
+    return json.dumps(subset, sort_keys=True, ensure_ascii=False, default=_json_scalar)
+
+
 def compute_tree_hash(
     repo_root: Path,
     porcelain: str,
@@ -402,10 +428,13 @@ def compute_tree_hash(
     scoped_paths: list[str],
     *,
     head_sha: str = "",
+    policy: dict[str, Any] | None = None,
 ) -> str:
     h = hashlib.sha256()
     if head_sha:
         h.update(f"head:{head_sha}\0".encode("utf-8", errors="replace"))
+    if policy is not None:
+        h.update(f"policy:{_policy_fingerprint(policy)}\0".encode("utf-8", errors="replace"))
     h.update(porcelain.encode("utf-8", errors="replace"))
     for diff_args in (["diff", "--cached"], ["diff"]):
         res = run_git(diff_args, repo_root)
@@ -436,37 +465,7 @@ def log_telemetry(repo_root: Path, record: dict[str, Any]) -> None:
 
 def discover_plugins(project_root: Path, *, extra_plugin_dirs: list[Path] | None = None) -> list[Any]:
     """Dynamically load optional module hook plugins from `_bmad/*/scripts/hooks/hook_checks_*.py`."""
-    plugin_files: list[Path] = []
-    bmad_dir = project_root / "_bmad"
-    if bmad_dir.is_dir():
-        try:
-            for candidate in sorted(bmad_dir.glob("*/scripts/hooks/hook_checks_*.py")):
-                if candidate.is_file():
-                    plugin_files.append(candidate)
-        except OSError:
-            pass
-    for extra in extra_plugin_dirs or []:
-        if extra.is_dir():
-            for candidate in sorted(extra.glob("hook_checks_*.py")):
-                if candidate.is_file() and candidate not in plugin_files:
-                    plugin_files.append(candidate)
-        elif extra.is_file() and extra not in plugin_files:
-            plugin_files.append(extra)
-
-    loaded: list[Any] = []
-    for path in plugin_files:
-        mod_name = f"bmad_hook_plugin_{hashlib.sha256(str(path).encode('utf-8')).hexdigest()[:10]}"
-        try:
-            spec = importlib.util.spec_from_file_location(mod_name, path)
-            if spec is None or spec.loader is None:
-                continue
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            loaded.append(mod)
-        except Exception as exc:  # noqa: BLE001 — fail open so a broken plugin never bricks a session
-            if debug_enabled():
-                sys.stderr.write(f"[bmad-hooks] plugin load skipped ({path}): {type(exc).__name__}: {exc}\n")
-    return loaded
+    return load_hook_plugins(project_root, extra_plugin_dirs=extra_plugin_dirs, debug=debug_enabled())
 
 
 def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
@@ -542,20 +541,77 @@ def _plugin_accepts_metadata_path(plugins: list[Any], rel_path: str, ctx: dict[s
     return False
 
 
+def _load_config_utils(repo_root: Path) -> Any | None:
+    candidates: list[Path] = [Path(__file__).resolve().parent.parent / "config_utils.py"]
+    for root in find_bmad_roots_for_hooks(repo_root):
+        candidates.append(root / "_bmad" / "scripts" / "config_utils.py")
+    for cand in candidates:
+        if not cand.is_file():
+            continue
+        try:
+            key = cand.resolve()
+        except OSError:
+            key = cand
+        if key in _CONFIG_UTILS_CACHE:
+            return _CONFIG_UTILS_CACHE[key]
+        try:
+            spec = importlib.util.spec_from_file_location("bmad_hooks_config_utils", cand)
+            if spec is None or spec.loader is None:
+                continue
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _CONFIG_UTILS_CACHE[key] = mod
+            return mod
+        except Exception:  # noqa: BLE001 — fall back to local TOML reader
+            continue
+    return None
+
+
 def _resolve_core_output_dir(repo_root: Path) -> Path:
-    """Resolve `core.output_folder` from `_bmad/` config layers (with linked-worktree user fallback)."""
+    """Resolve `core.output_folder` across local, linked-worktree, and `bmad.workspace` config layers."""
+    cu = _load_config_utils(repo_root)
+    if cu is not None:
+        try:
+            roots = cu.find_bmad_roots(repo_root, include_workspace=True)
+            if roots:
+                layers = cu.central_config_layers_for_roots(roots, require_project=False, include_module_defaults=False)
+                merged = cu.merge_layers(layers)
+                core = merged.get("core") if isinstance(merged.get("core"), dict) else {}
+                raw_output = str(core.get("output_folder") or "_bmad-output").strip()
+                anchor_root = roots[-1]
+                try:
+                    resolved_repo = repo_root.resolve()
+                except OSError:
+                    resolved_repo = repo_root
+                fallback = cu.resolve_worktree_path_fallback(raw_output, resolved_repo)
+                if fallback is not None:
+                    return fallback
+                raw_path = Path(raw_output).expanduser()
+                if raw_path.is_absolute():
+                    return raw_path
+                wt_counterpart = cu._worktree_counterpart_root(resolved_repo)
+                if wt_counterpart is not None and anchor_root == wt_counterpart:
+                    local_expanded = Path(raw_output.replace("{project-root}", str(resolved_repo))).expanduser()
+                    local_cand = local_expanded if local_expanded.is_absolute() else (resolved_repo / local_expanded)
+                    if local_cand.is_dir():
+                        return local_cand
+                expanded = Path(raw_output.replace("{project-root}", str(anchor_root))).expanduser()
+                return expanded if expanded.is_absolute() else (anchor_root / expanded)
+        except Exception:  # noqa: BLE001 — fail open to local TOML fallback
+            pass
+
     merged_core: dict[str, Any] = {}
-    local_user = repo_root / "_bmad" / "custom" / "config.user.toml"
-    user_cfg: Path | None = local_user if local_user.is_file() else None
-    if user_cfg is None:
-        counterpart = _find_worktree_counterpart(repo_root)
-        if counterpart is not None:
-            cand = counterpart / "_bmad" / "custom" / "config.user.toml"
-            if cand.is_file():
-                user_cfg = cand
+    search_roots = find_bmad_roots_for_hooks(repo_root)
+    team_root = search_roots[0] if search_roots else repo_root
+    user_cfg: Path | None = None
+    for root in (repo_root, *search_roots):
+        cand = root / "_bmad" / "custom" / "config.user.toml"
+        if cand.is_file():
+            user_cfg = cand
+            break
     for cfg_file in (
-        repo_root / "_bmad" / "config.toml",
-        repo_root / "_bmad" / "custom" / "config.toml",
+        team_root / "_bmad" / "config.toml",
+        team_root / "_bmad" / "custom" / "config.toml",
         user_cfg,
     ):
         if cfg_file is None or not cfg_file.is_file():
@@ -619,6 +675,19 @@ def _is_plan_or_doc_only(
     return True
 
 
+def harness_enabled(harness: str, config: dict[str, Any]) -> bool:
+    """Return False when `config['harnesses']` is an explicit allowlist excluding `harness`."""
+    errors = config.get("_config_errors") or []
+    if any("hooks.harnesses" in str(err) for err in errors):
+        return True
+    harnesses = config.get("harnesses", "auto")
+    if harnesses == "auto" or harnesses is None:
+        return True
+    if isinstance(harnesses, list):
+        return harness in harnesses
+    return True
+
+
 def _resolve_profile_and_errors(config: dict[str, Any]) -> tuple[str, list[str]]:
     raw_profile = str(config.get("profile", "block")).strip()
     errors = [str(e) for e in (config.get("_config_errors") or []) if e]
@@ -674,6 +743,8 @@ def run_session_start(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
+    if not harness_enabled(event.harness, config):
+        return HookDecision(action="allow", check_id="harness-deselected")
     source = event.source.strip().lower()
     # Only refresh baseline on a fresh session; never clobber an existing baseline on compact/resume.
     force_refresh = source in ("", "startup")
@@ -720,6 +791,8 @@ def run_pre_compact(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
+    if not harness_enabled(event.harness, config):
+        return HookDecision(action="allow", check_id="harness-deselected")
     profile, _config_errors = _resolve_profile_and_errors(config)
     if profile == "off":
         return HookDecision(action="allow")
@@ -753,6 +826,8 @@ def run_stop_gate(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
+    if not harness_enabled(event.harness, config):
+        return HookDecision(action="allow", check_id="harness-deselected")
     profile, config_errors = _resolve_profile_and_errors(config)
     if profile == "off":
         return HookDecision(action="allow")
@@ -814,6 +889,9 @@ def run_stop_gate(
     extra_scoped = discover_plugin_scoped_paths(plugins, event, discover_ctx)
     scoped_paths = _dedupe_paths(git_scoped, extra_scoped)
     if not scoped_paths:
+        if int(state.get("consecutive_blocks", 0) or 0) > 0:
+            state["consecutive_blocks"] = 0
+            save_session_state(repo_root, event.session_id, event.harness, state)
         return _config_error_decision() if config_errors else HookDecision(action="allow")
 
     meta_ctx = {"repo_root": repo_root, "config": effective_config}
@@ -825,7 +903,14 @@ def run_stop_gate(
     )
 
     # Layer 2: unchanged-tree zero-progress circuit breaker & pass cache.
-    tree_hash = compute_tree_hash(repo_root, porcelain, untracked_paths, scoped_paths, head_sha=current_head)
+    tree_hash = compute_tree_hash(
+        repo_root,
+        porcelain,
+        untracked_paths,
+        scoped_paths,
+        head_sha=current_head,
+        policy=effective_config,
+    )
     if not config_errors and tree_hash in (state.get("last_passed_hash"), state.get("last_blocked_hash")):
         return HookDecision(action="allow", check_id="unchanged-tree-bypass")
 
@@ -862,7 +947,14 @@ def run_stop_gate(
             return HookDecision(action="advise", check_id="stop-max-loops", system_message=msg)
 
         state["consecutive_blocks"] = effective_blocks + 1
-        save_session_state(repo_root, event.session_id, event.harness, state)
+        if not save_session_state(repo_root, event.session_id, event.harness, state):
+            msg = (
+                "Stop gate could not persist session loop state; allowing stop with verification failures:\n\n"
+                + "\n\n".join(failures)
+            )
+            if advisories:
+                msg += "\n\nAdvisories:\n- " + "\n- ".join(advisories[:5])
+            return HookDecision(action="advise", check_id="stop-state-unwritable", system_message=msg)
         reason = "Stop gate found verification failures:\n\n" + "\n\n".join(failures)
         if advisories:
             reason += "\n\nAdvisories:\n- " + "\n- ".join(advisories[:5])

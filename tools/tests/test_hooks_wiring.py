@@ -114,7 +114,12 @@ class HooksWiringTest(unittest.TestCase):
         # Verify real subdirectory execution (`docs-site/`) for both Codex and Claude (even with CLAUDE_PROJECT_DIR unset).
         import os
 
-        clean_env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+        clean_env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("CLAUDE_PROJECT_DIR", "CURSOR_PROJECT_DIR", "CURSOR_VERSION")
+            and not k.startswith(("BMAD_HOOKS_", "BMAD_SUBAGENT_"))
+        }
         for platform in ("codex", "claude"):
             with self.subTest(platform=platform):
                 cfg = json.loads(PLATFORM_FILES[platform].read_text(encoding="utf-8-sig"))

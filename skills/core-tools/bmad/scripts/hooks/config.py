@@ -16,8 +16,13 @@ from __future__ import annotations
 
 import argparse
 import copy
+import datetime
+import hashlib
+import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -58,7 +63,7 @@ def _find_worktree_counterpart(project_root: Path) -> Path | None:
             continue
         try:
             first = git_entry.read_text(encoding="utf-8-sig").splitlines()[0].strip()
-        except (OSError, IndexError):
+        except (OSError, UnicodeError, IndexError):
             return None
         if not first.startswith("gitdir:"):
             return None
@@ -69,7 +74,7 @@ def _find_worktree_counterpart(project_root: Path) -> Path | None:
             continue
         try:
             raw_common = commondir_file.read_text(encoding="utf-8-sig").splitlines()[0].strip()
-        except (OSError, IndexError):
+        except (OSError, UnicodeError, IndexError):
             return None
         common = Path(raw_common) if Path(raw_common).is_absolute() else (gitdir / raw_common)
         try:
@@ -82,19 +87,176 @@ def _find_worktree_counterpart(project_root: Path) -> Path | None:
     return None
 
 
-def hooks_config_paths(project_root: Path) -> tuple[Path, Path | None]:
-    """Return `(team_path, user_path_or_fallback)` for `_bmad/custom/hooks.toml` and `hooks.user.toml`."""
-    custom_dir = project_root / "_bmad" / "custom"
-    team = custom_dir / "hooks.toml"
-    local_user = custom_dir / "hooks.user.toml"
-    if local_user.is_file():
-        return team, local_user
+def find_git_common_parent(project_root: Path) -> Path | None:
+    """Resolve the main-checkout parent via `.git` -> `commondir`, falling back to `git rev-parse --git-common-dir`."""
     counterpart = _find_worktree_counterpart(project_root)
     if counterpart is not None:
-        fallback_user = counterpart / "_bmad" / "custom" / "hooks.user.toml"
-        if fallback_user.is_file():
-            return team, fallback_user
-    return team, local_user
+        return counterpart
+    try:
+        resolved = project_root.resolve()
+    except OSError:
+        resolved = project_root
+    probe = resolved if resolved.is_dir() else resolved.parent
+    if not probe.is_dir():
+        return None
+    git = shutil.which("git")
+    if not git:
+        return None
+    try:
+        res = subprocess.run(
+            [git, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=probe,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5.0,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if res.returncode != 0 or not res.stdout.strip():
+        return None
+    try:
+        main_root = Path(res.stdout.strip()).resolve().parent
+    except OSError:
+        return None
+    return None if main_root == resolved else main_root
+
+
+def find_bmad_roots_for_hooks(project_root: Path) -> list[Path]:
+    """Return ordered unique directories holding `_bmad/` (local root, then linked-worktree common-dir fallback)."""
+    try:
+        resolved = project_root.resolve()
+    except OSError:
+        resolved = project_root
+    probe = resolved if resolved.is_dir() else resolved.parent
+    candidates: list[Path] = [probe]
+    common_parent = find_git_common_parent(probe)
+    if common_parent is not None:
+        candidates.append(common_parent)
+        candidates.extend(common_parent.parents)
+    candidates.extend(probe.parents)
+
+    roots: list[Path] = []
+    seen: set[Path] = set()
+    for cand in candidates:
+        try:
+            key = cand.resolve()
+        except OSError:
+            key = cand
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if (cand / "_bmad").is_dir():
+                roots.append(cand)
+        except OSError:
+            continue
+    return roots
+
+
+def find_bmad_root(project_root: Path) -> Path | None:
+    """Return the primary directory holding `_bmad/` for `project_root` (including linked-worktree fallback)."""
+    roots = find_bmad_roots_for_hooks(project_root)
+    return roots[0] if roots else None
+
+
+def discover_plugin_files(project_root: Path, *, extra_plugin_dirs: list[Path] | None = None) -> list[Path]:
+    """Locate `_bmad/*/scripts/hooks/hook_checks_*.py` across local and linked-worktree `_bmad/` roots."""
+    plugin_files: list[Path] = []
+    seen_rel: set[str] = set()
+    seen_resolved: set[Path] = set()
+
+    for root in find_bmad_roots_for_hooks(project_root):
+        bmad_dir = root / "_bmad"
+        try:
+            for candidate in sorted(bmad_dir.glob("*/scripts/hooks/hook_checks_*.py")):
+                if not candidate.is_file():
+                    continue
+                rel_key = candidate.relative_to(bmad_dir).as_posix()
+                try:
+                    res_key = candidate.resolve()
+                except OSError:
+                    res_key = candidate
+                if rel_key in seen_rel or res_key in seen_resolved:
+                    continue
+                seen_rel.add(rel_key)
+                seen_resolved.add(res_key)
+                plugin_files.append(candidate)
+        except OSError:
+            continue
+
+    for extra in extra_plugin_dirs or []:
+        if extra.is_dir():
+            for candidate in sorted(extra.glob("hook_checks_*.py")):
+                if not candidate.is_file():
+                    continue
+                try:
+                    res_key = candidate.resolve()
+                except OSError:
+                    res_key = candidate
+                if res_key not in seen_resolved:
+                    seen_resolved.add(res_key)
+                    plugin_files.append(candidate)
+        elif extra.is_file():
+            try:
+                res_key = extra.resolve()
+            except OSError:
+                res_key = extra
+            if res_key not in seen_resolved:
+                seen_resolved.add(res_key)
+                plugin_files.append(extra)
+    return plugin_files
+
+
+def load_hook_plugins(
+    project_root: Path,
+    *,
+    extra_plugin_dirs: list[Path] | None = None,
+    debug: bool = False,
+) -> list[Any]:
+    """Dynamically import discovered hook plugin modules with fail-open isolation."""
+    loaded: list[Any] = []
+    for path in discover_plugin_files(project_root, extra_plugin_dirs=extra_plugin_dirs):
+        mod_name = f"bmad_hook_plugin_{hashlib.sha256(str(path).encode('utf-8')).hexdigest()[:10]}"
+        try:
+            spec = importlib.util.spec_from_file_location(mod_name, path)
+            if spec is None or spec.loader is None:
+                continue
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            loaded.append(mod)
+        except Exception as exc:  # noqa: BLE001 — fail open so a broken plugin never bricks a session
+            if debug:
+                sys.stderr.write(f"[bmad-hooks] plugin load skipped ({path}): {type(exc).__name__}: {exc}\n")
+    return loaded
+
+
+def hooks_config_paths(project_root: Path) -> tuple[Path, Path | None]:
+    """Return `(team_path, user_path_or_fallback)` for `_bmad/custom/hooks.toml` and `hooks.user.toml`."""
+    local_custom = project_root / "_bmad" / "custom"
+    local_team = local_custom / "hooks.toml"
+    local_user = local_custom / "hooks.user.toml"
+
+    search_roots = find_bmad_roots_for_hooks(project_root)
+
+    team = local_team
+    if not team.is_file():
+        for root in search_roots:
+            cand = root / "_bmad" / "custom" / "hooks.toml"
+            if cand.is_file():
+                team = cand
+                break
+
+    user: Path | None = local_user
+    if not local_user.is_file():
+        for root in search_roots:
+            cand = root / "_bmad" / "custom" / "hooks.user.toml"
+            if cand.is_file():
+                user = cand
+                break
+
+    return team, user
 
 
 def _reject_booleans(node: Any, prefix: str, errors: list[str]) -> None:
@@ -147,8 +309,12 @@ def _check_int(
         errors.append(f"{section}.{key}: expected integer >= {min_value}, got {val!r}")
 
 
-def validate_hooks_config(hooks: dict[str, Any]) -> tuple[list[str], list[str]]:
-    """Validate merged `[hooks]` config dict, returning `(errors, warnings)`."""
+def validate_hooks_config(
+    hooks: dict[str, Any],
+    *,
+    plugins: list[Any] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Validate merged `[hooks]` config dict (including plugin sub-tables when plugins expose `validate_config`)."""
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -171,6 +337,12 @@ def validate_hooks_config(hooks: dict[str, Any]) -> tuple[list[str], list[str]]:
 
     _check_int(hooks, "max_loops", "hooks", errors, min_value=0)
 
+    plugins_by_name: dict[str, Any] = {}
+    for plugin in plugins or []:
+        name = getattr(plugin, "PLUGIN_NAME", None)
+        if isinstance(name, str) and name.strip():
+            plugins_by_name[name.strip()] = plugin
+
     for key, val in hooks.items():
         if key in _TOP_LEVEL_KEYS:
             continue
@@ -180,6 +352,17 @@ def validate_hooks_config(hooks: dict[str, Any]) -> tuple[list[str], list[str]]:
             errors.append(
                 f"hooks.{key}: unknown top-level key; allowed keys are profile, harnesses, max_loops, or [hooks.<module>] tables"
             )
+        else:
+            plugin = plugins_by_name.get(key)
+            validator = getattr(plugin, "validate_config", None) if plugin is not None else None
+            if callable(validator):
+                try:
+                    plugin_errors = validator(val)
+                except Exception as exc:  # noqa: BLE001 — surface plugin validator failure as a config error
+                    errors.append(f"hooks.{key}: validator failed: {type(exc).__name__}: {exc}")
+                else:
+                    if isinstance(plugin_errors, list):
+                        errors.extend(str(e) for e in plugin_errors if e)
 
     return errors, warnings
 
@@ -242,7 +425,9 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
             else:
                 merged["max_loops"] = parsed_loops
 
-    val_errors, warnings = validate_hooks_config(merged)
+    has_plugin_tables = any(k not in _TOP_LEVEL_KEYS and k != "stop" and isinstance(v, dict) for k, v in merged.items())
+    plugins = load_hook_plugins(project_root) if has_plugin_tables else []
+    val_errors, warnings = validate_hooks_config(merged, plugins=plugins)
     all_errors = list(dict.fromkeys([*errors, *val_errors]))
     return {
         "ok": len(all_errors) == 0,
@@ -251,6 +436,12 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
         "warnings": warnings,
         "sources": sources,
     }
+
+
+def _json_scalar(obj: Any) -> Any:
+    if isinstance(obj, (datetime.date, datetime.datetime, datetime.time)):
+        return obj.isoformat()
+    return str(obj)
 
 
 def _reconfigure_stdio() -> None:
@@ -270,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     result = load_hooks_config(args.project_root.expanduser().resolve())
-    sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+    sys.stdout.write(json.dumps(result, indent=2, ensure_ascii=False, default=_json_scalar) + "\n")
     if args.check and not result["ok"]:
         return 1
     return 0
