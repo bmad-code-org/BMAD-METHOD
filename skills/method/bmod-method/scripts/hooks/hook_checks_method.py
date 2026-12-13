@@ -36,11 +36,31 @@ PLUGIN_NAME = "method"
 _LEAF_NAME_RE = re.compile(r"^(story|spike|bug)-(.+)\.md$")
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _FENCE_RE = re.compile(r"```.*?```|~~~.*?~~~", re.DOTALL)
-_TRACED_ID_RE = re.compile(r"\b(?:AC-\d+|E\d+-REQ-\d+|REQ-\d+|CAP-\d+|INV-\d+|OKR-\d+)\b")
-_RANGE_SHORTHAND_RE = re.compile(
-    r"\b(?:AC|CAP|INV|OKR|REQ|E\d+-REQ)-\d+\s*(?:\.\.|…)\s*(?:(?:AC|CAP|INV|OKR|REQ|E\d+-REQ)-)?\d+\b"
+_TRACED_ID_RE = re.compile(
+    r"(?<![A-Za-z0-9_.-])"
+    r"(?:"
+    r"(?:E\d+-)?(?:REQ|FR|NFR)-\d+"
+    r"|(?:AC|CAP|INV|OKR)-\d+"
+    r"|[RC]\d+[A-Za-z]?"
+    r")"
+    r"(?:\.\d+)?"
+    r"(?![A-Za-z0-9_-]|\.[0-9A-Za-z])"
 )
-_PLACEHOLDER_RE = re.compile(r"\b(?:todo|tbd|pending|placeholder|n/a|pass\?|later)\b|\.\.\.", re.IGNORECASE)
+_RANGE_SHORTHAND_RE = re.compile(
+    r"(?<![A-Za-z0-9_.-])"
+    r"(?:(?:(?:E\d+-)?(?:REQ|FR|NFR)|AC|CAP|INV|OKR)-\d+(?:\.\d+)?|[RC]\d+(?:\.\d+)?)"
+    r"\s*(?:\.\.|…)\s*"
+    r"(?:(?:(?:E\d+-)?(?:REQ|FR|NFR)|AC|CAP|INV|OKR)-|[RC])?\d+(?:\.\d+)?"
+    r"(?![A-Za-z0-9_-]|\.[0-9A-Za-z])"
+)
+_PLACEHOLDER_RE = re.compile(
+    r"^(?:todo|tbd|pending|placeholder|n/a|pass\?|later|tba|wip|\.{3,}|…)$",
+    re.IGNORECASE,
+)
+_PLACEHOLDER_PREFIX_RE = re.compile(r"^(?:todo|tbd)\s*[:—–-]", re.IGNORECASE)
+_UNCHECKED_BOX_RE = re.compile(r"^(?:[-*+]|\d+\.)\s*\[\s\]")
+_CHECKED_LIST_PREFIX_RE = re.compile(r"^(?:[-*+]|\d+\.)\s*(?:\[[xX]\]\s*)?")
+_PLAN_ONLY_ALLOWED_STATUSES = frozenset({"draft", "ready-for-dev", "done", "dropped"})
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 _SECTION_HEADING_RE = re.compile(r"^(#{2,3})\s+(.+?)\s*$", re.MULTILINE)
 _CODE_EXTENSIONS = frozenset(
@@ -184,11 +204,33 @@ def _entry_by_id(tickets_data: dict[str, Any], ticket_id: str) -> dict[str, Any]
     return None
 
 
+def _is_plan_filename(name: str) -> bool:
+    return (name.endswith("-plan.md") and len(name) > len("-plan.md")) or (
+        name.startswith("plan-") and name.endswith(".md") and len(name) > len("plan-.md")
+    )
+
+
+def _iter_plan_files(root_dir: Path) -> list[Path]:
+    found: set[Path] = set()
+    try:
+        for pattern in ("*-plan.md", "plan-*.md"):
+            for candidate in root_dir.rglob(pattern):
+                if candidate.is_file() and _is_plan_filename(candidate.name):
+                    found.add(candidate)
+    except OSError:
+        return []
+    return sorted(found)
+
+
 def _find_fleshed_leaf(folder: Path, plan_path: Path, ticket_id: str, repo_root: Path) -> Path | None:
     """Locate the fleshed `story-*.md` / `bug-*.md` / `spike-*.md` matching a plan, if one exists."""
-    # Direct stem match (`story-foo-plan.md` -> `story-foo.md`).
+    # Direct stem match (`story-foo-plan.md` or `plan-story-foo.md` -> `story-foo.md`).
     if plan_path.name.endswith("-plan.md"):
         direct = folder / f"{plan_path.name[: -len('-plan.md')]}.md"
+        if direct.is_file() and _LEAF_NAME_RE.match(direct.name):
+            return direct
+    elif plan_path.name.startswith("plan-") and plan_path.name.endswith(".md"):
+        direct = folder / plan_path.name[len("plan-") :]
         if direct.is_file() and _LEAF_NAME_RE.match(direct.name):
             return direct
     if not ticket_id:
@@ -205,24 +247,71 @@ def _find_fleshed_leaf(folder: Path, plan_path: Path, ticket_id: str, repo_root:
     return None
 
 
-def _extract_section(body: str, heading_keywords: tuple[str, ...]) -> str:
-    matches = list(_SECTION_HEADING_RE.finditer(body))
-    for idx, m in enumerate(matches):
-        title = m.group(2).strip().lower()
-        if any(kw in title for kw in heading_keywords):
-            level = len(m.group(1))
-            start = m.end()
-            end = len(body)
-            for nxt in matches[idx + 1 :]:
-                if len(nxt.group(1)) <= level:
-                    end = nxt.start()
-                    break
-            return body[start:end]
+def _strip_comments_and_fences(text: str) -> str:
+    return _FENCE_RE.sub("", _COMMENT_RE.sub("", text))
+
+
+def _extract_section(
+    body: str,
+    heading_keywords: tuple[str, ...],
+    *,
+    exclude_keywords: tuple[str, ...] = (),
+) -> str:
+    """Extract the first section matching `heading_keywords` in candidate priority order."""
+    clean = _strip_comments_and_fences(body)
+    matches = list(_SECTION_HEADING_RE.finditer(clean))
+    for kw in heading_keywords:
+        for idx, m in enumerate(matches):
+            title = m.group(2).strip().lower()
+            if kw in title and not any(ex in title for ex in exclude_keywords):
+                level = len(m.group(1))
+                start = m.end()
+                end = len(clean)
+                for nxt in matches[idx + 1 :]:
+                    if len(nxt.group(1)) <= level:
+                        end = nxt.start()
+                        break
+                return clean[start:end]
     return ""
 
 
-def _strip_comments_and_fences(text: str) -> str:
-    return _FENCE_RE.sub("", _COMMENT_RE.sub("", text))
+def _has_section_heading(body: str, heading_keywords: tuple[str, ...]) -> bool:
+    clean = _strip_comments_and_fences(body)
+    for m in _SECTION_HEADING_RE.finditer(clean):
+        title = m.group(2).strip().lower()
+        if any(kw in title for kw in heading_keywords):
+            return True
+    return False
+
+
+def _is_placeholder_cell(text: str) -> bool:
+    cleaned = text.strip(" `*~_()[]")
+    if not cleaned:
+        return False
+    return bool(_PLACEHOLDER_RE.match(cleaned) or _PLACEHOLDER_PREFIX_RE.match(cleaned))
+
+
+def _has_concrete_proof_line(line: str, id_rx: re.Pattern[str]) -> bool:
+    stripped = line.lstrip()
+    if _UNCHECKED_BOX_RE.match(stripped):
+        return False
+    if "|" in stripped:
+        raw_cells = stripped.strip("|").split("|")
+        evidence_cells: list[str] = []
+        for raw_cell in raw_cells:
+            cell = raw_cell.strip()
+            without_id = id_rx.sub("", cell).strip(" :#*`~_-()[]")
+            if not without_id:
+                continue
+            if _is_placeholder_cell(cell) or _is_placeholder_cell(without_id):
+                return False
+            evidence_cells.append(without_id)
+        return len(" ".join(evidence_cells).strip()) >= 8
+    body = _CHECKED_LIST_PREFIX_RE.sub("", stripped)
+    remainder = id_rx.sub("", body).strip(" |:-#*`~_\t—–")
+    if not remainder or _is_placeholder_cell(remainder):
+        return False
+    return len(remainder) >= 8
 
 
 def _collect_required_ids(
@@ -253,10 +342,10 @@ def _collect_required_ids(
         for found in _TRACED_ID_RE.findall(clean_leaf):
             _add(found)
 
-    # 3. Standalone plan's Intent/AC sections when no story or entry declared IDs.
+    # 3. Standalone plan's Intent/Invariants/AC sections when no story or entry declared IDs.
     if not ordered and plan_body:
-        for kw in (("intent", "invariant"), ("acceptance criteria",)):
-            sec = _strip_comments_and_fences(_extract_section(plan_body, kw))
+        for kw in (("intent",), ("invariant",), ("acceptance criteria",)):
+            sec = _extract_section(plan_body, kw)
             for found in _TRACED_ID_RE.findall(sec):
                 _add(found)
 
@@ -264,7 +353,7 @@ def _collect_required_ids(
 
 
 def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
-    profile = str(config.get("profile", "block"))
+    profile = str(config.get("profile", "block")).strip()
     if profile == "off":
         defaults: dict[str, Any] = {
             "ticket_status": "off",
@@ -273,20 +362,21 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
             "ac_proof": "off",
             "context_survival": "off",
         }
-    elif profile == "advisory":
-        defaults = {
-            "ticket_status": "advisory",
-            "allowed_terminal_statuses": ["built", "in-review", "blocked"],
-            "plan_invariants": "advisory",
-            "ac_proof": "advisory",
-            "context_survival": "active",
-        }
-    else:
+    elif profile == "block":
         defaults = {
             "ticket_status": "block",
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
             "plan_invariants": "block",
             "ac_proof": "block",
+            "context_survival": "active",
+        }
+    else:
+        # Both explicit `advisory` and any unknown profile fail safe to non-blocking advisory mode.
+        defaults = {
+            "ticket_status": "advisory",
+            "allowed_terminal_statuses": ["built", "in-review", "blocked"],
+            "plan_invariants": "advisory",
+            "ac_proof": "advisory",
             "context_survival": "active",
         }
     user_method = config.get("method")
@@ -295,16 +385,61 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
     return defaults
 
 
-def _resolve_active_initiative_dir(repo_root: Path) -> Path | None:
-    """Read `core.output_folder` and `core.active_initiative` from `_bmad/` config layers."""
+def _find_worktree_counterpart(project_root: Path) -> Path | None:
+    """Resolve main-checkout counterpart when `project_root` is inside a linked git worktree."""
+    try:
+        resolved = project_root.resolve()
+    except OSError:
+        return None
+    for candidate in (resolved, *resolved.parents):
+        git_entry = candidate / ".git"
+        if git_entry.is_dir():
+            return None
+        if not git_entry.is_file():
+            continue
+        try:
+            first = git_entry.read_text(encoding="utf-8-sig").splitlines()[0].strip()
+        except (OSError, IndexError):
+            return None
+        if not first.startswith("gitdir:"):
+            return None
+        raw_gitdir = first[len("gitdir:") :].strip()
+        gitdir = Path(raw_gitdir) if Path(raw_gitdir).is_absolute() else (candidate / raw_gitdir)
+        commondir_file = gitdir / "commondir"
+        if not commondir_file.is_file():
+            continue
+        try:
+            raw_common = commondir_file.read_text(encoding="utf-8-sig").splitlines()[0].strip()
+        except (OSError, IndexError):
+            return None
+        common = Path(raw_common) if Path(raw_common).is_absolute() else (gitdir / raw_common)
+        try:
+            main_root = common.resolve().parent
+            rel_sub = resolved.relative_to(candidate)
+            counterpart = main_root / rel_sub if rel_sub.parts else main_root
+            return None if counterpart == resolved else counterpart
+        except (OSError, ValueError):
+            return None
+    return None
+
+
+def _load_core_config(repo_root: Path) -> dict[str, Any]:
+    """Read merged `[core]` settings from `_bmad/` config layers (with linked-worktree user fallback)."""
     merged_core: dict[str, Any] = {}
-    for rel in (
-        "_bmad/config.toml",
-        "_bmad/custom/config.toml",
-        "_bmad/custom/config.user.toml",
+    local_user = repo_root / "_bmad" / "custom" / "config.user.toml"
+    user_cfg: Path | None = local_user if local_user.is_file() else None
+    if user_cfg is None:
+        counterpart = _find_worktree_counterpart(repo_root)
+        if counterpart is not None:
+            cand = counterpart / "_bmad" / "custom" / "config.user.toml"
+            if cand.is_file():
+                user_cfg = cand
+    for cfg_file in (
+        repo_root / "_bmad" / "config.toml",
+        repo_root / "_bmad" / "custom" / "config.toml",
+        user_cfg,
     ):
-        cfg_file = repo_root / rel
-        if not cfg_file.is_file():
+        if cfg_file is None or not cfg_file.is_file():
             continue
         try:
             data = tomllib.loads(cfg_file.read_text(encoding="utf-8-sig"))
@@ -313,20 +448,88 @@ def _resolve_active_initiative_dir(repo_root: Path) -> Path | None:
         core = data.get("core")
         if isinstance(core, dict):
             merged_core.update(core)
+    return merged_core
 
-    output_folder = str(merged_core.get("output_folder") or "_bmad-output").replace("{project-root}/", "").strip("/")
-    active_init = str(merged_core.get("active_initiative") or "").strip("/")
+
+def _resolve_output_dir(repo_root: Path) -> Path:
+    merged_core = _load_core_config(repo_root)
+    raw_output = str(merged_core.get("output_folder") or "_bmad-output").strip()
+    expanded = raw_output.replace("{project-root}", str(repo_root))
+    output_path = Path(expanded).expanduser()
+    if not output_path.is_absolute():
+        output_path = repo_root / output_path
+    return output_path
+
+
+def _resolve_active_initiative_dir(repo_root: Path) -> Path | None:
+    """Read `core.output_folder` and `core.active_initiative` from `_bmad/` config layers."""
+    merged_core = _load_core_config(repo_root)
+    active_init = str(merged_core.get("active_initiative") or "").strip().strip("/\\")
     if not active_init:
         return None
-    candidate = repo_root / output_folder / active_init
+    candidate = _resolve_output_dir(repo_root) / active_init
     return candidate if candidate.is_dir() else None
+
+
+def _safe_mtime(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return -1.0
+
+
+def _resolve_path_in_repo(repo_root: Path, rel: str) -> Path:
+    p = Path(rel)
+    return p if p.is_absolute() else (repo_root / p)
+
+
+def _to_scoped_rel(path: Path, repo_root: Path) -> str:
+    try:
+        return path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except (OSError, ValueError):
+        return path.as_posix()
+
+
+def _find_modified_output_plans(repo_root: Path, since_ts: float | None) -> list[Path]:
+    """Scan configured output folder (e.g. `_bmad-output/`) for plans modified since `since_ts`."""
+    if since_ts is None:
+        return []
+    output_dir = _resolve_output_dir(repo_root)
+    if not output_dir.is_dir():
+        return []
+    return [pf for pf in _iter_plan_files(output_dir) if _safe_mtime(pf) >= since_ts]
 
 
 def _has_code_edits(scoped_paths: list[str]) -> bool:
     return any(Path(p).suffix.lower() in _CODE_EXTENSIONS for p in scoped_paths)
 
 
-def _discover_active_plans(repo_root: Path, scoped_paths: list[str]) -> list[tuple[Path, Path | None]]:
+def discover_scoped_paths(event: Any, ctx: dict[str, Any]) -> list[str]:
+    """Expose gitignored output-folder plans modified since session baseline into core engine scope."""
+    repo_root = Path(ctx["repo_root"])
+    baseline_created_at = ctx.get("baseline_created_at")
+    if not isinstance(baseline_created_at, (int, float)) or isinstance(baseline_created_at, bool):
+        return []
+    modified = _find_modified_output_plans(repo_root, float(baseline_created_at))
+    return [_to_scoped_rel(pf, repo_root) for pf in modified]
+
+
+def is_metadata_path(rel_path: str, ctx: dict[str, Any]) -> bool:
+    """Recognize Method ticket-tree `.toml` manifests as non-code metadata for `plan_only` detection."""
+    p = Path(rel_path)
+    if p.suffix.lower() != ".toml":
+        return False
+    if p.name == "tickets.toml":
+        return True
+    return any(part.lower() == "tickets" for part in p.parts)
+
+
+def _discover_active_plans(
+    repo_root: Path,
+    scoped_paths: list[str],
+    *,
+    baseline_created_at: float | None = None,
+) -> list[tuple[Path, Path | None]]:
     """Return `[(plan_path, leaf_path_or_none)]` in scope for this session.
 
     Returns an empty list on standalone `LIGHT` changes with no touched/active ticket or plan.
@@ -334,47 +537,58 @@ def _discover_active_plans(repo_root: Path, scoped_paths: list[str]) -> list[tup
     results: list[tuple[Path, Path | None]] = []
     seen_plans: set[Path] = set()
 
-    # 1. Plans directly edited in this session (covers BOTH fleshed stories AND unfleshed [[entry]] plans!).
+    def _add_plan(plan_file: Path, leaf: Path | None = None) -> None:
+        try:
+            key = plan_file.resolve()
+        except OSError:
+            key = plan_file
+        if key in seen_plans:
+            return
+        seen_plans.add(key)
+        if leaf is None:
+            fm, _ = read_frontmatter_and_body(plan_file, repo_root)
+            leaf = _find_fleshed_leaf(plan_file.parent, plan_file, str(fm.get("ticket", "")), repo_root)
+        results.append((plan_file, leaf))
+
+    # 1. Plans directly edited in this session (both `*-plan.md` and `plan-*.md`, fleshed or unfleshed).
     for rel in scoped_paths:
-        if not rel.endswith("-plan.md"):
+        if not _is_plan_filename(Path(rel).name):
             continue
-        p = repo_root / rel
-        if p.is_file() and p not in seen_plans:
-            seen_plans.add(p)
-            fm, _ = read_frontmatter_and_body(p, repo_root)
-            leaf = _find_fleshed_leaf(p.parent, p, str(fm.get("ticket", "")), repo_root)
-            results.append((p, leaf))
+        p = _resolve_path_in_repo(repo_root, rel)
+        if p.is_file():
+            _add_plan(p)
 
     # 2. Fleshed story/bug/spike files edited directly in this session.
     for rel in scoped_paths:
-        p = repo_root / rel
+        p = _resolve_path_in_repo(repo_root, rel)
         if not p.is_file() or not _LEAF_NAME_RE.match(p.name):
             continue
         sibling_plan = p.parent / f"{p.stem}-plan.md"
         if sibling_plan.is_file():
-            if sibling_plan not in seen_plans:
-                seen_plans.add(sibling_plan)
-                results.append((sibling_plan, p))
+            _add_plan(sibling_plan, p)
         elif not (p.parent / "tickets.toml").is_file():
             # Standalone story without a ticket tree -> inspect story file directly.
-            if p not in seen_plans:
-                seen_plans.add(p)
-                results.append((p, p))
+            _add_plan(p, p)
+
+    # 3. Mtime fallback for gitignored `_bmad-output/` plans modified since session baseline.
+    for plan_file in _find_modified_output_plans(repo_root, baseline_created_at):
+        _add_plan(plan_file)
 
     if results:
         return results
 
-    # 3. Fallback when resuming an already-committed `in-progress` plan under active_initiative
-    #    whose declared `context:` overlaps the edited code files.
+    # 4. Fallback when resuming an already-committed `in-progress` plan under active_initiative
+    #    (or output folder) whose declared `context:` overlaps the edited code files.
     if not _has_code_edits(scoped_paths):
         return []
-    init_dir = _resolve_active_initiative_dir(repo_root)
-    if init_dir is None:
+    scan_dir = _resolve_active_initiative_dir(repo_root)
+    if scan_dir is None:
+        output_dir = _resolve_output_dir(repo_root)
+        scan_dir = output_dir if output_dir.is_dir() else None
+    if scan_dir is None:
         return []
     scoped_norm = {p.replace("\\", "/").lstrip("./") for p in scoped_paths}
-    for plan_file in sorted(init_dir.rglob("*-plan.md")):
-        if not plan_file.is_file():
-            continue
+    for plan_file in _iter_plan_files(scan_dir):
         fm, _ = read_frontmatter_and_body(plan_file, repo_root)
         if str(fm.get("status", "")).strip() != "in-progress":
             continue
@@ -387,8 +601,7 @@ def _discover_active_plans(repo_root: Path, scoped_paths: list[str]) -> list[tup
             if isinstance(item, str) and item.strip()
         }
         if norm_ctx & scoped_norm:
-            leaf = _find_fleshed_leaf(plan_file.parent, plan_file, str(fm.get("ticket", "")), repo_root)
-            results.append((plan_file, leaf))
+            _add_plan(plan_file)
     return results
 
 
@@ -400,24 +613,30 @@ def check_plan_and_ticket(
     *,
     plan_only: bool = False,
 ) -> dict[str, Any]:
-    """Validate one active plan/ticket target, returning `{failures, advisories, skip_code_checks}`."""
+    """Validate one active plan/ticket target, returning `{failures, advisories}`."""
     failures: list[str] = []
     advisories: list[str] = []
-    skip_code_checks = False
 
     fm, plan_body = read_frontmatter_and_body(plan_path, repo_root)
-    rel_plan = plan_path.relative_to(repo_root).as_posix() if repo_root in plan_path.parents else plan_path.name
+    rel_plan = _to_scoped_rel(plan_path, repo_root)
     status = str(fm.get("status", "")).strip()
+    is_plan_file = _is_plan_filename(plan_path.name)
 
-    # Interactive Plan Gate: writing a `ready-for-dev` plan with zero code edits must pause cleanly.
-    if plan_only and status == "ready-for-dev":
-        return {"failures": [], "advisories": [], "skip_code_checks": True}
+    # When zero production/test source files were touched (`plan_only=True`), allow valid PO & review
+    # states (`draft`, `ready-for-dev`, `done`, `dropped`, omitted status on new leaf tickets, or
+    # `## Code Review` appends on existing plans) without blocking them as unfinished dev builds.
+    if plan_only:
+        if status in _PLAN_ONLY_ALLOWED_STATUSES:
+            return {"failures": [], "advisories": []}
+        if not is_plan_file and status == "":
+            return {"failures": [], "advisories": []}
+        if _has_section_heading(plan_body, ("code review",)):
+            return {"failures": [], "advisories": []}
 
     tickets_data = _load_tickets_toml(plan_path.parent)
     has_ticket_tree = bool(tickets_data)
     ticket_id = str(fm.get("ticket", "")).strip()
     entry = _entry_by_id(tickets_data, ticket_id) if has_ticket_tree else None
-    is_plan_file = plan_path.name.endswith("-plan.md")
 
     def _record(mode: str, msg: str) -> None:
         if mode == "block":
@@ -448,8 +667,6 @@ def check_plan_and_ticket(
                     status_mode,
                     f"`{rel_plan}` has `status: blocked` without a non-empty `blocked_reason` in frontmatter.",
                 )
-            else:
-                skip_code_checks = True
 
     # 2. Plan invariants (`baseline_revision`, `ticket` matching `tickets.toml`).
     inv_mode = str(settings.get("plan_invariants", "block"))
@@ -480,9 +697,11 @@ def check_plan_and_ticket(
             _, leaf_body = read_frontmatter_and_body(leaf_path, repo_root)
 
         # Block range shorthand like `E01-REQ-01..05` or `AC-1..4` in Intent or Proof sections.
-        intent_sec = _strip_comments_and_fences(_extract_section(plan_body, ("intent", "invariant")))
-        proof_sec = _strip_comments_and_fences(
-            _extract_section(plan_body, ("verification & ac proof", "ac proof", "verification"))
+        intent_sec = _extract_section(plan_body, ("intent", "invariant"))
+        proof_sec = _extract_section(
+            plan_body,
+            ("verification & ac proof", "verification and ac proof", "ac proof", "verification"),
+            exclude_keywords=("verification plan",),
         )
         for label, sec in (("Intent", intent_sec), ("Verification & AC Proof", proof_sec)):
             ranges = _RANGE_SHORTHAND_RE.findall(sec)
@@ -504,23 +723,12 @@ def check_plan_and_ticket(
                 missing: list[str] = []
                 weak: list[str] = []
                 for req_id in required_ids:
-                    id_rx = re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(req_id)}(?![A-Za-z0-9_-])")
+                    id_rx = re.compile(rf"(?<![A-Za-z0-9_.-]){re.escape(req_id)}(?![A-Za-z0-9_-]|\.[0-9A-Za-z])")
                     matching = [ln for ln in proof_lines if id_rx.search(ln)]
                     if not matching:
                         missing.append(req_id)
                         continue
-                    has_concrete = False
-                    for ln in matching:
-                        stripped = ln.lstrip()
-                        if stripped.startswith(("- [ ]", "* [ ]")):
-                            continue
-                        if _PLACEHOLDER_RE.search(ln):
-                            continue
-                        remainder = id_rx.sub("", ln).strip(" |:-#*`\t")
-                        if len(remainder) >= 8:
-                            has_concrete = True
-                            break
-                    if not has_concrete:
+                    if not any(_has_concrete_proof_line(ln, id_rx) for ln in matching):
                         weak.append(req_id)
                 if missing:
                     _record(ac_mode, f"`{rel_plan}` AC proof missing verbatim ID(s): {', '.join(missing[:8])}.")
@@ -533,16 +741,23 @@ def check_plan_and_ticket(
     return {
         "failures": failures,
         "advisories": advisories,
-        "skip_code_checks": skip_code_checks,
     }
 
 
-def _build_compaction_capsule(repo_root: Path, scoped_paths: list[str]) -> str:
-    plans = _discover_active_plans(repo_root, scoped_paths)
+def _build_compaction_capsule(
+    repo_root: Path,
+    scoped_paths: list[str],
+    *,
+    baseline_created_at: float | None = None,
+) -> str:
+    plans = _discover_active_plans(repo_root, scoped_paths, baseline_created_at=baseline_created_at)
     if not plans:
-        init_dir = _resolve_active_initiative_dir(repo_root)
-        if init_dir is not None:
-            for pf in sorted(init_dir.rglob("*-plan.md")):
+        scan_dir = _resolve_active_initiative_dir(repo_root)
+        if scan_dir is None:
+            output_dir = _resolve_output_dir(repo_root)
+            scan_dir = output_dir if output_dir.is_dir() else None
+        if scan_dir is not None:
+            for pf in _iter_plan_files(scan_dir):
                 fm, _ = read_frontmatter_and_body(pf, repo_root)
                 if str(fm.get("status", "")).strip() == "in-progress":
                     leaf = _find_fleshed_leaf(pf.parent, pf, str(fm.get("ticket", "")), repo_root)
@@ -552,7 +767,7 @@ def _build_compaction_capsule(repo_root: Path, scoped_paths: list[str]) -> str:
         return ""
     plan_path, leaf_path = plans[0]
     fm, body = read_frontmatter_and_body(plan_path, repo_root)
-    rel = plan_path.relative_to(repo_root).as_posix() if repo_root in plan_path.parents else plan_path.name
+    rel = _to_scoped_rel(plan_path, repo_root)
     tickets_data = _load_tickets_toml(plan_path.parent)
     ticket_id = str(fm.get("ticket", "")).strip()
     entry = _entry_by_id(tickets_data, ticket_id) if tickets_data else None
@@ -578,7 +793,12 @@ def on_session_start(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
     if getattr(event, "source", "") not in ("compact", "resume"):
         return {}
     repo_root = Path(ctx["repo_root"])
-    capsule = _build_compaction_capsule(repo_root, [])
+    edits = list(ctx.get("session_edits") or [])
+    raw_created = ctx.get("baseline_created_at")
+    baseline_created_at = (
+        float(raw_created) if isinstance(raw_created, (int, float)) and not isinstance(raw_created, bool) else None
+    )
+    capsule = _build_compaction_capsule(repo_root, edits, baseline_created_at=baseline_created_at)
     return {"context": [capsule], "check_id": "method-context-survival"} if capsule else {}
 
 
@@ -589,7 +809,11 @@ def on_pre_compact(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
         return {}
     repo_root = Path(ctx["repo_root"])
     edits = list(ctx.get("session_edits") or [])
-    capsule = _build_compaction_capsule(repo_root, edits)
+    raw_created = ctx.get("baseline_created_at")
+    baseline_created_at = (
+        float(raw_created) if isinstance(raw_created, (int, float)) and not isinstance(raw_created, bool) else None
+    )
+    capsule = _build_compaction_capsule(repo_root, edits, baseline_created_at=baseline_created_at)
     return {"context": [capsule], "check_id": "method-pre-compact"} if capsule else {}
 
 
@@ -606,24 +830,24 @@ def on_stop(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
     repo_root = Path(ctx["repo_root"])
     scoped_paths = list(ctx.get("scoped_paths") or [])
     plan_only = bool(ctx.get("plan_only", False))
+    raw_created = ctx.get("baseline_created_at")
+    baseline_created_at = (
+        float(raw_created) if isinstance(raw_created, (int, float)) and not isinstance(raw_created, bool) else None
+    )
 
-    active = _discover_active_plans(repo_root, scoped_paths)
+    active = _discover_active_plans(repo_root, scoped_paths, baseline_created_at=baseline_created_at)
     if not active:
         return {}
 
     failures: list[str] = []
     advisories: list[str] = []
-    skip_code_checks = False
     for plan_path, leaf_path in active:
         res = check_plan_and_ticket(plan_path, leaf_path, repo_root, settings, plan_only=plan_only)
         failures.extend(res["failures"])
         advisories.extend(res["advisories"])
-        if res["skip_code_checks"]:
-            skip_code_checks = True
 
     return {
         "failures": failures,
         "advisories": advisories,
-        "skip_code_checks": skip_code_checks,
         "check_id": "method-ticket-gate",
     }

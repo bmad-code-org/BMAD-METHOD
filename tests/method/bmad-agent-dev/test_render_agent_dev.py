@@ -16,6 +16,7 @@ CONFIG_TEMPLATE = REPO / "skills/core-tools/bmad/assets/config.template.toml"
 DEV_SKILL = REPO / "skills/method/bmad-agent-dev"
 BUILD_SKILL = REPO / "skills/method/bmad-build"
 BUILD_AUTO_SKILL = REPO / "skills/method/bmad-build-auto"
+CODE_REVIEW_SKILL = REPO / "skills/method/bmad-code-review"
 
 SHARED_SCRIPTS = (
     "bmod_utils.py",
@@ -51,6 +52,7 @@ class DevAgentRenderTests(unittest.TestCase):
             text = md.read_text(encoding="utf-8")
             self.assertIsNone(RENDER_EXPR_RE.search(text), f"unrendered Jinja in {md.relative_to(snap)}: {text}")
             self.assertNotIn("{skill-root}", text, f"unsubstituted {{skill-root}} in {md.relative_to(snap)}")
+            self.assertNotIn("\n\n\n", text, f"collapsed triple newline in {md.relative_to(snap)}")
 
     def _cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -79,24 +81,30 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_path = snap / "references" / "build.md"
+        refactor_path = snap / "references" / "refactor.md"
+        debug_path = snap / "references" / "debug.md"
+        test_e2e_path = snap / "references" / "test-e2e.md"
         lenses_path = snap / "references" / "review-lenses.md"
         factory_path = snap / "references" / "factory-contract.md"
 
-        self.assertTrue(build_path.is_file())
-        self.assertTrue(lenses_path.is_file())
+        for p in (build_path, refactor_path, debug_path, test_e2e_path, lenses_path):
+            self.assertTrue(p.is_file(), f"missing rendered reference {p.name}")
         # Interactive mode omits auto-only factory-contract.md.
         self.assertFalse(factory_path.exists())
 
-        # workflow.md is thin and links to compiled references/build.md without inlining build steps.
+        # workflow.md is thin and links to compiled snapshot references (never raw source paths).
         self.assertIn("# Amelia — Builder", wf_text)
         self.assertIn("💻", wf_text)
-        self.assertIn(build_path.as_posix(), wf_text)
+        for p in (build_path, refactor_path, debug_path, test_e2e_path):
+            self.assertIn(p.as_posix(), wf_text)
+            self.assertNotIn((DEV_SKILL / "references" / p.name).as_posix(), wf_text)
         self.assertIn("bmad-code-review", wf_text)
         self.assertIn("bmad-walkthrough", wf_text)
         self.assertIn("bmad-retrospective", wf_text)
         self.assertIn("bmad-customize", wf_text)
         self.assertIn("`REFACTOR`:", wf_text)
         self.assertIn("`DEBUG`:", wf_text)
+        self.assertIn("`TEST`:", wf_text)
         self.assertIn((self.project.resolve() / "_bmad-output").as_posix(), wf_text)
         self.assertNotIn("_None._", wf_text)
         self.assertNotIn("Autonomous mode:", wf_text)
@@ -107,7 +115,17 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("Interactive Plan Gate", build_text)
         self.assertIn("Review (`quick`)", build_text)
         self.assertIn(lenses_path.as_posix(), build_text)
-        self.assertNotIn("stop-gate hooks", build_text)
+        self.assertIn("CONTRIBUTING.md", build_text)
+        self.assertIn("ARCHITECTURE.md", build_text)
+        self.assertIn("DESIGN.md", build_text)
+        self.assertIn("SECURITY.md", build_text)
+        self.assertIn("CODEOWNERS", build_text)
+        self.assertIn("git show <base>:REVIEW.md", build_text)
+        self.assertIn("Keep ticket refs, plan IDs, and workflow metadata out of source code.", build_text)
+        self.assertIn("backlog/", build_text)
+        self.assertIn("tickets.py mark <ref> blocked --blocked", build_text)
+        self.assertIn("NO_VCS", build_text)
+        self.assertIn("done_checkpoint", build_text)
         self.assertIn("Run up to 2 passes", build_text)
         # Dead branches compiled out.
         self.assertNotIn("Review (`thorough`)", build_text)
@@ -118,7 +136,20 @@ class DevAgentRenderTests(unittest.TestCase):
 
         lenses_text = lenses_path.read_text(encoding="utf-8")
         self.assertIn("skeptical adversarial reviewer", lenses_text)
+        self.assertIn("## Spec lenses", lenses_text)
+        self.assertIn("## Standards lenses", lenses_text)
+        self.assertIn("400 lines", lenses_text)
+        self.assertIn("auth gaps", lenses_text)
+        self.assertIn("missing regression coverage", lenses_text)
+        self.assertIn("author testimony", lenses_text)
         self.assertIn("An adequate change needs no findings.", lenses_text)
+
+        # Verify TEST (E2E) captures the 3 core black-box QA disciplines.
+        e2e_text = test_e2e_path.read_text(encoding="utf-8")
+        self.assertIn("twice with zero retries", e2e_text)
+        self.assertIn("xfail", e2e_text)
+        self.assertIn("Confirm the scenario list", e2e_text)
+        self.assertNotIn("factory-contract.md", e2e_text)
 
     def test_active_initiative_resolves_in_workflow_and_build(self):
         (self.project / "_bmad" / "custom" / "config.user.toml").write_text(
@@ -136,26 +167,52 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertNotIn("no active initiative", wf_text)
         self.assertIn(f"`{expected}/plan-<slug>.md`", build_text)
 
-    def test_auto_mode_strips_interactive_branches_and_includes_factory_contract(self):
+    def test_auto_mode_strips_interactive_branches_across_all_workflows(self):
         workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.mode=auto"])
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
+        debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
+        e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
         factory_path = snap / "references" / "factory-contract.md"
+        factory_text = factory_path.read_text(encoding="utf-8")
 
         self.assertTrue(factory_path.is_file())
         self.assertIn("Autonomous mode: skip greetings", wf_text)
         self.assertNotIn("Prefix replies with", wf_text)
         self.assertNotIn("No request:", wf_text)
+        self.assertNotIn("offer setup", wf_text)
 
-        self.assertIn(factory_path.as_posix(), build_text)
+        # Build auto mode: factory contract linked in Section 1, no GUI editor open, no interactive pauses.
+        sec1, _, _ = build_text.partition("## 2. Plan File")
+        self.assertIn(factory_path.as_posix(), sec1)
         self.assertIn("Ruling:", build_text)
-        self.assertIn("Try to open the newly written plan file for the user.", build_text)
+        self.assertIn("plan_checkpoint", build_text)
+        self.assertNotIn("Try to open the newly written plan file for the user.", build_text)
         self.assertNotIn("Interactive Plan Gate", build_text)
+        self.assertNotIn("stop and ask if `status: done`", build_text)
         self.assertNotIn("Review (`thorough`)", build_text)
         self.assertNotIn("cross-model", build_text)
+
+        # Factory contract includes ready-for-dev terminal status and JSON schema keys.
+        self.assertIn("status: ready-for-dev", factory_text)
+        for key in ('"plan"', '"status"', '"changed_files"', '"blocked_reason"', '"unverified_risks"'):
+            self.assertIn(key, factory_text)
+
+        # Refactor, debug, and test-e2e strip all interactive prompts and link factory-contract.md in auto mode.
+        for name, text in (("refactor", refactor_text), ("debug", debug_text), ("test-e2e", e2e_text)):
+            with self.subTest(reference=name):
+                self.assertIn(factory_path.as_posix(), text)
+                self.assertNotIn('workflow.mode == "interactive"', text)
+                self.assertNotIn("ask before", text)
+                self.assertNotIn("stop and ask", text)
+                self.assertNotIn("wait for confirmation", text)
+        self.assertIn("baseline_revision", refactor_text)
+        self.assertIn("baseline_revision", debug_text)
+        self.assertNotIn("Confirm the scenario list", e2e_text)
 
     def test_every_review_selector_value(self):
         for review in ("quick", "thorough", "none"):
@@ -164,17 +221,21 @@ class DevAgentRenderTests(unittest.TestCase):
                 snap = workflow.parent
                 self._assert_clean_snapshot(snap)
                 build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+                refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
+                debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
                 lenses_path = snap / "references" / "review-lenses.md"
 
                 if review == "none":
                     self.assertFalse(lenses_path.exists())
-                    self.assertNotIn("review-lenses.md", build_text)
+                    for txt in (build_text, refactor_text, debug_text):
+                        self.assertNotIn("review-lenses.md", txt)
                     self.assertNotIn("An adequate change needs no findings", build_text)
                     self.assertIn("## 4. Verify (2 passes)", build_text)
                 else:
                     self.assertTrue(lenses_path.is_file())
                     self.assertIn(f"Review (`{review}`)", build_text)
-                    self.assertIn(lenses_path.as_posix(), build_text)
+                    for txt in (build_text, refactor_text, debug_text):
+                        self.assertIn(lenses_path.as_posix(), txt)
                     self.assertIn("## 4. Verify and Bounded Review (2 passes)", build_text)
                     for other in {"quick", "thorough"} - {review}:
                         self.assertNotIn(f"Review (`{other}`)", build_text)
@@ -198,6 +259,9 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
+        debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
+        e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
         lenses_text = (snap / "references" / "review-lenses.md").read_text(encoding="utf-8")
 
         self.assertIn("- Check VPN connection", wf_text)
@@ -206,10 +270,14 @@ class DevAgentRenderTests(unittest.TestCase):
 
         self.assertIn("Run up to 4 passes", build_text)
         self.assertIn("after 4 passes", build_text)
-        self.assertIn("- `uv run ruff check`", build_text)
-        self.assertIn("- `uv run pytest -q`", build_text)
+        self.assertIn("4 passes", refactor_text)
+        self.assertIn("4 passes", debug_text)
+        for txt in (build_text, refactor_text, debug_text):
+            self.assertIn("- `uv run ruff check`", txt)
+            self.assertIn("- `uv run pytest -q`", txt)
         self.assertNotIn("Run scoped commands from `AGENTS.md`", build_text)
-        self.assertIn("Post build summary to #releases.", build_text)
+        for txt in (build_text, refactor_text, debug_text, e2e_text):
+            self.assertIn("Post build summary to #releases.", txt)
 
         self.assertIn("- **Tenant isolation:** enforce tenant_id on all SQL queries.", lenses_text)
 
@@ -275,7 +343,15 @@ class DevAgentRenderTests(unittest.TestCase):
                         f"{sibling.name}/references/{ref_name} drifted from bmad-agent-dev",
                     )
 
-        # bmad-build renders cleanly in interactive mode by default with zero hop.
+        # review-lenses.md inner body stays identical to bmad-code-review.
+        dev_lenses = (DEV_SKILL / "references" / "review-lenses.md").read_text(encoding="utf-8")
+        cr_lenses = (CODE_REVIEW_SKILL / "references" / "review-lenses.md").read_text(encoding="utf-8")
+        self.assertEqual(
+            dev_lenses,
+            f'{{% if workflow.review != "none" %}}\n{cr_lenses}{{% endif %}}\n',
+        )
+
+        # bmad-build renders deprecation notice in interactive mode and strips it in auto mode.
         build_wf = rs.render(self.project, BUILD_SKILL)
         self._assert_clean_snapshot(build_wf.parent)
         build_wf_text = build_wf.read_text(encoding="utf-8")
@@ -286,14 +362,22 @@ class DevAgentRenderTests(unittest.TestCase):
         )
         self.assertFalse((build_wf.parent / "references" / "factory-contract.md").exists())
 
-        # bmad-build-auto renders cleanly in auto mode by default with zero hop.
+        build_auto_override = rs.render(self.project, BUILD_SKILL, assignments=["workflow.mode=auto"])
+        self._assert_clean_snapshot(build_auto_override.parent)
+        self.assertNotIn("single-line notice", build_auto_override.read_text(encoding="utf-8"))
+
+        # bmad-build-auto omits deprecation notice in auto mode and shows it when overridden to interactive.
         auto_wf = rs.render(self.project, BUILD_AUTO_SKILL)
         self._assert_clean_snapshot(auto_wf.parent)
         auto_wf_text = auto_wf.read_text(encoding="utf-8")
-        self.assertIn("bmad-agent-dev", auto_wf_text)
+        self.assertNotIn("single-line notice", auto_wf_text)
         self.assertIn("Autonomous mode:", auto_wf_text)
         self.assertIn((auto_wf.parent / "references" / "build.md").as_posix(), auto_wf_text)
         self.assertTrue((auto_wf.parent / "references" / "factory-contract.md").is_file())
+
+        auto_interactive = rs.render(self.project, BUILD_AUTO_SKILL, assignments=["workflow.mode=interactive"])
+        self._assert_clean_snapshot(auto_interactive.parent)
+        self.assertIn("single-line notice", auto_interactive.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

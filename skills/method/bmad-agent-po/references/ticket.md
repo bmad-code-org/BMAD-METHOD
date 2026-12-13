@@ -70,6 +70,6 @@ Once the user approves full requirements and verification, run `tickets.py trace
 {% else %}
 Once the user approves full requirements and verification, run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) as an advisory check and `tickets.py trace <folder>` alongside `validate.md`. Fix genuine EARS or clarity gaps without fighting intentional user-approved wording. Then set `refined: true` and save via `write` (`board.md`) — or keep local until published.
 {% endif %}
-Report the file path and invite the user to start a fresh chat for `bmad-build` (or start it per `board.md`).
+Report the file path and invite the user to start a fresh chat for `bmad-agent-dev` (or start it per `board.md`).
 
 {{ workflow.refine_after }}

@@ -18,13 +18,23 @@ Compile fix-now findings and process lessons into specific, owned action items. 
 - **Remediation** — code fixes are written up as action items (or story-shaped work) for the normal dev loop to execute later. The retrospective does not run the dev loop itself.
 - **Spec reconciliation** — where the as-built diverges from the ticket, propose the reconciliation as an action item with the evidence attached. The human applies it to the ticket through `bmad-agent-po`; an uncertain interpretation is never written into a ticket automatically.
 
+## Compounding engineering
+
+Hard-won epic lessons decay if they stop at prose action items. Mine every ticket's plan (`## Code Review` entries, blockers / `blocked_reason`, rework), Phase 2 aggregate findings, and session logs (when present) to propose concrete repo updates that prevent repeat failures:
+
+- **Mechanical checks first** — a linter rule, `.pre-commit-config.yaml` hook, CI gate, or `_bmad/custom/hooks.toml` rule whenever the mistake is mechanically detectable.
+- **`REVIEW.md` and `CONTRIBUTING.md`** — `Always check` review invariants (with the safe alternative) or workflow, PR, and verification guardrails.
+- **`AGENTS.md`** — observed pitfalls, non-obvious commands, or trigger-gated pointers to new standards and ADRs (applied through `bmad-project-context` or an exact diff, keeping `AGENTS.md` lean).
+
+Cite the primary source (plan, `## Code Review` block, commit, or log) for every candidate. In interactive runs, show the exact proposed diff for each candidate and apply only what the user explicitly approves (never commit); in headless runs, propose only. Record each proposed update and its disposition in the retrospective document's Compounding updates section.
+
 ## Decision records
 
-Propose a decision as a decision record (ADR) when it is hard to reverse, surprising without context, and the result of a real trade-off, and no `adr-*.md` file or decisions-folder record already records it. Check each plan's `## Intent & Invariants` and `## Design & Files` (or legacy `<frozen-after-approval>` / `<intent-contract>` blocks, Design Notes, and Implementation Notes).
+Propose a decision as a decision record (ADR) when it is hard to reverse, surprising without context, and the result of a real trade-off, and no existing `adr-*.md`, `docs/adr/`, or `docs/decisions/` record already covers it. Check each plan's `## Intent & Invariants` and `## Design & Files` (or legacy `<frozen-after-approval>` / `<intent-contract>` blocks, Design Notes, and Implementation Notes).
 
 Write each approved record as one file, `adr-<decision-slug>.md`, with a title stating the decision and one paragraph (context, decision, why) naming the plan, the commit, and any governed `REQ` or `INV` IDs. Apply pragmatic ASD-STE100 technical prose: active voice, concrete verbs, short sentences up to 25 words, and no vague qualifiers. The why comes from the plan, the commit or a session log, and when none gives it the record says so, since a reason the retrospective supplies is later read as the team's.
 
-Place each record beside the code it governs, or in the repository's decisions folder (else `docs/decisions/`) when it is system-wide. Ask the user about each in interactive runs and write only the approved ones; a headless run only proposes; committing them is the user's concern. Planning documents are not ADRs.
+Place each record beside the code it governs, or in the repository's existing decisions folder when system-wide (using `docs/adr/` or `docs/decisions/` if already present, defaulting to `docs/decisions/` when neither exists). Ask the user about each in interactive runs and write only the approved ones; a headless run only proposes; committing them is the user's concern. Planning documents are not ADRs.
 
 In the retrospective document's Decision records section, record each proposed decision with its plan and commit, and whether the user approved it and which file was written; when no decision passes the test, record that.
 

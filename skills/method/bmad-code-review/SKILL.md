@@ -9,9 +9,9 @@ Replace `{project-root}` with the nearest folder holding `_bmad/` walking upward
 
 Append `--set` flags when the invocation asks for them:
 
-- `terse`, `fresh-context`, or `cross-model` review: `--set workflow.review=<value>`
+- `quick`, `thorough`, or `cross-model` review: `--set workflow.review=<value>`
 - Non-interactive, CI, bot, or another workflow calling without a human: `--set workflow.presentation=handoff`
-- `no-code` or coding-agent handoff: `--set workflow.fixes=handoff`; `report-only` or read-only: `--set workflow.fixes=report`; auto-apply patches: `--set workflow.fixes=apply`
+- `no-code` or coding-agent handoff block: `--set workflow.fixes=handoff`; `report-only` or read-only: `--set workflow.fixes=report`; auto-apply patches: `--set workflow.fixes=apply`
 
 ```bash
 uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2

@@ -92,7 +92,7 @@ class MethodHookChecksTest(unittest.TestCase):
                 },
             )
             self.assertEqual(res["failures"], [])
-            self.assertFalse(res["skip_code_checks"])
+            self.assertNotIn("skip_code_checks", res)
 
     def test_blocks_range_shorthand_placeholders_stale_status_done_and_missing_baseline(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -225,7 +225,7 @@ class MethodHookChecksTest(unittest.TestCase):
             )
             self.assertTrue(any("blocked_reason" in f for f in res_bad["failures"]))
 
-            # Blocked WITH blocked_reason -> passes and sets skip_code_checks=True!
+            # Blocked WITH blocked_reason -> passes cleanly (skips AC proof checks) without dead skip_code_checks key!
             plan.write_text(
                 '---\ntitle: "X"\nstatus: blocked\nblocked_reason: "Awaiting external API schema"\nbaseline_revision: "NO_VCS"\n---\n',
                 encoding="utf-8",
@@ -241,7 +241,7 @@ class MethodHookChecksTest(unittest.TestCase):
                 },
             )
             self.assertEqual(res_ok["failures"], [])
-            self.assertTrue(res_ok["skip_code_checks"])
+            self.assertNotIn("skip_code_checks", res_ok)
 
     def test_cleanly_skips_standalone_light_edits_and_interactive_plan_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -276,7 +276,7 @@ class MethodHookChecksTest(unittest.TestCase):
                 },
             )
             self.assertEqual(res_plan["failures"], [])
-            self.assertTrue(res_plan["skip_code_checks"])
+            self.assertNotIn("skip_code_checks", res_plan)
 
     def test_compaction_capsule_and_dynamic_core_discovery(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -386,6 +386,658 @@ class MethodHookChecksTest(unittest.TestCase):
             )
             res_pass = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
             self.assertEqual(res_pass.action, "allow")
+
+    def _init_git_repo_with_plugin(self, root: Path):
+        core_adapter = _load("core_hooks_adapter_for_method_test", CORE_HOOKS_DIR / "adapter.py")
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        for cmd in (
+            ["git", "init", "-q", "-b", "feat/test"],
+            ["git", "config", "user.email", "test@example.com"],
+            ["git", "config", "user.name", "Test"],
+            ["git", "config", "commit.gpgsign", "false"],
+        ):
+            subprocess.run(cmd, cwd=root, env=git_env, check=True, capture_output=True)
+        (root / "README.md").write_text("# demo\n", encoding="utf-8", newline="\n")
+        mod_scripts = root / "_bmad" / "method" / "scripts"
+        (mod_scripts / "hooks").mkdir(parents=True)
+        (mod_scripts / "frontmatter.py").write_bytes(
+            (REPO_ROOT / "skills" / "method" / "bmod-method" / "scripts" / "frontmatter.py").read_bytes()
+        )
+        (mod_scripts / "hooks" / "hook_checks_method.py").write_bytes(PLUGIN_PATH.read_bytes())
+        subprocess.run(["git", "add", "."], cwd=root, env=git_env, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-q", "--no-verify", "-m", "chore: init"],
+            cwd=root,
+            env=git_env,
+            check=True,
+            capture_output=True,
+        )
+        plugins = core_engine.discover_plugins(root)
+        return core_adapter, git_env, plugins
+
+    def test_verification_plan_does_not_shadow_verification_and_ac_proof(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tdir = root / "_bmad-output" / "epic-auth" / "tickets"
+            tdir.mkdir(parents=True)
+            (tdir / "tickets.toml").write_text(
+                '[[entry]]\nid = 1\ntitle = "Canonical build plan"\ntype = "story"\n'
+                'covers = ["E01-REQ-01"]\ninvariants = ["INV-1"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            plan = tdir / "story-canonical-plan.md"
+            plan.write_text(
+                "---\n"
+                'title: "Canonical build plan"\n'
+                'ticket: "1"\n'
+                "status: built\n"
+                'baseline_revision: "0123456789abcdef0123456789abcdef01234567"\n'
+                "context: []\n"
+                "---\n\n"
+                "## Intent & Invariants\nTraces E01-REQ-01, INV-1.\n\n"
+                "## Design & Files\n- src/auth.py\n\n"
+                "## Acceptance Criteria\n- E01-REQ-01: rotates tokens.\n\n"
+                "## Verification Plan\n- Run `pytest tests/test_auth.py` and `ruff check`.\n\n"
+                "## Verification & AC Proof\n"
+                "| ID | Implementation | Executed Test | Observed Result |\n"
+                "| --- | --- | --- | --- |\n"
+                "| E01-REQ-01 | src/auth.py:12 | pytest tests/test_auth.py::test_rotate | 1 passed |\n"
+                "| INV-1 | src/auth.py:30 | pytest tests/test_auth.py::test_inv1 | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-auth/tickets/story-canonical-plan.md", "src/auth.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertEqual(res["failures"], [])
+
+            # A plan containing ONLY `## Verification Plan` (no proof section) must STILL fail!
+            plan.write_text(
+                "---\n"
+                'title: "Canonical build plan"\n'
+                'ticket: "1"\n'
+                "status: built\n"
+                'baseline_revision: "0123456789abcdef0123456789abcdef01234567"\n'
+                "---\n\n"
+                "## Intent & Invariants\nTraces E01-REQ-01, INV-1.\n\n"
+                "## Verification Plan\n- Run pytest for E01-REQ-01 and INV-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_missing = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-auth/tickets/story-canonical-plan.md", "src/auth.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("missing `## Verification & AC Proof`" in f for f in res_missing["failures"]))
+
+    def test_post_commit_stop_and_gitignored_bmad_output_plans_are_verified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core_adapter, git_env, plugins = self._init_git_repo_with_plugin(root)
+            cfg = {"profile": "block", "max_loops": 2}
+
+            # 1. Tracked plan + code committed locally -> porcelain empty, Stop STILL blocks broken plan!
+            ev_start = core_adapter.parse_event(
+                "claude", "session_start", {"session_id": "post-commit", "cwd": str(root), "source": "startup"}
+            )
+            core_engine.run_session_start(ev_start, root, cfg, plugins)
+
+            pdir = root / "_bmad-output" / "epic-1" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-1-plan.md"
+            plan.write_text(
+                '---\ntitle: "S1"\nticket: ""\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            (root / "src.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "."], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: wip"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            self.assertEqual(core_engine.git_porcelain_z(root)[0], "")
+
+            ev_stop = core_adapter.parse_event("claude", "stop", {"session_id": "post-commit", "cwd": str(root)})
+            res_block = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_block.action, "block")
+            self.assertIn("in-progress", res_block.reason)
+
+            # Fix plan and commit -> Stop passes!
+            plan.write_text(
+                '---\ntitle: "S1"\nticket: ""\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n\n"
+                "## Verification & AC Proof\n"
+                "| AC-1 | src.py:1 | pytest tests/test_src.py::test_x | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            subprocess.run(["git", "add", "."], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "docs: complete plan"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            res_pass = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_pass.action, "allow")
+
+        # 2. Gitignored `_bmad-output/` plans modified after session start are caught via mtime fallback!
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core_adapter, git_env, plugins = self._init_git_repo_with_plugin(root)
+            (root / ".gitignore").write_text("_bmad-output/\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", ".gitignore"], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "chore: ignore output"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+
+            # Pre-existing old gitignored plan with older mtime must NOT trigger false blocks.
+            old_dir = root / "_bmad-output" / "epic-old" / "tickets"
+            old_dir.mkdir(parents=True)
+            old_plan = old_dir / "story-old-plan.md"
+            old_plan.write_text(
+                '---\ntitle: "Old"\nstatus: in-progress\nbaseline_revision: ""\n---\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            old_ts = old_plan.stat().st_mtime - 120
+            os.utime(old_plan, (old_ts, old_ts))
+
+            cfg = {"profile": "block", "max_loops": 2}
+            ev_start = core_adapter.parse_event(
+                "claude", "session_start", {"session_id": "ignored-s", "cwd": str(root), "source": "startup"}
+            )
+            core_engine.run_session_start(ev_start, root, cfg, plugins)
+
+            # Write new gitignored plan + commit code locally (git status clean, plan invisible to git!).
+            new_dir = root / "_bmad-output" / "epic-new" / "tickets"
+            new_dir.mkdir(parents=True)
+            new_plan = new_dir / "story-new-plan.md"
+            new_plan.write_text(
+                '---\ntitle: "New"\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-9.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            (root / "feature.py").write_text("ok = True\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "feature.py"], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: add feature"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            self.assertEqual(core_engine.git_porcelain_z(root)[0], "")
+
+            ev_stop = core_adapter.parse_event("claude", "stop", {"session_id": "ignored-s", "cwd": str(root)})
+            res_block = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_block.action, "block")
+            self.assertIn("story-new-plan.md", res_block.reason)
+            self.assertNotIn("story-old-plan.md", res_block.reason)
+
+            # Fix ONLY the gitignored plan (no git change) -> tree_hash changes, Stop re-checks and allows!
+            new_plan.write_text(
+                '---\ntitle: "New"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-9.\n\n"
+                "## Verification & AC Proof\n"
+                "| AC-9 | feature.py:1 | pytest tests/test_feature.py::test_ok | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_ok = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_ok.action, "allow")
+
+    def test_compaction_keeps_pre_compaction_dirty_plan_in_stop_scope_and_recovers_capsule(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core_adapter, _git_env, plugins = self._init_git_repo_with_plugin(root)
+            cfg = {"profile": "block", "max_loops": 2}
+
+            ev_start = core_adapter.parse_event(
+                "claude", "session_start", {"session_id": "compact-e2e", "cwd": str(root), "source": "startup"}
+            )
+            core_engine.run_session_start(ev_start, root, cfg, plugins)
+
+            pdir = root / "_bmad-output" / "epic-comp" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-comp-plan.md"
+            plan.write_text(
+                '---\ntitle: "Comp"\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-7.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+
+            # Compaction SessionStart must preserve baseline AND recover the active plan capsule without active_initiative.
+            ev_compact = core_adapter.parse_event(
+                "claude", "session_start", {"session_id": "compact-e2e", "cwd": str(root), "source": "compact"}
+            )
+            res_compact = core_engine.run_session_start(ev_compact, root, cfg, plugins)
+            self.assertEqual(res_compact.action, "advise")
+            self.assertIn("story-comp-plan.md", res_compact.additional_context)
+            self.assertIn("AC-7", res_compact.additional_context)
+
+            # Later edit another file without touching the plan again -> Stop MUST still block on stale plan!
+            (root / "later.py").write_text("v = 2\n", encoding="utf-8", newline="\n")
+            ev_stop = core_adapter.parse_event("claude", "stop", {"session_id": "compact-e2e", "cwd": str(root)})
+            res_stop = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_stop.action, "block")
+            self.assertIn("story-comp-plan.md", res_stop.reason)
+
+    def test_plan_only_allows_sofia_po_and_code_review_while_blocking_code_builds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core_adapter, _git_env, plugins = self._init_git_repo_with_plugin(root)
+            cfg = {"profile": "block", "max_loops": 2}
+
+            # 1. Sofia marking `done` and `dropped` (touching plan + tickets.toml, zero code edits).
+            tdir = root / "_bmad-output" / "epic-po" / "tickets"
+            tdir.mkdir(parents=True)
+            (tdir / "tickets.toml").write_text(
+                '[[entry]]\nid = 1\ntitle = "Done story"\ntype = "story"\ncovers = ["E01-REQ-01"]\n'
+                '[[entry]]\nid = 2\ntitle = "Dropped story"\ntype = "story"\ncovers = ["E01-REQ-02"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            done_plan = tdir / "story-done-plan.md"
+            done_plan.write_text(
+                '---\ntitle: "Done story"\nticket: "1"\nstatus: done\nbaseline_revision: "abcdef1"\n---\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            dropped_plan = tdir / "story-dropped-plan.md"
+            dropped_plan.write_text(
+                '---\nticket: "2"\nstatus: dropped\n---\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_po_done = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": [
+                        "_bmad-output/epic-po/tickets/story-done-plan.md",
+                        "_bmad-output/epic-po/tickets/story-dropped-plan.md",
+                        "_bmad-output/epic-po/tickets/tickets.toml",
+                    ],
+                    "plan_only": True,
+                },
+            )
+            self.assertEqual(res_po_done["failures"], [])
+
+            # 2. Sofia creating a `draft` backlog story (both explicit `status: draft` and omitted `status:`).
+            bdir = root / "_bmad-output" / "backlog"
+            bdir.mkdir(parents=True)
+            (bdir / "story-draft.md").write_text(
+                '---\nid: 10\ntitle: "Draft"\nstatus: draft\n---\n## Requirements\n- E01-REQ-05: draft.\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            (bdir / "story-nostatus.md").write_text(
+                '---\nid: 11\ntitle: "No status yet"\n---\n## Requirements\n- E01-REQ-06: pulled.\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_draft = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": [
+                        "_bmad-output/backlog/story-draft.md",
+                        "_bmad-output/backlog/story-nostatus.md",
+                    ],
+                    "plan_only": True,
+                },
+            )
+            self.assertEqual(res_draft["failures"], [])
+
+            # 3. `bmad-code-review` appending `## Code Review` to a legacy `built` plan without AC proof.
+            rev_plan = tdir / "story-legacy-plan.md"
+            rev_plan.write_text(
+                '---\ntitle: "Legacy"\nticket: "1"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces E01-REQ-01.\n\n"
+                "## Code Review\n- Reviewed diff; no blocking findings.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_review = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-po/tickets/story-legacy-plan.md"],
+                    "plan_only": True,
+                },
+            )
+            self.assertEqual(res_review["failures"], [])
+
+            # 4. Interactive Plan Gate with `tickets.toml` touched, verified end-to-end through `engine.run_stop_gate`.
+            ev_start = core_adapter.parse_event(
+                "claude", "session_start", {"session_id": "plan-gate", "cwd": str(root), "source": "startup"}
+            )
+            core_engine.run_session_start(ev_start, root, cfg, plugins)
+            (tdir / "tickets.toml").write_text(
+                '[[entry]]\nid = 3\ntitle = "Planned"\ntype = "story"\ncovers = ["E01-REQ-03"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            (tdir / "story-planned-plan.md").write_text(
+                '---\ntitle: "Planned"\nticket: "3"\nstatus: ready-for-dev\nbaseline_revision: "abcdef1"\n---\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            ev_stop = core_adapter.parse_event("claude", "stop", {"session_id": "plan-gate", "cwd": str(root)})
+            res_gate = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_gate.action, "allow")
+
+            # 5. Contrast: when source code WAS edited (`plan_only=False`), invalid/incomplete builds STILL block!
+            res_dev_done = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-po/tickets/story-done-plan.md", "src/app.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("status: done" in f for f in res_dev_done["failures"]))
+
+            res_dev_rev = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-po/tickets/story-legacy-plan.md", "src/app.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("missing `## Verification & AC Proof`" in f for f in res_dev_rev["failures"]))
+
+    def test_standalone_plan_prefix_files_are_recognized_everywhere(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_dir = root / "_bmad-output" / "init-alpha"
+            init_dir.mkdir(parents=True)
+            (root / "_bmad" / "custom").mkdir(parents=True)
+            (root / "_bmad" / "custom" / "config.user.toml").write_text(
+                '[core]\nactive_initiative = "init-alpha"\n', encoding="utf-8", newline="\n"
+            )
+
+            plan = init_dir / "plan-auth-refactor.md"
+            plan.write_text(
+                '---\ntitle: "Auth refactor"\nticket: ""\nstatus: in-progress\n'
+                'baseline_revision: ""\ncontext: ["src/auth.py"]\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+
+            # Direct scoped path check enforces plan invariants and status on `plan-*.md`.
+            res_direct = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/init-alpha/plan-auth-refactor.md", "src/auth.py"],
+                    "plan_only": False,
+                },
+            )
+            joined = "\n".join(res_direct["failures"])
+            self.assertIn("in-progress", joined)
+            self.assertIn("baseline_revision", joined)
+            self.assertIn("missing `## Verification & AC Proof`", joined)
+
+            # Context fallback discovery also finds `plan-*.md` when only code file is in scoped_paths.
+            res_ctx = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["src/auth.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("plan-auth-refactor.md" in f for f in res_ctx["failures"]))
+
+            # Compaction capsule also discovers `plan-*.md`.
+            cap_res = method_hook.on_session_start(
+                SimpleNamespace(source="compact"),
+                {"repo_root": root, "config": self._default_cfg()},
+            )
+            self.assertTrue(cap_res["context"])
+            self.assertIn("plan-auth-refactor.md", cap_res["context"][0])
+
+            # Valid `built` standalone `plan-*.md` passes cleanly.
+            plan.write_text(
+                '---\ntitle: "Auth refactor"\nticket: ""\nstatus: built\n'
+                'baseline_revision: "0123456789abcdef0123456789abcdef01234567"\ncontext: ["src/auth.py"]\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n\n"
+                "## Verification & AC Proof\n"
+                "| AC-1 | src/auth.py:10 | pytest tests/test_auth.py::test_refactor | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_ok = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/init-alpha/plan-auth-refactor.md", "src/auth.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertEqual(res_ok["failures"], [])
+
+    def test_placeholder_regex_avoids_false_positives_and_catches_real_placeholders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdir = root / "_bmad-output" / "epic-p" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-todo-plan.md"
+
+            # Valid proof citing `src/todo.py` and domain word `pending` / `placeholder` / `later` in prose must PASS!
+            plan.write_text(
+                '---\ntitle: "Todo queue"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1, AC-2, AC-3.\n\n"
+                "## Verification & AC Proof\n"
+                "| ID | Implementation | Executed Test | Observed Result |\n"
+                "| --- | --- | --- | --- |\n"
+                "| AC-1 | src/todo.py:42 | pytest tests/test_todo.py::test_create_todo | 1 passed |\n"
+                "| AC-2 | src/orders.py:88 | pytest tests/test_orders.py::test_pending | 1 passed (pending orders filtered) |\n"
+                "| AC-3 | src/input.tsx:14 | vitest test_placeholder_retry_later | 1 passed (renders placeholder text) |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_ok = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-p/tickets/story-todo-plan.md", "src/todo.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertEqual(res_ok["failures"], [])
+
+            # Standalone placeholder cells & unchecked checkboxes MUST still fail!
+            plan.write_text(
+                '---\ntitle: "Todo queue"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1, AC-2, AC-3, AC-4, AC-5.\n\n"
+                "## Verification & AC Proof\n"
+                "| AC-1 | src/a.py:1 | TBD | 1 passed |\n"
+                "| AC-2 | src/a.py:2 | TODO | 1 passed |\n"
+                "| AC-3 | src/a.py:3 | pytest tests/test_a.py | pending |\n"
+                "| AC-4 | src/a.py:4 | N/A | ... |\n"
+                "- [ ] AC-5 verified in src/todo.py\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_bad = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-p/tickets/story-todo-plan.md", "src/a.py"],
+                    "plan_only": False,
+                },
+            )
+            joined = "\n".join(res_bad["failures"])
+            for ac_id in ("AC-1", "AC-2", "AC-3", "AC-4", "AC-5"):
+                self.assertIn(ac_id, joined)
+
+    def test_traced_id_regex_supports_fr_nfr_r_c_and_dotted_sub_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdir = root / "_bmad-output" / "epic-ids" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-ids-plan.md"
+
+            # Proof only has parent `E01-REQ-01` (not dotted `E01-REQ-01.1`) and omits FR-1, NFR-2, R1, C2.
+            plan.write_text(
+                '---\ntitle: "IDs"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\n"
+                "Traces FR-1, NFR-2, R1, C2, E01-REQ-01, E01-REQ-01.1 (uses UTF-8 and SHA-256).\n\n"
+                "## Verification & AC Proof\n"
+                "| E01-REQ-01 | src/a.py:1 | pytest tests/test_a.py::test_parent | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_missing = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-ids/tickets/story-ids-plan.md", "src/a.py"],
+                    "plan_only": False,
+                },
+            )
+            joined = "\n".join(res_missing["failures"])
+            for req_id in ("FR-1", "NFR-2", "R1", "C2", "E01-REQ-01.1"):
+                self.assertIn(req_id, joined)
+            # Non-ID tokens like UTF-8 / SHA-256 must never be demanded!
+            self.assertNotIn("UTF-8", joined)
+            self.assertNotIn("SHA-256", joined)
+
+            # Covering every ID verbatim (including dotted sub-ID) passes cleanly.
+            plan.write_text(
+                '---\ntitle: "IDs"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\n"
+                "Traces FR-1, NFR-2, R1, C2, E01-REQ-01, E01-REQ-01.1.\n\n"
+                "## Verification & AC Proof\n"
+                "| FR-1 | src/a.py:1 | pytest tests/test_a.py::test_fr1 | 1 passed |\n"
+                "| NFR-2 | src/a.py:2 | pytest tests/test_a.py::test_nfr2 | 1 passed |\n"
+                "| R1 | src/a.py:3 | pytest tests/test_a.py::test_r1 | 1 passed |\n"
+                "| C2 | src/a.py:4 | pytest tests/test_a.py::test_c2 | 1 passed |\n"
+                "| E01-REQ-01 | src/a.py:5 | pytest tests/test_a.py::test_parent | 1 passed |\n"
+                "| E01-REQ-01.1 | src/a.py:6 | pytest tests/test_a.py::test_sub | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_ok = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-ids/tickets/story-ids-plan.md", "src/a.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertEqual(res_ok["failures"], [])
+
+    def test_absolute_output_folder_and_linked_worktree_user_config_fallback(self):
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            main_repo = base / "main-repo"
+            main_repo.mkdir()
+            external_out = base / "external-bmad-output"
+            init_dir = external_out / "init-wt"
+            init_dir.mkdir(parents=True)
+
+            for cmd in (
+                ["git", "init", "-q", "-b", "main"],
+                ["git", "config", "user.email", "test@example.com"],
+                ["git", "config", "user.name", "Test"],
+                ["git", "config", "commit.gpgsign", "false"],
+            ):
+                subprocess.run(cmd, cwd=main_repo, env=git_env, check=True, capture_output=True)
+            (main_repo / "README.md").write_text("# main\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "."], cwd=main_repo, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "chore: init"],
+                cwd=main_repo,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+
+            # Put personal config ONLY in main checkout (simulating gitignored config.user.toml) with absolute output_folder!
+            (main_repo / "_bmad" / "custom").mkdir(parents=True)
+            (main_repo / "_bmad" / "custom" / "config.user.toml").write_text(
+                f'[core]\noutput_folder = "{external_out.as_posix()}"\nactive_initiative = "init-wt"\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+
+            wt_dir = base / "linked-wt"
+            subprocess.run(
+                ["git", "worktree", "add", "-q", "-b", "feat/wt", str(wt_dir)],
+                cwd=main_repo,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+
+            # Linked worktree has no local config.user.toml, yet resolves main checkout's absolute output_folder & initiative!
+            resolved_out = method_hook._resolve_output_dir(wt_dir)
+            resolved_init = method_hook._resolve_active_initiative_dir(wt_dir)
+            self.assertEqual(resolved_out.resolve(), external_out.resolve())
+            self.assertIsNotNone(resolved_init)
+            assert resolved_init is not None
+            self.assertEqual(resolved_init.resolve(), init_dir.resolve())
+
+            # In-progress plan in external absolute output folder is discovered from the linked worktree!
+            plan = init_dir / "plan-wt-task.md"
+            plan.write_text(
+                '---\ntitle: "WT"\nstatus: in-progress\nbaseline_revision: "abcdef1"\ncontext: ["src/wt.py"]\n---\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            res = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": wt_dir,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["src/wt.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("plan-wt-task.md" in f for f in res["failures"]))
 
 
 if __name__ == "__main__":

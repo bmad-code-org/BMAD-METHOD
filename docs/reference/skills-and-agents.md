@@ -66,7 +66,7 @@ The BMad Method module ships six named agents:
 | [Sofia, Product Owner](../agents/sofia-po.md) | `bmad-agent-po` | Distill inputs into tickets, slice programs, initiatives, and epics into stories, track what is ready next, handle mid-flight changes, and sync with external trackers |
 | [Sally, UX Designer](../agents/sally-ux-designer.md) | `bmad-agent-ux-designer` | Design user psychology trigger maps, brand kits, visual direction, app screens and flows, websites, design-tool handoffs, and UX audits |
 | [Winston, System Architect](../agents/winston-architect.md) | `bmad-agent-architect` | Choose stacks, write system and epic architecture, weigh build-vs-buy, plan migrations, run security or readiness reviews, and record ADRs and postmortems |
-| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Plan, implement, test, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
+| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Plan, implement, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
 
 ### Optional Module Agents
 
@@ -191,9 +191,9 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
-| `bmad-code-review` | Review code changes in `terse`, `fresh-context`, or `cross-model` mode and triage findings | [Review a Change](../build/review-a-change.md) |
+| `bmad-code-review` | Review code changes in `quick`, `thorough`, or `cross-model` mode and triage findings | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
-| `bmad-retrospective` | Review a completed epic against its evidence and decide whether to accept it | [Finish an Epic](../learn/finish-an-epic.md) |
+| `bmad-retrospective` | Review a completed epic against its evidence, compound lessons into repo guardrails, and decide whether to accept it | [Finish an Epic](../learn/finish-an-epic.md) |
 | `bmad-build` | Direct slash-command interactive build runner (upgraded and integrated into `bmad-agent-dev`) | [Build a Change](../build/build-a-change.md) |
 | `bmad-build-auto` | Direct slash-command autonomous build runner (upgraded and integrated into `bmad-agent-dev` in `auto` mode) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
 

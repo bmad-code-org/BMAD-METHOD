@@ -206,6 +206,11 @@ def format_response(harness: str, event: str, decision: HookDecision) -> tuple[i
         if event == "stop":
             if decision.action == "block":
                 return 0, _dump({"decision": "continue", "reason": decision.reason}), ""
+            msg = decision.system_message or decision.additional_context
+            if decision.action == "advise" and msg:
+                # Antigravity Stop protojson schema allows only `decision` and `reason`;
+                # any decision other than "continue" allows stop without forcing a loop.
+                return 0, _dump({"decision": "allow", "reason": msg}), ""
             return 0, "{}\n", ""
         return 0, "{}\n", ""
 
@@ -278,6 +283,10 @@ def format_response(harness: str, event: str, decision: HookDecision) -> tuple[i
         if event == "stop":
             if decision.action == "block":
                 return 0, _dump({"followup_message": decision.reason}), ""
+            msg = decision.system_message or decision.additional_context
+            if decision.action == "advise" and msg:
+                # Surface advisory without `followup_message` so Cursor does not force a continuation loop.
+                return 0, _dump({"user_message": msg}), ""
             return 0, "{}\n", ""
 
     return 0, "", ""

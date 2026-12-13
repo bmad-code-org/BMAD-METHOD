@@ -233,9 +233,14 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
     env_max_loops = os.environ.get("BMAD_HOOKS_MAX_LOOPS", "").strip()
     if env_max_loops:
         try:
-            merged["max_loops"] = max(0, int(env_max_loops))
+            parsed_loops = int(env_max_loops)
         except ValueError:
             errors.append(f"BMAD_HOOKS_MAX_LOOPS: invalid integer {env_max_loops!r}")
+        else:
+            if parsed_loops < 0:
+                errors.append(f"BMAD_HOOKS_MAX_LOOPS: expected integer >= 0, got {parsed_loops!r}")
+            else:
+                merged["max_loops"] = parsed_loops
 
     val_errors, warnings = validate_hooks_config(merged)
     all_errors = list(dict.fromkeys([*errors, *val_errors]))

@@ -1,4 +1,4 @@
 [workflow]
 presentation = "handoff"
 fixes = "handoff"
-review = "terse"
+review = "quick"

@@ -8,7 +8,7 @@ sidebar:
 The core implementation skill is `bmad-agent-dev` (Amelia). Give her any expression of what you want — a sentence, an issue link, a spec, or a ticket from your tree — and she investigates your codebase and contracts, right-sizes the process (`LIGHT` or `HEAVY`), implements the change with behavior tests, verifies and reviews the result, and commits locally.
 
 :::note[Direct slash-command runners]
-`/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners (with a one-line notice pointing to `bmad-agent-dev`). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `REFACTOR`, `DEBUG`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
+`/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners (emitting a one-line notice pointing to `bmad-agent-dev` in interactive mode only). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `REFACTOR`, `DEBUG`, `TEST`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
 :::
 
 ## Size the Work
@@ -49,7 +49,7 @@ You can steer a single run in plain words or explicit options: `auto` / `unatten
 
 ### 3. Recon and `LIGHT` vs. `HEAVY` Triage
 
-Amelia reads any named ticket (`tickets.py find <ref>`), story file, existing plan (verifying its `ticket:` matches before resuming), `AGENTS.md`, governing `context:`/`companions:` (`DESIGN.md`, `EXPERIENCE.md`, architecture contracts), and prior sibling plans' intent and design sections. She traces live callers, DI/event bindings, and shared helpers before deciding how much process the change warrants:
+Amelia reads any named ticket (`tickets.py find <ref>`), story file, existing plan (verifying its `ticket:` matches before resuming), `AGENTS.md`, governing `context:`/`companions:`, triggered repo-native contracts (`CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`), and prior sibling plans' intent and design sections. She traces live callers, DI/event bindings, and shared helpers before deciding how much process the change warrants:
 
 | Tier | When it applies | What it does |
 | --- | --- | --- |
@@ -75,9 +75,9 @@ Once approved, Amelia marks ticketed work `in-progress` via `tickets.py mark <re
 
 She then runs up to `max_loops` (default `2`) verification and review passes with a 2-strike brake:
 
-- **Deterministic checks and hooks:** Runs `verify_commands` or scoped `AGENTS.md`/manifest checks plus cumulative tests, honoring repository lifecycle hooks configured in `_bmad/custom/hooks.toml` (ticket status, plan invariants, and verbatim AC proof at `Stop`, plus compaction context survival across Claude Code, Antigravity, Codex, and Cursor).
-- **Bounded review (`review` selector):** Defaults to `quick` (inline adversarial 8-lens pass over `git diff`, zero subagents, zero padded finding quotas). Set `thorough` for a single fresh-context blind pointer-only reviewer, or `none` for throwaway spikes and external orchestrator review loops.
-- **Exhausted loops:** If checks stay red after `max_loops`, Amelia records `status: blocked` with `blocked_reason` and failing output, and stops.
+- **Deterministic checks and hooks:** Runs `verify_commands` or single-gate commands from `AGENTS.md`, `Makefile`, `justfile`, repository manifests, or `.pre-commit-config.yaml` plus cumulative tests, honoring repository lifecycle hooks configured in `_bmad/custom/hooks.toml` (ticket status, plan invariants, and verbatim AC proof at `Stop`, plus compaction context survival across Claude Code, Antigravity, Codex, and Cursor).
+- **Bounded review (`review` selector):** Defaults to `quick` (inline adversarial 8-lens pass over all changes since `baseline_revision`, including staged and untracked files, honoring base-branch `REVIEW.md`, zero subagents, zero padded finding quotas). Set `thorough` for a single fresh-context blind pointer-only reviewer, or `none` for throwaway spikes and external orchestrator review loops.
+- **Exhausted loops:** If checks stay red after `max_loops`, Amelia records `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (with failing output) and stops.
 
 For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).
 
@@ -118,7 +118,7 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 | Skill | Purpose | Produces |
 | --- | --- | --- |
 | `bmad-agent-dev` | Plan, implement, test, and review any change or story interactively or in `auto` mode (this page) | Plan (on `HEAVY`), code, tests, AC proof, local commit |
-| `bmad-code-review` | Review any diff, PR, or branch with terse or blind pointer-only review ([Review a Change](./review-a-change.md)) | Triaged findings, `## Code Review` record, optional fixes |
+| `bmad-code-review` | Review any diff, PR, or branch with `quick`, `thorough`, or `cross-model` review ([Review a Change](./review-a-change.md)) | Triaged findings, `## Code Review` record, optional fixes |
 | `bmad-walkthrough` | Walk through a commit, PR, file, or directory step by step ([Walk Through a Change](./walk-through-a-change.md)) | Guided walkthrough and optional notes |
 | `bmad-agent-po` | Replan after a mid-flight scope change ([Learn and Adjust](../learn/learn-and-adjust.md#a-change-mid-flight)) | Updated requirements and stories |
 | `bmad-retrospective` | Judge a finished epic against its diff, plans, and criteria ([Finish an Epic](../learn/finish-an-epic.md)) | Retro report, action items, ADRs, verdict |

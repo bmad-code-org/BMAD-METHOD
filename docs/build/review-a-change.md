@@ -1,6 +1,6 @@
 ---
 title: 'Review a Change'
-description: Use bmad-code-review for a focused standalone review of a pull request, branch, commit, or built story with terse or blind fresh-context modes.
+description: Use bmad-code-review for a focused standalone review of a pull request, branch, commit, or built story with quick, thorough, or cross-model modes.
 sidebar:
   order: 3
 ---
@@ -26,14 +26,14 @@ Pass the spec, ticket, PR description, or stated goal whenever you have it so th
 ```
 
 ```text
-/bmad-code-review fresh-context Review ticket 2.3
+/bmad-code-review thorough Review ticket 2.3
 ```
 
 With no target named in `interactive` mode, `bmad-code-review` checks `tickets.py status` for tickets in `review` state, falls back to diffing a non-default branch against the default branch, or asks what to review. When given a ticket or plan carrying `baseline_revision`, it diffs every commit since that baseline and checks implementation and test coverage against traced `REQ`, `CAP`, `INV`, and `OKR` IDs without editing ticket files or changing `status`.
 
 ## What a Run Does
 
-`bmad-code-review` skips anything linters and typecheckers already enforce and inspects the diff, named caller files, tests, and contract across eight engineering lenses: AC/spec compliance, edge cases, concurrency/transactions/proxies, security, error handling, backwards compatibility, N+1/resource hygiene, and test validity (rejecting tautological tests, mock drift, and unexplained suppressions).
+On every review, `bmad-code-review` reads root and touched-directory `AGENTS.md` plus `REVIEW.md` from the base/default branch (`git show <base>:REVIEW.md`, falling back to the working tree or `.github/copilot-instructions.md`), honoring its `Always check` and `Skip` rules. It skips anything linters and typecheckers already enforce and inspects the diff, named caller files, tests, and contract across eight engineering lenses: AC/spec compliance, edge cases, concurrency/transactions/proxies, security, error handling, backwards compatibility, N+1/resource hygiene, and test validity (rejecting tautological tests, mock drift, and unexplained suppressions).
 
 Every candidate finding is verified independently against surrounding callers and guards before surviving triage:
 
@@ -42,7 +42,7 @@ Every candidate finding is verified independently against surrounding callers an
 - **`patch`:** Unambiguous in-scope defect or missing test introduced by this change.
 - **`follow-up`:** Genuine pre-existing bug outside this change's scope, or an unverified medium/high concern (noting what settles it).
 
-An adequate change needs no findings. When reviewing a ticket with a plan file, `bmad-code-review` appends a dated `### <date>` block under `## Code Review` containing the summary, unchecked decision/patch bullets, and any 1-line `Follow-ups:` bullets. It never changes `status` — marking a story `done` stays your decision.
+An adequate change needs no findings. During interactive `prompt` or `apply` runs on a ticket with an existing plan file, `bmad-code-review` appends a dated `### YYYY-MM-DD` block under `## Code Review` containing the summary, unchecked decision/patch bullets, and any 1-line `Follow-ups:` bullets. Read-only `fixes=report` and `fixes=handoff` runs leave the plan file and all repository files untouched. It never changes `status` — marking a story `done` stays your decision.
 
 ## Choose the Review Mode
 
@@ -50,11 +50,11 @@ Three review modes come built in (`workflow.review`):
 
 | Mode | What it runs |
 | --- | --- |
-| `terse` (default) | Single-pass inline review over the diff, callers, tests, and contract — fast, zero subagents, zero padded quotas |
-| `fresh-context` | One bounded blind reviewer subagent given pointers only (diff, named caller files, verbatim contract — no author summary) |
-| `cross-model` | Same blind pointer-only reviewer dispatched on a second model family when your host supports model selection (falls back cleanly to `fresh-context`) |
+| `quick` (default) | Single-pass inline review over the diff, callers, tests, `AGENTS.md`, base-branch `REVIEW.md`, and contract — fast, zero subagents, zero padded quotas |
+| `thorough` | One bounded blind reviewer subagent given pointers only (diff, named caller files, verbatim contract, `AGENTS.md`, base-branch `REVIEW.md` — no author summary) |
+| `cross-model` | Same blind pointer-only reviewer dispatched on a second model family when your host supports model selection (falls back cleanly to `thorough`) |
 
-Say `terse`, `fresh-context`, or `cross-model` in your prompt to override the mode for one run. Invoke `bmad-customize` to change defaults permanently or append project-specific rules to `workflow.extra_review_lenses`.
+Say `quick`, `thorough`, or `cross-model` in your prompt to override the mode for one run. Invoke `bmad-customize` to change defaults permanently or append project-specific rules to `workflow.extra_review_lenses`.
 
 ## Handle Patches and Automated Pipelines
 

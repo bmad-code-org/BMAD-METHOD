@@ -1,22 +1,22 @@
 ---
 title: "Preparing and Keeping a Repo Fit for Agents"
-when: "Agent-ready repos: consistency, hooks, small docs, ADRs"
-tags: [agent-readiness, consistency, hooks, adrs, refactoring, brownfield, quality, legacy]
+when: "Agent-ready repos: repo-native gates, lean AGENTS.md, hooks, ADRs"
+tags: [agent-readiness, consistency, hooks, pre-commit, contributing, review-md, adrs, refactoring, brownfield, quality, legacy]
 related: [method/greenfield-vs-brownfield, bmad-project-context/project-context, method/artifact-lifetime]
 ---
 
 # Preparing and Keeping a Repo Fit for Agents
 
-Agents mirror the codebase in front of them: inconsistent patterns, oversized files, missing tests, and bloated docs degrade every session.
+Agents mirror the codebase in front of them: inconsistent patterns, oversized files, missing deterministic checks, and bloated docs degrade every session.
 
 ## Four pillars
 
 - **Consistency:** Standardize repeated patterns; when a repo implements the same concern three ways, agents pick inconsistently across sessions.
-- **Lean `AGENTS.md` + deterministic hooks:** Hold only policies, non-obvious scoped commands, and pitfalls in `AGENTS.md` (`bmad-project-context/project-context`), and enforce fast lint, suppression, and test checks via `_bmad/custom/hooks.toml` (`bmad-customize`).
-- **Behavior-level tests:** Give agents fast confidence that changes preserve behavior (`bmad-agent-dev` adds tests alongside every change; install the Test Architect module `tea` when you need a full test strategy).
-- **Small cohesive files & ADRs:** Keep code modular and documentation limited to what code cannot explain — namely short ADRs (`adr-<slug>.md` beside governed code or in `docs/decisions/`) referenced from `AGENTS.md`.
+- **Lean `AGENTS.md` + repo-native standards:** Keep root `AGENTS.md` lean (~60–120 lines) via `bmad-project-context/project-context` with policies, non-obvious caveats, pitfalls, and 1-line trigger-gated pointers to repo-native standards (`CONTRIBUTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`).
+- **Repo-native deterministic gates + lean lifecycle hooks:** Enforce formatting, linting, typechecks, and tests through repo-native automation — `.pre-commit-config.yaml`, CI workflows, and a single-command verify runner (`Makefile`, `justfile`, or manifest script) matching CI — paired with lean BMad lifecycle hooks in `_bmad/custom/hooks.toml` (`bmad-customize`) for ticket-state, plan-invariant, and AC-proof checks.
+- **Behavior-level tests & small cohesive ADRs:** Give agents fast confidence through behavior tests (`bmad-agent-dev` writes tests alongside every change and offers `TEST` for black-box E2E suites; install `tea` for full test architecture). Keep code modular and record hard-to-reverse choices in short ADRs (`adr-<slug>.md` beside governed code or in `docs/adr/` / `docs/decisions/`) referenced from `AGENTS.md`.
 
 ## Remediation
 
 - If quality is low, ask Winston (`bmad-agent-architect`) for an `agent-readiness` assessment: deterministic telemetry (large files, churn hotspots, doc bloat, guardrails) → sequenced test-first cleanup backlog.
-- Run explicit refactoring passes at epic boundaries from `bmad-retrospective` findings as dedicated `bmad-agent-dev` changes.
+- Run explicit refactoring passes and compounding updates (`AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md`, pre-commit/CI checks, ADRs) at epic boundaries from `bmad-retrospective` findings as dedicated `bmad-agent-dev` changes.

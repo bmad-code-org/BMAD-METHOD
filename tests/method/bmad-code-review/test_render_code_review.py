@@ -54,6 +54,7 @@ class CodeReviewRenderTests(unittest.TestCase):
             self.assertIsNone(RENDER_EXPR_RE.search(text), f"unrendered Jinja in {rel}")
             self.assertNotIn("{skill-root}", text, f"unsubstituted {{skill-root}} in {rel}")
             self.assertNotIn("\n\n\n", text, f"collapsed triple newline in {rel}")
+            self.assertNotIn("{date}", text, f"unexplained literal {{date}} placeholder in {rel}")
 
     def test_default_render_is_lean_and_strips_empty_optional_sections(self):
         workflow_path = rs.render(self.project, CODE_REVIEW_SKILL)
@@ -67,8 +68,18 @@ class CodeReviewRenderTests(unittest.TestCase):
         self.assertIn(lenses_posix, workflow)
         self.assertIn("{plan_file}", workflow)
         self.assertIn("## Code Review", workflow)
+        self.assertIn("already exists on disk", workflow)
         self.assertIn("baseline_revision", workflow)
+        self.assertIn("On every review, read root and touched-directory `AGENTS.md`", workflow)
+        self.assertIn("git show <base>:REVIEW.md", workflow)
         self.assertIn("inline in one pass without launching subagents", workflow)
+
+        # Superior review-lenses features present.
+        self.assertIn("skeptical adversarial reviewer", lenses)
+        self.assertIn("## Spec lenses", lenses)
+        self.assertIn("## Standards lenses", lenses)
+        self.assertIn("400 lines", lenses)
+        self.assertIn("REVIEW.md", lenses)
 
         # Empty optional customization blocks compile completely out.
         self.assertNotIn("## On activation", workflow)
@@ -81,7 +92,7 @@ class CodeReviewRenderTests(unittest.TestCase):
         self.assertNotIn("second model family", workflow)
 
     def test_all_selector_combinations_render_expected_branches(self):
-        reviews = ("terse", "fresh-context", "cross-model")
+        reviews = ("quick", "thorough", "cross-model")
         presentations = ("interactive", "handoff")
         fixes_modes = ("prompt", "apply", "handoff", "report")
 
@@ -102,18 +113,24 @@ class CodeReviewRenderTests(unittest.TestCase):
                 lenses_posix = (snap / "references" / "review-lenses.md").as_posix()
                 self.assertIn(lenses_posix, workflow)
 
+                # AGENTS.md and base-branch REVIEW.md are read on every review.
+                self.assertIn("On every review, read root and touched-directory `AGENTS.md`", workflow)
+                self.assertIn("git show <base>:REVIEW.md", workflow)
+
                 # Review selector branch assertions.
-                if review == "terse":
+                if review == "quick":
                     self.assertIn("inline in one pass without launching subagents", workflow)
                     self.assertNotIn("blind reviewer subagent", workflow)
                     self.assertNotIn("second model family", workflow)
-                elif review == "fresh-context":
+                elif review == "thorough":
                     self.assertIn("blind reviewer subagent", workflow)
+                    self.assertIn("`AGENTS.md`, and base-branch `REVIEW.md`", workflow)
                     self.assertNotIn("inline in one pass without launching subagents", workflow)
                     self.assertNotIn("second model family", workflow)
                 else:
                     self.assertIn("blind reviewer subagent", workflow)
                     self.assertIn("second model family", workflow)
+                    self.assertIn("`AGENTS.md`, and base-branch `REVIEW.md`", workflow)
                     self.assertNotIn("inline in one pass without launching subagents", workflow)
 
                 # Presentation selector branch assertions.
@@ -126,26 +143,36 @@ class CodeReviewRenderTests(unittest.TestCase):
                     self.assertNotIn("offer to chunk the review", workflow)
                     self.assertIn("readers without file access have the full deliverable", workflow)
 
-                # Fixes selector branch assertions.
+                # Fixes selector branch assertions + true read-only enforcement.
                 if fixes == "handoff":
                     self.assertIn("Inspection-only run:", workflow)
                     self.assertIn("coding agent naming the base and head SHAs", workflow)
+                    self.assertIn("Leave `{plan_file}` and all repository files untouched.", workflow)
+                    self.assertNotIn("## Code Review", workflow)
                     self.assertNotIn("Apply every verified", workflow)
                 elif fixes == "report":
                     self.assertIn("Inspection-only run:", workflow)
-                    self.assertIn("Leave repository files untouched and end", workflow)
+                    self.assertIn("Leave repository files (including `{plan_file}`) untouched and end", workflow)
+                    self.assertIn("Leave `{plan_file}` and all repository files untouched.", workflow)
+                    self.assertNotIn("## Code Review", workflow)
                     self.assertNotIn("coding agent naming the base and head SHAs", workflow)
                     self.assertNotIn("Apply every verified", workflow)
                 elif fixes == "apply":
                     self.assertNotIn("Inspection-only run:", workflow)
                     self.assertIn("Apply every verified `patch` finding", workflow)
+                    self.assertIn("## Code Review", workflow)
+                    self.assertIn("already exists on disk", workflow)
                 else:
                     self.assertNotIn("Inspection-only run:", workflow)
                     if presentation == "interactive":
                         self.assertIn("(1) apply all patches and re-verify", workflow)
+                        self.assertIn("## Code Review", workflow)
+                        self.assertIn("already exists on disk", workflow)
                         self.assertNotIn("no human is present to confirm patches", workflow)
                     else:
                         self.assertIn("no human is present to confirm patches", workflow)
+                        self.assertIn("Leave `{plan_file}` and all repository files untouched.", workflow)
+                        self.assertNotIn("## Code Review", workflow)
                         self.assertNotIn("(1) apply all patches and re-verify", workflow)
 
     def test_optional_customization_overrides_render_when_set(self):
@@ -199,8 +226,11 @@ class CodeReviewRenderTests(unittest.TestCase):
 
     def test_invalid_selectors_halt_deterministically(self):
         invalid_cases = (
-            ("workflow.review=quick", "workflow.review must be terse, fresh-context, or cross-model, not quick"),
-            ("workflow.review=thorough", "workflow.review must be terse, fresh-context, or cross-model, not thorough"),
+            ("workflow.review=terse", "workflow.review must be quick, thorough, or cross-model, not terse"),
+            (
+                "workflow.review=fresh-context",
+                "workflow.review must be quick, thorough, or cross-model, not fresh-context",
+            ),
             ("workflow.presentation=ci", "workflow.presentation must be interactive or handoff, not ci"),
             ("workflow.fixes=auto", "workflow.fixes must be prompt, apply, handoff, or report, not auto"),
         )
@@ -246,6 +276,7 @@ class CodeReviewRenderTests(unittest.TestCase):
         self.assertIn("Headless run:", workflow)
         self.assertIn("Inspection-only run:", workflow)
         self.assertIn("inline in one pass without launching subagents", workflow)
+        self.assertNotIn("## Code Review", workflow)
 
     def test_skill_md_command_dispatches_cleanly(self):
         skill_md = (CODE_REVIEW_SKILL / "SKILL.md").read_text(encoding="utf-8")

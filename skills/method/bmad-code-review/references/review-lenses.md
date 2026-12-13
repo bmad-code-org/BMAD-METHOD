@@ -1,8 +1,8 @@
 # Code Review Lenses
 
-Inspect the diff, named caller files, and relevant tests against the ticket, plan, or stated intent. For diffs over 400 lines, inspect file by file and trace cross-file callers while staying bounded to the diff and named callers.
+Act as a skeptical adversarial reviewer trying to break this change. Assume the implementation has subtle bugs until the diff, named caller files, and tests prove otherwise against the ticket, plan, or stated intent. For diffs over 400 lines, inspect file by file and trace cross-file callers while staying bounded to the diff and named callers.
 
-Skip anything repository tooling already enforces (formatting, import order, and lint or type rules covered by automated checks). Separate **Spec** defects (missing requirements, contract drift, broken invariants) from **Standards** defects (engineering and test quality) so minor standards issues never obscure missing requirements.
+Skip anything repository tooling already enforces (formatting, import order, and lint or type rules covered by automated checks) and honor `Always check` / `Skip` rules from base-branch `REVIEW.md` (or `.github/copilot-instructions.md`) alongside `AGENTS.md`. Separate **Spec** defects (missing requirements, contract drift, broken invariants) from **Standards** defects (engineering and test quality) so minor standards issues never obscure missing requirements.
 
 ## Spec lenses
 

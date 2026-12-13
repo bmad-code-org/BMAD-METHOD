@@ -47,7 +47,7 @@ Pick the document from the blast radius, never from team size or time; start at 
 
 Each template's `description` and `not_for` state which altitude or job it fits, when to offer it, and what to offer instead.
 
-An epic's document gets its own run folder inside the epic's folder, `<epic folder>/<template id>-<slug>/` (for `arch-epic` on `epic-checkout`, `epic-checkout/arch-epic-checkout/`); pass that folder as the output path.
+An epic's document gets its own run folder inside the epic's folder, `<epic folder>/<template id>-<slug>/` (for `arch-epic` on `epic-checkout`, `epic-checkout/arch-epic-checkout/`); pass that folder as the output path. Standalone ADRs (`decision-record`) go in the repository's existing `docs/adr/` or `docs/decisions/` folder (preferring whichever already exists, else `docs/decisions/`) or beside governed code.
 
 ## Calling the engine
 

@@ -1,18 +1,18 @@
-{% if workflow.review not in ("terse", "fresh-context", "cross-model") %}
-  {{ halt("workflow.review must be terse, fresh-context, or cross-model, not " ~ workflow.review) }}
+{% if workflow.review not in ("quick", "thorough", "cross-model") %}
+{{ halt("workflow.review must be quick, thorough, or cross-model, not " ~ workflow.review) }}
 {% endif %}
 {% if workflow.presentation not in ("interactive", "handoff") %}
-  {{ halt("workflow.presentation must be interactive or handoff, not " ~ workflow.presentation) }}
+{{ halt("workflow.presentation must be interactive or handoff, not " ~ workflow.presentation) }}
 {% endif %}
 {% if workflow.fixes not in ("prompt", "apply", "handoff", "report") %}
-  {{ halt("workflow.fixes must be prompt, apply, handoff, or report, not " ~ workflow.fixes) }}
+{{ halt("workflow.fixes must be prompt, apply, handoff, or report, not " ~ workflow.fixes) }}
 {% endif %}
 # Code Review
 
 Review a code change against its ticket, plan, or stated intent and engineering lenses, verify every finding against real callers, and record or act on verified defects.
 {% if workflow.fixes in ("handoff", "report") %}
 
-Inspection-only run: leave source and test files untouched, and skip builds, tests, and quality gates.
+Inspection-only run: leave all repository files (including `{plan_file}`) untouched, and skip builds, tests, and quality gates.
 {% endif %}
 {% if workflow.presentation == "handoff" %}
 
@@ -56,7 +56,9 @@ When no target was named, check in order and stop at the first match:
 When no target was named, diff the current non-default branch against the default branch; if `HEAD` is on the default branch, stop and report that no review target was identified.
 {% endif %}
 
-For a ticket ref or a `{plan_file}` with frontmatter `ticket`, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>` to resolve `{ticket_file}` (story file, else epic file plus entry fields) and `{plan_file}`. Read `{ticket_file}`, `{plan_file}`, any `{plan_file}` frontmatter `context:` files, and root or touched-directory `AGENTS.md` (or equivalent).
+On every review, read root and touched-directory `AGENTS.md` (or equivalent), plus `REVIEW.md` from the base/default branch (`git show <base>:REVIEW.md`, falling back to the working tree if local-only, else `.github/copilot-instructions.md`), honoring its `Always check` and `Skip` rules. Read `CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, or `SECURITY.md` when triggered by the changed files.
+
+For a ticket ref or a `{plan_file}` with frontmatter `ticket`, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>` to resolve `{ticket_file}` (story file, else epic file plus entry fields) and `{plan_file}`. Read `{ticket_file}`, any existing `{plan_file}` (do not create one if absent), and any `{plan_file}` frontmatter `context:` files.
 
 Open `{ticket_file}` `sources:` or `companions:` only for cited sections, and keep all ticket files untouched. Assemble the verbatim contract: traced `REQ`, `CAP`, `INV`, and `OKR` IDs (noting any undeclared ID), acceptance criteria or frozen intent block, or the user's stated goal.
 
@@ -71,9 +73,9 @@ If the diff exceeds about 3,000 lines, offer to chunk the review by file group a
 {% endif %}
 
 ## 2. Run review
-{% if workflow.review == "terse" %}
+{% if workflow.review == "quick" %}
 
-Read `{{ rendered("references/review-lenses.md") }}` and inspect the diff, named caller files, relevant tests, and contract inline in one pass without launching subagents.
+Read `{{ rendered("references/review-lenses.md") }}` and inspect the diff, named caller files, relevant tests, `AGENTS.md`, base-branch `REVIEW.md` (or `.github/copilot-instructions.md`), and contract inline in one pass without launching subagents.
 {% else %}
 
 Stage the diff to a unique temp file outside the repo when needed, then launch one synchronous blind reviewer subagent with pointers only:
@@ -82,7 +84,7 @@ Stage the diff to a unique temp file outside the repo when needed, then launch o
 - Target model: dispatch on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
 {% endif %}
 - Instructions: `{{ rendered("references/review-lenses.md") }}`
-- Pointers: the diff path (or exact `git diff` range), named caller files, and verbatim ticket or plan contract.
+- Pointers: the diff path (or exact `git diff` range), named caller files, verbatim ticket or plan contract, `AGENTS.md`, and base-branch `REVIEW.md` (or `.github/copilot-instructions.md`) when present.
 - Constraints: omit your own hypotheses or author rationale; inspection only (no file edits, skills, or nested subagents).
 
 If subagents are unavailable, read `{{ rendered("references/review-lenses.md") }}` inline and note that isolated review was unavailable.
@@ -101,14 +103,19 @@ Keep **Spec** defects ahead of **Standards** defects, ordered by impact (`high`:
 ## 4. Record and present
 
 Keep ticket and plan `status` unchanged; only the user or orchestrator marks a ticket `done`.
+{% if workflow.fixes == "apply" or (workflow.fixes == "prompt" and workflow.presentation == "interactive") %}
 
-When `{plan_file}` is set, append a dated `### {date}` block under `## Code Review` (creating the section at the end if absent) before applying fixes:
+When `{plan_file}` is set and already exists on disk (never create a new plan file), append a dated `### YYYY-MM-DD` block under `## Code Review` (creating the section at the end if absent) before applying fixes:
 
 - Summary line (`Clean review — no defects found.` or counts by bucket)
 - Unchecked `- [ ] [Review][Decision]` and `- [ ] [Review][Patch]` bullets (Spec first, then Standards) with `[file:line]` and traced IDs
 - One-line `Follow-ups:` bullets inside the same block when genuine out-of-scope issues exist
 
 Present the summary in chat with clickable file links (keeping `[file:line]` inside `{plan_file}`), listing Spec before Standards, or stating plainly that no defects were found.
+{% else %}
+
+Leave `{plan_file}` and all repository files untouched. Present the summary in chat with clickable file links, listing Spec before Standards, or stating plainly that no defects were found.
+{% endif %}
 {% if workflow.presentation == "handoff" %}
 
 Include every `decision-needed` item (with options and recommendation), `patch` item (with location and fix), and `Follow-ups:` bullet directly in the response text so readers without file access have the full deliverable.
@@ -123,16 +130,16 @@ If `decision-needed` items exist, walk through them with their options and wait 
 Write one self-contained Markdown handoff block for a coding agent naming the base and head SHAs (or uncommitted state on base). For each `patch` finding, state the defect, evidence, touched files or symbols, expected outcome, and verification check; list unresolved `decision-needed` items and `Follow-ups:` separately as out of scope. Because no checks ran, do not claim a fix works or a test passed.
 {% elif workflow.fixes == "report" %}
 
-Leave repository files untouched and end after presenting the report (and updating `{plan_file}` when set).
+Leave repository files (including `{plan_file}`) untouched and end after presenting the report.
 {% elif workflow.fixes == "apply" %}
 
-Apply every verified `patch` finding without touching `decision-needed` or `Follow-ups:` items. Run relevant scoped checks and tests after editing, check off applied patch bullets in `{plan_file}` when set, and summarize what changed and what ran.
+Apply every verified `patch` finding without touching `decision-needed` or `Follow-ups:` items. Run relevant scoped checks and tests after editing, check off applied patch bullets in `{plan_file}` when it exists on disk, and summarize what changed and what ran.
 {% elif workflow.presentation == "interactive" %}
 
-When verified `patch` findings exist, ask whether to (1) apply all patches and re-verify, (2) walk through each patch individually, or (3) leave them recorded as-is, and wait for the user's choice. When applying, check off completed patch bullets in `{plan_file}` if set and report verification results.
+When verified `patch` findings exist, ask whether to (1) apply all patches and re-verify, (2) walk through each patch individually, or (3) leave them recorded as-is, and wait for the user's choice. When applying, check off completed patch bullets in `{plan_file}` when it exists on disk and report verification results.
 {% else %}
 
-Because no human is present to confirm patches, leave repository files untouched and keep each verified `patch` finding in the report with its exact location and concrete fix.
+Because no human is present to confirm patches, leave all repository files (including `{plan_file}`) untouched and keep each verified `patch` finding in the report with its exact location and concrete fix.
 {% endif %}
 
 To change persistent review defaults (`workflow.review`, `workflow.presentation`, `workflow.fixes`, `workflow.extra_review_lenses`), invoke the `bmad-customize` skill.

@@ -1427,12 +1427,12 @@
   {
     "id": "qa-review-depth",
     "suite": "full-install",
-    "input": "Use bmad help: How do the review modes in `bmad-agent-dev` (`quick`, `thorough`, `none`) and `bmad-code-review` (`terse`, `fresh-context`, `cross-model`) differ, and when is `bmad-walkthrough` better?",
+    "input": "Use bmad help: How do the review modes in `bmad-agent-dev` (`quick`, `thorough`, `none`) and `bmad-code-review` (`quick`, `thorough`, `cross-model`) differ, and when is `bmad-walkthrough` better?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic method/review-choices` (or `method/validation-skills`).",
-      "Explains `bmad-agent-dev`'s `quick` (default inline adversarial 8-lens pass), `thorough` (fresh-context blind subagent), and `none` vs `bmad-code-review`'s `terse` / `fresh-context` / `cross-model`, and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
+      "Explains `bmad-agent-dev`'s `quick` (default inline adversarial 8-lens pass), `thorough` (fresh-context blind subagent), and `none` vs `bmad-code-review`'s `quick` / `thorough` / `cross-model`, and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
     ],
     "files": [
       {

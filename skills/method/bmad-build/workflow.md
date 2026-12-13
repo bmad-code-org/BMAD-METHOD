@@ -8,8 +8,10 @@
 {{ halt("workflow.max_loops must be at least 1, not " ~ workflow.max_loops) }}
 {% endif %}
 # Direct Build Runner
+{% if workflow.mode == "interactive" %}
 
 Open with a single-line notice telling the user that this build flow has been upgraded and is now integrated into `bmad-agent-dev` (Amelia), where all dev capabilities live, then run the build immediately.
+{% endif %}
 {% if workflow.activation_steps_prepend %}
 
 Run first in order:

@@ -51,6 +51,11 @@ description = "Reproduce, isolate root cause, and fix a bug"
 prompt = "Read `{skill-root}/references/debug.md` fully and follow it."
 
 [[agent.menu]]
+code = "TEST"
+description = "Write black-box E2E, API, or browser regression tests without altering product code"
+prompt = "Read `{skill-root}/references/test-e2e.md` fully and follow it."
+
+[[agent.menu]]
 code = "REVIEW"
 description = "Run a standalone code review on a PR, branch, diff, or built ticket"
 skill = "bmad-code-review"
@@ -72,25 +77,26 @@ skill = "bmad-customize"
 
 [workflow]
 # Execution mode: "interactive" (pauses after writing a HEAVY plan) or "auto" (runs end-to-end).
-# Any other value halts the render. Lands in workflow.md and references/build.md.
+# Any other value halts the render. Lands in workflow.md and references/{build,refactor,debug,test-e2e}.md.
 mode = "interactive"
 
 # Maximum verify-and-review repair iterations (integer >= 1) before marking status: blocked.
-# Lands in workflow.md and references/build.md.
+# Lands in workflow.md and references/{build,refactor,debug}.md.
 max_loops = 2
 
 # Built-in review pass: "quick" (inline 8-lens adversarial diff review), "thorough" (one fresh-context
 # blind reviewer), or "none" (skip review, e.g. for external orchestrators). Any other value halts the render.
-# Lands in workflow.md, references/build.md, and references/review-lenses.md.
+# Lands in workflow.md and references/{build,refactor,debug,review-lenses}.md.
 review = "quick"
 
 # Explicit lint, typecheck, and test commands; empty auto-discovers from AGENTS.md or repository manifests.
-# Lands in references/build.md.
+# Lands in references/{build,refactor,debug}.md.
 verify_commands = []
 
-# Additional team review lenses appended to references/review-lenses.md when review != "none"; empty renders nothing.
+# Additional team review lenses appended to references/review-lenses.md when review != "none"
+# (literal rules or `file:` paths/globs under {project-root}); empty renders nothing.
 extra_review_lenses = []
 
-# Optional instruction run after a build finishes cleanly; empty renders nothing.
-# Lands in references/build.md.
+# Optional instruction run after a build, refactor, debug, or test run finishes cleanly; empty renders nothing.
+# Lands in references/{build,refactor,debug,test-e2e}.md.
 on_complete = ""

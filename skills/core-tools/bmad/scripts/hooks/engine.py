@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ if _HOOKS_DIR not in sys.path:
     sys.path.insert(0, _HOOKS_DIR)
 
 from adapter import HookDecision, HookEvent  # noqa: E402
+from config import PROFILES, _find_worktree_counterpart  # noqa: E402
 
 _MAX_EXTRA_UNTRACKED_HASH_FILES = 64
 _MAX_HASH_FILE_BYTES = 256 * 1024
@@ -249,24 +251,101 @@ def snapshot_dirty_fingerprints(repo_root: Path) -> dict[str, str]:
     return fingerprints
 
 
+def git_head_sha(repo_root: Path) -> str:
+    res = run_git(["rev-parse", "--verify", "HEAD"], repo_root)
+    if res is not None and res.returncode == 0:
+        return res.stdout.strip()
+    return ""
+
+
+def git_committed_since(repo_root: Path, baseline_head: str | None, current_head: str) -> list[str]:
+    """Return POSIX repo-relative paths modified by commits between `baseline_head` and `current_head`."""
+    if not current_head or baseline_head is None or baseline_head == current_head:
+        return []
+    if baseline_head == "":
+        res = run_git(
+            ["diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", current_head],
+            repo_root,
+        )
+    else:
+        res = run_git(["diff", "--name-only", "-z", baseline_head, current_head], repo_root)
+    if res is None or res.returncode != 0 or not res.stdout:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw_path in res.stdout.split("\0"):
+        norm = raw_path.replace("\\", "/").strip()
+        if norm and norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+    return out
+
+
+def _dedupe_paths(*groups: list[str]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for group in groups:
+        for rel in group:
+            norm = rel.replace("\\", "/")
+            if norm and norm not in seen:
+                seen.add(norm)
+                out.append(norm)
+    return out
+
+
+def _resolve_target_path(repo_root: Path, rel: str) -> Path:
+    p = Path(rel)
+    return p if p.is_absolute() else (repo_root / p)
+
+
+def _write_baseline_handle(handle: Any, head_sha: str, snap: dict[str, str]) -> None:
+    try:
+        fs_now = os.fstat(handle.fileno()).st_mtime
+    except OSError:
+        fs_now = time.time()
+    payload = {
+        "ts": int(fs_now),
+        "created_at": fs_now,
+        "head_sha": head_sha,
+        "files": snap,
+    }
+    handle.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+
+
 def ensure_session_baseline(repo_root: Path, session_id: str, harness: str, *, force_refresh: bool = False) -> None:
     baseline_path = session_baseline_path(repo_root, session_id, harness)
     if not force_refresh and baseline_path.is_file():
         return
     snap = snapshot_dirty_fingerprints(repo_root)
-    payload = {"ts": int(time.time()), "files": snap}
+    head_sha = git_head_sha(repo_root)
     if force_refresh:
-        atomic_write_json(baseline_path, payload)
+        tmp: Path | None = None
+        replaced = False
+        try:
+            baseline_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = baseline_path.parent / f".{baseline_path.name}.{secrets.token_hex(6)}.tmp"
+            with tmp.open("w", encoding="utf-8", newline="\n") as handle:
+                _write_baseline_handle(handle, head_sha, snap)
+            os.replace(tmp, baseline_path)
+            replaced = True
+        except OSError:
+            return
+        finally:
+            if tmp is not None and not replaced:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
         return
     try:
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
         with baseline_path.open("x", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+            _write_baseline_handle(handle, head_sha, snap)
     except (FileExistsError, OSError):
         return
 
 
-def load_session_baseline(repo_root: Path, session_id: str, harness: str) -> dict[str, str] | None:
+def load_session_baseline_record(repo_root: Path, session_id: str, harness: str) -> dict[str, Any] | None:
     baseline_path = session_baseline_path(repo_root, session_id, harness)
     if not baseline_path.is_file():
         return None
@@ -274,7 +353,25 @@ def load_session_baseline(repo_root: Path, session_id: str, harness: str) -> dic
     files = data.get("files")
     if not isinstance(files, dict):
         return None
-    return {str(k): str(v) for k, v in files.items()}
+    raw_created = data.get("created_at")
+    if isinstance(raw_created, (int, float)) and not isinstance(raw_created, bool):
+        created_at: float | None = float(raw_created)
+    else:
+        raw_ts = data.get("ts")
+        created_at = float(raw_ts) if isinstance(raw_ts, (int, float)) and not isinstance(raw_ts, bool) else None
+    raw_head = data.get("head_sha")
+    head_sha = str(raw_head) if isinstance(raw_head, str) else None
+    return {
+        "files": {str(k): str(v) for k, v in files.items()},
+        "head_sha": head_sha,
+        "created_at": created_at,
+        "ts": data.get("ts"),
+    }
+
+
+def load_session_baseline(repo_root: Path, session_id: str, harness: str) -> dict[str, str] | None:
+    record = load_session_baseline_record(repo_root, session_id, harness)
+    return record["files"] if record is not None else None
 
 
 def detect_changed_since_baseline(repo_root: Path, baseline: dict[str, str] | None) -> list[str]:
@@ -303,8 +400,12 @@ def compute_tree_hash(
     porcelain: str,
     untracked: list[str],
     scoped_paths: list[str],
+    *,
+    head_sha: str = "",
 ) -> str:
     h = hashlib.sha256()
+    if head_sha:
+        h.update(f"head:{head_sha}\0".encode("utf-8", errors="replace"))
     h.update(porcelain.encode("utf-8", errors="replace"))
     for diff_args in (["diff", "--cached"], ["diff"]):
         res = run_git(diff_args, repo_root)
@@ -313,10 +414,10 @@ def compute_tree_hash(
             h.update(res.stdout.encode("utf-8", errors="replace"))
     scoped_set = set(scoped_paths)
     for rel in sorted(scoped_set):
-        _hash_file_into(h, f"scoped:{rel}", repo_root / rel)
+        _hash_file_into(h, f"scoped:{rel}", _resolve_target_path(repo_root, rel))
     extra = [rel for rel in sorted(untracked) if rel not in scoped_set]
     for rel in extra[:_MAX_EXTRA_UNTRACKED_HASH_FILES]:
-        _hash_file_into(h, f"untracked:{rel}", repo_root / rel)
+        _hash_file_into(h, f"untracked:{rel}", _resolve_target_path(repo_root, rel))
     return h.hexdigest()[:16]
 
 
@@ -398,10 +499,173 @@ def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[
     return merged
 
 
-def _is_plan_or_doc_only(rel_paths: list[str]) -> bool:
+def discover_plugin_scoped_paths(plugins: list[Any], event: Any, ctx: dict[str, Any]) -> list[str]:
+    """Collect optional extra scoped paths (e.g. gitignored artifacts) from plugins with fail-open isolation."""
+    extra: list[str] = []
+    seen: set[str] = set()
+    for plugin in plugins:
+        fn = getattr(plugin, "discover_scoped_paths", None)
+        if not callable(fn):
+            continue
+        try:
+            res = fn(event, ctx)
+        except Exception as exc:  # noqa: BLE001 — fail open per plugin
+            if debug_enabled():
+                name = getattr(plugin, "PLUGIN_NAME", getattr(plugin, "__name__", "plugin"))
+                sys.stderr.write(
+                    f"[bmad-hooks] plugin {name}.discover_scoped_paths error: {type(exc).__name__}: {exc}\n"
+                )
+            continue
+        if isinstance(res, list):
+            for item in res:
+                if isinstance(item, str) and item.strip():
+                    norm = item.replace("\\", "/")
+                    if norm not in seen:
+                        seen.add(norm)
+                        extra.append(norm)
+    return extra
+
+
+def _plugin_accepts_metadata_path(plugins: list[Any], rel_path: str, ctx: dict[str, Any]) -> bool:
+    for plugin in plugins:
+        fn = getattr(plugin, "is_metadata_path", None)
+        if not callable(fn):
+            continue
+        try:
+            if fn(rel_path, ctx):
+                return True
+        except Exception as exc:  # noqa: BLE001 — fail open per plugin
+            if debug_enabled():
+                name = getattr(plugin, "PLUGIN_NAME", getattr(plugin, "__name__", "plugin"))
+                sys.stderr.write(f"[bmad-hooks] plugin {name}.is_metadata_path error: {type(exc).__name__}: {exc}\n")
+            continue
+    return False
+
+
+def _resolve_core_output_dir(repo_root: Path) -> Path:
+    """Resolve `core.output_folder` from `_bmad/` config layers (with linked-worktree user fallback)."""
+    merged_core: dict[str, Any] = {}
+    local_user = repo_root / "_bmad" / "custom" / "config.user.toml"
+    user_cfg: Path | None = local_user if local_user.is_file() else None
+    if user_cfg is None:
+        counterpart = _find_worktree_counterpart(repo_root)
+        if counterpart is not None:
+            cand = counterpart / "_bmad" / "custom" / "config.user.toml"
+            if cand.is_file():
+                user_cfg = cand
+    for cfg_file in (
+        repo_root / "_bmad" / "config.toml",
+        repo_root / "_bmad" / "custom" / "config.toml",
+        user_cfg,
+    ):
+        if cfg_file is None or not cfg_file.is_file():
+            continue
+        try:
+            data = tomllib.loads(cfg_file.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            continue
+        core = data.get("core")
+        if isinstance(core, dict):
+            merged_core.update(core)
+    raw_output = str(merged_core.get("output_folder") or "_bmad-output").strip()
+    expanded = raw_output.replace("{project-root}", str(repo_root))
+    out = Path(expanded).expanduser()
+    if not out.is_absolute():
+        out = repo_root / out
+    return out
+
+
+def _is_under_dir(path: Path, parent: Path) -> bool:
+    try:
+        path.resolve().relative_to(parent.resolve())
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _is_plan_or_doc_only(
+    rel_paths: list[str],
+    *,
+    repo_root: Path | None = None,
+    output_dir: Path | None = None,
+    plugins: list[Any] | None = None,
+    ctx: dict[str, Any] | None = None,
+) -> bool:
     if not rel_paths:
         return False
-    return all(Path(rel).suffix.lower() in _PLAN_DOC_EXTENSIONS for rel in rel_paths)
+    effective_output = output_dir
+    if effective_output is None and repo_root is not None:
+        effective_output = _resolve_core_output_dir(repo_root)
+    bmad_dir = (repo_root / "_bmad") if repo_root is not None else None
+
+    for rel in rel_paths:
+        p = Path(rel)
+        suffix = p.suffix.lower()
+        if suffix in _PLAN_DOC_EXTENSIONS:
+            continue
+        if suffix == ".toml":
+            parts = p.as_posix().lstrip("./").split("/")
+            if parts and parts[0] in ("_bmad-output", "_bmad"):
+                continue
+            if repo_root is not None:
+                full = _resolve_target_path(repo_root, rel)
+                if (effective_output is not None and _is_under_dir(full, effective_output)) or (
+                    bmad_dir is not None and _is_under_dir(full, bmad_dir)
+                ):
+                    continue
+        if plugins and _plugin_accepts_metadata_path(plugins, rel, ctx or {}):
+            continue
+        return False
+    return True
+
+
+def _resolve_profile_and_errors(config: dict[str, Any]) -> tuple[str, list[str]]:
+    raw_profile = str(config.get("profile", "block")).strip()
+    errors = [str(e) for e in (config.get("_config_errors") or []) if e]
+    if raw_profile not in PROFILES:
+        err = (
+            f"hooks.profile: invalid value {raw_profile!r}; "
+            f"expected one of {', '.join(PROFILES)} (falling back to advisory)"
+        )
+        if err not in errors:
+            errors.append(err)
+        return "advisory", errors
+    if errors:
+        return "advisory", errors
+    return raw_profile, errors
+
+
+def _collect_session_edits(
+    repo_root: Path,
+    event: HookEvent,
+    config: dict[str, Any],
+    plugins: list[Any],
+    baseline_rec: dict[str, Any] | None,
+    *,
+    fallback_dirty: bool = False,
+) -> list[str]:
+    _porcelain, dirty_paths, _untracked = git_porcelain_z(repo_root)
+    baseline_files = baseline_rec["files"] if baseline_rec is not None else None
+    baseline_head = baseline_rec["head_sha"] if baseline_rec is not None else None
+    baseline_created_at = baseline_rec["created_at"] if baseline_rec is not None else None
+    current_head = git_head_sha(repo_root)
+    committed_paths = git_committed_since(repo_root, baseline_head, current_head)
+    changed_dirty = detect_changed_since_baseline(repo_root, baseline_files)
+    dirty_set = set(dirty_paths)
+    if baseline_files is not None:
+        git_scoped = _dedupe_paths([p for p in changed_dirty if p in dirty_set], committed_paths)
+    else:
+        git_scoped = list(dirty_paths)
+    if not git_scoped and fallback_dirty:
+        git_scoped = list(dirty_paths)
+    discover_ctx = {
+        "repo_root": repo_root,
+        "config": config,
+        "scoped_paths": list(git_scoped),
+        "baseline_created_at": baseline_created_at,
+    }
+    extra_scoped = discover_plugin_scoped_paths(plugins, event, discover_ctx)
+    return _dedupe_paths(git_scoped, extra_scoped)
 
 
 def run_session_start(
@@ -410,17 +674,42 @@ def run_session_start(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
-    ensure_session_baseline(repo_root, event.session_id, event.harness, force_refresh=True)
-    if config.get("profile") == "off":
+    source = event.source.strip().lower()
+    # Only refresh baseline on a fresh session; never clobber an existing baseline on compact/resume.
+    force_refresh = source in ("", "startup")
+    ensure_session_baseline(repo_root, event.session_id, event.harness, force_refresh=force_refresh)
+
+    profile, config_errors = _resolve_profile_and_errors(config)
+    if profile == "off":
         return HookDecision(action="allow")
 
-    ctx = {"repo_root": repo_root, "config": config}
+    effective_config = {**config, "profile": profile}
+    baseline_rec = load_session_baseline_record(repo_root, event.session_id, event.harness)
+    baseline_created_at = baseline_rec["created_at"] if baseline_rec is not None else None
+    session_edits: list[str] = []
+    if source in ("compact", "resume"):
+        session_edits = _collect_session_edits(
+            repo_root, event, effective_config, plugins, baseline_rec, fallback_dirty=True
+        )
+
+    ctx = {
+        "repo_root": repo_root,
+        "config": effective_config,
+        "session_edits": session_edits,
+        "baseline_created_at": baseline_created_at,
+    }
     plug = invoke_plugins(plugins, "on_session_start", event, ctx)
-    if plug["context"]:
+    context_parts = list(plug["context"])
+    if config_errors:
+        err_note = "BMAD hooks config error (failing safe to advisory): " + "; ".join(config_errors[:3])
+        context_parts.insert(0, err_note)
+    if context_parts:
         return HookDecision(
             action="advise",
-            check_id=plug["check_id"] or "session-start",
-            additional_context="\n".join(plug["context"]),
+            check_id=(
+                "config-error" if config_errors and not plug["check_id"] else plug["check_id"] or "session-start"
+            ),
+            additional_context="\n".join(context_parts),
         )
     return HookDecision(action="allow")
 
@@ -431,19 +720,20 @@ def run_pre_compact(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
-    if config.get("profile") == "off":
+    profile, _config_errors = _resolve_profile_and_errors(config)
+    if profile == "off":
         return HookDecision(action="allow")
 
-    baseline = load_session_baseline(repo_root, event.session_id, event.harness)
-    changed = detect_changed_since_baseline(repo_root, baseline)
-    if not changed:
-        _porcelain, dirty_paths, _untracked = git_porcelain_z(repo_root)
-        changed = dirty_paths
+    effective_config = {**config, "profile": profile}
+    baseline_rec = load_session_baseline_record(repo_root, event.session_id, event.harness)
+    baseline_created_at = baseline_rec["created_at"] if baseline_rec is not None else None
+    changed = _collect_session_edits(repo_root, event, effective_config, plugins, baseline_rec, fallback_dirty=True)
 
     ctx = {
         "repo_root": repo_root,
-        "config": config,
+        "config": effective_config,
         "session_edits": changed,
+        "baseline_created_at": baseline_created_at,
     }
     plug = invoke_plugins(plugins, "on_pre_compact", event, ctx)
     if plug["context"]:
@@ -463,12 +753,15 @@ def run_stop_gate(
     config: dict[str, Any],
     plugins: list[Any],
 ) -> HookDecision:
-    profile = str(config.get("profile", "block"))
-    if profile == "off" or not plugins:
+    profile, config_errors = _resolve_profile_and_errors(config)
+    if profile == "off":
         return HookDecision(action="allow")
 
-    max_loops = int(config.get("max_loops", 2))
-    if max_loops <= 0:
+    try:
+        max_loops = int(config.get("max_loops", 2))
+    except (TypeError, ValueError):
+        max_loops = 2
+    if max_loops <= 0 and not config_errors:
         return HookDecision(action="allow")
 
     # Layer 1: fast bypasses (subagent, active-subagent yield, non-normal termination, plan mode).
@@ -484,29 +777,64 @@ def run_stop_gate(
     if event.permission_mode.lower() == "plan" and PLAN_ONLY_BEHAVIOR == "skip":
         return HookDecision(action="allow", check_id="plan-mode-bypass")
 
+    def _config_error_decision(extra_advisories: list[str] | None = None) -> HookDecision:
+        lines = ["BMAD hooks config error (failing safe to advisory):"]
+        lines.extend(f"- {err}" for err in config_errors[:5])
+        if extra_advisories:
+            lines.append("")
+            lines.append("BMAD hook advisories:")
+            lines.extend(f"- {adv}" for adv in extra_advisories[:5])
+        return HookDecision(action="advise", check_id="config-error", system_message="\n".join(lines))
+
+    if not plugins:
+        return _config_error_decision() if config_errors else HookDecision(action="allow")
+
     porcelain, dirty_paths, untracked_paths = git_porcelain_z(repo_root)
-    if not porcelain.strip():
-        return HookDecision(action="allow")
+    current_head = git_head_sha(repo_root)
+    baseline_rec = load_session_baseline_record(repo_root, event.session_id, event.harness)
+    baseline_files = baseline_rec["files"] if baseline_rec is not None else None
+    baseline_head = baseline_rec["head_sha"] if baseline_rec is not None else None
+    baseline_created_at = baseline_rec["created_at"] if baseline_rec is not None else None
 
-    baseline = load_session_baseline(repo_root, event.session_id, event.harness)
-    changed = detect_changed_since_baseline(repo_root, baseline)
+    committed_paths = git_committed_since(repo_root, baseline_head, current_head)
+    changed_dirty = detect_changed_since_baseline(repo_root, baseline_files)
     dirty_set = set(dirty_paths)
-    scoped_paths = [p for p in changed if p in dirty_set] if changed else list(dirty_paths)
-    if not scoped_paths:
-        return HookDecision(action="allow")
+    if baseline_files is not None:
+        git_scoped = _dedupe_paths([p for p in changed_dirty if p in dirty_set], committed_paths)
+    else:
+        git_scoped = list(dirty_paths)
 
-    plan_or_doc_only = _is_plan_or_doc_only(scoped_paths)
+    effective_config = {**config, "profile": profile}
+    discover_ctx = {
+        "repo_root": repo_root,
+        "config": effective_config,
+        "scoped_paths": list(git_scoped),
+        "baseline_created_at": baseline_created_at,
+    }
+    extra_scoped = discover_plugin_scoped_paths(plugins, event, discover_ctx)
+    scoped_paths = _dedupe_paths(git_scoped, extra_scoped)
+    if not scoped_paths:
+        return _config_error_decision() if config_errors else HookDecision(action="allow")
+
+    meta_ctx = {"repo_root": repo_root, "config": effective_config}
+    plan_or_doc_only = _is_plan_or_doc_only(
+        scoped_paths,
+        repo_root=repo_root,
+        plugins=plugins,
+        ctx=meta_ctx,
+    )
 
     # Layer 2: unchanged-tree zero-progress circuit breaker & pass cache.
-    tree_hash = compute_tree_hash(repo_root, porcelain, untracked_paths, scoped_paths)
-    if tree_hash in (state.get("last_passed_hash"), state.get("last_blocked_hash")):
+    tree_hash = compute_tree_hash(repo_root, porcelain, untracked_paths, scoped_paths, head_sha=current_head)
+    if not config_errors and tree_hash in (state.get("last_passed_hash"), state.get("last_blocked_hash")):
         return HookDecision(action="allow", check_id="unchanged-tree-bypass")
 
     ctx = {
         "repo_root": repo_root,
-        "config": config,
+        "config": effective_config,
         "scoped_paths": scoped_paths,
         "plan_only": plan_or_doc_only or event.permission_mode.lower() == "plan",
+        "baseline_created_at": baseline_created_at,
     }
     plug = invoke_plugins(plugins, "on_stop", event, ctx)
     failures = plug["failures"]
@@ -515,6 +843,9 @@ def run_stop_gate(
     if profile == "advisory" and failures:
         advisories = [*failures, *advisories]
         failures = []
+
+    if config_errors:
+        return _config_error_decision(advisories)
 
     # Layer 3: bounded retry counter (`max_loops`), resilient to harnesses with `continuationActive: false`.
     if failures:

@@ -1,7 +1,7 @@
 ---
 title: "Review Depth and Choices"
-when: "bmad-agent-dev (quick/thorough/none) and bmad-code-review (terse/fresh-context/cross-model) depths"
-tags: [review, depth, quick, thorough, terse, fresh-context, cross-model, lenses, code-review, walkthrough, customize, hooks]
+when: "bmad-agent-dev (quick/thorough/none) and bmad-code-review (quick/thorough/cross-model) depths"
+tags: [review, depth, quick, thorough, cross-model, lenses, code-review, walkthrough, customize, hooks]
 related: [method/validation-skills, method/implementation-skills]
 ---
 
@@ -15,10 +15,10 @@ related: [method/validation-skills, method/implementation-skills]
 
 ## Standalone review (`bmad-code-review`)
 
-- **`terse` (default):** Inline 8-lens pass against `git diff`, callers, and advisories with zero subagents and zero padded finding quotas.
-- **`fresh-context`:** One blind reviewer subagent given pointers only (`git diff`, named caller files, ticket/plan contract — no author summary).
+- **`quick` (default):** Inline 8-lens pass against `git diff`, callers, `AGENTS.md`, base-branch `REVIEW.md`, and advisories with zero subagents and zero padded finding quotas.
+- **`thorough`:** One blind fresh-context reviewer subagent given pointers only (`git diff`, named caller files, `AGENTS.md` and base-branch `REVIEW.md`, ticket/plan contract — no author summary).
 - **`cross-model`:** Same blind pointer-only review dispatched to a second model family when available.
-- Verified in-scope defects are fixed now; genuine out-of-scope pre-existing bugs appear as 1-line `Follow-ups:` bullets in the summary or `## Code Review` block.
+- Verified in-scope defects are fixed when `fixes` allows edits; `fixes=report` and `fixes=handoff` stay read-only. Genuine out-of-scope pre-existing bugs appear as 1-line `Follow-ups:` bullets in the summary or `## Code Review` block.
 
 ## Another pass & when to stop
 

@@ -7,13 +7,13 @@ related: [method/review-choices, method/ticketing-and-epics, method/preparing-a-
 
 # Implementation Skills in Detail
 
-Amelia (`bmad-agent-dev`) is the single builder for stories, features, refactors, debugging, bug fixes, and unattended runs: she clarifies intent, plans when needed, implements, tests, reviews, and commits locally (never pushes). `/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners with a one-line notice pointing to `bmad-agent-dev`.
+Amelia (`bmad-agent-dev`) is the single builder for stories, features, refactors (`REFACTOR`), debugging (`DEBUG`), black-box E2E tests (`TEST`), bug fixes, and unattended runs: she clarifies intent, plans when needed, implements, tests, reviews, and commits locally (never pushes). `/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners with a one-line notice pointing to `bmad-agent-dev`.
 
 ## Modes, sizing & contract loading
 
 - **Accepted inputs:** Free text, ticket ref (`1.2`, file, or title), nothing (next ready ticket), an existing plan to resume, an intent file, or conversation context. Pass `auto` (or `mode=auto`) for unattended single-ticket or factory runs (`Halt after planning.` supported).
 - **Proportional `LIGHT` vs. `HEAVY`:** Localized low-risk fixes with no ticket and no explicit ACs take `LIGHT` (direct fix, regression test, scoped checks, commit — no plan file). Any ticket (`tickets.toml` entry, fleshed or unfleshed), explicit ACs, or risky/ambiguous work takes `HEAVY` with a persistent `<type>-<slug>-plan.md` (and pauses for plan approval in `interactive` mode).
-- **Parent-chain `context:` & continuity:** Reads the story (or entry), epic, `AGENTS.md`, governing `context:`/`companions:` (`DESIGN.md`, `EXPERIENCE.md`, mockups, architecture contracts), and prior sibling plans' `## Intent & Invariants` and `## Design & Files`. Copies story `REQ`/`CAP`/`FR`/`R<n>`, `INV-N`, and `OKR-N` IDs verbatim without editing ticket files.
+- **Parent-chain `context:` & repo-native standards:** Reads the story (or entry), epic, `AGENTS.md`, trigger-gated repo standards (`CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`, base-branch `REVIEW.md`), governing `context:`/`companions:`, and prior sibling plans' `## Intent & Invariants` and `## Design & Files`. Copies story `REQ`/`CAP`/`FR`/`R<n>`, `INV-N`, and `OKR-N` IDs verbatim without editing ticket files.
 - **Truthful AC proof & ticket status:** Appends `## Verification & AC Proof` mapping every traced ID to post-edit file:line and executed test results, advances plan `status` to `built` via `tickets.py mark` (or `blocked` with `blocked_reason`), and reports genuine out-of-scope pre-existing bugs as 1-line `Follow-ups:` bullets in the closing summary.
 
 ## Verification hooks, review & midstream changes

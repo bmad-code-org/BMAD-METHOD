@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Run `bmad-retrospective` when every ticket in an epic (its stories, bugs, and spikes) has finished, before asking [Sofia](../agents/sofia-po.md) to close the epic. Instead of relying on recollection, it inspects the evidence left behind (the epic spec, story files, build plans, Git commits, and full combined diff) and produces a written report, proposed action items, optional Architecture Decision Records (ADRs), and a clear acceptance verdict.
+Run `bmad-retrospective` when every ticket in an epic (its stories, bugs, and spikes) has finished, before asking [Sofia](../agents/sofia-po.md) to close the epic. Instead of relying on recollection, it inspects the evidence left behind (the epic spec, story files, build plans, Git commits, and full combined diff) and produces a written report, proposed action items, concrete compounding updates (`AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md`, linters/CI, and optional ADRs), and a clear acceptance verdict.
 
 ## Why Run It After an Epic
 
@@ -18,6 +18,7 @@ An epic ships as a sequence of stories, each built and reviewed in isolation. Is
 - Spec reconciliation that runs `tickets.py trace` and checks shipped code and tests against every traced `REQ`, `INV`, and `OKR` measurement check (while reading legacy v7.0/v7.1 epics cleanly) to spot dropped requirements, violated invariants, or drifted behavior.
 - An end-to-end behavior check that exercises changed runtime flows end to end whenever the epic changed runtime behavior, because passing unit tests alone do not prove the live system works together.
 - Follow-through on previous action items to check whether commitments agreed in the prior epic's retrospective actually landed.
+- Compounding engineering lessons mined from build plans, `## Code Review` entries, blockers, and friction to propose concrete updates to mechanical checks (linters, `.pre-commit-config.yaml`, CI), `REVIEW.md`, `CONTRIBUTING.md`, `AGENTS.md`, and ADRs so hard-won lessons prevent repeat failures.
 - An acceptance verdict judging the completed epic directly against its requirements and completion criteria.
 
 Every finding must cite concrete evidence: a file path, line number, commit, or log entry. Claims without direct evidence are dropped. Before analysis starts, the skill invites you to share any going-in concerns (such as a story that felt rushed); your input guides where it looks closely, though nothing enters the report without verified evidence.
@@ -35,7 +36,7 @@ A ticket counts as finished once it reaches `built`, `done`, or `dropped`. Build
 
 ## What You Get
 
-- A retrospective report (`epic-<slug>-retrospective.md`) saved inside the epic folder with the evidence inventory, sourced findings, proposed action items, and verdict. Aside from any Architecture Decision Records (ADRs) you explicitly approve, this report is the only file the retrospective writes, and it never edits the epic spec, story files, or ticket statuses.
+- A retrospective report (`epic-<slug>-retrospective.md`) saved inside the epic folder with the evidence inventory, sourced findings, proposed action items, compounding updates, and verdict. Aside from any Architecture Decision Records (ADRs) and compounding updates you explicitly approve, this report is the only file the retrospective writes, and it never edits the epic spec, story files, or ticket statuses.
 - An acceptance verdict recorded in the report as `accepted`, `accepted-with-open-items`, or `rejected`. If completion criteria failed or any ticket remained unfinished, the verdict defaults to `rejected` unless you explicitly override it interactively.
 
 :::note[Example: the room booker]
@@ -72,7 +73,8 @@ The retrospective proposes; you decide what changes. Nothing alters your codebas
 
 - Take fix-now action items straight into `bmad-agent-dev`, or ask Sofia to file follow-up stories or backlog bugs.
 - Bring documented spec reconciliations to Sofia ("this changed, what now") so she updates the spec cleanly instead of letting code and docs drift apart.
-- Review any proposed Architecture Decision Records (ADRs), which capture significant technical choices made during implementation. Only the ADRs you approve get written (each one concise ASD-STE100 Simplified Technical English paragraph citing the plan, commit, and governed IDs beside the code it governs or in your decisions folder), and committing them stays up to you.
+- Review any proposed compounding updates (`AGENTS.md` via `bmad-project-context` or an exact diff, `CONTRIBUTING.md`, `REVIEW.md`, linters, `.pre-commit-config.yaml`, or CI checks). Each candidate shows its source and exact diff interactively and is written only when you explicitly approve (headless runs propose only).
+- Review any proposed Architecture Decision Records (ADRs), which capture significant technical choices made during implementation. Only the ADRs you approve get written (each one concise ASD-STE100 Simplified Technical English paragraph citing the plan, commit, and governed IDs beside the code it governs or in your existing `docs/adr/` or `docs/decisions/` folder), and committing them stays up to you.
 
 ### When the Verdict Is `rejected`
 

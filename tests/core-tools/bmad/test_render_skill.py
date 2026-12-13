@@ -800,7 +800,7 @@ class RenderSkillTests(unittest.TestCase):
             with self.subTest(name):
                 ws = self._workspace()
                 skill = self._skill(ws, name)
-                review = "thorough" if name == "bmad-agent-dev" else "fresh-context"
+                review = "thorough"
                 workflow = rs.render(ws.project, skill, assignments=[f"workflow.review={review}"])
                 snap = self._assert_rendered(workflow, ws.project, name)
                 lenses = snap / "references" / "review-lenses.md"

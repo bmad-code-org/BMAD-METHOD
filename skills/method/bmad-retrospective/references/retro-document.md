@@ -27,16 +27,17 @@ Sections:
 - **Behavior verification** — what was exercised end to end and what was observed, or an explicit note that runtime behavior was not exercised.
 - **Previous-retro follow-through** — if a prior retro exists, whether its action items landed, with evidence (`{{ rendered("references/acceptance-verdict.md") }}` specifies what to record).
 - **Action items** — the routed fix-now items and process lessons, each with an owner. Note which are proposed remediation or spec reconciliations awaiting human application.
+- **Compounding updates** — proposed updates to mechanical checks (linters, `.pre-commit-config.yaml`, CI), `REVIEW.md`, `CONTRIBUTING.md`, and `AGENTS.md`, each with its source reference and whether the user approved and applied it or deferred it (`{{ rendered("references/acceptance-verdict.md") }}` specifies the pass).
 - **Decision records** — each decision proposed as a record, and whether it was approved and written (`{{ rendered("references/acceptance-verdict.md") }}` specifies what to record).
 - **Acceptance verdict** — accepted / accepted-with-open-items / rejected, whether the criteria were declared or profiled, and the evidence behind the call.
 - **Open questions** — what a human answer would materially change, and anything the analyses could not resolve.
-- **Assumptions** — in headless runs, every choice made without the user: how the epic reference resolved to its folder, any non-empty `pending_tickets`, a machine **rejected** verdict forced by unfinished tickets or rendered with no human decision, each proposed item and decision record. Omit in interactive runs — an interactive run records the same facts where the user confirmed them, in Epic summary.
+- **Assumptions** — in headless runs, every choice made without the user: how the epic reference resolved to its folder, any non-empty `pending_tickets`, a machine **rejected** verdict forced by unfinished tickets or rendered with no human decision, and each proposed item, compounding update, and decision record. Omit in interactive runs — an interactive run records the same facts where the user confirmed them, in Epic summary.
 
 Do not state time estimates anywhere in the document.
 
 ## Finish
 
-Report the document's path, the verdict, the action-item count, and the path of each decision record written. Nothing else was written: no status changed, and no tree file was edited.
+Report the document's path, the verdict, the action-item count, and the path of each approved decision record or compounding update written. Nothing else was written: no status changed, and no tree file was edited.
 
 ## On Complete
 

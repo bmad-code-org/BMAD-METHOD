@@ -9,11 +9,11 @@ This page specifies the exact machine contract between an external orchestrator 
 
 ## Execution Model and Prerequisites
 
-`bmad-agent-dev` in `auto` mode (`--set workflow.mode=auto` or passing `auto` / `unattended` in the prompt) executes one bounded implementation iteration per invocation: recon, plan (`HEAVY`), implement and test, verify and bounded review (`max_loops`), AC proof, commit, and terminal status write. It never picks the next ticket across a backlog or runs epic retrospectives on its own.
+`bmad-agent-dev` in `auto` mode (`--set workflow.mode=auto` or passing `auto` / `unattended` in the prompt) executes one bounded implementation, refactor, debug, or E2E test iteration per invocation without interactive pauses, stopping cleanly at `ready-for-dev`, `built`, or `blocked`. It never picks the next ticket across a backlog or runs epic retrospectives on its own.
 
 ### Harness and Subagent Portability
 
-Default `review = "quick"` runs inline in the session with zero subagents, so headless CI and harnesses without nested subagent support execute cleanly without blocking. When configured with `review = "thorough"`, Amelia dispatches a single fresh-context blind reviewer subagent passing pointers only (diff, named caller files, and verbatim contract). Use `review = "none"` when an external orchestrator runs `bmad-code-review` or a cross-model review loop outside the build session.
+Default `review = "quick"` runs inline in the session with zero subagents over all changes since `baseline_revision` (including staged and untracked files, honoring base-branch `REVIEW.md`), so headless CI and harnesses without nested subagent support execute cleanly without blocking. When configured with `review = "thorough"`, Amelia dispatches a single fresh-context blind reviewer subagent passing pointers only (diff from `baseline_revision`, named caller files, verbatim contract, `AGENTS.md`, and base-branch `REVIEW.md`). Use `review = "none"` when an external orchestrator runs `bmad-code-review` or a cross-model review loop outside the build session.
 
 ### Version Control and `NO_VCS`
 
@@ -45,8 +45,8 @@ Include `'Halt after planning.'` in the prompt when enforcing an external `plan_
 | Read-only ticket files | When `tickets.toml` exists, Amelia reads story/epic/companion files without editing them and never runs `tickets.py pull`. |
 | Traceability verification | Orchestrators can run `tickets.py trace <dir>` before and after builds to verify requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` path existence, and plan alignment deterministically. |
 | Forward handoff notes | On the repo store only, Amelia may append a one-line note to a downstream unstarted ticket via `tickets.py note <folder> <entry id> "<note>"`. |
-| Status writes | Amelia runs `tickets.py mark <ref> in-progress` upfront (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets), then `tickets.py mark <ref> built` on success or `tickets.py mark <ref> blocked --blocked <reason>` on halt. She never marks `done`. On external tracker stores (`tickets.py mark` exit code `2`), Sofia (`bmad-agent-po`) owns tracker status transitions. |
-| Checkpoints (`plan_checkpoint` and `done_checkpoint`) | Orchestrators enforce both fields externally: pass `Halt after planning.` to stop at `ready-for-dev` for `plan_checkpoint`, and pause after `built` for `done_checkpoint`. |
+| Status writes | Amelia runs `tickets.py mark <ref> in-progress` upfront (creating the per-ticket plan stub even for unfleshed `[[entry]]` tickets), then `tickets.py mark <ref> built` on success or `tickets.py mark <ref> blocked --blocked "<reason>"` on halt (never bare `mark blocked`, which clears `blocked_reason`). She never marks `done`. On external tracker stores (`tickets.py mark` exit code `2`), Sofia (`bmad-agent-po`) owns tracker status transitions. |
+| Checkpoints (`plan_checkpoint` and `done_checkpoint`) | Amelia honors `plan_checkpoint = true` on new plans (pausing at `ready-for-dev`, matching `Halt after planning.`) and surfaces `done_checkpoint = true` at `built`; orchestrators enforce both flags externally across batches as well. |
 
 ## Plan Artifact Schema
 
@@ -81,7 +81,17 @@ Every factory invocation terminates cleanly in one of three plan statuses:
 | `built` | Implementation, verification, bounded review, AC proof, and local commit succeeded |
 | `blocked` | Unattended execution halted safely (`blocked_reason` recorded): irreversible action, security decision, external side effect, ungrounded spec, or checks still red after `max_loops` |
 
-On completion, Amelia closes with a compact machine-readable summary naming the plan path, final `status`, changed files, any unverified risk, and 1-line `Follow-ups:` bullets for genuine pre-existing out-of-scope bugs.
+On completion, Amelia closes with one fenced `json` summary block matching the factory contract (plus 1-line `Follow-ups:` bullets for genuine pre-existing out-of-scope bugs):
+
+```json
+{
+  "plan": "<plan path or null>",
+  "status": "ready-for-dev | built | blocked",
+  "changed_files": ["<repo-relative path>"],
+  "blocked_reason": "<reason or null>",
+  "unverified_risks": ["<risk or NOT VERIFIED suite>"]
+}
+```
 
 ## Deterministic Stop-Gate Hooks
 

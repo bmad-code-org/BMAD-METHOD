@@ -21,15 +21,19 @@ For well-specified stories, prototypes, or background orchestrators, pass `auto`
 
 ### Review code independently
 
-Point Amelia at any pull request, branch, commit, or finished story to launch `bmad-code-review` (`terse`, `fresh-context`, or `cross-model`) that separates spec defects from code standards without noisy style nitpicks or padded finding quotas.
+Point Amelia at any pull request, branch, commit, or finished story to launch `bmad-code-review` (`quick`, `thorough`, or `cross-model`) that separates spec defects from code standards without noisy style nitpicks or padded finding quotas.
+
+### Refactor safely or debug root causes
+
+Ask Amelia to refactor code (`REFACTOR`) against a green baseline with characterization tests, or isolate a tricky bug (`DEBUG`) with a failing reproduction test and minimal fix — interactively or in `auto` mode.
 
 ### Walk through code step by step
 
 When you inherit unfamiliar code or need to review a large pull request, ask Amelia for a guided walkthrough (`bmad-walkthrough`) that explains how a commit, pull request, or directory works block by block at your pace.
 
-### Add automated tests
+### Add black-box E2E and API tests (`TEST`)
 
-Amelia writes behavior-focused unit, API, and end-to-end tests alongside every change — or on request for existing features — matching your repository's test framework without weakening existing assertions.
+Amelia writes behavior-focused unit tests alongside every build, and includes a dedicated `TEST` workflow for adding black-box E2E, API, or browser regression tests to finished features: she learns your existing harness and runs its baseline first, runs new tests twice with zero retries to catch flakes, and marks real app bugs `xfail` without weakening assertions or silently editing product code.
 
 ### Wrap up a finished epic
 
@@ -53,7 +57,7 @@ Hey Amelia, review the changes on my current branch for edge cases and missing t
 
 - Obvious typos or one-line edits you review yourself need no skill at all.
 - Start a **fresh chat** per story so Amelia works with clean context focused solely on that story.
-- `/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners with a one-line notice pointing to `bmad-agent-dev`.
+- `/bmad-build` and `/bmad-build-auto` remain installed as direct slash-command build runners with a one-line notice pointing to `bmad-agent-dev` in interactive mode.
 - For bigger multi-part projects, ask [Sofia](sofia-po.md) to break the work into ordered stories first so Amelia builds one focused piece at a time.
 
 See [Build a Change](../build/build-a-change.md), [Review a Change](../build/review-a-change.md), [Walk Through a Change](../build/walk-through-a-change.md), [Test Completed Work](../build/test-completed-work.md), [Autonomous Development Loops](../build/autonomous-development-loops.md), and [Finish an Epic](../learn/finish-an-epic.md).

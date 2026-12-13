@@ -185,7 +185,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             _attach_venv_site_packages(project_root)
             cfg_res = load_hooks_config(project_root)
-            cfg = cfg_res["config"]
+            cfg = dict(cfg_res["config"])
+            if not cfg_res["ok"]:
+                cfg["_config_errors"] = list(cfg_res["errors"])
+                cfg["profile"] = "advisory"
             plugins = discover_plugins(project_root)
             decision = _dispatch(event_obj, project_root, cfg, plugins)
     except Exception as exc:  # noqa: BLE001 — fail open so a hook bug never bricks an editor session

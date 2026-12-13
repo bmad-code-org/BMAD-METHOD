@@ -25,11 +25,11 @@ BMad uses the same fractal loop for both new apps and legacy repos, but **what a
 - **Design-led product:** Start with Sally (`trigger-map`, `ux-system`) to settle screens and `DESIGN.md` before writing a PRD or slicing epics.
 - **Clear multi-capability product:** Run John's thin `prd` (plus optional `ux-system` and `arch-spine`), then Sofia writes `initiative-*` and thin epics (`refined: false`).
 - **One bounded capability or solo tool:** Start at a standalone `epic-*` (`prd-epic` or Sofia directly) or straight into `(Story ->) bmad-agent-dev`.
-- **Once repo tooling settles:** Run `bmad-project-context` (`bmad-project-context/project-context`) to write a lean, verified `AGENTS.md` block holding repo policies, non-obvious run/test commands, and pitfalls so agents stay consistent across sessions without bloating context.
+- **Once repo tooling settles:** Run `bmad-project-context` (`bmad-project-context/project-context`) to write a lean, verified `AGENTS.md` holding repo policies, trigger-gated pointers to repo-native standards, non-obvious run/test commands, and pitfalls so agents stay consistent across sessions without bloating context.
 
 ## Working in an existing (brownfield) codebase
 
-1. **`bmad-project-context`** (recommended): creates or adopts a small verified `AGENTS.md` block; skipping it won't break builds, but agents may repeat repo-specific mistakes.
+1. **`bmad-project-context`** (recommended): creates or adopts a lean, verified `AGENTS.md` linking repo-native standards; skipping it won't break builds, but agents may repeat repo-specific mistakes.
 2. **`bmad-walkthrough`** or **`bmad-deep-recon`**: learn unfamiliar code interactively (`bmad-walkthrough`) or generate cited factual research for `bmad-agent-dev` (`bmad-deep-recon`).
 3. **Winston (`agent-readiness` or `arch-epic`)**: run `agent-readiness` only when inconsistent patterns or missing tests slow builds; otherwise have Winston ratify existing conventions once a ticket exists.
 4. **`bmad-agent-dev` (brownfield single-story flow):** pick one bounded change first — run `bmad-agent-dev` directly or write one standalone `backlog/story-<slug>.md` leaf (atomic EARS clauses, binding invariants, and `{project-root}`-relative `context:` paths) without creating an initiative or epic; Amelia traces live callers and existing conventions automatically and adds behavior tests alongside the change.

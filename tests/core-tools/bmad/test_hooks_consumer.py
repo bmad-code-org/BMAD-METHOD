@@ -141,6 +141,30 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 1)
 
+    def test_rejects_negative_bmad_hooks_max_loops_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with mock.patch.dict(os.environ, {"BMAD_HOOKS_MAX_LOOPS": "-5"}):
+                res = config_mod.load_hooks_config(root)
+                self.assertFalse(res["ok"])
+                self.assertTrue(any("BMAD_HOOKS_MAX_LOOPS" in e for e in res["errors"]))
+                # Must not silently clamp negative values to 0 (which would disable stop gate).
+                self.assertEqual(res["config"]["max_loops"], 2)
+
+                proc = subprocess.run(
+                    [sys.executable, "-B", str(HOOKS_DIR / "config.py"), "--project-root", str(root), "--check"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                )
+                self.assertEqual(proc.returncode, 1)
+
+            # Explicit 0 remains valid.
+            with mock.patch.dict(os.environ, {"BMAD_HOOKS_MAX_LOOPS": "0"}):
+                res_zero = config_mod.load_hooks_config(root)
+                self.assertTrue(res_zero["ok"], res_zero["errors"])
+                self.assertEqual(res_zero["config"]["max_loops"], 0)
+
 
 class ConsumerAdapterAndSyncTest(unittest.TestCase):
     def test_4_harness_lifecycle_only_shims_and_retired_tool_cleanup(self):
@@ -274,6 +298,25 @@ class ConsumerAdapterAndSyncTest(unittest.TestCase):
             {"followup_message": "fix ticket status"},
         )
 
+        # Stop advise preserves system_message across ALL 4 harnesses without forcing continuation loops.
+        stop_adv = adapter.HookDecision(action="advise", system_message="advisory warning")
+        self.assertEqual(
+            json.loads(adapter.format_response("claude", "stop", stop_adv)[1]),
+            {"systemMessage": "advisory warning"},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("codex", "stop", stop_adv)[1]),
+            {"systemMessage": "advisory warning"},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("antigravity", "stop", stop_adv)[1]),
+            {"decision": "allow", "reason": "advisory warning"},
+        )
+        self.assertEqual(
+            json.loads(adapter.format_response("cursor", "stop", stop_adv)[1]),
+            {"user_message": "advisory warning"},
+        )
+
     def test_setup_shared_scripts_tree_installs_lean_hooks_subdir(self):
         setup_mod = _load("bmad_setup_hooks_test", BMAD_SCRIPTS_DIR / "setup.py")
         tree = setup_mod.shared_scripts_tree(BMAD_SCRIPTS_DIR)
@@ -381,6 +424,224 @@ class ConsumerLifecycleEngineTest(unittest.TestCase):
             # Runtime files live under .git/bmad-hooks/, never dirtying working tree!
             self.assertTrue((root / ".git" / "bmad-hooks" / "sessions").is_dir())
             self.assertFalse(any("bmad-hooks" in p for p in engine.git_porcelain_z(root)[1]))
+
+    def test_post_commit_stop_verifies_committed_changes_and_tracks_head_sha(self):
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_git_repo(root)
+
+            seen_scopes: list[list[str]] = []
+
+            class SpyPlugin:
+                PLUGIN_NAME = "spy"
+
+                @staticmethod
+                def on_stop(event, ctx):
+                    seen_scopes.append(list(ctx.get("scoped_paths") or []))
+                    marker = root / "app.py"
+                    if "BROKEN" in marker.read_text(encoding="utf-8"):
+                        return {"failures": ["committed build still broken"], "advisories": [], "check_id": "spy"}
+                    return {"failures": [], "advisories": [], "check_id": "spy"}
+
+            cfg = {"profile": "block", "max_loops": 2}
+            ev_start = adapter.parse_event(
+                "claude", "session_start", {"session_id": "commit-s", "cwd": str(root), "source": "startup"}
+            )
+            engine.run_session_start(ev_start, root, cfg, [SpyPlugin()])
+
+            rec = engine.load_session_baseline_record(root, "commit-s", "claude")
+            self.assertIsNotNone(rec)
+            assert rec is not None
+            self.assertTrue(rec["head_sha"])
+            self.assertIsNotNone(rec["created_at"])
+
+            # Edit and commit locally so `git status --porcelain` is completely empty.
+            (root / "app.py").write_text("STATUS = 'BROKEN'\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "app.py"], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: add app"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            self.assertEqual(engine.git_porcelain_z(root)[0], "")
+
+            # Stop must NOT short-circuit to allow; it must inspect files committed since baseline.head_sha.
+            ev_stop = adapter.parse_event("claude", "stop", {"session_id": "commit-s", "cwd": str(root)})
+            res_block = engine.run_stop_gate(ev_stop, root, cfg, [SpyPlugin()])
+            self.assertEqual(res_block.action, "block")
+            self.assertIn("committed build still broken", res_block.reason)
+            self.assertIn("app.py", seen_scopes[-1])
+
+            # Commit a fix -> HEAD changes -> tree_hash changes -> Stop re-evaluates and allows.
+            (root / "app.py").write_text("STATUS = 'OK'\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "app.py"], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "fix: resolve app"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            res_pass = engine.run_stop_gate(ev_stop, root, cfg, [SpyPlugin()])
+            self.assertEqual(res_pass.action, "allow")
+
+    def test_session_start_compact_and_resume_preserve_existing_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_git_repo(root)
+            cfg = {"profile": "block", "max_loops": 2}
+
+            seen_scopes: list[list[str]] = []
+
+            class ScopeSpy:
+                PLUGIN_NAME = "spy"
+
+                @staticmethod
+                def on_stop(event, ctx):
+                    seen_scopes.append(list(ctx.get("scoped_paths") or []))
+                    return {"failures": ["needs plan update"], "advisories": [], "check_id": "spy"}
+
+            # 1. Fresh startup creates baseline on clean repo.
+            ev_start = adapter.parse_event(
+                "claude", "session_start", {"session_id": "comp-s", "cwd": str(root), "source": "startup"}
+            )
+            engine.run_session_start(ev_start, root, cfg, [ScopeSpy()])
+
+            # 2. Pre-compaction work dirties plan file.
+            plan = root / "_bmad-output" / "story-1-plan.md"
+            plan.parent.mkdir(parents=True)
+            plan.write_text("---\nstatus: in-progress\n---\n", encoding="utf-8", newline="\n")
+
+            # 3. Compaction and resume must NOT clobber the existing session baseline.
+            for src in ("compact", "resume"):
+                ev_re = adapter.parse_event(
+                    "claude", "session_start", {"session_id": "comp-s", "cwd": str(root), "source": src}
+                )
+                engine.run_session_start(ev_re, root, cfg, [ScopeSpy()])
+
+            # 4. Post-compaction edit to another file; Stop must STILL include the pre-compaction dirty plan!
+            (root / "other.py").write_text("z = 1\n", encoding="utf-8", newline="\n")
+            ev_stop = adapter.parse_event("claude", "stop", {"session_id": "comp-s", "cwd": str(root)})
+            res = engine.run_stop_gate(ev_stop, root, cfg, [ScopeSpy()])
+            self.assertEqual(res.action, "block")
+            self.assertIn("_bmad-output/story-1-plan.md", seen_scopes[-1])
+            self.assertIn("other.py", seen_scopes[-1])
+
+    def test_plan_only_recognizes_output_toml_and_rejects_root_manifests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertTrue(
+                engine._is_plan_or_doc_only(
+                    ["_bmad-output/epic-1/tickets/story-1-plan.md", "_bmad-output/epic-1/tickets/tickets.toml"],
+                    repo_root=root,
+                )
+            )
+            # Production repo manifests remain non-doc edits.
+            self.assertFalse(
+                engine._is_plan_or_doc_only(
+                    ["pyproject.toml", "_bmad-output/epic-1/tickets/story-1-plan.md"],
+                    repo_root=root,
+                )
+            )
+            self.assertFalse(engine._is_plan_or_doc_only(["Cargo.toml"], repo_root=root))
+
+            # Custom configured core.output_folder `.toml` is also recognized.
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+            (custom / "config.toml").write_text(
+                '[core]\noutput_folder = "planning-out"\n', encoding="utf-8", newline="\n"
+            )
+            self.assertTrue(
+                engine._is_plan_or_doc_only(
+                    ["planning-out/epic-1/tickets/tickets.toml", "planning-out/epic-1/tickets/story-1-plan.md"],
+                    repo_root=root,
+                )
+            )
+
+    def test_malformed_config_and_unknown_profile_fail_safe_to_advisory_with_details(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_git_repo(root)
+            (root / "app.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
+
+            plugin_dir = root / "_bmad" / "demo-mod" / "scripts" / "hooks"
+            plugin_dir.mkdir(parents=True)
+            (plugin_dir / "hook_checks_demo.py").write_text(
+                'PLUGIN_NAME = "demo"\n'
+                "def on_stop(event, ctx):\n"
+                '    return {"failures": ["plugin check failed"], "advisories": [], "check_id": "demo"}\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            plugins = engine.discover_plugins(root)
+
+            # Direct engine call with unknown profile typo (e.g. "disabled") fails safe to advisory.
+            ev_stop = adapter.parse_event("claude", "stop", {"session_id": "bad-prof", "cwd": str(root)})
+            res_unknown = engine.run_stop_gate(ev_stop, root, {"profile": "disabled", "max_loops": 2}, plugins)
+            self.assertEqual(res_unknown.action, "advise")
+            self.assertEqual(res_unknown.check_id, "config-error")
+            self.assertIn("disabled", res_unknown.system_message)
+            self.assertIn("plugin check failed", res_unknown.system_message)
+
+            # CLI with malformed TOML in hooks.toml fails safe to advisory across harnesses (never blocks!).
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+            (custom / "hooks.toml").write_text("[hooks\nbroken = \n", encoding="utf-8", newline="\n")
+            for harness, expected_key in (
+                ("claude", "systemMessage"),
+                ("antigravity", "reason"),
+                ("cursor", "user_message"),
+            ):
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-B",
+                        str(HOOKS_DIR / "cli.py"),
+                        "--harness",
+                        harness,
+                        "--event",
+                        "stop",
+                        "--project-root",
+                        str(root),
+                    ],
+                    input=json.dumps({"session_id": f"bad-toml-{harness}", "cwd": str(root)}),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                out = json.loads(proc.stdout)
+                self.assertNotEqual(out.get("decision"), "block")
+                self.assertNotEqual(out.get("decision"), "continue")
+                self.assertNotIn("followup_message", out)
+                self.assertIn("failed to parse TOML", out[expected_key])
+
+            # CLI with unknown profile typo `profile = "disabled"` also fails safe to advisory.
+            (custom / "hooks.toml").write_text('[hooks]\nprofile = "disabled"\n', encoding="utf-8", newline="\n")
+            proc_typo = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(HOOKS_DIR / "cli.py"),
+                    "--harness",
+                    "claude",
+                    "--event",
+                    "stop",
+                    "--project-root",
+                    str(root),
+                ],
+                input=json.dumps({"session_id": "bad-typo", "cwd": str(root)}),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(proc_typo.returncode, 0, proc_typo.stderr)
+            out_typo = json.loads(proc_typo.stdout)
+            self.assertNotEqual(out_typo.get("decision"), "block")
+            self.assertIn("disabled", out_typo["systemMessage"])
 
 
 class SetupHooksOfferTest(unittest.TestCase):

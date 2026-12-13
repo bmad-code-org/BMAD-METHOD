@@ -33,7 +33,8 @@ review = "quick"
 # Lands in references/build.md.
 verify_commands = []
 
-# Additional team review lenses appended to references/review-lenses.md when review != "none"; empty renders nothing.
+# Additional team review lenses appended to references/review-lenses.md when review != "none"
+# (literal rules or `file:` paths/globs under {project-root}); empty renders nothing.
 extra_review_lenses = []
 
 # Optional instruction run after a build finishes cleanly; empty renders nothing.

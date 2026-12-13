@@ -25,7 +25,7 @@ Start a fresh chat with [Amelia, Developer](../agents/amelia-dev.md) (`bmad-agen
 | Run ready stories unattended (`auto` mode) | `bmad-agent-dev` (`auto`) | [Autonomous Development Loops](./autonomous-development-loops.md) |
 | Run a standalone code review of a story, PR, or branch | `bmad-code-review` | [Review a Change](./review-a-change.md) |
 | Understand a change or unfamiliar code block by block | `bmad-walkthrough` | [Walk Through a Change](./walk-through-a-change.md) |
-| Add dedicated API, E2E, or deeper test coverage | `bmad-agent-dev` or TEA | [Test Completed Work](./test-completed-work.md) |
+| Add black-box E2E, API, or browser test coverage | `bmad-agent-dev` (`TEST`) or TEA | [Test Completed Work](./test-completed-work.md) |
 
 ## Build One Story at a Time
 

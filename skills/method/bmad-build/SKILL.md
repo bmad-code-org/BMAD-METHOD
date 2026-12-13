@@ -13,7 +13,7 @@ Replace `{skill-root}` with the absolute path to this skill's directory.
 uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
 ```
 
-- When the invocation specifies run parameters, append `--set` flags before running: `auto` / `unattended` / `end-to-end` / `build without asking` / headless / `'Halt after planning.'` -> `--set workflow.mode=auto` (`interactive` -> `--set workflow.mode=interactive`); `max_loops=<n>` or `max <n> loops` -> `--set workflow.max_loops=<n>`; `review=quick|thorough|none` (`skip review` / `no review` -> `none`) -> `--set workflow.review=<value>`.
+- When the invocation specifies run parameters, append at most one `--set` flag per key before running. Map `mode=auto`, `auto`, `unattended`, `end-to-end`, `build without asking`, headless, or `'Halt after planning.'` to `--set workflow.mode=auto` (and `mode=interactive` / `interactive` to `--set workflow.mode=interactive`). Map `max_loops=<n>` or `max <n> loops` to `--set workflow.max_loops=<n>`, and `review=quick|thorough|none` (`quick review`, `thorough review`, `skip review` / `no review` -> `none`) to `--set workflow.review=<value>`.
 - The command prints the skill's workflow: follow it. `HALT: <reason>`: report the reason and stop.
 - If the script does not exist, or it halts over `--require-version`, BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
 - On any other output or failure, including `uv` being unavailable, report the command output and stop. Do not run any workflow source directly.

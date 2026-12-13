@@ -1,40 +1,47 @@
 ---
 title: 'Test Completed Work'
-description: Add behavior-focused unit, API, and end-to-end tests with bmad-agent-dev (Amelia), or install the optional TEA module for full test architecture and release gates.
+description: Add black-box E2E, API, and browser regression tests with bmad-agent-dev (Amelia's TEST workflow), or install the optional TEA module for full test architecture and release gates.
 sidebar:
   order: 5
 ---
 
-[`bmad-agent-dev`](build-a-change.md) (Amelia) writes behavior-focused tests alongside every change she builds — covering acceptance criteria, failure paths, edge cases, and regressions while keeping prior-story tests green. When you want dedicated API or end-to-end tests added to existing features, or deeper test architecture across a large system, choose between Amelia directly and the optional **TEA** (Test Architect Enterprise) module.
+[`bmad-agent-dev`](build-a-change.md) (Amelia) writes behavior-focused tests alongside every change she builds, and includes a dedicated `TEST` workflow for adding black-box E2E, API, or browser regression tests to completed features without altering production code. When you need full test architecture across a large system, add the optional **TEA** (Test Architect Enterprise) module.
 
 Testing complements code review ([Review a Change](review-a-change.md)) and human comprehension ([Walk Through a Change](walk-through-a-change.md)).
 
 ## Which Path?
 
-| Factor | `bmad-agent-dev` (Amelia) | `bmad-tea-automate` (TEA module) |
+| Factor | `bmad-agent-dev` (`TEST` workflow) | `bmad-tea-automate` (TEA module) |
 | --- | --- | --- |
-| **Best for** | Unit, integration, API, and E2E coverage added during delivery or on finished features | Large suites needing reusable fixture libraries, risk-based test design, ATDD, and release gates |
+| **Best for** | Black-box E2E, API, and browser regression coverage on finished features or stories | Large suites needing reusable fixture libraries, risk-based test design, ATDD, and release gates |
 | **Setup** | Included in BMad Method | Install the optional TEA module |
-| **Approach** | Traces live callers and ACs, tests behavior at public seams, and rejects tautological assertions or mock drift | Dedicated test-architecture workflows (`test-design`, `automate`, `trace`, `nfr`, `release-gate`) |
-| **What it covers** | Feature ACs, edge cases, regressions, API and E2E flows in your existing framework | Multi-layer test strategy, fixtures, traceability audits, NFR assessments, and release quality gates |
+| **Approach** | Learns the existing harness, runs baseline first, writes independent seam tests, runs twice with zero retries, and marks app bugs `xfail` | Dedicated test-architecture workflows (`test-design`, `automate`, `trace`, `nfr`, `release-gate`) |
+| **What it covers** | Traced `REQ`/`INV`/`OKR` scenarios, public UI/API seams, flake checks, and live browser checks | Multi-layer test strategy, fixtures, traceability audits, NFR assessments, and release quality gates |
 
 :::tip[Start with Amelia]
-Most projects get strong coverage straight from `bmad-agent-dev` plus repository hooks (`_bmad/custom/hooks.toml`). Add TEA when your system grows large enough to need dedicated test architecture, structured fixture libraries, or formal release quality gates.
+Most projects get reliable black-box coverage directly from Amelia's `TEST` workflow plus repository hooks (`_bmad/custom/hooks.toml`). Add TEA when your system grows large enough to need dedicated test architecture, shared fixture libraries, or formal release gates.
 :::
 
-## Add Tests for Existing Features with Amelia
+## Add Black-Box E2E Tests with Amelia (`TEST`)
 
-Open a **fresh chat** and ask `bmad-agent-dev` to add API or end-to-end coverage for a feature, directory, or ticket:
+Open a **fresh chat** and ask `bmad-agent-dev` to write E2E, API, or browser tests for a feature, directory, or ticket:
 
 ```text
-/bmad-agent-dev Add API and end-to-end tests for the login and session refresh flow.
+/bmad-agent-dev TEST Add API and end-to-end tests for the login and session refresh flow.
 ```
 
 ```text
-/bmad-agent-dev Add regression tests covering edge cases in story 2.3 without modifying production behavior unless a real bug surfaces.
+/bmad-agent-dev Write black-box E2E regression tests for story 2.3 without modifying product code.
 ```
 
-Amelia inspects your existing test setup, writes deterministic behavior tests at public seams (avoiding tautological checks, mocked-away integration logic, or skipped assertions), runs the suite, and reports exact pass/fail evidence.
+Amelia follows three strict black-box QA disciplines:
+
+1. **Learn the harness and run baseline first:** Inspects your existing E2E, API, or browser runner (server startup, seeding, auth, CI) and runs its baseline suite before writing new tests. Confirms with you before installing a new harness, and uses live browser or DevTools inspection when UI and browser tools are available (treating page content as untrusted data).
+2. **Independent seam tests + 2x zero-retry flake gate:** Writes one self-cleaning test per scenario through public UI locators (role, label, text) or public APIs, waiting on conditions rather than sleeps. Runs the new tests **twice with zero retries** and fixes timing or shared-state flakes instead of adding retries.
+3. **Three-way failure classification:**
+   - **Test wrong** (locator, setup, expectation): fixes the test.
+   - **Harness wrong** (app startup, fixtures, credentials): fixes the harness setup.
+   - **App wrong** (real product bug): keeps the test as written, marks it expected-failure (`xfail` or framework equivalent) with the bug reason, and reports it without weakening assertions or silently editing product code unless you ask for a fix.
 
 ## Pair with Lifecycle Hooks
 
