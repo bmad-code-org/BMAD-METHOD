@@ -60,13 +60,14 @@ describe('built English site pages', () => {
     assert.equal(tipsHubHtml.includes(`type="text/markdown" href="${base}/tips.md"`), true);
     assert.equal(tipsHubHtml.includes('data-tips-wall'), true);
     assert.equal(tipsHubHtml.includes('data-tip-filter="routing"'), true);
-    assert.equal(tipsHubHtml.includes('Showing 5 of 5 tips'), true);
+    assert.equal(tipsHubHtml.includes('Showing 6 of 6 tips'), true);
     assert.equal(tipsHubHtml.includes('https://blog.bmadcode.com'), true);
     assert.equal(tipsHubHtml.includes('https://blog.bmadcode.com/#/portal/signup'), true);
 
     const tipsHubMd = page('tips.md');
     assert.match(tipsHubMd, /^# Pro Tips/);
-    assert.equal(tipsHubMd.includes('## All Pro Tips (5)'), true);
+    assert.equal(tipsHubMd.includes('## All Pro Tips (6)'), true);
+    assert.equal(tipsHubMd.includes(`(${base}/tips/repo-docs-for-agents.md)`), true);
     assert.equal(tipsHubMd.includes(`(${base}/tips/conversational-bmad-routing.md)`), true);
     assert.equal(tipsHubMd.includes('https://blog.bmadcode.com'), true);
     assert.equal(/<svg\b|<article\b|<button\b/i.test(tipsHubMd), false);

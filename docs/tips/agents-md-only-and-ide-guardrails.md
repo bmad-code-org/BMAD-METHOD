@@ -18,4 +18,4 @@ Keep two clean boundaries across every coding tool and integrated development en
 Run bmad-project-context to set up or audit our root AGENTS.md with only verified commands, pitfalls, and boundaries.
 ```
 
-See [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md).
+See [Repo-Native Docs for Agents](./repo-docs-for-agents.md) and [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md).

@@ -98,6 +98,6 @@ A retrospective is most valuable when recurring mistakes stop happening in futur
 
 - Run `bmad-retrospective` to surface unwired automated checks, move judgment rules into `REVIEW.md` and workflow guardrails into `CONTRIBUTING.md`, prune stale or ignored lines, and apply exact diffs only on approval.
 - Run `bmad-project-context` to maintain a lean `AGENTS.md` with verified commands, pitfalls, and trigger-gated pointers so every future coding and review session reads them automatically.
-- Invoke `bmad-customize` to add deterministic repository checks in `_bmad/custom/hooks.toml`, append custom code-review lenses (`extra_review_lenses`), adjust default review modes, or add team-specific planning checks for Sofia, John, Sally, or Winston.
+- Invoke `bmad-customize` to configure lifecycle hooks in `_bmad/custom/hooks.toml` (ticket-state and compaction checks) alongside repo-native checks in `.pre-commit-config.yaml` or CI, append custom code-review lenses (`extra_review_lenses`), adjust default review modes, or add team-specific planning checks for Sofia, John, Sally, or Winston.
 
 Taking two minutes to record a recurring lesson after an epic prevents repeating the same fix in the next one.

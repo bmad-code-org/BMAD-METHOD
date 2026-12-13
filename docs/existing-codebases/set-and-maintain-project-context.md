@@ -66,7 +66,7 @@ A rule stays until the thing it guards is gone, a linter, pre-commit hook, or CI
 - Observed pitfalls backed by real mistakes, maintainer experience, recurring fixes in git history, or an error caught during the session.
 - Cross-component rules and required tool or runtime versions that an agent cannot see from the single file it is editing.
 
-For the reasoning behind keeping `AGENTS.md` small and selective, see [The Theory of Project Context](./theory-of-project-context.md).
+For the reasoning behind keeping `AGENTS.md` small and selective, see [The Theory of Project Context](./theory-of-project-context.md); for the full tiered map of standard repository files to wire from `AGENTS.md`, see [Repo-Native Docs for Agents](../tips/repo-docs-for-agents.md).
 
 ## The Intents
 
