@@ -43,8 +43,10 @@ import ast
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from scan_paths import project_mirror  # noqa: E402
@@ -57,9 +59,8 @@ COPIED_SCRIPTS = (
     "shapes/memory-agent/assets/init-sanctum-template.py",
     "shapes/memory-agent/assets/frontmatter-template.py",
 )
-PEP723_RE = re.compile(r"^# /// script\n(?P<body>(?:^#(?: .*)?\n)+?)^# ///$", re.MULTILINE)
-REQUIRES_RE = re.compile(r'^#\s*requires-python\s*=\s*"([^"]*)"', re.MULTILINE)
-VERSION_RE = re.compile(r">=\s*(\d+)\.(\d+)")
+PEP723_RE = re.compile(r"^# /// script[ \t]*\n(?P<body>(?:^#(?: .*|[ \t]*)\n)*?)^# ///[ \t]*$", re.MULTILINE)
+SPEC_CLAUSE_RE = re.compile(r"^\s*(>=|~=|>|==)\s*(\d+)\.(\d+)(?:\.(?:\d+|\*))?\s*$")
 # Pieces are joined so this file's own literals do not match the rule.
 CUSTOM_IO_RE = re.compile("|".join([r"_bmad/" + "custom", r"\.user\." + "toml"]))
 NETWORK_MODULES = {"urllib.request", "requests", "httpx", "socket", "http.client", "aiohttp"}
@@ -74,17 +75,29 @@ def finding(path: str, line: int, rule: str, text: str, fix: str) -> dict:
 
 
 def pep723_floor(content: str) -> tuple[bool, str | None]:
-    """Return (has_block, requires-python value or None)."""
-    match = PEP723_RE.search(content)
+    """Return (has_block, requires-python value or None), parsing the PEP 723 TOML block."""
+    normalized = content.replace("\r\n", "\n").replace("\r", "\n")
+    match = PEP723_RE.search(normalized)
     if not match:
         return False, None
-    requires = REQUIRES_RE.search(match.group("body"))
-    return True, requires.group(1) if requires else None
+    body_lines = [line[2:] if line.startswith("# ") else line[1:] for line in match.group("body").splitlines()]
+    try:
+        meta = tomllib.loads("\n".join(body_lines))
+    except tomllib.TOMLDecodeError:
+        return True, None
+    req = meta.get("requires-python")
+    return True, req if isinstance(req, str) else None
 
 
 def floor_ok(requires: str) -> bool:
-    match = VERSION_RE.search(requires)
-    return bool(match) and (int(match.group(1)), int(match.group(2))) >= FLOOR
+    for clause in requires.split(","):
+        match = SPEC_CLAUSE_RE.match(clause)
+        if not match:
+            continue
+        op, major, minor = match.group(1), int(match.group(2)), int(match.group(3))
+        if op in (">=", "~=", "==", ">") and (major, minor) >= FLOOR:
+            return True
+    return False
 
 
 def scan_ast(tree: ast.AST, rel: str, custom_io: bool = True) -> list[dict]:
@@ -134,25 +147,67 @@ def imports_any(tree: ast.AST, modules: set[str]) -> bool:
     return False
 
 
+def _is_win32_reconfigure_guard(stmt: ast.stmt) -> bool:
+    """Standard `if sys.platform == "win32": sys.std*.reconfigure(...)` boilerplate inside __main__."""
+    if not isinstance(stmt, ast.If) or stmt.orelse or not isinstance(stmt.test, ast.Compare):
+        return False
+    if len(stmt.test.ops) != 1 or not isinstance(stmt.test.ops[0], ast.Eq) or len(stmt.test.comparators) != 1:
+        return False
+    left, right = stmt.test.left, stmt.test.comparators[0]
+    is_platform = (
+        isinstance(left, ast.Attribute)
+        and isinstance(left.value, ast.Name)
+        and left.value.id == "sys"
+        and left.attr == "platform"
+        and isinstance(right, ast.Constant)
+        and right.value == "win32"
+    )
+    if not is_platform or not stmt.body:
+        return False
+    for inner in stmt.body:
+        if not (isinstance(inner, ast.Expr) and isinstance(inner.value, ast.Call)):
+            return False
+        func = inner.value.func
+        if not (isinstance(func, ast.Attribute) and func.attr == "reconfigure"):
+            return False
+    return True
+
+
 def is_refusal(stmt: ast.stmt) -> bool:
     """`sys.exit("...")`, `exit("...")` or `raise SystemExit("...")`: a library that will not run on its own."""
+    if _is_win32_reconfigure_guard(stmt):
+        return True
     call = stmt.exc if isinstance(stmt, ast.Raise) else stmt.value if isinstance(stmt, ast.Expr) else None
     if not isinstance(call, ast.Call) or call.keywords or len(call.args) != 1:
         return False
     func = call.func
-    name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
-    allowed = {"SystemExit"} if isinstance(stmt, ast.Raise) else {"exit"}
+    if isinstance(stmt, ast.Raise):
+        ok_func = isinstance(func, ast.Name) and func.id == "SystemExit"
+    else:
+        ok_func = (isinstance(func, ast.Name) and func.id == "exit") or (
+            isinstance(func, ast.Attribute)
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "sys"
+            and func.attr == "exit"
+        )
     arg = call.args[0]
-    return name in allowed and isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+    return ok_func and isinstance(arg, ast.Constant) and isinstance(arg.value, str)
 
 
 def has_entry_point(tree: ast.Module) -> bool:
     for node in tree.body:
-        if isinstance(node, ast.If) and isinstance(node.test, ast.Compare):
-            names = [node.test.left, *node.test.comparators]
-            if any(isinstance(n, ast.Name) and n.id == "__name__" for n in names):
-                if not all(is_refusal(stmt) for stmt in node.body):
-                    return True
+        if (
+            isinstance(node, ast.If)
+            and isinstance(node.test, ast.Compare)
+            and len(node.test.ops) == 1
+            and isinstance(node.test.ops[0], ast.Eq)
+            and len(node.test.comparators) == 1
+        ):
+            sides = (node.test.left, node.test.comparators[0])
+            has_name = any(isinstance(s, ast.Name) and s.id == "__name__" for s in sides)
+            has_main = any(isinstance(s, ast.Constant) and s.value == "__main__" for s in sides)
+            if has_name and has_main and not all(is_refusal(stmt) for stmt in node.body):
+                return True
     return False
 
 
@@ -162,7 +217,15 @@ def lf_bytes(path: Path) -> bytes:
 
 def shape_scripts() -> dict[bytes, str]:
     """The copied scripts by content, line endings normalized."""
-    return {lf_bytes(SKILL_ROOT / rel): rel for rel in COPIED_SCRIPTS if (SKILL_ROOT / rel).is_file()}
+    out: dict[bytes, str] = {}
+    for rel in COPIED_SCRIPTS:
+        p = SKILL_ROOT / rel
+        if p.is_file():
+            try:
+                out[lf_bytes(p)] = rel
+            except OSError:
+                continue
+    return out
 
 
 def scan_script(
@@ -174,17 +237,23 @@ def scan_script(
     custom_io: bool = True,
 ) -> tuple[dict, list[dict]]:
     rel = f"scripts/{path.name}"
-    content = path.read_text(encoding="utf-8", errors="replace")
-    has_block, requires = pep723_floor(content)
     name = f"test_{path.stem.replace('-', '_')}.py"
+    has_test = any(d is not None and (d / name).is_file() for d in (tests_dir, scripts_dir / "tests"))
+    try:
+        content = path.read_text(encoding="utf-8-sig", errors="replace")
+        raw_bytes = lf_bytes(path)
+    except OSError as err:
+        info = {"path": rel, "has_pep723": False, "floor": None, "has_test": has_test, "has_argparse": False}
+        return info, [finding(rel, 1, "syntax-error", str(err), "make the script readable")]
+    has_block, requires = pep723_floor(content)
     info = {
         "path": rel,
         "has_pep723": has_block,
         "floor": requires,
-        "has_test": any(d is not None and (d / name).is_file() for d in (tests_dir, scripts_dir / "tests")),
+        "has_test": has_test,
         "has_argparse": False,
     }
-    copy_of = copies.get(lf_bytes(path))
+    copy_of = copies.get(raw_bytes)
     if copy_of:
         info["copy_of"] = copy_of
     findings = []
@@ -210,6 +279,7 @@ def scan_script(
 
 
 def scan_scripts(skill_root: Path) -> dict:
+    skill_root = skill_root.resolve()
     scripts_dir = skill_root / "scripts"
     scripts: list[dict] = []
     findings: list[dict] = []
@@ -218,9 +288,9 @@ def scan_scripts(skill_root: Path) -> dict:
     tests_rel = (Path("tests") / mirror[1]).as_posix() if mirror else ""
     if scripts_dir.is_dir():
         copies = shape_scripts()
-        for path in sorted(scripts_dir.glob("*.py")):
+        for path in sorted((p for p in scripts_dir.glob("*.py") if p.is_file()), key=lambda p: p.as_posix()):
             info, found = scan_script(
-                path, scripts_dir, copies, tests_dir, tests_rel, skill_root.resolve().name not in CUSTOMIZATION_OWNERS
+                path, scripts_dir, copies, tests_dir, tests_rel, skill_root.name not in CUSTOMIZATION_OWNERS
             )
             scripts.append(info)
             findings.extend(found)

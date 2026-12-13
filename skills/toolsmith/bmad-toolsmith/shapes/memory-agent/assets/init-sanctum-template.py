@@ -34,6 +34,8 @@ import tomllib
 from datetime import date
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
+
 # The skill folder's name is the skill name; this script lives in its scripts/.
 SKILL_NAME = Path(__file__).resolve().parent.parent.name
 
@@ -42,6 +44,10 @@ MEMORY_DIRS = ("memory/sessions", "raw", "capabilities")
 
 # The files wake.py needs before the sanctum counts as present.
 IDENTITY_FILES = ("PERSONA.md", "CREED.md", "BOND.md", "HOW-I-REMEMBER.md", "CAPABILITIES.md")
+OPTIONAL_SANCTUM_FILES = ("PULSE.md",)
+SANCTUM_TEMPLATES = {
+    f"{name.removesuffix('.md').lower()}-template.md": name for name in (*IDENTITY_FILES, *OPTIONAL_SANCTUM_FILES)
+}
 
 
 def substitute_vars(content: str, variables: dict) -> str:
@@ -59,7 +65,21 @@ def shipped_name(skill_path: Path) -> str:
         return ""
     agent = tomllib.loads(text).get("agent", {})
     name = agent.get("name", "") if isinstance(agent, dict) else ""
-    return name.strip() if isinstance(name, str) else ""
+    return " ".join(name.split()) if isinstance(name, str) else ""
+
+
+def _discover_sanctum_templates(assets_dir: Path) -> dict[str, Path]:
+    """Map canonical sanctum filename -> template file in assets_dir, ignoring unrelated *-template.md assets."""
+    found: dict[str, Path] = {}
+    if not assets_dir.is_dir():
+        return found
+    for path in sorted(assets_dir.glob("*-template.md"), key=lambda p: p.as_posix()):
+        if not path.is_file():
+            continue
+        output_name = SANCTUM_TEMPLATES.get(path.name.lower())
+        if output_name is not None:
+            found[output_name] = path
+    return found
 
 
 def main() -> int:
@@ -68,8 +88,8 @@ def main() -> int:
     parser.add_argument("skill_path", type=Path, help="the skill folder (SKILL.md, references/, assets/, scripts/)")
     args = parser.parse_args()
 
-    project_root = args.project_root.resolve()
-    skill_path = args.skill_path.resolve()
+    project_root = args.project_root.expanduser().resolve()
+    skill_path = args.skill_path.expanduser().resolve()
     if not project_root.is_dir():
         parser.error(f"not a directory: {args.project_root}")
     if not skill_path.is_dir():
@@ -84,6 +104,26 @@ def main() -> int:
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         print(f"Cannot read {skill_path / 'customize.toml'}: {error}", file=sys.stderr)
         return 1
+
+    templates = _discover_sanctum_templates(assets_dir)
+    # Validate required identity templates before creating any sanctum folders.
+    missing_templates = [
+        ident for ident in IDENTITY_FILES if not (sanctum_path / ident).is_file() and ident not in templates
+    ]
+    if missing_templates:
+        print(
+            f"No template for {', '.join(missing_templates)} in {assets_dir}; is the skill path right?",
+            file=sys.stderr,
+        )
+        return 1
+
+    # Refuse symlink or non-file collisions before writing.
+    for output_name in templates:
+        target = sanctum_path / output_name
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            print(f"Cannot write {target}: path is a symlink or non-file", file=sys.stderr)
+            return 1
+
     variables = {
         "birth_date": date.today().isoformat(),
         "agent_name": name or "{awaiting First Breath}",
@@ -93,19 +133,19 @@ def main() -> int:
     try:
         for rel in MEMORY_DIRS:
             (sanctum_path / rel).mkdir(parents=True, exist_ok=True)
-        for template_path in sorted(assets_dir.glob("*-template.md")):
-            output_name = template_path.name.removesuffix("-template.md").upper() + ".md"
+        for output_name, template_path in sorted(templates.items()):
             target = sanctum_path / output_name
             if target.exists():
                 continue
-            content = substitute_vars(template_path.read_text(encoding="utf-8"), variables)
+            content = substitute_vars(template_path.read_text(encoding="utf-8-sig"), variables)
             target.write_text(content, encoding="utf-8", newline="\n")
             created.append(output_name)
-    except OSError as error:
-        print(f"Cannot write the sanctum at {sanctum_path}: {error.strerror or error}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError) as error:
+        detail = getattr(error, "strerror", None) or str(error)
+        print(f"Cannot write the sanctum at {sanctum_path}: {detail}", file=sys.stderr)
         return 1
 
-    missing = [name for name in IDENTITY_FILES if not (sanctum_path / name).is_file()]
+    missing = [ident for ident in IDENTITY_FILES if not (sanctum_path / ident).is_file()]
     if missing:
         print(f"No template for {', '.join(missing)} in {assets_dir}; is the skill path right?", file=sys.stderr)
         return 1
@@ -115,8 +155,8 @@ def main() -> int:
         return 0
 
     print(f"{'Finished' if existed else 'Created'} sanctum at {sanctum_path}")
-    for name in created:
-        print(f"  Created {name}")
+    for created_name in created:
+        print(f"  Created {created_name}")
     print()
     print("Scaffolding complete. The First Breath conversation can begin.")
     return 0

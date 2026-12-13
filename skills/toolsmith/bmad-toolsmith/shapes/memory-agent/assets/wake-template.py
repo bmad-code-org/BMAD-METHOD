@@ -67,7 +67,7 @@ IDENTITY_FILES = [
 
 RECENT_COUNT = 8
 DATED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
-PERSONA_NAME_RE = re.compile(r"^- \*\*Name:\*\* ([^{*\s][^{*\n]*)$", re.MULTILINE)
+PERSONA_NAME_RE = re.compile(r"^- \*\*Name:\*\*[ \t]+([^{*\s][^{*\r\n]*)$", re.MULTILINE)
 # A template placeholder is prose in braces, such as {learned at First Breath}; a bare token has no spaces.
 PLACEHOLDER_RE = re.compile(r"\{[^{}\n]*\s[^{}\n]*\}")
 
@@ -77,7 +77,10 @@ SKIP_DIRS = {"node_modules", "__pycache__", "venv"}
 
 def emit(path: Path) -> None:
     print(f"\n===== {path.name} =====")
-    print(path.read_text(encoding="utf-8").rstrip())
+    try:
+        print(path.read_text(encoding="utf-8-sig", errors="replace").rstrip())
+    except OSError as exc:
+        print(f"(unreadable: {exc.strerror or exc})")
 
 
 def folder_lines(root: Path, label: str) -> list[str]:
@@ -88,7 +91,12 @@ def folder_lines(root: Path, label: str) -> list[str]:
     direct = [p for p in root.iterdir() if p.is_file() and not p.name.startswith(".")]
     if direct:
         lines.append(f"{label}/ ({len(direct)} files)")
-    for folder in sorted(p for p in root.rglob("*") if p.is_dir()):
+    subdirs: list[Path] = []
+    for current, dirs, _files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
+        for d in dirs:
+            subdirs.append(Path(current) / d)
+    for folder in sorted(subdirs, key=lambda p: p.as_posix()):
         count = sum(1 for p in folder.iterdir() if p.is_file() and not p.name.startswith("."))
         rel = folder.relative_to(root.parent).as_posix()
         lines.append(f"{rel}/ ({count} files)")
@@ -99,24 +107,36 @@ def recent_dated(root: Path) -> list[str]:
     """The newest dated files under root, by the date in their names."""
     if not root.is_dir():
         return []
-    dated = [p for p in root.rglob("*") if p.is_file() and DATED_RE.match(p.name)]
-    dated.sort(key=lambda p: (DATED_RE.match(p.name).group(1), p.name), reverse=True)
+    dated: list[Path] = []
+    for current, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
+        for fname in files:
+            if not fname.startswith(".") and DATED_RE.match(fname):
+                dated.append(Path(current) / fname)
+    dated.sort(key=lambda p: (DATED_RE.match(p.name).group(1), p.name, p.as_posix()), reverse=True)
     return [p.relative_to(root.parent).as_posix() for p in dated[:RECENT_COUNT]]
 
 
 def _extract_sources(path: Path) -> tuple[list[str], str | None]:
     """Return (cited source strings from YAML frontmatter or leading source header, error message if broken)."""
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
     clean = text.removeprefix("\ufeff")
-    if clean.startswith("---"):
+    if frontmatter._FENCE.match(clean):
         try:
             meta = frontmatter.load(frontmatter.split(clean)[0])
         except ValueError:
             return [], "frontmatter failed to parse"
     elif clean.startswith("source:"):
-        header = clean.split("\n\n", 1)[0]
+        header_lines: list[str] = []
+        for idx, line in enumerate(clean.splitlines()):
+            if idx == 0:
+                header_lines.append(line)
+            elif line.startswith((" ", "\t", "- ")):
+                header_lines.append(line)
+            else:
+                break
         try:
-            meta = frontmatter.load(header)
+            meta = frontmatter.load("\n".join(header_lines))
         except ValueError:
             return [], "source header failed to parse"
     else:
@@ -136,7 +156,14 @@ def undistilled(sanctum: Path) -> tuple[list[str], list[str]]:
         return [], []
     sources: list[str] = []
     errors: list[str] = []
-    for p in sorted(memory.rglob("*.md")) if memory.is_dir() else []:
+    mem_files: list[Path] = []
+    if memory.is_dir():
+        for current, dirs, files in os.walk(memory):
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
+            for fname in sorted(files):
+                if not fname.startswith(".") and fname.lower().endswith(".md"):
+                    mem_files.append(Path(current) / fname)
+    for p in sorted(mem_files, key=lambda x: x.as_posix()):
         rel = p.relative_to(sanctum).as_posix()
         try:
             found, err = _extract_sources(p)
@@ -146,21 +173,37 @@ def undistilled(sanctum: Path) -> tuple[list[str], list[str]]:
         if err:
             errors.append(f"{rel}: {err}")
         sources.extend(found)
-    cited = "\n".join(sources)
-    names = sorted(p.name for p in raw.iterdir() if p.is_file() and not p.name.startswith("."))
-    return [name for name in names if not re.search(rf"raw/{re.escape(name)}(?![\w.-])", cited)], errors
+    cited = "\n".join(s.replace("\\", "/") for s in sources)
+    raw_rels: list[str] = []
+    for current, dirs, files in os.walk(raw):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
+        for fname in sorted(files):
+            if not fname.startswith("."):
+                raw_rels.append((Path(current) / fname).relative_to(raw).as_posix())
+    raw_rels.sort()
+    return [rel for rel in raw_rels if not re.search(rf"(?<![\w.-])raw/{re.escape(rel)}(?![\w.-])", cited)], errors
 
 
 def tending_line(sanctum: Path) -> str:
     """When memory was last tended and how many session notes came after it."""
     stamp = sanctum / "memory" / ".tended"
-    tended = stamp.read_text(encoding="utf-8").strip()[:10] if stamp.is_file() else ""
+    tended = ""
+    if stamp.is_file():
+        try:
+            raw_stamp = stamp.read_text(encoding="utf-8-sig", errors="replace").strip()
+            match = DATED_RE.match(raw_stamp)
+            tended = match.group(1) if match else ""
+        except OSError:
+            tended = ""
     sessions = sanctum / "memory" / "sessions"
     notes = [p for p in sessions.iterdir() if p.is_file() and DATED_RE.match(p.name)] if sessions.is_dir() else []
     if not tended:
         return f"Never tended; session notes: {len(notes)}"
     # The stamp is a date, so a note dated that same day is told apart by which file was written last.
-    stamped = stamp.stat().st_mtime
+    try:
+        stamped = stamp.stat().st_mtime
+    except OSError:
+        return f"Never tended; session notes: {len(notes)}"
     since = [
         p
         for p in notes
@@ -186,17 +229,24 @@ def emit_map(sanctum: Path) -> None:
         print(f"\nMemory read errors ({len(read_errors)}):")
         print("\n".join(f"  {e}" for e in read_errors))
     pending = sanctum / "memory" / "pending.md"
-    if pending.is_file() and pending.read_text(encoding="utf-8").strip():
-        emit(pending)
+    try:
+        if pending.is_file() and pending.read_text(encoding="utf-8-sig", errors="replace").strip():
+            emit(pending)
+    except OSError:
+        pass
 
 
 def read_frontmatter(path: Path) -> dict | None:
     """The file's frontmatter mapping, empty when it has none; None when the block does not parse or never closes."""
-    text = path.read_text(encoding="utf-8", errors="replace")
     try:
-        return frontmatter.load(frontmatter.split(text)[0])
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return None
+    clean = text.removeprefix("\ufeff")
+    try:
+        return frontmatter.load(frontmatter.split(clean)[0])
     except ValueError:
-        return None if text.removeprefix("\ufeff").startswith("---") else {}
+        return None if frontmatter._FENCE.match(clean) else {}
 
 
 def is_true(value: object) -> bool:
@@ -204,18 +254,31 @@ def is_true(value: object) -> bool:
     return value in ("true", "True", "TRUE", "yes", "Yes", "YES", "on", "On", "ON")
 
 
+def _escape_cell(value: object) -> str:
+    return " ".join(str(value or "").split()).replace("|", r"\|")
+
+
 def capability_rows(folder: Path, label: str, skip: set[str]) -> tuple[dict[str, tuple[dict, str]], list[str]]:
     """Capability files in folder by `code`, and the files whose frontmatter keeps them out of the table."""
     found, problems = {}, []
-    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+    paths = (
+        sorted((p for p in folder.glob("*.md") if p.is_file()), key=lambda p: p.as_posix()) if folder.is_dir() else []
+    )
+    for path in paths:
         if path.name in skip:
             continue
         meta, source = read_frontmatter(path), f"{label}/{path.name}"
         if meta is None:
             problems.append(f"{source}: its frontmatter does not parse")
-        elif meta.get("code") and (meta.get("name") or is_true(meta.get("retired"))):
-            found[str(meta["code"])] = (meta, source)
-        elif meta.get("code") or meta.get("name"):
+            continue
+        raw_code = meta.get("code")
+        code = raw_code.strip() if isinstance(raw_code, str) else ""
+        has_name = isinstance(meta.get("name"), str) and bool(meta["name"].strip())
+        if code and (has_name or is_true(meta.get("retired"))):
+            if code in found:
+                problems.append(f"{source}: duplicate capability code `{code}` (already defined by {found[code][1]})")
+            found[code] = (meta, source)
+        elif code or has_name or raw_code is not None or meta.get("name") is not None:
             problems.append(f"{source}: its frontmatter needs both `name` and `code`")
     return found, problems
 
@@ -230,8 +293,9 @@ def emit_capabilities(sanctum: Path) -> None:
         kind = "learned" if code in learned else "built-in"
         if code in learned and code in built_in:
             kind = "learned, replaces built-in"
-        title, desc = (" ".join(str(meta.get(k, "")).split()) for k in ("name", "description"))
-        rows.append(f"| [{code}] | {title} | {desc} | {kind} | `{source}` |")
+        title = _escape_cell(meta.get("name", ""))
+        desc = _escape_cell(meta.get("description", ""))
+        rows.append(f"| [{_escape_cell(code)}] | {title} | {desc} | {kind} | `{_escape_cell(source)}` |")
     print("\n===== capabilities =====")
     print(f"references/ is in {SKILL_ROOT}; capabilities/ is in your sanctum.")
     print("| Code | Name | Description | Kind | Prompt |")
@@ -241,6 +305,13 @@ def emit_capabilities(sanctum: Path) -> None:
     if problems:
         print("Not listed, and replacing or retiring nothing:")
         print("\n".join(f"  {problem}" for problem in problems))
+
+
+def _is_under_any(candidate: Path, roots: set[Path]) -> bool:
+    for root in roots:
+        if candidate == root or candidate.is_relative_to(root):
+            return True
+    return False
 
 
 def walk_area(root: Path, private: set[Path]) -> tuple[dict[str, int], list[Path]]:
@@ -253,13 +324,21 @@ def walk_area(root: Path, private: set[Path]) -> tuple[dict[str, int], list[Path
     for current, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if not d.startswith((".", "_bmad")) and d not in SKIP_DIRS)
         if private:
-            dirs[:] = [d for d in dirs if (Path(current) / d).resolve() not in private]
+            kept_dirs = []
+            for d in dirs:
+                try:
+                    resolved = (Path(current) / d).resolve()
+                except (OSError, RuntimeError):
+                    continue
+                if not _is_under_any(resolved, private):
+                    kept_dirs.append(d)
+            dirs[:] = kept_dirs
         rel = Path(current).relative_to(root)
         top = rel.parts[0] if rel.parts else "."
         visible = [f for f in files if not f.startswith(".")]
         counts[top] = counts.get(top, 0) + len(visible)
         dated.extend(Path(current) / f for f in visible if DATED_RE.match(f))
-    dated.sort(key=lambda p: (DATED_RE.match(p.name).group(1), p.name), reverse=True)
+    dated.sort(key=lambda p: (DATED_RE.match(p.name).group(1), p.name, p.as_posix()), reverse=True)
     return counts, dated[:RECENT_COUNT]
 
 
@@ -269,13 +348,18 @@ def read_dominion(project_root: Path) -> tuple[list[dict], list[str]]:
     if not resolver.is_file():
         return [], [f"Dominion not read: {resolver} is missing"]
     cmd = [sys.executable, str(resolver), "--skill", str(SKILL_ROOT), "--project-root", str(project_root)]
-    res = subprocess.run([*cmd, "--key", "agent.dominion"], capture_output=True, text=True, encoding="utf-8")
+    res = subprocess.run(
+        [*cmd, "--key", "agent.dominion"], capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
     if res.returncode != 0:
         return [], [f"Dominion not read: {res.stderr.strip() or 'the resolver failed'}"]
     try:
-        entries = json.loads(res.stdout).get("agent.dominion", [])
+        payload = json.loads(res.stdout)
     except json.JSONDecodeError:
         return [], ["Dominion not read: the resolver printed no JSON"]
+    if not isinstance(payload, dict):
+        return [], ["Dominion not read: the resolver did not print a JSON object"]
+    entries = payload.get("agent.dominion", [])
     if not isinstance(entries, list):
         return [], ["Dominion not read: agent.dominion is not a list; write each area as its own [[agent.dominion]]"]
     areas, problems, seen = [], [], set()
@@ -283,15 +367,24 @@ def read_dominion(project_root: Path) -> tuple[list[dict], list[str]]:
         if not isinstance(entry, dict):
             problems.append(f"{entry!r}: not an [[agent.dominion]] entry, skipped")
             continue
+        raw_id = entry.get("id")
+        raw_path = entry.get("path")
+        id_str = raw_id.strip() if isinstance(raw_id, str) else ""
+        path_str = raw_path.strip() if isinstance(raw_path, str) else ""
+        label = id_str or path_str or "an entry"
+        if "retired" in entry and not isinstance(entry["retired"], bool):
+            problems.append(f"{label}: retired {entry['retired']!r} is not a boolean; treated as false")
         if entry.get("retired") is True:
             continue
-        label = entry.get("id") or entry.get("path") or "an entry"
-        if not entry.get("id"):
+        if "private" in entry and not isinstance(entry["private"], bool):
+            problems.append(f"{label}: private {entry['private']!r} is not a boolean; treated as false")
+        if not id_str:
             problems.append(f"{label}: no id, so overrides cannot replace it and ids across the list are not merged")
-        elif entry["id"] in seen:
+        elif id_str in seen:
             problems.append(f"{label}: listed twice")
-        seen.add(entry.get("id"))
-        if not entry.get("path"):
+        if id_str:
+            seen.add(id_str)
+        if not path_str:
             problems.append(f"{label}: no path, skipped; an override replaces the whole entry, so restate every key")
             continue
         if entry.get("access", "read") not in ("write", "read"):
@@ -300,11 +393,16 @@ def read_dominion(project_root: Path) -> tuple[list[dict], list[str]]:
     return areas, problems
 
 
-def area_path(project_root: Path, raw: str) -> Path:
-    if raw.startswith("{project-root}"):
+def area_path(project_root: Path, raw: str) -> Path | None:
+    if raw == "{project-root}":
+        raw = str(project_root)
+    elif raw.startswith(("{project-root}/", "{project-root}\\")):
         raw = str(project_root) + raw.removeprefix("{project-root}")
-    path = Path(raw).expanduser()
-    return (path if path.is_absolute() else project_root / path).resolve()
+    try:
+        path = Path(raw).expanduser()
+        return (path if path.is_absolute() else project_root / path).resolve()
+    except (OSError, RuntimeError):
+        return None
 
 
 def emit_dominion(project_root: Path) -> None:
@@ -314,19 +412,30 @@ def emit_dominion(project_root: Path) -> None:
     print("\n===== dominion =====")
     if problems:
         print("\n".join(problems))
-    private_paths = {area_path(project_root, str(a["path"])) for a in areas if a.get("private") is True}
+    resolved_areas: list[tuple[dict, Path | None]] = []
+    private_paths: set[Path] = set()
     for area in areas:
-        path = area_path(project_root, str(area["path"]))
+        resolved = area_path(project_root, str(area["path"]).strip())
+        resolved_areas.append((area, resolved))
+        if resolved is not None and area.get("private") is True:
+            private_paths.add(resolved)
+    resolved_project = project_root.resolve()
+    for area, path in resolved_areas:
         access = "write" if area.get("access") == "write" else "read"
-        private = area.get("private") is True
+        private = area.get("private") is True or (path is not None and _is_under_any(path, private_paths))
         tags = [access] + (["private: other agents keep out"] if private else [])
-        about = f": {area['about']}" if area.get("about") else ""
-        print(f"\n{area.get('id', area['path'])} → {path} ({', '.join(tags)}){about}")
+        about = f": {area['about']}" if isinstance(area.get("about"), str) and area["about"] else ""
+        label = area.get("id") if isinstance(area.get("id"), str) and area["id"].strip() else area["path"]
+        if path is None:
+            print(f"\n{label} → {area['path']} ({', '.join(tags)}){about}")
+            print("  UNREADABLE: path could not be resolved")
+            continue
+        print(f"\n{label} → {path} ({', '.join(tags)}){about}")
         if not path.is_dir():
             print("  MISSING: the folder does not exist")
             continue
         # A whole-workspace area keeps its layout in the project's AGENTS.md; its README is the project's.
-        if access == "write" and path != project_root.resolve() and not (path / "README.md").is_file():
+        if access == "write" and path != resolved_project and not (path / "README.md").is_file():
             print("  No README.md: the area's layout is written nowhere")
         counts, recent = walk_area(path, private_paths - {path})
         if private:
@@ -340,10 +449,17 @@ def emit_dominion(project_root: Path) -> None:
 
 
 def emit_open_questions(sanctum: Path) -> None:
-    """Template placeholders still in the identity files: what First Breath has not yet asked or written."""
+    """Template placeholders still in the identity files (and PULSE.md if present): what First Breath has not yet written."""
     lines = []
-    for name in IDENTITY_FILES:
-        for line in (sanctum / name).read_text(encoding="utf-8").splitlines():
+    names = list(IDENTITY_FILES)
+    if (sanctum / "PULSE.md").is_file():
+        names.append("PULSE.md")
+    for name in names:
+        try:
+            text = (sanctum / name).read_text(encoding="utf-8-sig", errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
             if PLACEHOLDER_RE.search(line):
                 lines.append(f"  {name}: {line.strip()}")
     print("\n===== still open =====")
@@ -358,7 +474,11 @@ def emit_lost_name(sanctum: Path, project_root: Path) -> None:
     # A global install serves every project, so one project's name does not belong in it.
     if not skill_md.is_file() or not skill_md.is_relative_to(project_root):
         return
-    named = PERSONA_NAME_RE.search((sanctum / "PERSONA.md").read_text(encoding="utf-8"))
+    try:
+        persona = (sanctum / "PERSONA.md").read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return
+    named = PERSONA_NAME_RE.search(persona)
     if not named:
         return
     called = named[1].strip()
@@ -370,7 +490,7 @@ def emit_lost_name(sanctum: Path, project_root: Path) -> None:
         )
         return
     desc = str(meta.get("description", ""))
-    if called not in desc:
+    if not re.search(rf"(?<!\w){re.escape(called)}(?!\w)", desc):
         print("\n===== description =====")
         print(
             f"Your name, {called}, is missing from the description in {skill_md}. Put it back so `Use when` opens "
@@ -384,7 +504,7 @@ def main() -> int:
     parser.add_argument("--pulse", action="store_true", help="woken on a schedule with no one at the keyboard")
     args = parser.parse_args()
     pulse = args.pulse
-    project_root = args.project_root.resolve()
+    project_root = args.project_root.expanduser().resolve()
     if not project_root.is_dir():
         parser.error(f"not a directory: {args.project_root}")
     sanctum = project_root / "_bmad" / "memory" / SKILL_NAME

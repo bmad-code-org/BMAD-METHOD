@@ -95,8 +95,9 @@ RECORD_DESCRIPTION = "Required bmod metadata. Never invoke this skill."
 USE_WHEN_RE = re.compile(r"\buse\s+(?:when|if)\b", re.IGNORECASE)
 TODO_RE = re.compile(r"\[TODO:")
 TEXT_SUFFIXES = {".md", ".toml", ".py", ".json", ".yaml", ".yml", ".txt", ".html", ".csv"}
+SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".pytest_cache"}
 DESCRIPTION_PLACEHOLDER = "[TODO: five-to-eight-word summary. Use when the user says '<phrase>' or '<phrase>'.]"
-FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 SHAPE_ASSETS = Path(__file__).resolve().parent.parent / "shapes" / "memory-agent" / "assets"
 # The memory-agent shape copies these templates byte for byte; a built agent's copy that differs is stale
@@ -125,7 +126,7 @@ def project_mirror(skill_root: Path) -> tuple[Path, Path] | None:
 
 
 def mirror_paths(skill_root: Path) -> dict[str, str | None]:
-    """Return project-relative `evals_dir`, `tests_dir`, and `skill_path`, or nulls outside a repo/_bmad root."""
+    """Return absolute `evals_dir`/`tests_dir` and project-relative `skill_path`, or nulls outside a repo/_bmad root."""
     mirror = project_mirror(skill_root)
     if not mirror:
         return {"evals_dir": None, "tests_dir": None, "skill_path": None}
@@ -162,10 +163,17 @@ def parse_frontmatter(content: str) -> tuple[dict | None, str]:
 
 
 def skill_md(name: str, description: str) -> str:
-    if "\n" in description:
-        return f"{frontmatter.dump({'name': name, 'description': description})}\n# {name}\n"
-    quoted = "'" + description.replace("'", "''") + "'"
-    return f"---\nname: {name}\ndescription: {quoted}\n---\n\n# {name}\n"
+    yaml_name: str = name
+    try:
+        parsed_name = frontmatter.load(f"name: {name}\n", typed=True).get("name")
+    except ValueError:
+        parsed_name = None
+    if parsed_name != name:
+        yaml_name = frontmatter.SingleQuoted(name)
+    desc: str = description
+    if "\n" not in description and "\r" not in description:
+        desc = frontmatter.SingleQuoted(description)
+    return f"{frontmatter.dump({'name': yaml_name, 'description': desc})}\n# {name}\n"
 
 
 def bmod_toml(shape: str, name: str, bmod: str | None, source: str | None) -> str:
@@ -193,7 +201,7 @@ def create(args) -> dict:
         raise ValueError(f"name {name!r} must be kebab-case (lowercase, digits, single hyphens), at most 64 characters")
     if args.shape == "multi-skill-module" and not RECORD_NAME_RE.match(name):
         raise ValueError("a multi-skill-module record is named bmod-<code>")
-    dirs = [d.strip() for d in (args.dirs or "").split(",") if d.strip()]
+    dirs = list(dict.fromkeys(d.strip() for d in (args.dirs or "").split(",") if d.strip()))
     unknown = [d for d in dirs if d not in KNOWN_DIRS]
     if unknown:
         raise ValueError(f"unknown dirs {', '.join(unknown)}; known: {', '.join(KNOWN_DIRS)}")
@@ -240,10 +248,10 @@ def read_bmod(skill_dir: Path, findings: list[dict]) -> tuple[dict | None, str]:
         return None, "absent"
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
-        findings.append(finding("bmod.toml", 1, "bmod-invalid", str(err), "fix the TOML"))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
+        findings.append(finding("bmod.toml", error_line(err), "bmod-invalid", str(err), "fix the TOML"))
         return None, "invalid"
-    if "skill" not in data and "bmod" not in data:
+    if not isinstance(data.get("skill"), dict) and not isinstance(data.get("bmod"), dict):
         findings.append(finding("bmod.toml", 1, "bmod-tables", "neither [skill] nor [bmod]", "add a [skill] table"))
         return data, "invalid"
     return data, "ok"
@@ -265,8 +273,12 @@ def markdown_marker_lines(text: str) -> list[int]:
                 fence = ""
             continue
         if marker:
-            fence = marker[1]
-            continue
+            rest = line[marker.end() :]
+            if marker[1][0] == "`" and "`" in rest:
+                pass
+            else:
+                fence = marker[1]
+                continue
         if TODO_RE.search(CODE_SPAN_RE.sub("", line)):
             found.append(number)
     return found
@@ -282,9 +294,10 @@ def python_marker_lines(text: str) -> list[int]:
 
 
 def marker_lines(path: Path, text: str) -> list[int]:
-    if path.suffix == ".md":
+    suffix = path.suffix.lower()
+    if suffix == ".md":
         return markdown_marker_lines(text)
-    if path.suffix == ".py":
+    if suffix == ".py":
         return python_marker_lines(text)
     return [n for n, line in enumerate(text.splitlines(), 1) if TODO_RE.search(line)]
 
@@ -301,7 +314,7 @@ def check_customize(skill_dir: Path, findings: list[dict]) -> None:
         return
     try:
         tomllib.loads(path.read_text(encoding="utf-8-sig"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
         findings.append(finding("customize.toml", error_line(err), "customize-invalid", str(err), "fix the TOML"))
 
 
@@ -311,8 +324,19 @@ def lf_bytes(path: Path) -> bytes:
 
 def check_memory_scripts(skill_dir: Path, findings: list[dict]) -> None:
     """Only a memory agent, whose SKILL.md wakes from `_bmad/memory/`, carries the shape's scripts."""
-    skill_md = skill_dir / "SKILL.md"
-    if not skill_md.is_file() or "_bmad/memory" not in skill_md.read_text(encoding="utf-8", errors="replace"):
+    skill_md_path = skill_dir / "SKILL.md"
+    if not skill_md_path.is_file():
+        return
+    try:
+        text = skill_md_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    is_memory_agent = (
+        f"_bmad/memory/{skill_dir.name}" in text
+        or (skill_dir / "scripts" / "init-sanctum.py").is_file()
+        or ("_bmad/memory/" in text and (skill_dir / "scripts" / "wake.py").is_file())
+    )
+    if not is_memory_agent:
         return
     for name, template in MEMORY_SCRIPTS.items():
         copy, source = skill_dir / "scripts" / name, SHAPE_ASSETS / template
@@ -328,7 +352,13 @@ def check_memory_scripts(skill_dir: Path, findings: list[dict]) -> None:
                     f"copy shapes/memory-agent/assets/{template} to scripts/{name} unchanged",
                 )
             )
-        elif lf_bytes(copy) != lf_bytes(source):
+            continue
+        try:
+            stale = lf_bytes(copy) != lf_bytes(source)
+        except OSError as err:
+            findings.append(finding(f"scripts/{name}", 1, "memory-script-stale", str(err), "fix file readability"))
+            continue
+        if stale:
             findings.append(
                 finding(
                     f"scripts/{name}",
@@ -341,21 +371,29 @@ def check_memory_scripts(skill_dir: Path, findings: list[dict]) -> None:
 
 
 def check(skill_dir: Path, any_name: bool, outside_bmad: bool = False) -> dict:
+    skill_dir = skill_dir.resolve()
     findings: list[dict] = []
     bmod, bmod_status = read_bmod(skill_dir, findings)
-    is_record = bool(bmod) and "bmod" in bmod and "skill" not in bmod
-    is_member = bool(bmod) and "skill" in bmod and "bmod" not in bmod
+    has_bmod = bool(bmod) and isinstance(bmod.get("bmod"), dict)
+    has_skill = bool(bmod) and isinstance(bmod.get("skill"), dict)
+    is_record = has_bmod and not has_skill
+    is_member = has_skill and not has_bmod
 
     skill_path = skill_dir / "SKILL.md"
     if not skill_path.is_file():
         findings.append(finding("SKILL.md", 1, "skill-md-missing", "no SKILL.md", "create SKILL.md"))
     else:
-        content = skill_path.read_text(encoding="utf-8", errors="replace")
-        meta, body = parse_frontmatter(content)
+        try:
+            content = skill_path.read_text(encoding="utf-8", errors="replace")
+        except OSError as err:
+            findings.append(finding("SKILL.md", 1, "skill-md-missing", str(err), "ensure SKILL.md is readable"))
+            content = ""
+        meta, body = parse_frontmatter(content) if content else (None, "")
         if meta is None:
-            findings.append(
-                finding("SKILL.md", 1, "frontmatter-missing", content[:80], "open with --- name/description ---")
-            )
+            if content:
+                findings.append(
+                    finding("SKILL.md", 1, "frontmatter-missing", content[:80], "open with --- name/description ---")
+                )
         else:
             extra = bad_frontmatter_keys(meta)
             if extra:
@@ -377,8 +415,10 @@ def check(skill_dir: Path, any_name: bool, outside_bmad: bool = False) -> dict:
                         finding("SKILL.md", 2, "name-folder-mismatch", name, f"name must equal {skill_dir.name}")
                     )
                 regex = RECORD_NAME_RE if is_record else (KEBAB_RE if (any_name or outside_bmad) else BMAD_NAME_RE)
-                if not regex.match(name):
-                    findings.append(finding("SKILL.md", 2, "name-format", name, f"name must match {regex.pattern}"))
+                if len(name) > 64 or not regex.match(name):
+                    findings.append(
+                        finding("SKILL.md", 2, "name-format", name, f"name must match {regex.pattern} (max 64 chars)")
+                    )
                 if outside_bmad and not is_record:
                     if name == "bmad" or name.startswith("bmad-"):
                         findings.append(
@@ -433,11 +473,20 @@ def check(skill_dir: Path, any_name: bool, outside_bmad: bool = False) -> dict:
     check_customize(skill_dir, findings)
     check_memory_scripts(skill_dir, findings)
 
-    for path in sorted(skill_dir.rglob("*")):
+    for path in sorted(skill_dir.rglob("*"), key=lambda p: p.as_posix()):
         rel = path.relative_to(skill_dir)
-        if not path.is_file() or path.suffix not in TEXT_SUFFIXES or any(p.startswith(".") for p in rel.parts):
+        if (
+            not path.is_file()
+            or path.suffix.lower() not in TEXT_SUFFIXES
+            or any(p in SKIP_DIRS or p.startswith(".") for p in rel.parts)
+            or "assets" in rel.parts[:-1]
+        ):
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as err:
+            findings.append(finding(rel.as_posix(), 1, "todo-left", str(err), "ensure file is readable"))
+            continue
         lines = text.splitlines()
         for number in marker_lines(path, text):
             findings.append(
@@ -461,8 +510,9 @@ def check(skill_dir: Path, any_name: bool, outside_bmad: bool = False) -> dict:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--check", type=Path, metavar="SKILL", help="check this skill folder instead of creating one")
-    p.add_argument("--any-name", action="store_true", help="with --check: accept any kebab-case name")
-    p.add_argument(
+    name_mode = p.add_mutually_exclusive_group()
+    name_mode.add_argument("--any-name", action="store_true", help="with --check: accept any kebab-case name")
+    name_mode.add_argument(
         "--outside-bmad",
         action="store_true",
         help="with --check: reject bmad- names and require multi-skill module members to carry their module code prefix",
@@ -487,7 +537,7 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--name, --dest and --shape are required to create a skill (or use --check)")
     try:
         result = create(args)
-    except (ValueError, FileExistsError) as err:
+    except (ValueError, OSError) as err:
         print(json.dumps({"ok": False, "error": str(err)}))
         return 1
     print(json.dumps(result, indent=2))

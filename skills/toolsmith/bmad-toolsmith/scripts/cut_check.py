@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -44,48 +45,63 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from count_tokens import count_tokens, read_text  # noqa: E402
 from init_skill import frontmatter  # noqa: E402
-from scan_paths import BACKTICK_REF_RE  # noqa: E402
 
-HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
 JINJA_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
 ROOT_PATH_RE = re.compile(r"\{(?:skill-root|project-root)\}[^\s`'\"()<>\[\],;]*")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
-FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+FENCE_LINE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\r\n]*)$")
+CODE_SPAN_RE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+REL_REF_RE = re.compile(r"^([^\s`]+/[^\s`]+\.(?:md|yaml|yml|toml|json|csv|txt|xml|py|html))$")
 PASSAGE_LABEL_CHARS = 60
 
 
 def prompt_files(root: Path) -> list[str]:
     out = []
-    for path in sorted(root.rglob("*")):
-        rel = path.relative_to(root)
-        if not path.is_file() or SKIP_DIRS & set(rel.parts):
-            continue
-        if (path.suffix == ".md" and rel.parts[0] != "scripts") or rel == Path("customize.toml"):
-            out.append(rel.as_posix())
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        for fname in sorted(filenames):
+            if fname.startswith("."):
+                continue
+            path = Path(dirpath) / fname
+            if not path.is_file():
+                continue
+            rel = path.relative_to(root)
+            if (path.suffix.lower() == ".md" and rel.parts[0] != "scripts") or rel == Path("customize.toml"):
+                out.append(rel.as_posix())
     # Path order folds case on Windows; strings sort the same on every OS.
     return sorted(out)
 
 
 def blank_fences(text: str) -> str:
-    """Fenced lines replaced by spaces of the same length, so offsets match the original text."""
-    out = []
+    """Frontmatter and CommonMark fenced lines replaced by spaces of the same length, preserving offsets."""
+    prefix_len = 0
+    try:
+        _, body = frontmatter.split(text)
+        prefix_len = len(text) - len(body)
+    except ValueError:
+        body = text
+    out: list[str] = []
+    if prefix_len:
+        out.append(re.sub(r"[^\r\n]", " ", text[:prefix_len]))
     fence = ""
-    for line in text.splitlines(keepends=True):
-        marker = FENCE_RE.match(line)
-        if fence or marker:
-            body = line.rstrip("\r\n")
-            out.append(" " * len(body) + line[len(body) :])
-            if (
-                fence
-                and marker
-                and marker[1][0] == fence[0]
-                and len(marker[1]) >= len(fence)
-                and not body.strip()[len(marker[1]) :]
-            ):
+    for line in body.splitlines(keepends=True):
+        stripped = line.rstrip("\r\n")
+        eol = line[len(stripped) :]
+        if fence:
+            out.append(" " * len(stripped) + eol)
+            close = stripped.strip(" \t")
+            if len(close) >= len(fence) and set(close) == {fence[0]}:
                 fence = ""
-            elif not fence:
-                fence = marker[1]
             continue
+        match = FENCE_LINE_RE.match(stripped)
+        if match:
+            marker, info = match.group(1), match.group(2)
+            # CommonMark: backtick fence info string cannot contain backticks (rejects inline ```code```).
+            if marker[0] != "`" or "`" not in info:
+                fence = marker
+                out.append(" " * len(stripped) + eol)
+                continue
         out.append(line)
     return "".join(out)
 
@@ -104,7 +120,7 @@ def section(text: str, heading: str) -> str | None:
 
 
 def passages(path: Path) -> list[str]:
-    text = read_text(path).replace("\r\n", "\n")
+    text = read_text(path).removeprefix("\ufeff").replace("\r\n", "\n")
     return [p.strip("\n") for p in re.split(r"\n[ \t]*\n", text) if p.strip()]
 
 
@@ -146,9 +162,11 @@ def _headings(text: str) -> Counter[str]:
 
 def _backtick_refs(text: str) -> set[str]:
     found = set()
-    for match in BACKTICK_REF_RE.finditer(blank_fences(text)):
-        raw = match.group(1)
-        if "://" in raw or any(ch in raw for ch in "*<{"):
+    for match in CODE_SPAN_RE.finditer(blank_fences(text)):
+        raw = match.group(2).strip()
+        if not REL_REF_RE.match(raw):
+            continue
+        if "://" in raw or any(ch in raw for ch in "*<{["):
             continue
         found.add(raw)
     return found
@@ -158,8 +176,8 @@ def lost_in(before: str, after: str, protects: list[str | None]) -> list[str]:
     jinja = Counter(" ".join(m.split()) for m in JINJA_RE.findall(before))
     jinja -= Counter(" ".join(m.split()) for m in JINJA_RE.findall(after))
     lost = list(jinja.elements())
-    after_paths = {p.rstrip(".:") for p in ROOT_PATH_RE.findall(after)}
-    lost += sorted({p.rstrip(".:") for p in ROOT_PATH_RE.findall(before)} - after_paths)
+    after_paths = {p.rstrip(".:?!*_") for p in ROOT_PATH_RE.findall(after)}
+    lost += sorted({p.rstrip(".:?!*_") for p in ROOT_PATH_RE.findall(before)} - after_paths)
     lost += [f"heading: {h}" for h in (_headings(before) - _headings(after)).elements()]
     lost += [f"ref: {r}" for r in sorted(_backtick_refs(before) - _backtick_refs(after))]
     fm_before = raw_frontmatter(before)
@@ -173,7 +191,8 @@ def lost_in(before: str, after: str, protects: list[str | None]) -> list[str]:
             kept = section(before, heading)
             if kept is None:
                 raise ValueError(f"--protect section not found: #{heading}")
-            if kept not in after:
+            after_sec = section(after, heading)
+            if after_sec is None or kept.rstrip() != after_sec.rstrip():
                 lost.append(f"protected: {heading}")
     return lost
 
@@ -182,7 +201,8 @@ def check(before: Path, after: Path, protect: list[str], protect_text: list[Path
     files = prompt_files(before)
     protects: dict[str, list[str | None]] = {}
     for entry in protect:
-        path, _, heading = entry.partition("#")
+        raw_path, _, heading = entry.partition("#")
+        path = raw_path.replace("\\", "/").removeprefix("./")
         if path not in files:
             raise ValueError(f"--protect matches no prompt file: {entry}")
         protects.setdefault(path, []).append(heading.strip() or None)
@@ -241,6 +261,9 @@ def main(argv: list[str] | None = None) -> int:
         result = check(args.before, args.after, args.protect, args.protect_text)
     except ValueError as exc:
         p.error(str(exc))
+    except OSError as exc:
+        print(f"cut_check: {exc}", file=sys.stderr)
+        return 1
     print(json.dumps(result, indent=2))
     return 0
 

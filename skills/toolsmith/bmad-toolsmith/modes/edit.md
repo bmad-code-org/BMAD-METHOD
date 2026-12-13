@@ -20,7 +20,7 @@ When the user wants to rethink the skill from its outcomes rather than adjust it
 
 Make the change to the standard of `canon.md` — plain literal mechanisms with no LLM slop, coined jargon, gratuitous metaphors, or hollow aphorisms — and cut any line the change makes dead. Fit the existing voice and structure, splitting or rewriting a dense paragraph rather than bolting clauses onto it.
 
-When the change touches the description or adds a capability, write or extend `<evals_dir>/triggers.json` (using `evals_dir` from `prepass.py` or `check_skill.py`) with queries for the new ground and near misses, so ship's trigger eval covers the change.
+When the change touches the description or adds a capability, write or extend `triggers.path` from `prepass.py` (or `<evals_dir>/triggers.json` when `evals_dir` is set, else `{target}/evals/triggers.json`) with queries for the new ground and near misses, so ship's trigger eval covers the change.
 
 For a rendered skill, edit the sources (`workflow.md`, `step-*.md`, `customize.toml`), never the rendered snapshot.
 

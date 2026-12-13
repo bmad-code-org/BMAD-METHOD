@@ -28,6 +28,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -38,72 +41,210 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from init_skill import check as init_check  # noqa: E402
-from registry import default_roots  # noqa: E402
-from registry import scan as scan_registry  # noqa: E402
 from scan_config_reads import scan as scan_config_reads  # noqa: E402
 from scan_paths import RULES as PATH_RULES  # noqa: E402
 from scan_paths import scan_skill  # noqa: E402
 from scan_scripts import scan_scripts  # noqa: E402
 
-SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".pytest_cache"}
+SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".pytest_cache", "evals", "tests", "assets"}
+PEP723_BLOCK_RE = re.compile(r"^# /// script[ \t]*\r?\n(.*?)^# ///[ \t]*$", re.MULTILINE | re.DOTALL)
 
 
 def is_legacy_module(target: Path) -> bool:
-    """Detect old-format modules directly under target (module.yaml, module-help.csv, or *-setup skill)."""
-    if (target / "module.yaml").is_file() or (target / "module-help.csv").is_file():
+    """Detect old-format modules under target (module.yaml, module-help.csv, module-setup.md, or legacy *-setup)."""
+    if (
+        (target / "module.yaml").is_file()
+        or (target / "module-help.csv").is_file()
+        or (target / "assets" / "module.yaml").is_file()
+        or (target / "assets" / "module-help.csv").is_file()
+        or (target / "assets" / "module-setup.md").is_file()
+    ):
         return True
-    for child in target.iterdir():
+    try:
+        children = list(target.iterdir())
+    except OSError:
+        return False
+    for child in children:
         if not child.is_dir() or child.name in SKIP_DIRS or child.name.startswith("."):
             continue
-        if child.name.endswith("-setup") and (child / "SKILL.md").is_file():
+        if (
+            (child / "assets" / "module.yaml").is_file()
+            or (child / "assets" / "module-help.csv").is_file()
+            or (child / "assets" / "module-setup.md").is_file()
+        ):
             return True
-        if (child / "assets" / "module.yaml").is_file() or (child / "assets" / "module-help.csv").is_file():
+        if child.name.endswith("-setup") and (child / "SKILL.md").is_file() and not (child / "bmod.toml").is_file():
             return True
     return False
 
 
 def discover_skills(target: Path) -> list[Path]:
+    """Find shipped skill folders under target, stopping descent at each skill root and following skill symlinks."""
     if (target / "SKILL.md").is_file():
         return [target]
+    search_root = (
+        target / "skills"
+        if (target / "skills").is_dir() and ((target / ".git").exists() or (target / "_bmad").is_dir())
+        else target
+    )
     found: list[Path] = []
-    for child in sorted(target.rglob("SKILL.md"), key=lambda p: p.as_posix()):
-        rel = child.relative_to(target)
-        if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts):
+    seen_dirs: set[Path] = set()
+    for root_str, dirs, files in os.walk(search_root, followlinks=True):
+        current = Path(root_str)
+        try:
+            real = current.resolve()
+        except (OSError, RuntimeError):
+            dirs[:] = []
             continue
-        found.append(child.parent)
-    return found
+        if real in seen_dirs:
+            dirs[:] = []
+            continue
+        seen_dirs.add(real)
+        if "SKILL.md" in files and (current / "SKILL.md").is_file():
+            found.append(current)
+            dirs[:] = []
+            continue
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+    return sorted(found, key=lambda p: p.as_posix())
 
 
-def module_roots(skills: list[Path]) -> list[Path]:
-    """Derive each unique module root from discovered [bmod] records."""
-    roots: list[Path] = []
-    seen: set[Path] = set()
+def _read_bmod_dict(folder: Path) -> dict | None:
+    manifest = folder / "bmod.toml"
+    if not manifest.is_file():
+        return None
+    try:
+        data = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def module_roots_and_codes(skills: list[Path]) -> list[tuple[Path, set[str]]]:
+    """Derive each unique module root and its discovered [bmod] codes without double-scanning nested single-skill roots."""
+    by_root: dict[Path, set[str]] = {}
+    single_roots: set[Path] = set()
     for folder in skills:
-        manifest = folder / "bmod.toml"
-        if not manifest.is_file():
+        data = _read_bmod_dict(folder)
+        if not data or not isinstance(data.get("bmod"), dict):
+            continue
+        code = data["bmod"].get("code")
+        if not code:
+            continue
+        is_single = isinstance(data.get("skill"), dict)
+        root = (folder if is_single else folder.parent).resolve()
+        by_root.setdefault(root, set()).add(str(code))
+        if is_single:
+            single_roots.add(root)
+    # If a parent multi-skill root is already scanned, merge any single-skill child root into it to avoid duplicates.
+    for sroot in list(single_roots):
+        parent = sroot.parent.resolve()
+        if parent in by_root and parent != sroot:
+            by_root[parent].update(by_root.pop(sroot))
+    return sorted(by_root.items(), key=lambda item: item[0].as_posix())
+
+
+def _find_bmod_skills_roots(target: Path, skills: list[Path], project_root: Path | None) -> list[Path]:
+    """Identify skills directories containing [bmod] records relevant to target (never sweeping unrelated home records)."""
+    has_bmod = any(_read_bmod_dict(s) is not None for s in skills)
+    if not has_bmod:
+        return []
+    candidates: list[Path] = []
+    if (target / "skills").is_dir() and ((target / ".git").exists() or (target / "_bmad").is_dir()):
+        candidates.append((target / "skills").resolve())
+    for folder in skills:
+        for anc in (folder.parent, folder.parent.parent):
+            if anc.name == "skills" and anc.is_dir():
+                candidates.append(anc.resolve())
+                break
+    if not candidates and project_root is not None:
+        for rel in (Path("skills"), Path(".agents/skills"), Path(".claude/skills")):
+            cand = (project_root / rel).resolve()
+            if cand.is_dir() and any(s.resolve().is_relative_to(cand) for s in skills):
+                candidates.append(cand)
+    if not candidates:
+        for mod_root, _ in module_roots_and_codes(skills):
+            candidates.append(mod_root)
+    unique: list[Path] = []
+    seen: set[Path] = set()
+    for cand in candidates:
+        if cand in seen or not cand.is_dir():
+            continue
+        if any(
+            _read_bmod_dict(p) is not None and isinstance((_read_bmod_dict(p) or {}).get("bmod"), dict)
+            for p in discover_skills(cand)
+        ):
+            seen.add(cand)
+            unique.append(cand)
+    return sorted(unique, key=lambda p: p.as_posix())
+
+
+def run_validate_bmod(project_root: Path, skills_dirs: list[Path], trusted_roots: list[Path]) -> dict:
+    outputs: list[str] = []
+    all_ok = True
+    for skills_dir in skills_dirs:
+        cmd = [
+            sys.executable,
+            "-B",
+            str(SCRIPT_DIR / "validate_bmod.py"),
+            "--project-root",
+            str(project_root),
+            "--skills-dir",
+            str(skills_dir),
+        ]
+        for root in trusted_roots:
+            cmd.extend(["--root", str(root)])
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+        out = (res.stdout + res.stderr).strip()
+        if out:
+            outputs.append(f"[{skills_dir.as_posix()}] {out}" if len(skills_dirs) > 1 else out)
+        if res.returncode != 0:
+            all_ok = False
+    return {"ok": all_ok, "roots": [d.as_posix() for d in skills_dirs], "output": "\n".join(outputs)}
+
+
+def _script_pep723_deps(skill_dir: Path) -> list[str]:
+    deps: list[str] = []
+    scripts_dir = skill_dir / "scripts"
+    if not scripts_dir.is_dir():
+        return deps
+    for path in sorted(scripts_dir.glob("*.py"), key=lambda p: p.as_posix()):
+        if not path.is_file():
             continue
         try:
-            data = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))
-        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError:
             continue
-        if not isinstance(data.get("bmod"), dict):
+        match = PEP723_BLOCK_RE.search(text)
+        if not match:
             continue
-        # Single-skill module (record+skill): scan the skill folder itself; multi-skill record: its parent folder.
-        root = folder if isinstance(data.get("skill"), dict) else folder.parent
-        resolved = root.resolve()
-        if resolved not in seen:
-            seen.add(resolved)
-            roots.append(resolved)
-    return sorted(roots, key=lambda p: p.as_posix())
+        body = "\n".join(line[2:] if line.startswith("# ") else line[1:] for line in match.group(1).splitlines())
+        try:
+            meta = tomllib.loads(body)
+        except tomllib.TOMLDecodeError:
+            continue
+        raw_deps = meta.get("dependencies")
+        if isinstance(raw_deps, list):
+            for dep in raw_deps:
+                if isinstance(dep, str) and dep not in deps:
+                    deps.append(dep)
+    return deps
 
 
-def run_validate_bmod(project_root: Path, roots: list[Path]) -> dict:
-    cmd = [sys.executable, str(SCRIPT_DIR / "validate_bmod.py"), "--project-root", str(project_root)]
-    for root in roots:
-        cmd.extend(["--root", str(root)])
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    output = (res.stdout + res.stderr).strip()
-    return {"ok": res.returncode == 0, "output": output}
+def _test_python_cmd(skill_dir: Path, test_root: Path) -> list[str]:
+    deps = _script_pep723_deps(skill_dir)
+    if deps:
+        for parent in skill_dir.resolve().parents:
+            venv_py = parent / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+            if venv_py.is_file():
+                return [str(venv_py), "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
+        uv = shutil.which("uv")
+        if uv:
+            cmd = [uv, "run"]
+            for dep in deps:
+                cmd.extend(["--with", dep])
+            return [*cmd, "python", "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
+    return [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
 
 
 def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
@@ -111,15 +252,17 @@ def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
         return None
     candidates = [Path(tests_dir)] if tests_dir else []
     candidates.append(skill_dir / "scripts" / "tests")
-    test_root = next((c for c in candidates if c.is_dir() and any(c.glob("test_*.py"))), None)
+    test_root = next((c for c in candidates if c.is_dir() and any(p.is_file() for p in c.glob("test_*.py"))), None)
     if test_root is None:
         return None
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     res = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"],
+        _test_python_cmd(skill_dir, test_root),
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
     )
     output = (res.stdout + res.stderr).strip()
     return {"skill": skill_dir.name, "dir": test_root.as_posix(), "ok": res.returncode == 0, "output": output}
@@ -186,14 +329,14 @@ def run_checks(
 
     config_reads = None
     cfg_count = 0
-    mod_roots = module_roots(skills)
-    if mod_roots:
+    mod_entries = module_roots_and_codes(skills)
+    if mod_entries:
         unasked: list[dict] = []
         unread: list[dict] = []
         errors: list[dict] = []
-        for mod_root in mod_roots:
+        for mod_root, codes in mod_entries:
             try:
-                cfg = scan_config_reads(mod_root)
+                cfg = scan_config_reads(mod_root, only_codes=codes)
             except (OSError, ValueError, SystemExit) as exc:
                 errors.append({"root": mod_root.as_posix(), "error": str(exc)})
                 ok = False
@@ -208,22 +351,25 @@ def run_checks(
         if cfg_count:
             ok = False
         config_reads = {
-            "modules": [r.as_posix() for r in mod_roots],
+            "modules": [r.as_posix() for r, _ in mod_entries],
             "unasked": unasked,
             "unread": unread,
             "errors": errors,
         }
 
     bmod_validation = None
+    bmod_failed = 0
     if project_root is not None:
-        scan_roots = roots or default_roots(project_root)
-        reg = scan_registry(project_root, scan_roots)
-        active_roots = [Path(r["path"]) for r in reg["roots"] if r["exists"]]
-        if reg["records"] and active_roots:
-            bmod_validation = run_validate_bmod(project_root, active_roots)
+        bmod_roots = _find_bmod_skills_roots(target, skills, project_root)
+        if bmod_roots:
+            # Never forward default project roots as trusted validator sources (validate_bmod guards against untrusted repos).
+            trusted_roots = roots or []
+            bmod_validation = run_validate_bmod(project_root, bmod_roots, trusted_roots)
             if not bmod_validation["ok"]:
                 ok = False
+                bmod_failed = 1
 
+    tests_failed = sum(1 for t in test_reports if not t["ok"])
     return {
         "ok": ok,
         "target": target.as_posix(),
@@ -238,7 +384,9 @@ def run_checks(
             "paths": path_count,
             "scripts": script_count,
             "config_reads": cfg_count,
-            "total": init_count + path_count + script_count + cfg_count,
+            "bmod": bmod_failed,
+            "tests_failed": tests_failed,
+            "total": init_count + path_count + script_count + cfg_count + bmod_failed + tests_failed,
         },
     }
 
@@ -246,10 +394,13 @@ def run_checks(
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("target", type=Path, help="skill folder, module folder, or repository")
-    p.add_argument("--project-root", type=Path, help="project root holding _bmad/ (for validate_bmod)")
-    p.add_argument("--root", type=Path, action="append", help="active skills folder for validate_bmod (repeatable)")
-    p.add_argument("--any-name", action="store_true", help="accept any kebab-case skill name")
+    p.add_argument("--project-root", type=Path, help="project root holding _bmad/ or skills/ (for validate_bmod)")
     p.add_argument(
+        "--root", type=Path, action="append", help="trusted skills folder to locate bmad for validate_bmod (repeatable)"
+    )
+    name_mode = p.add_mutually_exclusive_group()
+    name_mode.add_argument("--any-name", action="store_true", help="accept any kebab-case skill name")
+    name_mode.add_argument(
         "--outside-bmad",
         action="store_true",
         help="reject bmad- names and require multi-skill module members to carry their module code prefix",

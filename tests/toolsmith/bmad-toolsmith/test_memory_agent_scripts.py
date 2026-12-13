@@ -527,6 +527,51 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertNotIn("2026-10-05-flow.md", undistilled)
         self.assertIn("2026-10-06-unlisted.md", undistilled)
 
+    def test_bom_tended_pulse_open_questions_private_child_and_non_sanctum_templates(self):
+        # Unrelated *-template.md in assets/ must NOT be scaffolded into the sanctum root.
+        (self.skill / "assets" / "report-template.md").write_text("# Report\n", encoding="utf-8")
+        (self.skill / "assets" / "PULSE-template.md").write_text("# Pulse\n- {pick a schedule}\n", encoding="utf-8")
+        res = run(self.init, self.project, self.skill)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse((self.sanctum / "REPORT.md").exists())
+        self.assertTrue((self.sanctum / "PULSE.md").is_file())
+
+        # Unfinished birth lists placeholders inside PULSE.md too.
+        unfinished = run(self.wake, self.project).stdout
+        still_open = unfinished.split("===== still open =====")[1].split("=====")[0]
+        self.assertIn("PULSE.md: - {pick a schedule}", still_open)
+
+        # Finish birth and verify BOM in memory/.tended does not freeze tending_line().
+        (self.sanctum / "memory" / ".born").write_text("2026-10-01\n", encoding="utf-8")
+        (self.sanctum / "memory" / ".tended").write_text("\ufeff2026-10-02\n", encoding="utf-8")
+        (self.sanctum / "memory" / "sessions" / "2026-10-05-after.md").write_text("hi\n", encoding="utf-8")
+        out = run(self.wake, self.project).stdout
+        self.assertIn("Tended: 2026-10-02; session notes since: 1", out)
+
+        # Child dominion under a private parent must not leak private filenames.
+        secret_sub = self.project / "diary" / "entries"
+        secret_sub.mkdir(parents=True)
+        (secret_sub / "2026-10-06-very-private.md").write_text("secret\n", encoding="utf-8")
+        self.dominion(
+            "acme-agent-sage.user.toml",
+            '[[agent.dominion]]\nid = "diary"\npath = "diary"\nprivate = true\n\n'
+            '[[agent.dominion]]\nid = "entries"\npath = "diary/entries"\n',
+        )
+        dom_out = run(self.wake, self.project).stdout.split("===== dominion =====")[1]
+        self.assertNotIn("very-private", dom_out)
+
+        # Word-boundary name check: "Al" must not silently match "Always".
+        (self.sanctum / "PERSONA.md").write_text("- **Name:** Al\n", encoding="utf-8")
+        (self.skill / "SKILL.md").write_text(
+            "---\nname: acme-agent-sage\ndescription: 'Always helpful. Use when asked.'\n---\n", encoding="utf-8"
+        )
+        self.assertIn("Your name, Al, is missing", run(self.wake, self.project).stdout)
+
+    def test_wrong_skill_path_creates_no_sanctum_directory(self):
+        res = run(self.init, self.project, self.project)
+        self.assertEqual(res.returncode, 1)
+        self.assertFalse(self.sanctum.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

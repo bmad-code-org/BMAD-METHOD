@@ -45,7 +45,7 @@ Rerun the pre-pass when anything changed since it ran, then report `SKILL.md` lo
 
 ## Trigger eval
 
-Skip when the description still contains `[TODO:`; otherwise offer it once, unless it ran this session, and run it on a yes. Using `evals_dir` and `triggers` from `prepass.py`, if `triggers.exists` is false, write `<evals_dir>/triggers.json` from the discovery: 8 to 10 queries that should fire, varied in wording and buried in larger requests, and 8 to 10 near misses that share vocabulary but should not. Then invoke the `bmad-eval` skill in trigger mode on `{target}` with `<evals_dir>/triggers.json`.
+Skip when the description still contains `[TODO:`; otherwise offer it once, unless it ran this session, and run it on a yes. Using `triggers` from `prepass.py` (`triggers.path` resolves to `<evals_dir>/triggers.json` inside a repo or `{target}/evals/triggers.json` outside one), if `triggers.exists` is false, write `triggers.path` from the discovery: 8 to 10 queries that should fire, varied in wording and buried in larger requests, and 8 to 10 near misses that share vocabulary but should not. Then invoke the `bmad-eval` skill in trigger mode on `{target}` with `triggers.path`.
 
 When the description is revised from failures, change its contexts and anchors, never paste a failed query's words into it, and show the revision before applying it.
 

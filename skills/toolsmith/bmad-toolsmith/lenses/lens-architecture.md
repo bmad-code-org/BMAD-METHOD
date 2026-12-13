@@ -13,14 +13,14 @@ Lane: structure and progressive disclosure, per the standards and the canon. The
 - Over-applied pattern (parallel reviewers on a one-file transform, a state file on a one-shot, a menu on a one-job skill): medium; state what removing it loses.
 - Multi-turn build with no state across turns: medium.
 - Skill that writes a document and also keeps a decision log to derive it from: medium; the draft holds the state unless the log is the skill's content (brainstorm ideas, claims ledger, memory).
-- Agent (`shape_hint` is `agent` or `memory-agent`):
+- Agent (`shape_hint` is `agent`, `rendered-agent`, or `memory-agent`):
   - an `[[agent.menu]]` item or `SKILL.md` route pointing to a missing file (must resolve to an installed skill, an existing prompt file, or a complete inline prompt): high.
   - a capability file holding nothing the persona and one sentence would not supply: low; recommend inlining it.
   - overlapping capabilities, one job split across several, or a persona promising what no capability delivers: medium.
 - `bmod_kind` is `none` while the skill ships `customize.toml` or calls `_bmad/scripts`, so help, setup and update checks never see it: critical when the execution plan registered it, medium with no plan, not a finding when the plan chose a plain skill. `invalid`: critical.
-- Module record (`bmod_kind` is `record` or `record+skill`), per the standards' Help files section: any pre-pass `help_findings` item (`missing-routing-toml`, `help-frontmatter-missing`, `help-frontmatter-invalid`, `help-frontmatter-keys`), `toml_errors` on `help/routing.toml`, or `help/routing.toml` duplicating skill descriptions verbatim: medium. Install mechanics or `bmod.toml` keys in a help file: low.
+- Module record (`bmod_kind` is `record` or `record+skill`) or any skill shipping `help/*.md`, per the standards' Help files section: any pre-pass `help_findings` item (`missing-routing-toml`, `help-frontmatter-missing`, `help-frontmatter-invalid`, `help-frontmatter-keys`), `toml_errors` on `help/routing.toml`, or `help/routing.toml` duplicating skill descriptions verbatim: medium. Install mechanics or `bmod.toml` keys in a help file: low.
 - Memory agent, per the standards' Memory agents section:
-  - a sanctum seed the shape ships in `assets/`, or `{target}/scripts/wake.py` or `{target}/scripts/init-sanctum.py`, missing: critical.
+  - a sanctum seed the shape ships in `assets/`, or `{target}/scripts/wake.py`, `{target}/scripts/init-sanctum.py`, or `{target}/scripts/frontmatter.py`, missing: critical.
   - sanctum content in `SKILL.md`: high.
   - memory kept as one growing file loaded at waking, a token limit that forces pruning, or an index the agent updates by hand: high.
   - a bootloader or First Breath reading the owner's name or language from config: high.

@@ -105,6 +105,127 @@ class DigestLogsTest(unittest.TestCase):
             self.assertEqual(len(data["unsupported"]), 2)
             self.assertIn("no supported session logs", err)
 
+    def test_preserves_full_text_by_default_and_flags_max_chars_truncation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            long_prompt = "Check this spec carefully: " + ("alpha " * 200)
+            log = Path(tmp) / "2026-10-08-long.jsonl"
+            log.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"role": "user", "timestamp": "2026-10-08T10:00:00Z", "content": long_prompt}),
+                        json.dumps({"role": "user", "timestamp": "2026-10-08T10:01:00Z", "content": "x" * 950}),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            code, full, err = run(log)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(full["sessions"][0]["turns"][0]["user"], long_prompt.strip())
+            self.assertNotIn("user_truncated", full["sessions"][0]["turns"][0])
+
+            code, clipped, err = run(log, "--max-chars", "100")
+            self.assertEqual(code, 0, err)
+            turn0 = clipped["sessions"][0]["turns"][0]
+            self.assertEqual(len(turn0["user"]), 100)
+            self.assertTrue(turn0["user_truncated"])
+            self.assertEqual(len(turn0["next_user"]), 100)
+            self.assertTrue(turn0["next_user_truncated"])
+
+    def test_codex_and_claude_real_formats_and_line_separator_safety(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            codex_dir = root / "2026" / "10" / "09"
+            codex_dir.mkdir(parents=True)
+            codex_log = codex_dir / "rollout-abc.jsonl"
+            codex_log.write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "type": "event_msg",
+                                "payload": {"type": "user_message", "message": "/bmad inspect /my-project/src/app.py"},
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "type": "response_item",
+                                "payload": {
+                                    "type": "message",
+                                    "role": "user",
+                                    "content": [{"type": "input_text", "text": "/bmad inspect /my-project/src/app.py"}],
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "type": "response_item",
+                                "payload": {
+                                    "type": "function_call",
+                                    "name": "read_file",
+                                    "arguments": '{"path": "src/app.py"}',
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "type": "response_item",
+                                "payload": {
+                                    "type": "custom_tool_call",
+                                    "name": "apply_patch",
+                                    "input": "*** Begin Patch\n*** Update File: src/util.py\n@@\n*** End Patch\n",
+                                },
+                            }
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            claude_log = root / "2026-10-09-claude.jsonl"
+            claude_log.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"type": "user", "isMeta": True, "message": {"role": "user", "content": "meta"}}),
+                        json.dumps(
+                            {
+                                "type": "user",
+                                "timestamp": "2026-10-09T11:00:00Z",
+                                "message": {
+                                    "role": "user",
+                                    "content": "<command-name>/bmad-review</command-name>\nAudit line\u2028break",
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "type": "user",
+                                "message": {
+                                    "role": "user",
+                                    "content": [
+                                        {"type": "tool_result", "tool_use_id": "1", "content": "ok"},
+                                        {"type": "text", "text": "<system-reminder>ignore me</system-reminder>"},
+                                    ],
+                                },
+                            }
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            code, data, err = run(root, "--since", "2026-10-09")
+            self.assertEqual(code, 0, err)
+            by_name = {Path(s["path"]).name: s for s in data["sessions"]}
+            codex = by_name["rollout-abc.jsonl"]
+            self.assertEqual(len(codex["turns"]), 1)
+            self.assertEqual(codex["skills_invoked"], ["bmad"])
+            self.assertEqual(codex["files_touched"], ["src/app.py", "src/util.py"])
+            claude = by_name["2026-10-09-claude.jsonl"]
+            self.assertEqual(len(claude["turns"]), 1)
+            self.assertEqual(claude["skills_invoked"], ["bmad-review"])
+            self.assertIn("Audit line\u2028break", claude["turns"][0]["user"])
+
 
 if __name__ == "__main__":
     unittest.main()

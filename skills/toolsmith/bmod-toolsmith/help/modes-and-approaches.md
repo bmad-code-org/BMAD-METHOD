@@ -15,7 +15,7 @@ Smithy coaches by default and waits for execution-plan approval before writing. 
 |---|---|---|
 | **Lean (default)** | Discovery → shape → minimal canon-compliant skill → test on 1 real input → lenses + validators + trigger eval offer. | User wants a working skill judged by real use. |
 | **Scaffold and guide** | Creates folders, frontmatter, `bmod.toml`, and canon pointers; user writes prose. | User wants to author the body themselves. |
-| **Eval-first** | Writes `evals/` trigger + output cases first, iterates until `bmad-eval` passes. | Output has objective deterministic/structural checks. |
+| **Eval-first** | Writes `evals/` output cases first, iterates until `bmad-eval` passes. | Output has objective deterministic/structural checks. |
 | **Skill-creator loop** | Baseline vs skill loop + blinded description optimization, adding BMad canon/customization/manifest wiring. | Iterating on measured metrics or importing `evals.json`. |
 | **From session logs** | Mines recent CLI session logs for repeated asks/corrections; proposes new skills, `bmad-customize` overrides, or `bmad-project-context` pitfalls. | Turning real session history into skills or fixes. |
 

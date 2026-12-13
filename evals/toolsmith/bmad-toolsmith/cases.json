@@ -72,6 +72,10 @@
       {
         "from": "skills/core-tools/bmad/scripts/knowledge.py",
         "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
       }
     ],
     "rubric": [
@@ -199,6 +203,18 @@
         "to": "_bmad/scripts/resolve_customization.py"
       },
       {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
         "from": "evals/toolsmith/bmad-toolsmith/files/sql-migration-notes.md",
         "to": "notes/sql-migration-notes.md"
       }
@@ -242,6 +258,14 @@
       {
         "from": "skills/core-tools/bmad/scripts/roster.py",
         "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
       }
     ],
     "rubric": [
@@ -279,6 +303,18 @@
       {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
         "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
       },
       {
         "from": "evals/toolsmith/bmad-toolsmith/files/acme-changelog/SKILL.md",
@@ -324,6 +360,18 @@
       {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
         "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
       },
       {
         "from": "evals/toolsmith/bmad-toolsmith/files/api-review.mdc",
@@ -408,6 +456,18 @@
       {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
         "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
       }
     ],
     "rubric": [

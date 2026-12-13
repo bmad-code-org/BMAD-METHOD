@@ -205,6 +205,20 @@ class RegistryTest(unittest.TestCase):
             data = run(project, "--root", str(project / "skills"))
             self.assertTrue(any(i["skill"] == "broken-skill" for i in data["invalid"]))
 
+    def test_first_root_takes_precedence_for_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            proj_root = project / ".agents" / "skills"
+            user_root = Path(tmp) / "user-home" / ".agents" / "skills"
+            write(proj_root / "bmod-acme" / "SKILL.md", "---\nname: bmod-acme\ndescription: proj\n---\n")
+            write(proj_root / "bmod-acme" / "bmod.toml", '[bmod]\ncode = "acme"\nversion = "2.0.0"\n')
+            write(user_root / "bmod-acme" / "SKILL.md", "---\nname: bmod-acme\ndescription: user\n---\n")
+            write(user_root / "bmod-acme" / "bmod.toml", '[bmod]\ncode = "acme"\nversion = "1.0.0"\n')
+            data = run(project, "--root", str(proj_root), "--root", str(user_root))
+            self.assertEqual(len(data["records"]), 1)
+            self.assertEqual(data["records"][0]["version"], "2.0.0")
+            self.assertEqual(data["records"][0]["scope"], "project")
+
 
 if __name__ == "__main__":
     unittest.main()

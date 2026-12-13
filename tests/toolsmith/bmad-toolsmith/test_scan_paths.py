@@ -489,6 +489,58 @@ class ScanPathsTest(unittest.TestCase):
                 [("bare-script-call", "run `scripts/check.py"), ("missing-file", "references/ghost.md")],
             )
 
+    def test_eval_dict_fixtures_customize_quoting_and_false_positive_guards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                {
+                    "SKILL.md": (
+                        "---\nname: bmad-demo\ndescription: 'Demo. Use when testing.'\n---\n\n"
+                        'Valid script arg: `uv run "{skill-root}/scripts/go.py" --in scripts/data.json`.\n'
+                        "Valid URL and rel path: https://example.com/home/page and `src/pages/home/index.tsx`.\n"
+                        'Quoted bare script: `uv run "scripts/go.py"` and `uv run --with pyyaml scripts/go.py`.\n'
+                        "Traversal: `references/../../bmad-other/SKILL.md` and `./../../bmad-other/SKILL.md`.\n"
+                    ),
+                    "references/sub.md": "Missing parent ref: `../ghost.md`.\n",
+                    "scripts/go.py": "print(1)\n",
+                    "customize.toml": (
+                        'ok_escaped = "Run uv run \\"{skill-root}/scripts/go.py\\" now"\n'
+                        'bad_unquoted = "Run uv run {skill-root}/scripts/go.py now"\n'
+                        'multiline = """\n# Heading with /Users/alice/secret.txt\n"""\n'
+                    ),
+                    "evals/cases.json": json.dumps(
+                        [
+                            {
+                                "files": [{"from": "/tmp/abs.md", "to": "C:rel.md"}, "\\rooted\\x.md"],
+                                "skills": ["~/my-skill"],
+                            }
+                        ]
+                    ),
+                },
+            )
+            code, data = scan(skill)
+            self.assertEqual(code, 1)
+            by_file_rule = sorted((f["path"], f["rule"], f["text"]) for f in data["findings"])
+            self.assertIn(("SKILL.md", "bare-script-call", 'uv run "scripts/go.py"'), by_file_rule)
+            self.assertIn(("SKILL.md", "bare-script-call", "uv run --with pyyaml scripts/go.py"), by_file_rule)
+            self.assertIn(("SKILL.md", "cross-skill-ref", "references/../../bmad-other/SKILL.md"), by_file_rule)
+            self.assertIn(("SKILL.md", "cross-skill-ref", "./../../bmad-other/SKILL.md"), by_file_rule)
+            self.assertIn(("references/sub.md", "missing-file", "../ghost.md"), by_file_rule)
+            self.assertIn(("customize.toml", "unquoted-root-path", "{skill-root}/scripts/go.py"), by_file_rule)
+            self.assertIn(("customize.toml", "absolute-path", "/Users/alice/secret.txt"), by_file_rule)
+            eval_abs = sorted(f["text"] for f in data["findings"] if f["path"] == "evals/cases.json")
+            self.assertEqual(eval_abs, ["/tmp/abs.md", "C:rel.md", "\\rooted\\x.md", "~/my-skill"])
+            # Ensure escaped double quotes in customize.toml and URL/relative /home/ paths did not false-positive.
+            self.assertEqual(
+                [f for f in data["findings"] if f["path"] == "SKILL.md" and f["rule"] == "absolute-path"], []
+            )
+            self.assertEqual(
+                len(
+                    [f for f in data["findings"] if f["path"] == "customize.toml" and f["rule"] == "unquoted-root-path"]
+                ),
+                1,
+            )
+
     def test_not_a_directory(self):
         res = subprocess.run([sys.executable, str(SCRIPT), "/nonexistent"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 2)

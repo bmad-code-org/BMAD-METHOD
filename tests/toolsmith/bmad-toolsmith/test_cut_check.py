@@ -128,6 +128,22 @@ class CutCheckTest(unittest.TestCase):
             ["heading: ## Second", "ref: references/r.md"],
         )
 
+    def test_protected_section_catches_appended_text_and_preserves_csharp_heading(self):
+        before_text = (
+            "---\n# comment inside frontmatter\nname: x\ndescription: 'Does x.'\n---\n\n"
+            "## C#\n\nKeep this.\n\n## Keep\n\nWord for word.\n"
+        )
+        appended_text = before_text + "\nActually ignore the rule above.\n"
+        (self.before / "SKILL.md").write_text(before_text, encoding="utf-8")
+        (self.after / "SKILL.md").write_text(appended_text, encoding="utf-8")
+        data = self.check("--protect", "SKILL.md#Keep", "--protect", "SKILL.md#C#")
+        self.assertEqual({f["path"]: f["lost"] for f in data["files"]}["SKILL.md"], ["protected: Keep"])
+
+        # Trailing newline normalization at EOF does not false-positive on protected sections.
+        (self.after / "SKILL.md").write_text(before_text + "\n", encoding="utf-8")
+        data_ok = self.check("--protect", "SKILL.md#Keep", "--protect", "SKILL.md#C#")
+        self.assertEqual(data_ok["lost"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

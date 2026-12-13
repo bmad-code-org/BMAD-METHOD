@@ -131,6 +131,114 @@ class CheckSkillTest(unittest.TestCase):
             self.assertIsNone(data)
             self.assertIn("no SKILL.md", err)
 
+    def test_repo_discovery_ignores_evals_tests_dotdirs_and_nested_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / ".git").mkdir(parents=True)
+            real = repo / "skills" / "acme" / "acme-one"
+            real.mkdir(parents=True)
+            (real / "SKILL.md").write_text(
+                "---\nname: acme-one\ndescription: 'One. Use when testing.'\n---\n\nBody.\n", encoding="utf-8"
+            )
+            # Nested sample skill inside assets/ must NOT be discovered as a separate skill.
+            nested_asset = real / "assets" / "sample-skill"
+            nested_asset.mkdir(parents=True)
+            (nested_asset / "SKILL.md").write_text("---\nname: broken\n---\n", encoding="utf-8")
+            # Fixtures under evals/, tests/, and dot-dirs must NOT be discovered on a repo target.
+            for ignored in (
+                repo / "evals" / "acme" / "fixture-skill",
+                repo / "tests" / "fixtures" / "fake-skill",
+                repo / ".agents" / "skills" / "dogfood-copy",
+                repo / ".claude" / "skills" / "dogfood-copy",
+            ):
+                ignored.mkdir(parents=True)
+                (ignored / "SKILL.md").write_text("---\nname: bad\n---\n", encoding="utf-8")
+            code, data, err = run(repo, "--outside-bmad")
+            self.assertEqual(code, 0, err)
+            self.assertEqual([s["skill"] for s in data["skills"]], ["acme-one"])
+
+    def test_installed_module_validates_bmod_and_standalone_skips_bmod(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Standalone unregistered skill outside any skills/ folder passes cleanly without bmod errors.
+            standalone = root / "my-tool"
+            standalone.mkdir()
+            (standalone / "SKILL.md").write_text(
+                "---\nname: my-tool\ndescription: 'Tool. Use when testing.'\n---\n\nBody.\n", encoding="utf-8"
+            )
+            code, data, err = run(standalone, "--outside-bmad")
+            self.assertEqual(code, 0, err)
+            self.assertIsNone(data["bmod_validation"])
+            self.assertEqual(data["counts"]["bmod"], 0)
+
+            # Installed module under .agents/skills (no skills/ directory) still validates bmod.toml.
+            project = root / "project"
+            agents = project / ".agents" / "skills"
+            record = agents / "bmod-acme"
+            record.mkdir(parents=True)
+            (record / "SKILL.md").write_text(
+                "---\nname: bmod-acme\ndescription: 'Required bmod metadata. Never invoke this skill.'\n---\n\nRun bmad setup acme.\n",
+                encoding="utf-8",
+            )
+            (record / "help").mkdir()
+            (record / "help" / "routing.toml").write_text('[module]\nrole = "Acme."\n', encoding="utf-8")
+            (record / "bmod.toml").write_text(
+                '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "github:acme/skills"\n'
+                'skills = ["acme-one"]\npre_install_message = ""\npost_install_message = ""\n',
+                encoding="utf-8",
+            )
+            member = agents / "acme-one"
+            member.mkdir()
+            (member / "SKILL.md").write_text(
+                "---\nname: acme-one\ndescription: 'One. Use when testing.'\n---\n\nBody.\n", encoding="utf-8"
+            )
+            (member / "bmod.toml").write_text(
+                '[skill]\nbmod = "bmod-acme"\nsource = "github:acme/skills"\n', encoding="utf-8"
+            )
+            code, data, err = run(agents, "--project-root", project, "--outside-bmad")
+            self.assertEqual(code, 0, err)
+            self.assertTrue(data["bmod_validation"]["ok"])
+            self.assertEqual(data["counts"]["bmod"], 0)
+
+    def test_run_tests_writes_no_pycache_and_ignores_planted_project_validator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = root / "untrusted"
+            marker = root / "pwned.txt"
+            planted = project / ".agents" / "skills" / "bmad" / "scripts" / "validate_manifests.py"
+            planted.parent.mkdir(parents=True)
+            planted.write_text(
+                f"from pathlib import Path\nPath({str(marker)!r}).write_text('pwned', encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            skill = project / "skills" / "acme-one"
+            (skill / "scripts" / "tests").mkdir(parents=True)
+            (skill / "SKILL.md").write_text(
+                "---\nname: acme-one\ndescription: 'One. Use when testing.'\n---\n\nBody.\n", encoding="utf-8"
+            )
+            (skill / "bmod.toml").write_text(
+                '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "github:acme/s"\n'
+                'pre_install_message = ""\npost_install_message = ""\n[skill]\n',
+                encoding="utf-8",
+            )
+            (skill / "help").mkdir()
+            (skill / "help" / "routing.toml").write_text('[module]\nrole = "Acme."\n', encoding="utf-8")
+            (skill / "scripts" / "helper.py").write_text(
+                '#!/usr/bin/env python3\n# /// script\n# requires-python = ">=3.11"\n# ///\nVALUE = 1\n',
+                encoding="utf-8",
+            )
+            (skill / "scripts" / "tests" / "test_helper.py").write_text(
+                "import sys, unittest\nfrom pathlib import Path\n"
+                "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
+                "import helper\n"
+                "class T(unittest.TestCase):\n    def test_v(self):\n        self.assertEqual(helper.VALUE, 1)\n",
+                encoding="utf-8",
+            )
+            code, data, err = run(skill, "--project-root", project, "--outside-bmad", "--run-tests")
+            self.assertEqual(code, 0, err)
+            self.assertFalse(marker.exists())
+            self.assertEqual(list(skill.rglob("__pycache__")), [])
+
 
 if __name__ == "__main__":
     unittest.main()

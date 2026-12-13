@@ -499,6 +499,57 @@ class CheckTest(unittest.TestCase):
             check_code, check_data, _ = run("--check", Path(tmp) / "acme-quote-test", "--outside-bmad")
             self.assertEqual(check_code, 0, check_data)
 
+    def test_check_dot_name_limit_assets_todos_and_mutually_exclusive_flags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = self.write_skill(
+                tmp,
+                "acme-dot",
+                "---\nname: acme-dot\ndescription: 'Checks dot. Use when testing.'\n---\n\nBody.\n",
+                extra={"assets/SKILL-template.md": "Write [TODO: fill me] here.\n"},
+            )
+            here = subprocess.run(
+                [sys.executable, str(SCRIPT), "--check", ".", "--outside-bmad"],
+                capture_output=True,
+                text=True,
+                cwd=skill,
+            )
+            self.assertEqual(here.returncode, 0, here.stdout)
+            self.assertEqual(json.loads(here.stdout)["findings"], [])
+
+            long_name = "a" * 65
+            too_long = self.write_skill(
+                tmp,
+                long_name,
+                f"---\nname: {long_name}\ndescription: 'Long. Use when testing.'\n---\n\nBody.\n",
+            )
+            code, data, _ = run("--check", too_long, "--outside-bmad")
+            self.assertEqual(code, 1)
+            self.assertIn("name-format", rules(data))
+
+            # YAML-ambiguous names round-trip as strings via frontmatter.dump.
+            code, _, err = run(
+                "--name",
+                "true",
+                "--dest",
+                tmp,
+                "--shape",
+                "plain-skill",
+                "--any-name",
+                "--description",
+                "Handles bools. Use when testing.",
+            )
+            self.assertEqual(code, 0, err)
+            code, data, _ = run("--check", Path(tmp) / "true", "--any-name")
+            self.assertEqual(code, 0, data)
+
+            # --any-name and --outside-bmad are mutually exclusive.
+            res = subprocess.run(
+                [sys.executable, str(SCRIPT), "--check", str(skill), "--any-name", "--outside-bmad"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

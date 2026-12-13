@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -22,12 +24,9 @@ def candidate_bmad_dirs(roots: list[Path]) -> list[Path]:
     for root in roots:
         candidates.append(root / "bmad")
         candidates.append(root / "core-tools" / "bmad")
-    candidates.extend(
-        [
-            SKILL_ROOT.parent / "bmad",
-            SKILL_ROOT.parents[1] / "core-tools" / "bmad",
-        ]
-    )
+    candidates.append(SKILL_ROOT.parent / "bmad")
+    if len(SKILL_ROOT.parents) > 1:
+        candidates.append(SKILL_ROOT.parents[1] / "core-tools" / "bmad")
     try:
         home = Path.home()
     except RuntimeError:
@@ -51,7 +50,7 @@ def find_validator(roots: list[Path]) -> Path | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate every bmod.toml under skills/ in a repository.")
+    parser = argparse.ArgumentParser(description="Validate every bmod.toml under a skills directory.")
     parser.add_argument(
         "--project-root",
         type=Path,
@@ -59,14 +58,25 @@ def main(argv: list[str] | None = None) -> int:
         help="repository to check (default: the current directory)",
     )
     parser.add_argument(
+        "--skills-dir",
+        type=Path,
+        default=None,
+        help="explicit skills directory to validate instead of <project-root>/skills",
+    )
+    parser.add_argument(
         "--root",
         type=Path,
         action="append",
         default=[],
-        help="active skills folder to locate the bmad skill in (repeatable)",
+        help="trusted skills folder to locate the bmad skill in (repeatable)",
     )
     args = parser.parse_args(argv)
     project_root = args.project_root.resolve()
+    if not project_root.is_dir():
+        parser.error(f"not a directory: {args.project_root}")
+    skills_dir = args.skills_dir.resolve() if args.skills_dir is not None else None
+    if skills_dir is not None and not skills_dir.is_dir():
+        parser.error(f"not a directory: {args.skills_dir}")
     validator_path = find_validator([root.resolve() for root in args.root])
     if validator_path is None:
         print(
@@ -80,7 +90,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return int(module.main(["--project-root", str(project_root)]))
+    if skills_dir is None:
+        return int(module.main(["--project-root", str(project_root)]))
+    if skills_dir.name == "skills":
+        return int(module.main(["--project-root", str(skills_dir.parent)]))
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = Path(tmp) / "skills"
+        try:
+            staged.symlink_to(skills_dir, target_is_directory=True)
+        except OSError:
+            shutil.copytree(skills_dir, staged, symlinks=True)
+        return int(module.main(["--project-root", tmp]))
 
 
 if __name__ == "__main__":

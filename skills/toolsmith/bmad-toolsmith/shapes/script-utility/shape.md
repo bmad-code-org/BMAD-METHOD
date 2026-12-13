@@ -11,7 +11,7 @@ A thin `SKILL.md` over a script that does the work. Bare paths resolve from `{sk
 | `{tests}/test_<name>.py` (hyphens in `<name>` become underscores) | `shapes/script-utility/assets/test-template.py` |
 | `{target}/bmod.toml` | `init_skill.py --bmod <record> --source <update_source>` when the skill joins a module; `ship.md` adds its dependency lists; a skill outside BMad has none |
 
-Fill each template with `uv run "{skill-root}/scripts/process_template.py" "{skill-root}/shapes/script-utility/assets/<template>" -o <file> --var <token>=<value> ...`, where `<file>` is its row in Files (using `tests_dir` and `skill_path` from `init_skill.py` JSON for `{tests}` and `{skill_path}`), passing `{name}`, `{title}`, `{description}`, `{script}` (the script's name, no `.py`), `{skill_path}` and `{purpose}`. Then write by hand each `{...}` instruction left; `{skill-root}` and the f-string fields in the Python files stay as they are.
+Fill each template with `uv run "{skill-root}/scripts/process_template.py" "{skill-root}/shapes/script-utility/assets/<template>" -o <file> --var <token>=<value> ...`, where `<file>` is its row in Files (using `tests_dir` and `skill_path` from `init_skill.py` JSON for `{tests}` and `{skill_path}`, falling back to `{target}/scripts/tests` and `skill_path=""` when `tests_dir` is null outside a repo), passing `{name}`, `{title}`, `{description}`, `{script}` (the script's name, no `.py`), `{skill_path}` and `{purpose}`. Then write by hand each `{...}` instruction left; `{skill-root}` and the f-string fields in the Python files stay as they are.
 
 ## Rules
 

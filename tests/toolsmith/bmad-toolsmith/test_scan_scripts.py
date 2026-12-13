@@ -219,6 +219,35 @@ class ScanScriptsTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(data, {"skill": "bmad-demo", "scripts": [], "findings": []})
 
+    def test_crlf_single_quoted_pep723_and_strict_entry_point_detection(self):
+        crlf_single = (
+            "# /// script\r\n# requires-python = '~=3.11'\r\n# ///\r\n"
+            "import sys\r\n\r\n"
+            "if __name__ == '__main__':\r\n"
+            "    if sys.platform == 'win32':\r\n"
+            "        sys.stdout.reconfigure(encoding='utf-8')\r\n"
+            "    sys.exit('library only')\r\n"
+        )
+        not_entry = HEADER + 'if __name__ != "__main__":\n    x = 1\n'
+        fake_refusal = (
+            HEADER + 'class C:\n    def exit(self, msg): pass\nif __name__ == "__main__":\n    C().exit("hi")\n'
+        )
+        bad_toml = "# /// script\n# requires-python = [broken\n# ///\nimport argparse\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                {"not_entry.py": not_entry, "fake.py": fake_refusal, "bad_toml.py": bad_toml},
+                ("test_crlf.py", "test_not_entry.py", "test_fake.py", "test_bad_toml.py"),
+            )
+            (skill / "scripts" / "crlf.py").write_bytes(crlf_single.encode("utf-8"))
+            code, data = scan(skill)
+            self.assertEqual(code, 1)
+            found = sorted((f["path"], f["rule"]) for f in data["findings"])
+            self.assertEqual(
+                found,
+                [("scripts/bad_toml.py", "pep723-floor"), ("scripts/fake.py", "argparse-missing")],
+            )
+
     def test_not_a_directory(self):
         res = subprocess.run([sys.executable, str(SCRIPT), "/nonexistent"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 2)

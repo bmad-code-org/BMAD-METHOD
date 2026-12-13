@@ -511,6 +511,51 @@ class PrepassTest(unittest.TestCase):
             (record / "help" / "routing.toml").write_text("[module\nbroken = true\n", encoding="utf-8")
             self.assertIn("help/routing.toml", [e["path"] for e in prepass(record)["toml_errors"]])
 
+    def test_template_runtime_vars_inside_code_and_jinja_edge_cases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".git").mkdir()
+            rendered = make_skill(
+                root / "skills" / "demo",
+                name="bmad-rendered-edge",
+                body=(
+                    'Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.\n'
+                    "Depth minus one: {{ workflow.depth-1 }}.\n"
+                    "{# {{ workflow.commented_out }} #}\n"
+                    "{% raw %}{{ workflow.raw_ignored }}{% endraw %}\n"
+                ),
+                files={
+                    "customize.toml": ('[workflow]\ndepth = 3\nnote = "Literal {{ workflow.not_jinja_here }}"\n'),
+                    "assets/report-template.md": (
+                        "Inline: `{{ workflow.depth }}`\n"
+                        "```yaml\nout: {{ config.output_folder }}\n```\n"
+                        "{% for agent in items %}{{ agent.bound_ok }}{% endfor %}\n"
+                        "{# {{ config.in_comment }} #}\n"
+                        "{% raw %}{{ config.in_raw }}{% endraw %}\n"
+                    ),
+                    "assets/helper-template.py": 'x = "{{ workflow.depth }}"\n',
+                },
+            )
+            triggers = root / "evals" / "demo" / "bmad-rendered-edge" / "triggers.json"
+            triggers.parent.mkdir(parents=True)
+            triggers.write_text(json.dumps({"queries": [{"query": "a", "should_trigger": True}]}), encoding="utf-8")
+            data = prepass(rendered)
+            tpl_hits = [
+                (f["location"], f["detail"])
+                for f in data["customize_findings"]
+                if f["rule"] == "template-has-runtime-vars"
+            ]
+            self.assertEqual(
+                tpl_hits,
+                [
+                    ("assets/report-template.md:1", "workflow.depth inside a file named template"),
+                    ("assets/report-template.md:3", "config.output_folder inside a file named template"),
+                ],
+            )
+            unknown = [f for f in data["customize_findings"] if f["rule"] == "unknown-token"]
+            self.assertEqual(unknown, [])
+            self.assertIn("error", data["triggers"])
+
 
 if __name__ == "__main__":
     unittest.main()
