@@ -186,5 +186,29 @@
   {
     "query": "change our intake template so it also asks for the owner's phone number",
     "should_trigger": false
+  },
+  {
+    "query": "validate my acme-release-notes skill before I share it with the team",
+    "should_trigger": true
+  },
+  {
+    "query": "design the AI agent system architecture and cutover migration plan for our billing service",
+    "should_trigger": false
+  },
+  {
+    "query": "draft a deep research prompt comparing PostgreSQL and DuckDB for analytics",
+    "should_trigger": false
+  },
+  {
+    "query": "record this pitfall in our repo AGENTS.md so coding agents stop using bare python3",
+    "should_trigger": false
+  },
+  {
+    "query": "this architecture document is too long for agents, shard it and add a table of contents",
+    "should_trigger": false
+  },
+  {
+    "query": "turn this long onboarding document into a sharded wiki so agents can navigate it",
+    "should_trigger": false
   }
 ]
