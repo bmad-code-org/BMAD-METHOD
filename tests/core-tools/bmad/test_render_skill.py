@@ -862,16 +862,16 @@ class RenderSkillTests(unittest.TestCase):
 
     def test_skill_root_binds_bundled_scripts_to_the_installed_skill(self):
         ws = self._workspace()
-        skill = self._skill(ws, "bmad-retrospective")
-        snap = self._assert_rendered(rs.render(ws.project, skill), ws.project, "bmad-retrospective")
+        skill = self._skill(ws, "bmad-agent-po")
+        snap = self._assert_rendered(rs.render(ws.project, skill), ws.project, "bmad-agent-po")
         markdown = _markdown(snap)
-        self.assertIn((skill / "scripts" / "git_evidence.py").as_posix(), markdown)
+        self.assertIn((skill / "scripts" / "read_store.py").as_posix(), markdown)
         manifest = json.loads((snap / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["inputs"]["skill_root"], str(skill.resolve()))
-        elsewhere = _copy_skill(ws.outer / "elsewhere" / "bmad-retrospective", "bmad-retrospective")
+        elsewhere = _copy_skill(ws.outer / "elsewhere" / "bmad-agent-po", "bmad-agent-po")
         other = rs.render(ws.project, elsewhere)
         self.assertNotEqual(other.parent, snap)
-        self.assertIn((elsewhere / "scripts" / "git_evidence.py").as_posix(), _markdown(other.parent))
+        self.assertIn((elsewhere / "scripts" / "read_store.py").as_posix(), _markdown(other.parent))
 
     def test_non_markdown_assets_are_copied_into_the_generation_and_reached_by_values(self):
         ws = self._workspace()

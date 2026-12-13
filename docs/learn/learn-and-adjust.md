@@ -5,12 +5,12 @@ sidebar:
   order: 1
 ---
 
-Use this page when an epic finishes, when requirements change mid-flight, or when follow-ups build up across runs. Every story already passed its own isolated review, so Learn and adjust evaluates the whole epic together, routes changes back to the right document, and feeds lessons into your team's future runs.
+Use this page after a session, branch, or finished epic, when requirements change mid-flight, or when follow-ups build up across runs. Learn and adjust turns real work friction into sharper automated checks and repo rules, records an epic verdict before closure, and routes mid-flight changes back to the right document.
 
 | | Learn and adjust |
 | --- | --- |
 | **You start with** | A finished epic, a mid-flight change, or follow-up findings from builds |
-| **You produce** | An epic retrospective with verdict and action items, a closed epic or initiative, updated specs, and sharper project rules |
+| **You produce** | Sharper automated checks, `REVIEW.md` / `CONTRIBUTING.md` / leaner `AGENTS.md` updates, an epic retrospective verdict when wrapping up an epic, a closed epic or initiative, and updated specs |
 | **It is done when** | The verdict is recorded, the work is closed, and action items or follow-ups are filed, turned into rules, or explicitly dropped |
 | **Skip it when** | Rarely at an epic boundary, since this is the check no single story review performs. Mid-epic, run it only when a change or follow-up calls for it |
 | **What comes next** | Plan the next epic in [Plan the Work](../plan/plan-the-work.md), or close the initiative once its epics finish |
@@ -19,11 +19,11 @@ Pick the step that matches what you have:
 
 | You have | Use | See |
 | --- | --- | --- |
-| An epic whose stories are all built, done, or dropped | `bmad-retrospective`, then Sofia validates and closes the epic | [Finish an Epic](#finish-an-epic-or-initiative) |
+| A finished session, branch, or epic whose stories are built, done, or dropped | `bmad-retrospective` (and Sofia validates and closes the epic when wrapping up an epic) | [Finish an Epic](#finish-an-epic-or-initiative) |
 | A requirement that changed while you were building | Sofia: "this changed, what now" | [A Change Mid-Flight](#a-change-mid-flight) |
 | A change that breaks a PRD, UX design, or shared architecture | The owning agent first (John, Sally, or Winston), then Sofia | [A Change Mid-Flight](#a-change-mid-flight) |
 | Follow-up issues surfaced during builds or reviews | Turn real issues into `backlog/` tickets with Sofia | [Follow-Up Findings](#follow-up-findings) |
-| The same agent mistake in two stories or reviews | `bmad-project-context` (`AGENTS.md`) and `bmad-customize` (`hooks.toml`) | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
+| The same agent mistake in two sessions or reviews | `bmad-retrospective`, `bmad-project-context` (`AGENTS.md`), and `bmad-customize` (`hooks.toml`) | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
 
 ## Finish an Epic (or Initiative)
 
@@ -39,7 +39,7 @@ Next, run `bmad-retrospective` in a fresh chat (or ask [Amelia](../agents/amelia
 /bmad-retrospective 1
 ```
 
-The retrospective inspects the actual commits, diffs, build plans, and epic criteria rather than relying on chat memory. It writes `epic-<slug>-retrospective.md` inside the epic folder with an evidence-backed verdict (`accepted`, `accepted-with-open-items`, or `rejected`) and proposed action items, without modifying ticket statuses on its own. See [Finish an Epic](./finish-an-epic.md) for everything the retrospective checks and how to handle each verdict.
+The retrospective mines real session logs, build plans, `## Code Review` blocks, blockers, and VCS history to propose user-approved environment improvements (automated checks, `REVIEW.md`, `CONTRIBUTING.md`, pruning stale rules, leaner `AGENTS.md`, navigation, and tooling) and writes a compact `epic-<slug>-retrospective.md` inside the epic folder with a verdict (`accepted`, `accepted-with-open-items`, or `rejected`) without modifying ticket statuses. See [Finish an Epic](./finish-an-epic.md) for how the five self-improvement lenses and epic verdicts work.
 
 Once you have decided what to do with any action items, ask Sofia to close the epic:
 
@@ -94,9 +94,10 @@ Nothing turns a follow-up into a ticket automatically. When a follow-up matters,
 
 ## Turning Lessons into Team Rules
 
-A retrospective is most valuable when recurring mistakes stop happening in future epics. When the same pitfall shows up twice across stories or reviews, feed it back into your project's standing rules:
+A retrospective is most valuable when recurring mistakes stop happening in future runs. You can invoke `bmad-retrospective` after any session, branch, or epic — or update your standing rules directly:
 
-- Run `bmad-project-context` to record repository conventions, scoped commands, codebase quirks, or concrete agent mistakes in `AGENTS.md` so every future coding and review session reads them automatically.
+- Run `bmad-retrospective` to surface unwired automated checks, move judgment rules into `REVIEW.md` and workflow guardrails into `CONTRIBUTING.md`, prune stale or ignored lines, and apply exact diffs only on approval.
+- Run `bmad-project-context` to maintain a lean `AGENTS.md` with verified commands, pitfalls, and trigger-gated pointers so every future coding and review session reads them automatically.
 - Invoke `bmad-customize` to add deterministic repository checks in `_bmad/custom/hooks.toml`, append custom code-review lenses (`extra_review_lenses`), adjust default review modes, or add team-specific planning checks for Sofia, John, Sally, or Winston.
 
 Taking two minutes to record a recurring lesson after an epic prevents repeating the same fix in the next one.

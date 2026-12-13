@@ -230,7 +230,7 @@ Run Retrospective against the completed epic:
 /bmad-retrospective epic-diffsettings-audit
 ```
 
-Retrospective reads the epic's `tickets.toml` along with the local build plans and run logs for each story, then checks the integrated result against the epic's requirements. It writes `epic-diffsettings-audit-retrospective.md` inside the epic folder. Review its evidence, acceptance verdict, and any proposed follow-up items, and keep the local build plans because they store live status and historical review evidence.
+Retrospective mines the epic's `tickets.toml`, local build plans, review blocks, and session logs to propose cited agent-environment improvements (checks, `REVIEW.md`, `CONTRIBUTING.md`, leaner `AGENTS.md`, navigation, and tooling) and writes a compact `epic-diffsettings-audit-retrospective.md` inside the epic folder with an acceptance verdict. Apply only the environment diffs you approve, and keep the local build plans because they store live status and historical review evidence.
 
 ## 12. Keep Building
 

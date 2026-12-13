@@ -121,7 +121,7 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 | `bmad-code-review` | Review any diff, PR, or branch with `quick`, `thorough`, or `cross-model` review ([Review a Change](./review-a-change.md)) | Triaged findings, `## Code Review` record, optional fixes |
 | `bmad-walkthrough` | Walk through a commit, PR, file, or directory step by step ([Walk Through a Change](./walk-through-a-change.md)) | Guided walkthrough and optional notes |
 | `bmad-agent-po` | Replan after a mid-flight scope change ([Learn and Adjust](../learn/learn-and-adjust.md#a-change-mid-flight)) | Updated requirements and stories |
-| `bmad-retrospective` | Judge a finished epic against its diff, plans, and criteria ([Finish an Epic](../learn/finish-an-epic.md)) | Retro report, action items, ADRs, verdict |
+| `bmad-retrospective` | Improve agent checks, `REVIEW.md`, `CONTRIBUTING.md`, and lean `AGENTS.md` from any session, branch, or epic ([Finish an Epic](../learn/finish-an-epic.md)) | Approved check/doc diffs; compact epic retro & verdict |
 
 ## Tailoring Builds and Hooks
 

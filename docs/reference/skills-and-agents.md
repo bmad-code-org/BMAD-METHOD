@@ -121,7 +121,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-retrospective` runs code lenses across an epic's diff, and `bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` and `bmad-code-review` use their own dedicated review lenses; see [Review a Change](../build/review-a-change.md).
+`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` and `bmad-code-review` use their own dedicated review lenses; see [Review a Change](../build/review-a-change.md).
 :::
 
 ### bmad-customize
@@ -193,7 +193,7 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
 | `bmad-code-review` | Review code changes in `quick`, `thorough`, or `cross-model` mode and triage findings | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
-| `bmad-retrospective` | Review a completed epic against its evidence, compound lessons into repo guardrails, and decide whether to accept it | [Finish an Epic](../learn/finish-an-epic.md) |
+| `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
 | `bmad-build` | Direct slash-command interactive build runner (upgraded and integrated into `bmad-agent-dev`) | [Build a Change](../build/build-a-change.md) |
 | `bmad-build-auto` | Direct slash-command autonomous build runner (upgraded and integrated into `bmad-agent-dev` in `auto` mode) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
 

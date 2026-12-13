@@ -19,4 +19,4 @@ Agents mirror the codebase in front of them: inconsistent patterns, oversized fi
 ## Remediation
 
 - If quality is low, ask Winston (`bmad-agent-architect`) for an `agent-readiness` assessment: deterministic telemetry (large files, churn hotspots, doc bloat, guardrails) → sequenced test-first cleanup backlog.
-- Run explicit refactoring passes and compounding updates (`AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md`, pre-commit/CI checks, ADRs) at epic boundaries from `bmad-retrospective` findings as dedicated `bmad-agent-dev` changes.
+- Run `bmad-retrospective` after sessions, branches, or epics to tighten automated checks, `REVIEW.md`, `CONTRIBUTING.md`, and lean `AGENTS.md`, prune stale or ignored rules, and fix navigation or tooling friction; run explicit code refactoring passes separately through `bmad-agent-dev` (`REFACTOR`).

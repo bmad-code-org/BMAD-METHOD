@@ -35,9 +35,9 @@ When you inherit unfamiliar code or need to review a large pull request, ask Ame
 
 Amelia writes behavior-focused unit tests alongside every build, and includes a dedicated `TEST` workflow for adding black-box E2E, API, or browser regression tests to finished features: she learns your existing harness and runs its baseline first, runs new tests twice with zero retries to catch flakes, and marks real app bugs `xfail` without weakening assertions or silently editing product code.
 
-### Wrap up a finished epic
+### Run a retrospective
 
-When every story in an epic is built, Amelia runs `bmad-retrospective` against the original goals, commits, and build plans before you close the epic with [Sofia](sofia-po.md).
+After a session, branch, or finished epic, Amelia runs `bmad-retrospective` to turn recurring friction into sharper automated checks, cleaner `REVIEW.md`/`CONTRIBUTING.md` rules, and a leaner `AGENTS.md` (plus an epic verdict before you close an epic with [Sofia](sofia-po.md)).
 
 :::note[Ways to start]
 ```text

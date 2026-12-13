@@ -1,6 +1,6 @@
 ---
 name: bmad-retrospective
-description: 'Review a finished epic folder in the ticket tree against the evidence it left behind — the epic file, each ticket''s story file and plan, diffs, commits — and produce a retrospective with sourced findings, action items, and an acceptance decision. Use when the user says "run a retrospective" or "lets retro the epic [epic]". Supports -H/--headless'
+description: 'Improves the coding agent environment from completed work across a session, story, branch, PR, epic, or project. Use when the user says ''run a retrospective'', ''retro this session'', ''retro this branch'', ''retro the epic'', or wants to turn recent friction into automated checks, REVIEW.md, CONTRIBUTING.md, or AGENTS.md updates. Supports -H/--headless.'
 ---
 
 Run the following command exactly once without changing the current working directory.

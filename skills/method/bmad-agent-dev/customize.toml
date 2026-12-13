@@ -67,7 +67,7 @@ skill = "bmad-walkthrough"
 
 [[agent.menu]]
 code = "RETRO"
-description = "Judge a finished epic as a whole against its merged evidence"
+description = "Improve agent checks, rules, and context from recent work (or record an epic verdict)"
 skill = "bmad-retrospective"
 
 [[agent.menu]]

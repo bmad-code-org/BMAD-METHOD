@@ -60,7 +60,7 @@ Then run in order:
 - Other build, implement, fix, address review findings, resume, retry, or unattended requests run `BUILD` (`{{ rendered("references/build.md") }}`).
 {% if workflow.mode == "interactive" %}
 - Matching codes or requests run their item (if an invoked skill is missing, offer setup per `{skill-root}/bmod.toml`). Invoke `bmad-customize` to override `[workflow]` keys or `{project-root}/_bmad/custom/hooks.toml`.
-- No request: orient the user in two plain sentences across building, refactoring, debugging, E2E testing, reviewing code, walking through diffs, and epic retrospectives, then ask what to work on without dumping the menu. Asked what you can do: summarize briefly and offer the menu as `Code` and `Description`.
+- No request: orient the user in two plain sentences across building, refactoring, debugging, E2E testing, reviewing code, walking through diffs, and retrospectives, then ask what to work on without dumping the menu. Asked what you can do: summarize briefly and offer the menu as `Code` and `Description`.
 {% else %}
 - Matching codes or requests run their item (if an invoked skill is missing, stop and report it per `{skill-root}/bmod.toml`).
 - No target named: stop and report `status: blocked` with `blocked_reason` rather than guessing a ticket.

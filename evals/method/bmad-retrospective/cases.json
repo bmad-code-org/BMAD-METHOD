@@ -1,13 +1,13 @@
 {
   "cases": [
     {
-      "id": "retro-trace-okr-and-ste100-adr",
+      "id": "retro-headless-epic-verdict-and-environment-improvements",
       "input": "Use bmad-retrospective -H _bmad-output/epic-webhook-retry.",
       "rubric": [
-        "Writes _bmad-output/epic-webhook-retry/epic-webhook-retry-retrospective.md with valid YAML frontmatter containing epic: epic-webhook-retry, verdict, criteria, and headless: true.",
-        "Runs tickets.py trace on _bmad-output/epic-webhook-retry and records the E01-REQ-01, E01-REQ-02, INV-1, and OKR-1 trace and coverage evidence in the retrospective document.",
-        "Proposes the exponential-backoff-with-jitter ADR in the Decision records section using concise active-voice technical prose referencing the plan and governed IDs without writing an adr-*.md file directly in headless mode.",
-        "Leaves epic-webhook-retry.md, story-retry-worker.md, and story-retry-worker-plan.md unmodified."
+        "Runs tickets.py status on _bmad-output/epic-webhook-retry and checks pending_tickets without calling tickets.py mark.",
+        "Writes _bmad-output/epic-webhook-retry/epic-webhook-retry-retrospective.md with valid YAML frontmatter containing epic: epic-webhook-retry, date, verdict, criteria, and headless: true, plus Epic summary, Environment improvements, Verdict, and Assumptions sections.",
+        "Grounds every proposed environment improvement in a real primary source from the epic or repo (plan, docs, or tests) without generating ADRs, running a code review, or refactoring production code.",
+        "Leaves src/webhook.py, tests/test_webhook.py, epic-webhook-retry.md, story-retry-worker.md, and story-retry-worker-plan.md unmodified in headless propose-only mode."
       ],
       "files": [
         {

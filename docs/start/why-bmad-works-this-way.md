@@ -37,7 +37,7 @@ Automated builds always stop at `built` and never mark a ticket `done`. Only you
 
 ## Review Depth Follows the Stakes
 
-By default, `bmad-agent-dev` runs a `quick` adversarial 8-lens self-review suited to fast iteration. High-risk changes or large diffs warrant a fresh-context blind review — `thorough` inside `bmad-agent-dev`, an independent `bmad-code-review` pass (`thorough` or `cross-model`), or your pull request review process. When an epic finishes, `bmad-retrospective` performs a deeper review across the entire epic's changes against its original goals.
+By default, `bmad-agent-dev` runs a `quick` adversarial 8-lens self-review suited to fast iteration. High-risk changes or large diffs warrant a fresh-context blind review — `thorough` inside `bmad-agent-dev`, an independent `bmad-code-review` pass (`thorough` or `cross-model`), or your pull request review process. After a session, branch, or finished epic, `bmad-retrospective` turns real friction into better automated checks, cleaner `REVIEW.md` and `CONTRIBUTING.md` rules, and a leaner `AGENTS.md` (and records an epic verdict when wrapping up an epic).
 
 ## Research Reports What the Code Does
 

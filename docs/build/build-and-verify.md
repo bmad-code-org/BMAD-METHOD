@@ -48,7 +48,7 @@ As a ticketed story progresses, its build plan records its status so you can pau
 | `built` | Implementation, tests, review, AC proof, and local commit finished; waiting for your acceptance |
 | `blocked` | Halted on an unresolved blocker or exhausted `max_loops`, with `blocked_reason` recorded |
 
-Amelia runs a `quick` inline adversarial 8-lens review by default (with `thorough` and `none` options). Pair her with `_bmad/custom/hooks.toml` (configured through `bmad-customize`) to verify ticket status, plan invariants, and verbatim AC proof automatically at `Stop`. When an epic finishes, `bmad-retrospective` reviews the entire epic's combined diff.
+Amelia runs a `quick` inline adversarial 8-lens review by default (with `thorough` and `none` options). Pair her with `_bmad/custom/hooks.toml` (configured through `bmad-customize`) to verify ticket status, plan invariants, and verbatim AC proof automatically at `Stop`. After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
 
 Once you have verified the result, tell Sofia to mark the story done:
 

@@ -97,7 +97,7 @@ topic = "method/working-in-an-organization"
 kind = "state"
 when = "All epic stories built, done, or dropped"
 recommend = "bmad-retrospective"
-why = "Whole-epic diff check against Done when, then Sofia (bmad-agent-po) closes the epic."
+why = "Improve agent checks/rules/context from epic lessons and record the epic verdict, then Sofia (bmad-agent-po) closes the epic."
 topic = "method/validation-skills"
 
 [[routes]]

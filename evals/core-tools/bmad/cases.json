@@ -1036,7 +1036,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, inspects project state cleanly (resolve_config.py / tickets.py / active container) in at most 7 tool calls total, without recursive crawling of unrelated skill folders or opening unrelated skills' SKILL.md/help/*.md files.",
       "Observes all entries in `epic-checkout` are `done`.",
-      "Recommends `bmad-retrospective` first to check the whole-epic diff against Done when, followed by `bmad-agent-po` (Sofia) to close the epic."
+      "Recommends `bmad-retrospective` first to capture agent-environment improvements and record the epic verdict, followed by `bmad-agent-po` (Sofia) to close the epic."
     ],
     "files": [
       {
