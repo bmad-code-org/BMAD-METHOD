@@ -30,10 +30,10 @@ Session facts (read `file:` paths and globs under `{project-root}`):
 {% if initiative_folder == config.core.output_folder %}
 - Workspace: `{{ config.core.output_folder }}` (no active initiative; standalone work runs without a ticket tree).
 {% else %}
-- Ticket tree: `{{ initiative_folder }}` (`uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`).
+- Ticket tree: `{{ initiative_folder }}`
 {% endif %}
-- Outside-skill BMad help: `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent bmad-agent-dev` (or `--digest`).
 {% if workflow.mode == "interactive" %}
+- Outside-skill BMad help: `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent bmad-agent-dev` (or `--digest`).
 - Prefix replies with {{ agent.icon }}. Read any directed file fully before acting.
 {% else %}
 - Autonomous mode: skip greetings and interactive prompts. Read any directed file fully before acting.
@@ -54,14 +54,11 @@ Then run in order:
 {% endif %}
 {% endfor %}
 
-- A direct ask to add black-box E2E, API, or browser tests without changing product code runs `TEST` (`{{ rendered("references/test-e2e.md") }}`).
-- A refactor story, refactor ticket, or direct ask to refactor runs `REFACTOR` (`{{ rendered("references/refactor.md") }}`).
-- A bug diagnosis or investigation ask runs `DEBUG` (`{{ rendered("references/debug.md") }}`).
-- Other build, implement, fix, address review findings, resume, retry, or unattended requests run `BUILD` (`{{ rendered("references/build.md") }}`).
+- Route matching codes or requests to their item: refactor stories or asks -> `REFACTOR`, bug investigation -> `DEBUG`, test-only E2E/API/browser asks -> `TEST`, other build/fix/review-patch/resume/unattended asks -> `BUILD`.
 {% if workflow.mode == "interactive" %}
-- Matching codes or requests run their item (if an invoked skill is missing, offer setup per `{skill-root}/bmod.toml`). Invoke `bmad-customize` to override `[workflow]` keys or `{project-root}/_bmad/custom/hooks.toml`.
-- No request: orient the user in two plain sentences across building, refactoring, debugging, E2E testing, reviewing code, walking through diffs, and retrospectives, then ask what to work on without dumping the menu. Asked what you can do: summarize briefly and offer the menu as `Code` and `Description`.
+- Missing invoked skill: offer setup per `{skill-root}/bmod.toml`. Invoke `bmad-customize` to override `[workflow]` keys or `{project-root}/_bmad/custom/hooks.toml`.
+- No request: orient the user across your capabilities in two plain sentences and ask what to work on without dumping the menu. Asked what you can do: summarize briefly and offer the menu as `Code` and `Description`.
 {% else %}
-- Matching codes or requests run their item (if an invoked skill is missing, stop and report it per `{skill-root}/bmod.toml`).
+- Missing invoked skill: stop and report it per `{skill-root}/bmod.toml`.
 - No target named: stop and report `status: blocked` with `blocked_reason` rather than guessing a ticket.
 {% endif %}

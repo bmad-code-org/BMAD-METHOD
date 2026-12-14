@@ -120,7 +120,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertNotIn("Review (`thorough`)", build_text)
         self.assertNotIn("factory-contract.md", build_text)
         self.assertNotIn("Ruling:", build_text)
-        self.assertNotIn("Run configured commands below", build_text)
+        self.assertNotIn("Run these commands plus", build_text)
 
         lenses_text = lenses_path.read_text(encoding="utf-8")
         self.assertTrue(lenses_text.strip())
@@ -211,7 +211,7 @@ class DevAgentRenderTests(unittest.TestCase):
                     self.assertIn(f"Review (`{review}`)", build_text)
                     for txt in (build_text, refactor_text, debug_text):
                         self.assertIn(lenses_path.as_posix(), txt)
-                    self.assertIn("## 4. Verify and Bounded Review (2 passes)", build_text)
+                    self.assertIn("## 4. Verify and Review (2 passes)", build_text)
                     for other in {"quick", "thorough"} - {review}:
                         self.assertNotIn(f"Review (`{other}`)", build_text)
 
@@ -250,7 +250,7 @@ class DevAgentRenderTests(unittest.TestCase):
         for txt in (build_text, refactor_text, debug_text):
             self.assertIn("- `uv run ruff check`", txt)
             self.assertIn("- `uv run pytest -q`", txt)
-        self.assertNotIn("Run scoped commands from `AGENTS.md`", build_text)
+        self.assertNotIn("Discover and run the repo's own", build_text)
         for txt in (build_text, refactor_text, debug_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
 
