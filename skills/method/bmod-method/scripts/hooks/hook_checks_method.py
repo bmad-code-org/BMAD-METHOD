@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -99,11 +100,13 @@ _TABLE_SEP_CELL_RE = re.compile(r"^:?-{2,}:?$")
 _ESCAPED_PIPE_SPLIT_RE = re.compile(r"(?<!\\)\|")
 _METHOD_MODE_KEYS = ("ticket_status", "plan_invariants", "ac_proof", "review_presence", "diff_hygiene", "lint_check")
 _METHOD_MODES = ("block", "advisory", "off")
+_IN_PROGRESS_STOP_MODES = ("auto", "advisory", "block", "off")
 _CONTEXT_SURVIVAL_MODES = ("active", "off")
 _METHOD_ALLOWED_KEYS = frozenset(
     {
         "ticket_status",
         "allowed_terminal_statuses",
+        "in_progress_stop",
         "plan_invariants",
         "ac_proof",
         "review_presence",
@@ -526,6 +529,11 @@ def validate_config(table: dict[str, Any]) -> list[str]:
         if key in _METHOD_MODE_KEYS:
             if not isinstance(val, str) or val not in _METHOD_MODES:
                 errors.append(f"hooks.method.{key}: invalid value {val!r}; expected one of {', '.join(_METHOD_MODES)}")
+        elif key == "in_progress_stop":
+            if not isinstance(val, str) or val not in _IN_PROGRESS_STOP_MODES:
+                errors.append(
+                    f"hooks.method.{key}: invalid value {val!r}; expected one of {', '.join(_IN_PROGRESS_STOP_MODES)}"
+                )
         elif key == "context_survival":
             if not isinstance(val, str) or val not in _CONTEXT_SURVIVAL_MODES:
                 errors.append(
@@ -538,11 +546,12 @@ def validate_config(table: dict[str, Any]) -> list[str]:
 
 
 def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
-    profile = str(config.get("profile", "block")).strip()
+    profile = str(config.get("profile", "advisory")).strip()
     if profile == "off":
         defaults: dict[str, Any] = {
             "ticket_status": "off",
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
+            "in_progress_stop": "off",
             "plan_invariants": "off",
             "ac_proof": "off",
             "review_presence": "off",
@@ -554,6 +563,7 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
         defaults = {
             "ticket_status": "block",
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
+            "in_progress_stop": "auto",
             "plan_invariants": "block",
             "ac_proof": "block",
             "review_presence": "advisory",
@@ -566,6 +576,7 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
         defaults = {
             "ticket_status": "advisory",
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
+            "in_progress_stop": "advisory",
             "plan_invariants": "advisory",
             "ac_proof": "advisory",
             "review_presence": "advisory",
@@ -917,8 +928,8 @@ def _discover_active_plans(
     return results
 
 
-def _dev_review_disabled(repo_root: Path) -> bool:
-    """Return True when `_bmad/custom/bmad-agent-dev*.toml` explicitly sets `workflow.review = "none"`."""
+def _dev_workflow_setting(repo_root: Path, key: str) -> str | None:
+    """Read `[workflow].<key>` from `_bmad/custom/bmad-agent-dev.user.toml` or `bmad-agent-dev.toml`."""
     for name in ("bmad-agent-dev.user.toml", "bmad-agent-dev.toml"):
         cfg_path = repo_root / "_bmad" / "custom" / name
         if not cfg_path.is_file():
@@ -928,9 +939,35 @@ def _dev_review_disabled(repo_root: Path) -> bool:
         except (OSError, UnicodeError, tomllib.TOMLDecodeError):
             continue
         wf = data.get("workflow")
-        if isinstance(wf, dict) and "review" in wf:
-            return str(wf.get("review", "")).strip() == "none"
-    return False
+        if isinstance(wf, dict) and key in wf:
+            return str(wf.get(key, "")).strip()
+    return None
+
+
+def _dev_review_disabled(repo_root: Path) -> bool:
+    """Return True when `_bmad/custom/bmad-agent-dev*.toml` explicitly sets `workflow.review = "none"`."""
+    return _dev_workflow_setting(repo_root, "review") == "none"
+
+
+def _is_auto_workflow(repo_root: Path, fm: dict[str, Any]) -> bool:
+    """Return True when the active build runs autonomously (plan frontmatter, env var, or dev config)."""
+    if str(fm.get("mode", "")).strip().lower() == "auto":
+        return True
+    if os.environ.get("BMAD_WORKFLOW_MODE", "").strip().lower() == "auto":
+        return True
+    return (_dev_workflow_setting(repo_root, "mode") or "").lower() == "auto"
+
+
+def _in_progress_stop_action(repo_root: Path, fm: dict[str, Any], settings: dict[str, Any]) -> str:
+    """Resolve effective stop action (`block` | `advisory` | `off`) for an `in-progress` plan."""
+    mode = str(settings.get("in_progress_stop", "auto")).strip()
+    if mode == "off":
+        return "off"
+    if mode == "block":
+        return "block"
+    if mode == "advisory":
+        return "advisory"
+    return "block" if _is_auto_workflow(repo_root, fm) else "advisory"
 
 
 def _is_test_path(rel_path: str) -> bool:
@@ -1151,6 +1188,9 @@ def check_plan_and_ticket(
         }
     status = str(fm.get("status", "")).strip()
     is_plan_file = _is_plan_filename(plan_path.name)
+    ip_action = _in_progress_stop_action(repo_root, fm, settings) if status == "in-progress" else "block"
+    if status == "in-progress" and ip_action == "off":
+        return {"failures": [], "advisories": []}
 
     # When zero production/test source files were touched (`plan_only=True`), allow valid PO & review
     # states (`draft`, `ready-for-dev`, `done`, `dropped`, omitted status on new leaf tickets, or
@@ -1169,9 +1209,10 @@ def check_plan_and_ticket(
     entry = _entry_by_id(tickets_data, ticket_id) if has_ticket_tree else None
 
     def _record(mode: str, msg: str) -> None:
-        if mode == "block":
+        effective = "advisory" if (mode == "block" and ip_action == "advisory") else mode
+        if effective == "block":
             failures.append(msg)
-        elif mode == "advisory":
+        elif effective == "advisory":
             advisories.append(msg)
 
     # 1. Terminal ticket status check.
@@ -1421,10 +1462,18 @@ def on_stop(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
     advisories: list[str] = []
     first_baseline: str | None = None
     all_blocked = True
+    all_in_progress_nonblocking = True
+    all_in_progress_off = True
     for plan_path, leaf_path in active:
         fm, _ = read_frontmatter_and_body(plan_path, repo_root)
-        if str(fm.get("status", "")).strip() != "blocked":
+        st = str(fm.get("status", "")).strip()
+        if st != "blocked":
             all_blocked = False
+        ip_act = _in_progress_stop_action(repo_root, fm, settings) if st == "in-progress" else "block"
+        if st != "in-progress" or ip_act == "block":
+            all_in_progress_nonblocking = False
+        if st != "in-progress" or ip_act != "off":
+            all_in_progress_off = False
         if first_baseline is None:
             raw_base = str(fm.get("baseline_revision", "")).strip()
             if _SHA_RE.match(raw_base):
@@ -1440,12 +1489,15 @@ def on_stop(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
         failures.extend(res["failures"])
         advisories.extend(res["advisories"])
 
-    if not plan_only and not all_blocked and _has_code_edits(scoped_paths):
+    if not plan_only and not all_blocked and not all_in_progress_off and _has_code_edits(scoped_paths):
+        hygiene_mode = str(settings.get("diff_hygiene", "block"))
+        if all_in_progress_nonblocking and hygiene_mode == "block":
+            hygiene_mode = "advisory"
         hygiene = check_diff_hygiene(
             repo_root,
             first_baseline,
             scoped_paths,
-            str(settings.get("diff_hygiene", "block")),
+            hygiene_mode,
         )
         failures.extend(hygiene["failures"])
         advisories.extend(hygiene["advisories"])

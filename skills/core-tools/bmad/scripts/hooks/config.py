@@ -32,7 +32,7 @@ sys.dont_write_bytecode = True
 
 PROFILES = ("off", "advisory", "block")
 HARNESS_NAMES = ("claude", "antigravity", "codex", "cursor")
-DEFAULT_PROFILE = "block"
+DEFAULT_PROFILE = "advisory"
 DEFAULT_MAX_LOOPS = 2
 WALL_BUDGET_SECS = 30
 PLAN_ONLY_BEHAVIOR = "skip"

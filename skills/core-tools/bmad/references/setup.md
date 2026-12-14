@@ -61,9 +61,9 @@ Report what changed, `custom_not_renamed` (both files exist: the user merges the
 
 Show verbatim once the `post_install_message` of each module whose `first_setup` is `true` or whose `version` changed from the kept check, including modules added since.
 
-**Lifecycle hooks.** When `hooks.offer_setup` is `true`, ask once whether to enable or sync optional lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`; zero edit-time hooks) for `hooks.unsynced_harnesses` (when present) or `hooks.detected_harnesses`:
+**Lifecycle hooks.** When `hooks.offer_setup` is `true`, ask once whether to enable or sync optional lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`; zero edit-time hooks) for `hooks.unsynced_harnesses` (when present) or `hooks.detected_harnesses`. Note that the choice writes team-shared `_bmad/custom/hooks.toml` (plus harness hook shims when enabled), and individual developers can override it in gitignored `hooks.user.toml`:
 
-- **Yes:** if `hooks.config_exists` is `false`, write `[hooks]\nprofile = "block"\n` to `{project-root}/_bmad/custom/hooks.toml`; then run `uv run "{project-root}/_bmad/scripts/hooks/sync_hooks.py" --project-root "{project-root}" --write` (if `codex` is in `detected_harnesses`, remind them to run `/hooks` once).
+- **Yes (`advisory` default, or `block` if requested):** if `hooks.config_exists` is `false`, write `[hooks]\nprofile = "advisory"\n` (or `"block"` if the user asked for strict blocking) to `{project-root}/_bmad/custom/hooks.toml`; then run `uv run "{project-root}/_bmad/scripts/hooks/sync_hooks.py" --project-root "{project-root}" --write` (if `codex` is in `detected_harnesses`, remind them to run `/hooks` once).
 - **No:** write `[hooks]\nprofile = "off"\n` to `{project-root}/_bmad/custom/hooks.toml` so future setup runs stay silent, noting they can enable hooks anytime via the `bmad-customize` skill.
 
 **Remove and install.** When a path is `global`, say that deleting it affects every project on this machine.

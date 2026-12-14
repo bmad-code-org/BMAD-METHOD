@@ -46,8 +46,8 @@ def _isolated_git_env(xdg_dir: Path | None = None) -> dict[str, str]:
     env = {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith(("GIT_", "BMAD_HOOKS_", "BMAD_SUBAGENT_"))
-        and k not in ("CURSOR_PROJECT_DIR", "CURSOR_VERSION", "XDG_CONFIG_HOME")
+        if not k.startswith(("GIT_", "BMAD_HOOKS_", "BMAD_SUBAGENT_", "ANTIGRAVITY_", "CODEX_", "CURSOR_"))
+        and k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_PROJECT_DIR", "XDG_CONFIG_HOME")
     }
     env["GIT_CONFIG_GLOBAL"] = os.devnull
     env["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -90,10 +90,10 @@ class ConsumerConfigAndProfilesTest(unittest.TestCase):
             custom = root / "_bmad" / "custom"
             custom.mkdir(parents=True)
 
-            # Default without hooks.toml -> block profile, 3 top-level keys only.
+            # Default without hooks.toml -> advisory profile, 3 top-level keys only.
             default_res = config_mod.load_hooks_config(root)
             self.assertTrue(default_res["ok"])
-            self.assertEqual(default_res["config"]["profile"], "block")
+            self.assertEqual(default_res["config"]["profile"], "advisory")
             self.assertEqual(default_res["config"]["harnesses"], "auto")
             self.assertEqual(default_res["config"]["max_loops"], 2)
             self.assertEqual(set(default_res["config"].keys()), {"profile", "harnesses", "max_loops"})
@@ -568,28 +568,29 @@ class ConsumerLifecycleEngineTest(unittest.TestCase):
             self.assertEqual(res_sub.check_id, "subagent-active-bypass")
 
             # 3-layer Stop termination across Antigravity `continuationActive: false` (max_loops=2):
+            block_cfg = {**cfg, "profile": "block"}
             ev_agy = adapter.parse_event(
                 "antigravity",
                 "stop",
                 {"conversationId": "s-agy", "cwd": str(root), "continuationActive": False, "fullyIdle": True},
             )
-            r1 = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            r1 = engine.run_stop_gate(ev_agy, root, block_cfg, plugins)
             self.assertEqual(r1.action, "block")
             self.assertIn("demo plugin failure", r1.reason)
 
             # Unchanged tree -> Layer 2 zero-progress circuit breaker allows immediately.
-            r1_same = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            r1_same = engine.run_stop_gate(ev_agy, root, block_cfg, plugins)
             self.assertEqual(r1_same.action, "allow")
             self.assertEqual(r1_same.check_id, "unchanged-tree-bypass")
 
             # Modify file -> Block #2.
             (root / "changed.py").write_text("y = 3\n", encoding="utf-8", newline="\n")
-            r2 = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            r2 = engine.run_stop_gate(ev_agy, root, block_cfg, plugins)
             self.assertEqual(r2.action, "block")
 
             # Modify file a 3rd time -> max_loops=2 exhausted -> ALLOW with advisory!
             (root / "changed.py").write_text("y = 4\n", encoding="utf-8", newline="\n")
-            r3 = engine.run_stop_gate(ev_agy, root, cfg, plugins)
+            r3 = engine.run_stop_gate(ev_agy, root, block_cfg, plugins)
             self.assertEqual(r3.action, "advise")
             self.assertEqual(r3.check_id, "stop-max-loops")
 
@@ -1101,98 +1102,145 @@ class SetupHooksOfferTest(unittest.TestCase):
         )
         return project, bmad_skill, skills_root
 
+    def test_detect_harnesses_avoids_agents_false_positive_and_empty_scaffolding_and_preserves_json_style(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Shared `.agents/skills/` + `.cursor/` must detect ONLY cursor (never Antigravity).
+            (root / ".agents" / "skills" / "bmad").mkdir(parents=True)
+            (root / ".cursor").mkdir()
+            self.assertEqual(sync_hooks.detect_harnesses(root, env={}), ["cursor"])
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--write"]), 0)
+            self.assertTrue((root / ".cursor" / "hooks.json").is_file())
+            self.assertFalse((root / ".agents" / "hooks.json").exists())
+
+            # Antigravity is detected by `.gemini/` or `.agent/` or existing `.agents/hooks.json`.
+            (root / ".gemini").mkdir()
+            self.assertEqual(sync_hooks.detect_harnesses(root, env={}), ["antigravity", "cursor"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp)
+            # No markers and no env -> empty list; `--write` creates zero dot-folders.
+            self.assertEqual(sync_hooks.detect_harnesses(empty, env={}), [])
+            with mock.patch.dict(os.environ, _isolated_git_env(), clear=True):
+                self.assertEqual(sync_hooks.main(["--project-root", str(empty), "--write"]), 0)
+            for folder in (".claude", ".agents", ".codex", ".cursor"):
+                self.assertFalse((empty / folder).exists(), f"unexpected folder created: {folder}")
+
+            # No markers with running harness env var -> falls back to only that harness.
+            self.assertEqual(sync_hooks.detect_harnesses(empty, env={"CLAUDECODE": "1"}), ["claude"])
+            self.assertEqual(sync_hooks.detect_harnesses(empty, env={"ANTIGRAVITY_CLI": "1"}), ["antigravity"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            win_root = Path(tmp)
+            (win_root / ".claude").mkdir()
+            settings = win_root / ".claude" / "settings.json"
+            original = b'\xef\xbb\xbf{\r\n\t"theme": "dark"\r\n}\r\n'
+            settings.write_bytes(original)
+            self.assertEqual(sync_hooks.main(["--project-root", str(win_root), "--harnesses", "claude", "--write"]), 0)
+            updated = settings.read_bytes()
+            self.assertTrue(updated.startswith(b"\xef\xbb\xbf"), "UTF-8 BOM must be preserved")
+            self.assertIn(b"\r\n", updated, "CRLF line endings must be preserved")
+            self.assertNotIn(b"\n", updated.replace(b"\r\n", b""), "must not mix LF into CRLF file")
+            self.assertIn(b'\r\n\t"hooks":', updated, "tab indentation must be preserved")
+            # `--check` passes cleanly on the preserved CRLF/tab/BOM file.
+            self.assertEqual(sync_hooks.main(["--project-root", str(win_root), "--harnesses", "claude", "--check"]), 0)
+
     def test_offer_setup_true_when_harness_present_without_config_or_shims_and_current_unaffected(self):
         setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
-        with tempfile.TemporaryDirectory() as tmp:
-            project, bmad_skill, skills_root = self._make_project(
-                Path(tmp).resolve(), harness_dirs=(".claude", ".agents")
-            )
-            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
-            self.assertTrue(setup_res["current"])
-            self.assertEqual(
-                setup_res["hooks"],
-                {
-                    "detected_harnesses": ["antigravity", "claude"],
-                    "config_exists": False,
-                    "synced_harnesses": [],
-                    "offer_setup": True,
-                },
-            )
+        with mock.patch.dict(os.environ, _isolated_git_env(), clear=True):
+            with tempfile.TemporaryDirectory() as tmp:
+                project, bmad_skill, skills_root = self._make_project(
+                    Path(tmp).resolve(), harness_dirs=(".claude", ".gemini")
+                )
+                setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+                self.assertTrue(setup_res["current"])
+                self.assertEqual(
+                    setup_res["hooks"],
+                    {
+                        "detected_harnesses": ["antigravity", "claude"],
+                        "config_exists": False,
+                        "synced_harnesses": [],
+                        "offer_setup": True,
+                    },
+                )
 
-            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
-            self.assertTrue(status_res["current"])
-            self.assertEqual(status_res["hooks"], setup_res["hooks"])
+                status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+                self.assertTrue(status_res["current"])
+                self.assertEqual(status_res["hooks"], setup_res["hooks"])
 
     def test_offer_setup_false_when_hooks_toml_exists(self):
         setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
-        with tempfile.TemporaryDirectory() as tmp:
-            project, bmad_skill, skills_root = self._make_project(Path(tmp).resolve(), harness_dirs=(".claude",))
-            setup_mod.setup(project, bmad_skill, roots=(skills_root,))
-            (project / "_bmad" / "custom" / "hooks.toml").write_text(
-                '[hooks]\nprofile = "off"\n',
-                encoding="utf-8",
-                newline="\n",
-            )
-            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
-            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
-            expected = {
-                "detected_harnesses": ["claude"],
-                "config_exists": True,
-                "synced_harnesses": [],
-                "offer_setup": False,
-            }
-            self.assertEqual(setup_res["hooks"], expected)
-            self.assertEqual(status_res["hooks"], expected)
+        with mock.patch.dict(os.environ, _isolated_git_env(), clear=True):
+            with tempfile.TemporaryDirectory() as tmp:
+                project, bmad_skill, skills_root = self._make_project(Path(tmp).resolve(), harness_dirs=(".claude",))
+                setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+                (project / "_bmad" / "custom" / "hooks.toml").write_text(
+                    '[hooks]\nprofile = "off"\n',
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+                status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+                expected = {
+                    "detected_harnesses": ["claude"],
+                    "config_exists": True,
+                    "synced_harnesses": [],
+                    "offer_setup": False,
+                }
+                self.assertEqual(setup_res["hooks"], expected)
+                self.assertEqual(status_res["hooks"], expected)
 
     def test_offer_setup_false_when_shims_already_synced(self):
         setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
-        with tempfile.TemporaryDirectory() as tmp:
-            project, bmad_skill, skills_root = self._make_project(
-                Path(tmp).resolve(), harness_dirs=(".claude", ".agents")
-            )
-            setup_mod.setup(project, bmad_skill, roots=(skills_root,))
-            self.assertEqual(
-                sync_hooks.main(["--project-root", str(project), "--harnesses", "claude", "--write"]),
-                0,
-            )
+        with mock.patch.dict(os.environ, _isolated_git_env(), clear=True):
+            with tempfile.TemporaryDirectory() as tmp:
+                project, bmad_skill, skills_root = self._make_project(
+                    Path(tmp).resolve(), harness_dirs=(".claude", ".gemini")
+                )
+                setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+                self.assertEqual(
+                    sync_hooks.main(["--project-root", str(project), "--harnesses", "claude", "--write"]),
+                    0,
+                )
 
-            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
-            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
-            expected_partial = {
-                "detected_harnesses": ["antigravity", "claude"],
-                "config_exists": False,
-                "synced_harnesses": ["claude"],
-                "offer_setup": False,
-            }
-            self.assertEqual(setup_res["hooks"], expected_partial)
-            self.assertEqual(status_res["hooks"], expected_partial)
-
-            self.assertEqual(sync_hooks.main(["--project-root", str(project), "--write"]), 0)
-            status_all = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
-            self.assertEqual(
-                status_all["hooks"],
-                {
+                setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+                status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+                expected_partial = {
                     "detected_harnesses": ["antigravity", "claude"],
                     "config_exists": False,
-                    "synced_harnesses": ["antigravity", "claude"],
+                    "synced_harnesses": ["claude"],
                     "offer_setup": False,
-                },
-            )
+                }
+                self.assertEqual(setup_res["hooks"], expected_partial)
+                self.assertEqual(status_res["hooks"], expected_partial)
+
+                self.assertEqual(sync_hooks.main(["--project-root", str(project), "--write"]), 0)
+                status_all = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+                self.assertEqual(
+                    status_all["hooks"],
+                    {
+                        "detected_harnesses": ["antigravity", "claude"],
+                        "config_exists": False,
+                        "synced_harnesses": ["antigravity", "claude"],
+                        "offer_setup": False,
+                    },
+                )
 
     def test_offer_setup_false_when_no_harness_folders_exist(self):
         setup_mod = _load("bmad_setup_hooks_offer_test", BMAD_SCRIPTS_DIR / "setup.py")
-        with tempfile.TemporaryDirectory() as tmp:
-            project, bmad_skill, skills_root = self._make_project(Path(tmp).resolve(), harness_dirs=())
-            setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
-            status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
-            expected = {
-                "detected_harnesses": [],
-                "config_exists": False,
-                "synced_harnesses": [],
-                "offer_setup": False,
-            }
-            self.assertEqual(setup_res["hooks"], expected)
-            self.assertEqual(status_res["hooks"], expected)
+        with mock.patch.dict(os.environ, _isolated_git_env(), clear=True):
+            with tempfile.TemporaryDirectory() as tmp:
+                project, bmad_skill, skills_root = self._make_project(Path(tmp).resolve(), harness_dirs=())
+                setup_res = setup_mod.setup(project, bmad_skill, roots=(skills_root,))
+                status_res = setup_mod.status_report(project, bmad_skill, roots=(skills_root,))
+                expected = {
+                    "detected_harnesses": [],
+                    "config_exists": False,
+                    "synced_harnesses": [],
+                    "offer_setup": False,
+                }
+                self.assertEqual(setup_res["hooks"], expected)
+                self.assertEqual(status_res["hooks"], expected)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,26 @@
+[
+  {
+    "query": "run bmad-build-auto on ticket 3.2",
+    "should_trigger": true
+  },
+  {
+    "query": "invoke the bmad-build-auto skill for story 1.4",
+    "should_trigger": true
+  },
+  {
+    "query": "run the build auto on ticket 3.2 with max 3 loops",
+    "should_trigger": false
+  },
+  {
+    "query": "I'm heading out for a few hours, build the ready tickets while I am away",
+    "should_trigger": false
+  },
+  {
+    "query": "implement story 2.3 end-to-end without asking",
+    "should_trigger": false
+  },
+  {
+    "query": "run the rest of the checkout epic unattended tonight",
+    "should_trigger": false
+  }
+]

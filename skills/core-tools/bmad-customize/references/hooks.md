@@ -6,7 +6,7 @@ Keep platform hook JSON files static pointing at `{project-root}/_bmad/scripts/h
 
 ## 1. Detect active harnesses
 
-Detect active harness folders (`.claude/`, `.agents/`, `.codex/`, `.cursor/`) or use `harnesses = "auto"`:
+Detect active harness folders (`.claude/`, `.gemini/` or `.agent/` for Antigravity, `.codex/`, `.cursor/`) or use `harnesses = "auto"` (which ignores shared `.agents/skills/` and falls back to the running harness env var instead of creating missing folders):
 
 - Claude Code (`.claude/settings.json`): `SessionStart`, `PreCompact`, `Stop`
 - Antigravity (`.agents/hooks.json`): `SessionStart`, `Stop`
@@ -18,8 +18,8 @@ Detect active harness folders (`.claude/`, `.agents/`, `.codex/`, `.cursor/`) or
 Pick a profile under `[hooks]` (`profile = "off" | "advisory" | "block"`):
 
 - `off`: disables all plugin checks (`max_loops = 0`) while keeping static shims installed.
-- `advisory`: reports stop-check findings as non-blocking advisories with compaction context survival active.
-- `block` (default): blocks stop on plugin check failures up to `max_loops` with compaction context survival active.
+- `advisory` (default): reports stop-check findings as non-blocking advisories with compaction context survival active.
+- `block`: blocks stop on plugin check failures up to `max_loops` with compaction context survival active (downgrading mid-build `in-progress` stops to advisories in interactive sessions so user pauses and clarifying questions are not overridden).
 
 Write shared team defaults to `{project-root}/_bmad/custom/hooks.toml` (committed) and personal overrides (such as switching `profile = "advisory"` or `profile = "off"`) to `{project-root}/_bmad/custom/hooks.user.toml` (gitignored, with read-only main-checkout fallback inside linked worktrees).
 
@@ -29,7 +29,7 @@ Every mode uses explicit strings (`"block"`, `"advisory"`, `"off"`, or named str
 
 ```toml
 [hooks]
-profile = "block"
+profile = "advisory"
 harnesses = "auto"
 max_loops = 2
 ```

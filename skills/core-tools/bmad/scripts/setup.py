@@ -212,10 +212,23 @@ SHARED_HOOK_SCRIPTS = frozenset(
     }
 )
 HOOK_HARNESS_SPECS = (
-    ("antigravity", ".agents", ".agents/hooks.json"),
-    ("claude", ".claude", ".claude/settings.json"),
-    ("codex", ".codex", ".codex/hooks.json"),
-    ("cursor", ".cursor", ".cursor/hooks.json"),
+    ("antigravity", (".gemini", ".agent"), ".agents/hooks.json"),
+    ("claude", (".claude",), ".claude/settings.json"),
+    ("codex", (".codex",), ".codex/hooks.json"),
+    ("cursor", (".cursor",), ".cursor/hooks.json"),
+)
+HOOK_HARNESS_ENV_HINTS = (
+    ("ANTIGRAVITY_CLI", "antigravity"),
+    ("ANTIGRAVITY_VERSION", "antigravity"),
+    ("CLAUDECODE", "claude"),
+    ("CLAUDE_CODE_ENTRYPOINT", "claude"),
+    ("CLAUDE_PROJECT_DIR", "claude"),
+    ("CODEX_HOME", "codex"),
+    ("CODEX_SANDBOX", "codex"),
+    ("CURSOR_TRACE_ID", "cursor"),
+    ("CURSOR_AGENT", "cursor"),
+    ("CURSOR_PROJECT_DIR", "cursor"),
+    ("CURSOR_VERSION", "cursor"),
 )
 HOOK_BMAD_COMMAND_MARKER = "_bmad/scripts/hooks/cli.py"
 HOOK_ANTIGRAVITY_KEY = "bmad-hooks"
@@ -2413,15 +2426,22 @@ def _hooks_config_state(config_path: Path) -> tuple[str | None, list[str] | None
     return profile, harnesses
 
 
-def hooks_report(project_root: Path) -> dict[str, object]:
+def hooks_report(project_root: Path, *, env: dict[str, str] | None = None) -> dict[str, object]:
     """Summarize detected harnesses, hooks.toml presence, and synced BMAD hook shims."""
     detected: list[str] = []
     synced: list[str] = []
-    for harness, folder, rel_config in HOOK_HARNESS_SPECS:
-        if (project_root / folder).is_dir():
+    for harness, folders, rel_config in HOOK_HARNESS_SPECS:
+        cfg_path = project_root / rel_config
+        if any((project_root / folder).is_dir() for folder in folders) or cfg_path.is_file():
             detected.append(harness)
-            if _has_bmad_hook_shim(harness, project_root / rel_config):
+            if _has_bmad_hook_shim(harness, cfg_path):
                 synced.append(harness)
+    if not detected:
+        environ = os.environ if env is None else env
+        for var, harness in HOOK_HARNESS_ENV_HINTS:
+            if environ.get(var, "").strip():
+                detected.append(harness)
+                break
     config_path = project_root / "_bmad" / "custom" / "hooks.toml"
     config_exists = config_path.is_file()
     unsynced: list[str] = []

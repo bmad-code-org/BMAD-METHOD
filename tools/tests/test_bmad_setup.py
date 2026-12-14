@@ -5159,14 +5159,14 @@ class CustomIncompatibleAndHooksReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             project = Path(temp_dir) / "project"
             (project / ".claude").mkdir(parents=True)
-            (project / ".agents").mkdir(parents=True)
+            (project / ".gemini").mkdir(parents=True)
             custom = project / "_bmad" / "custom"
             custom.mkdir(parents=True)
 
             # Explicit opt-out keeps offer_setup False with no unsynced_harnesses key.
             write(custom / "hooks.toml", '[hooks]\nprofile = "off"\n')
             self.assertEqual(
-                setup_mod.hooks_report(project),
+                setup_mod.hooks_report(project, env={}),
                 {
                     "detected_harnesses": ["antigravity", "claude"],
                     "config_exists": True,
@@ -5178,7 +5178,7 @@ class CustomIncompatibleAndHooksReportTests(unittest.TestCase):
             # Interrupted setup (profile = "block" written, shims not synced yet) keeps offer_setup True.
             write(custom / "hooks.toml", '[hooks]\nprofile = "block"\n')
             self.assertEqual(
-                setup_mod.hooks_report(project),
+                setup_mod.hooks_report(project, env={}),
                 {
                     "detected_harnesses": ["antigravity", "claude"],
                     "config_exists": True,
@@ -5194,7 +5194,7 @@ class CustomIncompatibleAndHooksReportTests(unittest.TestCase):
                 json.dumps({"hooks": {"Stop": [{"hooks": [{"command": "uv run _bmad/scripts/hooks/cli.py"}]}]}}),
             )
             self.assertEqual(
-                setup_mod.hooks_report(project),
+                setup_mod.hooks_report(project, env={}),
                 {
                     "detected_harnesses": ["antigravity", "claude"],
                     "config_exists": True,
@@ -5207,13 +5207,32 @@ class CustomIncompatibleAndHooksReportTests(unittest.TestCase):
             # Restricting hooks.toml to harnesses = ["claude"] clears offer_setup once claude is synced.
             write(custom / "hooks.toml", '[hooks]\nprofile = "advisory"\nharnesses = ["claude"]\n')
             self.assertEqual(
-                setup_mod.hooks_report(project),
+                setup_mod.hooks_report(project, env={}),
                 {
                     "detected_harnesses": ["antigravity", "claude"],
                     "config_exists": True,
                     "synced_harnesses": ["claude"],
                     "offer_setup": False,
                 },
+            )
+
+        # Shared `.agents/skills/` + `.cursor/` must NOT false-positive as Antigravity.
+        with tempfile.TemporaryDirectory() as temp_dir:
+            cursor_proj = Path(temp_dir) / "cursor-proj"
+            (cursor_proj / ".agents" / "skills" / "bmad").mkdir(parents=True)
+            (cursor_proj / ".cursor").mkdir(parents=True)
+            self.assertEqual(
+                setup_mod.hooks_report(cursor_proj, env={})["detected_harnesses"],
+                ["cursor"],
+            )
+
+        # Empty project falls back to running harness from env (or empty list when unset).
+        with tempfile.TemporaryDirectory() as temp_dir:
+            empty_proj = Path(temp_dir) / "empty-proj"
+            empty_proj.mkdir()
+            self.assertEqual(setup_mod.hooks_report(empty_proj, env={})["detected_harnesses"], [])
+            self.assertEqual(
+                setup_mod.hooks_report(empty_proj, env={"CLAUDECODE": "1"})["detected_harnesses"], ["claude"]
             )
 
 

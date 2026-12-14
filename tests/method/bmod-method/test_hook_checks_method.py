@@ -376,7 +376,7 @@ class MethodHookChecksTest(unittest.TestCase):
             pdir.mkdir(parents=True)
             plan = pdir / "story-e2e-plan.md"
             plan.write_text(
-                '---\ntitle: "E2E"\nticket: "1"\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                '---\ntitle: "E2E"\nticket: "1"\nstatus: in-progress\nmode: auto\nbaseline_revision: "abcdef1"\n---\n'
                 "## Intent & Invariants\nTraces AC-1.\n",
                 encoding="utf-8",
                 newline="\n",
@@ -523,7 +523,7 @@ class MethodHookChecksTest(unittest.TestCase):
             pdir.mkdir(parents=True)
             plan = pdir / "story-1-plan.md"
             plan.write_text(
-                '---\ntitle: "S1"\nticket: ""\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                '---\ntitle: "S1"\nticket: ""\nstatus: in-progress\nmode: auto\nbaseline_revision: "abcdef1"\n---\n'
                 "## Intent & Invariants\nTraces AC-1.\n",
                 encoding="utf-8",
                 newline="\n",
@@ -612,7 +612,7 @@ class MethodHookChecksTest(unittest.TestCase):
             new_dir.mkdir(parents=True)
             new_plan = new_dir / "story-new-plan.md"
             new_plan.write_text(
-                '---\ntitle: "New"\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                '---\ntitle: "New"\nstatus: in-progress\nmode: auto\nbaseline_revision: "abcdef1"\n---\n'
                 "## Intent & Invariants\nTraces AC-9.\n",
                 encoding="utf-8",
                 newline="\n",
@@ -663,7 +663,7 @@ class MethodHookChecksTest(unittest.TestCase):
             pdir.mkdir(parents=True)
             plan = pdir / "story-comp-plan.md"
             plan.write_text(
-                '---\ntitle: "Comp"\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                '---\ntitle: "Comp"\nstatus: in-progress\nmode: auto\nbaseline_revision: "abcdef1"\n---\n'
                 "## Intent & Invariants\nTraces AC-7.\n",
                 encoding="utf-8",
                 newline="\n",
@@ -828,7 +828,7 @@ class MethodHookChecksTest(unittest.TestCase):
 
             plan = init_dir / "plan-auth-refactor.md"
             plan.write_text(
-                '---\ntitle: "Auth refactor"\nticket: ""\nstatus: in-progress\n'
+                '---\ntitle: "Auth refactor"\nticket: ""\nstatus: in-progress\nmode: auto\n'
                 'baseline_revision: ""\ncontext: ["src/auth.py"]\n---\n'
                 "## Intent & Invariants\nTraces AC-1.\n",
                 encoding="utf-8",
@@ -1064,7 +1064,7 @@ class MethodHookChecksTest(unittest.TestCase):
             # In-progress plan in external absolute output folder is discovered from the linked worktree!
             plan = init_dir / "plan-wt-task.md"
             plan.write_text(
-                '---\ntitle: "WT"\nstatus: in-progress\nbaseline_revision: "abcdef1"\ncontext: ["src/wt.py"]\n---\n',
+                '---\ntitle: "WT"\nstatus: in-progress\nmode: auto\nbaseline_revision: "abcdef1"\ncontext: ["src/wt.py"]\n---\n',
                 encoding="utf-8",
                 newline="\n",
             )
@@ -1214,7 +1214,7 @@ class MethodHookChecksTest(unittest.TestCase):
             plan = init_dir / "plan-ws-feature.md"
             # CR-64: `#fragment` in `context:` must be stripped before matching edited files!
             plan.write_text(
-                '---\ntitle: "WS"\nstatus: in-progress\nbaseline_revision: "abcdef1"\n'
+                '---\ntitle: "WS"\nstatus: in-progress\nmode: auto\nbaseline_revision: "abcdef1"\n'
                 'context: ["src/ws_mod.py#L10-L45"]\n---\n',
                 encoding="utf-8",
                 newline="\n",
@@ -1399,6 +1399,67 @@ class MethodHookChecksTest(unittest.TestCase):
             )
             cap = method_hook._build_compaction_capsule(root, ["_bmad-output/epic-r/tickets/story-r-plan.md"])
             self.assertIn("remaining_gates:", cap)
+
+    def test_interactive_in_progress_stop_advises_instead_of_blocking_while_auto_and_built_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core_adapter, _git_env, plugins = self._init_git_repo_with_plugin(root)
+            cfg = {"profile": "block", "max_loops": 2}
+
+            ev_start = core_adapter.parse_event("claude", "session_start", {"session_id": "ip-int", "cwd": str(root)})
+            core_engine.run_session_start(ev_start, root, cfg, plugins)
+
+            pdir = root / "_bmad-output" / "epic-ip" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-ip-plan.md"
+            plan.write_text(
+                '---\ntitle: "Interactive"\nticket: ""\nstatus: in-progress\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            (root / "src").mkdir()
+            (root / "src" / "wip.py").write_text(
+                "def wip():\n    raise NotImplementedError\n", encoding="utf-8", newline="\n"
+            )
+
+            # 1. Interactive `in-progress` Stop downgrades to advisory (never overrides user pause/question).
+            ev_stop = core_adapter.parse_event("claude", "stop", {"session_id": "ip-int", "cwd": str(root)})
+            res_int = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_int.action, "advise")
+            self.assertIn("in-progress", res_int.system_message)
+
+            # 2. Setting `in_progress_stop = "off"` silences mid-build `in-progress` stops completely.
+            cfg_off = {"profile": "block", "max_loops": 2, "method": {"in_progress_stop": "off"}}
+            res_off = core_engine.run_stop_gate(ev_stop, root, cfg_off, plugins)
+            self.assertEqual(res_off.action, "allow")
+
+            # 3. Auto mode via `_bmad/custom/bmad-agent-dev.toml` blocks on `in-progress` stops.
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True, exist_ok=True)
+            (custom / "bmad-agent-dev.toml").write_text('[workflow]\nmode = "auto"\n', encoding="utf-8", newline="\n")
+            (root / "src" / "wip.py").write_text(
+                "def wip():\n    raise NotImplementedError('still wip')\n", encoding="utf-8", newline="\n"
+            )
+            res_auto = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_auto.action, "block")
+            self.assertIn("in-progress", res_auto.reason)
+
+            # 4. Back to interactive mode: once plan claims `status: built`, missing AC proof / stubs STILL block!
+            (custom / "bmad-agent-dev.toml").unlink()
+            plan.write_text(
+                '---\ntitle: "Interactive"\nticket: ""\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_built = core_engine.run_stop_gate(ev_stop, root, cfg, plugins)
+            self.assertEqual(res_built.action, "block")
+            self.assertIn("AC-1", res_built.reason)
+
+            # 5. Config validator rejects invalid `in_progress_stop` values.
+            self.assertEqual(method_hook.validate_config({"in_progress_stop": "auto"}), [])
+            self.assertTrue(method_hook.validate_config({"in_progress_stop": "always"}))
 
 
 if __name__ == "__main__":

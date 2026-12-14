@@ -19,7 +19,9 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +40,21 @@ _RETIRED_CLAUDE_CODEX_EVENTS = ("PreToolUse", "PostToolUse")
 _RETIRED_CURSOR_EVENTS = ("beforeShellExecution", "preToolUse", "postToolUse", "afterFileEdit")
 
 
+_HARNESS_ENV_HINTS: tuple[tuple[str, str], ...] = (
+    ("ANTIGRAVITY_CLI", "antigravity"),
+    ("ANTIGRAVITY_VERSION", "antigravity"),
+    ("CLAUDECODE", "claude"),
+    ("CLAUDE_CODE_ENTRYPOINT", "claude"),
+    ("CLAUDE_PROJECT_DIR", "claude"),
+    ("CODEX_HOME", "codex"),
+    ("CODEX_SANDBOX", "codex"),
+    ("CURSOR_TRACE_ID", "cursor"),
+    ("CURSOR_AGENT", "cursor"),
+    ("CURSOR_PROJECT_DIR", "cursor"),
+    ("CURSOR_VERSION", "cursor"),
+)
+
+
 def platform_files(project_root: Path) -> dict[str, Path]:
     return {
         "claude": project_root / ".claude" / "settings.json",
@@ -47,15 +64,33 @@ def platform_files(project_root: Path) -> dict[str, Path]:
     }
 
 
-def detect_harnesses(project_root: Path) -> list[str]:
-    markers = (
-        ("claude", ".claude"),
-        ("antigravity", ".agents"),
-        ("codex", ".codex"),
-        ("cursor", ".cursor"),
-    )
-    found = [name for name, folder in markers if (project_root / folder).is_dir()]
-    return found if found else list(HARNESS_NAMES)
+def detect_harnesses(project_root: Path, *, env: Mapping[str, str] | None = None) -> list[str]:
+    """Detect active harnesses from workspace markers, falling back to the running harness env var.
+
+    Note: `.agents/` alone is NOT an Antigravity marker because `.agents/skills/` is shared across
+    Cursor, Codex, Windsurf, Amp, and other harnesses. Antigravity is detected via `.gemini/`,
+    `.agent/`, an existing `.agents/hooks.json`, or `ANTIGRAVITY_*` env vars.
+    """
+    found: list[str] = []
+    if (project_root / ".claude").is_dir():
+        found.append("claude")
+    if (
+        (project_root / ".gemini").is_dir()
+        or (project_root / ".agent").is_dir()
+        or (project_root / ".agents" / "hooks.json").is_file()
+    ):
+        found.append("antigravity")
+    if (project_root / ".codex").is_dir():
+        found.append("codex")
+    if (project_root / ".cursor").is_dir():
+        found.append("cursor")
+    if found:
+        return found
+    environ = os.environ if env is None else env
+    for var, harness in _HARNESS_ENV_HINTS:
+        if environ.get(var, "").strip():
+            return [harness]
+    return []
 
 
 def _cmd(harness: str, event: str, *, relative_prefix: str = "") -> str:
@@ -285,28 +320,58 @@ def strip_platform_config(platform: str, existing: dict[str, Any]) -> dict[str, 
 
 def _read_existing_json_object(
     path: Path,
-    project_root: Path,
-    drifted: list[str],
-) -> tuple[bool, dict[str, Any] | None]:
-    """Read an existing JSON config file, rejecting malformed or non-object JSON."""
+) -> tuple[bool, dict[str, Any] | None, bytes | None]:
+    """Read an existing JSON config file, returning `(ok, parsed_object, raw_bytes)`."""
     if not path.is_file():
-        return True, None
+        return True, None, None
     try:
         raw_bytes = path.read_bytes()
-        if raw_bytes.startswith(b"\xef\xbb\xbf"):
-            drifted.append(f"{path.relative_to(project_root).as_posix()}: contains UTF-8 BOM")
         parsed = json.loads(raw_bytes.decode("utf-8-sig"))
     except (OSError, UnicodeError, ValueError) as exc:
         sys.stderr.write(f"error: failed to read {path}: {exc}\n")
-        return False, None
+        return False, None, None
     if not isinstance(parsed, dict):
         sys.stderr.write(f"error: expected JSON object in {path}, got {type(parsed).__name__}\n")
-        return False, None
-    return True, parsed
+        return False, None, None
+    return True, parsed, raw_bytes
 
 
-def format_json(data: dict[str, Any]) -> str:
-    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+def _detect_indent(old_bytes: bytes | None) -> int | str:
+    """Detect existing JSON indentation (`\\t` or space count), defaulting to 2 spaces."""
+    if not old_bytes:
+        return 2
+    try:
+        text = old_bytes.decode("utf-8-sig")
+    except UnicodeError:
+        return 2
+    for line in text.splitlines():
+        if not line or line.isspace():
+            continue
+        if line[0] == "\t":
+            return "\t"
+        stripped = line.lstrip(" ")
+        spaces = len(line) - len(stripped)
+        if spaces > 0:
+            return spaces
+    return 2
+
+
+def _encode_like(text: str, old_bytes: bytes | None) -> bytes:
+    """Encode JSON text preserving existing CRLF/LF, trailing newline, and UTF-8 BOM when present."""
+    clean = text.removeprefix("\ufeff").replace("\r\n", "\n")
+    if old_bytes is not None and old_bytes and not old_bytes.endswith(b"\n"):
+        clean = clean.rstrip("\n")
+    data = clean.encode("utf-8")
+    crlf = old_bytes.count(b"\r\n") if old_bytes else 0
+    if crlf and crlf > old_bytes.count(b"\n") - crlf:
+        data = data.replace(b"\n", b"\r\n")
+    if old_bytes and old_bytes.startswith(b"\xef\xbb\xbf"):
+        data = b"\xef\xbb\xbf" + data
+    return data
+
+
+def format_json(data: dict[str, Any], *, indent: int | str = 2) -> str:
+    return json.dumps(data, indent=indent, ensure_ascii=False) + "\n"
 
 
 def _reconfigure_stdio() -> None:
@@ -352,32 +417,39 @@ def main(argv: list[str] | None = None) -> int:
 
     files_map = platform_files(project_root)
     drifted: list[str] = []
+    if args.write and not targets:
+        sys.stderr.write(
+            "no supported harness detected; pass --harnesses <claude|antigravity|codex|cursor> "
+            "or set [hooks].harnesses in _bmad/custom/hooks.toml\n"
+        )
     for platform in targets:
         path = files_map[platform]
-        ok, existing = _read_existing_json_object(path, project_root, drifted)
+        ok, existing, old_bytes = _read_existing_json_object(path)
         if not ok:
             return 1
 
         merged = merge_platform_config(platform, existing, max_loops=max_loops)
-        expected_text = format_json(merged)
+        rel = path.relative_to(project_root).as_posix()
 
         if args.write:
+            if existing is not None and merged == existing:
+                continue
+            indent = _detect_indent(old_bytes)
+            expected_bytes = _encode_like(format_json(merged, indent=indent), old_bytes)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(expected_text, encoding="utf-8", newline="\n")
-            sys.stdout.write(f"wrote {path.relative_to(project_root).as_posix()}\n")
+            path.write_bytes(expected_bytes)
+            sys.stdout.write(f"wrote {rel}\n")
         else:
-            if not path.is_file():
-                drifted.append(f"{path.relative_to(project_root).as_posix()}: missing")
-            else:
-                current_text = path.read_text(encoding="utf-8-sig")
-                if current_text != expected_text:
-                    drifted.append(f"{path.relative_to(project_root).as_posix()}: out of sync")
+            if existing is None:
+                drifted.append(f"{rel}: missing")
+            elif existing != merged:
+                drifted.append(f"{rel}: out of sync")
 
     for platform in deselected:
         path = files_map[platform]
         if not path.is_file():
             continue
-        ok, existing = _read_existing_json_object(path, project_root, drifted)
+        ok, existing, old_bytes = _read_existing_json_object(path)
         if not ok or existing is None:
             return 1
         stripped = strip_platform_config(platform, existing)
@@ -385,7 +457,8 @@ def main(argv: list[str] | None = None) -> int:
             continue
         rel = path.relative_to(project_root).as_posix()
         if args.write:
-            path.write_text(format_json(stripped), encoding="utf-8", newline="\n")
+            indent = _detect_indent(old_bytes)
+            path.write_bytes(_encode_like(format_json(stripped, indent=indent), old_bytes))
             sys.stdout.write(f"cleaned {rel}\n")
         else:
             drifted.append(f"{rel}: contains stale BMAD hooks for deselected harness {platform}")

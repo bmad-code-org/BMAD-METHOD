@@ -1,0 +1,26 @@
+[
+  {
+    "query": "run bmad-build on story 2.3",
+    "should_trigger": true
+  },
+  {
+    "query": "invoke the bmad-build skill for this change",
+    "should_trigger": true
+  },
+  {
+    "query": "implement story 2.3",
+    "should_trigger": false
+  },
+  {
+    "query": "build this feature: add CSV export to the billing report endpoint",
+    "should_trigger": false
+  },
+  {
+    "query": "fix the bug where empty passwords pass login validation",
+    "should_trigger": false
+  },
+  {
+    "query": "refactor the auth middleware to remove duplicate JWT parsing",
+    "should_trigger": false
+  }
+]
