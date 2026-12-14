@@ -1,6 +1,12 @@
 # Review Distilled Note
 
 Review the note at `note` for faithfulness to `sources` (and `source_notes`, when given). Do not edit any file; return only concrete findings with exact locations in both the note and the source, or `No issues found.`
+{% if workflow.persistent_facts %}
+
+Treat the persistent facts below as established context when judging faithfulness (load `file:` paths, expanding globs; treat the rest verbatim):
+
+{{ workflow.persistent_facts }}
+{% endif %}
 
 Flag every instance of:
 
