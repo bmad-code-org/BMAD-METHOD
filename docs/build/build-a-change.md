@@ -8,7 +8,7 @@ sidebar:
 The core implementation skill is `bmad-agent-dev` (Amelia). Give her any expression of what you want — a sentence, an issue link, a spec, or a ticket from your tree — and she investigates your codebase and contracts, right-sizes the process (`LIGHT` or `HEAVY`), implements the change with behavior tests, verifies and reviews the result, and commits locally.
 
 :::note[Compatibility aliases]
-`bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases that users, wrapper skills, and orchestrators (including `bmad-loop`) can still invoke by name (emitting a one-line notice pointing to `bmad-agent-dev` in interactive mode only). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `REFACTOR`, `DEBUG`, `TEST`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
+`bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases that users, wrapper skills, and orchestrators (including `bmad-loop`) can still invoke by name (emitting a one-line notice pointing to `bmad-agent-dev` in interactive mode only). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `SIMPLIFY`, `REFACTOR`, `DEBUG`, `TEST`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
 :::
 
 ## Size the Work
@@ -54,20 +54,20 @@ Amelia reads any named ticket (`tickets.py find <ref>`), story file, existing pl
 | Tier | When it applies | What it does |
 | --- | --- | --- |
 | `LIGHT` | Localized, low-risk fix with **no ticket**, **no explicit ACs**, and **no planning checkpoint** | Skips plan files and built-in review; fixes directly, adds a regression test, runs configured `verify_commands` or scoped checks, commits locally, and reports concisely |
-| `HEAVY` | **Any ticket** (`tickets.toml` entry, fleshed or unfleshed), **any explicit ACs**, `CODEOWNERS`-protected paths, planning checkpoints, or risky/ambiguous work (persistence, concurrency, auth/security, migrations, public APIs, brownfield blast radius) | Writes a persistent `<type>-<slug>-plan.md` (or `plan-<slug>.md` standalone) with verbatim traced IDs, pauses for plan approval in `interactive` mode, implements, verifies, reviews, records AC proof, and updates plan status |
+| `HEAVY` | **Any ticket** (`tickets.toml` entry, fleshed or unfleshed), **any explicit ACs**, `CODEOWNERS`-protected paths, planning checkpoints, or risky/ambiguous work (persistence, concurrency, auth/security, migrations, public APIs, CI/test-harness or review-policy edits, brownfield blast radius, one-way doors, or compiler-unverifiable invariants) | Writes a persistent `<type>-<slug>-plan.md` (or `plan-<slug>.md` standalone) with verbatim traced IDs, pauses for plan approval in `interactive` mode, implements, simplifies, verifies, reviews, records AC proof and review results, and updates plan status |
 
 `LIGHT` ratchets permanently up to `HEAVY` if risk or broader blast radius emerges mid-work; a `HEAVY` run never downgrades.
 
 ### 4. Approve the Plan (`HEAVY`, Interactive Mode)
 
-For a new `HEAVY` plan, Amelia writes frontmatter (`title`, exact `ticket` ID, `status: ready-for-dev`, full `baseline_revision` SHA, verbatim `context:`) and four concise sections:
+For a new `HEAVY` plan, Amelia writes frontmatter (`title`, exact `ticket` ID, `status: ready-for-dev`, full `baseline_revision` SHA, verbatim `context:`). When a refined PO story already defines Intent, Invariants, ACs, and Verification, she keeps the plan thin (traced IDs, touched seams, and verification commands); otherwise she writes four concise sections:
 
-- `## Intent & Invariants`: 1–3 sentences, binding invariants, and every traced ID (`REQ-*`, `CAP-*`, `INV-*`, `OKR-*`, `AC-*`) listed individually and verbatim
+- `## Intent & Invariants`: 1–3 sentences, binding invariants, `Must not change` boundaries, every traced ID (`REQ-*`, `CAP-*`, `INV-*`, `OKR-*`, `AC-*`) listed individually and verbatim, and a compact contract-only `I/O & Edge-Case Matrix` when behavior has non-trivial inputs, boundaries, or errors
 - `## Design & Files`: paths, contracts, callers/blast radius, reused seams, and edge cases
 - `## Acceptance Criteria`: verbatim story ACs or testable derived ACs
 - `## Verification Plan`: exact scoped and cumulative lint, typecheck, and test commands
 
-In `interactive` mode (the default), Amelia leaves code and tests untouched, reports the plan path and any open decisions, and waits for your approval. In `auto` mode, she proceeds straight to implementation unless the prompt requests `Halt after planning.` or `tickets.toml` sets `plan_checkpoint = true` on a new plan.
+In `interactive` mode (the default), Amelia leaves code and tests untouched, reports the plan path, asks one open question if the core goal is still unclear or batches independent owner-decisions as numbered concrete proposals with affirmative defaults, and waits for your approval. In `auto` mode, she proceeds straight to implementation unless the prompt requests `Halt after planning.` or `tickets.toml` sets `plan_checkpoint = true` on a new plan.
 
 ### 5. Implement, Verify, and Review
 
@@ -75,15 +75,15 @@ Once approved, Amelia marks ticketed work `in-progress` via `tickets.py mark <re
 
 She then runs up to `max_loops` (default `2`) verification and review passes with a 2-strike brake:
 
-- **Deterministic checks and hooks:** Runs `verify_commands` or single-gate commands from `AGENTS.md`, `Makefile`, `justfile`, repository manifests, or `.pre-commit-config.yaml` plus cumulative tests. When enabled in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`), bounded `Stop` checks verify ticket status, plan invariants, and verbatim AC proof across Claude Code, Antigravity, Codex, and Cursor, while compaction context survival runs on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`).
-- **Bounded review (`review` selector):** Defaults to `quick` (inline adversarial 8-lens pass over all changes since `baseline_revision`, including staged and untracked files, honoring base-branch `REVIEW.md`, zero subagents, zero padded finding quotas). Set `thorough` for a single fresh-context blind pointer-only reviewer, or `none` for throwaway spikes and external orchestrator review loops.
+- **Deterministic checks and hooks:** Runs `verify_commands` or repository check, lint, type, and test commands from `AGENTS.md` or project config plus cumulative tests. When enabled in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`), bounded `Stop` checks verify ticket status, plan invariants, verbatim AC proof, review record presence, added-diff hygiene (skipped tests, stubs, unexplained `src/` suppressions), and fast touched-file lint checks across Claude Code, Antigravity, Codex, and Cursor, while compaction context survival runs on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`).
+- **Pre-review simplify & bounded review (`review` selector):** Once checks pass, Amelia scans the code diff for dead code, leftovers from earlier attempts, code that only made sense earlier in the change, duplicated logic to share, or shortcuts taken, simplifies what she finds, and re-runs checks. Built-in review defaults to `quick` (inline review over all changes since `baseline_revision`, honoring base-branch `REVIEW.md`, zero subagents, zero padded finding quotas). Set `thorough` for a single pointer-only fresh-context blind reviewer, or `none` for throwaway spikes and external orchestrator review loops. Every finding is fixed or accounted for with a 1-line pushback and code refutation.
 - **Exhausted loops:** If checks stay red after `max_loops`, Amelia records `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (with failing output) and stops.
 
 For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).
 
 ### 6. AC Proof, Commit, and Inspect
 
-On `HEAVY` runs, Amelia appends `## Verification & AC Proof` (`| ID | Implementation (file:line) | Executed Test / Command | Observed Result |`) citing every traced ID verbatim with post-edit evidence (marking unrun slow/external suites `NOT VERIFIED`), marks `status: built` via `tickets.py mark <ref> built`, commits locally without pushing, and closes concisely with changed files, any unverified risk, and 1-line `Follow-ups:` bullets for genuine pre-existing out-of-scope bugs.
+On `HEAVY` runs, Amelia appends `## Verification & AC Proof` (`| ID | Implementation (file:line) | Executed Test / Command | Observed Result |`) citing every traced ID verbatim with post-edit evidence (including executed or distinct rendered non-default UI state checks for error/empty/guard ACs, marking unrun slow/external suites `NOT VERIFIED`) and `## Review` (mode, verdict, and any 1-line pushbacks), marks `status: built` via `tickets.py mark <ref> built`, commits locally without pushing, and closes concisely with changed files, split diff stats (`prod +N/-M | tests +N/-M`), any unverified risk or pushbacks, and 1-line `Follow-ups:` bullets for genuine pre-existing out-of-scope bugs.
 
 :::caution[If Something Breaks]
 If a commit causes unexpected problems, use `git revert HEAD` to undo it cleanly, then start a fresh chat and run `bmad-agent-dev` again with a revised approach.

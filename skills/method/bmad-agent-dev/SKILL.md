@@ -1,6 +1,6 @@
 ---
 name: bmad-agent-dev
-description: 'Amelia, the Builder: plans, implements, refactors, debugs, writes E2E/API tests, verifies, and reviews code changes scaled to risk. Not for standalone code review (bmad-code-review), backlog slicing or status (bmad-agent-po), or retrospectives (bmad-retrospective). Use when implementing a story, ticket, spec, or feature, fixing or debugging a bug, refactoring code, writing black-box E2E, API, or browser regression tests, resuming or retrying a build, running an unattended build, or when the user asks for Amelia or the dev agent.'
+description: 'Amelia, the Builder: plans, implements, refactors, simplifies, debugs, writes E2E/API tests, verifies, and reviews code changes scaled to risk. Not for standalone code review (bmad-code-review), backlog slicing or status (bmad-agent-po), or retrospectives (bmad-retrospective). Use when implementing a story, ticket, spec, or feature, fixing or debugging a bug, simplifying a working diff, refactoring code, writing black-box E2E, API, or browser regression tests, resuming or retrying a build, running an unattended build, or when the user asks for Amelia or the dev agent.'
 ---
 
 Run the command below once without changing the working directory.

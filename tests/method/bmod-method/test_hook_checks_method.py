@@ -395,12 +395,13 @@ class MethodHookChecksTest(unittest.TestCase):
             self.assertEqual(res_block.action, "block")
             self.assertIn("in-progress", res_block.reason)
 
-            # Complete AC proof and mark status: built -> Stop allows cleanly!
+            # Complete AC proof, review record, and mark status: built -> Stop allows cleanly!
             plan.write_text(
                 '---\ntitle: "E2E"\nticket: "1"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
                 "## Intent & Invariants\nTraces AC-1.\n\n"
                 "## Verification & AC Proof\n"
-                "| AC-1 | app.py:1 | pytest tests/test_app.py::test_ac1 | 1 passed |\n",
+                "| AC-1 | app.py:1 | pytest tests/test_app.py::test_ac1 | 1 passed |\n\n"
+                "## Review\nMode: quick | Verdict: clean\n",
                 encoding="utf-8",
                 newline="\n",
             )
@@ -558,7 +559,8 @@ class MethodHookChecksTest(unittest.TestCase):
                 '---\ntitle: "S1"\nticket: ""\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
                 "## Intent & Invariants\nTraces AC-1.\n\n"
                 "## Verification & AC Proof\n"
-                "| AC-1 | src.py:1 | pytest tests/test_src.py::test_x | 1 passed |\n",
+                "| AC-1 | src.py:1 | pytest tests/test_src.py::test_x | 1 passed |\n\n"
+                "## Review\nMode: quick | Verdict: clean\n",
                 encoding="utf-8",
                 newline="\n",
             )
@@ -637,7 +639,8 @@ class MethodHookChecksTest(unittest.TestCase):
                 '---\ntitle: "New"\nstatus: built\nbaseline_revision: "abcdef1"\n---\n'
                 "## Intent & Invariants\nTraces AC-9.\n\n"
                 "## Verification & AC Proof\n"
-                "| AC-9 | feature.py:1 | pytest tests/test_feature.py::test_ok | 1 passed |\n",
+                "| AC-9 | feature.py:1 | pytest tests/test_feature.py::test_ok | 1 passed |\n\n"
+                "## Review\nMode: quick | Verdict: clean\n",
                 encoding="utf-8",
                 newline="\n",
             )
@@ -1291,6 +1294,111 @@ class MethodHookChecksTest(unittest.TestCase):
                 method_hook._method_settings({"profile": "block", "method": {"allowed_terminal_statuses": 1}}),
             )
             self.assertEqual(res_rt["failures"], [])
+
+    def test_review_presence_diff_hygiene_and_lint_stop_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _, git_env, _ = self._init_git_repo_with_plugin(root)
+            (root / "src").mkdir()
+            (root / "tests").mkdir()
+            (root / "src" / "svc.py").write_text("def ok():\n    return 1\n", encoding="utf-8", newline="\n")
+            (root / "tests" / "test_svc.py").write_text(
+                "def test_ok():\n    assert True\n", encoding="utf-8", newline="\n"
+            )
+            subprocess.run(["git", "add", "."], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: baseline"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            base_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+
+            # 1. Diff hygiene flags test.skip, stub, and unexplained src suppression, while ignoring tests/ suppressions and string literals.
+            (root / "src" / "svc.py").write_text(
+                'MSG = "# noqa"\n'
+                "def ok():\n"
+                "    x = 1  # noqa: E501\n"
+                "    y = 2  # noqa: E501 — documented reason\n"
+                "    raise NotImplementedError()\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            (root / "tests" / "test_svc.py").write_text(
+                "import pytest\n@pytest.mark.skip\ndef test_ok():\n    z = 1  # noqa: E501\n    assert True\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            hyg = method_hook.check_diff_hygiene(root, base_sha, ["src/svc.py", "tests/test_svc.py"], "block")
+            joined_hyg = "\n".join(hyg["failures"])
+            self.assertIn("src/svc.py:3", joined_hyg)
+            self.assertIn("src/svc.py:5", joined_hyg)
+            self.assertIn("tests/test_svc.py:2", joined_hyg)
+            self.assertNotIn("src/svc.py:1", joined_hyg)
+            self.assertNotIn("src/svc.py:4", joined_hyg)
+            self.assertNotIn("tests/test_svc.py:4", joined_hyg)
+
+            # 2. review_presence respects review=none in _bmad/custom/bmad-agent-dev.toml and blocks when configured.
+            pdir = root / "_bmad-output" / "epic-r" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-r-plan.md"
+            plan.write_text(
+                f'---\ntitle: "R"\nticket: ""\nstatus: built\nbaseline_revision: "{base_sha}"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n\n"
+                "## Verification & AC Proof\n"
+                "| AC-1 | src/svc.py:1 | pytest tests/test_svc.py | 1 passed |\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_adv = method_hook.check_plan_and_ticket(
+                plan, None, root, method_hook._method_settings({"profile": "block"})
+            )
+            self.assertEqual(res_adv["failures"], [])
+            self.assertTrue(any("## Review" in msg for msg in res_adv["advisories"]))
+
+            res_blk = method_hook.check_plan_and_ticket(
+                plan,
+                None,
+                root,
+                method_hook._method_settings({"profile": "block", "method": {"review_presence": "block"}}),
+            )
+            self.assertTrue(any("## Review" in msg for msg in res_blk["failures"]))
+
+            (root / "_bmad" / "custom").mkdir(parents=True, exist_ok=True)
+            (root / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
+                '[workflow]\nreview = "none"\n', encoding="utf-8", newline="\n"
+            )
+            res_none = method_hook.check_plan_and_ticket(
+                plan,
+                None,
+                root,
+                method_hook._method_settings({"profile": "block", "method": {"review_presence": "block"}}),
+            )
+            self.assertEqual(res_none["failures"], [])
+            self.assertEqual(res_none["advisories"], [])
+
+            # 3. lint_check flags missing [project] table in touched pyproject.toml.
+            (root / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n", encoding="utf-8", newline="\n")
+            lint_res = method_hook.check_touched_lint(root, ["pyproject.toml", "src/svc.py"], "advisory")
+            self.assertTrue(any("[project]" in msg for msg in lint_res["advisories"]))
+
+            # 4. Compaction capsule includes remaining_gates when status is in-progress.
+            plan.write_text(
+                f'---\ntitle: "R"\nticket: ""\nstatus: in-progress\nbaseline_revision: "{base_sha}"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            cap = method_hook._build_compaction_capsule(root, ["_bmad-output/epic-r/tickets/story-r-plan.md"])
+            self.assertIn("remaining_gates:", cap)
 
 
 if __name__ == "__main__":

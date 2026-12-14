@@ -78,27 +78,29 @@ If the diff exceeds about 3,000 lines, offer to chunk the review by file group a
 Read `{{ rendered("references/review-lenses.md") }}` and inspect the diff, named caller files, relevant tests, `AGENTS.md`, base-branch `REVIEW.md` (or `.github/copilot-instructions.md`), and contract inline in one pass without launching subagents.
 {% else %}
 
-Stage the diff to a unique temp file outside the repo when needed, then launch one synchronous blind reviewer subagent with pointers only:
+Stage the diff to a unique temp file outside the repo when needed, then launch one synchronous blind reviewer subagent in a fresh context window without reading `{{ rendered("references/review-lenses.md") }}` in this session or paraphrasing the diff or contract:
 
 {% if workflow.review == "cross-model" %}
 - Target model: dispatch on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
 {% endif %}
-- Instructions: `{{ rendered("references/review-lenses.md") }}`
-- Pointers: the diff path (or exact `git diff` range), named caller files, verbatim ticket or plan contract, `AGENTS.md`, and base-branch `REVIEW.md` (or `.github/copilot-instructions.md`) when present.
-- Constraints: omit your own hypotheses or author rationale; inspection only (no file edits, skills, or nested subagents).
+- Instructions: pass the path `{{ rendered("references/review-lenses.md") }}` for the subagent to read and follow directly.
+- Pointers: the diff path (or exact `git diff` range plus untracked files), named caller files, verbatim ticket or plan contract, `AGENTS.md`, base-branch `REVIEW.md` (or `.github/copilot-instructions.md`) when present, and any raw test command exit/tail output.
+- Constraints: omit your own hypotheses or author rationale; inspection only (no file edits, no invoking review skills, and no spawning subagents).
 
-If subagents are unavailable, read `{{ rendered("references/review-lenses.md") }}` inline and note that isolated review was unavailable.
+If subagents are unavailable, read `{{ rendered("references/review-lenses.md") }}` inline and label the review `inline fallback (not isolated)`.
 {% endif %}
 
 ## 3. Verify and triage
 
-Verify each candidate finding independently against surrounding code, callers, and upstream guards; a guard or throw on an unreachable state is defensive code, not a defect. Drop false positives and low-value churn that adds complexity without clear gain.
+Account for every candidate finding — never drop one silently. Verify each finding independently against surrounding code, callers, and upstream guards (never dismiss B by similarity to prior false positive A or an unrelated true fact; refute only with a mitigation you located and read; a guard or throw on an unreachable state is defensive code, not a defect). Drop false positives and low-value churn that adds complexity without clear gain, recording a 1-line pushback with code refutation for every rejected finding.
 
-Keep **Spec** defects ahead of **Standards** defects, ordered by impact (`high`: data loss, security exposure, silently wrong result, or broken requirement without workaround; `medium`: broken path with workaround or missing regression coverage; `low`: simple localized fix). Route each survivor:
+Keep `## Spec` defects ahead of `## Standards` defects as separate sections, ordered by single-occurrence harm rather than rarity or fix cost (`high`: data loss, security exposure, silently wrong result, or broken requirement without workaround; `medium`: broken path with workaround or missing regression coverage; `low`: simple localized fix). When a defect is confirmed, check sibling sites introduced in the same diff for the same bug class, and route each survivor:
 
 - **`decision-needed`:** ambiguous intent or public-surface trade-off needing human choice; state options and a recommendation, and never guess a patch.
 - **`patch`:** unambiguous in-scope defect or missing test introduced by this change.
 - **`follow-up`:** genuine pre-existing bug outside this change's scope, or an unverified medium or high concern (noting what would settle it); verified defects caused by this change stay `patch` or `decision-needed`.
+
+On follow-up review passes, scope to fix commits, pass unchanged prior pushbacks (`already decided; leave out`, matched by file and issue class), verify attempted fixes resolved the underlying defect rather than only silencing a repro, and escalate to the user if all high/medium findings are pushed back or passes do not converge.
 
 ## 4. Record and present
 
@@ -107,14 +109,14 @@ Keep ticket and plan `status` unchanged; only the user or orchestrator marks a t
 
 When `{plan_file}` is set and already exists on disk (never create a new plan file), append a dated `### YYYY-MM-DD` block under `## Code Review` (creating the section at the end if absent) before applying fixes:
 
-- Summary line (`Clean review — no defects found.` or counts by bucket)
+- Summary line (`Clean review — no defects found.` or counts by bucket, review mode, and neutral split diff stats `prod +N/-M | tests +N/-M`)
 - Unchecked `- [ ] [Review][Decision]` and `- [ ] [Review][Patch]` bullets (Spec first, then Standards) with `[file:line]` and traced IDs
-- One-line `Follow-ups:` bullets inside the same block when genuine out-of-scope issues exist
+- One-line `Pushbacks:` bullets for rejected findings (with code refutation) and `Follow-ups:` bullets when genuine out-of-scope issues exist
 
-Present the summary in chat with clickable file links (keeping `[file:line]` inside `{plan_file}`), listing Spec before Standards, or stating plainly that no defects were found.
+Present the summary in chat with split diff stats, clickable file links (keeping `[file:line]` inside `{plan_file}`), separate Spec and Standards sections, any 1-line pushbacks, or a plain statement that no defects were found.
 {% else %}
 
-Leave `{plan_file}` and all repository files untouched. Present the summary in chat with clickable file links, listing Spec before Standards, or stating plainly that no defects were found.
+Leave `{plan_file}` and all repository files untouched. Present the summary in chat with split diff stats (`prod +N/-M | tests +N/-M`), clickable file links, separate Spec and Standards sections, any 1-line pushbacks, or a plain statement that no defects were found.
 {% endif %}
 {% if workflow.presentation == "handoff" %}
 

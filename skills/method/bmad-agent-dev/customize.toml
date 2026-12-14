@@ -44,6 +44,11 @@ description = "Safely refactor code against a green test baseline"
 prompt = "Read `{skill-root}/references/refactor.md` fully and follow it."
 
 [[agent.menu]]
+code = "SIMPLIFY"
+description = "Clean up dead code, leftovers, and shortcuts in a working diff"
+prompt = "Read `{skill-root}/references/simplify.md` fully and follow it."
+
+[[agent.menu]]
 code = "DEBUG"
 description = "Reproduce, isolate root cause, and fix a bug"
 prompt = "Read `{skill-root}/references/debug.md` fully and follow it."
@@ -88,13 +93,13 @@ max_loops = 2
 review = "quick"
 
 # Explicit check and test commands; empty discovers commands from AGENTS.md or repository config.
-# Lands in references/{build,refactor,debug}.md.
+# Lands in references/{build,refactor,simplify,debug}.md.
 verify_commands = []
 
 # Additional team review lenses appended to references/review-lenses.md when review != "none"
 # (literal rules or `file:` paths/globs under {project-root}); empty renders nothing.
 extra_review_lenses = []
 
-# Optional instruction run after a build, refactor, debug, or test run finishes cleanly; empty renders nothing.
-# Lands in references/{build,refactor,debug,test-e2e}.md.
+# Optional instruction run after a build, refactor, simplify, debug, or test run finishes cleanly; empty renders nothing.
+# Lands in references/{build,refactor,simplify,debug,test-e2e}.md.
 on_complete = ""

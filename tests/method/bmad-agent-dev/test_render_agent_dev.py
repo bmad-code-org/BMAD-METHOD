@@ -82,12 +82,13 @@ class DevAgentRenderTests(unittest.TestCase):
         wf_text = workflow.read_text(encoding="utf-8")
         build_path = snap / "references" / "build.md"
         refactor_path = snap / "references" / "refactor.md"
+        simplify_path = snap / "references" / "simplify.md"
         debug_path = snap / "references" / "debug.md"
         test_e2e_path = snap / "references" / "test-e2e.md"
         lenses_path = snap / "references" / "review-lenses.md"
         factory_path = snap / "references" / "factory-contract.md"
 
-        for p in (build_path, refactor_path, debug_path, test_e2e_path, lenses_path):
+        for p in (build_path, refactor_path, simplify_path, debug_path, test_e2e_path, lenses_path):
             self.assertTrue(p.is_file(), f"missing rendered reference {p.name}")
         # Interactive mode omits auto-only factory-contract.md.
         self.assertFalse(factory_path.exists())
@@ -95,7 +96,7 @@ class DevAgentRenderTests(unittest.TestCase):
         # workflow.md is thin and links to compiled snapshot references (never raw source paths).
         self.assertIn("# Amelia — Builder", wf_text)
         self.assertIn("💻", wf_text)
-        for p in (build_path, refactor_path, debug_path, test_e2e_path):
+        for p in (build_path, refactor_path, simplify_path, debug_path, test_e2e_path):
             self.assertIn(p.as_posix(), wf_text)
             self.assertNotIn((DEV_SKILL / "references" / p.name).as_posix(), wf_text)
         self.assertIn("bmad-code-review", wf_text)
@@ -103,6 +104,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("bmad-retrospective", wf_text)
         self.assertIn("bmad-customize", wf_text)
         self.assertIn("`REFACTOR`:", wf_text)
+        self.assertIn("`SIMPLIFY`:", wf_text)
         self.assertIn("`DEBUG`:", wf_text)
         self.assertIn("`TEST`:", wf_text)
         self.assertIn((self.project.resolve() / "_bmad-output").as_posix(), wf_text)
@@ -235,6 +237,7 @@ class DevAgentRenderTests(unittest.TestCase):
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
         refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
+        simplify_text = (snap / "references" / "simplify.md").read_text(encoding="utf-8")
         debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
         e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
         lenses_text = (snap / "references" / "review-lenses.md").read_text(encoding="utf-8")
@@ -247,11 +250,11 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("after 4 passes", build_text)
         self.assertIn("4 passes", refactor_text)
         self.assertIn("4 passes", debug_text)
-        for txt in (build_text, refactor_text, debug_text):
+        for txt in (build_text, refactor_text, simplify_text, debug_text):
             self.assertIn("- `uv run ruff check`", txt)
             self.assertIn("- `uv run pytest -q`", txt)
         self.assertNotIn("Discover and run the repo's own", build_text)
-        for txt in (build_text, refactor_text, debug_text, e2e_text):
+        for txt in (build_text, refactor_text, simplify_text, debug_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
 
         self.assertIn("- **Tenant isolation:** enforce tenant_id on all SQL queries.", lenses_text)

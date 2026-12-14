@@ -18,10 +18,10 @@ activation_steps_append = []
 persistent_facts = []
 
 # Review mode:
-#   "quick"         inline single-pass review over the diff, callers, and advisories
 #   "thorough"      one bounded blind reviewer subagent receiving pointers only
+#   "quick"         inline single-pass review over the diff, callers, and advisories
 #   "cross-model"   one bounded blind reviewer on a second model family when available
-review = "quick"
+review = "thorough"
 
 # Session presentation:
 #   "interactive"   human present; clarify ambiguous targets and decisions in chat

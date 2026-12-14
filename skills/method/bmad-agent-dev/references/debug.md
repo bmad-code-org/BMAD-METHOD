@@ -33,7 +33,7 @@ When driven by `'Halt after planning.'` or an orchestrator, load `{{ rendered("r
 {% if workflow.review == "quick" %}
    Audit changes since `baseline_revision` (staged, unstaged, untracked) inline with `{{ rendered("references/review-lenses.md") }}` and base-branch `REVIEW.md` (`git show <base>:REVIEW.md`, falling back to working tree or `.github/copilot-instructions.md`).
 {% elif workflow.review == "thorough" %}
-   Use one fresh-context blind reviewer subagent with `{{ rendered("references/review-lenses.md") }}` and raw pointers only (diff from `baseline_revision` including staged/untracked, callers, contract, `AGENTS.md`, and base-branch `REVIEW.md` if present).
+   Dispatch one blind reviewer subagent in a fresh context window without reading `{{ rendered("references/review-lenses.md") }}` in this session or paraphrasing the diff or contract. Instruct it not to invoke review skills or spawn subagents, and pass pointers only: `{{ rendered("references/review-lenses.md") }}`, diff since `baseline_revision` (staged and untracked), named caller files, ticket or plan contract, `AGENTS.md`, base-branch `REVIEW.md`, and raw test exit/tail output. If subagents are unavailable, run inline and label the review `inline fallback (not isolated)`.
 {% endif %}
    If checks stay red after {{ workflow.max_loops }} passes, mark `blocked` with failing output and stop.
 5. **Close:** Write `## Verification & AC Proof` in any ticket plan and mark `status: built`. Commit locally without pushing (skip on `NO_VCS`), reporting root cause, changed files, executed commands, and observed results.

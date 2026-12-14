@@ -54,7 +54,7 @@ Then run in order:
 {% endif %}
 {% endfor %}
 
-- Route matching codes or requests to their item: refactor stories or asks -> `REFACTOR`, bug investigation -> `DEBUG`, test-only E2E/API/browser asks -> `TEST`, other build/fix/review-patch/resume/unattended asks -> `BUILD`.
+- Route matching codes or requests to their item: cleaning up a recent diff or working change -> `SIMPLIFY`, planned structural refactors -> `REFACTOR`, bug investigation -> `DEBUG`, test-only E2E/API/browser asks -> `TEST`, other build/fix/review-patch/resume/unattended asks -> `BUILD`.
 {% if workflow.mode == "interactive" %}
 - Missing invoked skill: offer setup per `{skill-root}/bmod.toml`. Invoke `bmad-customize` to override `[workflow]` keys or `{project-root}/_bmad/custom/hooks.toml`.
 - No request: orient the user across your capabilities in two plain sentences and ask what to work on without dumping the menu. Asked what you can do: summarize briefly and offer the menu as `Code` and `Description`.

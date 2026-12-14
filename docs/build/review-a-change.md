@@ -33,16 +33,16 @@ With no target named in `interactive` mode, `bmad-code-review` checks `tickets.p
 
 ## What a Run Does
 
-On every review, `bmad-code-review` reads root and touched-directory `AGENTS.md` plus `REVIEW.md` from the base/default branch (`git show <base>:REVIEW.md`, falling back to the working tree or `.github/copilot-instructions.md`), honoring its `Always check` and `Skip` rules. It skips anything linters and typecheckers already enforce and inspects the diff, named caller files, tests, and contract across eight engineering lenses: AC/spec compliance, edge cases, concurrency/transactions/proxies, security, error handling, backwards compatibility, N+1/resource hygiene, and test validity (rejecting tautological tests, mock drift, and unexplained suppressions).
+On every review, `bmad-code-review` reads root and touched-directory `AGENTS.md` plus `REVIEW.md` from the base/default branch (`git show <base>:REVIEW.md`, falling back to the working tree or `.github/copilot-instructions.md`), honoring its `Always check` and `Skip` rules. It skips anything linters and typecheckers already enforce and inspects the diff, named caller files, tests, and contract across Spec and Standards lenses: AC/spec compliance, backwards compatibility, edge cases, concurrency/state integrity, security, error handling, performance/resource hygiene, test validity (rejecting tautological tests, mock drift, and unexplained suppressions), and bounded dead-code/simplicity checks.
 
-Every candidate finding is verified independently against surrounding callers and guards before surviving triage:
+Every candidate finding is accounted for and verified independently against surrounding callers and guards before surviving triage (never dismissing finding B by similarity to a prior false positive, and refuting only with a mitigation actually read):
 
-- **Spec defects** are ordered ahead of **Standards** defects, ranked by verified impact (`high`, `medium`, `low`).
+- **Spec defects** are evaluated before and reported separately ahead of **Standards** defects, ordered by single-occurrence harm (`high`, `medium`, `low`) with concrete user-reachable triggers required for `high`/`medium` findings.
 - **`decision-needed`:** Ambiguous intent or public-surface trade-off requiring a human choice (lists options and a recommendation; never guesses a patch).
 - **`patch`:** Unambiguous in-scope defect or missing test introduced by this change.
 - **`follow-up`:** Genuine pre-existing bug outside this change's scope, or an unverified medium/high concern (noting what settles it).
 
-An adequate change needs no findings. During interactive `prompt` or `apply` runs on a ticket with an existing plan file, `bmad-code-review` appends a dated `### YYYY-MM-DD` block under `## Code Review` containing the summary, unchecked decision/patch bullets, and any 1-line `Follow-ups:` bullets. Read-only `fixes=report` and `fixes=handoff` runs leave the plan file and all repository files untouched. It never changes `status` — marking a story `done` stays your decision.
+An adequate change needs no findings. Reports include neutral split diff stats (`prod +N/-M | tests +N/-M`) and 1-line `Pushbacks:` bullets with code refutations for any rejected findings. During interactive `prompt` or `apply` runs on a ticket with an existing plan file, `bmad-code-review` appends a dated `### YYYY-MM-DD` block under `## Code Review` containing the summary, unchecked decision/patch bullets, pushbacks, and any 1-line `Follow-ups:` bullets. Read-only `fixes=report` and `fixes=handoff` runs leave the plan file and all repository files untouched. It never changes `status` — marking a story `done` stays your decision.
 
 ## Choose the Review Mode
 
@@ -50,8 +50,8 @@ Three review modes come built in (`workflow.review`):
 
 | Mode | What it runs |
 | --- | --- |
-| `quick` (default) | Single-pass inline review over the diff, callers, tests, `AGENTS.md`, base-branch `REVIEW.md`, and contract — fast, zero subagents, zero padded quotas |
-| `thorough` | One bounded blind reviewer subagent given pointers only (diff, named caller files, verbatim contract, `AGENTS.md`, base-branch `REVIEW.md` — no author summary) |
+| `thorough` (default) | One bounded blind reviewer subagent in a fresh context window given pointers only (`review-lenses.md` path, diff, named caller files, verbatim contract, `AGENTS.md`, base-branch `REVIEW.md`, raw test output — no author summary or paraphrased diff; falls back cleanly to labeled inline review if subagents are unavailable) |
+| `quick` | Single-pass inline review over the diff, callers, tests, `AGENTS.md`, base-branch `REVIEW.md`, and contract — fast, zero subagents, zero padded quotas |
 | `cross-model` | Same blind pointer-only reviewer dispatched on a second model family when your host supports model selection (falls back cleanly to `thorough`) |
 
 Say `quick`, `thorough`, or `cross-model` in your prompt to override the mode for one run. Invoke `bmad-customize` to change defaults permanently or append project-specific rules to `workflow.extra_review_lenses`.

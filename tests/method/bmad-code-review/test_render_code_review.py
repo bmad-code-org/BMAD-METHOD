@@ -67,7 +67,7 @@ class CodeReviewRenderTests(unittest.TestCase):
 
         self.assertIn(lenses_posix, workflow)
         self.assertIn("## Code Review", workflow)
-        self.assertIn("inline in one pass without launching subagents", workflow)
+        self.assertIn("blind reviewer subagent", workflow)
         self.assertTrue(lenses.strip())
 
         # Empty optional customization blocks compile completely out.
@@ -77,7 +77,7 @@ class CodeReviewRenderTests(unittest.TestCase):
         self.assertNotIn("## Extra project lenses", lenses)
         self.assertNotIn("Inspection-only run:", workflow)
         self.assertNotIn("Headless run:", workflow)
-        self.assertNotIn("blind reviewer subagent", workflow)
+        self.assertNotIn("inline in one pass without launching subagents", workflow)
         self.assertNotIn("second model family", workflow)
 
     def test_all_selector_combinations_render_expected_branches(self):

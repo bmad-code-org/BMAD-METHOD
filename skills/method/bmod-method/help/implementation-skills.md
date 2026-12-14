@@ -7,7 +7,7 @@ related: [method/review-choices, method/ticketing-and-epics, method/preparing-a-
 
 # Implementation Skills in Detail
 
-Amelia (`bmad-agent-dev`) is the single builder for stories, features, refactors (`REFACTOR`), debugging (`DEBUG`), black-box E2E tests (`TEST`), bug fixes, and unattended runs: she clarifies intent, plans when needed, implements, tests, reviews, and commits locally (never pushes). `bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases usable by name from users, wrapper skills, or orchestrators (`bmad-build-auto` preserves legacy `bmad-loop` output contracts, and interactive runs emit a one-line notice pointing to `bmad-agent-dev`).
+Amelia (`bmad-agent-dev`) is the single builder for stories, features, diff simplification (`SIMPLIFY`), refactors (`REFACTOR`), debugging (`DEBUG`), black-box E2E tests (`TEST`), bug fixes, and unattended runs: she clarifies ambiguities, plans when needed, implements, tests, simplifies, reviews, and commits locally (never pushes). `bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases usable by name from users, wrapper skills, or orchestrators (`bmad-build-auto` preserves legacy `bmad-loop` output contracts, and interactive runs emit a one-line notice pointing to `bmad-agent-dev`).
 
 ## Modes, sizing & contract loading
 
@@ -19,6 +19,6 @@ Amelia (`bmad-agent-dev`) is the single builder for stories, features, refactors
 
 ## Verification hooks, review & midstream changes
 
-- **Opt-in lifecycle hooks:** Configure `_bmad/custom/hooks.toml` (and personal `hooks.user.toml`; `off` | `advisory` | `block`) through `bmad-customize` (`Hooks`) for bounded `Stop` verification of ticket status, plan invariants, and verbatim AC proof across Claude Code, Antigravity, Codex, and Cursor (capped by `max_loops` and unchanged-tree bypass), plus compaction context survival on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`).
-- **Bounded review & loops:** Built-in review defaults to `quick` (inline adversarial 8-lens checklist against `git diff`), with `thorough` and `none` options (`method/review-choices`), capped by `max_loops`.
+- **Opt-in lifecycle hooks:** Configure `_bmad/custom/hooks.toml` (and personal `hooks.user.toml`; `off` | `advisory` | `block`) through `bmad-customize` (`Hooks`) for bounded `Stop` verification of ticket status, plan invariants, verbatim AC proof, review record presence, added-diff hygiene (skipped tests, stubs, unexplained `src/` suppressions), and fast touched-file lint checks across Claude Code, Antigravity, Codex, and Cursor (capped by `max_loops` and unchanged-tree bypass), plus compaction context survival on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`).
+- **Bounded review & loops:** Built-in review defaults to `quick` (inline review against `git diff` after a pre-review simplify pass), with `thorough` (one pointer-only blind reviewer subagent) and `none` options (`method/review-choices`), capped by `max_loops`, recording `## Review` on `HEAVY` plans.
 - **Midstream pivots/blockers:** Start a fresh chat with Sofia (`bmad-agent-po`) to `REPLAN` ("this changed, what now") rather than patching future stories ad hoc.

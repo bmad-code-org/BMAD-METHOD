@@ -97,12 +97,37 @@ _UV_YAML_UNAVAILABLE: bool = False
 _CONFIG_UTILS_CACHE: dict[Path, Any] = {}
 _TABLE_SEP_CELL_RE = re.compile(r"^:?-{2,}:?$")
 _ESCAPED_PIPE_SPLIT_RE = re.compile(r"(?<!\\)\|")
-_METHOD_MODE_KEYS = ("ticket_status", "plan_invariants", "ac_proof")
+_METHOD_MODE_KEYS = ("ticket_status", "plan_invariants", "ac_proof", "review_presence", "diff_hygiene", "lint_check")
 _METHOD_MODES = ("block", "advisory", "off")
 _CONTEXT_SURVIVAL_MODES = ("active", "off")
 _METHOD_ALLOWED_KEYS = frozenset(
-    {"ticket_status", "allowed_terminal_statuses", "plan_invariants", "ac_proof", "context_survival"}
+    {
+        "ticket_status",
+        "allowed_terminal_statuses",
+        "plan_invariants",
+        "ac_proof",
+        "review_presence",
+        "diff_hygiene",
+        "lint_check",
+        "context_survival",
+    }
 )
+_TEST_PATH_RE = re.compile(
+    r"(?:^|/)(?:tests?|__tests__|spec)/|(?:^|/)(?:test_[^/]+|[^/]+_test\.[^/]+|[^/]+\.(?:test|spec)\.[^/]+)$",
+    re.IGNORECASE,
+)
+_STRING_LITERAL_RE = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)""")
+_TEST_SKIP_RE = re.compile(
+    r"(?:\.(?:skip|only)\s*\(|@pytest\.mark\.skip\b(?!if)|@unittest\.skip\b(?!If|Unless)|\bt\.Skip\s*\(|#\[ignore\])"
+)
+_STUB_RE = re.compile(
+    r"(?:\bTODO\s*:\s*implement\b|\braise\s+NotImplementedError\b|\bthrow\s+new\s+Error\s*\(\s*['\"]Not implemented|\btodo!\s*\(\s*\)|\bunimplemented!\s*\(\s*\))",
+    re.IGNORECASE,
+)
+_SUPPRESSION_RE = re.compile(
+    r"(?:#\s*(?:noqa|type:\s*ignore)(?:\[[^\]]*\])?(?::\s*[A-Z0-9,\s]+)?|//\s*@ts-(?:ignore|nocheck)|/\*\s*eslint-disable(?:-next-line)?|//\s*eslint-disable(?:-next-line)?|#\[allow\([^)]*\)\])"
+)
+_SUPPRESSION_REASON_RE = re.compile(r"(?:—|--|\s-\s|\bbecause\b|\breason\b|\bfor\b\s+\w+)", re.IGNORECASE)
 
 
 def _find_git_common_parent(project_root: Path) -> Path | None:
@@ -520,6 +545,9 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
             "plan_invariants": "off",
             "ac_proof": "off",
+            "review_presence": "off",
+            "diff_hygiene": "off",
+            "lint_check": "off",
             "context_survival": "off",
         }
     elif profile == "block":
@@ -528,6 +556,9 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
             "plan_invariants": "block",
             "ac_proof": "block",
+            "review_presence": "advisory",
+            "diff_hygiene": "block",
+            "lint_check": "advisory",
             "context_survival": "active",
         }
     else:
@@ -537,6 +568,9 @@ def _method_settings(config: dict[str, Any]) -> dict[str, Any]:
             "allowed_terminal_statuses": ["built", "in-review", "blocked"],
             "plan_invariants": "advisory",
             "ac_proof": "advisory",
+            "review_presence": "advisory",
+            "diff_hygiene": "advisory",
+            "lint_check": "advisory",
             "context_survival": "active",
         }
     user_method = config.get("method")
@@ -883,6 +917,215 @@ def _discover_active_plans(
     return results
 
 
+def _dev_review_disabled(repo_root: Path) -> bool:
+    """Return True when `_bmad/custom/bmad-agent-dev*.toml` explicitly sets `workflow.review = "none"`."""
+    for name in ("bmad-agent-dev.user.toml", "bmad-agent-dev.toml"):
+        cfg_path = repo_root / "_bmad" / "custom" / name
+        if not cfg_path.is_file():
+            continue
+        try:
+            data = tomllib.loads(cfg_path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            continue
+        wf = data.get("workflow")
+        if isinstance(wf, dict) and "review" in wf:
+            return str(wf.get("review", "")).strip() == "none"
+    return False
+
+
+def _is_test_path(rel_path: str) -> bool:
+    norm = rel_path.replace("\\", "/").lstrip("./")
+    return bool(_TEST_PATH_RE.search(norm))
+
+
+def _strip_string_literals(line: str) -> str:
+    return _STRING_LITERAL_RE.sub('""', line)
+
+
+def _collect_added_diff_lines(
+    repo_root: Path,
+    baseline_rev: str | None,
+    scoped_paths: list[str],
+) -> dict[str, list[tuple[int, str]]]:
+    """Return `{rel_path: [(line_no, text), ...]}` for git-added lines and untracked scoped code files."""
+    added: dict[str, list[tuple[int, str]]] = {}
+    git = shutil.which("git")
+    if git and (repo_root / ".git").exists():
+        rev = baseline_rev if (baseline_rev and _SHA_RE.match(baseline_rev)) else "HEAD"
+        res = None
+        for candidate_rev in [rev, "HEAD"] if rev != "HEAD" else ["HEAD"]:
+            try:
+                res = subprocess.run(
+                    [git, "diff", "--unified=0", "--no-color", candidate_rev],
+                    cwd=repo_root,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=5.0,
+                )
+            except (OSError, subprocess.SubprocessError):
+                res = None
+                break
+            if res.returncode == 0:
+                break
+        if res is not None and res.returncode == 0 and res.stdout:
+            current_file: str | None = None
+            current_line = 0
+            hunk_re = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+            for raw in res.stdout.splitlines():
+                if raw.startswith("+++ b/"):
+                    current_file = raw[6:].strip()
+                    continue
+                if raw.startswith("+++ "):
+                    current_file = None
+                    continue
+                m = hunk_re.match(raw)
+                if m:
+                    current_line = int(m.group(1))
+                    continue
+                if current_file is None:
+                    continue
+                if raw.startswith("+") and not raw.startswith("+++"):
+                    added.setdefault(current_file, []).append((current_line, raw[1:]))
+                    current_line += 1
+
+    # Also inspect untracked scoped code files not yet in git diff.
+    if git and (repo_root / ".git").exists():
+        try:
+            untracked_res = subprocess.run(
+                [git, "ls-files", "--others", "--exclude-standard"],
+                cwd=repo_root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=5.0,
+            )
+            untracked = (
+                {ln.strip() for ln in untracked_res.stdout.splitlines() if ln.strip()}
+                if untracked_res.returncode == 0
+                else set()
+            )
+        except (OSError, subprocess.SubprocessError):
+            untracked = set()
+        scoped_norm = {p.replace("\\", "/").lstrip("./") for p in scoped_paths}
+        for rel in sorted(untracked & scoped_norm):
+            if rel in added or Path(rel).suffix.lower() not in _CODE_EXTENSIONS:
+                continue
+            full = repo_root / rel
+            if not full.is_file():
+                continue
+            try:
+                lines = full.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            added[rel] = [(idx, txt) for idx, txt in enumerate(lines, start=1)]
+    return added
+
+
+def check_diff_hygiene(
+    repo_root: Path,
+    baseline_rev: str | None,
+    scoped_paths: list[str],
+    mode: str,
+) -> dict[str, list[str]]:
+    """Scan git-added code lines for skipped tests, stubs, and unexplained production suppressions."""
+    failures: list[str] = []
+    advisories: list[str] = []
+    if mode == "off":
+        return {"failures": failures, "advisories": advisories}
+
+    added_map = _collect_added_diff_lines(repo_root, baseline_rev, scoped_paths)
+    hits: list[str] = []
+    for rel, lines in added_map.items():
+        if Path(rel).suffix.lower() not in _CODE_EXTENSIONS:
+            continue
+        is_test = _is_test_path(rel)
+        for line_no, raw_line in lines:
+            cleaned = _strip_string_literals(raw_line)
+            if is_test:
+                if _TEST_SKIP_RE.search(cleaned):
+                    hits.append(f"`{rel}:{line_no}` adds unconditional test skip/only")
+            else:
+                if _STUB_RE.search(raw_line):
+                    hits.append(f"`{rel}:{line_no}` adds unimplemented stub/TODO")
+                elif _SUPPRESSION_RE.search(cleaned):
+                    m = _SUPPRESSION_RE.search(cleaned)
+                    tail = cleaned[m.end() :] if m else ""
+                    if not _SUPPRESSION_REASON_RE.search(tail):
+                        hits.append(f"`{rel}:{line_no}` adds unexplained linter/type suppression in production code")
+            if len(hits) >= 6:
+                break
+        if len(hits) >= 6:
+            break
+
+    if hits:
+        msg = "Diff hygiene flagged added code: " + "; ".join(hits) + "."
+        if mode == "block":
+            failures.append(msg)
+        elif mode == "advisory":
+            advisories.append(msg)
+    return {"failures": failures, "advisories": advisories}
+
+
+def check_touched_lint(
+    repo_root: Path,
+    scoped_paths: list[str],
+    mode: str,
+) -> dict[str, list[str]]:
+    """Run fast touched-file Python lint (ruff / uvx ruff) and pyproject.toml metadata check."""
+    failures: list[str] = []
+    advisories: list[str] = []
+    if mode == "off":
+        return {"failures": failures, "advisories": advisories}
+
+    def _record(msg: str) -> None:
+        if mode == "block":
+            failures.append(msg)
+        elif mode == "advisory":
+            advisories.append(msg)
+
+    norm_paths = [p.replace("\\", "/").lstrip("./") for p in scoped_paths]
+    py_files = [p for p in norm_paths if p.endswith(".py") and (repo_root / p).is_file()]
+    if py_files:
+        ruff = shutil.which("ruff")
+        cmd: list[str] | None = None
+        if ruff:
+            cmd = [ruff, "check", "--no-fix", "--output-format", "concise", *py_files[:30]]
+        else:
+            uvx = shutil.which("uvx")
+            if uvx:
+                cmd = [uvx, "ruff", "check", "--no-fix", "--output-format", "concise", *py_files[:30]]
+        if cmd is not None:
+            try:
+                res = subprocess.run(
+                    cmd,
+                    cwd=repo_root,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=8.0,
+                )
+            except (OSError, subprocess.SubprocessError):
+                res = None
+            if res is not None and res.returncode == 1 and res.stdout.strip():
+                err_lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip() and not ln.startswith("Found ")]
+                preview = "; ".join(err_lines[:4])
+                _record(f"Ruff found lint issues in touched Python file(s): {preview}")
+
+    if "pyproject.toml" in norm_paths and (repo_root / "pyproject.toml").is_file() and py_files:
+        try:
+            pyproj = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            pyproj = None
+        if isinstance(pyproj, dict) and "project" not in pyproj and "poetry" not in (pyproj.get("tool") or {}):
+            _record("`pyproject.toml` is missing a `[project]` metadata table.")
+
+    return {"failures": failures, "advisories": advisories}
+
+
 def check_plan_and_ticket(
     plan_path: Path,
     leaf_path: Path | None,
@@ -890,6 +1133,7 @@ def check_plan_and_ticket(
     settings: dict[str, Any],
     *,
     plan_only: bool = False,
+    scoped_paths: list[str] | None = None,
 ) -> dict[str, Any]:
     """Validate one active plan/ticket target, returning `{failures, advisories}`."""
     failures: list[str] = []
@@ -1033,6 +1277,47 @@ def check_plan_and_ticket(
                         f"`{rel_plan}` AC proof has placeholder/unchecked/empty evidence for: {', '.join(weak[:8])}.",
                     )
 
+    # 4. Review record presence check (skipped on blocked, plan-only, or review=none).
+    review_mode = str(settings.get("review_presence", "advisory"))
+    if (
+        review_mode != "off"
+        and is_plan_file
+        and status != "blocked"
+        and not plan_only
+        and not _dev_review_disabled(repo_root)
+    ):
+        review_sec = _extract_section(plan_body, ("review", "code review"))
+        review_lines = [
+            ln.strip()
+            for ln in review_sec.splitlines()
+            if ln.strip() and not _PLACEHOLDER_RE.match(ln.strip()) and not _PLACEHOLDER_PREFIX_RE.match(ln.strip())
+        ]
+        if not review_lines:
+            _record(
+                review_mode,
+                f"`{rel_plan}` missing `## Review` record (mode, verdict, and any pushbacks).",
+            )
+        elif scoped_paths:
+            try:
+                plan_mtime = plan_path.stat().st_mtime
+            except OSError:
+                plan_mtime = 0.0
+            newer_code = []
+            for sp in scoped_paths:
+                if Path(sp).suffix.lower() not in _CODE_EXTENSIONS:
+                    continue
+                full = repo_root / sp
+                try:
+                    if full.is_file() and full.stat().st_mtime > plan_mtime + 2.0:
+                        newer_code.append(sp)
+                except OSError:
+                    continue
+            if newer_code:
+                _record(
+                    review_mode,
+                    f"`{rel_plan}` `## Review` may be stale; code edited after plan update ({', '.join(newer_code[:3])}).",
+                )
+
     return {
         "failures": failures,
         "advisories": advisories,
@@ -1077,6 +1362,8 @@ def _build_compaction_capsule(
     ]
     if req_ids:
         lines.append(f"- traced_ids: {', '.join(req_ids[:12])}")
+    if str(fm.get("status", "")).strip() == "in-progress":
+        lines.append("- remaining_gates: simplify, review, ac_proof, status=built")
     return "\n".join(lines)
 
 
@@ -1115,11 +1402,7 @@ def on_pre_compact(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
 def on_stop(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
     config = ctx.get("config") or {}
     settings = _method_settings(config)
-    if (
-        settings.get("ticket_status") == "off"
-        and settings.get("plan_invariants") == "off"
-        and settings.get("ac_proof") == "off"
-    ):
+    if all(settings.get(k) == "off" for k in _METHOD_MODE_KEYS):
         return {}
 
     repo_root = Path(ctx["repo_root"])
@@ -1136,10 +1419,44 @@ def on_stop(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
 
     failures: list[str] = []
     advisories: list[str] = []
+    first_baseline: str | None = None
+    all_blocked = True
     for plan_path, leaf_path in active:
-        res = check_plan_and_ticket(plan_path, leaf_path, repo_root, settings, plan_only=plan_only)
+        fm, _ = read_frontmatter_and_body(plan_path, repo_root)
+        if str(fm.get("status", "")).strip() != "blocked":
+            all_blocked = False
+        if first_baseline is None:
+            raw_base = str(fm.get("baseline_revision", "")).strip()
+            if _SHA_RE.match(raw_base):
+                first_baseline = raw_base
+        res = check_plan_and_ticket(
+            plan_path,
+            leaf_path,
+            repo_root,
+            settings,
+            plan_only=plan_only,
+            scoped_paths=scoped_paths,
+        )
         failures.extend(res["failures"])
         advisories.extend(res["advisories"])
+
+    if not plan_only and not all_blocked and _has_code_edits(scoped_paths):
+        hygiene = check_diff_hygiene(
+            repo_root,
+            first_baseline,
+            scoped_paths,
+            str(settings.get("diff_hygiene", "block")),
+        )
+        failures.extend(hygiene["failures"])
+        advisories.extend(hygiene["advisories"])
+
+        lint = check_touched_lint(
+            repo_root,
+            scoped_paths,
+            str(settings.get("lint_check", "advisory")),
+        )
+        failures.extend(lint["failures"])
+        advisories.extend(lint["advisories"])
 
     return {
         "failures": failures,

@@ -26,7 +26,7 @@ For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references
 {% else %}
    If the baseline is red, mark `blocked` with the failure details and stop.
 {% endif %}
-3. **Cover and refactor:** Add characterization tests where coverage is thin, then apply small behavior-preserving steps keeping public contracts intact.
+3. **Cover and refactor:** Add characterization tests where coverage is thin, then apply small behavior-preserving steps removing dead paths, unnecessary indirection, and duplication while keeping public contracts intact.
 {% if workflow.review != "none" %}
 4. **Verify and review ({{ workflow.max_loops }} passes):** Run up to {{ workflow.max_loops }} passes; after two failed fixes on the same check, re-examine your root assumption.
 {% else %}
@@ -43,7 +43,7 @@ For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references
 {% if workflow.review == "quick" %}
    Review all changes since `baseline_revision` (staged, unstaged, untracked) inline with `{{ rendered("references/review-lenses.md") }}` and base-branch `REVIEW.md` (`git show <base>:REVIEW.md`, falling back to working tree or `.github/copilot-instructions.md`).
 {% elif workflow.review == "thorough" %}
-   Dispatch one fresh-context blind reviewer subagent with `{{ rendered("references/review-lenses.md") }}` and pointers only (diff from `baseline_revision` including staged/untracked, relevant callers, ticket/plan contract, `AGENTS.md`, and base-branch `REVIEW.md` if present).
+   Dispatch one blind reviewer subagent in a fresh context window without reading `{{ rendered("references/review-lenses.md") }}` in this session or paraphrasing the diff or contract. Instruct it not to invoke review skills or spawn subagents, and pass pointers only: `{{ rendered("references/review-lenses.md") }}`, diff since `baseline_revision` (staged and untracked), named caller files, ticket or plan contract, `AGENTS.md`, base-branch `REVIEW.md`, and raw test exit/tail output. If subagents are unavailable, run inline and label the review `inline fallback (not isolated)`.
 {% endif %}
    If checks remain red after {{ workflow.max_loops }} passes, mark `blocked` with the failing output and stop.
 5. **Finalize:** Append `## Verification & AC Proof` to any ticket plan and mark `status: built`. Commit locally without pushing (skip on `NO_VCS`) and report changed files, executed commands, and pass/fail evidence.
