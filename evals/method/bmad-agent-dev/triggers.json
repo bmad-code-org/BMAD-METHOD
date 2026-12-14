@@ -68,7 +68,23 @@
     "should_trigger": true
   },
   {
+    "query": "simplify what we just built and remove dead leftovers in this diff",
+    "should_trigger": true
+  },
+  {
+    "query": "run simplify on my current branch changes",
+    "should_trigger": true
+  },
+  {
+    "query": "Amelia, simplify the working diff before we open a PR",
+    "should_trigger": true
+  },
+  {
     "query": "run code review on this branch",
+    "should_trigger": false
+  },
+  {
+    "query": "review this PR for security bugs and spec gaps",
     "should_trigger": false
   },
   {
