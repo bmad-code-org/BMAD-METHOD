@@ -48,7 +48,7 @@ Ask for `bmad-shard-pro` by name, or say "this file is too long for agents". The
 `bmad-shard-pro` never rewrites your prose. For a split, a script divides the text, verifies that joining the shards reproduces the original byte for byte, and archives the original inside `.source/`.
 
 :::note[Not for transcripts]
-Transcripts, chat exports, and raw meeting notes are not documents to shard. Use `bmad-ingest` instead to distill them into cited notes.
+Transcripts, chat exports, and raw meeting notes are not documents to shard. Use `bmad-distill` to condense them instead.
 :::
 
 ## What You Get

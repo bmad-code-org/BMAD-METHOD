@@ -58,7 +58,7 @@ Document length stays bounded by its level: roughly 2,000 words for an initiativ
 Once the epic map is on the table and before scope locks in, John checks what you asked for against your team and timeline. When the plan looks ambitious, he says so, points out what can wait and why, and makes the case for a smaller first version you can finish, test, and learn from. He pushes hardest when you are validating a new idea, eases off when a mandate or regulation fixes scope, and skips this check when the plan is already lean. The final call is always yours.
 
 :::note[Example: the room booker]
-In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app, you have a call summary from `bmad-ingest` about rooms booked and left empty, plus `facilities-email.md` with facilities' rules.
+In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app, you have a call summary from `bmad-distill` about rooms booked and left empty, plus `facilities-email.md` with facilities' rules.
 
 **You:**
 

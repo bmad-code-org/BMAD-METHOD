@@ -32,7 +32,7 @@
     "should_trigger": true
   },
   {
-    "query": "run our retro transcript through the retrospective template and drop the note in the epic's sources folder",
+    "query": "distill our retro transcript and drop the note in the epic's sources folder",
     "should_trigger": true
   },
   {

@@ -62,7 +62,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
         '[skill.help]\nphase = "anytime"\nwhen = "Setup, status, updates, migrations, module help"\n',
     )
 
-    for skill_name in ("bmad-facilitate", "bmad-ingest"):
+    for skill_name in ("bmad-facilitate", "bmad-distill"):
         dst = skills_dir / skill_name
         shutil.copytree(CORE_TOOLS_DIR / skill_name, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         bmod_text = (dst / "bmod.toml").read_text(encoding="utf-8")
@@ -78,7 +78,7 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     _write(
         core_rec / "bmod.toml",
         f'[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = {source_toml}\n'
-        'skills = ["bmad", "bmad-facilitate", "bmad-ingest"]\n'
+        'skills = ["bmad", "bmad-facilitate", "bmad-distill"]\n'
         'required_skills = ["bmad"]\npre_install_message = ""\npost_install_message = ""\n',
     )
     shutil.copytree(core_rec, source_root / "bmod-core-tools")
@@ -114,11 +114,6 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     _write(
         root / "_bmad" / "custom" / "facilitate-templates" / "template-local-tpl.md",
         '---\ntemplate: local-tpl\ndescription: "Local project template"\n---\n\n# {title}\n\n## Overview\n',
-    )
-    _write(
-        root / "_bmad" / "custom" / "ingest-templates" / "template-local-ingest.md",
-        '---\ntemplate: local-ingest\ncategory: general\ndescription: "Local project ingest template"\n---\n\n'
-        "# {title}\n\n## Summary\n",
     )
 
     # Local offline module record (`file:` update_source avoids network calls in unit tests).
@@ -180,10 +175,6 @@ def _poison_home(home_dir: Path) -> None:
     _write(
         bmad_home / "facilitate-templates" / "template-poison-tpl.md",
         '---\ntemplate: poison-tpl\ndescription: "Poison template"\n---\n# {title}\n',
-    )
-    _write(
-        bmad_home / "ingest-templates" / "template-poison-ingest.md",
-        '---\ntemplate: poison-ingest\ndescription: "Poison ingest"\n---\n# {title}\n',
     )
 
 
@@ -384,7 +375,7 @@ class HostileHomeIsolationTests(unittest.TestCase):
         self.assertEqual(k_search.returncode, 0, msg=k_search.stderr)
         self.assertIn("No matches", k_search.stdout)
 
-        # 7. list_templates.py via real --libraries-of for bmad-facilitate and bmad-ingest
+        # 7. list_templates.py via real --libraries-of for bmad-facilitate, and render_skill.py for bmad-distill
         fac_listed = run_cli(
             shared_scripts,
             "list_templates.py",
@@ -403,27 +394,24 @@ class HostileHomeIsolationTests(unittest.TestCase):
         self.assertEqual(fac_data["missing"], [])
         self.assertEqual(fac_data["unreachable"], [])
 
-        ingest_listed = run_cli(
-            shared_scripts,
-            "list_templates.py",
-            "--libraries-of",
-            str(skills_dir / "bmad-ingest"),
-            "--folder",
-            "ingest-templates",
-            "--project-root",
-            str(project),
-            "--root",
-            str(skills_dir),
-            "--brief",
-        )
-        self.assertEqual(ingest_listed.returncode, 0, msg=ingest_listed.stderr)
-        ingest_data = json.loads(ingest_listed.stdout)
-        ingest_ids = {t["id"] for t in ingest_data["templates"]}
-        self.assertIn("local-ingest", ingest_ids)
-        self.assertIn("meeting", ingest_ids)
-        self.assertNotIn("poison-ingest", ingest_ids)
-        self.assertEqual(ingest_data["missing"], [])
-        self.assertEqual(ingest_data["unreachable"], [])
+        for mode, heading in (("single", "## Single-source workflow"), ("multi", "## Multi-source workflow")):
+            distill_rendered = run_cli(
+                shared_scripts,
+                "render_skill.py",
+                "--project-root",
+                str(project),
+                "--skill",
+                str(skills_dir / "bmad-distill"),
+                "--root",
+                str(skills_dir),
+                "--require-version",
+                "2",
+                "--set",
+                f"workflow.mode={mode}",
+            )
+            self.assertEqual(distill_rendered.returncode, 0, msg=distill_rendered.stderr + distill_rendered.stdout)
+            self.assertIn(heading, distill_rendered.stdout)
+            self.assertNotIn("poison", distill_rendered.stdout.lower())
 
         # 8. setup.py --status (from bmad skill scripts, checking SHARED_SCRIPTS = current)
         status = run_cli(

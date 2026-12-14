@@ -7,7 +7,7 @@ sidebar:
 
 Use this route when several people must align before anyone writes code. The planning is more structured because multiple stakeholders and engineers depend on it, rather than because BMad forces extra steps.
 
-The example is the same check-in feature as in [Build from a Conversation](./build-from-a-conversation.md), built for the [room booker](../start/how-bmad-works.md#the-example-app). This time a product manager, a designer, an architect, and two developers share the work, and the facilities team must sign off on the rules. You start with the call note from `bmad-ingest` and `facilities-email.md`, where facilities stated its policies.
+The example is the same check-in feature as in [Build from a Conversation](./build-from-a-conversation.md), built for the [room booker](../start/how-bmad-works.md#the-example-app). This time a product manager, a designer, an architect, and two developers share the work, and the facilities team must sign off on the rules. You start with the call note from `bmad-distill` and `facilities-email.md`, where facilities stated its policies.
 
 Each person works through their specialist agent, as described in [Who Does What](../start/how-bmad-works.md#who-does-what). The steps run in two passes: once across the whole initiative, then once for each epic.
 

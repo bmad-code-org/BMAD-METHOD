@@ -1,6 +1,6 @@
 ---
 title: Clarify the Idea
-description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-ingest, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
+description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-distill, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
 sidebar:
   order: 1
 ---
@@ -23,7 +23,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 | You have | Talk to or run | You get |
 | --- | --- | --- |
-| A recording, transcript, thread, or pile of notes | `bmad-ingest` | A clean note where every takeaway cites its exact source |
+| A recording, transcript, thread, or pile of notes | `bmad-distill` | A clean note where every takeaway cites its exact source |
 | A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A wider set of options than you would reach alone, narrowed to the few worth keeping |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
@@ -36,7 +36,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 ## Turn Raw Input into Notes
 
-`bmad-ingest` condenses sprawling inputs — transcripts, threads, voice memos, or long reports — into a concise note you can feed into the next session without blowing up its context window.
+`bmad-distill` condenses sprawling inputs — transcripts, threads, voice memos, or long reports — into a concise note you can feed into the next session without blowing up its context window.
 
 Give it multiple sources and it combines them into one top-down note alongside the per-source notes, reconciling updates and flagging conflicts.
 
@@ -46,10 +46,10 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 **You:**
 
 ```text wrap
-/bmad-ingest ~/Downloads/rooms-call.txt
+/bmad-distill ~/Downloads/rooms-call.txt
 ```
 
-**`bmad-ingest`:** Meeting format: two stakeholders settling a policy. I archived the original transcript and saved the structured note in your output folder. One point is unclear in the source: the office manager said a room counts as unused after 10 minutes `[00:12:40]` while facilities said 15 minutes `[00:13:05]`.
+**`bmad-distill`:** I archived the original transcript and distilled a top-down note in your output folder. One point is unsettled in the source: the office manager said a room counts as unused after 10 minutes `[00:12:40]` while facilities said 15 minutes `[00:13:05]`.
 
 The note also captures the agreed rule to free unused rooms and confirms that recurring series are never cancelled as a whole `[00:27:05]`.
 :::

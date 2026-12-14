@@ -1,0 +1,37 @@
+# DO NOT EDIT -- overwritten on every update.
+#
+# Default customization values for bmad-distill.
+# Override in {project-root}/_bmad/custom/bmad-distill.toml (team) or
+# {project-root}/_bmad/custom/bmad-distill.user.toml (personal). A single run
+# overrides with `--set workflow.<key>=<value>`.
+#
+# Merge rules: strings replace, lists append, tables merge key by key,
+# arrays of tables merge by `id`.
+
+[workflow]
+
+# Instructions run on activation, before the persistent facts.
+activation_steps_prepend = []
+
+# Instructions run after the persistent facts, before distillation begins.
+activation_steps_append = []
+
+# Facts kept in context for the whole run: literal text, or `file:` paths and
+# globs under {project-root}, loaded on activation.
+persistent_facts = []
+
+# Run at exit after the note(s) are written. Override with another instruction,
+# or "none" to disable.
+on_complete = "In interactive runs, when the note captures ideas or proposals worth pressure-testing, offer to invoke the `bmad-forge-idea` skill."
+
+# Distill mode. One of: "single" (one source), "multi" (two or more sources).
+# Any other value halts the render.
+mode = "single"
+
+# Where external sources are saved so notes can link them by relative path.
+# Empty defaults to <output_folder>/raw.
+raw_folder = ""
+
+# Default folder for notes when the caller or current work names no other place.
+# A path, or an instruction to follow. Empty defaults to <output_folder>/notes.
+notes_folder = ""

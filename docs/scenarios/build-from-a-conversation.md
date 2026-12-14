@@ -1,6 +1,6 @@
 ---
 title: Build from a Conversation
-description: 'Scenario: a decision made on a call or in a brainstorm becomes a cited note or summary, then an initiative written by Sofia, then stories built one by one with no PRD.'
+description: 'Scenario: a decision made on a call or in a brainstorm becomes a condensed note or summary, then an initiative written by Sofia, then stories built one by one with no PRD.'
 sidebar:
   order: 2
 ---
@@ -9,14 +9,14 @@ Use this route when a decision came out of a conversation or brainstorm and nobo
 
 The example uses the [room booker](../start/how-bmad-works.md#the-example-app). On a call, the office manager and the facilities lead talked through rooms that are booked and left empty. The office manager has decision authority, and you saved the call transcript.
 
-![Build from a Conversation: in Clarify, bmad-ingest turns a call into a cited note, or a brainstorm leaves a summary; Sofia writes the initiative from it, then the epics and the first epic's stories in Plan; bmad-agent-dev builds one story per chat and you mark each done; the retrospective judges the finished epic, then Sofia validates and closes it](/diagrams/scenario-conversation.svg)
+![Build from a Conversation: in Clarify, bmad-distill turns a call into a condensed note, or a brainstorm into a summary; Sofia writes the initiative from it, then the epics and the first epic's stories in Plan; bmad-agent-dev builds one story per chat and you mark each done; the retrospective judges the finished epic, then Sofia validates and closes it](/diagrams/scenario-conversation.svg)
 
 ## Steps
 
-1. Turn the call into a cited note, where each takeaway links back to its timestamp and any disagreement stays flagged for you to resolve. See [Clarify the Idea](../clarify/clarify-the-idea.md#turn-raw-input-into-notes).
+1. Turn the call into a condensed note where each takeaway links back to its timestamp and any disagreement stays flagged for you to resolve. See [Clarify the Idea](../clarify/clarify-the-idea.md#turn-raw-input-into-notes).
 
    ```text wrap
-   /bmad-ingest ~/Downloads/rooms-call.txt
+   /bmad-distill ~/Downloads/rooms-call.txt
    ```
 
    If you are starting from a brainstorm summary from `bmad-brainstorming` or a hardened report from `bmad-forge-idea`, skip directly to step 2.
@@ -83,7 +83,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
 
 ## What You Have at the End
 
-You finish with the cited call note, the initiative and epic specifications, a refined story file (`story-<slug>.md`) with acceptance criteria for each story, tested code, a local result receipt recording each run, and a retrospective for each epic. No PRD, UX document, or shared architecture file was created because nobody needed one.
+You finish with the condensed call note, the initiative and epic specifications, a refined story file (`story-<slug>.md`) with acceptance criteria for each story, tested code, a local result receipt recording each run, and a retrospective for each epic. No PRD, UX document, or shared architecture file was created because nobody needed one.
 
 ## Shorter and Longer Routes
 

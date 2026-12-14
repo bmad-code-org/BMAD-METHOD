@@ -1,0 +1,10 @@
+[skill]
+bmod = "bmod-core-tools"
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+recommended_skills = ["bmad-forge-idea"]
+
+[skill.help]
+phase = "anytime"
+when = "Distill transcripts, threads, memos, or long documents into concise notes, alone or combined"
+not_when = "Splitting >50 kB markdown verbatim (bmad-shard-pro) or decision-grade research synthesis (bmad-deep-recon)"
+writes = "{output_folder}/raw/ and notes/"
