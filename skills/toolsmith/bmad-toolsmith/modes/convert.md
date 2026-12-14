@@ -28,7 +28,7 @@ The execution plan lists what will change, and nothing is touched before approva
 - The name, kept unless the user wants their prefix on it.
 - The description, rewritten to the canon.
 - The shape, when it changes (plain skill, script-utility for mostly deterministic work, agent for a persona with a menu, memory-agent for cross-session memory, document-template for coached documents, or rendered skill/agent only on request), with one line on why; load its shape file on approval.
-- Paths and config reads normalized: `uv run "{skill-root}/scripts/<name>.py"` for own scripts, `uv run "{project-root}/_bmad/scripts/resolve_config.py"` / `resolve_customization.py` for config and overrides, every backticked path resolving inside the skill, and `invoke the <name> skill` for other skills.
+- Paths and config reads normalized: `uv run "{skill-root}/scripts/<name>.py"` for own scripts, `uv run "{project-root}/_bmad/scripts/resolve_config.py"` / `resolve_customization.py` for config and overrides, skill-contained backticked paths resolving inside the skill (files outside the skill use `{project-root}/...` or a config-derived path), and `invoke the <name> skill` for other skills.
 - `bmod.toml` with both tables when the user wants a single-skill module, from `shapes/single-skill-module/shape.md`.
 - What is dropped, by file.
 - The passages the user wants kept word for word. On approval write them, blank-line separated, to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-protected.txt` for `cut_check.py --protect-text` at ship.

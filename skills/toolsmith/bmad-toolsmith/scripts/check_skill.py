@@ -50,8 +50,16 @@ SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", ".pytest_ca
 PEP723_BLOCK_RE = re.compile(r"^# /// script[ \t]*\r?\n(.*?)^# ///[ \t]*$", re.MULTILINE | re.DOTALL)
 
 
+def _search_root(target: Path) -> Path:
+    return (
+        target / "skills"
+        if (target / "skills").is_dir() and ((target / ".git").exists() or (target / "_bmad").is_dir())
+        else target
+    )
+
+
 def is_legacy_module(target: Path) -> bool:
-    """Detect old-format modules under target (module.yaml, module-help.csv, module-setup.md, or legacy *-setup)."""
+    """Detect old-format modules at target or at any module/skill depth discovered under target."""
     if (
         (target / "module.yaml").is_file()
         or (target / "module-help.csv").is_file()
@@ -60,21 +68,35 @@ def is_legacy_module(target: Path) -> bool:
         or (target / "assets" / "module-setup.md").is_file()
     ):
         return True
-    try:
-        children = list(target.iterdir())
-    except OSError:
+    if (target / "SKILL.md").is_file():
         return False
-    for child in children:
-        if not child.is_dir() or child.name in SKIP_DIRS or child.name.startswith("."):
+    search_root = _search_root(target)
+    seen_dirs: set[Path] = set()
+    for root_str, dirs, files in os.walk(search_root, followlinks=True):
+        current = Path(root_str)
+        try:
+            real = current.resolve()
+        except (OSError, RuntimeError):
+            dirs[:] = []
             continue
+        if real in seen_dirs:
+            dirs[:] = []
+            continue
+        seen_dirs.add(real)
         if (
-            (child / "assets" / "module.yaml").is_file()
-            or (child / "assets" / "module-help.csv").is_file()
-            or (child / "assets" / "module-setup.md").is_file()
+            "module.yaml" in files
+            or "module-help.csv" in files
+            or (current / "assets" / "module.yaml").is_file()
+            or (current / "assets" / "module-help.csv").is_file()
+            or (current / "assets" / "module-setup.md").is_file()
         ):
             return True
-        if child.name.endswith("-setup") and (child / "SKILL.md").is_file() and not (child / "bmod.toml").is_file():
-            return True
+        if "SKILL.md" in files and (current / "SKILL.md").is_file():
+            if current.name.endswith("-setup") and "bmod.toml" not in files:
+                return True
+            dirs[:] = []
+            continue
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
     return False
 
 
@@ -82,11 +104,7 @@ def discover_skills(target: Path) -> list[Path]:
     """Find shipped skill folders under target, stopping descent at each skill root and following skill symlinks."""
     if (target / "SKILL.md").is_file():
         return [target]
-    search_root = (
-        target / "skills"
-        if (target / "skills").is_dir() and ((target / ".git").exists() or (target / "_bmad").is_dir())
-        else target
-    )
+    search_root = _search_root(target)
     found: list[Path] = []
     seen_dirs: set[Path] = set()
     for root_str, dirs, files in os.walk(search_root, followlinks=True):
@@ -247,6 +265,29 @@ def _test_python_cmd(skill_dir: Path, test_root: Path) -> list[str]:
     return [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
 
 
+def _pyproject_pythonpaths(test_root: Path) -> list[str]:
+    """Read tool.pytest.ini_options.pythonpath from the nearest pyproject.toml above test_root."""
+    for parent in test_root.resolve().parents:
+        pyproject = parent / "pyproject.toml"
+        if not pyproject.is_file():
+            continue
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+            return []
+        raw = data.get("tool", {}).get("pytest", {}).get("ini_options", {}).get("pythonpath")
+        entries = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+        paths: list[str] = []
+        for entry in entries:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            candidate = (parent / entry).resolve()
+            if candidate.is_dir():
+                paths.append(str(candidate))
+        return paths
+    return []
+
+
 def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
     if not (skill_dir / "scripts").is_dir():
         return None
@@ -256,6 +297,10 @@ def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
     if test_root is None:
         return None
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    extra_paths = _pyproject_pythonpaths(test_root)
+    if extra_paths:
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join([*extra_paths, existing] if existing else extra_paths)
     res = subprocess.run(
         _test_python_cmd(skill_dir, test_root),
         capture_output=True,

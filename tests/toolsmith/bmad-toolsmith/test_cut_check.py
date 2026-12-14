@@ -144,6 +144,19 @@ class CutCheckTest(unittest.TestCase):
         data_ok = self.check("--protect", "SKILL.md#Keep", "--protect", "SKILL.md#C#")
         self.assertEqual(data_ok["lost"], [])
 
+    def test_sibling_filename_and_shell_script_ref_loss_detected(self):
+        (self.before / "references" / "format.md").write_text("# Format\n", encoding="utf-8")
+        (self.after / "references" / "format.md").write_text("# Format\n", encoding="utf-8")
+        (self.before / "references" / "r.md").write_text(
+            "Follow `format.md` and run `scripts/run.sh`; ignore prose `v1.0`.\n", encoding="utf-8"
+        )
+        (self.after / "references" / "r.md").write_text("Trimmed.\n", encoding="utf-8")
+        data = self.check()
+        self.assertEqual(
+            {f["path"]: f["lost"] for f in data["files"]}["references/r.md"],
+            ["ref: format.md", "ref: scripts/run.sh"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

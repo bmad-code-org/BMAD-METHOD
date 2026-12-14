@@ -26,7 +26,7 @@ Before the cutters run, take each worked example (a sample artifact, a filled-in
 
 Launch one subagent per file in parallel, giving each the absolute path to `roles/cutter.md` plus `<file>`, `{target}`, `{skill-root}`, its `<protected>` passages, and `<decisions>`.
 
-Then run `uv run "{skill-root}/scripts/cut_check.py" <copy> "{target}" [--protect ...] [--protect-text <file>]` and restore, from the copy, every item listed under `lost` (Jinja, root paths, headings, backticked refs, frontmatter, protected passages) and every file under `missing`.
+Then run `uv run "{skill-root}/scripts/cut_check.py" <copy> "{target}" [--protect ...] [--protect-text <file>]` and restore, from the copy, every item listed under `lost` (Jinja, root paths, headings, backticked refs, frontmatter, protected passages) and every file under `missing` — skipping only items explicitly removed by agreed example edits above (keep the original copy intact for the final token diff).
 
 Then launch one subagent per rewritten file with the absolute path to `roles/checker.md` plus `<file>`, `<old file>`, `{target}`, and `<decisions>`. Restore each loss and meaning change it lists as the shortest literal sentence that states it, and apply the shorter wordings you agree with.
 

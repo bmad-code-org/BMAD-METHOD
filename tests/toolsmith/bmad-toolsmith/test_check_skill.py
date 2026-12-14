@@ -239,6 +239,51 @@ class CheckSkillTest(unittest.TestCase):
             self.assertFalse(marker.exists())
             self.assertEqual(list(skill.rglob("__pycache__")), [])
 
+    def test_nested_legacy_module_and_pyproject_pythonpath_are_respected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Legacy module nested inside a repository folder is detected as legacy_module.
+            legacy_repo = root / "legacy-repo"
+            (legacy_repo / "mymod" / "mymod-setup").mkdir(parents=True)
+            (legacy_repo / "mymod" / "module.yaml").write_text("code: mymod\n", encoding="utf-8")
+            (legacy_repo / "mymod" / "mymod-setup" / "SKILL.md").write_text(
+                "---\nname: mymod-setup\ndescription: 'Legacy setup.'\n---\n", encoding="utf-8"
+            )
+            code, data, _ = run(legacy_repo)
+            self.assertEqual(code, 1)
+            self.assertTrue(data["legacy_module"])
+
+            # --run-tests honors tool.pytest.ini_options.pythonpath from pyproject.toml.
+            repo = root / "py-repo"
+            (repo / ".git").mkdir(parents=True)
+            (repo / "pyproject.toml").write_text(
+                '[tool.pytest.ini_options]\npythonpath = ["tools/tests"]\n', encoding="utf-8"
+            )
+            (repo / "tools" / "tests").mkdir(parents=True)
+            (repo / "tools" / "tests" / "shared_helper.py").write_text("MAGIC = 42\n", encoding="utf-8")
+            skill = repo / "skills" / "acme-py"
+            (skill / "scripts").mkdir(parents=True)
+            (skill / "SKILL.md").write_text(
+                "---\nname: acme-py\ndescription: 'Uses helper. Use when testing.'\n---\n\nBody.\n", encoding="utf-8"
+            )
+            (skill / "scripts" / "tool.py").write_text(
+                '#!/usr/bin/env python3\n# /// script\n# requires-python = ">=3.11"\n# ///\nVALUE = 1\n',
+                encoding="utf-8",
+            )
+            tests_dir = repo / "tests" / "acme-py"
+            tests_dir.mkdir(parents=True)
+            (tests_dir / "test_tool.py").write_text(
+                "import unittest\nimport shared_helper\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_magic(self):\n"
+                "        self.assertEqual(shared_helper.MAGIC, 42)\n",
+                encoding="utf-8",
+            )
+            code, data, err = run(skill, "--project-root", repo, "--outside-bmad", "--run-tests")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len(data["tests"]), 1)
+            self.assertTrue(data["tests"][0]["ok"], data["tests"])
+
 
 if __name__ == "__main__":
     unittest.main()

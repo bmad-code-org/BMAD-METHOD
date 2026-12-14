@@ -52,7 +52,8 @@ ROOT_PATH_RE = re.compile(r"\{(?:skill-root|project-root)\}[^\s`'\"()<>\[\],;]*"
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
 FENCE_LINE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\r\n]*)$")
 CODE_SPAN_RE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
-REL_REF_RE = re.compile(r"^([^\s`]+/[^\s`]+\.(?:md|yaml|yml|toml|json|csv|txt|xml|py|html))$")
+REL_REF_RE = re.compile(r"^([^\s`]+/[^\s`]+\.[A-Za-z0-9]{1,8})$")
+SIBLING_REF_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]{1,8})$")
 PASSAGE_LABEL_CHARS = 60
 
 
@@ -160,26 +161,29 @@ def _headings(text: str) -> Counter[str]:
     return Counter(f"{m.group(1)} {m.group(2)}" for m in HEADING_RE.finditer(blank_fences(text)))
 
 
-def _backtick_refs(text: str) -> set[str]:
+def _backtick_refs(text: str, known_siblings: set[str] | None = None) -> set[str]:
     found = set()
     for match in CODE_SPAN_RE.finditer(blank_fences(text)):
         raw = match.group(2).strip()
-        if not REL_REF_RE.match(raw):
-            continue
         if "://" in raw or any(ch in raw for ch in "*<{["):
             continue
-        found.add(raw)
+        if REL_REF_RE.match(raw):
+            found.add(raw)
+        elif known_siblings and SIBLING_REF_RE.match(raw) and raw in known_siblings:
+            found.add(raw)
     return found
 
 
-def lost_in(before: str, after: str, protects: list[str | None]) -> list[str]:
+def lost_in(before: str, after: str, protects: list[str | None], known_siblings: set[str] | None = None) -> list[str]:
     jinja = Counter(" ".join(m.split()) for m in JINJA_RE.findall(before))
     jinja -= Counter(" ".join(m.split()) for m in JINJA_RE.findall(after))
     lost = list(jinja.elements())
     after_paths = {p.rstrip(".:?!*_") for p in ROOT_PATH_RE.findall(after)}
     lost += sorted({p.rstrip(".:?!*_") for p in ROOT_PATH_RE.findall(before)} - after_paths)
     lost += [f"heading: {h}" for h in (_headings(before) - _headings(after)).elements()]
-    lost += [f"ref: {r}" for r in sorted(_backtick_refs(before) - _backtick_refs(after))]
+    lost += [
+        f"ref: {r}" for r in sorted(_backtick_refs(before, known_siblings) - _backtick_refs(after, known_siblings))
+    ]
     fm_before = raw_frontmatter(before)
     if fm_before is not None and fm_before != raw_frontmatter(after):
         lost.append("frontmatter")
@@ -219,13 +223,16 @@ def check(before: Path, after: Path, protect: list[str], protect_text: list[Path
                 texts.setdefault(rel, []).append(passage)
 
     out = []
+    root_names = {p.name for p in before.iterdir() if p.is_file()}
     for rel in files:
         target = after / rel
         missing = not target.is_file()
         lost = []
         if not missing:
+            parent_dir = (before / rel).parent
+            known_siblings = root_names | {p.name for p in parent_dir.iterdir() if p.is_file()}
             new = read_text(target)
-            lost = lost_in(old_text[rel], new, protects.get(rel, []))
+            lost = lost_in(old_text[rel], new, protects.get(rel, []), known_siblings)
             lost += [f"protected text: {p[:PASSAGE_LABEL_CHARS]}" for p in texts.get(rel, []) if p not in new]
         out.append({"path": rel, "missing": missing, "lost": lost})
     return {
