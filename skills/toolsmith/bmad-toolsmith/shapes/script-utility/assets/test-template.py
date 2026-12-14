@@ -5,8 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".git").exists() or (p / "_bmad").is_dir())
-SCRIPT = ROOT / "{skill_path}" / "scripts" / "{script}.py"
+ROOT = next((p for p in Path(__file__).resolve().parents if (p / ".git").exists() or (p / "_bmad").is_dir()), None)
+SCRIPT = (
+    ROOT / "{skill_path}" / "scripts" / "{script}.py"
+    if ROOT is not None and "{skill_path}"
+    else Path(__file__).resolve().parents[1] / "{script}.py"
+)
 
 
 def run(*args: str) -> subprocess.CompletedProcess[str]:

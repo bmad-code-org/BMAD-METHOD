@@ -490,6 +490,110 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertIn("MODE: WAKING", out)
         self.assertIn("Dominion not read:", out)
 
+    def test_nonexistent_paths_are_rejected_and_multiline_description_name_matches(self):
+        res = run(self.wake, self.project / "does-not-exist")
+        self.assertEqual(res.returncode, 2)
+        res = run(self.init, self.project / "does-not-exist", self.skill)
+        self.assertEqual(res.returncode, 2)
+        res = run(self.init, self.project, self.skill / "does-not-exist")
+        self.assertEqual(res.returncode, 2)
+
+        self.birth()
+        (self.sanctum / "PERSONA.md").write_text("- **Name:** Sage\n", encoding="utf-8")
+        (self.skill / "SKILL.md").write_text(
+            "---\nname: acme-agent-sage\ndescription: >-\n  Personal guide.\n  Use when the user asks for Sage.\n---\n\n# Sage\n",
+            encoding="utf-8",
+        )
+        out = run(self.wake, self.project).stdout
+        self.assertNotIn("===== description =====", out)
+
+    def test_bom_broken_capability_and_broken_skill_md_frontmatter_are_reported(self):
+        self.birth()
+        (self.sanctum / "PERSONA.md").write_text("- **Name:** Sage\n", encoding="utf-8")
+        learned = self.sanctum / "capabilities"
+        (learned / "bom-bad.md").write_text("\ufeff---\nname: [unclosed\n---\nbody\n", encoding="utf-8")
+        (self.skill / "SKILL.md").write_text("---\nname: [broken\n---\nbody\n", encoding="utf-8")
+        (self.sanctum / "raw" / "2026-10-05-flow.md").write_text("raw\n", encoding="utf-8")
+        topics = self.sanctum / "memory" / "topics"
+        topics.mkdir(exist_ok=True)
+        (topics / "flow.md").write_text("---\nsource: [raw/2026-10-05-flow.md]\n---\nfacts\n", encoding="utf-8")
+        (topics / "body-only.md").write_text("# Note\n\nsource: raw/2026-10-06-unlisted.md\n", encoding="utf-8")
+        (self.sanctum / "raw" / "2026-10-06-unlisted.md").write_text("raw\n", encoding="utf-8")
+        out = run(self.wake, self.project).stdout
+        self.assertIn("capabilities/bom-bad.md: its frontmatter does not parse", self.capabilities_section(out))
+        self.assertIn("Frontmatter in", out)
+        self.assertNotIn("is missing from the description", out)
+        undistilled = out.split("Undistilled raw")[1].split("=====")[0]
+        self.assertNotIn("2026-10-05-flow.md", undistilled)
+        self.assertIn("2026-10-06-unlisted.md", undistilled)
+
+    def test_bom_tended_pulse_open_questions_private_child_and_non_sanctum_templates(self):
+        # Unrelated *-template.md in assets/ must NOT be scaffolded into the sanctum root.
+        (self.skill / "assets" / "report-template.md").write_text("# Report\n", encoding="utf-8")
+        (self.skill / "assets" / "PULSE-template.md").write_text("# Pulse\n- {pick a schedule}\n", encoding="utf-8")
+        res = run(self.init, self.project, self.skill)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertFalse((self.sanctum / "REPORT.md").exists())
+        self.assertTrue((self.sanctum / "PULSE.md").is_file())
+
+        # Unfinished birth lists placeholders inside PULSE.md too.
+        unfinished = run(self.wake, self.project).stdout
+        still_open = unfinished.split("===== still open =====")[1].split("=====")[0]
+        self.assertIn("PULSE.md: - {pick a schedule}", still_open)
+
+        # Finish birth and verify BOM in memory/.tended does not freeze tending_line().
+        (self.sanctum / "memory" / ".born").write_text("2026-10-01\n", encoding="utf-8")
+        (self.sanctum / "memory" / ".tended").write_text("\ufeff2026-10-02\n", encoding="utf-8")
+        (self.sanctum / "memory" / "sessions" / "2026-10-05-after.md").write_text("hi\n", encoding="utf-8")
+        out = run(self.wake, self.project).stdout
+        self.assertIn("Tended: 2026-10-02; session notes since: 1", out)
+
+        # Child dominion under a private parent must not leak private filenames.
+        secret_sub = self.project / "diary" / "entries"
+        secret_sub.mkdir(parents=True)
+        (secret_sub / "2026-10-06-very-private.md").write_text("secret\n", encoding="utf-8")
+        self.dominion(
+            "acme-agent-sage.user.toml",
+            '[[agent.dominion]]\nid = "diary"\npath = "diary"\nprivate = true\n\n'
+            '[[agent.dominion]]\nid = "entries"\npath = "diary/entries"\n',
+        )
+        dom_out = run(self.wake, self.project).stdout.split("===== dominion =====")[1]
+        self.assertNotIn("very-private", dom_out)
+
+        # Word-boundary name check: "Al" must not silently match "Always".
+        (self.sanctum / "PERSONA.md").write_text("- **Name:** Al\n", encoding="utf-8")
+        (self.skill / "SKILL.md").write_text(
+            "---\nname: acme-agent-sage\ndescription: 'Always helpful. Use when asked.'\n---\n", encoding="utf-8"
+        )
+        self.assertIn("Your name, Al, is missing", run(self.wake, self.project).stdout)
+
+    def test_wrong_skill_path_creates_no_sanctum_directory(self):
+        res = run(self.init, self.project, self.project)
+        self.assertEqual(res.returncode, 1)
+        self.assertFalse(self.sanctum.exists())
+
+    def test_duplicate_capability_prints_separate_warning_and_unreadable_identity_fails(self):
+        self.birth()
+        learned = self.sanctum / "capabilities"
+        capability(learned, "a-dup.md", "DUP", "First")
+        capability(learned, "b-dup.md", "DUP", "Second")
+        out = run(self.wake, self.project).stdout
+        cap_section = self.capabilities_section(out)
+        self.assertIn("| [DUP] | Second |", cap_section)
+        self.assertIn("Duplicate capability codes", cap_section)
+        self.assertNotIn("Not listed, and replacing or retiring nothing:", cap_section)
+
+        if sys.platform != "win32" and os.geteuid() != 0:
+            creed = self.sanctum / "CREED.md"
+            creed.chmod(0o000)
+            try:
+                res = run(self.wake, self.project)
+            finally:
+                creed.chmod(0o600)
+            self.assertEqual(res.returncode, 1)
+            self.assertNotIn("MODE: WAKING", res.stdout)
+            self.assertIn("Cannot read required identity file", res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

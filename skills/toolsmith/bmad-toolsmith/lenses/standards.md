@@ -28,8 +28,6 @@ A document lands at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{act
 
 ## customize.toml
 
-Activation resolves it.
-
 - A skill has `[workflow]`: `activation_steps_prepend`, `activation_steps_append`, `persistent_facts`, `on_complete`, `<purpose>_output_path`, `run_folder_pattern`, and its own scalars, each commented with when to override it.
 - An agent has `[agent]`: `name`, `title`, `icon`, `role`, `identity`, `communication_style`, `principles`, the two step arrays, `persistent_facts`, and `[[agent.menu]]` items with `code`, `description` and exactly one of `skill` or `prompt`. Its own scalars go in a `[workflow]` table beside `[agent]`, resolved in the same call. An agent whose capabilities are fixed routes no team should swap lists them in `SKILL.md` and ships no `[[agent.menu]]`; teams change it through the activation steps, as with `bmad-toolsmith`.
 - A memory agent's `[agent]` keeps `name`, `title`, `icon`, the two step arrays and `persistent_facts` and adds `[[agent.dominion]]`; its persona and capabilities live in the sanctum.
@@ -57,12 +55,18 @@ Every `help/<topic>.md` file declares YAML frontmatter (`title`, crisp `when`, `
 
 ## Scripts
 
-A script does work that has one right answer per input: parsing, counting, resolving paths, validating structure, rendering a template, diffing. Prose does work that turns on meaning. When a script reads or writes YAML frontmatter, copy Toolsmith's `shapes/memory-agent/assets/frontmatter-template.py` unchanged into `scripts/frontmatter.py` instead of parsing YAML by hand or loading `_bmad/scripts/frontmatter.py`. Tests assert what a script produced, never what a model wrote or what a prompt file says.
+A script does work that has one right answer per input: parsing, counting, resolving paths, validating structure, rendering a template, diffing. Prose does work that turns on meaning.
 
-- Python with a PEP 723 header, `requires-python = ">=3.11"`, dependencies listed; stdlib first, with a graceful fallback when an optional import is absent.
+- Python with a PEP 723 header, `requires-python = ">=3.11"`, dependencies listed; prefer stdlib, and when an optional import is absent, fall back to a stdlib implementation (recording which method ran) or exit non-zero naming the missing package.
+- When reading or writing YAML frontmatter, copy `shapes/memory-agent/assets/frontmatter-template.py` unchanged into `scripts/frontmatter.py` instead of parsing YAML by hand or loading `_bmad/scripts/frontmatter.py`.
 - argparse with `--help`. JSON on stdout when a model reads the result. Non-zero exit with a reason, never an error deferred to the model.
-- A test at `{tests}/test_<name>.py` (hyphens as underscores) using `unittest`.
-- No model ids or time estimates anywhere in a skill.
+- A test at `{tests}/test_<name>.py` (hyphens as underscores) using `unittest`; assert script output only, never model output or prompt prose.
+- Omit pinned model ids (they break as models retire) and wall-clock time estimates (agent speed varies by harness and misleads callers) from every skill file.
+
+## Document templates
+
+- An agent offering document templates delegates facilitation to `bmad-facilitate` and never writes a template's document itself; when the agent carries a `bmod.toml`, list `bmad-facilitate` in `required_skills`.
+- Registered agents place templates and rubrics in their module record's `doc-templates/` (with `agents:` frontmatter naming the offering skills); unregistered agents place them in their own `assets/`.
 
 ## Memory agents
 

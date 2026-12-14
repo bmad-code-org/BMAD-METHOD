@@ -4,9 +4,11 @@ description: '{description}'
 ---
 # {title}
 
-{purpose: one or two lines on what the script does and what the result is for.} The script does the work; this file says how to run it and what to do with what comes back.
+{purpose: one or two lines on what the script does and what the result is for.}
 
 ## Run
+
+`{skill-root}` is this skill's folder.
 
 ```bash
 uv run "{skill-root}/scripts/{script}.py" {arguments}

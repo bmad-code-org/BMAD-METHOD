@@ -1,8 +1,8 @@
 # Review
 
-Advice, not a gate. Its outcome: a report of findings on `{target}` and the user choosing which to apply.
+Advice, not a gate. Its outcome: a report of findings on `{target}` and the user choosing which to apply. Bare paths resolve from `{skill-root}`.
 
-Set `{target}` to the skill folder. `{reports_folder}` was set at activation; if this session no longer holds it, run that step again.
+Set `{target}` to the skill folder. If `{reports_folder}` left context, recover it via `SKILL.md` activation steps 1 and 5 (`resolve_customization.py --key workflow` and `resolve_config.py --key core.output_folder`).
 
 ## Pre-pass
 

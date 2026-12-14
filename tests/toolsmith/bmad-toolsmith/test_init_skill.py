@@ -211,7 +211,18 @@ class CheckTest(unittest.TestCase):
             )
             code, data, _ = run("--check", skill)
             self.assertEqual(code, 0, data)
-            self.assertEqual(data, {"ok": True, "skill": "bmad-good", "bmod": "ok", "findings": []})
+            self.assertEqual(
+                data,
+                {
+                    "ok": True,
+                    "skill": "bmad-good",
+                    "bmod": "ok",
+                    "evals_dir": None,
+                    "tests_dir": None,
+                    "skill_path": None,
+                    "findings": [],
+                },
+            )
 
     def test_a_block_description_is_measured_without_its_final_newline(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -433,6 +444,117 @@ class CheckTest(unittest.TestCase):
             code, data, _ = run("--check", bad_int)
             self.assertEqual(code, 1)
             self.assertEqual(rules(data), ["frontmatter-keys"])
+
+    def test_outside_bmad_rejects_bmad_prefix_and_checks_member_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".git").mkdir()
+            (root / "skills").mkdir()
+            reserved = self.write_skill(
+                root / "skills",
+                "bmad-custom",
+                "---\nname: bmad-custom\ndescription: 'Custom. Use when testing.'\n---\n\nBody.\n",
+            )
+            code, data, _ = run("--check", reserved, "--outside-bmad")
+            self.assertEqual(code, 1)
+            self.assertEqual(rules(data), ["reserved-bmad-prefix"])
+            self.assertEqual(data["evals_dir"], (root / "evals" / "bmad-custom").resolve().as_posix())
+            self.assertEqual(data["tests_dir"], (root / "tests" / "bmad-custom").resolve().as_posix())
+            self.assertEqual(data["skill_path"], "skills/bmad-custom")
+
+            bad_member = self.write_skill(
+                root / "skills",
+                "helper",
+                "---\nname: helper\ndescription: 'Helper. Use when testing.'\n---\n\nBody.\n",
+                bmod='[skill]\nbmod = "bmod-acme"\nsource = "github:acme/skills"\n',
+            )
+            code, data, _ = run("--check", bad_member, "--outside-bmad")
+            self.assertEqual(code, 1)
+            self.assertEqual(rules(data), ["member-prefix-mismatch"])
+
+            good_member = self.write_skill(
+                root / "skills",
+                "acme-helper",
+                "---\nname: acme-helper\ndescription: 'Helper. Use when testing.'\n---\n\nBody.\n",
+                bmod='[skill]\nbmod = "bmod-acme"\nsource = "github:acme/skills"\n',
+            )
+            code, data, _ = run("--check", good_member, "--outside-bmad")
+            self.assertEqual(code, 0, data)
+
+    def test_create_emits_single_quoted_description_escaping_apostrophes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, data, err = run(
+                "--name",
+                "acme-quote-test",
+                "--dest",
+                tmp,
+                "--shape",
+                "plain-skill",
+                "--description",
+                "Audits team's SQL: checks locks. Use when asked.",
+            )
+            self.assertEqual(code, 0, err)
+            text = (Path(tmp) / "acme-quote-test" / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("description: 'Audits team''s SQL: checks locks. Use when asked.'\n", text)
+            check_code, check_data, _ = run("--check", Path(tmp) / "acme-quote-test", "--outside-bmad")
+            self.assertEqual(check_code, 0, check_data)
+
+    def test_check_dot_name_limit_assets_todos_and_mutually_exclusive_flags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = self.write_skill(
+                tmp,
+                "acme-dot",
+                "---\nname: acme-dot\ndescription: 'Checks dot. Use when testing.'\n---\n\nBody.\n",
+                extra={"assets/SKILL-template.md": "Write [TODO: fill me] here.\n"},
+            )
+            here = subprocess.run(
+                [sys.executable, str(SCRIPT), "--check", ".", "--outside-bmad"],
+                capture_output=True,
+                text=True,
+                cwd=skill,
+            )
+            self.assertEqual(here.returncode, 0, here.stdout)
+            self.assertEqual(json.loads(here.stdout)["findings"], [])
+
+            long_name = "a" * 65
+            too_long = self.write_skill(
+                tmp,
+                long_name,
+                f"---\nname: {long_name}\ndescription: 'Long. Use when testing.'\n---\n\nBody.\n",
+            )
+            code, data, _ = run("--check", too_long, "--outside-bmad")
+            self.assertEqual(code, 1)
+            self.assertIn("name-format", rules(data))
+
+            # YAML-ambiguous names round-trip as strings via frontmatter.dump.
+            code, _, err = run(
+                "--name",
+                "true",
+                "--dest",
+                tmp,
+                "--shape",
+                "plain-skill",
+                "--any-name",
+                "--description",
+                "Handles bools. Use when testing.",
+            )
+            self.assertEqual(code, 0, err)
+            code, data, _ = run("--check", Path(tmp) / "true", "--any-name")
+            self.assertEqual(code, 0, data)
+
+            # --any-name and --outside-bmad are mutually exclusive.
+            res = subprocess.run(
+                [sys.executable, str(SCRIPT), "--check", str(skill), "--any-name", "--outside-bmad"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 2)
+
+            # A zero-byte SKILL.md must fail with frontmatter-missing, never pass ok: true.
+            empty = self.write_skill(tmp, "acme-empty", "")
+            code, data, _ = run("--check", empty, "--outside-bmad")
+            self.assertEqual(code, 1)
+            self.assertIn("frontmatter-missing", rules(data))
 
 
 if __name__ == "__main__":

@@ -1,18 +1,6 @@
 # Multi-skill module
 
-A `bmod-<code>/` record folder beside the skills it ships, and a `[skill]` `bmod.toml` in each of them. The record is inert: `bmad` reads it for setup, help, the roster and update checks.
-
-## The module plan
-
-Present it under that title before any member is built:
-
-- The code, and the folder the record and its members will live in.
-- Each member: its name, one line on what it gets done, and its shape.
-- The config questions the members share, each with `key`, `prompt`, `default` and `scope`, and the members that read it. A value several members read is one question.
-- The roster: each agent member's `name`, `title` and `icon`, and any group of agents the user wants to meet together in party mode.
-- The build order: a member that others invoke comes before them.
-
-The first member's execution plan adds the record, written from the module plan with `skills` holding only the members built so far. Every member registers as a member of `bmod-<code>` and joins the record as Joining an existing record says, so none passes through the single-skill form.
+A `bmod-<code>/` record folder beside the skills it ships, and a `[skill]` `bmod.toml` in each of them. The record is inert: `bmad` reads it for setup, help, the roster and update checks. Bare paths resolve from `{skill-root}`.
 
 ## Files
 
@@ -26,7 +14,7 @@ The record, `bmod-<code>/`:
 - `doc-templates/`, only when the module ships document templates for `bmad-facilitate`: one `template-<id>.md` per template, its frontmatter carrying `template: <id>` and, when a member offers it, `agents:` naming the members that do, with any rubric beside it. `shapes/document-template/shape.md` has the rest.
 - `migration-<n>.toml`, only when a new version must change files in users' projects; `bmad migrate` runs them in `<n>` order. Ask the user for its contents.
 
-Each member: `bmod.toml` from `shapes/multi-skill-module/assets/member-bmod-template.toml`, with `bmod = "bmod-<code>"`, `source` equal to the record's `update_source`, `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`), and its own `required_skills`, `recommended_skills` and `scripts` (files it ships into `_bmad/scripts`) when it has them.
+Each member: `bmod.toml` from `shapes/multi-skill-module/assets/member-bmod-template.toml`, with `bmod = "bmod-<code>"`, `source` equal to the record's `update_source`, `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`), and its own `required_skills`, `recommended_skills` and `scripts` (files it ships into `_bmad/<code>/scripts/`) when it has them.
 
 A skill belongs to one module; a skill it uses from another module is a dependency entry, not a member.
 
@@ -52,4 +40,4 @@ A single-skill module has no record folder yet, so build one before anything joi
 - Roster `[[members]]`: `code`, `skill`, `name`, `icon`, `title`, `persona`, copied from the agent's `customize.toml`. A member without `skill` is a guest who exists only in `[[groups]]`. A group the plan names is a `[[groups]]` entry (`--true group`): `id`, `name`, a one-line `scene`, its `members` by code, and `memory = true` only when the user wants the party to remember past sessions.
 - Help serves both the `bmad` help agent and specialist agents querying `knowledge.py`. Keep `help/routing.toml` focused on module rules, altitudes/states, and disambiguations (not 1:1 copies of `[skill.help]`), keep `when:` cues crisp, and leave out install mechanics and manifest keys.
 
-Fill a template with `uv run "{skill-root}/scripts/process_template.py" <template> -o <dest> --var key=value ... --true <condition> ...`; a `{if-X}...{/if-X}` block survives only when `--true X` is given, and `{project-root}` passes through untouched.
+Fill a template with `uv run "{skill-root}/scripts/process_template.py" "{skill-root}/<template>" -o <dest> --var key=value ... --true <condition> ...`; a `{if-X}...{/if-X}` block survives only when `--true X` is given, and `{project-root}` passes through untouched.

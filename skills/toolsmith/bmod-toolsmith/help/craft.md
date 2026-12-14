@@ -10,7 +10,8 @@ related: [toolsmith/shapes, toolsmith/modes-and-approaches, bmad-eval/evals]
 ## Progressive disclosure & prose
 
 - Budget what **one run loads**, not total repo bytes. Keep `SKILL.md` focused on what every run needs; move branch-only procedures into flat `references/` loaded on demand (`one level deep` — a reference never loads another).
-- Never repeat "when to use" inside the body; cut anything a capable model does unasked; keep one topic per paragraph and one-sentence leads. Every prompt file (`SKILL.md`, `references/`, model-read templates) faces the same bar.
+- Never repeat "when to use" inside the body; cut anything a capable model does unasked; keep one topic per paragraph and one-sentence leads. State concrete actors, conditions, and actions plainly — no LLM slop, coined jargon, gratuitous metaphors, or hollow aphorisms. Every prompt file (`SKILL.md`, `references/`, model-read templates, and agent `customize.toml` persona fields) faces the same bar.
+- Apply pragmatic ASD-STE100 clarity inside prompts (active voice naming the actor, direct verbs over nominalizations, concrete bounds over `gracefully`/`as needed`, explicit nouns over ambiguous `it`/`this`) and observable EARS-style triggers (`When`/`While`/`If`) on hard failure rules without forcing `shall` across whole skills. Recommend full EARS + pragmatic ASD-STE100 as the output contract for skills that emit specs, requirements, or policies — never for narrative or creative outputs.
 
 ## Descriptions & triggers
 
