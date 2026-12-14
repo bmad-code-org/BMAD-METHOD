@@ -258,9 +258,11 @@ def _escape_cell(value: object) -> str:
     return " ".join(str(value or "").split()).replace("|", r"\|")
 
 
-def capability_rows(folder: Path, label: str, skip: set[str]) -> tuple[dict[str, tuple[dict, str]], list[str]]:
-    """Capability files in folder by `code`, and the files whose frontmatter keeps them out of the table."""
-    found, problems = {}, []
+def capability_rows(
+    folder: Path, label: str, skip: set[str]
+) -> tuple[dict[str, tuple[dict, str]], list[str], list[str]]:
+    """Capability files in folder by `code`, rejected files, and duplicate-code warnings."""
+    found, problems, warnings = {}, [], []
     paths = (
         sorted((p for p in folder.glob("*.md") if p.is_file()), key=lambda p: p.as_posix()) if folder.is_dir() else []
     )
@@ -276,16 +278,18 @@ def capability_rows(folder: Path, label: str, skip: set[str]) -> tuple[dict[str,
         has_name = isinstance(meta.get("name"), str) and bool(meta["name"].strip())
         if code and (has_name or is_true(meta.get("retired"))):
             if code in found:
-                problems.append(f"{source}: duplicate capability code `{code}` (already defined by {found[code][1]})")
+                warnings.append(f"{source}: duplicate capability code `{code}` replaces {found[code][1]}")
             found[code] = (meta, source)
         elif code or has_name or raw_code is not None or meta.get("name") is not None:
             problems.append(f"{source}: its frontmatter needs both `name` and `code`")
-    return found, problems
+    return found, problems, warnings
 
 
 def emit_capabilities(sanctum: Path) -> None:
-    built_in, built_in_problems = capability_rows(SKILL_ROOT / "references", "references", SKILL_ONLY_FILES)
-    learned, learned_problems = capability_rows(sanctum / "capabilities", "capabilities", set())
+    built_in, built_in_problems, built_in_warnings = capability_rows(
+        SKILL_ROOT / "references", "references", SKILL_ONLY_FILES
+    )
+    learned, learned_problems, learned_warnings = capability_rows(sanctum / "capabilities", "capabilities", set())
     rows = []
     for code, (meta, source) in {**built_in, **learned}.items():
         if is_true(meta.get("retired")):
@@ -305,6 +309,10 @@ def emit_capabilities(sanctum: Path) -> None:
     if problems:
         print("Not listed, and replacing or retiring nothing:")
         print("\n".join(f"  {problem}" for problem in problems))
+    warnings = built_in_warnings + learned_warnings
+    if warnings:
+        print("Duplicate capability codes (later entry took effect):")
+        print("\n".join(f"  {warning}" for warning in warnings))
 
 
 def _is_under_any(candidate: Path, roots: set[Path]) -> bool:
@@ -516,6 +524,16 @@ def main() -> int:
         print("First Breath is not finished, and it needs your owner. A Pulse does nothing until then: exit.")
         return 0
     if not born:
+        unfinished_texts: list[tuple[str, str]] = []
+        if not missing:
+            try:
+                unfinished_texts = [
+                    (name, (sanctum / name).read_text(encoding="utf-8-sig", errors="replace").rstrip())
+                    for name in IDENTITY_FILES
+                ]
+            except OSError as exc:
+                print(f"Cannot read required identity file in {sanctum}: {exc}", file=sys.stderr)
+                return 1
         print("MODE: FIRST_BREATH")
         if missing and sanctum.is_dir():
             print(f"INCOMPLETE SANCTUM at {sanctum}: missing {', '.join(missing)}")
@@ -525,8 +543,9 @@ def main() -> int:
             print(f"UNFINISHED BIRTH at {sanctum}: your sanctum exists but memory/.born does not.")
         print(f"This is your one birth. Load {SKILL_ROOT / 'references' / 'first-breath.md'} and follow it to the end.")
         if not missing:
-            for name in IDENTITY_FILES:
-                emit(sanctum / name)
+            for name, text in unfinished_texts:
+                print(f"\n===== {name} =====")
+                print(text)
             if (sanctum / "PULSE.md").is_file():
                 emit(sanctum / "PULSE.md")
             emit_open_questions(sanctum)
@@ -534,10 +553,19 @@ def main() -> int:
         emit_dominion(project_root)
         return 0
 
+    try:
+        identity_texts = [
+            (name, (sanctum / name).read_text(encoding="utf-8-sig", errors="replace").rstrip())
+            for name in IDENTITY_FILES
+        ]
+    except OSError as exc:
+        print(f"Cannot read required identity file in {sanctum}: {exc}", file=sys.stderr)
+        return 1
     print("MODE: PULSE" if pulse else "MODE: WAKING")
     print(f"Sanctum: {sanctum}")
-    for name in IDENTITY_FILES:
-        emit(sanctum / name)
+    for name, text in identity_texts:
+        print(f"\n===== {name} =====")
+        print(text)
     emit_capabilities(sanctum)
     if pulse and (sanctum / "PULSE.md").is_file():
         emit(sanctum / "PULSE.md")

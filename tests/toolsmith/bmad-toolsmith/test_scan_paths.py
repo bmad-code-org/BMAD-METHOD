@@ -541,6 +541,36 @@ class ScanPathsTest(unittest.TestCase):
                 1,
             )
 
+    @unittest.skipIf(sys.platform == "win32", "Windows ignores POSIX chmod 0o000")
+    def test_unreadable_markdown_and_customize_report_findings(self):
+        import os
+
+        if os.geteuid() == 0:
+            self.skipTest("root bypasses chmod 0o000")
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                {
+                    "SKILL.md": "---\nname: bmad-demo\ndescription: 'Demo. Use when testing.'\n---\n\nBody.\n",
+                    "references/locked.md": "Body.\n",
+                    "customize.toml": '[workflow]\nx = "1"\n',
+                },
+            )
+            locked = skill / "references" / "locked.md"
+            custom = skill / "customize.toml"
+            locked.chmod(0o000)
+            custom.chmod(0o000)
+            try:
+                code, data = scan(skill)
+            finally:
+                locked.chmod(0o600)
+                custom.chmod(0o600)
+            self.assertEqual(code, 1)
+            self.assertEqual(
+                rules(data),
+                [("customize.toml", "file-unreadable"), ("references/locked.md", "file-unreadable")],
+            )
+
     def test_not_a_directory(self):
         res = subprocess.run([sys.executable, str(SCRIPT), "/nonexistent"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 2)

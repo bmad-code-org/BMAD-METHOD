@@ -556,6 +556,33 @@ class PrepassTest(unittest.TestCase):
             self.assertEqual(unknown, [])
             self.assertIn("error", data["triggers"])
 
+    def test_unclosed_jinja_is_linear_and_loop_bindings_stay_scoped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            unclosed = "{{" + '"a"' * 40
+            non_rendered = make_skill(Path(tmp), name="bmad-unclosed", body=f"Pasted: {unclosed}\n")
+            self.assertEqual(prepass(non_rendered)["customize_findings"], [])
+
+            rendered = make_skill(
+                Path(tmp),
+                name="bmad-scoped",
+                body='Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.\n',
+                files={
+                    "customize.toml": '[workflow]\nsecret = "x"\n',
+                    "assets/out-template.md": (
+                        "{% for workflow in [] %}{{ workflow.label }}{% endfor %}\n{{ workflow.secret }}\n"
+                    ),
+                },
+            )
+            tpl_hits = [
+                (f["location"], f["detail"])
+                for f in prepass(rendered)["customize_findings"]
+                if f["rule"] == "template-has-runtime-vars"
+            ]
+            self.assertEqual(
+                tpl_hits,
+                [("assets/out-template.md:2", "workflow.secret inside a file named template")],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -572,6 +572,28 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertFalse(self.sanctum.exists())
 
+    def test_duplicate_capability_prints_separate_warning_and_unreadable_identity_fails(self):
+        self.birth()
+        learned = self.sanctum / "capabilities"
+        capability(learned, "a-dup.md", "DUP", "First")
+        capability(learned, "b-dup.md", "DUP", "Second")
+        out = run(self.wake, self.project).stdout
+        cap_section = self.capabilities_section(out)
+        self.assertIn("| [DUP] | Second |", cap_section)
+        self.assertIn("Duplicate capability codes", cap_section)
+        self.assertNotIn("Not listed, and replacing or retiring nothing:", cap_section)
+
+        if sys.platform != "win32" and os.geteuid() != 0:
+            creed = self.sanctum / "CREED.md"
+            creed.chmod(0o000)
+            try:
+                res = run(self.wake, self.project)
+            finally:
+                creed.chmod(0o600)
+            self.assertEqual(res.returncode, 1)
+            self.assertNotIn("MODE: WAKING", res.stdout)
+            self.assertIn("Cannot read required identity file", res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

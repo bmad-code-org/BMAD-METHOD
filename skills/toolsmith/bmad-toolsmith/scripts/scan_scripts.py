@@ -175,8 +175,6 @@ def _is_win32_reconfigure_guard(stmt: ast.stmt) -> bool:
 
 def is_refusal(stmt: ast.stmt) -> bool:
     """`sys.exit("...")`, `exit("...")` or `raise SystemExit("...")`: a library that will not run on its own."""
-    if _is_win32_reconfigure_guard(stmt):
-        return True
     call = stmt.exc if isinstance(stmt, ast.Raise) else stmt.value if isinstance(stmt, ast.Expr) else None
     if not isinstance(call, ast.Call) or call.keywords or len(call.args) != 1:
         return False
@@ -206,8 +204,12 @@ def has_entry_point(tree: ast.Module) -> bool:
             sides = (node.test.left, node.test.comparators[0])
             has_name = any(isinstance(s, ast.Name) and s.id == "__name__" for s in sides)
             has_main = any(isinstance(s, ast.Constant) and s.value == "__main__" for s in sides)
-            if has_name and has_main and not all(is_refusal(stmt) for stmt in node.body):
-                return True
+            if has_name and has_main:
+                is_refusal_only = any(is_refusal(s) for s in node.body) and all(
+                    is_refusal(s) or _is_win32_reconfigure_guard(s) for s in node.body
+                )
+                if not is_refusal_only:
+                    return True
     return False
 
 

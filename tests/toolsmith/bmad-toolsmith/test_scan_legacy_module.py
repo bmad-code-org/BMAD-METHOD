@@ -283,6 +283,31 @@ class ScanLegacyModuleTest(unittest.TestCase):
             self.assertEqual(data["files_to_delete"], ["assets/module-setup.md", "assets/module.yaml"])
             self.assertEqual(data["module"]["version"], "2026-10-01")
 
+    @unittest.skipIf(sys.platform == "win32", "Windows ignores POSIX chmod 0o000")
+    def test_unreadable_retained_member_file_exits_nonzero(self):
+        import os
+
+        if os.geteuid() == 0:
+            self.skipTest("root bypasses chmod 0o000")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "acme"
+            write(
+                root,
+                {
+                    "module.yaml": "code: acme\nname: Acme\nmodule_version: 1.0.0\n",
+                    "acme-one/SKILL.md": "---\nname: acme-one\ndescription: 'One.'\n---\n\nBody.\n",
+                },
+            )
+            locked = root / "acme-one" / "SKILL.md"
+            locked.chmod(0o000)
+            try:
+                code, data, err = run(root)
+            finally:
+                locked.chmod(0o600)
+            self.assertEqual(code, 1)
+            self.assertIsNone(data)
+            self.assertIn("acme-one/SKILL.md", err)
+
     def test_invalid_or_non_mapping_module_yaml_exits_nonzero(self):
         for label, body in (("empty", ""), ("list", "- a\n- b\n"), ("syntax", "code: [unclosed\n")):
             with self.subTest(label), tempfile.TemporaryDirectory() as tmp:

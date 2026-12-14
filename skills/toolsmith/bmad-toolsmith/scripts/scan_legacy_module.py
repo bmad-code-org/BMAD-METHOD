@@ -233,8 +233,8 @@ def scan(root: Path) -> dict | None:
         skill = skill_of(root, path, skills)
         try:
             text = path.read_text(encoding="utf-8-sig", errors="replace")
-        except OSError:
-            continue
+        except OSError as exc:
+            raise ValueError(f"{relative} is not readable: {exc}") from exc
         for number, line in enumerate(text.splitlines(), 1):
             if read_re.search(line):
                 reads.append({"skill": skill, "path": relative, "line": number, "text": line.strip()[:200]})

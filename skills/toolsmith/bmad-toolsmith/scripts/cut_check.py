@@ -50,7 +50,8 @@ HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", re.MULTILIN
 JINJA_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
 ROOT_PATH_RE = re.compile(r"\{(?:skill-root|project-root)\}[^\s`'\"()<>\[\],;]*")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
-FENCE_LINE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\r\n]*)$")
+FENCE_LINE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)$")
+CLOSE_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 CODE_SPAN_RE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 REL_REF_RE = re.compile(r"^([^\s`]+/[^\s`]+\.[A-Za-z0-9]{1,8})$")
 SIBLING_REF_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]{1,8})$")
@@ -91,8 +92,8 @@ def blank_fences(text: str) -> str:
         eol = line[len(stripped) :]
         if fence:
             out.append(" " * len(stripped) + eol)
-            close = stripped.strip(" \t")
-            if len(close) >= len(fence) and set(close) == {fence[0]}:
+            close_match = CLOSE_FENCE_RE.match(stripped)
+            if close_match and close_match.group(1)[0] == fence[0] and len(close_match.group(1)) >= len(fence):
                 fence = ""
             continue
         match = FENCE_LINE_RE.match(stripped)

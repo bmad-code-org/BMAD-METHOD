@@ -226,6 +226,56 @@ class DigestLogsTest(unittest.TestCase):
             self.assertEqual(claude["skills_invoked"], ["bmad-review"])
             self.assertIn("Audit line\u2028break", claude["turns"][0]["user"])
 
+    def test_command_args_move_to_patch_and_filename_date_precedence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "archive" / "2026-01-01"
+            archive.mkdir(parents=True)
+            log = archive / "2026-10-09-session.jsonl"
+            log.write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "type": "user",
+                                "message": {
+                                    "role": "user",
+                                    "content": (
+                                        "<command-name>/bmad-review</command-name>"
+                                        "<command-message>bmad-review</command-message>"
+                                        "<command-args>check src/auth.py</command-args>"
+                                    ),
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "type": "response_item",
+                                "payload": {
+                                    "type": "custom_tool_call",
+                                    "name": "apply_patch",
+                                    "input": (
+                                        "*** Begin Patch\n"
+                                        "*** Update File: src/old.py\n"
+                                        "*** Move to: src/new.py\n"
+                                        "*** End Patch\n"
+                                    ),
+                                },
+                            }
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            code, data, err = run(root, "--since", "2026-10-08")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len(data["sessions"]), 1)
+            session = data["sessions"][0]
+            self.assertEqual(session["skills_invoked"], ["bmad-review"])
+            self.assertEqual(session["turns"][0]["user"], "check src/auth.py")
+            self.assertEqual(session["files_touched"], ["src/new.py", "src/old.py"])
+
 
 if __name__ == "__main__":
     unittest.main()

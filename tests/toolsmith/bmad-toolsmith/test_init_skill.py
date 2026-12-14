@@ -550,6 +550,12 @@ class CheckTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 2)
 
+            # A zero-byte SKILL.md must fail with frontmatter-missing, never pass ok: true.
+            empty = self.write_skill(tmp, "acme-empty", "")
+            code, data, _ = run("--check", empty, "--outside-bmad")
+            self.assertEqual(code, 1)
+            self.assertIn("frontmatter-missing", rules(data))
+
 
 if __name__ == "__main__":
     unittest.main()

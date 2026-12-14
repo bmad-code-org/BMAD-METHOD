@@ -31,6 +31,7 @@ Rules, each a `rule` value in the findings:
                      as the fix). Pass `--allow retired-skill` when a skill names retired skills on purpose
   eval-json-invalid  a JSON file under the skill's evals folder that fails to parse
   manifest-invalid   a `bmod.toml` or `retired.toml` file read during scanning that cannot be read or fails to parse
+  file-unreadable    a Markdown file or `customize.toml` that exists but cannot be read
 
 Fenced code blocks are checked for bare-script-call, installed-path, absolute-path, old-module-format, python-call
 and `{skill-root}/...` paths (a wrong example teaches the wrong call), and skipped for backticked bare paths.
@@ -125,6 +126,7 @@ RULES = {
     "retired-skill",
     "eval-json-invalid",
     "manifest-invalid",
+    "file-unreadable",
 }
 BMAD_RUNTIME_DIRS = {"scripts", "config", "custom", "memory", "render", "_config", "knowledge"}
 
@@ -838,7 +840,8 @@ def scan_skill(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
         rel = path.relative_to(skill_root)
         try:
             content = path.read_text(encoding="utf-8-sig", errors="replace")
-        except OSError:
+        except OSError as err:
+            findings.append(finding(rel.as_posix(), 1, "file-unreadable", str(err), "make the file readable"))
             continue
         findings.extend(_scan_text(content, rel, skill_root, retired))
     customize = skill_root / "customize.toml"
@@ -847,7 +850,8 @@ def scan_skill(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
         rel = Path("customize.toml")
         try:
             raw_customize = customize.read_text(encoding="utf-8-sig", errors="replace")
-        except OSError:
+        except OSError as err:
+            findings.append(finding("customize.toml", 1, "file-unreadable", str(err), "make customize.toml readable"))
             raw_customize = ""
         for start_line, value in _iter_toml_strings(raw_customize):
             findings.extend(_scan_text(value, rel, skill_root, retired, line_offset=start_line - 1))

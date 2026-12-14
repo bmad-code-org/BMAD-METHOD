@@ -3,7 +3,7 @@
 Lane: the `customize.toml` surface and its wiring, per the standards' customize.toml section. The bar: every declared value reaches the place it changes; every value a team would override is declared. `customize_findings` in the pre-pass holds the structural checks; each rule below names its own.
 
 - Persona keys in `[workflow]` (`persona-in-workflow`) or keys in `[agent]` not listed in standards (`unknown-agent-key`): high.
-- Not resolved: `missing-resolver-call` (no `resolve_customization.py` call in a non-rendered skill with `customize.toml`) or `unknown-token` (any `{workflow.<key>}` / `{agent.<key>}`, or Jinja `workflow.<key>` / `agent.<key>` in a rendered skill, naming an undeclared key): high.
+- Not resolved: in a non-rendered skill with `customize.toml`, `missing-resolver-call` or activation not actually invoking `resolve_customization.py` (pre-pass checks text presence, not an executable call); or `unknown-token` (any `{workflow.<key>}` / `{agent.<key>}`, or Jinja `workflow.<key>` / `agent.<key>` in a rendered skill, naming an undeclared key): high.
 - Declared and hardcoded: a declared key no file inserts, as `{workflow.<key>}` or, in a rendered skill or agent, `{{ workflow.<key> }}` (`unread-key`): high.
 - Hardcoded values a team would override (`<purpose>_output_path`, a template path, a completion hook): low each, medium at two or more.
 - Array-of-tables entries without `code` or `id` (`entry-without-id`), or mixing the two (`mixed-id-keys`): medium.

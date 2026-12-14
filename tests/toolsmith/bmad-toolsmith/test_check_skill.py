@@ -284,6 +284,41 @@ class CheckSkillTest(unittest.TestCase):
             self.assertEqual(len(data["tests"]), 1)
             self.assertTrue(data["tests"][0]["ok"], data["tests"])
 
+    def test_standalone_single_skill_module_and_modern_setup_skill(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Standalone single-skill module outside any `skills/` directory validates cleanly with or without --project-root.
+            single = root / "acme-tool"
+            (single / "help").mkdir(parents=True)
+            (single / "SKILL.md").write_text(
+                "---\nname: acme-tool\ndescription: 'Tool. Use when testing.'\n---\n\nBody.\n", encoding="utf-8"
+            )
+            (single / "help" / "routing.toml").write_text('[module]\nrole = "Acme tool."\n', encoding="utf-8")
+            (single / "bmod.toml").write_text(
+                '[bmod]\ncode = "acmetool"\nversion = "1.0.0"\nupdate_source = "github:acme/tool"\n'
+                'pre_install_message = ""\npost_install_message = ""\n[skill]\n',
+                encoding="utf-8",
+            )
+            for extra in (("--project-root", root), ()):
+                code, data, err = run(single, *extra, "--outside-bmad")
+                self.assertEqual(code, 0, f"{extra}: {err} {data}")
+                self.assertIsNotNone(data["bmod_validation"])
+                self.assertTrue(data["bmod_validation"]["ok"], data["bmod_validation"])
+
+            # A modern plain skill ending in `-setup` without legacy files is NOT classified as legacy_module.
+            repo = root / "modern-repo"
+            (repo / ".git").mkdir(parents=True)
+            setup_skill = repo / "skills" / "acme" / "acme-setup"
+            setup_skill.mkdir(parents=True)
+            (setup_skill / "SKILL.md").write_text(
+                "---\nname: acme-setup\ndescription: 'Configures env. Use when asked.'\n---\n\nBody.\n",
+                encoding="utf-8",
+            )
+            code, data, err = run(repo, "--outside-bmad")
+            self.assertEqual(code, 0, err)
+            self.assertFalse(data["legacy_module"])
+            self.assertEqual([s["skill"] for s in data["skills"]], ["acme-setup"])
+
 
 if __name__ == "__main__":
     unittest.main()

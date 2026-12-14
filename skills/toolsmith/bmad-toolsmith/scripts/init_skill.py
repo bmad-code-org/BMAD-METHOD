@@ -383,14 +383,16 @@ def check(skill_dir: Path, any_name: bool, outside_bmad: bool = False) -> dict:
     if not skill_path.is_file():
         findings.append(finding("SKILL.md", 1, "skill-md-missing", "no SKILL.md", "create SKILL.md"))
     else:
+        read_error = False
         try:
             content = skill_path.read_text(encoding="utf-8", errors="replace")
         except OSError as err:
             findings.append(finding("SKILL.md", 1, "skill-md-missing", str(err), "ensure SKILL.md is readable"))
+            read_error = True
             content = ""
-        meta, body = parse_frontmatter(content) if content else (None, "")
+        meta, body = (None, "") if read_error else parse_frontmatter(content)
         if meta is None:
-            if content:
+            if not read_error:
                 findings.append(
                     finding("SKILL.md", 1, "frontmatter-missing", content[:80], "open with --- name/description ---")
                 )

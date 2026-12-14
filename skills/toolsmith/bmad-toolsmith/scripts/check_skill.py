@@ -58,6 +58,9 @@ def _search_root(target: Path) -> Path:
     )
 
 
+LEGACY_MERGE_SCRIPTS = ("merge-config.py", "merge-help-csv.py", "cleanup-legacy.py")
+
+
 def is_legacy_module(target: Path) -> bool:
     """Detect old-format modules at target or at any module/skill depth discovered under target."""
     if (
@@ -66,6 +69,7 @@ def is_legacy_module(target: Path) -> bool:
         or (target / "assets" / "module.yaml").is_file()
         or (target / "assets" / "module-help.csv").is_file()
         or (target / "assets" / "module-setup.md").is_file()
+        or any((target / "scripts" / name).is_file() for name in LEGACY_MERGE_SCRIPTS)
     ):
         return True
     if (target / "SKILL.md").is_file():
@@ -92,7 +96,7 @@ def is_legacy_module(target: Path) -> bool:
         ):
             return True
         if "SKILL.md" in files and (current / "SKILL.md").is_file():
-            if current.name.endswith("-setup") and "bmod.toml" not in files:
+            if any((current / "scripts" / name).is_file() for name in LEGACY_MERGE_SCRIPTS):
                 return True
             dirs[:] = []
             continue
@@ -404,15 +408,15 @@ def run_checks(
 
     bmod_validation = None
     bmod_failed = 0
-    if project_root is not None:
-        bmod_roots = _find_bmod_skills_roots(target, skills, project_root)
-        if bmod_roots:
-            # Never forward default project roots as trusted validator sources (validate_bmod guards against untrusted repos).
-            trusted_roots = roots or []
-            bmod_validation = run_validate_bmod(project_root, bmod_roots, trusted_roots)
-            if not bmod_validation["ok"]:
-                ok = False
-                bmod_failed = 1
+    bmod_roots = _find_bmod_skills_roots(target, skills, project_root)
+    if bmod_roots:
+        # Never forward default project roots as trusted validator sources (validate_bmod guards against untrusted repos).
+        trusted_roots = roots or []
+        effective_project_root = project_root if project_root is not None else bmod_roots[0].parent
+        bmod_validation = run_validate_bmod(effective_project_root, bmod_roots, trusted_roots)
+        if not bmod_validation["ok"]:
+            ok = False
+            bmod_failed = 1
 
     tests_failed = sum(1 for t in test_reports if not t["ok"])
     return {

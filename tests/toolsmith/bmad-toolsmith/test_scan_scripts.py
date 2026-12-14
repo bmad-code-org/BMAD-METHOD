@@ -233,11 +233,21 @@ class ScanScriptsTest(unittest.TestCase):
             HEADER + 'class C:\n    def exit(self, msg): pass\nif __name__ == "__main__":\n    C().exit("hi")\n'
         )
         bad_toml = "# /// script\n# requires-python = [broken\n# ///\nimport argparse\n"
+        reconfigure_only = (
+            HEADER + "import sys\n\nif __name__ == '__main__':\n"
+            "    if sys.platform == 'win32':\n"
+            "        sys.stdout.reconfigure(encoding='utf-8')\n"
+        )
         with tempfile.TemporaryDirectory() as tmp:
             skill = make_skill(
                 Path(tmp),
-                {"not_entry.py": not_entry, "fake.py": fake_refusal, "bad_toml.py": bad_toml},
-                ("test_crlf.py", "test_not_entry.py", "test_fake.py", "test_bad_toml.py"),
+                {
+                    "not_entry.py": not_entry,
+                    "fake.py": fake_refusal,
+                    "bad_toml.py": bad_toml,
+                    "reconfig.py": reconfigure_only,
+                },
+                ("test_crlf.py", "test_not_entry.py", "test_fake.py", "test_bad_toml.py", "test_reconfig.py"),
             )
             (skill / "scripts" / "crlf.py").write_bytes(crlf_single.encode("utf-8"))
             code, data = scan(skill)
@@ -245,7 +255,11 @@ class ScanScriptsTest(unittest.TestCase):
             found = sorted((f["path"], f["rule"]) for f in data["findings"])
             self.assertEqual(
                 found,
-                [("scripts/bad_toml.py", "pep723-floor"), ("scripts/fake.py", "argparse-missing")],
+                [
+                    ("scripts/bad_toml.py", "pep723-floor"),
+                    ("scripts/fake.py", "argparse-missing"),
+                    ("scripts/reconfig.py", "argparse-missing"),
+                ],
             )
 
     def test_not_a_directory(self):

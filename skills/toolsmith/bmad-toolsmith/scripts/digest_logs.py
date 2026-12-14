@@ -39,13 +39,14 @@ UNSUPPORTED_LOG_SUFFIXES = {".json", ".md", ".txt", ".log"}
 DATE_RE = re.compile(r"(\d{4})[-/](\d{2})[-/](\d{2})")
 SKILL_SLASH_RE = re.compile(r"(?:^|(?<=\s))/(bmad|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?=$|[\s,;:!?)])")
 COMMAND_NAME_RE = re.compile(r"<command-name>\s*/?([a-z][a-z0-9-]*)\s*</command-name>")
+COMMAND_ARGS_RE = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
 SYNTHETIC_TAG_RE = re.compile(
-    r"<(?:system-reminder|local-command-caveat|local-command-stdout|command-name|command-message|command-args)>"
+    r"<(?:system-reminder|local-command-caveat|local-command-stdout|command-name|command-message)>"
     r".*?"
-    r"</(?:system-reminder|local-command-caveat|local-command-stdout|command-name|command-message|command-args)>",
+    r"</(?:system-reminder|local-command-caveat|local-command-stdout|command-name|command-message)>",
     re.DOTALL,
 )
-PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Update|Add|Delete|Move to) File: (.+)$", re.MULTILINE)
+PATCH_FILE_RE = re.compile(r"^\*\*\* (?:(?:Update|Add|Delete) File|Move to): (.+)$", re.MULTILINE)
 FILE_ARG_KEYS = (
     "file_path",
     "path",
@@ -208,7 +209,8 @@ def _pick_raw_args(mapping: dict, primary: str, fallback: str) -> object:
 
 
 def _strip_synthetic_tags(text: str) -> str:
-    return SYNTHETIC_TAG_RE.sub("", text).strip()
+    unwrapped = COMMAND_ARGS_RE.sub(lambda m: m.group(1).strip(), text)
+    return SYNTHETIC_TAG_RE.sub("", unwrapped).strip()
 
 
 def extract_record(obj: dict) -> tuple[str | None, str, list[dict], list[str], str | None, str]:
@@ -376,7 +378,15 @@ def digest_file(path: Path, since: date | None, max_chars: int = 0) -> tuple[dic
         return None, "no recognized user/assistant turns"
 
     if since is not None:
-        session_date = latest_date or extract_date(first_ts) or extract_date(path.as_posix())
+        parent_dates = [
+            d for m in DATE_RE.finditer(path.parent.as_posix()) if (d := extract_date(m.group(0))) is not None
+        ]
+        session_date = (
+            latest_date
+            or extract_date(first_ts)
+            or extract_date(path.name)
+            or (parent_dates[-1] if parent_dates else None)
+        )
         if session_date is None:
             return None, "no timestamp or filename date for --since filter"
         if session_date < since:

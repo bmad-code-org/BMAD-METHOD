@@ -157,6 +157,14 @@ class CutCheckTest(unittest.TestCase):
             ["ref: format.md", "ref: scripts/run.sh"],
         )
 
+    def test_four_space_indented_backticks_do_not_close_fence(self):
+        before_text = "# X\n\n```md\n    ```\n## Still Inside Fence\n```\n\n## Real\n"
+        after_text = "# X\n\n## Real\n"
+        (self.before / "SKILL.md").write_text(before_text, encoding="utf-8")
+        (self.after / "SKILL.md").write_text(after_text, encoding="utf-8")
+        data = self.check()
+        self.assertEqual({f["path"]: f["lost"] for f in data["files"]}["SKILL.md"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

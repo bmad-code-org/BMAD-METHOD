@@ -92,14 +92,20 @@ def main(argv: list[str] | None = None) -> int:
     spec.loader.exec_module(module)
     if skills_dir is None:
         return int(module.main(["--project-root", str(project_root)]))
-    if skills_dir.name == "skills":
+    is_single_skill = (skills_dir / "SKILL.md").is_file() or (skills_dir / "bmod.toml").is_file()
+    if skills_dir.name == "skills" and not is_single_skill:
         return int(module.main(["--project-root", str(skills_dir.parent)]))
     with tempfile.TemporaryDirectory() as tmp:
-        staged = Path(tmp) / "skills"
+        staged_skills = Path(tmp) / "skills"
+        if is_single_skill:
+            staged_skills.mkdir()
+            target_link = staged_skills / skills_dir.name
+        else:
+            target_link = staged_skills
         try:
-            staged.symlink_to(skills_dir, target_is_directory=True)
+            target_link.symlink_to(skills_dir, target_is_directory=True)
         except OSError:
-            shutil.copytree(skills_dir, staged, symlinks=True)
+            shutil.copytree(skills_dir, target_link, symlinks=True)
         return int(module.main(["--project-root", tmp]))
 
 

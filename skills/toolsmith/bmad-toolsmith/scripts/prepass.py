@@ -96,15 +96,14 @@ FENCE_LINE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\r\n]*)$")
 LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 TOKEN_RE = re.compile(r"(?<!\{)\{(workflow|agent)\.([A-Za-z_][\w-]*)")
 JINJA_STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
-JINJA_CONSTRUCT_RE = re.compile(
-    r'\{\{(?:"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|.)*?\}\}|\{%(?:"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|.)*?%\}',
-    re.DOTALL,
-)
 JINJA_RAW_RE = re.compile(r"\{%-?\s*raw\s*-?%\}.*?\{%-?\s*endraw\s*-?%\}", re.DOTALL)
 JINJA_COMMENT_RE = re.compile(r"\{#.*?#\}", re.DOTALL)
 JINJA_REF_RE = re.compile(r"(?<![\w.])(workflow|agent)\.([A-Za-z_]\w*)")
 TEMPLATE_VAR_RE = re.compile(r"(?<![\w.])(config|workflow|agent)\.([A-Za-z_]\w*)")
 JINJA_BIND_RE = re.compile(r"\{%-?\s*(?:for\s+([\w\s,()]+?)\s+in\b|set\s+(\w+)\s*(?:=|-?%\}))")
+JINJA_FOR_RE = re.compile(r"^\{%-?\s*for\s+([\w\s,()]+?)\s+in\s+(.*?)\s*-?%\}$", re.DOTALL)
+JINJA_ENDFOR_RE = re.compile(r"^\{%-?\s*endfor\b")
+JINJA_SET_RE = re.compile(r"^\{%-?\s*set\s+(\w+)\s*(?:=(.*?))?\s*-?%\}$", re.DOTALL)
 INLINE_CODE_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 PERSONA_KEYS = {"identity", "communication_style", "principles"}
 ALLOWED_AGENT_KEYS = {
@@ -445,16 +444,71 @@ def _strip_toml_comments(raw: str) -> str:
     return "".join(out)
 
 
+def _iter_jinja_constructs(text: str) -> list[tuple[int, int, str]]:
+    """Linear-time scan for Jinja `{{ ... }}` and `{% ... %}` constructs, skipping quoted string literals."""
+    constructs: list[tuple[int, int, str]] = []
+    n = len(text)
+    i = 0
+    exhausted: set[str] = set()
+    while i < n - 1:
+        if text[i] == "{" and text[i + 1] in ("{", "%"):
+            close = "}}" if text[i + 1] == "{" else "%}"
+            if close in exhausted:
+                i += 2
+                continue
+            if text.find(close, i + 2) == -1:
+                exhausted.add(close)
+                i += 2
+                continue
+            start = i
+            j = i + 2
+            in_quote = ""
+            closed = False
+            while j < n:
+                ch = text[j]
+                if in_quote:
+                    if ch in "\r\n":
+                        in_quote = ""
+                        j += 1
+                        continue
+                    if ch == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if ch == in_quote:
+                        in_quote = ""
+                    j += 1
+                    continue
+                if ch in ('"', "'"):
+                    line_end = text.find("\n", j + 1)
+                    if text.find(ch, j + 1, n if line_end == -1 else line_end) != -1:
+                        in_quote = ch
+                        j += 1
+                        continue
+                if text[j : j + 2] == close:
+                    j += 2
+                    constructs.append((start, j, text[start:j]))
+                    i = j
+                    closed = True
+                    break
+                j += 1
+            if not closed:
+                exhausted.add(close)
+                i = start + 2
+            continue
+        i += 1
+    return constructs
+
+
 def jinja_tokens(text: str):
     """(offset, table, key) for each workflow.<key> or agent.<key> inside a Jinja construct, bound names skipped."""
     cleaned = _blank_jinja_raw_and_comments(text)
     bound = {name for m in JINJA_BIND_RE.finditer(cleaned) for name in re.findall(r"\w+", m.group(1) or m.group(2))}
-    for construct in JINJA_CONSTRUCT_RE.finditer(cleaned):
+    for start, _end, raw_construct in _iter_jinja_constructs(cleaned):
         # String literals name files, not keys: `rendered("workflow.md")`.
-        code = JINJA_STRING_RE.sub(lambda m: " " * len(m.group(0)), construct.group(0))
+        code = JINJA_STRING_RE.sub(lambda m: " " * len(m.group(0)), raw_construct)
         for ref in JINJA_REF_RE.finditer(code):
             if ref.group(1) not in bound:
-                yield construct.start() + ref.start(), ref.group(1), ref.group(2)
+                yield start + ref.start(), ref.group(1), ref.group(2)
 
 
 def _blank_non_executable_jinja(text: str) -> str:
@@ -488,6 +542,50 @@ def trigger_stats(root: Path, evals_dir: str | None) -> dict:
     positive = sum(1 for q in raw if isinstance(q, dict) and q.get("should_trigger") is True)
     negative = sum(1 for q in raw if isinstance(q, dict) and q.get("should_trigger") is False)
     return {"path": chosen.as_posix(), "exists": True, "positive": positive, "negative": negative}
+
+
+def _template_runtime_var_findings(where: str, text: str) -> list[dict]:
+    """Find `config.*`, `workflow.*`, or `agent.*` in a rendered template, respecting loop/set scope."""
+    # Jinja renders inside Markdown code fences and inline code spans too; only {% raw %} and {# #} suppress it.
+    masked = _blank_jinja_raw_and_comments(text)
+    found: list[dict] = []
+    set_vars: set[str] = set()
+    loop_stack: list[set[str]] = []
+
+    def check_expr(expr: str, base_offset: int) -> None:
+        code = JINJA_STRING_RE.sub(lambda m: " " * len(m.group(0)), expr)
+        for ref in TEMPLATE_VAR_RE.finditer(code):
+            name = ref.group(1)
+            if name in set_vars or any(name in frame for frame in loop_stack):
+                continue
+            offset = base_offset + ref.start()
+            found.append(
+                {
+                    "rule": "template-has-runtime-vars",
+                    "location": f"{where}:{text.count(chr(10), 0, offset) + 1}",
+                    "detail": f"{name}.{ref.group(2)} inside a file named template",
+                }
+            )
+
+    for start, _end, raw_construct in _iter_jinja_constructs(masked):
+        for_match = JINJA_FOR_RE.match(raw_construct)
+        if for_match:
+            check_expr(for_match.group(2), start + for_match.start(2))
+            loop_stack.append(set(re.findall(r"\w+", for_match.group(1))))
+            continue
+        if JINJA_ENDFOR_RE.match(raw_construct):
+            if loop_stack:
+                loop_stack.pop()
+            continue
+        set_match = JINJA_SET_RE.match(raw_construct)
+        if set_match:
+            if set_match.group(2) is not None:
+                check_expr(set_match.group(2), start + set_match.start(2))
+            target_scope = loop_stack[-1] if loop_stack else set_vars
+            target_scope.add(set_match.group(1))
+            continue
+        check_expr(raw_construct, start)
+    return found
 
 
 def customize_findings(
@@ -525,11 +623,11 @@ def customize_findings(
             add("missing-resolver-call", 1, "customize.toml exists but no prompt file calls resolve_customization.py")
         for where, text in prompt_texts.items():
             masked = _blank_non_executable_jinja(text)
-            for match in JINJA_CONSTRUCT_RE.finditer(masked):
+            for start, _end, raw_construct in _iter_jinja_constructs(masked):
                 add(
                     "jinja-without-renderer",
-                    text.count("\n", 0, match.start()) + 1,
-                    f"Jinja construct `{match.group(0)[:60]}` in a skill that does not call render_skill.py",
+                    text.count("\n", 0, start) + 1,
+                    f"Jinja construct `{raw_construct[:60]}` in a skill that does not call render_skill.py",
                     where,
                 )
     else:
@@ -537,23 +635,7 @@ def customize_findings(
             rel_path = Path(where)
             if rel_path.suffix.lower() != ".md" or where == "SKILL.md" or "template" not in rel_path.name.lower():
                 continue
-            # Jinja renders inside Markdown code fences and inline code spans too; only {% raw %} and {# #} suppress it.
-            masked = _blank_jinja_raw_and_comments(text)
-            bound = {
-                name for m in JINJA_BIND_RE.finditer(masked) for name in re.findall(r"\w+", m.group(1) or m.group(2))
-            }
-            for construct in JINJA_CONSTRUCT_RE.finditer(masked):
-                code = JINJA_STRING_RE.sub(lambda m: " " * len(m.group(0)), construct.group(0))
-                for ref in TEMPLATE_VAR_RE.finditer(code):
-                    if ref.group(1) in bound:
-                        continue
-                    offset = construct.start() + ref.start()
-                    add(
-                        "template-has-runtime-vars",
-                        text.count("\n", 0, offset) + 1,
-                        f"{ref.group(1)}.{ref.group(2)} inside a file named template",
-                        where,
-                    )
+            found.extend(_template_runtime_var_findings(where, text))
 
     workflow = data.get("workflow")
     if isinstance(workflow, dict):
