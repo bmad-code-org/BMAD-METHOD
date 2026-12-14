@@ -2,6 +2,7 @@
 bmod = "bmod-toolsmith"
 source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
 required_skills = ["bmad-eval", { skill = "bmad-facilitate", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+recommended_skills = [{ skill = "bmad-customize", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }, { skill = "bmad-project-context", source = "github:bmad-code-org/BMAD-METHOD/skills/method" }]
 
 [skill.help]
 persona = "Smithy, Toolsmith"

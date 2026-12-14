@@ -42,7 +42,12 @@ Say what to do instead of what to avoid, because a sentence about the wrong beha
 - Keep one topic to a paragraph, because a paragraph defines a rule's scope and packing several topics into one leaves the model guessing how far each rule reaches.
 - Number only true sequences: numbering tells the model that order matters, so use numbered steps when later steps depend on earlier ones, and unordered list items for independent checks.
 - End each step on something checkable rather than vague phrases like `"once it is clear"`, which let the model declare itself done early; name what must be true in terms the model can verify.
-- Use one term for one thing, picking a word the model already knows over a coined term and using that same word consistently.
+- Use one standard term for one thing: prefer words the model already knows over coined jargon, invented frameworks, or branded labels, keep the user's own domain terms intact, and reuse the same word consistently.
+- State the concrete mechanism instead of writing hollow aphorisms: name who acts, under what condition, and what changes rather than hiding a rule behind a tidy slogan.
+- Replace gratuitous metaphors (`spine`, `DNA`, `load-bearing`, `north star`, `silver bullet`, `tapestry`, `woven into`, `pillars`, `heavy lifting`, `landscape`) with literal operations, keeping only standard technical terms (`tree`, `pipeline`, `sandbox`) and one deliberate character reference in an agent's identity.
+- Cut LLM prose slop: drop hype adjectives (`robust`, `seamless`, `pivotal`), filler preambles, bold-slogan bullets followed by loose restatement, repeated `"X, not Y"` contrasts, and vague spatial verbs (`"sits beside"`, `"lives in"`) when a named actor and verb are clearer.
+- Use pragmatic ASD-STE100 clarity inside skill prose without a rigid word cap: write active voice naming who acts, use direct verbs (`validate the token`, not `perform validation of`), replace vague qualifiers (`appropriately`, `gracefully`, `as needed`) with concrete bounds, and repeat the noun when `it` or `this` is ambiguous.
+- State conditional failure rules with observable EARS-style clauses (`When <event>`, `While <state>`, `If <fault>`) paired with one concrete action, rather than forcing stiff `shall` phrasing across the whole skill. When a skill's output is a technical spec, ticket, or policy for coding agents or verifiers, use full EARS and pragmatic ASD-STE100 as its output contract — and skip both for persuasive, narrative, or creative outputs.
 - Keep an example only if it fixes a shape: a format line beats a worked sample, so try the rule alone first and keep only the smallest fragment that fixes what still goes wrong.
 
 Give exact steps only where a wrong move costs something:

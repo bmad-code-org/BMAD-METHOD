@@ -19,7 +19,7 @@ Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts 
 
 To start something new instead of modifying an existing skill, Smithy also supports `BUILD` (for a new skill, agent, module, or document template), `SCAFFOLD` (for boilerplate files you write yourself), and `LOGS` (to propose skills from past chat logs); see [Ways to Build a Skill](approaches.md). To measure a skill with baseline, variant, quality, trigger, or multi-skill `matrix` benchmarks, use `EVAL`; see [Eval Runner](bmad-eval.md).
 
-Edit, convert, package, and migrate end with Smithy's ship checks: validation, an offered trigger eval, and hand-off guidance. Convert also runs the review lenses over what Smithy wrote, while edit, package, and migrate offer a review. Review and validate are read-only, and cut runs validators before leaving the final commit to you.
+Edit, convert, package, and migrate end with Smithy's ship checks: validation, an offered trigger eval, and hand-off guidance. Convert runs the full review lenses over what Smithy wrote, edit runs a targeted leanness pass on the files it touched (plus trigger when frontmatter changes), and package and migrate offer a review. Review and validate are read-only, and cut runs validators before leaving the final commit to you.
 
 ## Edit
 
@@ -55,7 +55,7 @@ A script measures the skill first, and then five review lenses read every file i
 | --- | --- |
 | Architecture | Files, paths, shape, and registration |
 | Determinism | What should be a script versus what belongs in prose |
-| Leanness | Instructions a capable model already follows unasked, plus duplication |
+| Leanness | Instructions a capable model already follows unasked, duplication, LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms |
 | Customization | Settings that reach nothing, and overrides that cannot land |
 | Trigger | Description phrases that miss real prompts or fire on near misses |
 
@@ -63,7 +63,7 @@ Findings appear both in chat and in a saved report inside Smithy's reports folde
 
 ## Cut
 
-Cut tightens a skill's prose into fewer tokens without losing a single rule. Use it on a skill imported from elsewhere or one that has grown over time. A lean skill comes back nearly unchanged, while a wordy one shrinks substantially.
+Cut tightens a skill's prose into fewer plain words — stripping LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms alongside bloat — without losing a single rule. Use it on a skill imported from elsewhere or one that has grown over time. A lean, plain skill comes back nearly unchanged, while a wordy one shrinks substantially.
 
 ```text
 Cut this skill down. Keep the safety section word for word.

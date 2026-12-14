@@ -70,7 +70,7 @@ Workspace folders that are identical across every install are declared as `[[age
 
 ## Startup Cost and Selective Loading
 
-On every startup, `scripts/wake.py` loads only the agent's small identity files (`PERSONA.md`, `CREED.md`, `BOND.md`, `HOW-I-REMEMBER.md`), its capability list, and a generated directory map of its memory and workspace files. Individual subject notes are read on demand only when the conversation reaches them, so startup token cost stays flat even after months of accumulated notes.
+On every startup, `scripts/wake.py` loads only the agent's small identity files (`PERSONA.md`, `CREED.md`, `BOND.md`, `HOW-I-REMEMBER.md`, `CAPABILITIES.md`), its capability list, and a generated directory map of its memory and workspace files. Individual subject notes are read on demand only when the conversation reaches them, so startup token cost stays flat even after months of accumulated notes.
 
 ## Memory Organization and Consolidation
 

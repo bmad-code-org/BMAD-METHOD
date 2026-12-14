@@ -34,7 +34,7 @@ legacy_reads lists every line that names _bmad/config.yaml, _bmad/<code>/config.
 module.yaml, module-help.csv, module-setup.md, a bmad-*-setup skill or the module's own setup skill.
 legacy_placeholders lists every `{key}` naming a v6 config value v7 does not provide (V6_ONLY_CONFIG_KEYS),
 one entry per use. Both cover the .md, .toml, .yaml, .yml, .json and .py files outside files_to_delete.
-Exit 0 on success, 1 when no module.yaml is found, 2 on a usage error.
+Exit 0 on success, 1 when no module.yaml is found or module.yaml is not a valid YAML mapping, 2 on a usage error.
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -71,8 +72,9 @@ LEGACY_FILE_NAMES = {
     "bmad-manifest.json",
 }
 LEGACY_READ_RE = re.compile(
-    r"_bmad/(?:[a-z0-9_-]+/)?config\.yaml|config\.user\.yaml|\bmodule\.yaml|module-help\.csv|module-setup\.md"
-    r"|\bbmad-[a-z0-9-]+-setup\b"
+    r"(?<![\w.-])_bmad/(?:[a-z0-9_-]+/)?config\.yaml(?![\w-])(?!\.[A-Za-z0-9_])"
+    r"|(?<![\w-])(?:config\.user\.yaml|module\.yaml|module-help\.csv|module-setup\.md)(?![\w-])(?!\.[A-Za-z0-9_])"
+    r"|(?<![\w-])bmad-[a-z0-9-]+-setup(?![\w-])"
 )
 SCANNED_SUFFIXES = {".md", ".toml", ".yaml", ".yml", ".json", ".py"}
 # v6 config keys that v7 does not provide, with the v6 module that declared each. The list is
@@ -94,9 +96,14 @@ PLACEHOLDER_RE = re.compile(r"\{(" + "|".join(V6_ONLY_CONFIG_KEYS) + r")\}")
 
 def walk(root: Path):
     # Path order is case-insensitive on Windows; sort the POSIX string so output matches everywhere.
-    for path in sorted(root.rglob("*"), key=lambda p: p.as_posix()):
-        if path.is_file() and not any(part in SKIP_DIRS for part in path.relative_to(root).parts):
-            yield path
+    found: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        for fname in sorted(filenames):
+            path = Path(dirpath) / fname
+            if path.is_file():
+                found.append(path)
+    yield from sorted(found, key=lambda p: p.as_posix())
 
 
 def find_one(root: Path, name: str) -> Path | None:
@@ -110,8 +117,19 @@ def rel(root: Path, path: Path) -> str:
 
 
 def load_module_yaml(path: Path) -> dict:
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return data if isinstance(data, dict) else {}
+    try:
+        raw = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"{path} is not readable: {exc}") from exc
+    try:
+        data = yaml.safe_load(raw)
+    except yaml.YAMLError as exc:
+        detail = str(exc).splitlines()[0]
+        raise ValueError(f"{path} is not a valid YAML mapping: {detail}") from exc
+    if not isinstance(data, dict):
+        kind = "empty" if data is None else type(data).__name__
+        raise ValueError(f"{path} is not a valid YAML mapping (got {kind})")
+    return data
 
 
 def config_key(key: str, spec: dict) -> dict:
@@ -145,10 +163,13 @@ def config_key(key: str, spec: dict) -> dict:
 def read_help_rows(path: Path | None) -> list[dict]:
     if path is None:
         return []
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        rows = list(csv.DictReader(handle))
+    try:
+        with path.open(encoding="utf-8-sig", errors="replace", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    except (OSError, csv.Error) as exc:
+        raise ValueError(f"{path} is not a readable CSV: {exc}") from exc
     return [
-        {"skill": row.get("skill", ""), **{k: v for k, v in row.items() if k != "skill" and k is not None}}
+        {"skill": row.get("skill") or "", **{k: v for k, v in row.items() if k != "skill" and k is not None}}
         for row in rows
     ]
 
@@ -165,6 +186,7 @@ def skill_of(root: Path, path: Path, skills: list[Path]) -> str:
 
 
 def scan(root: Path) -> dict | None:
+    root = root.resolve()
     module_yaml = find_one(root, "module.yaml")
     if module_yaml is None:
         return None
@@ -172,38 +194,48 @@ def scan(root: Path) -> dict | None:
     help_csv = find_one(root, "module-help.csv")
     skills = skill_dirs(root)
 
-    setup_skill = next((s.name for s in skills if s.name.endswith("-setup")), None)
+    # A single-skill module whose own folder happens to end in `-setup` is the module itself, never deletable.
+    setup_dir = next((s for s in skills if s != root and s.name.endswith("-setup")), None)
+    setup_skill = setup_dir.name if setup_dir is not None else None
     module_setup = find_one(root, "module-setup.md")
 
     to_delete: set[str] = set()
     for path in walk(root):
         if path.name in LEGACY_FILE_NAMES:
             to_delete.add(rel(root, path))
-    if setup_skill:
-        setup_dir = next(s for s in skills if s.name == setup_skill)
-        to_delete = {p for p in to_delete if not p.startswith(rel(root, setup_dir) + "/")}
-        to_delete.add(rel(root, setup_dir) + "/")
+    setup_prefix = ""
+    if setup_dir is not None:
+        setup_prefix = rel(root, setup_dir) + "/"
+        to_delete = {p for p in to_delete if not p.startswith(setup_prefix)}
+        to_delete.add(setup_prefix)
     if module_setup is not None:
-        to_delete.add(rel(root, module_setup))
+        rel_setup = rel(root, module_setup)
+        if not setup_prefix or not rel_setup.startswith(setup_prefix):
+            to_delete.add(rel_setup)
 
     own_keys = {k for k, v in meta.items() if k not in MODULE_META_KEYS and isinstance(v, dict) and "prompt" in v}
-    code = str(meta.get("code", ""))
+    raw_code = meta.get("code")
+    code = "" if raw_code is None else str(raw_code)
     # A key the module declares itself becomes its own config question, unless it is the v6 module that lost it.
     legacy_keys = {k for k, owner in V6_ONLY_CONFIG_KEYS.items() if k not in own_keys or owner == code}
     read_re = LEGACY_READ_RE
     if setup_skill:
-        read_re = re.compile(f"{LEGACY_READ_RE.pattern}|\\b{re.escape(setup_skill)}\\b")
+        read_re = re.compile(f"{LEGACY_READ_RE.pattern}|(?<![\\w-]){re.escape(setup_skill)}(?![\\w-])")
 
     reads = []
     placeholders = []
     for path in walk(root):
-        if path.suffix not in SCANNED_SUFFIXES:
+        if path.suffix.lower() not in SCANNED_SUFFIXES:
             continue
         relative = rel(root, path)
         if relative in to_delete or any(relative.startswith(d) for d in to_delete if d.endswith("/")):
             continue
         skill = skill_of(root, path, skills)
-        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        try:
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError as exc:
+            raise ValueError(f"{relative} is not readable: {exc}") from exc
+        for number, line in enumerate(text.splitlines(), 1):
             if read_re.search(line):
                 reads.append({"skill": skill, "path": relative, "line": number, "text": line.strip()[:200]})
             for match in PLACEHOLDER_RE.finditer(line):
@@ -213,11 +245,13 @@ def scan(root: Path) -> dict | None:
                     )
 
     greeting = meta.get("module_greeting", "")
+    raw_name = meta.get("name")
+    raw_version = meta.get("module_version")
     return {
         "module": {
-            "code": meta.get("code", ""),
-            "name": meta.get("name", ""),
-            "version": str(meta.get("module_version", "")),
+            "code": code,
+            "name": "" if raw_name is None else str(raw_name),
+            "version": "" if raw_version is None else str(raw_version),
             "greeting": greeting.strip() if isinstance(greeting, str) else "",
             "agents": meta.get("agents") if isinstance(meta.get("agents"), list) else [],
         },
@@ -237,11 +271,15 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if not args.module.is_dir():
         p.error(f"not a directory: {args.module}")
-    result = scan(args.module)
+    try:
+        result = scan(args.module)
+    except ValueError as exc:
+        print(f"scan_legacy_module: {exc}", file=sys.stderr)
+        return 1
     if result is None:
         print(f"scan_legacy_module: no module.yaml under {args.module}", file=sys.stderr)
         return 1
-    print(json.dumps(result, indent=2))
+    print(json.dumps(result, indent=2, default=str))
     return 0
 
 
