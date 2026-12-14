@@ -14,7 +14,7 @@ For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references
 {% else %}
    Check `git status`; if unrelated uncommitted edits exist, halt `status: blocked` with `blocked_reason`.
 {% endif %}
-   Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`) before editing, keeping any existing value on a resumed ticket plan (with `ticket:` set to entry ID or `backlog/` stem).
+   Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`) and `mode: {{ workflow.mode }}` before editing, keeping any existing `baseline_revision` on a resumed ticket plan (with `ticket:` set to entry ID or `backlog/` stem).
 {% if workflow.mode == "interactive" %}
    Confirm scope; if the ticket or plan is already `status: done`, stop and ask before reopening. Mark `in-progress` before editing.
 {% else %}

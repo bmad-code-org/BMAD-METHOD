@@ -399,7 +399,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     project_root = args.project_root.expanduser().resolve()
-    cfg_result = load_hooks_config(project_root)
+    # Read team hooks.toml only so personal hooks.user.toml overrides never strip shared shims.
+    cfg_result = load_hooks_config(project_root, include_user=False)
     if not cfg_result["ok"]:
         for err in cfg_result["errors"]:
             sys.stderr.write(f"error: invalid hooks config: {err}\n")

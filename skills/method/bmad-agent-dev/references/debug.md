@@ -10,7 +10,7 @@ When driven by `'Halt after planning.'` or an orchestrator, load `{{ rendered("r
 
 1. **Reproduce first:** Observe the failure with a read-only command before modifying code or test files (write the regression test only after any plan checkpoint or approval). Read `AGENTS.md` and relevant repo docs (`CONTRIBUTING.md`, `SECURITY.md`, `DESIGN.md`).
 2. **Isolate root cause:** Trace live code, callers, and state to prove why the failure occurs. After two failed hypotheses, challenge the shared assumption instead of patching symptoms.
-3. **Plan & fix:** Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`) before editing, preserving any existing value on a resumed ticket plan (`ticket:` set to entry ID or `backlog/` stem).
+3. **Plan & fix:** Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`) and `mode: {{ workflow.mode }}` before editing, preserving any existing `baseline_revision` on a resumed ticket plan (`ticket:` set to entry ID or `backlog/` stem).
 {% if workflow.mode == "interactive" %}
    Confirm fix scope when ticketed; if the ticket or plan is already `status: done`, ask before reopening. Mark `in-progress` before editing.
 {% else %}

@@ -34,9 +34,7 @@ Start at `LIGHT` and escalate to `HEAVY` on any trigger (never downgrade):
   title: "<concise title>"
   ticket: "<exact id, backlog file stem, or empty>"
   status: ready-for-dev
-{% if workflow.mode == "auto" %}
-  mode: auto
-{% endif %}
+  mode: {{ workflow.mode }}
   baseline_revision: "<full git HEAD sha or NO_VCS>"
   context: []
   ---

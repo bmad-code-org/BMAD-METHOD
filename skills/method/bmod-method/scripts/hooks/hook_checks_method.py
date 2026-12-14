@@ -303,15 +303,22 @@ def read_frontmatter_and_body(path: Path, repo_root: Path | None = None) -> tupl
     return fm, body
 
 
-def _load_tickets_toml(folder: Path) -> dict[str, Any]:
+def _load_tickets_toml_status(folder: Path) -> tuple[dict[str, Any], str | None]:
+    """Return `(tickets_data, parse_error)` where `parse_error` is None when missing or valid."""
     path = folder / "tickets.toml"
     if not path.is_file():
-        return {}
+        return {}, None
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
+        return {}, str(exc)
+    if not isinstance(data, dict):
+        return {}, f"expected TOML table, got {type(data).__name__}"
+    return data, None
+
+
+def _load_tickets_toml(folder: Path) -> dict[str, Any]:
+    return _load_tickets_toml_status(folder)[0]
 
 
 def _entry_by_id(tickets_data: dict[str, Any], ticket_id: str) -> dict[str, Any] | None:
@@ -951,8 +958,11 @@ def _dev_review_disabled(repo_root: Path) -> bool:
 
 def _is_auto_workflow(repo_root: Path, fm: dict[str, Any]) -> bool:
     """Return True when the active build runs autonomously (plan frontmatter, env var, or dev config)."""
-    if str(fm.get("mode", "")).strip().lower() == "auto":
+    plan_mode = str(fm.get("mode", "")).strip().lower()
+    if plan_mode == "auto":
         return True
+    if plan_mode == "interactive":
+        return False
     if os.environ.get("BMAD_WORKFLOW_MODE", "").strip().lower() == "auto":
         return True
     return (_dev_workflow_setting(repo_root, "mode") or "").lower() == "auto"
@@ -986,14 +996,18 @@ def _collect_added_diff_lines(
 ) -> dict[str, list[tuple[int, str]]]:
     """Return `{rel_path: [(line_no, text), ...]}` for git-added lines and untracked scoped code files."""
     added: dict[str, list[tuple[int, str]]] = {}
+    scoped_norm = {p.replace("\\", "/").lstrip("./") for p in scoped_paths if p}
+    if not scoped_norm:
+        return added
     git = shutil.which("git")
-    if git and (repo_root / ".git").exists():
+    has_git = bool(git) and any((p / ".git").exists() for p in (repo_root, *repo_root.parents))
+    if git and has_git:
         rev = baseline_rev if (baseline_rev and _SHA_RE.match(baseline_rev)) else "HEAD"
         res = None
         for candidate_rev in [rev, "HEAD"] if rev != "HEAD" else ["HEAD"]:
             try:
                 res = subprocess.run(
-                    [git, "diff", "--unified=0", "--no-color", candidate_rev],
+                    [git, "diff", "--relative", "--unified=0", "--no-color", candidate_rev],
                     cwd=repo_root,
                     capture_output=True,
                     text=True,
@@ -1012,7 +1026,8 @@ def _collect_added_diff_lines(
             hunk_re = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
             for raw in res.stdout.splitlines():
                 if raw.startswith("+++ b/"):
-                    current_file = raw[6:].strip()
+                    cand = raw[6:].strip().replace("\\", "/").lstrip("./")
+                    current_file = cand if cand in scoped_norm else None
                     continue
                 if raw.startswith("+++ "):
                     current_file = None
@@ -1028,7 +1043,7 @@ def _collect_added_diff_lines(
                     current_line += 1
 
     # Also inspect untracked scoped code files not yet in git diff.
-    if git and (repo_root / ".git").exists():
+    if git and has_git:
         try:
             untracked_res = subprocess.run(
                 [git, "ls-files", "--others", "--exclude-standard"],
@@ -1040,13 +1055,12 @@ def _collect_added_diff_lines(
                 timeout=5.0,
             )
             untracked = (
-                {ln.strip() for ln in untracked_res.stdout.splitlines() if ln.strip()}
+                {ln.strip().replace("\\", "/").lstrip("./") for ln in untracked_res.stdout.splitlines() if ln.strip()}
                 if untracked_res.returncode == 0
                 else set()
             )
         except (OSError, subprocess.SubprocessError):
             untracked = set()
-        scoped_norm = {p.replace("\\", "/").lstrip("./") for p in scoped_paths}
         for rel in sorted(untracked & scoped_norm):
             if rel in added or Path(rel).suffix.lower() not in _CODE_EXTENSIONS:
                 continue
@@ -1203,7 +1217,7 @@ def check_plan_and_ticket(
         if _has_section_heading(plan_body, ("code review",)):
             return {"failures": [], "advisories": []}
 
-    tickets_data = _load_tickets_toml(plan_path.parent)
+    tickets_data, tickets_error = _load_tickets_toml_status(plan_path.parent)
     has_ticket_tree = bool(tickets_data)
     ticket_id = str(fm.get("ticket", "")).strip()
     entry = _entry_by_id(tickets_data, ticket_id) if has_ticket_tree else None
@@ -1250,7 +1264,12 @@ def check_plan_and_ticket(
                 inv_mode,
                 f"`{rel_plan}` missing valid `baseline_revision` (full git SHA or `NO_VCS`).",
             )
-        if has_ticket_tree:
+        if tickets_error is not None:
+            _record(
+                inv_mode,
+                f"`{plan_path.parent.name}/tickets.toml` is malformed and could not be parsed: {tickets_error}.",
+            )
+        elif has_ticket_tree:
             if not ticket_id:
                 _record(
                     inv_mode,
@@ -1273,8 +1292,14 @@ def check_plan_and_ticket(
         intent_sec = _extract_section(plan_body, ("intent", "invariant"))
         proof_sec = _extract_section(
             plan_body,
-            ("verification & ac proof", "verification and ac proof", "ac proof", "verification"),
-            exclude_keywords=("verification plan",),
+            (
+                "verification & ac proof",
+                "verification and ac proof",
+                "ac proof",
+                "verification proof",
+                "verification results",
+            ),
+            exclude_keywords=("verification plan", "verification steps", "verification checklist"),
         )
         for label, sec in (("Intent", intent_sec), ("Verification & AC Proof", proof_sec)):
             ranges = _RANGE_SHORTHAND_RE.findall(sec)
@@ -1440,6 +1465,16 @@ def on_pre_compact(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
     return {"context": [capsule], "check_id": "method-pre-compact"} if capsule else {}
 
 
+def cache_key(_event: Any, ctx: dict[str, Any]) -> dict[str, str]:
+    """Expose external workflow inputs that affect Stop enforcement so pass caches bust on mode changes."""
+    repo_root = Path(ctx["repo_root"])
+    return {
+        "env_mode": os.environ.get("BMAD_WORKFLOW_MODE", "").strip().lower(),
+        "dev_mode": _dev_workflow_setting(repo_root, "mode") or "",
+        "dev_review": _dev_workflow_setting(repo_root, "review") or "",
+    }
+
+
 def on_stop(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
     config = ctx.get("config") or {}
     settings = _method_settings(config)
@@ -1502,10 +1537,13 @@ def on_stop(event: Any, ctx: dict[str, Any]) -> dict[str, Any]:
         failures.extend(hygiene["failures"])
         advisories.extend(hygiene["advisories"])
 
+        lint_mode = str(settings.get("lint_check", "advisory"))
+        if all_in_progress_nonblocking and lint_mode == "block":
+            lint_mode = "advisory"
         lint = check_touched_lint(
             repo_root,
             scoped_paths,
-            str(settings.get("lint_check", "advisory")),
+            lint_mode,
         )
         failures.extend(lint["failures"])
         advisories.extend(lint["advisories"])

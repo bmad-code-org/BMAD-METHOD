@@ -208,6 +208,30 @@ class AdapterDialectTest(unittest.TestCase):
             (bad_root / ".cursor" / "hooks.json").write_bytes(b"\xff\xfe\x80")
             self.assertFalse(should_dedup_cursor_claude("claude", bad_root, {"CURSOR_VERSION": "2.0.0"}))
 
+        # Event-scoped dedup: Cursor `sessionStart`-only handler must NOT suppress Claude `stop` or `pre_compact`.
+        with tempfile.TemporaryDirectory() as tmp:
+            part_root = Path(tmp)
+            (part_root / ".cursor").mkdir()
+            (part_root / ".cursor" / "hooks.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "hooks": {
+                            "sessionStart": [
+                                {"command": "uv run tools/hooks/cli.py --harness cursor --event session_start"}
+                            ]
+                        },
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            env = {"CURSOR_VERSION": "2.0.0"}
+            self.assertTrue(should_dedup_cursor_claude("claude", part_root, env, event="session_start"))
+            self.assertFalse(should_dedup_cursor_claude("claude", part_root, env, event="stop"))
+            self.assertFalse(should_dedup_cursor_claude("claude", part_root, env, event="pre_compact"))
+
 
 class ShellGuardTest(unittest.TestCase):
     def test_blocks_no_verify_variants(self):

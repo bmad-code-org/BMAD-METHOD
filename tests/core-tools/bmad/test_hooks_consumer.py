@@ -1242,6 +1242,116 @@ class SetupHooksOfferTest(unittest.TestCase):
                 self.assertEqual(setup_res["hooks"], expected)
                 self.assertEqual(status_res["hooks"], expected)
 
+    def test_sync_ignores_user_harnesses_subdir_git_paths_and_uncached_advisory_or_plugin_error(self):
+        with mock.patch.dict(os.environ, _isolated_git_env(), clear=True):
+            self._run_sync_subdir_and_cache_checks()
+
+    def _run_sync_subdir_and_cache_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 1. Personal `hooks.user.toml` narrowing harnesses must NOT strip shared team shims.
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True)
+            (custom / "hooks.toml").write_text(
+                '[hooks]\nprofile = "advisory"\nharnesses = ["claude", "cursor"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            (custom / "hooks.user.toml").write_text(
+                '[hooks]\nharnesses = ["claude"]\n',
+                encoding="utf-8",
+                newline="\n",
+            )
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--write"]), 0)
+            self.assertTrue((root / ".claude" / "settings.json").is_file())
+            self.assertTrue((root / ".cursor" / "hooks.json").is_file())
+            # Running again keeps Cursor shim intact and `--check` stays clean.
+            self.assertEqual(sync_hooks.main(["--project-root", str(root), "--check"]), 0)
+
+        # 2. Subdirectory BMad project resolves Git status and committed paths relative to `repo/sub`.
+        with tempfile.TemporaryDirectory() as tmp:
+            git_top = Path(tmp)
+            env = _init_git_repo(git_top)
+            sub = git_top / "sub"
+            sub.mkdir()
+            (git_top / "outside.py").write_text("o = 1\n", encoding="utf-8", newline="\n")
+            (sub / "inside.py").write_text("v = 1\n", encoding="utf-8", newline="\n")
+            snaps_before = engine.snapshot_dirty_fingerprints(sub)
+            self.assertIn("inside.py", snaps_before)
+            self.assertNotIn("outside.py", snaps_before)
+            self.assertNotEqual(snaps_before["inside.py"], "missing")
+            # Editing the already-untracked file inside `sub` changes its fingerprint and puts it in session scope.
+            (sub / "inside.py").write_text("v = 2\n", encoding="utf-8", newline="\n")
+            changed = engine.detect_changed_since_baseline(sub, snaps_before)
+            self.assertEqual(changed, ["inside.py"])
+            # Committing files at top-level and inside `sub` returns only `sub`-relative paths.
+            base_head = engine.git_head_sha(sub)
+            subprocess.run(["git", "add", "."], cwd=git_top, env=env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: sub"],
+                cwd=git_top,
+                env=env,
+                check=True,
+                capture_output=True,
+            )
+            new_head = engine.git_head_sha(sub)
+            self.assertEqual(engine.git_committed_since(sub, base_head, new_head), ["inside.py"])
+
+        # 3. Neither a throwing plugin nor an advisory Stop caches `last_passed_hash`.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_git_repo(root)
+            cfg = {"profile": "block", "max_loops": 2}
+            ev_start = adapter.parse_event("claude", "session_start", {"session_id": "s-cache", "cwd": str(root)})
+            engine.run_session_start(ev_start, root, cfg, [])
+            (root / "work.py").write_text("a = 1\n", encoding="utf-8", newline="\n")
+
+            state_box = {"mode": "crash"}
+
+            class FlakyPlugin:
+                PLUGIN_NAME = "flaky"
+
+                @staticmethod
+                def cache_key(_event, _ctx):
+                    # Mode transition changes the plugin cache key; crash vs block shares key to prove crashes never cache.
+                    return {"mode": "advise" if state_box["mode"] == "advise" else "enforce"}
+
+                @staticmethod
+                def on_stop(_event, _ctx):
+                    if state_box["mode"] == "crash":
+                        raise RuntimeError("transient error")
+                    if state_box["mode"] == "advise":
+                        return {"failures": [], "advisories": ["interactive pause"], "check_id": "flaky"}
+                    return {"failures": ["must block now"], "advisories": [], "check_id": "flaky"}
+
+            ev_stop = adapter.parse_event("claude", "stop", {"session_id": "s-cache", "cwd": str(root)})
+            # Crash fails open WITHOUT caching pass (same `enforce` cache_key as subsequent block!).
+            r_crash = engine.run_stop_gate(ev_stop, root, cfg, [FlakyPlugin])
+            self.assertEqual(r_crash.action, "allow")
+            # Switching to block on the exact same tree and cache_key MUST block (proving crash was not cached).
+            state_box["mode"] = "block"
+            r_block_after_crash = engine.run_stop_gate(ev_stop, root, cfg, [FlakyPlugin])
+            self.assertEqual(r_block_after_crash.action, "block")
+            # Advisory mode has its own cache_key and runs cleanly.
+            state_box["mode"] = "advise"
+            r_adv = engine.run_stop_gate(ev_stop, root, cfg, [FlakyPlugin])
+            self.assertEqual(r_adv.action, "advise")
+            # Switching back to block busts the advisory cache via `cache_key` (fresh session_id without prior block hash).
+            ev_stop2 = adapter.parse_event("claude", "stop", {"session_id": "s-cache-2", "cwd": str(root)})
+            engine.run_session_start(
+                adapter.parse_event("claude", "session_start", {"session_id": "s-cache-2", "cwd": str(root)}),
+                root,
+                cfg,
+                [],
+            )
+            (root / "work.py").write_text("a = 2\n", encoding="utf-8", newline="\n")
+            state_box["mode"] = "advise"
+            self.assertEqual(engine.run_stop_gate(ev_stop2, root, cfg, [FlakyPlugin]).action, "advise")
+            state_box["mode"] = "block"
+            r_block = engine.run_stop_gate(ev_stop2, root, cfg, [FlakyPlugin])
+            self.assertEqual(r_block.action, "block")
+            self.assertIn("must block now", r_block.reason)
+
 
 if __name__ == "__main__":
     unittest.main()

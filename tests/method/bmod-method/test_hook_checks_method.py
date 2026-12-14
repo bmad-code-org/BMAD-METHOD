@@ -1461,6 +1461,133 @@ class MethodHookChecksTest(unittest.TestCase):
             self.assertEqual(method_hook.validate_config({"in_progress_stop": "auto"}), [])
             self.assertTrue(method_hook.validate_config({"in_progress_stop": "always"}))
 
+    def test_lint_downgrade_scoped_diff_malformed_tickets_explicit_interactive_and_verification_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core_adapter, git_env, plugins = self._init_git_repo_with_plugin(root)
+
+            # Seed an unrelated tracked file BEFORE session start and dirty it with a stub.
+            (root / "src").mkdir()
+            (root / "src" / "unrelated.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
+            (root / "src" / "feature.py").write_text("y = 1\n", encoding="utf-8", newline="\n")
+            subprocess.run(["git", "add", "."], cwd=root, env=git_env, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "commit", "-q", "--no-verify", "-m", "feat: seed"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            base_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                env=git_env,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            # Pre-session dirty tracked file outside session scope contains a stub.
+            (root / "src" / "unrelated.py").write_text(
+                "def old_wip():\n    raise NotImplementedError\n", encoding="utf-8", newline="\n"
+            )
+
+            cfg_block_lint = {"profile": "block", "max_loops": 2, "method": {"lint_check": "block"}}
+            ev_start = core_adapter.parse_event("claude", "session_start", {"session_id": "s-fix", "cwd": str(root)})
+            core_engine.run_session_start(ev_start, root, cfg_block_lint, plugins)
+
+            # 1. Explicit `mode: interactive` overrides team `workflow.mode = "auto"` AND downgrades `lint_check = "block"`.
+            custom = root / "_bmad" / "custom"
+            custom.mkdir(parents=True, exist_ok=True)
+            (custom / "bmad-agent-dev.toml").write_text('[workflow]\nmode = "auto"\n', encoding="utf-8", newline="\n")
+            pdir = root / "_bmad-output" / "epic-x" / "tickets"
+            pdir.mkdir(parents=True)
+            plan = pdir / "story-x-plan.md"
+            plan.write_text(
+                f'---\ntitle: "X"\nticket: ""\nstatus: in-progress\nmode: interactive\nbaseline_revision: "{base_sha}"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            (root / "src" / "feature.py").write_text("y = 2\n", encoding="utf-8", newline="\n")
+            (root / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n", encoding="utf-8", newline="\n")
+            ev_stop = core_adapter.parse_event("claude", "stop", {"session_id": "s-fix", "cwd": str(root)})
+            res_pause = core_engine.run_stop_gate(ev_stop, root, cfg_block_lint, plugins)
+            self.assertEqual(res_pause.action, "advise")
+            self.assertIn("[project]", res_pause.system_message)
+
+            # 2. Pre-existing dirty `src/unrelated.py` stub must NOT block completing `src/feature.py`.
+            (root / "pyproject.toml").unlink()
+            plan.write_text(
+                f'---\ntitle: "X"\nticket: ""\nstatus: built\nmode: interactive\nbaseline_revision: "{base_sha}"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n\n"
+                "## Verification & AC Proof\n"
+                "| AC-1 | src/feature.py:1 | pytest tests/test_feature.py | 1 passed |\n\n"
+                "## Review\nMode: quick | Verdict: clean\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_done = core_engine.run_stop_gate(ev_stop, root, {"profile": "block", "max_loops": 2}, plugins)
+            self.assertEqual(res_done.action, "allow")
+
+            # 3. `## Verification Steps` (instructions) must NOT satisfy AC proof!
+            plan.write_text(
+                f'---\ntitle: "X"\nticket: ""\nstatus: built\nmode: interactive\nbaseline_revision: "{base_sha}"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n\n"
+                "## Verification Steps\n"
+                "- AC-1: Run pytest after implementation.\n\n"
+                "## Review\nMode: quick | Verdict: clean\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            res_steps = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-x/tickets/story-x-plan.md", "src/feature.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("missing `## Verification & AC Proof`" in f for f in res_steps["failures"]))
+
+            # 4. Malformed `tickets.toml` must be reported under `plan_invariants`, never treated as missing.
+            (pdir / "tickets.toml").write_text("[[entry]\nid = 1\n", encoding="utf-8", newline="\n")
+            res_malformed = method_hook.on_stop(
+                SimpleNamespace(source=""),
+                {
+                    "repo_root": root,
+                    "config": self._default_cfg(),
+                    "scoped_paths": ["_bmad-output/epic-x/tickets/story-x-plan.md", "src/feature.py"],
+                    "plan_only": False,
+                },
+            )
+            self.assertTrue(any("tickets.toml" in f and "malformed" in f for f in res_malformed["failures"]))
+
+            # 5. Switching `BMAD_WORKFLOW_MODE` from interactive to auto on an unchanged in-progress tree busts Stop cache.
+            (pdir / "tickets.toml").unlink()
+            (custom / "bmad-agent-dev.toml").unlink()
+            ev_stop_mode = core_adapter.parse_event("claude", "stop", {"session_id": "s-mode-bust", "cwd": str(root)})
+            core_engine.run_session_start(
+                core_adapter.parse_event("claude", "session_start", {"session_id": "s-mode-bust", "cwd": str(root)}),
+                root,
+                {"profile": "block", "max_loops": 2},
+                plugins,
+            )
+            plan.write_text(
+                f'---\ntitle: "X"\nticket: ""\nstatus: in-progress\nbaseline_revision: "{base_sha}"\n---\n'
+                "## Intent & Invariants\nTraces AC-1.\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            (root / "src" / "feature.py").write_text("y = 3\n", encoding="utf-8", newline="\n")
+            with mock.patch.dict(os.environ, {"BMAD_WORKFLOW_MODE": ""}):
+                r_int = core_engine.run_stop_gate(ev_stop_mode, root, {"profile": "block", "max_loops": 2}, plugins)
+                self.assertEqual(r_int.action, "advise")
+            with mock.patch.dict(os.environ, {"BMAD_WORKFLOW_MODE": "auto"}):
+                r_auto = core_engine.run_stop_gate(ev_stop_mode, root, {"profile": "block", "max_loops": 2}, plugins)
+                self.assertEqual(r_auto.action, "block")
+                self.assertIn("in-progress", r_auto.reason)
+
 
 if __name__ == "__main__":
     unittest.main()

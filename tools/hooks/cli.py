@@ -183,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
             # Only re-root into another BMAD-METHOD worktree; never write hook state into foreign repos.
             if is_bmad_repo(candidate_root):
                 repo_root = candidate_root
-        if should_dedup_cursor_claude(args.harness, repo_root):
+        if should_dedup_cursor_claude(args.harness, repo_root, event=args.event):
             decision = HookDecision(action="allow", check_id="cursor-dedup")
         else:
             decision = _dispatch(event_obj, repo_root)

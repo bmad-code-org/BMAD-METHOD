@@ -367,8 +367,8 @@ def validate_hooks_config(
     return errors, warnings
 
 
-def load_hooks_config(project_root: Path) -> dict[str, Any]:
-    """Load, merge, and validate `_bmad/custom/hooks.toml` + `hooks.user.toml` + env overrides.
+def load_hooks_config(project_root: Path, *, include_user: bool = True) -> dict[str, Any]:
+    """Load, merge, and validate `_bmad/custom/hooks.toml` (+ optional `hooks.user.toml` & env overrides).
 
     Returns a dictionary: `{"ok": bool, "config": dict, "errors": list[str], "warnings": list[str], "sources": list[str]}`.
     """
@@ -377,7 +377,8 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
     errors: list[str] = []
     sources: list[str] = []
 
-    for candidate in (team_path, user_path):
+    candidates = (team_path, user_path) if include_user else (team_path,)
+    for candidate in candidates:
         if candidate is None or not candidate.is_file():
             continue
         try:
@@ -400,7 +401,7 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
         p = layer.get("profile")
         if isinstance(p, str):
             profile = p
-    env_profile = os.environ.get("BMAD_HOOKS_PROFILE", "").strip().lower()
+    env_profile = os.environ.get("BMAD_HOOKS_PROFILE", "").strip().lower() if include_user else ""
     if env_profile:
         profile = env_profile
 
@@ -413,7 +414,7 @@ def load_hooks_config(project_root: Path) -> dict[str, Any]:
     if env_profile:
         merged["profile"] = env_profile
 
-    env_max_loops = os.environ.get("BMAD_HOOKS_MAX_LOOPS", "").strip()
+    env_max_loops = os.environ.get("BMAD_HOOKS_MAX_LOOPS", "").strip() if include_user else ""
     if env_max_loops:
         try:
             parsed_loops = int(env_max_loops)

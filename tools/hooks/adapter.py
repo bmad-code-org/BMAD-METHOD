@@ -72,11 +72,38 @@ _WAITING_SUBAGENT_REASONS = frozenset(
 )
 
 
+_CURSOR_EVENT_KEYS: dict[str, tuple[str, ...]] = {
+    "session_start": ("sessionStart",),
+    "pre_tool_use": ("beforeShellExecution", "preToolUse"),
+    "post_tool_use": ("postToolUse", "afterFileEdit"),
+    "stop": ("stop",),
+    "pre_compact": (),
+}
+
+
+def _cursor_entries_have_marker(entries: Any, marker: str | None) -> bool:
+    if not isinstance(entries, list) or not entries:
+        return False
+    if not marker:
+        return True
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        cmd = entry.get("command")
+        if isinstance(cmd, str) and marker in cmd:
+            return True
+        nested = entry.get("hooks")
+        if _cursor_entries_have_marker(nested, marker):
+            return True
+    return False
+
+
 def should_dedup_cursor_claude(
     harness: str,
     repo_root: Path | None = None,
     env: Mapping[str, str] | None = None,
     *,
+    event: str | None = None,
     cursor_marker: str | None = "tools/hooks/cli.py",
 ) -> bool:
     """Return True when Cursor double-fires a `--harness claude` shim alongside `.cursor/hooks.json`."""
@@ -85,17 +112,24 @@ def should_dedup_cursor_claude(
     environ = os.environ if env is None else env
     if not (environ.get("CURSOR_PROJECT_DIR", "").strip() or environ.get("CURSOR_VERSION", "").strip()):
         return False
+    if event is not None and not _CURSOR_EVENT_KEYS.get(event, ()):
+        return False
     if repo_root is None:
         return True
     cursor_cfg = repo_root / ".cursor" / "hooks.json"
     if not cursor_cfg.is_file():
         return False
-    if cursor_marker:
-        try:
-            return cursor_marker in cursor_cfg.read_text(encoding="utf-8-sig")
-        except (OSError, UnicodeError):
-            return False
-    return True
+    try:
+        data = json.loads(cursor_cfg.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    hooks_map = data.get("hooks")
+    if not isinstance(hooks_map, dict):
+        return False
+    keys_to_check = _CURSOR_EVENT_KEYS.get(event, ()) if event is not None else tuple(hooks_map.keys())
+    return any(_cursor_entries_have_marker(hooks_map.get(key), cursor_marker) for key in keys_to_check)
 
 
 def _has_active_collection(payload: dict[str, Any], *keys: str) -> bool:

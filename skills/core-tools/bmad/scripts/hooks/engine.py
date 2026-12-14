@@ -217,11 +217,37 @@ def save_session_state(repo_root: Path, session_id: str, harness: str, state: di
     return atomic_write_json(session_state_path(repo_root, session_id, harness), state)
 
 
+def _git_prefix(repo_root: Path) -> str:
+    """Return the Git top-level relative prefix for `repo_root` (empty at repo root, `sub/` in a subdir)."""
+    res = run_git(["rev-parse", "--show-prefix"], repo_root)
+    if res is None or res.returncode != 0:
+        return ""
+    prefix = res.stdout.strip().replace("\\", "/")
+    if prefix and not prefix.endswith("/"):
+        prefix += "/"
+    return prefix
+
+
+def _to_project_rel(git_path: str, prefix: str) -> str | None:
+    """Convert a Git top-level path into a `repo_root`-relative POSIX path, or None if outside `repo_root`."""
+    norm = git_path.replace("\\", "/").strip()
+    if not norm:
+        return None
+    if not prefix:
+        return norm
+    if not norm.startswith(prefix):
+        return None
+    rel = norm[len(prefix) :]
+    return rel or None
+
+
 def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
     res = run_git(["status", "--porcelain=v1", "-z", "-uall"], repo_root)
     if res is None or res.returncode != 0:
         return "", [], []
+    prefix = _git_prefix(repo_root)
     raw = res.stdout
+    filtered_entries: list[str] = []
     dirty: list[str] = []
     dirty_seen: set[str] = set()
     untracked: list[str] = []
@@ -234,16 +260,24 @@ def git_porcelain_z(repo_root: Path) -> tuple[str, list[str], list[str]]:
         if len(entry) < 4:
             continue
         code = entry[:2]
-        path = entry[3:].replace("\\", "/")
-        if path and path not in dirty_seen:
-            dirty_seen.add(path)
-            dirty.append(path)
-        if code == "??" and path and path not in untracked_seen:
-            untracked_seen.add(path)
-            untracked.append(path)
+        orig_entry: str | None = None
         if code[0] in ("R", "C") or code[1] in ("R", "C"):
+            if i < len(entries):
+                orig_entry = entries[i]
             i += 1
-    return raw, dirty, untracked
+        rel = _to_project_rel(entry[3:], prefix)
+        if rel is None:
+            continue
+        filtered_entries.append(f"{code} {rel}")
+        if orig_entry is not None:
+            filtered_entries.append(orig_entry)
+        if rel not in dirty_seen:
+            dirty_seen.add(rel)
+            dirty.append(rel)
+        if code == "??" and rel not in untracked_seen:
+            untracked_seen.add(rel)
+            untracked.append(rel)
+    return "\0".join(filtered_entries), dirty, untracked
 
 
 def _fingerprint_file(target: Path, *, max_bytes: int = _MAX_HASH_FILE_BYTES) -> str:
@@ -287,13 +321,14 @@ def git_committed_since(repo_root: Path, baseline_head: str | None, current_head
         res = run_git(["diff", "--name-only", "-z", baseline_head, current_head], repo_root)
     if res is None or res.returncode != 0 or not res.stdout:
         return []
+    prefix = _git_prefix(repo_root)
     out: list[str] = []
     seen: set[str] = set()
     for raw_path in res.stdout.split("\0"):
-        norm = raw_path.replace("\\", "/").strip()
-        if norm and norm not in seen:
-            seen.add(norm)
-            out.append(norm)
+        rel = _to_project_rel(raw_path, prefix)
+        if rel and rel not in seen:
+            seen.add(rel)
+            out.append(rel)
     return out
 
 
@@ -429,12 +464,16 @@ def compute_tree_hash(
     *,
     head_sha: str = "",
     policy: dict[str, Any] | None = None,
+    plugin_keys: dict[str, Any] | None = None,
 ) -> str:
     h = hashlib.sha256()
     if head_sha:
         h.update(f"head:{head_sha}\0".encode("utf-8", errors="replace"))
     if policy is not None:
         h.update(f"policy:{_policy_fingerprint(policy)}\0".encode("utf-8", errors="replace"))
+    if plugin_keys:
+        serialized = json.dumps(plugin_keys, sort_keys=True, separators=(",", ":"), default=str)
+        h.update(f"plugins:{serialized}\0".encode("utf-8", errors="replace"))
     h.update(porcelain.encode("utf-8", errors="replace"))
     for diff_args in (["diff", "--cached"], ["diff"]):
         res = run_git(diff_args, repo_root)
@@ -475,6 +514,8 @@ def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[
         "advisories": [],
         "context": [],
         "check_id": "",
+        "errored": False,
+        "cacheable": True,
     }
     for plugin in plugins:
         fn = getattr(plugin, hook_fn_name, None)
@@ -483,6 +524,7 @@ def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[
         try:
             res = fn(event, ctx)
         except Exception as exc:  # noqa: BLE001 — fail open per plugin
+            merged["errored"] = True
             if debug_enabled():
                 name = getattr(plugin, "PLUGIN_NAME", getattr(plugin, "__name__", "plugin"))
                 sys.stderr.write(f"[bmad-hooks] plugin {name}.{hook_fn_name} error: {type(exc).__name__}: {exc}\n")
@@ -495,7 +537,30 @@ def invoke_plugins(plugins: list[Any], hook_fn_name: str, event: Any, ctx: dict[
                 merged[key].extend(str(v) for v in vals if v)
         if res.get("check_id") and not merged["check_id"]:
             merged["check_id"] = str(res["check_id"])
+        if res.get("cacheable") is False:
+            merged["cacheable"] = False
     return merged
+
+
+def collect_plugin_cache_keys(plugins: list[Any], event: Any, ctx: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """Collect optional cache-key inputs from plugins so external mode changes bust Stop pass caches."""
+    keys: dict[str, Any] = {}
+    errored = False
+    for idx, plugin in enumerate(plugins):
+        fn = getattr(plugin, "cache_key", None)
+        if not callable(fn):
+            continue
+        name = str(getattr(plugin, "PLUGIN_NAME", getattr(plugin, "__name__", f"plugin-{idx}")))
+        try:
+            val = fn(event, ctx)
+        except Exception as exc:  # noqa: BLE001 — fail open and skip caching on plugin key failure
+            errored = True
+            if debug_enabled():
+                sys.stderr.write(f"[bmad-hooks] plugin {name}.cache_key error: {type(exc).__name__}: {exc}\n")
+            continue
+        if val is not None:
+            keys[name] = val
+    return keys, errored
 
 
 def discover_plugin_scoped_paths(plugins: list[Any], event: Any, ctx: dict[str, Any]) -> list[str]:
@@ -689,7 +754,7 @@ def harness_enabled(harness: str, config: dict[str, Any]) -> bool:
 
 
 def _resolve_profile_and_errors(config: dict[str, Any]) -> tuple[str, list[str]]:
-    raw_profile = str(config.get("profile", "block")).strip()
+    raw_profile = str(config.get("profile", "advisory")).strip()
     errors = [str(e) for e in (config.get("_config_errors") or []) if e]
     if raw_profile not in PROFILES:
         err = (
@@ -903,6 +968,7 @@ def run_stop_gate(
     )
 
     # Layer 2: unchanged-tree zero-progress circuit breaker & pass cache.
+    plugin_keys, key_errored = collect_plugin_cache_keys(plugins, event, meta_ctx)
     tree_hash = compute_tree_hash(
         repo_root,
         porcelain,
@@ -910,8 +976,13 @@ def run_stop_gate(
         scoped_paths,
         head_sha=current_head,
         policy=effective_config,
+        plugin_keys=plugin_keys,
     )
-    if not config_errors and tree_hash in (state.get("last_passed_hash"), state.get("last_blocked_hash")):
+    if (
+        not config_errors
+        and not key_errored
+        and tree_hash in (state.get("last_passed_hash"), state.get("last_blocked_hash"))
+    ):
         return HookDecision(action="allow", check_id="unchanged-tree-bypass")
 
     ctx = {
@@ -961,7 +1032,10 @@ def run_stop_gate(
         return HookDecision(action="block", check_id=plug["check_id"] or "stop-gate", reason=reason)
 
     state["consecutive_blocks"] = 0
-    state["last_passed_hash"] = tree_hash
+    if not plug.get("errored") and not key_errored and plug.get("cacheable", True):
+        state["last_passed_hash"] = tree_hash
+    else:
+        state.pop("last_passed_hash", None)
     save_session_state(repo_root, event.session_id, event.harness, state)
 
     if advisories:
