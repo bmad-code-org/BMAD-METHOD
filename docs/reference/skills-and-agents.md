@@ -176,7 +176,7 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 Distills sprawling source material (transcripts, threads, voice memos, research outputs or any long documents) into concise notes structured top-down by the pyramid principle so a reader or agent can accept, challenge, or act on them point by point without re-reading the sources.
 
-**Output:** The unchanged source in `{output_folder}/raw/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one united note alongside the per-source notes when distilling two or more sources.
+**Output:** The unchanged source in `{output_folder}/distill-sources/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one combined note alongside the per-source notes when distilling two or more sources.
 
 ## BMad Method Workflow Skills
 

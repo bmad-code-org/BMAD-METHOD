@@ -29,8 +29,8 @@ on_complete = "In interactive runs, when the note captures ideas or proposals wo
 mode = "single"
 
 # Where external sources are saved so notes can link them by relative path.
-# Empty defaults to <output_folder>/raw.
-raw_folder = ""
+# Empty defaults to <output_folder>/distill-sources.
+sources_folder = ""
 
 # Default folder for notes when the caller or current work names no other place.
 # A path, or an instruction to follow. Empty defaults to <output_folder>/notes.

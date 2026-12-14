@@ -7,4 +7,4 @@ recommended_skills = ["bmad-forge-idea"]
 phase = "anytime"
 when = "Distill transcripts, threads, memos, or long documents into concise notes, alone or combined"
 not_when = "Splitting >50 kB markdown verbatim (bmad-shard-pro) or decision-grade research synthesis (bmad-deep-recon)"
-writes = "{output_folder}/raw/ and notes/"
+writes = "{output_folder}/distill-sources/ and notes/"

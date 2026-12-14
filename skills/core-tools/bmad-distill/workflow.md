@@ -3,7 +3,7 @@
 
 Distill sprawling source material — transcripts, threads, voice memos, or long documents — into a concise note a person or agent can read in one sitting and accept, challenge, or act on point by point without re-reading the source.
 
-Keep each source untouched so every claim stays verifiable. Run without asking questions when invoked headless or with no person present.
+Keep each source untouched so every point stays verifiable. Run without asking questions when invoked headless or with no person present.
 {% if workflow.activation_steps_prepend %}
 
 ## Before starting
@@ -27,15 +27,15 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 
 ## Storage
 
-{% if workflow.raw_folder %}
-- **Sources:** Leave sources already inside the project in place; copy any external source (with its attachments) or fetched URL content untouched into `{{ workflow.raw_folder }}` as `YYYY-MM-DD-<slug>` (dated from the source, undated if none, `-2`/`-3` on collision) so relative links stay verifiable.
+{% if workflow.sources_folder %}
+- **Sources:** Leave sources already inside the project in place; copy any external source (with its attachments) or fetched URL content untouched into `{{ workflow.sources_folder }}` as `YYYY-MM-DD-<slug>` (dated from the source, undated if none, `-2`/`-3` on collision) so relative links stay verifiable.
 {% else %}
-- **Sources:** Leave sources already inside the project in place; copy any external source (with its attachments) or fetched URL content untouched into `{{ config.core.output_folder }}/raw` as `YYYY-MM-DD-<slug>` (dated from the source, undated if none, `-2`/`-3` on collision) so relative links stay verifiable.
+- **Sources:** Leave sources already inside the project in place; copy any external source (with its attachments) or fetched URL content untouched into `{{ config.core.output_folder }}/distill-sources` as `YYYY-MM-DD-<slug>` (dated from the source, undated if none, `-2`/`-3` on collision) so relative links stay verifiable.
 {% endif %}
 {% if workflow.notes_folder %}
-- **Notes:** Save notes in the folder the caller or user named, an obvious active folder (such as a document's `sources/` folder), or follow: `{{ workflow.notes_folder }}`.
+- **Notes:** Save notes in the folder the caller or user named, an active document folder, or follow: `{{ workflow.notes_folder }}`.
 {% else %}
-- **Notes:** Save notes in the folder the caller or user named, an obvious active folder (such as a document's `sources/` folder), or `{{ config.core.output_folder }}/notes`.
+- **Notes:** Save notes in the folder the caller or user named, an active document folder, or `{{ config.core.output_folder }}/notes`.
 {% endif %}
 
 {% if workflow.mode == "single" %}
