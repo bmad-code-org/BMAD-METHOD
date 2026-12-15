@@ -249,7 +249,8 @@ def build_pool(agents: dict, party_members: list, guests: dict | None = None):
             index.setdefault(alias, code)
         elif owner is not None:
             alias_owner[alias] = None
-            if index.get(alias) == owner and alias != owner.lower():
+            # Keep the entry when it is also the owner's full code or display name.
+            if index.get(alias) == owner and alias not in (owner.lower(), (pool[owner].get("name") or "").lower()):
                 del index[alias]
         name = entry.get("name")
         if name:

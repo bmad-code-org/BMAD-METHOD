@@ -78,6 +78,12 @@ class TestBuildPool(unittest.TestCase):
         (party,) = rp.resolve_parties([{"id": "devs", "members": ["dev", *agents]}], pool, idx)
         self.assertEqual([member["code"] for member in party["members"]], list(agents))
 
+    def test_ambiguous_alias_keeps_the_owners_matching_name(self):
+        agents = {"bmad-agent-dev": {"name": "Dev"}, "bmad-cis-agent-dev": {"name": "Alex"}}
+        pool, idx, _, _ = rp.build_pool(agents, [])
+        (party,) = rp.resolve_parties([{"id": "devs", "members": ["Dev"]}], pool, idx)
+        self.assertEqual([member["code"] for member in party["members"]], ["bmad-agent-dev"])
+
     def test_alias_does_not_overwrite_a_full_code_or_name(self):
         for agents in (
             {"dev": {"name": "Developer"}, "bmad-agent-dev": {"name": "Amelia"}},
