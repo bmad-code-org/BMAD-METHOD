@@ -17,7 +17,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | Agents | Menus that list separate skills | Specialists you talk to in plain English, who coach the document or start the skill your request needs |
 | Planning documents | Separate skills such as `bmad-prd`, `bmad-ux`, and `bmad-architecture` | Mary, John, Sally, and Winston coach the same documents, and more, through `bmad-facilitate` |
 | Epics and stories | `epics.md` and `sprint-status.yaml`, written up front by sprint planning | A [ticket tree](../reference/ticket-tree.md) that Sofia keeps, with one file per initiative, epic, and story |
-| Building | `bmad-quick-dev`, or `bmad-create-story` followed by `bmad-dev-story` | `bmad-build`, one story per run; builds stop at `built`, and a person marks the story done |
+| Building | `bmad-quick-dev`, or `bmad-create-story` followed by `bmad-dev-story` | `bmad-agent-dev` (Amelia), one story per run (interactive or `auto`); builds stop at `built`, and a person marks the story done |
 | Configuration | YAML files such as `_bmad/core/config.yaml` and `_bmad/bmm/config.yaml` | Layered TOML in `_bmad/config.toml` and `_bmad/custom/` |
 | Modules | `module.yaml`, a setup skill, and a help CSV | A module record (`bmod.toml`) that `bmad setup` registers |
 | Installer | The v6 `npx bmad-method install` | `npx bmad-method` wraps the Skills CLI; the Skills CLI and plugin marketplaces also work |
@@ -29,8 +29,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | v6 skill | In v7 |
 | --- | --- |
 | `bmad-help` | `bmad`, renamed |
-| `bmad-quick-dev`, `bmad-create-story`, `bmad-dev-story` | `bmad-build` |
-| `bmad-dev-auto` | `bmad-build-auto`, renamed |
+| `bmad-quick-dev`, `bmad-create-story`, `bmad-dev-story`, `bmad-dev-auto` | [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`, interactive or `auto` mode) |
 | `bmad-checkpoint-preview` | `bmad-walkthrough`, renamed |
 | `bmad-prd`, `bmad-create-prd`, `bmad-edit-prd`, `bmad-validate-prd` | [John](../agents/john-pm.md) (`bmad-agent-pm`) |
 | `bmad-product-brief`, `bmad-prfaq` | [Mary](../agents/mary-analyst.md) (`bmad-agent-analyst`) |
@@ -45,7 +44,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | BMad Builder (`bmad-agent-builder`, `bmad-workflow-builder`, `bmad-module-builder`, `bmad-eval-runner`) | [Toolsmith](../toolsmith/toolsmith.md): Smithy (`bmad-toolsmith`) and `bmad-eval` |
 | Creative Intelligence Suite (`bmad-cis-*`) | [Creative](../creative/creative.md): Clio (`bmad-creative-agent-director`) |
 
-`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, `bmad-qa-generate-e2e-tests`, and `bmad-customize` keep their names, and several of them were rebuilt. If you customized any of them, review their files in `_bmad/custom/` with `bmad-customize` — setup only flags overrides for removed skills, and incompatible keys on a rebuilt skill can prevent it from starting.
+`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, and `bmad-customize` keep their names, and several of them were rebuilt. `bmad setup` flags incompatible overrides on installed skills via `custom_incompatible` (undeclared keys or invalid values that prevent a skill from starting); update or remove them with `bmad-customize`. If you have older `_bmad/custom/bmad-build*.toml` overrides, `bmad-agent-dev` does not read them — transfer compatible settings (`workflow.review`, `workflow.on_complete`, `agent.persistent_facts`, `agent.activation_steps_*`) into `_bmad/custom/bmad-agent-dev.toml` with `bmad-customize`.
 
 ## Choose Your Path
 
@@ -124,5 +123,5 @@ For v6.0 to v6.4 projects (or when you do not need to carry forward old sprint f
 ## Tips
 
 - Customizations that replaced agent menu items by two-letter code no longer match, because v7 agents have no menu codes. Rewrite them with `bmad-customize`.
-- An override that still sets `review_layers` stops the skill from starting. In v7, `workflow.review` selects the mode (`"quick"` or `"thorough"`), while custom review instructions go in `workflow.quick_lenses` or `workflow.thorough_lenses` (or rewrite them with `bmad-customize`).
+- An override that still sets `review_layers`, `quick_lenses`, or `thorough_lenses` stops the skill from starting. In v7, `workflow.review` selects the mode (`"quick"`, `"thorough"`, or `"none"` on `bmad-agent-dev`; `"quick"`, `"thorough"`, or `"cross-model"` on `bmad-code-review`), while custom review instructions go in `workflow.extra_review_lenses` (or rewrite them with `bmad-customize`).
 - If you built a module with BMad Builder, convert it with [Migrate an Old Module](../toolsmith/migrate-an-old-module.md).

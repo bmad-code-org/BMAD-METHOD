@@ -175,7 +175,7 @@ def desired_codex_hooks() -> dict[str, list[dict[str, Any]]]:
         ],
         "PostToolUse": [
             {
-                "matcher": "apply_patch",
+                "matcher": "Bash|apply_patch",
                 "hooks": [
                     {
                         "type": "command",
@@ -220,16 +220,17 @@ def desired_cursor_hooks() -> dict[str, list[dict[str, Any]]]:
                 "timeout": 10,
             }
         ],
-        "afterFileEdit": [
+        "postToolUse": [
             {
                 "command": _cmd("cursor", "post_tool_use"),
+                "matcher": "Write|Edit|StrReplace|Delete",
                 "timeout": 10,
             }
         ],
         "stop": [
             {
                 "command": _cmd("cursor", "stop"),
-                "loop_limit": 1,
+                "loop_limit": 2,
                 "timeout": 30,
             }
         ],
@@ -277,6 +278,13 @@ def merge_platform_config(platform: str, existing: dict[str, Any] | None) -> dic
         base.setdefault("version", 1)
         hooks_map = base.get("hooks") if isinstance(base.get("hooks"), dict) else {}
         merged_hooks = copy.deepcopy(hooks_map)
+        # Cleanly retire legacy BMAD-managed `afterFileEdit` entries in favor of `postToolUse`.
+        if "afterFileEdit" in merged_hooks:
+            remaining = _merge_event_list(merged_hooks.get("afterFileEdit"), [])
+            if remaining:
+                merged_hooks["afterFileEdit"] = remaining
+            else:
+                merged_hooks.pop("afterFileEdit", None)
         for event_name, entries in desired_cursor_hooks().items():
             merged_hooks[event_name] = _merge_event_list(merged_hooks.get(event_name), entries)
         base["hooks"] = merged_hooks
@@ -324,10 +332,14 @@ def main(argv: list[str] | None = None) -> int:
                 raw_bytes = path.read_bytes()
                 if raw_bytes.startswith(b"\xef\xbb\xbf"):
                     drifted.append(f"{path.relative_to(REPO_ROOT).as_posix()}: contains UTF-8 BOM")
-                existing = json.loads(raw_bytes.decode("utf-8-sig"))
-            except (OSError, ValueError) as exc:
+                parsed = json.loads(raw_bytes.decode("utf-8-sig"))
+            except (OSError, UnicodeError, ValueError) as exc:
                 print(f"error: failed to read {path}: {exc}", file=sys.stderr)
                 return 1
+            if not isinstance(parsed, dict):
+                print(f"error: expected JSON object in {path}, got {type(parsed).__name__}", file=sys.stderr)
+                return 1
+            existing = parsed
 
         merged = merge_platform_config(platform, existing)
         expected_text = format_json(merged)

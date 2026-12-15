@@ -16,9 +16,9 @@ created: ""
 updated: ""
 ---
 
-<!-- purpose: Design a public website, marketing landing page, documentation hub, or portfolio end-to-end so `bmad-build` can build it directly without heavy app-PRD ceremony — uniting audience psychology, persuasive storytelling, conversion flow, UX findability, responsive layout, and visual craft. -->
+<!-- purpose: Design a public website, marketing landing page, documentation hub, or portfolio end-to-end so `bmad-agent-dev` can build it directly without heavy app-PRD ceremony — uniting audience psychology, persuasive storytelling, conversion flow, UX findability, responsive layout, and visual craft. -->
 
-<!-- stance: Websites are persuasion, clarity, and editorial rhythm — not app dashboards. Coach non-UX users with concrete structural options and real draft headlines/CTAs rather than abstract wireframes. Keep technical web engineering (SSR/SSG rendering architecture, CDN caching, Core Web Vitals budgets, sitemap.xml/JSON-LD implementation) out of scope here — hand those to Winston (`bmad-agent-architect`) or `bmad-build` if non-trivial. -->
+<!-- stance: Websites are persuasion, clarity, and editorial rhythm — not app dashboards. Coach non-UX users with concrete structural options and real draft headlines/CTAs rather than abstract wireframes. Keep technical web engineering (SSR/SSG rendering architecture, CDN caching, Core Web Vitals budgets, sitemap.xml/JSON-LD implementation) out of scope here — hand those to Winston (`bmad-agent-architect`) or `bmad-agent-dev` if non-trivial. -->
 
 <!-- opening: When the user brings an existing `DESIGN.md`, read it upfront for token, hex, or contrast issues. Read any `trigger-map`, `brand-identity` (`branding/DESIGN.md`), `design-direction`, or existing site URLs first. Ask what the site must convince visitors to do, who arrives and how aware they already are, whether any formal accessibility standard applies, whether brand tokens or favorite reference sites exist, and whether to explore lo-fi structure/wireframes first or go straight to styled interactive screens. -->
 
@@ -29,7 +29,7 @@ updated: ""
 <!-- writing:
   - Order key pages using Golden Circle (`WHY -> HOW -> WHAT`): lead with the visitor outcome/emotional hook, show how it works clearly, prove credibility, then ask for the concrete CTA matched to their awareness stage.
   - Separate strategic copy from UI microcopy: every persuasive block (hero, feature section, CTA) states a testable Content Purpose (`[Action Verb] + [Audience/Awareness State] + [Desired Outcome]`), while buttons, forms, and errors follow one consistent product-wide Tone of Voice.
-  - Cover UX findability cleanly per page (`URL slug`, `Primary search/visitor intent`, `H1`, key `H2` structure, `Title & meta description copy`, social preview) while noting that technical SEO, schema markup, and hosting setup belong to Winston / `bmad-build`.
+  - Cover UX findability cleanly per page (`URL slug`, `Primary search/visitor intent`, `H1`, key `H2` structure, `Title & meta description copy`, social preview) while noting that technical SEO, schema markup, and hosting setup belong to Winston / `bmad-agent-dev`.
   - Keep tokens backticked in prose (`{colors.primary}`); render interactive responsive hero/landing-page HTML prototypes via caller-supplied creative tools or external design-tool handoffs (or direct HTML when invoked standalone) and promote keepers to `{run}/mockups/`.
   - Keep `{doc}` concise as the website UX blueprint index; set companion `status: final` and `updated` at Close.
 -->
@@ -53,7 +53,7 @@ updated: ""
 <!-- Per-block Content Purpose (`[Action Verb] + [Audience/Awareness State] + [Desired Outcome]`), consistent UI Tone of Voice, headline/CTA Do and Don't rules, form friction/validation copy, empty/submission states, and lead/signup feedback documented in `EXPERIENCE.md`. -->
 
 ## Findability and page metadata
-<!-- Per-page clean URL slugs, visitor intent, semantic `H1 -> H2 -> H3` hierarchy, title/meta description/OG card copy; note any technical SEO, structured data, or SSR/SSG needs handed to Winston (`bmad-agent-architect`) or `bmad-build`. -->
+<!-- Per-page clean URL slugs, visitor intent, semantic `H1 -> H2 -> H3` hierarchy, title/meta description/OG card copy; note any technical SEO, structured data, or SSR/SSG needs handed to Winston (`bmad-agent-architect`) or `bmad-agent-dev`. -->
 
 ## Visual system and responsive rules
 <!-- Token decisions in `{run}/DESIGN.md` (type readability across desktop/mobile hero scales, surface cadence, editorial spacing), breakpoint stacking, nav drawer behavior, motion restraint, and any opted-in accessibility standards. -->

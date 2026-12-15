@@ -20,5 +20,5 @@ Column flow:
    - bmad-agent-po (Sofia, the Product Owner) -> Requirements + tickets.toml
 
 Hand-off target (from ANALYSIS, PLANNING, or SOLUTIONING):
-- bmad-build
+- bmad-agent-dev
   One session per unit; build finishes at built -> user marks done; keep plans.

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import concurrent.futures
 import contextlib
 import copy
@@ -181,6 +182,7 @@ from config_utils import (
     load_cross_boundary_toml,
     resolve_worktree_path_fallback,
     workspace_link_diagnostics,
+    worktree_fallback_custom_file_path,
     worktree_fallback_user_config_candidate,
     worktree_fallback_user_config_path,
 )
@@ -200,6 +202,36 @@ SHARED_SCRIPTS = frozenset(
         "setup_check.py",
     }
 )
+SHARED_HOOK_SCRIPTS = frozenset(
+    {
+        "adapter.py",
+        "cli.py",
+        "config.py",
+        "engine.py",
+        "sync_hooks.py",
+    }
+)
+HOOK_HARNESS_SPECS = (
+    ("antigravity", (".gemini", ".agent"), ".agents/hooks.json"),
+    ("claude", (".claude",), ".claude/settings.json"),
+    ("codex", (".codex",), ".codex/hooks.json"),
+    ("cursor", (".cursor",), ".cursor/hooks.json"),
+)
+HOOK_HARNESS_ENV_HINTS = (
+    ("ANTIGRAVITY_CLI", "antigravity"),
+    ("ANTIGRAVITY_VERSION", "antigravity"),
+    ("CLAUDECODE", "claude"),
+    ("CLAUDE_CODE_ENTRYPOINT", "claude"),
+    ("CLAUDE_PROJECT_DIR", "claude"),
+    ("CODEX_HOME", "codex"),
+    ("CODEX_SANDBOX", "codex"),
+    ("CURSOR_TRACE_ID", "cursor"),
+    ("CURSOR_AGENT", "cursor"),
+    ("CURSOR_PROJECT_DIR", "cursor"),
+    ("CURSOR_VERSION", "cursor"),
+)
+HOOK_BMAD_COMMAND_MARKER = "_bmad/scripts/hooks/cli.py"
+HOOK_ANTIGRAVITY_KEY = "bmad-hooks"
 RETIRED_NAME = "retired.toml"
 TEAM_CONFIG = "_bmad/config.toml"
 USER_CONFIG = "_bmad/custom/config.user.toml"
@@ -487,7 +519,8 @@ def setup(
     if user_added:
         reject_unwritable_user_config(project_root)
 
-    retirement = retirement_report(project_root, skill_root, installation, retired_skills(scoped, installation.modules))
+    retired = retired_skills(scoped, installation.modules)
+    retirement = retirement_report(project_root, skill_root, installation, retired)
 
     module_trees: dict[str, PlainTree] = {}
     for installed in scoped:
@@ -539,6 +572,13 @@ def setup(
     )
     added_modules = {question.module for question in pending} | {default.module for default in missing_defaults}
     problems = [*installation.problems, *custom_gitignore_problems(gitignore_state)]
+    scoped_skills = None if selected is None else {selected.folder, *selected.skills}
+    incompatible = incompatible_customizations(
+        project_root,
+        installation,
+        scoped_skills=scoped_skills,
+        retired_names={entry.name for entry in retired},
+    )
     return {
         "mode": "setup",
         "status": "created" if created else "repaired" if changed else "current",
@@ -592,7 +632,15 @@ def setup(
         "duplicate_skills": duplicates_json(installation.duplicates, project_root),
         "problems": problems,
         **retirement_json(retirement),
-        "current": (next_command is None and not unmet and not problems and not installation.missing_records),
+        "custom_incompatible": incompatible,
+        "hooks": hooks_report(project_root),
+        "current": (
+            next_command is None
+            and not unmet
+            and not problems
+            and not incompatible
+            and not installation.missing_records
+        ),
         "next": next_command,
     }
 
@@ -1243,6 +1291,274 @@ def retirement_json(retirement: Retirement) -> dict[str, object]:
         "custom_unused": [{"skill": skill, "file": custom(name)} for skill, name in retirement.unused],
         "install_offers": list(retirement.install_offers),
     }
+
+
+_WORKFLOW_ENUM_GUARD = re.compile(
+    r"\{%-?\s*if\s+(?P<path>(?:workflow|agent)(?:\.[A-Za-z0-9_-]+)+)\s+not\s+in\s+"
+    r"(?P<allowed>\([^)]*\)|\[[^\]]*\])\s*-?%\}\s*\{\{-?\s*halt\s*\(",
+    re.DOTALL,
+)
+_WORKFLOW_MIN_GUARD = re.compile(
+    r"\{%-?\s*if\s+(?P<path>(?:workflow|agent)(?:\.[A-Za-z0-9_-]+)+)\s*<\s*"
+    r"(?P<minimum>-?\d+)\s*-?%\}\s*\{\{-?\s*halt\s*\(",
+    re.DOTALL,
+)
+
+
+def _custom_leaf_paths(table: dict[str, object], prefix: str = "") -> set[str]:
+    """Dotted key paths in a customization override table (empty tables yield their own path)."""
+    leaves: set[str] = set()
+    for key, value in table.items():
+        path = f"{prefix}{key}"
+        if isinstance(value, dict) and value:
+            leaves |= _custom_leaf_paths(value, f"{path}.")
+        else:
+            leaves.add(path)
+    return leaves
+
+
+def _schema_declares(defaults: dict[str, object], path: str) -> bool:
+    """True when `defaults` (from `customize.toml`) declares dotted `path`, allowing keys under open `{}` subtables."""
+    node: object = defaults
+    for index, part in enumerate(path.split(".")):
+        if not isinstance(node, dict):
+            return False
+        if index > 0 and len(node) == 0:
+            return True
+        if part not in node:
+            return False
+        node = node[part]
+    return True
+
+
+def _extract_template_guards(skill_dir: Path) -> tuple[dict[str, tuple[object, ...]], dict[str, int]]:
+    """Extract literal enum and lower-bound `halt(...)` guards from a rendered skill's `workflow.md`."""
+    workflow_md = skill_dir / "workflow.md"
+    try:
+        if not workflow_md.is_file():
+            return {}, {}
+        text = workflow_md.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return {}, {}
+    enum_guards: dict[str, tuple[object, ...]] = {}
+    for match in _WORKFLOW_ENUM_GUARD.finditer(text):
+        try:
+            parsed = ast.literal_eval(match.group("allowed"))
+        except (SyntaxError, ValueError):
+            continue
+        if isinstance(parsed, (tuple, list)) and parsed and all(isinstance(x, (str, int, float, bool)) for x in parsed):
+            enum_guards[match.group("path")] = tuple(parsed)
+    min_guards: dict[str, int] = {
+        match.group("path"): int(match.group("minimum")) for match in _WORKFLOW_MIN_GUARD.finditer(text)
+    }
+    return enum_guards, min_guards
+
+
+def _validate_declared_values(
+    override: dict[str, object],
+    defaults: dict[str, object],
+    enum_guards: dict[str, tuple[object, ...]],
+    min_guards: dict[str, int],
+    *,
+    prefix: str = "",
+    issues: list[dict[str, object]],
+) -> None:
+    """Validate declared override leaves against `customize.toml` types and `workflow.md` halt guards."""
+    for key, value in sorted(override.items()):
+        path = f"{prefix}{key}"
+        if key not in defaults:
+            continue
+        default = defaults[key]
+        if isinstance(default, dict):
+            if not isinstance(value, dict):
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "reason": f"{path} must be a table, got {type(value).__name__}",
+                    }
+                )
+            elif default:
+                _validate_declared_values(
+                    value,
+                    default,
+                    enum_guards,
+                    min_guards,
+                    prefix=f"{path}.",
+                    issues=issues,
+                )
+            continue
+        if isinstance(value, dict):
+            if not value:
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "reason": f"{path} must be {type(default).__name__}, got table",
+                    }
+                )
+            continue
+        if isinstance(default, list):
+            if not isinstance(value, list):
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "reason": f"{path} must be a list, got {type(value).__name__}",
+                    }
+                )
+            elif default and all(isinstance(item, dict) for item in default):
+                if any(not isinstance(item, dict) for item in value):
+                    issues.append(
+                        {
+                            "key": path,
+                            "value": value,
+                            "reason": f"{path} entries must be tables",
+                        }
+                    )
+            elif default and all(isinstance(item, str) for item in default):
+                if any(not isinstance(item, str) for item in value):
+                    issues.append(
+                        {
+                            "key": path,
+                            "value": value,
+                            "reason": f"{path} entries must be strings",
+                        }
+                    )
+            continue
+        if type(value) is not type(default):
+            issues.append(
+                {
+                    "key": path,
+                    "value": value,
+                    "reason": f"{path} must be {type(default).__name__}, got {type(value).__name__}",
+                }
+            )
+            continue
+        if path in enum_guards:
+            allowed = enum_guards[path]
+            if not any(type(value) is type(opt) and value == opt for opt in allowed):
+                allowed_list = list(allowed)
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "allowed": allowed_list,
+                        "reason": f"{path} must be one of {', '.join(str(opt) for opt in allowed_list)}, not {value!r}",
+                    }
+                )
+                continue
+        if path in min_guards and isinstance(value, int) and not isinstance(value, bool):
+            minimum = min_guards[path]
+            if value < minimum:
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "minimum": minimum,
+                        "reason": f"{path} must be at least {minimum}, not {value}",
+                    }
+                )
+
+
+def incompatible_customizations(
+    project_root: Path,
+    installation: Installation,
+    *,
+    scoped_skills: set[str] | None = None,
+    retired_names: set[str] = frozenset(),
+) -> list[dict[str, object]]:
+    """Installed skills whose `_bmad/custom/<skill>{,.user}.toml` sets undeclared keys, invalid values, or bad TOML."""
+    custom = project_root / "_bmad" / "custom"
+    try:
+        has_custom_dir = custom.is_dir()
+    except OSError:
+        has_custom_dir = False
+
+    entries: list[dict[str, object]] = []
+    for skill_name in sorted(installation.folders):
+        if skill_name in retired_names:
+            continue
+        if scoped_skills is not None and skill_name not in scoped_skills:
+            continue
+        skill_dir = installation.folders[skill_name]
+        customize_path = skill_dir / "customize.toml"
+        try:
+            has_customize = customize_path.is_file()
+        except OSError:
+            continue
+        if not has_customize:
+            continue
+
+        candidates: list[tuple[Path, str, bool]] = []
+        for suffix in (".toml", ".user.toml"):
+            filename = f"{skill_name}{suffix}"
+            if filename in RESERVED_CUSTOM_FILES:
+                continue
+            local_path = custom / filename
+            local_exists = False
+            if has_custom_dir:
+                try:
+                    local_exists = local_path.is_file()
+                except OSError:
+                    local_exists = False
+            if local_exists:
+                candidates.append((local_path, f"_bmad/custom/{filename}", False))
+            elif suffix == ".user.toml":
+                fallback = worktree_fallback_custom_file_path(project_root, filename)
+                if fallback is not None:
+                    candidates.append((fallback, shown_path(fallback, project_root), True))
+
+        if not candidates:
+            continue
+
+        try:
+            defaults = tomllib.loads(customize_path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            continue
+        if not isinstance(defaults, dict):
+            continue
+
+        enum_guards, min_guards = _extract_template_guards(skill_dir)
+
+        for override_path, label, cross_boundary in candidates:
+            try:
+                if cross_boundary:
+                    override = load_cross_boundary_toml(override_path)
+                else:
+                    override = tomllib.loads(override_path.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError, ConfigError) as error:
+                entries.append(
+                    {
+                        "skill": skill_name,
+                        "file": label,
+                        "undeclared_keys": [],
+                        "parse_error": str(error),
+                    }
+                )
+                continue
+            if not isinstance(override, dict):
+                continue
+            undeclared = sorted(path for path in _custom_leaf_paths(override) if not _schema_declares(defaults, path))
+            invalid_values: list[dict[str, object]] = []
+            _validate_declared_values(
+                override,
+                defaults,
+                enum_guards,
+                min_guards,
+                issues=invalid_values,
+            )
+            if undeclared or invalid_values:
+                entry: dict[str, object] = {
+                    "skill": skill_name,
+                    "file": label,
+                    "undeclared_keys": undeclared,
+                }
+                if invalid_values:
+                    entry["invalid_values"] = invalid_values
+                entries.append(entry)
+
+    return entries
 
 
 def remove_retired(
@@ -2002,7 +2318,15 @@ def status_report(
     unmet = unmet_requirements(installation, skill_root, module=code)
     gitignore_state = custom_gitignore_state(project_root)
     problems.extend(custom_gitignore_problems(gitignore_state))
-    retirement = retirement_report(project_root, skill_root, installation, retired_skills(scoped, installation.modules))
+    retired = retired_skills(scoped, installation.modules)
+    retirement = retirement_report(project_root, skill_root, installation, retired)
+    scoped_skills = None if selected is None else {selected.folder, *selected.skills}
+    incompatible = incompatible_customizations(
+        project_root,
+        installation,
+        scoped_skills=scoped_skills,
+        retired_names={entry.name for entry in retired},
+    )
     setup_owed = (
         not bmad.is_dir()
         or shared_state != "current"
@@ -2048,15 +2372,98 @@ def status_report(
         "unmet_recommendations": unmet_recommendations(installation, skill_root, module=code),
         "problems": problems,
         **retirement_json(retirement),
+        "custom_incompatible": incompatible,
+        "hooks": hooks_report(project_root),
         "current": (
             next_command is None
             and not unmet
             and not problems
+            and not incompatible
             and not installation.missing_records
             and all(state in settled for state in update_states)
         ),
         "next": next_command,
     }
+
+
+def _contains_bmad_hook_marker(node: object) -> bool:
+    if isinstance(node, dict):
+        cmd = node.get("command")
+        if isinstance(cmd, str) and HOOK_BMAD_COMMAND_MARKER in cmd:
+            return True
+        return any(_contains_bmad_hook_marker(value) for value in node.values())
+    if isinstance(node, list):
+        return any(_contains_bmad_hook_marker(item) for item in node)
+    return False
+
+
+def _has_bmad_hook_shim(harness: str, config_path: Path) -> bool:
+    if not config_path.is_file():
+        return False
+    try:
+        data = json.loads(config_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    target = data.get(HOOK_ANTIGRAVITY_KEY) if harness == "antigravity" else data.get("hooks")
+    return isinstance(target, dict) and _contains_bmad_hook_marker(target)
+
+
+def _hooks_config_state(config_path: Path) -> tuple[str | None, list[str] | None]:
+    """Return `(profile, explicit_harnesses)` from `_bmad/custom/hooks.toml`, or `(None, None)` if unreadable."""
+    try:
+        parsed = tomllib.loads(config_path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        return None, None
+    hooks_table = parsed.get("hooks") if isinstance(parsed, dict) else None
+    if not isinstance(hooks_table, dict):
+        return None, None
+    raw_profile = hooks_table.get("profile")
+    profile = raw_profile if isinstance(raw_profile, str) else None
+    raw_harnesses = hooks_table.get("harnesses")
+    harnesses = [item for item in raw_harnesses if isinstance(item, str)] if isinstance(raw_harnesses, list) else None
+    return profile, harnesses
+
+
+def hooks_report(project_root: Path, *, env: dict[str, str] | None = None) -> dict[str, object]:
+    """Summarize detected harnesses, hooks.toml presence, and synced BMAD hook shims."""
+    detected: list[str] = []
+    synced: list[str] = []
+    for harness, folders, rel_config in HOOK_HARNESS_SPECS:
+        cfg_path = project_root / rel_config
+        if any((project_root / folder).is_dir() for folder in folders) or cfg_path.is_file():
+            detected.append(harness)
+            if _has_bmad_hook_shim(harness, cfg_path):
+                synced.append(harness)
+    if not detected:
+        environ = os.environ if env is None else env
+        for var, harness in HOOK_HARNESS_ENV_HINTS:
+            if environ.get(var, "").strip():
+                detected.append(harness)
+                break
+    config_path = project_root / "_bmad" / "custom" / "hooks.toml"
+    config_exists = config_path.is_file()
+    unsynced: list[str] = []
+    if config_exists:
+        profile, configured_harnesses = _hooks_config_state(config_path)
+        if profile != "off":
+            targets = (
+                [h for h in detected if h in configured_harnesses] if configured_harnesses is not None else detected
+            )
+            unsynced = [h for h in targets if h not in synced]
+        offer_setup = bool(unsynced)
+    else:
+        offer_setup = bool(detected) and not synced
+    report: dict[str, object] = {
+        "detected_harnesses": detected,
+        "config_exists": config_exists,
+        "synced_harnesses": synced,
+        "offer_setup": offer_setup,
+    }
+    if unsynced:
+        report["unsynced_harnesses"] = unsynced
+    return report
 
 
 def module_update_report(
@@ -2332,10 +2739,18 @@ def read_plain_tree(root: Path) -> PlainTree:
 def shared_scripts_tree(src: Path) -> PlainTree:
     """Only the shared runtime scripts belong in `_bmad/scripts/`; installer and authoring tools stay in the skill."""
     tree = read_plain_tree(src)
-    return PlainTree(
-        (),
-        tuple(item for item in tree.files if len(item[0].parts) == 1 and item[0].name in SHARED_SCRIPTS),
+    files = tuple(
+        item
+        for item in tree.files
+        if (len(item[0].parts) == 1 and item[0].name in SHARED_SCRIPTS)
+        or (len(item[0].parts) == 2 and item[0].parts[0] == "hooks" and item[0].name in SHARED_HOOK_SCRIPTS)
     )
+    directories = (
+        (PurePosixPath("hooks"),)
+        if any(len(item[0].parts) == 2 and item[0].parts[0] == "hooks" for item in files)
+        else ()
+    )
+    return PlainTree(directories, files)
 
 
 def tree_matches(root: Path, expected: PlainTree) -> bool:

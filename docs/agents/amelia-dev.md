@@ -1,11 +1,11 @@
 ---
 title: 'Amelia, Developer'
-description: 'Use Amelia (bmad-agent-dev) to build changes, run planned stories unattended, review diffs, walk through code, generate tests, and wrap up finished epics.'
+description: 'Use Amelia (bmad-agent-dev) to plan, build, test, and review changes interactively or in auto mode, walk through code, and wrap up finished epics.'
 sidebar:
   order: 7
 ---
 
-Amelia (`bmad-agent-dev`) helps you get working software built, reviewed, tested, and verified. From a solo builder shipping a quick feature to a team working through a planned epic, she matches the right level of planning and review to the risk of the change.
+Amelia (`bmad-agent-dev`) is BMad's primary builder for turning any ticket, story, spec, or bug report into verified, lint-clean code. From a quick localized fix to a planned epic or unattended factory run, she scales process to the risk of the change without unnecessary ceremony.
 
 Call Amelia with `/bmad-agent-dev` in tools that support slash commands (such as Claude Code), or speak to her in plain English in any tool. Ask `"Amelia, what can you help me with?"` anytime.
 
@@ -13,31 +13,39 @@ Call Amelia with `/bmad-agent-dev` in tools that support slash commands (such as
 
 ### Build a change interactively
 
-Describe a change in plain language, paste an issue link, or point to the next story on [Sofia's](sofia-po.md) plan. Amelia investigates the codebase, reads any attached UX designs or technical contracts, confirms a clear plan before editing when risk warrants it, writes the code and tests, runs an independent self-review, fixes issues that review finds, and prepares a clean local commit.
+Describe a change in plain language, paste an issue link, or point to a story on [Sofia's](sofia-po.md) plan. Amelia traces live callers and contracts, decides between a direct `LIGHT` fix and a persisted `HEAVY` plan, confirms the plan before editing on `HEAVY` work, writes the code and behavior tests, runs bounded verification and review, records truthful AC proof, and creates a clean local commit.
 
-### Run planned work unattended
+### Run planned work in `auto` mode
 
-For stories that are already well specified and need no back-and-forth, Amelia can route work to unattended execution (`bmad-build-auto`) for loops or background runners, stopping cleanly if a human decision is missing.
+For well-specified stories, prototypes, or background orchestrators, pass `auto` (or `unattended`) to `bmad-agent-dev`. Amelia skips interactive greetings and plan pauses, resolves minor ambiguities with explicit rulings, honors `Halt after planning.` for external checkpoints, enforces `max_loops`, and stops cleanly at `built` or `blocked`.
 
 ### Review code independently
 
-Point Amelia at any pull request, branch, commit, or finished story for a multi-lens code review that checks real code paths for bugs, edge cases, and missing tests without drowning you in noisy style nitpicks.
+Point Amelia at any pull request, branch, commit, or finished story to launch `bmad-code-review` (`quick` or `thorough`).
+
+### Refactor safely or debug root causes
+
+Ask Amelia to refactor code (`REFACTOR`) against a green baseline with characterization tests, or isolate a tricky bug (`DEBUG`) with a failing reproduction test and minimal fix — interactively or in `auto` mode.
 
 ### Walk through code step by step
 
-When you inherit unfamiliar code or need to review a large pull request, ask Amelia for a guided walkthrough that explains how a commit, pull request, or directory works block by block at your pace.
+When you inherit unfamiliar code or need to review a large pull request, ask Amelia for a guided walkthrough (`bmad-walkthrough`) that explains how a commit, pull request, or directory works block by block at your pace.
 
-### Generate API and end-to-end tests
+### Add black-box E2E and API tests (`TEST`)
 
-Once a feature works, Amelia can add API and end-to-end test coverage that fits your repository's existing test framework.
+Amelia writes behavior-focused unit tests alongside every build, and includes a dedicated `TEST` workflow for adding black-box E2E, API, or browser regression tests to finished features: she learns your existing harness and runs its baseline first, runs new tests twice with zero retries to catch flakes, and marks real app bugs `xfail` without weakening assertions or silently editing product code.
 
-### Wrap up a finished epic
+### Run a retrospective
 
-When every story in an epic (a multi-story capability tracked by Sofia) is built, Amelia runs a retrospective against the original goals and the evidence left behind in the code and build plans before you close the epic with [Sofia](sofia-po.md).
+After a session, branch, or finished epic, Amelia runs `bmad-retrospective` to turn recurring friction into sharper automated checks, cleaner `REVIEW.md`/`CONTRIBUTING.md` rules, and a leaner `AGENTS.md` (plus an epic verdict before you close an epic with [Sofia](sofia-po.md)).
 
 :::note[Ways to start]
 ```text
-/bmad-agent-dev I want to add dark-mode persistence to user settings. Should I build this directly or plan it first?
+/bmad-agent-dev Build story 2.3
+```
+
+```text
+/bmad-agent-dev auto ticket 2.3
 ```
 
 ```text
@@ -48,11 +56,12 @@ Hey Amelia, review the changes on my current branch for edge cases and missing t
 ## Working with the Rest of the Team
 
 - Obvious typos or one-line edits you review yourself need no skill at all.
-- If you already know the exact development skill you want (such as `/bmad-build`), run it in a fresh chat; starting a fresh chat keeps the conversation focused on just that story instead of carrying older context from unrelated tasks.
+- Start a **fresh chat** per story so Amelia works with clean context focused solely on that story.
+- `bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases usable by name from users, wrapper skills, or orchestrators (including `bmad-loop`), emitting a one-line notice pointing to `bmad-agent-dev` in interactive mode.
 - For bigger multi-part projects, ask [Sofia](sofia-po.md) to break the work into ordered stories first so Amelia builds one focused piece at a time.
 
 See [Build a Change](../build/build-a-change.md), [Review a Change](../build/review-a-change.md), [Walk Through a Change](../build/walk-through-a-change.md), [Test Completed Work](../build/test-completed-work.md), [Autonomous Development Loops](../build/autonomous-development-loops.md), and [Finish an Epic](../learn/finish-an-epic.md).
 
-## Tailoring Amelia
+## Tailoring Amelia and Hooks
 
-To adjust Amelia's workflow, change how deep code reviews run, configure test expectations, or customize build preferences, invoke `bmad-customize` and describe what you want changed for Amelia (`bmad-agent-dev`), `bmad-build`, or `bmad-code-review`.
+To adjust Amelia's defaults (`mode`, `max_loops`, `plan`, `review`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`), customize `bmad-code-review`, or configure opt-in lifecycle hooks (`SessionStart`, `Stop`, and `PreCompact` on Claude Code) in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`), invoke `bmad-customize` and describe what you want changed.

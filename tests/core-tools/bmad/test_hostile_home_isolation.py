@@ -83,11 +83,17 @@ def _build_sandbox_project(root: Path) -> tuple[Path, Path, Path]:
     )
     shutil.copytree(core_rec, source_root / "bmod-core-tools")
 
-    # Copy only SHARED_SCRIPTS into `_bmad/scripts/` as real `bmad setup` does.
+    # Copy SHARED_SCRIPTS + SHARED_HOOK_SCRIPTS into `_bmad/scripts/` as real `bmad setup` does.
     bmad_scripts = root / "_bmad" / "scripts"
     bmad_scripts.mkdir(parents=True, exist_ok=True)
     for name in sorted(bmad_setup.SHARED_SCRIPTS):
         shutil.copy2(SCRIPTS_DIR / name, bmad_scripts / name)
+    hooks_src = SCRIPTS_DIR / "hooks"
+    if hooks_src.is_dir():
+        hooks_dst = bmad_scripts / "hooks"
+        hooks_dst.mkdir(parents=True, exist_ok=True)
+        for name in sorted(bmad_setup.SHARED_HOOK_SCRIPTS):
+            shutil.copy2(hooks_src / name, hooks_dst / name)
 
     _write(root / "_bmad" / "custom" / ".gitignore", "*.user.toml\n")
     _write(

@@ -4,7 +4,7 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 required_skills = ["bmad-facilitate"]
 recommended_skills = [
   "bmad-agent-po",
-  "bmad-build-auto",
+  "bmad-agent-dev",
   "bmad-agent-analyst",
   "bmad-party-mode",
   "bmad-advanced-elicitation",
@@ -14,6 +14,6 @@ recommended_skills = [
 persona = "John, PM"
 phase = "plan"
 when = "Product discovery and PRDs (program/initiative/epic)"
-not_when = "Bounded story (bmad-build); light brief (Mary then Sofia)"
+not_when = "Bounded story (bmad-agent-dev); light brief (Mary then Sofia)"
 writes = "{output_folder}/{active_initiative}/<id>-<slug>/<id>-<slug>.md"
 after = ["bmad-agent-po", "bmad-agent-ux-designer", "bmad-agent-architect"]

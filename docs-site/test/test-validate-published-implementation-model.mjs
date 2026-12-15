@@ -16,10 +16,13 @@ function makeSiteDir() {
 }
 
 describe('validatePublishedImplementationModel', () => {
-  it('succeeds on a clean site directory with HTML only', () => {
+  it('succeeds on a clean site directory with HTML only (including /bmad-agent-dev auto)', () => {
     const siteDir = makeSiteDir();
     try {
-      fs.writeFileSync(path.join(siteDir, 'index.html'), '<html><body><p>Build a Change</p></body></html>\n');
+      fs.writeFileSync(
+        path.join(siteDir, 'index.html'),
+        '<html><body><p>Build a Change</p><pre>/bmad-agent-dev auto ticket 2.3</pre></body></html>\n',
+      );
       validatePublishedImplementationModel(siteDir);
     } finally {
       fs.rmSync(siteDir, { recursive: true, force: true });
@@ -70,11 +73,11 @@ describe('validatePublishedImplementationModel', () => {
       );
 
       fs.rmSync(path.join(nested, 'index.html'));
-      fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy quick-flow note\n');
+      fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy bmad-qa-generate-e2e-tests note\n');
       assert.throws(
         () => validatePublishedImplementationModel(siteDir),
         (error) => {
-          assert.match(error.message, /guide[\\/]deep[\\/]page\.md:3: quick-flow/);
+          assert.match(error.message, /guide[\\/]deep[\\/]page\.md:3: bmad-qa-generate-e2e-tests/);
           return true;
         },
       );

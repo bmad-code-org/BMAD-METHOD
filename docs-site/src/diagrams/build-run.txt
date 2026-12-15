@@ -1,34 +1,34 @@
-Diagram: The bmad-build run
+Diagram: The bmad-agent-dev run
 
 Main flow:
-1. Initial intent -> (intent)
-2. Clarify and route -> (intent)
-3. Plan (investigate and plan)
-4. Approved plan
-5. Implement
-6. Fits AC? (decision gate)
-7. Review
-8. Present
-9. Result
+1. Intent or ticket -> (inputs)
+2. Recon & triage -> (HEAVY)
+3. Plan (HEAVY)
+4. Approved / auto
+5. Implement & test
+6. Checks green? (decision gate)
+7. Bounded review
+8. AC proof & commit
+9. Built / blocked
 
 Routing shortcut:
-- Plan -> Implement: one-shot mode (<= 100 lines), bypassing Approved plan
+- Recon & triage -> Implement & test: LIGHT tier (localized low-risk fix with no ticket and no explicit ACs), bypassing Plan (HEAVY) and Approved / auto
 
 Human touchpoints:
-- You -> Plan: open questions if needed
-- You -> Approved plan: plan approval or review (full route)
-- Result -> You: you review the result
+- You -> Plan (HEAVY): open decisions if interactive
+- You -> Approved / auto: plan approval (skipped in auto mode unless Halt after planning.)
+- Built / blocked -> You: you verify & mark done
 
-Review lenses (feed into Review; quick: 1 lens, thorough: 4):
-- Blind Hunter: fresh eyes on the diff
-- Edge Cases Hunter: find forgotten corner cases
-- Verification Gap Finder: is this covered by tests?
-- Intent Alignment Auditor: does the diff match intent?
+Review & guardrails (feed into Bounded review; modes: quick, thorough, or none):
+- 8 Engineering Lenses: spec, edge cases, concurrency, security
+- Deterministic Hooks: hooks.toml lifecycle checks
+- Test Validity Check: no tautologies, mock drift, or skips
+- Truthful AC Proof: every traced ID tied to live test output
 
 Review outcomes and branches:
-- Pass: Review -> Present -> Result
-- patch: Review -> Review (patch work and re-review)
-- reject: Review -> Void (discarded)
-- defer: Review -> deferred-work.md
-- bad_plan: Review -> Plan
-- intent_gap: Review -> Clarify and route
+- Pass: Bounded review -> AC proof & commit -> Built / blocked
+- fix & re-verify: Bounded review -> Bounded review (fix verified in-scope defects and re-verify)
+- discard noise: Bounded review -> No padding (adequate change needs no findings)
+- out-of-scope: Bounded review -> Follow-ups bullet (1-line summary note)
+- max_loops: Bounded review -> Implement & test (up to max_loops with 2-strike brake, else status: blocked)
+- re-check plan: Bounded review -> Plan (HEAVY)

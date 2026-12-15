@@ -6,7 +6,7 @@ Reference shapes for the structure pass. Pick the one matching the document's pu
 
 **Applicability:** Tutorials, detailed guides, how-to articles, walkthroughs
 
-- Prerequisites: setup/context MUST precede action
+- Prerequisites: setup and context precede action
 - Sequence: steps follow strict chronological or logical dependency order
 - Goal-oriented: clear "Definition of Done" at the end
 
@@ -35,7 +35,7 @@ Reference shapes for the structure pass. Pick the one matching the document's pu
 
 ## Strategic/Context (Pyramid)
 
-**Applicability:** PRDs, research reports, proposals, decision records
+**Applicability:** Strategy briefs, product specifications, research reports, proposals, decision records
 
 - Top-down: conclusion/status/recommendation starts the document
 - Grouping: supporting context grouped logically below the headline

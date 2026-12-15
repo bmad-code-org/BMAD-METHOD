@@ -8,5 +8,5 @@ recommended_skills = [{ skill = "bmad-customize", source = "github:bmad-code-org
 persona = "Smithy, Toolsmith"
 phase = "anytime"
 when = "Build, edit, cut, review, convert, package, validate, migrate skills"
-not_when = "App coding (bmad-build); config overrides (bmad-customize)"
+not_when = "App coding (bmad-agent-dev); config overrides (bmad-customize)"
 after = ["bmad-eval", "bmad"]

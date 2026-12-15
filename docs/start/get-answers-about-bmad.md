@@ -27,7 +27,7 @@ The BMad Agent draws on your installed configuration and module help files. If y
 :::note[Example]
 **Question:** "Tell me the fastest way to build something with BMad."
 
-**Answer:** Run `bmad-build`. Give it a plain description, an issue link, a specification, or a planned story; it inspects the codebase and picks the right amount of planning, implementation, and review for the change.
+**Answer:** Run `bmad-agent-dev`. Give it a plain description, an issue link, a specification, or a planned story; it inspects the codebase and picks the right amount of planning, implementation, and review for the change.
 :::
 
 Two habits produce much better answers when asking an AI tool about the source:

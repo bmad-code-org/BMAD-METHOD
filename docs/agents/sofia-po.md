@@ -11,7 +11,7 @@ Call Sofia with `/bmad-agent-po` in tools that support slash commands (such as C
 
 ## Sofia or Straight to Building?
 
-If you are unsure whether to start with Sofia or jump straight into coding with [Amelia](amelia-dev.md) (`bmad-build`), use this rule:
+If you are unsure whether to start with Sofia or jump straight into coding with [Amelia](amelia-dev.md) (`bmad-agent-dev`), use this rule:
 
 - Go straight to building when you want one clear change you can verify end to end, even if it takes more than one session, such as a bug fix, a new helper, or a single self-contained feature.
 - Start with Sofia when the work has multiple parts that depend on each other, needs designs or technical decisions attached so builds stay consistent, or involves a team tracking progress on a board.
@@ -64,7 +64,7 @@ Sofia sits at the hub of a multi-part project, but she keeps her own lane clean 
 
 - When slicing reveals open product questions, missing screen designs, or unsettled technical choices, Sofia stops and points you to a fresh chat with [John](john-pm.md), [Sally](sally-ux-designer.md), or [Winston](winston-architect.md) along with the exact ticket path and questions to resolve.
 - Once their documents are ready, bring them back to Sofia so she attaches them to the ticket tree and every coding session reads the settled contracts.
-- When stories are refined and ready to build, hand them to [Amelia](amelia-dev.md) or run `bmad-build` directly; after an epic finishes and Amelia runs its retrospective, come back to Sofia to close the epic.
+- When stories are refined and ready to build, hand them to [Amelia](amelia-dev.md) (`bmad-agent-dev`); after an epic finishes and Amelia runs its retrospective, come back to Sofia to close the epic.
 
 See [Write and Slice the Initiative](../plan/write-and-slice-the-initiative.md), [Plan an Epic's Stories](../plan/plan-an-epics-stories.md), and [Set Up the Ticket Tree](../plan/set-up-the-ticket-tree.md) for step-by-step guides.
 

@@ -179,6 +179,7 @@ export const SIDEBAR = [
       { label: 'Inline Skill Steering and Modes', slug: 'tips/inline-skill-steering-and-modes' },
       { label: 'External CLI Second Opinions', slug: 'tips/external-cli-second-opinion' },
       { label: 'AGENTS.md Only and IDE Guardrails', slug: 'tips/agents-md-only-and-ide-guardrails' },
+      { label: 'Repo-Native Docs for Agents', slug: 'tips/repo-docs-for-agents' },
       { label: 'Large Inputs: Ingest and Indexing', slug: 'tips/large-input-ingest-and-single-file-indexing' },
     ],
   },

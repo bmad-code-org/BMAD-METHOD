@@ -47,6 +47,8 @@ class SetupLifecycleEnhancementTests(unittest.TestCase):
                     "rules.toml",
                     "rules.user.toml",
                     "bmad-state.user.toml",
+                    "hooks.toml",
+                    "hooks.user.toml",
                 }
             ),
         )
@@ -81,6 +83,10 @@ skills = ["bmad"]
             '[[rules]]\nid = "personal"\nmatch = "bmad-*"\n\n[rules.workflow]\npersistent_facts = ["Check docs"]\n',
             encoding="utf-8",
         )
+        hooks_file = custom / "hooks.toml"
+        hooks_file.write_text('[hooks]\nprofile = "block"\n', encoding="utf-8")
+        hooks_user_file = custom / "hooks.user.toml"
+        hooks_user_file.write_text('[hooks]\nprofile = "advisory"\n', encoding="utf-8")
         stray_file = custom / "bmad-nonexistent.toml"
         stray_file.write_text('[workflow]\na = "b"\n', encoding="utf-8")
 
@@ -90,12 +96,16 @@ skills = ["bmad"]
         self.assertNotIn("bmad-state.user.toml", unused)
         self.assertNotIn("rules.toml", unused)
         self.assertNotIn("rules.user.toml", unused)
+        self.assertNotIn("hooks.toml", unused)
+        self.assertNotIn("hooks.user.toml", unused)
         self.assertIn("bmad-nonexistent.toml", unused)
 
         cleaned = migrate_v6.clean(project, bmad_skill, roots=(skills,))
         self.assertTrue(state_file.is_file())
         self.assertTrue(rules_file.is_file())
         self.assertTrue(rules_user_file.is_file())
+        self.assertTrue(hooks_file.is_file())
+        self.assertTrue(hooks_user_file.is_file())
         self.assertFalse(stray_file.exists())
         self.assertEqual(cleaned["removed_customizations"], ["_bmad/custom/bmad-nonexistent.toml"])
         self.assertEqual(list_customizable.RESERVED_CUSTOM_FILES, config_utils.RESERVED_CUSTOM_FILES)

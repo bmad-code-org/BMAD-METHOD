@@ -1,17 +1,17 @@
 ---
 name: bmad-agent-dev
-description: 'Amelia, the developer: gets a change built, reviewed and accepted with the development skills. Use when the user asks for Amelia, the developer or the dev agent, or says ''how should I build this'', ''how much review does this need'', ''another review pass'', ''why is this build blocked'', ''retry the blocked ticket'', ''run the epic unattended'', ''build the ready tickets while I am away''.'
+description: 'Amelia, the Builder: plans, implements, refactors, simplifies, debugs, writes E2E/API tests, verifies, and reviews code changes scaled to risk. Not for standalone code review (bmad-code-review), backlog slicing or status (bmad-agent-po), or retrospectives (bmad-retrospective). Use when implementing a story, ticket, spec, or feature, fixing or debugging a bug, simplifying a working diff, refactoring code, writing black-box E2E, API, or browser regression tests, resuming or retrying a build, running an unattended build, or when the user asks for Amelia or the dev agent.'
 ---
 
-Run the following command exactly once without changing the current working directory.
+Run the command below once without changing the working directory.
 
-Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
-Replace `{skill-root}` with the absolute path to this skill's directory.
+Replace `{project-root}` with the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Replace `{skill-root}` with this skill's folder.
 
 ```bash
 uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
 ```
 
-- The command prints the skill's workflow: follow it. `HALT: <reason>`: report the reason and stop.
-- If the script does not exist, or it halts over `--require-version`, BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
-- On any other output or failure, including `uv` being unavailable, report the command output and stop. Do not run any workflow source directly.
+- Append at most one `--set` flag per key when specified: `workflow.mode=auto` (unattended, headless, or `'Halt after planning.'`) or `interactive`; `workflow.max_loops=<n>`; `workflow.plan=always|interactive-only|none`; `workflow.review=quick|thorough|cross-model|none`; `workflow.commit=local|none`.
+- Follow the workflow printed. On `HALT: <reason>`, report the reason and stop.
+- If the script is missing or halts over `--require-version`, offer to run the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
+- On any other failure, report the output and stop rather than running workflow source directly.

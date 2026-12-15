@@ -60,7 +60,7 @@ Nothing syncs automatically in the background; Sofia publishes and mirrors track
 
 - By default, Sofia offers to publish the entire approved breakdown once validated (`publication = "at_inception"`). If you prefer publishing each ticket only when work starts, ask `bmad-customize` to set `bmad-agent-po` publication to `on_start` (which writes `publication = "on_start"` under `[workflow]` in `_bmad/custom/bmad-agent-po.toml`).
 - On sync, Sofia pulls status, assignee, and blocking links back into local leaf files. Stories added directly in the tracker under a published epic are imported as new entries, and conflicting descriptions are shown side by side so you choose which to keep.
-- Tracker status never causes `bmad-build` to skip planning, and Sofia does not push local commits to Git.
+- Tracker status never causes `bmad-agent-dev` to skip planning, and Sofia does not push local commits to Git.
 
 Sofia publishes trees authored in BMad rather than importing pre-existing tracker epics wholesale.
 

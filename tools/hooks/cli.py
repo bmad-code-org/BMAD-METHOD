@@ -36,7 +36,7 @@ def _venv_abi_matches(venv: Path) -> bool | None:
         return None
     try:
         text = cfg.read_text(encoding="utf-8-sig")
-    except OSError:
+    except (OSError, UnicodeError):
         return False
     values: dict[str, str] = {}
     for line in text.splitlines():
@@ -80,7 +80,14 @@ def _attach_venv_site_packages(repo_root: Path) -> None:
 
 _attach_venv_site_packages(REPO_ROOT)
 
-from tools.hooks.adapter import EVENTS, HARNESSES, HookDecision, format_response, parse_event  # noqa: E402
+from tools.hooks.adapter import (  # noqa: E402
+    EVENTS,
+    HARNESSES,
+    HookDecision,
+    format_response,
+    parse_event,
+    should_dedup_cursor_claude,
+)
 from tools.hooks.checks.post_tool import run_post_tool_use  # noqa: E402
 from tools.hooks.checks.pre_tool import run_pre_tool_use  # noqa: E402
 from tools.hooks.checks.session import run_session_start  # noqa: E402
@@ -176,7 +183,10 @@ def main(argv: list[str] | None = None) -> int:
             # Only re-root into another BMAD-METHOD worktree; never write hook state into foreign repos.
             if is_bmad_repo(candidate_root):
                 repo_root = candidate_root
-        decision = _dispatch(event_obj, repo_root)
+        if should_dedup_cursor_claude(args.harness, repo_root, event=args.event):
+            decision = HookDecision(action="allow", check_id="cursor-dedup")
+        else:
+            decision = _dispatch(event_obj, repo_root)
     except Exception as exc:  # noqa: BLE001 — fail open so a hook bug never bricks an editor session
         error_text = f"{type(exc).__name__}: {exc}"
         decision = HookDecision(action="allow")
