@@ -7,7 +7,7 @@ Inspect the diff with fresh eyes to catch real defects the author missed, leavin
 
 ## Review Pass
 
-1. **Cold diff pass:** Read the diff (including untracked files) and trace affected callers and consumers before opening a spec or ticket path, judging correctness, regressions, and design on the code's own merits without framing bias.
+1. **Cold diff pass:** Before opening a spec or ticket path, read every diff hunk (including untracked files) and its full enclosing function, judging correctness, regressions, and design on the code's own merits without framing bias. Check that every deleted or replaced guard or invariant is still enforced, and grep changed symbols out to callers, callees, and consumers.
 2. **Contract and standards pass:** When a spec, ticket, or intent path applies to your focus, read it next alongside `AGENTS.md` and base-branch `REVIEW.md` (or `.github/copilot-instructions.md`), plus any extra files needed to verify completeness, contract drift, and behavior tests. Spec silence does not excuse broken user-facing behavior.
 
 ## Fix-Round Re-Review
