@@ -98,6 +98,6 @@ updated: ""
 ## Remediation backlog
 <!--
   - Assemble a sequenced, bounded cleanup plan ordered by `(churn × risk)`: characterization or E2E tests first, deterministic checks/doc pruning early, pattern/module refactors in separate single-concern slices.
-  - Format each slice so Sofia (`bmad-agent-po`) or Amelia (`bmad-build`) can execute it directly: slice title, target files/patterns, test gate, and verification command.
+  - Format each slice so Sofia (`bmad-agent-po`) or Amelia (`bmad-agent-dev`) can execute it directly: slice title, target files/patterns, test gate, and verification command.
   - Done when every finding from the six dimensions either maps to a bounded slice or is marked accepted/deferred.
 -->

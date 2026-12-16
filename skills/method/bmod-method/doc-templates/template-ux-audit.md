@@ -17,7 +17,7 @@ created: ""
 updated: ""
 ---
 
-<!-- purpose: Critique an existing shipped UI, frontend codebase, or visual prototype across usability, visual craft, edge states, accessibility, responsiveness, and design consistency — returning a scored assessment and bounded `bmad-build` cleanup slices. -->
+<!-- purpose: Critique an existing shipped UI, frontend codebase, or visual prototype across usability, visual craft, edge states, accessibility, responsiveness, and design consistency — returning a scored assessment and bounded `bmad-agent-dev` cleanup slices. -->
 
 <!-- stance: Ground every finding in verified UI code paths, rendered screenshots, or `DESIGN.md`/`EXPERIENCE.md` mismatches — never vague taste opinions. Lead with the highest-impact user friction and broken flows first. Coach non-UX users in plain language explaining *why* each issue confuses or blocks real users. -->
 
@@ -25,12 +25,12 @@ updated: ""
 
 <!-- inputs: Shipped frontend components/routes/styles, screenshots or recordings in `imports/`, support complaints/user feedback, and governing `DESIGN.md`/`EXPERIENCE.md` (if any). -->
 
-<!-- layout: Interactive UX audit scorecard with clickable 6-dimension health ratings (`Strong`, `Adequate`, `Friction`, `Broken`), severity filters across findings, and copyable bounded `bmad-build` remediation prompts. -->
+<!-- layout: Interactive UX audit scorecard with clickable 6-dimension health ratings (`Strong`, `Adequate`, `Friction`, `Broken`), severity filters across findings, and copyable bounded `bmad-agent-dev` remediation prompts. -->
 
 <!-- writing:
   - Score every dimension cleanly: `Strong`, `Adequate`, `Friction`, or `Broken` with concrete `file:line`, screen, or screenshot citations.
   - Flag "AI slop" / craft defects specifically (weak visual hierarchy, flat undifferentiated cards, competing focal accents, clipped text, generic defaults) alongside missing UX engineering (empty/loading/error/permission/keyboard/focus breaks).
-  - Format each remediation slice so Sofia (`bmad-agent-po`) or Amelia (`bmad-build`) can pick it up immediately (`Target surfaces/files`, `Fix`, `Verification check`).
+  - Format each remediation slice so Sofia (`bmad-agent-po`) or Amelia (`bmad-agent-dev`) can pick it up immediately (`Target surfaces/files`, `Fix`, `Verification check`).
 -->
 
 <!-- done when: All six dimensions are scored against real UI evidence; missing edge states and accessibility blockers are cited by surface/file; token or system drift is identified; and a sequenced remediation backlog gives clear first slices to fix. -->
@@ -64,4 +64,4 @@ updated: ""
 <!-- Score and evidence covering mobile/tablet/desktop layout breaks, overflow/truncation issues, and drift between components, copy voice, or `DESIGN.md` tokens. -->
 
 ## Remediation backlog
-<!-- Sequenced, bounded fix slices ordered by user impact (`Critical/High` first), each naming target screens/files, exact behavioral fix, and verification criteria ready for `bmad-build` or Sofia. -->
+<!-- Sequenced, bounded fix slices ordered by user impact (`Critical/High` first), each naming target screens/files, exact behavioral fix, and verification criteria ready for `bmad-agent-dev` or Sofia. -->

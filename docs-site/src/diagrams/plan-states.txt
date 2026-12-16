@@ -8,4 +8,4 @@ States in sequence (level, state: next step):
 5. [INITIATIVE, optional] Shared decisions?: Winston, adopted
 6. [EPIC] Epic not refined: Sofia refines it
 7. [EPIC] No stories yet: Sofia plans them
-8. [STORY] Stories ready: bmad-build, one per chat
+8. [STORY] Stories ready: bmad-agent-dev, one per chat

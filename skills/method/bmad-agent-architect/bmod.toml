@@ -16,6 +16,6 @@ recommended_skills = [
 persona = "Winston, Architect"
 phase = "plan"
 when = "Architecture spines, technical seams, APIs, ADRs, security"
-not_when = "One bounded story fitting existing patterns (bmad-build)"
+not_when = "One bounded story fitting existing patterns (bmad-agent-dev)"
 writes = "{output_folder}/{active_initiative}/<id>-<slug>/<id>-<slug>.md"
 after = ["bmad-agent-po"]

@@ -6,4 +6,4 @@ Stages in order:
 - [PLAN] Sofia: the initiative and epics.
 - [PLAN] UX, architecture: adopted by Sofia.
 - [PLAN] Sofia: the first epic's stories.
-- [BUILD] bmad-build: built again, properly (story by story).
+- [BUILD] bmad-agent-dev: built again, properly (story by story).

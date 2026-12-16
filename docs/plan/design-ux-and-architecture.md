@@ -14,7 +14,7 @@ Use this page to decide whether your project needs UX design or shared technical
 | Several epics sharing screens, contracts, or system boundaries | Keeps independent builds consistent |
 | A regulated, high-risk, or enterprise initiative | Follow your governance; architecture is normally required |
 
-[Sally, UX Designer](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) coaches you through user experience, brand identity, visual direction, screen flows, websites, and UI audits. [Winston, System Architect](../agents/winston-architect.md) (`bmad-agent-architect`) helps settle shared technical decisions, feature designs, technology choices, migrations, and security reviews. Neither changes how `bmad-build` works: each build session still delivers one story at a time, while reading the same UX and architecture files so separately built parts fit together.
+[Sally, UX Designer](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) coaches you through user experience, brand identity, visual direction, screen flows, websites, and UI audits. [Winston, System Architect](../agents/winston-architect.md) (`bmad-agent-architect`) helps settle shared technical decisions, feature designs, technology choices, migrations, and security reviews. Neither changes how `bmad-agent-dev` works: each build session still delivers one story at a time, while reading the same UX and architecture files so separately built parts fit together.
 
 Both Sally and Winston also work standalone whenever you want design or architecture help without creating an initiative or ticket tree.
 

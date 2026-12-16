@@ -65,7 +65,7 @@ skill = "bmad-deep-recon"
 
 [[agent.menu]]
 code = "CONTEXT"
-description = "Set up or refresh this repo's agent instructions — verified commands, policy, conventions, pitfalls (setup, refresh, record, audit)"
+description = "Set up, adopt, refresh, record pitfalls in, or audit this repo's AGENTS.md — verified commands, policy, conventions, and standards pointers"
 skill = "bmad-project-context"
 
 [workflow]

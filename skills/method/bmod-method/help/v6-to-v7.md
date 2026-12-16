@@ -19,7 +19,7 @@ v7 replaces fragmented v6 files and standalone workflows with the fractal Intent
 | `bmad-product-brief`, `bmad-prfaq` | Mary (`bmad-agent-analyst`) on `bmad-facilitate` |
 | `bmad-prd` | John (`bmad-agent-pm`: `prd-program`, `prd`, `prd-epic`) |
 | `bmad-ux`, `bmad-architecture` | Absorbed into Sally (`bmad-agent-ux-designer`) and Winston (`bmad-agent-architect`) |
-| `bmad-quick-dev` | `(Story ->) bmad-build` (60s inline preamble for standalone stories) |
+| `bmad-quick-dev` | `(Story ->) bmad-agent-dev` (Amelia — `LIGHT` or `HEAVY`, interactive or `auto`) |
 | `bmad-generate-project-context` / `bmad-document-project` | `bmad-project-context` (lean `AGENTS.md`) + `bmad-deep-recon` (factual codebase research) |
 | `bmad-builder` | `bmad-toolsmith` (Smithy) + `bmad-eval` |
 

@@ -48,7 +48,7 @@ DEFAULT_SKILLS = (
     "bmad",
     "bmod-method",
     "bmad-agent-po",
-    "bmad-build",
+    "bmad-agent-dev",
     "bmad-code-review",
     "bmad-retrospective",
     "bmad-walkthrough",

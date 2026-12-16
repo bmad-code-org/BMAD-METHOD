@@ -7,9 +7,7 @@ sidebar:
 
 Ten seconds of your attention costs more than ten minutes of model compute, and a bug that reaches production costs far more than one caught during development. Code an agent just wrote can and should be reviewed and cleaned up by independent reviewers before any human inspects it.
 
-If you came from [Build a Change](build-a-change.md), you have already seen this in action because `bmad-build` includes a built-in review and triage stage. If you suspect more issues remain after a build, hand `bmad-build` that story's plan (still at `status: built`) to jump straight into another review and triage pass. Once you mark the ticket done, `bmad-build` treats its plan as historical context rather than active review work. Stop running extra passes once findings narrow to low-value exotic edge cases. If a third review pass still uncovers serious problems, the real issue usually sits upstream in weak design or unclear requirements; fix the root cause instead of looping review again.
-
-To review anything outside a single `bmad-build` run (a pull request, another developer's branch, a commit range, or a file), use `bmad-code-review`.
+If you came from [Build a Change](build-a-change.md), you have already seen this in action because `bmad-agent-dev` includes a built-in review stage (default `thorough`, with `quick`, `cross-model`, and `none` options). To run an independent review pass on a pull request, another developer's branch, a commit range, a file, or a `built`/`done` ticket, use `bmad-code-review`. Stop running extra passes once findings narrow to low-value exotic edge cases. If a third review pass still uncovers serious problems, the real issue usually sits upstream in weak design or unclear requirements; fix the root cause instead of looping review again.
 
 To review a document, ticket, or plan instead of code, or to run only the lenses you name (such as the prose lens on a README), use [`bmad-review`](../reference/skills-and-agents.md#bmad-review). It reports findings and leaves the fixes to you, while `bmad-code-review` also verifies each finding against the code and fixes the clear ones.
 
@@ -50,16 +48,16 @@ Every run presents a triaged summary in chat. When reviewing with a build plan, 
 
 ## Choose the Depth
 
-Two review depths come built in: `quick` and `thorough`.
+Standalone `bmad-code-review` supports two review depths: `quick` and `thorough`.
 
-| Depth | What it runs |
+| Depth | What `bmad-code-review` runs |
 | --- | --- |
-| `quick` (default in `bmad-build` and `bmad-build-auto`) | Runs a single context-free reviewer against the plan, project rules, and diff; faster and significantly cheaper |
-| `thorough` (default in `bmad-code-review`) | Runs four independent lenses in parallel (Blind Hunter, Edge Case Hunter, Verification Gap Reviewer, and Intent Alignment Auditor); slower and uses more tokens, tuned to catch subtle bugs and missing coverage |
+| `quick` | Runs a single context-free subagent reviewer against the plan, project rules, and diff; faster and significantly cheaper |
+| `thorough` (default) | Runs four independent lenses in parallel (Blind Hunter, Edge Case Hunter, Verification Gap Reviewer, and Intent Alignment Auditor); slower and uses more tokens, tuned to catch subtle bugs and missing coverage |
 
-Quick review fits small changes and early prototypes. Thorough review is worth running on any code heading to production. A practical team workflow uses quick review during rapid local iteration (bumping to thorough on high-risk stories) and runs `bmad-code-review` on thorough before merging every PR, such as in a pull request review bot.
+By contrast, `bmad-agent-dev`'s built-in review defaults to `thorough` (one fresh-context blind subagent), with `quick` (inline diff review with no subagent), `cross-model` (blind subagent on a second model family when supported), and `none`. Quick review fits small changes and early prototypes; thorough review is worth running on any code heading to production. A practical team workflow uses `bmad-agent-dev`'s built-in review during local iteration and runs standalone `bmad-code-review` on thorough before merging high-risk PRs or in a pull request review bot.
 
-Say `thorough` or `quick` in your prompt to override the depth for one run. To change the default permanently for any skill, invoke `bmad-customize` and tell it what default you want.
+Say `thorough` or `quick` in your prompt to override the depth for one run. To change the default permanently for either skill, invoke `bmad-customize` and tell it what default you want.
 
 ## Customize the Lenses
 

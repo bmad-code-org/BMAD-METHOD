@@ -8,7 +8,7 @@ You inherit the room booker that [Walk Through Three Routes](./walk-through-thre
 | Part | The work | Route | Time |
 | --- | --- | --- | --- |
 | [0. Get oriented](#part-0-get-oriented) | Run the app and give agents a project context | `bmad-project-context` | About 10 minutes |
-| [1. Make a small change](#part-1-make-a-small-change) | Book a meeting again from the booking screen | Straight to `bmad-build` | About 25 minutes |
+| [1. Make a small change](#part-1-make-a-small-change) | Book a meeting again from the booking screen | Straight to `bmad-agent-dev` | About 25 minutes |
 | [2. Calendar export](#part-2-calendar-export) | Bookings in people's own calendar apps | An epic: [John](../agents/john-pm.md)'s epic PRD, [Sofia](../agents/sofia-po.md)'s stories, then builds, with [Winston](../agents/winston-architect.md)'s epic architecture before the story that needs it | About an hour |
 | [3. Check in or lose the room](#part-3-check-in-or-lose-the-room) | A door tablet for check-in, and rooms freed when nobody turns up | Deep recon, Sofia, UX, shared architecture, stories, the first story built (freeing rooms comes in a later story) | About 2 hours |
 
@@ -67,10 +67,10 @@ git add AGENTS.md && git commit -m "docs: add agent instructions"
 
 ## Part 1: Make a Small Change
 
-Starting with one self-contained change shows how `bmad-build` respects code it did not write. In a new session, run:
+Starting with one self-contained change shows how `bmad-agent-dev` respects code it did not write. In a new session, run:
 
 ```text wrap
-/bmad-build On a booking's details page, add "Book again": it opens the booking form with the same room, start time, length, title and attendees, one week later. If that slot is taken, the form says so and lets you pick another time.
+/bmad-agent-dev On a booking's details page, add "Book again": it opens the booking form with the same room, start time, length, title and attendees, one week later. If that slot is taken, the form says so and lets you pick another time.
 ```
 
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first."
@@ -148,7 +148,7 @@ The epic's folder, such as `_bmad-output/epic-calendar-sync/`, now holds the epi
 
 ### 2. Build Each Story
 
-Run this step once per story. In a new session, ask `/bmad What's next?`. BMad suggests `bmad-build` for the next ready story; say "Yes." If it suggests Winston instead, do step 3 first.
+Run this step once per story. In a new session, ask `/bmad What's next?`. BMad suggests `bmad-agent-dev` for the next ready story; say "Yes." If it suggests Winston instead, do step 3 first.
 
 - If it reports uncommitted changes, such as BMad setup files, say "Commit them first."
 - If it asks which branch to build on, accept its recommendation; a new story branch starts from the one you are on. If it doesn't ask, it stays on your current branch, which is fine.
@@ -296,7 +296,7 @@ To mark the story done, open a new session, ask `/bmad What's next?`, and say "I
 
 ## What You Did
 
-You inherited an undocumented codebase, gave every future session a verified project context in `AGENTS.md`, and extended the code three different ways: a standalone change straight through `bmad-build`, a multi-story epic planned with John, Sofia, and Winston, and a complex feature backed by codebase research, UX design, and shared architecture before slicing stories. Each build read the live code first and matched the patterns it found.
+You inherited an undocumented codebase, gave every future session a verified project context in `AGENTS.md`, and extended the code three different ways: a standalone change straight through `bmad-agent-dev`, a multi-story epic planned with John, Sofia, and Winston, and a complex feature backed by codebase research, UX design, and shared architecture before slicing stories. Each build read the live code first and matched the patterns it found.
 
 :::tip[Key Takeaways]
 On an existing codebase, set up `AGENTS.md` with `bmad-project-context` first, then run one small build to see how BMad follows your repo's conventions before planning larger features. When nobody remembers how a critical path works, run `bmad-deep-recon` for a cited factual account before making any design calls.

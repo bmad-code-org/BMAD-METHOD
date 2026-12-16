@@ -9,11 +9,11 @@ Use this route when someone built a quick prototype to test whether an idea work
 
 The example uses the [room booker](../start/how-bmad-works.md#the-example-app). In an afternoon, someone prompted an agent to build a floor-plan view where staff pick a floor and see which rooms are free. People used it all week, even though it has no tests, supports only one floor, and queries the bookings table directly.
 
-![Turn a Prototype into a Product: in Clarify, the prototype and your notes on what it taught; in Plan, Sofia writes the initiative and cuts epics, UX and architecture are adopted, and Sofia plans the first epic's stories; in Build and verify, bmad-build rebuilds it story by story](/diagrams/scenario-prototype.svg)
+![Turn a Prototype into a Product: in Clarify, the prototype and your notes on what it taught; in Plan, Sofia writes the initiative and cuts epics, UX and architecture are adopted, and Sofia plans the first epic's stories; in Build and verify, bmad-agent-dev rebuilds it story by story](/diagrams/scenario-prototype.svg)
 
 ## Steps
 
-1. Decide deliberately what happens to the prototype: discard the code and keep its lessons, keep the code and formalize it, or drop the idea. If you used [John](../agents/john-pm.md)'s prototype plan (a short plan recording what the prototype tests, built with `bmad-build-auto`), John asks you to make this call as soon as the run reports back. In this example, the throwaway code is discarded. See [Clarify the Idea](../clarify/clarify-the-idea.md#decide-whether-it-is-worth-building).
+1. Decide deliberately what happens to the prototype: discard the code and keep its lessons, keep the code and formalize it, or drop the idea. If you used [John](../agents/john-pm.md)'s prototype plan (a short plan recording what the prototype tests, built with `bmad-agent-dev` in `auto` mode), John asks you to make this call as soon as the run reports back. In this example, the throwaway code is discarded. See [Clarify the Idea](../clarify/clarify-the-idea.md#decide-whether-it-is-worth-building).
 2. Capture what the prototype taught you in a short note beside the prototype, such as `floor-plan-notes.md`, or read those takeaways from its Outcome section if you planned the prototype with John.
 
    ```markdown wrap
@@ -55,7 +55,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    ```
 
    ```text wrap
-   /bmad-build 1.1
+   /bmad-agent-dev 1.1
    ```
 
    ```text wrap

@@ -37,7 +37,7 @@ _bmad-output/
             tickets/
               tickets.toml            # [[entry]] items, in build order
               story-<slug>.md         # Refined Story (leaf file; written by default at epic inception)
-              story-<slug>-plan.md    # local build plan written by bmad-build / bmad-build-auto
+              story-<slug>-plan.md    # local build plan written by bmad-agent-dev
   backlog/                            # standalone tickets with no epic, and their plans
 ```
 
@@ -124,8 +124,8 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |
 | `unknown` | An unresolved question that blocks the entry until answered and removed |
 | `refine` | Set `true` by default at epic inception so Sofia details every story into an approved Refined Story (`tickets/story-<slug>.md`, `refined: true`) before build pickup; omit only when explicitly opting to build straight from a bare entry |
-| `plan_checkpoint` | Signals an orchestrator to pause for human review before building (ignored by build skills themselves) |
-| `done_checkpoint` | Signals an orchestrator to pause for human sign-off after the build finishes (ignored by build skills themselves) |
+| `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on new plans) and by orchestrators (ignored by legacy `bmad-build-auto`) |
+| `done_checkpoint` | Honored by `bmad-agent-dev` (flags for human sign-off at `built`) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 
 Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
 
@@ -175,8 +175,8 @@ On the repository store, a ticket's live `status` lives in its local build plan 
 | No plan and no leaf file (bare entry) | Nobody yet | `planned` |
 | Leaf file with no plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build as it plans | `backlog` |
 | `in-progress` | Build | `in-progress` |
-| `blocked` | `bmad-build-auto` when it halts, with `blocked_reason` | `in-progress` |
-| `in-review`, `built` | Build (`built` is the final status any build writes) | `review` |
+| `blocked` | `bmad-agent-dev` when it halts or exhausts `max_loops`, with `blocked_reason` | `in-progress` |
+| `in-review`, `built` | `bmad-agent-dev` writes `built` as its final status (`in-review` is written by legacy `bmad-build` / `bmad-build-auto`) | `review` |
 | `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 
@@ -184,15 +184,12 @@ Key frontmatter fields on `<type>-<slug>-plan.md`:
 
 | Key | Holds |
 | --- | --- |
-| `ticket` | The entry's id, or the file stem for a standalone `backlog/` ticket |
+| `title` | Concise work item title |
+| `ticket` | The entry's exact id, or the file stem for a standalone `backlog/` ticket |
 | `status` | One of the statuses above |
 | `baseline_revision` | Commit SHA recorded before implementation begins (used by code review and retrospective) |
-| `type` | `feature`, `bugfix`, `refactor`, or `chore` |
-| `route` | `oneshot` or `full` |
-| `risk` | `low`, `medium`, or `high` (started from the entry; Build Auto never lowers it) |
 | `context` | `{project-root}`-relative story `context:` paths and governing UX/architecture contracts |
 | `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
-| `deferred`, `followup_review_recommended` | Deferred findings and follow-up review flag written by `bmad-build-auto` |
 
 `bmad-code-review` appends dated findings under `## Code Review` in the plan and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` plan still places an open story in Blocked).
 

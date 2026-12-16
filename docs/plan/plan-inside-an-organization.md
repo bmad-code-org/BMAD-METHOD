@@ -46,7 +46,7 @@ The one habit that changes is where edits happen: apply product changes to the P
 | Product manager | Brainstorming, Forge Idea, Deep Recon, PRFAQ or brief with Mary (`bmad-agent-analyst`), and PRDs with John (`bmad-agent-pm`) | The PRD and its update cycle; executive one-pagers |
 | Designer | Sally (`bmad-agent-ux-designer`) | `DESIGN.md`, `EXPERIENCE.md`, brand kits, and mockups |
 | Tech lead or architect | Winston (`bmad-agent-architect`) | Shared architecture and technical decision records |
-| Engineer (per epic) | Sofia (`bmad-agent-po`), `bmad-build` per story, `bmad-retrospective` | That epic's stories, build plans, and retrospective verdict |
+| Engineer (per epic) | Sofia (`bmad-agent-po`), `bmad-agent-dev` per story, `bmad-retrospective` | That epic's stories, build plans, and retrospective verdict |
 | Delivery lead or PO | Sofia (`bmad-agent-po`) | The ticket tree, dependencies, and status rollups |
 
 These rows are roles, not required headcount. One person can wear several hats; what matters is that each document has one clear owner and one agent that updates it. An epic is usually a handful of coding sessions for one engineer. Organizational alignment lives in the PRD and shared architecture, so individual epics never need committee oversight.
@@ -92,4 +92,4 @@ Requirements will change during delivery. Route every mid-flight change through 
 
 ## What You Get
 
-You end up with planning documents that stay aligned because each has one owner and one writer, five clear sign-off points backed by written evidence, and a predictable change flow that starts at the source instead of ad-hoc ticket edits. Engineering still builds one focused session at a time, using the exact same `bmad-build` workflow a solo developer uses.
+You end up with planning documents that stay aligned because each has one owner and one writer, five clear sign-off points backed by written evidence, and a predictable change flow that starts at the source instead of ad-hoc ticket edits. Engineering still builds one focused session at a time, using the exact same `bmad-agent-dev` workflow a solo developer uses.

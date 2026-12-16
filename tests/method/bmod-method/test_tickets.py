@@ -72,7 +72,7 @@ def plan(ticket_id, status=None, assignee=None, blocked_at=None, blocked_reason=
     for key, value in (("assignee", assignee), ("blocked_at", blocked_at), ("blocked_reason", blocked_reason)):
         if value:
             lines.append(f"{key}: '{value}'")
-    lines += ["lenses_ran: []", "deferred:", "  - summary: a", "    evidence: b", "---", "", "# x", ""]
+    lines += ["lenses_ran: []", "extra_notes:", "  - summary: a", "    evidence: b", "---", "", "# x", ""]
     return "\n".join(lines)
 
 
