@@ -6,8 +6,13 @@ Isolate the root cause of a defect and ship the smallest verified fix without un
 For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or orchestrator runs, read `{{ rendered("references/factory-contract.md") }}` first.
 {% endif %}
 
-1. **Reproduce first:** Observe the failure with a read-only command before editing code or tests. Read `AGENTS.md`, any named ticket or spec, and relevant repo docs (`CONTRIBUTING.md`, `SECURITY.md`, `DESIGN.md`).
-2. **Isolate root cause:** Trace live code, callers, and state to prove why the failure occurs. After two failed hypotheses, stop patching symptoms and challenge your shared assumption.
+1. **Reproduce first:** Reproduce the failure before modifying repository code or tests, using available tests, logs, runtime or browser tools, and recent git history. Tighten flaky repros until they fail reliably.
+{% if workflow.mode == "interactive" %}
+   If you still cannot reproduce the bug, stop and ask for logs, artifacts, or environment access instead of guessing at fixes.
+{% else %}
+   If you still cannot reproduce the bug, leave code untouched and report `status: blocked` naming what you tried instead of guessing at fixes.
+{% endif %}
+2. **Isolate root cause:** Check `AGENTS.md`, any named ticket or spec, and relevant repo docs (`CONTRIBUTING.md`, `SECURITY.md`, `DESIGN.md`), then trace live code, callers, and state (redacting secrets in any shown output) to prove why the failure occurs. After two failed hypotheses, stop patching symptoms and challenge your shared assumption.
 3. **Prepare and fix:** Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`, preserving any existing value on resume).
 {% if workflow.mode == "interactive" %}
    If an existing ticket or receipt is already `status: done`, ask before reopening; otherwise proceed directly from a clear ticket or repro (pause only if a material behavior choice would require guessing). Mark any BMad ticket `in-progress` with `--baseline <sha>` before editing.
