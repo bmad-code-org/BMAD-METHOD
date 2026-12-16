@@ -22,8 +22,7 @@ related: [method/validation-skills, method/implementation-skills]
 
 ## Another pass & when to stop
 
-- Re-run standalone review on any PR, branch, commit, or `built`/`done` plan with `bmad-code-review` (supply the ticket/plan/intent so it separates spec/contract bugs from code standards).
+- Re-run standalone review on any PR, branch, commit, or `built`/`done` plan with `bmad-code-review` (supply the ticket/plan/intent so its `quick` and `intent-alignment` lenses check implementation against requirements and acceptance criteria).
 - Stop when findings are minor corner cases. Real findings after `max_loops` point to a weak spec or inconsistent repo rules — fix those upstream instead of looping review.
-- **Lifecycle hooks:** Pair standalone review with opt-in `_bmad/custom/hooks.toml` checks (via `bmad-customize`) so ticket status, plan invariants, and verbatim AC proof are verified at `Stop` when the build turn ends, before standalone review or merge.
 - **Human review and retrospectives:** Use `bmad-walkthrough` for guided human comprehension/sign-off; use `bmad-retrospective` after any session, story, branch, or epic to improve automated checks, `REVIEW.md`, `CONTRIBUTING.md`, and `AGENTS.md` (plus record an epic verdict).
-- **Customize:** `bmad-customize` sets default `review`, `max_loops`, `extra_review_lenses`, `fixes`, `presentation`, and hook profiles per project or user.
+- **Customize:** `bmad-customize` sets defaults per project or user (`review`, `max_loops`, and `extra_review_lenses` on `bmad-agent-dev`; `review`, `fixes`, `interactive`, `handoff_format`, `handoff_delivery`, and `quick_lenses`/`thorough_lenses` on `bmad-code-review`).

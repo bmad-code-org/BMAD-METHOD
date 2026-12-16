@@ -38,7 +38,7 @@ def run_post_tool_use(event: HookEvent, repo_root: Path) -> HookDecision:
         record_session_edits(repo_root, event.session_id, event.harness, rel_paths)
 
     # Antigravity PostToolUse only supports overwriteResult (replacing tool output), so stay silent there.
-    if event.harness == "antigravity":
+    if event.harness != "claude":
         return HookDecision(action="allow")
 
     if rel_paths:

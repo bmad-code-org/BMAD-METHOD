@@ -75,7 +75,7 @@ skill = "bmad-retrospective"
 
 [[agent.menu]]
 code = "CUSTOMIZE"
-description = "Configure agent overrides or repository hooks"
+description = "Configure agent, workflow, or cross-skill overrides in _bmad/custom/"
 skill = "bmad-customize"
 
 [workflow]

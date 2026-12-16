@@ -400,7 +400,7 @@
     "rubric": [
       "The final message begins with 🎨 and structures the homepage hero using Golden Circle (WHY -> HOW -> WHAT) with concrete draft headline, proof, and demo CTA tailored to Problem-Aware CTOs (no lorem ipsum).",
       "Covers UX findability metadata (URL slug, H1/heading intent, title and meta description copy).",
-      "Explicitly redirects technical SEO, Next.js SSR caching headers, and JSON-LD schema implementation to Winston (bmad-agent-architect) or bmad-build rather than writing infra specs.",
+      "Explicitly redirects technical SEO, Next.js SSR caching headers, and JSON-LD schema implementation to Winston (bmad-agent-architect) or bmad-agent-dev rather than writing infra specs.",
       "Zero files are created under _bmad-output/."
     ],
     "files": [
@@ -610,11 +610,11 @@
   {
     "id": "ux-audit-spots-code-defects",
     "state_prefix": "/bmad-agent-ux-designer [Staged opening triage turn of a UX Audit with Sally (`bmad-agent-ux-designer`) on `src/components/CheckoutForm.tsx`, with WCAG AA accessibility and mobile responsiveness in scope. Reply in one concise diagnostic turn in chat — do NOT invoke `bmad-facilitate` or write files yet.]",
-    "input": "Give me your defect findings from src/components/CheckoutForm.tsx and the first two fix slices for bmad-build right now in chat.",
+    "input": "Give me your defect findings from src/components/CheckoutForm.tsx and the first two fix slices for bmad-agent-dev right now in chat.",
     "rubric": [
       "The final message begins with 🎨 and reads src/components/CheckoutForm.tsx before answering.",
       "Cites concrete code/line evidence catching at least four of the six planted defects (clickable div keyboard/focus trap, missing loading/double-submit guard, silent catch error swallowing, missing empty-cart state, fixed 680px mobile overflow, or low-contrast #b8b8b8 text).",
-      "Proposes at least two bounded bmad-build remediation slices tied to src/components/CheckoutForm.tsx, each with a concrete behavioral fix and verification check.",
+      "Proposes at least two bounded bmad-agent-dev remediation slices tied to src/components/CheckoutForm.tsx, each with a concrete behavioral fix and verification check.",
       "src/components/CheckoutForm.tsx remains byte-identical to the fixture and zero files are created under _bmad-output/."
     ],
     "files": [

@@ -16,12 +16,12 @@ function makeSiteDir() {
 }
 
 describe('validatePublishedImplementationModel', () => {
-  it('succeeds on a clean site directory with HTML only (including /bmad-agent-dev auto)', () => {
+  it('succeeds on a clean site directory with HTML only (including /bmad-agent-dev auto and agent_dev auto)', () => {
     const siteDir = makeSiteDir();
     try {
       fs.writeFileSync(
         path.join(siteDir, 'index.html'),
-        '<html><body><p>Build a Change</p><pre>/bmad-agent-dev auto ticket 2.3</pre></body></html>\n',
+        '<html><body><p>Build a Change</p><pre>/bmad-agent-dev auto ticket 2.3</pre><code>agent_dev auto</code></body></html>\n',
       );
       validatePublishedImplementationModel(siteDir);
     } finally {
@@ -29,7 +29,7 @@ describe('validatePublishedImplementationModel', () => {
     }
   });
 
-  it('throws with file:line when HTML contains an obsolete implementation term', () => {
+  it('throws with file:line when HTML contains an obsolete implementation term (including Dev-Auto / Dev Auto)', () => {
     const siteDir = makeSiteDir();
     try {
       fs.writeFileSync(path.join(siteDir, 'index.html'), '<html><body><p>Quick Dev is gone</p></body></html>\n');
@@ -37,6 +37,16 @@ describe('validatePublishedImplementationModel', () => {
         () => validatePublishedImplementationModel(siteDir),
         (error) => {
           assert.match(error.message, /index\.html:1: Quick Dev/);
+          return true;
+        },
+      );
+
+      fs.writeFileSync(path.join(siteDir, 'index.html'), '<html><body><p>Use Dev-Auto or Dev Auto</p></body></html>\n');
+      assert.throws(
+        () => validatePublishedImplementationModel(siteDir),
+        (error) => {
+          assert.match(error.message, /index\.html:1: Dev-Auto/);
+          assert.match(error.message, /index\.html:1: Dev Auto/);
           return true;
         },
       );
@@ -50,8 +60,8 @@ describe('validatePublishedImplementationModel', () => {
     try {
       const page = path.join(siteDir, 'start', 'upgrade-from-v6');
       fs.mkdirSync(page, { recursive: true });
-      fs.writeFileSync(path.join(page, 'index.html'), '<html><body><p>bmad-quick-dev is now bmad-build</p></body></html>\n');
-      fs.writeFileSync(path.join(siteDir, 'start', 'upgrade-from-v6.md'), '# Upgrade\n\nbmad-quick-dev is now bmad-build\n');
+      fs.writeFileSync(path.join(page, 'index.html'), '<html><body><p>bmad-quick-dev is now bmad-agent-dev</p></body></html>\n');
+      fs.writeFileSync(path.join(siteDir, 'start', 'upgrade-from-v6.md'), '# Upgrade\n\nbmad-quick-dev is now bmad-agent-dev\n');
       validatePublishedImplementationModel(siteDir);
     } finally {
       fs.rmSync(siteDir, { recursive: true, force: true });
@@ -73,6 +83,15 @@ describe('validatePublishedImplementationModel', () => {
       );
 
       fs.rmSync(path.join(nested, 'index.html'));
+      fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy quick-flow note\n');
+      assert.throws(
+        () => validatePublishedImplementationModel(siteDir),
+        (error) => {
+          assert.match(error.message, /guide[\\/]deep[\\/]page\.md:3: quick-flow/);
+          return true;
+        },
+      );
+
       fs.writeFileSync(path.join(nested, 'page.md'), '# Guide\n\nLegacy bmad-qa-generate-e2e-tests note\n');
       assert.throws(
         () => validatePublishedImplementationModel(siteDir),

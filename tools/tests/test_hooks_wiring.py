@@ -79,18 +79,15 @@ class HooksWiringTest(unittest.TestCase):
         self.assertTrue(set(codex.keys()).issubset({"hooks", "description"}))
         self.assertEqual(set(codex["hooks"].keys()), {"SessionStart", "PreToolUse", "PostToolUse", "Stop"})
 
-        # Cursor: version 1, hooks map, postToolUse (replaces afterFileEdit), stop loop_limit == 2, preToolUse excludes Shell
+        # Cursor: version 1, hooks map, stop loop_limit == 1, preToolUse excludes Shell
         cursor = json.loads(PLATFORM_FILES["cursor"].read_text(encoding="utf-8-sig"))
         self.assertEqual(cursor.get("version"), 1)
         self.assertEqual(
             set(cursor["hooks"].keys()),
-            {"sessionStart", "beforeShellExecution", "preToolUse", "postToolUse", "stop"},
+            {"sessionStart", "beforeShellExecution", "preToolUse", "afterFileEdit", "stop"},
         )
-        self.assertEqual(cursor["hooks"]["stop"][0].get("loop_limit"), 2)
+        self.assertEqual(cursor["hooks"]["stop"][0].get("loop_limit"), 1)
         self.assertNotIn("Shell", cursor["hooks"]["preToolUse"][0].get("matcher", ""))
-        self.assertIn("Edit", cursor["hooks"]["postToolUse"][0].get("matcher", ""))
-        self.assertIn("Bash", codex["hooks"]["PostToolUse"][0].get("matcher", ""))
-        self.assertIn("apply_patch", codex["hooks"]["PostToolUse"][0].get("matcher", ""))
 
         # Every command across all 4 configs resolves to an existing tools/hooks/*.py script.
         for platform, path in PLATFORM_FILES.items():
@@ -114,12 +111,7 @@ class HooksWiringTest(unittest.TestCase):
         # Verify real subdirectory execution (`docs-site/`) for both Codex and Claude (even with CLAUDE_PROJECT_DIR unset).
         import os
 
-        clean_env = {
-            k: v
-            for k, v in os.environ.items()
-            if k not in ("CLAUDE_PROJECT_DIR", "CURSOR_PROJECT_DIR", "CURSOR_VERSION")
-            and not k.startswith(("BMAD_HOOKS_", "BMAD_SUBAGENT_"))
-        }
+        clean_env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
         for platform in ("codex", "claude"):
             with self.subTest(platform=platform):
                 cfg = json.loads(PLATFORM_FILES[platform].read_text(encoding="utf-8-sig"))
@@ -172,23 +164,12 @@ class HooksWiringTest(unittest.TestCase):
 
         cursor_user = {
             "version": 1,
-            "hooks": {
-                "beforeShellExecution": [{"command": "echo user-cursor"}],
-                "afterFileEdit": [
-                    {"command": "echo keep-user-after-edit"},
-                    {
-                        "command": f"uv run --no-cache --no-project {BMAD_COMMAND_MARKER} --harness cursor --event post_tool_use"
-                    },
-                ],
-            },
+            "hooks": {"beforeShellExecution": [{"command": "echo user-cursor"}]},
         }
         cursor_merged = merge_platform_config("cursor", cursor_user)
         cursor_cmds = _extract_commands(cursor_merged["hooks"]["beforeShellExecution"])
         self.assertIn("echo user-cursor", cursor_cmds)
         self.assertEqual(sum(1 for c in cursor_cmds if BMAD_COMMAND_MARKER in c), 1)
-        # Legacy BMAD `afterFileEdit` entry is migrated cleanly to `postToolUse`, preserving user entries.
-        self.assertEqual(cursor_merged["hooks"]["afterFileEdit"], [{"command": "echo keep-user-after-edit"}])
-        self.assertIn("postToolUse", cursor_merged["hooks"])
 
     def test_dogfood_reset_glob_never_matches_hook_configs(self):
         # Mirror tools/dogfood.py reset(): `project_root.glob(f".*/skills/{name}")`

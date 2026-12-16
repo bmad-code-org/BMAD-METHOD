@@ -17,7 +17,7 @@ Wire each existing Tier 1 file under `## Where things are` in `AGENTS.md` with a
 | File | What it governs | Why it matters for agents |
 | --- | --- | --- |
 | `CONTRIBUTING.md` | Git, branch, commit, push, PR, release, and test workflow | **Start here.** One shared workflow contract for agents and humans replaces brittle custom hooks. |
-| `REVIEW.md` | Testing focus, `Always check`, and `Skip` review rules | Read from the default/base branch by `bmad-code-review`, humans, and cloud review bots so a PR cannot relax its own rules. |
+| `REVIEW.md` | Testing focus, `Always check`, and `Skip` review rules | Read from the default/base branch by `bmad-agent-dev`, humans, and cloud review bots so a PR cannot relax its own rules. |
 | `ARCHITECTURE.md` | Module boundaries, ownership, and system invariants | Prevents cross-layer leaks without pasting stale repo tours into `AGENTS.md`. |
 | `DESIGN.md` | UI tokens, component patterns, and Do's/Don'ts | Keeps UI work consistent with the design system across sessions. |
 | `SECURITY.md` | Auth, tenant isolation, secrets, and redaction invariants | Guards sensitive paths with explicit rules before code reaches review. |

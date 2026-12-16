@@ -97,12 +97,6 @@ def _install_shared_scripts(bmad_dir: Path) -> None:
     scripts_dir.mkdir(parents=True, exist_ok=True)
     for name in sorted(bmad_setup.SHARED_SCRIPTS):
         shutil.copy2(SCRIPTS_DIR / name, scripts_dir / name)
-    hooks_src = SCRIPTS_DIR / "hooks"
-    if hooks_src.is_dir():
-        hooks_dst = scripts_dir / "hooks"
-        hooks_dst.mkdir(parents=True, exist_ok=True)
-        for name in sorted(bmad_setup.SHARED_HOOK_SCRIPTS):
-            shutil.copy2(hooks_src / name, hooks_dst / name)
 
 
 def _install_skills_tree(skills_dir: Path) -> Path:

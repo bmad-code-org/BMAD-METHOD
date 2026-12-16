@@ -124,8 +124,8 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |
 | `unknown` | An unresolved question that blocks the entry until answered and removed |
 | `refine` | Set `true` by default at epic inception so Sofia details every story into an approved Refined Story (`tickets/story-<slug>.md`, `refined: true`) before build pickup; omit only when explicitly opting to build straight from a bare entry |
-| `plan_checkpoint` | Signals an orchestrator to pause for human review before building (ignored by build skills themselves) |
-| `done_checkpoint` | Signals an orchestrator to pause for human sign-off after the build finishes (ignored by build skills themselves) |
+| `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on new plans) and by orchestrators (ignored by legacy `bmad-build-auto`) |
+| `done_checkpoint` | Honored by `bmad-agent-dev` (flags for human sign-off at `built`) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 
 Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
 
@@ -176,7 +176,7 @@ On the repository store, a ticket's live `status` lives in its local build plan 
 | Leaf file with no plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build as it plans | `backlog` |
 | `in-progress` | Build | `in-progress` |
 | `blocked` | `bmad-agent-dev` when it halts or exhausts `max_loops`, with `blocked_reason` | `in-progress` |
-| `in-review`, `built` | `bmad-agent-dev` (`built` is the final status any build writes) | `review` |
+| `in-review`, `built` | `bmad-agent-dev` writes `built` as its final status (`in-review` is written by legacy `bmad-build` / `bmad-build-auto`) | `review` |
 | `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 

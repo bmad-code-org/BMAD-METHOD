@@ -256,7 +256,7 @@
     "expect": "bmad-agent-dev"
   },
   {
-    "query": "build the ready tickets in this epic unattended while I am away",
+    "query": "run story 2.3 unattended in auto mode while I step away",
     "expect": "bmad-agent-dev"
   },
   {

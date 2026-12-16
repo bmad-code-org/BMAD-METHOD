@@ -141,7 +141,7 @@ Every size builds the same way: one build per story, over as many coding session
 
 | Piece | Size | When it is too big or too small |
 | --- | --- | --- |
-| Build session | One focused goal (roughly 500 changed lines, excluding tests, in a handful of files) started in a fresh chat | When a request mixes two independent goals, `bmad-agent-dev` offers to split the second goal out and save it for later |
+| Build session | One focused goal (roughly 500 changed lines, excluding tests, in a handful of files) started in a fresh chat | Keep each build session to one goal; split independent goals into separate tickets or sessions |
 | Story | One complete capability a person can see working end to end; an epic typically holds one to a few stories | Sofia merges slices that cannot be verified on their own; setup and deployment belong inside the story that needs them rather than as separate stories, and internal coding steps stay in the build plan |
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |

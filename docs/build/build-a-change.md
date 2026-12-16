@@ -8,7 +8,7 @@ sidebar:
 The core implementation skill is `bmad-agent-dev` (Amelia). Give her any expression of what you want — a sentence, an issue link, a spec, or a ticket from your tree — and she investigates your codebase and contracts, right-sizes the process (`LIGHT` or `HEAVY`), implements the change with behavior tests, verifies and reviews the result, and commits locally.
 
 :::note[Compatibility aliases]
-`bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases that users, wrapper skills, and orchestrators (including `bmad-loop`) can still invoke by name (emitting a one-line notice pointing to `bmad-agent-dev` in interactive mode only). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `SIMPLIFY`, `REFACTOR`, `DEBUG`, `TEST`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
+`bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases that users, wrapper skills, and orchestrators (including `bmad-loop`) can still invoke by name (both emitting a one-line notice pointing to `bmad-agent-dev`). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `SIMPLIFY`, `REFACTOR`, `DEBUG`, `TEST`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
 :::
 
 ## Size the Work
@@ -49,12 +49,12 @@ You can steer a single run in plain words or explicit options: `auto` / `unatten
 
 ### 3. Recon and `LIGHT` vs. `HEAVY` Triage
 
-Amelia reads any named ticket (`tickets.py find <ref>`), story file, existing plan (verifying its `ticket:` matches before resuming), `AGENTS.md`, governing `context:`/`companions:`, triggered repo-native contracts (`CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`), and prior sibling plans' intent and design sections. She traces live callers, DI/event bindings, and shared helpers before deciding how much process the change warrants:
+Amelia reads any named ticket (`tickets.py find <ref>`), story file, existing plan, `AGENTS.md`, governing `context:`/`companions:`, and triggered repo-native contracts (`CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`). She traces live callers, DI/event bindings, and shared helpers before deciding how much process the change warrants:
 
 | Tier | When it applies | What it does |
 | --- | --- | --- |
 | `LIGHT` | Localized, low-risk fix with **no ticket**, **no explicit ACs**, and **no planning checkpoint** | Skips plan files and built-in review; fixes directly, adds a regression test, runs configured `verify_commands` or scoped checks, commits locally, and reports concisely |
-| `HEAVY` | **Any ticket** (`tickets.toml` entry, fleshed or unfleshed), **any explicit ACs**, `CODEOWNERS`-protected paths, planning checkpoints, or risky/ambiguous work (persistence, concurrency, auth/security, migrations, public APIs, CI/test-harness or review-policy edits, brownfield blast radius, one-way doors, or compiler-unverifiable invariants) | Writes a persistent `<type>-<slug>-plan.md` (or `plan-<slug>.md` standalone) with verbatim traced IDs, pauses for plan approval in `interactive` mode, implements, simplifies, verifies, reviews, records AC proof and review results, and updates plan status |
+| `HEAVY` | **Any ticket** (`tickets.toml` entry, fleshed or unfleshed), **any explicit ACs**, `CODEOWNERS`-protected paths, planning checkpoints, or risky/ambiguous work (persistence, concurrency, auth/security, migrations, public APIs, CI/test-harness or review-policy edits, brownfield blast radius, one-way doors, or compiler-unverifiable invariants) | Writes a persistent `<type>-<slug>-plan.md` (or `plan-<slug>.md` standalone) with verbatim traced IDs, pauses for plan approval in `interactive` mode, implements, verifies, reviews, records AC proof and review results, and updates plan status |
 
 `LIGHT` ratchets permanently up to `HEAVY` if risk or broader blast radius emerges mid-work; a `HEAVY` run never downgrades.
 
@@ -73,9 +73,9 @@ In `interactive` mode (the default), Amelia leaves code and tests untouched, rep
 
 Once approved, Amelia marks ticketed work `in-progress` via `tickets.py mark <ref> in-progress` (keeping story files immutable), reuses existing seams without refactoring unrelated legacy debt, and writes behavior tests at public seams without weakening prior-story tests.
 
-She then runs up to `max_loops` (default `2`) verification and review passes with a 2-strike brake:
+She then runs up to `max_loops` (default `2`) verification and review passes:
 
-- **Deterministic checks and hooks:** Runs `verify_commands` or repository check, lint, type, and test commands from `AGENTS.md` or project config plus cumulative tests. When enabled in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`), bounded `Stop` checks verify ticket status, plan invariants, verbatim AC proof, review record presence, added-diff hygiene (skipped tests, stubs, unexplained `src/` suppressions), and fast touched-file lint checks across Claude Code, Antigravity, Codex, and Cursor, while compaction context survival runs on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`).
+- **Deterministic repo checks:** Runs `verify_commands` or repository check, lint, type, and test commands from `AGENTS.md` or project config plus cumulative tests.
 - **Bounded review (`review` selector):** Built-in review defaults to `thorough` (a fresh pointer-only blind reviewer subagent across Spec and Standards lenses, including dead-code/simplicity checks, honoring base-branch `REVIEW.md`). Set `quick` for a fast inline pass, `cross-model` to dispatch the blind reviewer on a second model family when your host supports model selection, or `none` for throwaway spikes and external orchestrator review loops. Run Amelia's dedicated `SIMPLIFY` command anytime for an intentional post-build cleanup pass.
 - **Exhausted loops:** If checks stay red after `max_loops`, Amelia records `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (with failing output) and stops.
 
@@ -123,6 +123,6 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 | `bmad-agent-po` | Replan after a mid-flight scope change ([Learn and Adjust](../learn/learn-and-adjust.md#a-change-mid-flight)) | Updated requirements and stories |
 | `bmad-retrospective` | Improve agent checks, `REVIEW.md`, `CONTRIBUTING.md`, and lean `AGENTS.md` from any session, branch, or epic ([Finish an Epic](../learn/finish-an-epic.md)) | Approved check/doc diffs; compact epic retro & verdict |
 
-## Tailoring Builds and Hooks
+## Tailoring Builds
 
-Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`mode`, `max_loops`, `plan`, `review`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`) or configure deterministic repository hooks in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`). See [Customize BMad](../customize/customize-bmad.md).
+Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`mode`, `max_loops`, `plan`, `review`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`). See [Customize BMad](../customize/customize-bmad.md).

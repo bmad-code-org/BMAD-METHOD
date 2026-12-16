@@ -33,6 +33,5 @@ BMad uses the same fractal loop for both new apps and legacy repos, but **what a
 2. **`bmad-walkthrough`** or **`bmad-deep-recon`**: learn unfamiliar code interactively (`bmad-walkthrough`) or generate cited factual research for `bmad-agent-dev` (`bmad-deep-recon`).
 3. **Winston (`agent-readiness` or `arch-epic`)**: run `agent-readiness` only when inconsistent patterns or missing tests slow builds; otherwise have Winston ratify existing conventions once a ticket exists.
 4. **`bmad-agent-dev` (brownfield single-story flow):** pick one bounded change first — run `bmad-agent-dev` directly or write one standalone `backlog/story-<slug>.md` leaf (atomic EARS clauses, binding invariants, and `{project-root}`-relative `context:` paths) without creating an initiative or epic; Amelia traces live callers and existing conventions automatically and adds behavior tests alongside the change.
-5. **Lifecycle hooks (`bmad-customize`):** configure `_bmad/custom/hooks.toml` to verify ticket status, plan invariants, and verbatim AC proof at `Stop` plus compaction context survival without touching legacy code.
 
 Size alone never pushes a brownfield change up a tier — escalate to Sofia (`epic-*`) or Winston only when a change introduces new cross-component boundaries, schema migrations, or auth rules.

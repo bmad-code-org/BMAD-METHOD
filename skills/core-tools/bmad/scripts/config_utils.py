@@ -22,15 +22,7 @@ class ConfigError(ValueError):
 
 _KEYED_MERGE_FIELDS = ("code", "id")
 RESERVED_CUSTOM_FILES = frozenset(
-    {
-        "config.toml",
-        "config.user.toml",
-        "bmad-state.user.toml",
-        "rules.toml",
-        "rules.user.toml",
-        "hooks.toml",
-        "hooks.user.toml",
-    }
+    {"config.toml", "config.user.toml", "bmad-state.user.toml", "rules.toml", "rules.user.toml"}
 )
 CUSTOM_RULES_FILES = ("rules.toml", "rules.user.toml")
 DEFAULT_SKILL_ROOT_CANDIDATES = (

@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -249,7 +250,7 @@ class RenderSkillTests(unittest.TestCase):
         markdown = _markdown(snap)
         self.assertIsNone(COMPILE_TOKEN.search(markdown), markdown)
         self.assertNotIn("{skill-root}", markdown)
-        if skill_name not in ("bmad-retrospective", "bmad-code-review"):
+        if skill_name != "bmad-retrospective":
             artifacts = (project.resolve() / "_bmad-output").as_posix()
             self.assertIn(artifacts, markdown)
         return snap
@@ -1073,6 +1074,38 @@ class RenderSkillTests(unittest.TestCase):
             "Check tenant isolation on every SQL query",
             (snap / "references" / "review-lenses.md").read_text(encoding="utf-8"),
         )
+
+    def test_review_layer_override_guard_and_empty_layer_halt(self):
+        ws = self._workspace()
+        skill = self._skill(ws, "bmad-code-review")
+        (ws.bmad / "custom" / f"{skill.name}.toml").write_text(
+            "\n".join(
+                [
+                    "[workflow]",
+                    'review = "thorough"',
+                    "[[workflow.thorough_lenses]]",
+                    'id = "blind-hunter"',
+                    'name = "Replacement"',
+                    'instruction = "Run replacement review."',
+                    'when = "the replacement condition holds"',
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        review = (rs.render(ws.project, skill).parent / "step-02-review.md").read_text(encoding="utf-8")
+        self.assertIn("Replacement (`blind-hunter`)", review)
+        self.assertIn("Run only when: the replacement condition holds", review)
+        self.assertIn("Run replacement review.", review)
+
+        defaults = tomllib.loads((skill / "customize.toml").read_text(encoding="utf-8"))
+        disabled = '[workflow]\nreview = "thorough"\n' + "\n".join(
+            f'[[workflow.thorough_lenses]]\nid = "{layer["id"]}"\nname = "disabled"\ninstruction = ""\n'
+            for layer in defaults["workflow"]["thorough_lenses"]
+        )
+        (ws.bmad / "custom" / f"{skill.name}.toml").write_text(disabled, encoding="utf-8")
+        review = (rs.render(ws.project, skill).parent / "step-02-review.md").read_text(encoding="utf-8")
+        self.assertIn("No active review layers. HALT", review)
 
     def test_non_empty_on_complete_override_reaches_both_interactive_and_auto_builds(self):
         ws = self._workspace()

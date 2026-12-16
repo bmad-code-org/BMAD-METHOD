@@ -19,7 +19,7 @@ Two tracks into BUILD & VERIFY:
 
 Destination:
 - BUILD & VERIFY: Amelia (Dev)
-  Skills/actions: bmad-agent-dev, review, hooks
+  Skills/actions: bmad-build, review, verify
 
 Feedback loop:
 - BUILD & VERIFY -> (Learn & adjust) -> Plan & Design

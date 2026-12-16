@@ -88,7 +88,7 @@ class RetrospectiveRenderTests(unittest.TestCase):
             "[workflow]\n"
             'activation_steps_prepend = ["Check CI status first."]\n'
             'persistent_facts = ["Prefer ruff rules over prose rules."]\n'
-            'activation_steps_append = ["Inspect _bmad/custom/hooks.toml."]\n'
+            'activation_steps_append = ["Inspect .pre-commit-config.yaml."]\n'
             'on_complete = "Report ranked improvements in one bullet list."\n',
             encoding="utf-8",
         )
@@ -99,7 +99,7 @@ class RetrospectiveRenderTests(unittest.TestCase):
         self.assertIn("## On activation", workflow)
         self.assertIn("Check CI status first.", workflow)
         self.assertIn("Prefer ruff rules over prose rules.", workflow)
-        self.assertIn("Inspect _bmad/custom/hooks.toml.", workflow)
+        self.assertIn("Inspect .pre-commit-config.yaml.", workflow)
         self.assertIn("## On complete", workflow)
         self.assertIn("Report ranked improvements in one bullet list.", workflow)
 

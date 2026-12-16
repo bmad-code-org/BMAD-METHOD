@@ -73,7 +73,7 @@
     <rect class="node hot" width="228" height="108" rx="2"/>
     <text class="n" x="114" y="44" font-size="16" font-weight="600">Build &amp; Verify</text>
     <text class="sub mid" x="114" y="66">Amelia (Dev)</text>
-    <text class="sub mid mono" x="114" y="86">bmad-agent-dev · review · hooks</text>
+    <text class="sub mid mono" x="114" y="86">bmad-agent-dev · review · verify</text>
   </g>
 
   <!-- Learn & adjust feedback loop -->

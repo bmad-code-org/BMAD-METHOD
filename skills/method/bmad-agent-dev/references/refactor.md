@@ -40,18 +40,22 @@ For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references
 {% endfor %}
 {% endif %}
 {% if workflow.review == "quick" %}
-   Review all changes since `baseline_revision` (staged, unstaged, untracked) inline with `{{ rendered("references/review-lenses.md") }}` and base-branch `REVIEW.md` (`git show <base>:REVIEW.md`, falling back to working tree or `.github/copilot-instructions.md`).
+   Review all changes since `baseline_revision` (staged, unstaged, untracked) inline with `{{ rendered("references/review-lenses.md") }}` and base-branch `REVIEW.md` (`git show <base>:REVIEW.md`, falling back to working tree or `.github/copilot-instructions.md`). Fix confirmed in-scope findings and re-verify.
 {% elif workflow.review in ("thorough", "cross-model") %}
-   Dispatch a fresh blind reviewer subagent without reading `{{ rendered("references/review-lenses.md") }}` here or summarizing your work. Give it only pointers: `{{ rendered("references/review-lenses.md") }}`, the diff since `baseline_revision` (including untracked files), relevant caller files, the contract, repo standards (`AGENTS.md`, `REVIEW.md`), and raw test output. Tell it not to invoke review skills.
+   Dispatch a fresh blind reviewer subagent without reading `{{ rendered("references/review-lenses.md") }}` here or summarizing your work. Give it only pointers: `{{ rendered("references/review-lenses.md") }}`, the diff since `baseline_revision` (including untracked files), relevant caller files, the contract, repo standards (`AGENTS.md`, `REVIEW.md`), and raw test output. Tell it not to invoke review skills. Fix confirmed in-scope findings and re-verify.
 {% if workflow.review == "cross-model" %}
    Dispatch the reviewer on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
 {% endif %}
 {% endif %}
-   If checks remain red after {{ workflow.max_loops }} passes, mark `blocked` with the failing output and stop.
-{% if workflow.commit == "local" %}
-5. **Finalize:** Append `## Verification & AC Proof` to any ticket plan and mark `status: built`. Commit locally without pushing (skip on `NO_VCS`) and report changed files, executed commands, and pass/fail evidence.
+{% if workflow.review != "none" %}
+   If checks remain red or confirmed review findings remain unresolved after {{ workflow.max_loops }} passes, mark `blocked` with the failing output or open findings and stop.
 {% else %}
-5. **Finalize:** Append `## Verification & AC Proof` to any ticket plan and mark `status: built`. Leave verified changes uncommitted in the working tree and report changed files, executed commands, and pass/fail evidence.
+   If checks remain red after {{ workflow.max_loops }} passes, mark `blocked` with the failing output and stop.
+{% endif %}
+{% if workflow.commit == "local" %}
+5. **Finalize:** Before appending `## Verification & AC Proof` to any ticket plan, ensure its frontmatter carries `baseline_revision` and verbatim ticket `context:`. Mark `status: built`, commit locally without pushing (skip on `NO_VCS`), and report changed files, executed commands, and pass/fail evidence.
+{% else %}
+5. **Finalize:** Before appending `## Verification & AC Proof` to any ticket plan, ensure its frontmatter carries `baseline_revision` and verbatim ticket `context:`. Mark `status: built`, leave verified changes uncommitted in the working tree, and report changed files, executed commands, and pass/fail evidence.
 {% endif %}
 {% if workflow.on_complete %}
 

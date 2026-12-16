@@ -33,7 +33,7 @@ Mine whatever primary sources exist for that scope:
 - Current session plus discoverable session logs or transcripts on disk (especially across a multi-story epic)
 - Plan files (`*-plan.md` / `plan-*.md`), `## Code Review` blocks, `blocked_reason` fields, and friction notes
 - VCS history and diffs (`git log --stat`, `jj`, or equivalent) when present
-- Existing repo checks and standing docs (lint, typecheck, test, CI configs, `.pre-commit-config.yaml`, `_bmad/custom/hooks.toml`, `AGENTS.md`, `REVIEW.md`, `CONTRIBUTING.md`)
+- Existing repo checks and standing docs (lint, typecheck, test, CI configs, `.pre-commit-config.yaml`, `AGENTS.md`, `REVIEW.md`, `CONTRIBUTING.md`)
 
 Cite a real primary source (file, commit, review block, or log) for every candidate item; drop any claim you cannot ground directly.
 

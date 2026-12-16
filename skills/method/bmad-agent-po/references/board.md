@@ -43,7 +43,7 @@ Offer the first `ready_to_start` row of `next` in build order, or every unassign
 
 With the user's approval, start it: on a tracker, publish it if needed, `write` it to `[tickets.status].in-progress` and mirror; on the repo store, write nothing. Recommend starting a **fresh chat** when handing off to `bmad-agent-dev`.
 
-Only an unattended run's orchestrator honors the row's `plan_checkpoint` and `done_checkpoint`.
+`bmad-agent-dev` in `auto` mode (and external orchestrators) honor `plan_checkpoint` and `done_checkpoint`; interactive `bmad-agent-dev` also flags `done_checkpoint = true` at `built` for sign-off.
 
 ## Status
 

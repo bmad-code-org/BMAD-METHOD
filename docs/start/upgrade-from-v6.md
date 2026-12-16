@@ -123,5 +123,5 @@ For v6.0 to v6.4 projects (or when you do not need to carry forward old sprint f
 ## Tips
 
 - Customizations that replaced agent menu items by two-letter code no longer match, because v7 agents have no menu codes. Rewrite them with `bmad-customize`.
-- An override that still sets `review_layers`, `quick_lenses`, or `thorough_lenses` stops the skill from starting. In v7, `workflow.review` selects the mode (`"quick"`, `"thorough"`, or `"none"` on `bmad-agent-dev`; `"quick"`, `"thorough"`, or `"cross-model"` on `bmad-code-review`), while custom review instructions go in `workflow.extra_review_lenses` (or rewrite them with `bmad-customize`).
+- An override that still sets `review_layers` stops the skill from starting (and `quick_lenses` / `thorough_lenses` apply only to `bmad-code-review`). In v7, `workflow.review` selects the mode (`"quick"`, `"thorough"`, `"cross-model"`, or `"none"` on `bmad-agent-dev`; `"quick"` or `"thorough"` on `bmad-code-review`), while custom review instructions on `bmad-agent-dev` go in `workflow.extra_review_lenses` (or rewrite them with `bmad-customize`).
 - If you built a module with BMad Builder, convert it with [Migrate an Old Module](../toolsmith/migrate-an-old-module.md).

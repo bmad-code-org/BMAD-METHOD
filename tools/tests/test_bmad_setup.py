@@ -4968,7 +4968,7 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertEqual(team["modules"]["beta"], {"enabled": True})
 
 
-class CustomIncompatibleAndHooksReportTests(unittest.TestCase):
+class CustomIncompatibleTests(unittest.TestCase):
     def _make_workspace(self, temp_dir: str) -> tuple[Path, Path, Path]:
         root = Path(temp_dir)
         project = root / "project"
@@ -5029,7 +5029,7 @@ class CustomIncompatibleAndHooksReportTests(unittest.TestCase):
                 custom / "bmad-demo-eval.toml",
                 '[workflow.harnesses.claude]\ncommand = ["claude"]\n',
             )
-            # Reserved files (hooks.toml, rules.toml) are never flagged as skill overrides.
+            # Reserved files (rules.toml, config.toml) are never flagged as skill overrides.
             write(custom / "rules.toml", "[[rules]]\nid = 'r1'\nmatch = '*'\n")
 
             for report in (status_report(self, project, skill), setup_report(self, project, skill)):
@@ -5154,85 +5154,63 @@ class CustomIncompatibleAndHooksReportTests(unittest.TestCase):
             self.assertEqual(set(by_skill), {"bmad-demo-build", "bmad-other-skill"})
             self.assertEqual(by_skill["bmad-demo-build"]["undeclared_keys"], ["workflow.quick_lenses"])
 
-    def test_hooks_report_offers_setup_when_enabled_config_has_missing_shims_and_stays_quiet_when_off(self):
-        setup_mod = load_setup()
+    def test_polymorphic_on_complete_keyed_tables_quoted_keys_and_empty_list_elements(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            project = Path(temp_dir) / "project"
-            (project / ".claude").mkdir(parents=True)
-            (project / ".gemini").mkdir(parents=True)
-            custom = project / "_bmad" / "custom"
-            custom.mkdir(parents=True)
-
-            # Explicit opt-out keeps offer_setup False with no unsynced_harnesses key.
-            write(custom / "hooks.toml", '[hooks]\nprofile = "off"\n')
-            self.assertEqual(
-                setup_mod.hooks_report(project, env={}),
-                {
-                    "detected_harnesses": ["antigravity", "claude"],
-                    "config_exists": True,
-                    "synced_harnesses": [],
-                    "offer_setup": False,
-                },
-            )
-
-            # Interrupted setup (profile = "block" written, shims not synced yet) keeps offer_setup True.
-            write(custom / "hooks.toml", '[hooks]\nprofile = "block"\n')
-            self.assertEqual(
-                setup_mod.hooks_report(project, env={}),
-                {
-                    "detected_harnesses": ["antigravity", "claude"],
-                    "config_exists": True,
-                    "synced_harnesses": [],
-                    "unsynced_harnesses": ["antigravity", "claude"],
-                    "offer_setup": True,
-                },
-            )
-
-            # Partial sync reports only the remaining unsynced harness.
+            root, project, skill = self._make_workspace(temp_dir)
+            # Add keyed menu tables to rendered build skill and polymorphic on_complete to non-rendered eval skill.
+            build_dir = root / "bmad-demo-build"
             write(
-                project / ".claude" / "settings.json",
-                json.dumps({"hooks": {"Stop": [{"hooks": [{"command": "uv run _bmad/scripts/hooks/cli.py"}]}]}}),
+                build_dir / "customize.toml",
+                "[agent]\n"
+                'name = "Builder"\n'
+                "persistent_facts = []\n\n"
+                "[[agent.menu]]\n"
+                'code = "BUILD"\n'
+                'description = "Build"\n'
+                'prompt = "Run build"\n\n'
+                "[workflow]\n"
+                'mode = "interactive"\n'
+                'review = "quick"\n'
+                "max_loops = 2\n"
+                "verify_commands = []\n"
+                'on_complete = ""\n',
             )
-            self.assertEqual(
-                setup_mod.hooks_report(project, env={}),
-                {
-                    "detected_harnesses": ["antigravity", "claude"],
-                    "config_exists": True,
-                    "synced_harnesses": ["claude"],
-                    "unsynced_harnesses": ["antigravity"],
-                    "offer_setup": True,
-                },
+            eval_dir = root / "bmad-demo-eval"
+            write(
+                eval_dir / "customize.toml",
+                '[workflow]\nreports_folder = "_bmad-output"\non_complete = ""\n\n[workflow.harnesses]\n',
             )
+            setup_report(self, project, skill)
+            custom = project / "_bmad" / "custom"
 
-            # Restricting hooks.toml to harnesses = ["claude"] clears offer_setup once claude is synced.
-            write(custom / "hooks.toml", '[hooks]\nprofile = "advisory"\nharnesses = ["claude"]\n')
-            self.assertEqual(
-                setup_mod.hooks_report(project, env={}),
-                {
-                    "detected_harnesses": ["antigravity", "claude"],
-                    "config_exists": True,
-                    "synced_harnesses": ["claude"],
-                    "offer_setup": False,
-                },
-            )
+            # 1. Non-rendered skill allows list[str] for polymorphic workflow.on_complete.
+            write(custom / "bmad-demo-eval.toml", '[workflow]\non_complete = ["Step 1", "Step 2"]\n')
+            rep_poly = status_report(self, project, skill)
+            self.assertEqual(rep_poly["custom_incompatible"], [])
+            self.assertTrue(rep_poly["current"])
 
-        # Shared `.agents/skills/` + `.cursor/` must NOT false-positive as Antigravity.
-        with tempfile.TemporaryDirectory() as temp_dir:
-            cursor_proj = Path(temp_dir) / "cursor-proj"
-            (cursor_proj / ".agents" / "skills" / "bmad").mkdir(parents=True)
-            (cursor_proj / ".cursor").mkdir(parents=True)
-            self.assertEqual(
-                setup_mod.hooks_report(cursor_proj, env={})["detected_harnesses"],
-                ["cursor"],
+            # 2. Quoted dotted key, invalid keyed menu entry, non-string empty-list element, and bool-as-int all fail.
+            write(
+                custom / "bmad-demo-build.toml",
+                '"workflow.mode" = "turbo"\n\n'
+                "[workflow]\n"
+                "max_loops = true\n"
+                "verify_commands = [1, 2]\n"
+                'on_complete = ["not allowed on rendered"]\n\n'
+                "[[agent.menu]]\n"
+                'code = ""\n'
+                'description = "Bad"\n'
+                'prompt = "Bad"\n',
             )
-
-        # Empty project falls back to running harness from env (or empty list when unset).
-        with tempfile.TemporaryDirectory() as temp_dir:
-            empty_proj = Path(temp_dir) / "empty-proj"
-            empty_proj.mkdir()
-            self.assertEqual(setup_mod.hooks_report(empty_proj, env={})["detected_harnesses"], [])
-            self.assertEqual(
-                setup_mod.hooks_report(empty_proj, env={"CLAUDECODE": "1"})["detected_harnesses"], ["claude"]
+            rep_bad = status_report(self, project, skill)
+            by_skill = {entry["skill"]: entry for entry in rep_bad["custom_incompatible"]}
+            entry = by_skill["bmad-demo-build"]
+            self.assertIn("workflow.mode", entry["undeclared_keys"])
+            bad_keys = {item["key"] for item in entry["invalid_values"]}
+            self.assertTrue(
+                {"workflow.max_loops", "workflow.verify_commands", "workflow.on_complete", "agent.menu"}.issubset(
+                    bad_keys
+                )
             )
 
 

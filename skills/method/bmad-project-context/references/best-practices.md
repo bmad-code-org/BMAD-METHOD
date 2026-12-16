@@ -63,7 +63,7 @@ Use a linked file only when the trigger is not a path.
 - Diff deletions and renames since the verified SHA against every line, and re-inventory Tier 1/2 standards.
 - Keep the verification provenance comment current so the next refresh knows what SHA to diff from.
 - Capture mistakes when they happen, not at review time. One occurrence is a note; recurrence earns a line.
-- Route mechanically preventable rules to `.pre-commit-config.yaml`, a linter, CI check, or `_bmad/custom/hooks.toml` (`bmad-customize`). A live check deletes its prose line.
+- Route mechanically preventable rules to `.pre-commit-config.yaml`, a linter, or a CI check. A live check deletes its prose line.
 
 ## Repo or home directory
 

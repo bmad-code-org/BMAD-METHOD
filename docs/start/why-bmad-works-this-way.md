@@ -23,7 +23,7 @@ Sofia sizes new work from the blast radius of the work itself rather than from t
 
 A story is one complete capability a person can see working end to end and verify in one sitting. Stories are intentionally substantial: an epic often holds just one to a few stories. Breaking work into tiny layer-by-layer tickets (one ticket for a migration, one for an API route, one for a form) was a workaround for coordinating multiple humans editing the same files. For AI coding agents, tiny horizontal slices hide the full behavior and exhaust the human reviewer with fragmented diffs.
 
-Internal coding steps (migrations, endpoints, UI views, and tests) belong inside the build's own implementation plan rather than on the ticket board. A single build session focuses on one goal of roughly 500 changed lines (excluding tests) in a fresh chat; if a story takes more than one session, it continues from the same plan rather than fragmenting the ticket. When a request mixes two independent goals, `bmad-agent-dev` splits the second goal out cleanly instead of shipping half-wired placeholders.
+Internal coding steps (migrations, endpoints, UI views, and tests) belong inside the build's own implementation plan rather than on the ticket board. A single build session focuses on one goal of roughly 500 changed lines (excluding tests) in a fresh chat; if a story takes more than one session, it continues from the same plan rather than fragmenting the ticket. Keep each build session focused on one goal and split independent goals into separate tickets or sessions rather than mixing unrelated changes.
 
 ## Agree Scope First, Write Clear Criteria Before Building
 
@@ -37,7 +37,7 @@ Automated builds always stop at `built` and never mark a ticket `done`. Only you
 
 ## Review Depth Follows the Stakes
 
-By default, `bmad-agent-dev` runs a `quick` adversarial 8-lens self-review suited to fast iteration. High-risk changes or large diffs warrant a fresh-context blind review — `thorough` inside `bmad-agent-dev`, an independent `bmad-code-review` pass (`thorough` or `cross-model`), or your pull request review process. After a session, branch, or finished epic, `bmad-retrospective` turns real friction into better automated checks, cleaner `REVIEW.md` and `CONTRIBUTING.md` rules, and a leaner `AGENTS.md` (and records an epic verdict when wrapping up an epic).
+By default, `bmad-agent-dev` runs a `thorough` fresh-context blind review (with `quick` for fast inline iteration, `cross-model` for a second model family when supported, and `none` for throwaway work or external review loops). You can also run an independent `bmad-code-review` pass (`quick` or `thorough`) or your pull request review process on high-risk changes and large diffs. After a session, branch, or finished epic, `bmad-retrospective` turns real friction into better automated checks, cleaner `REVIEW.md` and `CONTRIBUTING.md` rules, and a leaner `AGENTS.md` (and records an epic verdict when wrapping up an epic).
 
 ## Research Reports What the Code Does
 

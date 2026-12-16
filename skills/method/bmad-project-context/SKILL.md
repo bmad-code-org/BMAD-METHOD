@@ -67,7 +67,7 @@ Fan out with parallel subagents against what the sections need — executable co
 
 Inventory existing **Tier 1** and **Tier 2** repo-native standards so `AGENTS.md` stays lean (~60–120 lines) and links to them instead of duplicating their prose:
 
-- **Tier 1 standards & runners:** `CONTRIBUTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, deterministic runners and gates (`Makefile`, `justfile`, `.pre-commit-config.yaml`, `package.json`, `pyproject.toml`, CI config, `_bmad/custom/hooks.toml`).
+- **Tier 1 standards & runners:** `CONTRIBUTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, deterministic runners and gates (`Makefile`, `justfile`, `.pre-commit-config.yaml`, `package.json`, `pyproject.toml`, CI config).
 - **Tier 2 standards:** `CODEOWNERS`, `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.env.example`.
 
 Read what exists to avoid repeating prose or mechanically enforced rules, and emit **1-line trigger-gated pointers** under `AGENTS.md`'s `## Where things are` (naming the observable trigger and path). Do not copy their contents into `AGENTS.md`, and do not auto-link Tier 3 human-facing files (`README.md`, `CHANGELOG.md`, `llms.txt`).
@@ -87,7 +87,7 @@ Ask only what no scan reaches: what agents keep getting wrong here, what is off 
 
 ### 5. Show the diff, then write
 
-Compose against `references/template.md`, keeping root `AGENTS.md` lean (~60–120 lines). For each candidate rule, check whether a hook (`_bmad/custom/hooks.toml` via `bmad-customize`), `.pre-commit-config.yaml`, linter, or CI check enforces it better than prose; if so propose the check, keeping the prose line until the check is live (a later run removes it under ground 2).
+Compose against `references/template.md`, keeping root `AGENTS.md` lean (~60–120 lines). For each candidate rule, check whether `.pre-commit-config.yaml`, a linter, or a CI check enforces it better than prose; if so propose the check, keeping the prose line until the check is live (a later run removes it under ground 2).
 
 **Show the exact proposed diff** (or complete file on initial setup) for `AGENTS.md` and every child file, alongside the **settled ledger**, and wait for explicit user approval before modifying any file:
 

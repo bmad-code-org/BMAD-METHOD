@@ -23,7 +23,7 @@ Pick the step that matches what you have:
 | A requirement that changed while you were building | Sofia: "this changed, what now" | [A Change Mid-Flight](#a-change-mid-flight) |
 | A change that breaks a PRD, UX design, or shared architecture | The owning agent first (John, Sally, or Winston), then Sofia | [A Change Mid-Flight](#a-change-mid-flight) |
 | Follow-up issues surfaced during builds or reviews | Turn real issues into `backlog/` tickets with Sofia | [Follow-Up Findings](#follow-up-findings) |
-| The same agent mistake in two sessions or reviews | `bmad-retrospective`, `bmad-project-context` (`AGENTS.md`), and `bmad-customize` (`hooks.toml`) | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
+| The same agent mistake in two sessions or reviews | `bmad-retrospective`, `bmad-project-context` (`AGENTS.md`), and `bmad-customize` | [Turning Lessons into Team Rules](#turning-lessons-into-team-rules) |
 
 ## Finish an Epic (or Initiative)
 
@@ -88,7 +88,7 @@ Then you bring the update to Sofia:
 
 ## Follow-Up Findings
 
-Builds and code reviews fix verified in-scope defects right away. Genuine pre-existing bugs spotted outside the current story are surfaced as 1-line `Follow-ups:` bullets in the closing summary (and inside `## Code Review` on ticket plans) rather than piled into a write-only sidecar ledger.
+Builds and code reviews fix verified in-scope defects right away. During a build, `bmad-agent-dev` reports genuine pre-existing bugs outside the current story as 1-line `Follow-ups:` bullets in its closing summary (no sidecar ledger). Standalone `bmad-code-review` records deferred items under `## Code Review` on ticket plans and appends `[Review][Defer]` entries to `deferred-work.md`.
 
 Nothing turns a follow-up into a ticket automatically. When a follow-up matters, ask Sofia (`bmad-agent-po`) to file it in `backlog/` or fold it into the next epic; leave minor noise out of disk state.
 
@@ -98,6 +98,6 @@ A retrospective is most valuable when recurring mistakes stop happening in futur
 
 - Run `bmad-retrospective` to surface unwired automated checks, move judgment rules into `REVIEW.md` and workflow guardrails into `CONTRIBUTING.md`, prune stale or ignored lines, and apply exact diffs only on approval.
 - Run `bmad-project-context` to maintain a lean `AGENTS.md` with verified commands, pitfalls, and trigger-gated pointers so every future coding and review session reads them automatically.
-- Invoke `bmad-customize` to configure lifecycle hooks in `_bmad/custom/hooks.toml` (ticket-state and compaction checks) alongside repo-native checks in `.pre-commit-config.yaml` or CI, append custom code-review lenses (`extra_review_lenses`), adjust default review modes, or add team-specific planning checks for Sofia, John, Sally, or Winston.
+- Invoke `bmad-customize` to wire repo-native checks (`verify_commands`), append custom code-review lenses (`extra_review_lenses`), adjust default review modes, or add team-specific planning checks for Sofia, John, Sally, or Winston.
 
 Taking two minutes to record a recurring lesson after an epic prevents repeating the same fix in the next one.

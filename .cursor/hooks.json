@@ -20,18 +20,17 @@
         "timeout": 10
       }
     ],
+    "afterFileEdit": [
+      {
+        "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness cursor --event post_tool_use",
+        "timeout": 10
+      }
+    ],
     "stop": [
       {
         "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness cursor --event stop",
-        "loop_limit": 2,
+        "loop_limit": 1,
         "timeout": 30
-      }
-    ],
-    "postToolUse": [
-      {
-        "command": "uv run --no-cache --no-project tools/hooks/cli.py --harness cursor --event post_tool_use",
-        "matcher": "Write|Edit|StrReplace|Delete",
-        "timeout": 10
       }
     ]
   }

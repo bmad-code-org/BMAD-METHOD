@@ -241,12 +241,6 @@ class ScannerTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         payload = json.loads(proc.stdout)
         self.assertEqual(len(payload["agents"]), 1)
-        self.assertIn("hooks", payload)
-        self.assertFalse(payload["hooks"]["has_team_hooks"])
-        self.assertFalse(payload["hooks"]["has_user_hooks"])
-        (self.custom / "hooks.toml").write_text('[hooks]\nprofile = "block"\n', encoding="utf-8")
-        res_with_hooks = MODULE.scan_skills([self.skills], self.root)
-        self.assertTrue(res_with_hooks["hooks"]["has_team_hooks"])
 
     def test_cli_exits_two_on_missing_project_root(self):
         proc = subprocess.run(

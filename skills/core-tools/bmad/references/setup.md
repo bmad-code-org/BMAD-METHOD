@@ -20,7 +20,6 @@ Run with `--status`; it writes nothing. On a first install (`bmad_exists` false)
 
 - Call the installation current only when the top-level `current` is true.
 - `absent_skills` are skills the user opted out of or that are new to the module, and `unmet_recommendations` are suggested additions. Both are optional, not faults.
-- `hooks`: when `offer_setup` is `true`, optional lifecycle hooks can be enabled for `detected_harnesses` (or synced for `unsynced_harnesses` when `config_exists` is `true`) — not a fault.
 - `newer-available` and `pinned` updates include a clickable `changelog_url` when available — show it beside the version jump so the user knows what changed.
 - `scope_warning`: project and global BMad installs are mixed, which causes partial updates and shadowing; surface the warning clearly.
 - `workspace_link`: when present with `status` other than `"ok"`, warn that `git config bmad.workspace` points to a missing, unreadable, or uninitialized workspace target.
@@ -60,11 +59,6 @@ Run `setup.py` with no mode flag, adding `--module-answers <file>` when written,
 Report what changed, `custom_not_renamed` (both files exist: the user merges them), `custom_unused` (customizations of removed skills), and `custom_incompatible` (overrides whose undeclared keys, invalid values, or parse errors will halt installed skills — direct the user to the `bmad-customize` skill to update or remove them).
 
 Show verbatim once the `post_install_message` of each module whose `first_setup` is `true` or whose `version` changed from the kept check, including modules added since.
-
-**Lifecycle hooks.** When `hooks.offer_setup` is `true`, ask once whether to enable or sync optional lifecycle hooks (`SessionStart`, `PreCompact`, `Stop`; zero edit-time hooks) for `hooks.unsynced_harnesses` (when present) or `hooks.detected_harnesses`. Note that the choice writes team-shared `_bmad/custom/hooks.toml` (plus harness hook shims when enabled), and individual developers can override it in gitignored `hooks.user.toml`:
-
-- **Yes (`advisory` default, or `block` if requested):** if `hooks.config_exists` is `false`, write `[hooks]\nprofile = "advisory"\n` (or `"block"` if the user asked for strict blocking) to `{project-root}/_bmad/custom/hooks.toml`; then run `uv run "{project-root}/_bmad/scripts/hooks/sync_hooks.py" --project-root "{project-root}" --write` (if `codex` is in `detected_harnesses`, remind them to run `/hooks` once).
-- **No:** if `hooks.config_exists` is `false`, write `[hooks]\nprofile = "off"\n` to `{project-root}/_bmad/custom/hooks.toml` so future setup runs stay silent (leave an existing `hooks.toml` untouched), noting they can enable or adjust hooks anytime via the `bmad-customize` skill.
 
 **Remove and install.** When a path is `global`, say that deleting it affects every project on this machine.
 

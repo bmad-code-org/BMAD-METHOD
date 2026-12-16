@@ -19,7 +19,7 @@ Testing complements code review ([Review a Change](review-a-change.md)) and huma
 | **What it covers** | Traced `REQ`/`INV`/`OKR` scenarios, public UI/API seams, flake checks, and live browser checks | Multi-layer test strategy, fixtures, traceability audits, NFR assessments, and release quality gates |
 
 :::tip[Start with Amelia]
-Most projects get reliable black-box coverage directly from Amelia's `TEST` workflow plus repository hooks (`_bmad/custom/hooks.toml`). Add TEA when your system grows large enough to need dedicated test architecture, shared fixture libraries, or formal release gates.
+Most projects get reliable black-box coverage directly from Amelia's `TEST` workflow. Add TEA when your system grows large enough to need dedicated test architecture, shared fixture libraries, or formal release gates.
 :::
 
 ## Add Black-Box E2E Tests with Amelia (`TEST`)
@@ -42,13 +42,6 @@ Amelia follows three strict black-box QA disciplines:
    - **Test wrong** (locator, setup, expectation): fixes the test.
    - **Harness wrong** (app startup, fixtures, credentials): fixes the harness setup.
    - **App wrong** (real product bug): keeps the test as written, marks it expected-failure (`xfail` or framework equivalent) with the bug reason, and reports it without weakening assertions or silently editing product code unless you ask for a fix.
-
-## Pair with Lifecycle Hooks
-
-Configure opt-in lifecycle hooks in `_bmad/custom/hooks.toml` (`off`, `advisory`, or `block`) through `bmad-customize` to add:
-
-- Bounded `Stop` verification of terminal ticket status, plan invariants, and verbatim non-placeholder AC proof across Claude Code, Antigravity, Codex, and Cursor (capped by `max_loops` and an unchanged-tree circuit breaker)
-- Compaction context survival on Claude Code (`PreCompact` and `SessionStart`) and Codex (`SessionStart`) so active ticket IDs and baselines survive long sessions
 
 ## When to Use TEA
 

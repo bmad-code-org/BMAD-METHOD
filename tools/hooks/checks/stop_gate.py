@@ -16,18 +16,15 @@ from tools.hooks.checks._lint import (
     check_vendored_frontmatter_sync,
 )
 from tools.hooks.engine import (
-    bypass_when_subagent_active,
     detect_changed_since_baseline,
     get_session_edits,
     git_porcelain_z,
     has_origin_dev,
     is_check_skipped,
-    is_plan_only_paths,
     load_session_baseline,
     load_session_state,
     run_git,
     save_session_state,
-    stop_max_loops,
     venv_python,
 )
 
@@ -129,22 +126,14 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
     if is_check_skipped("stop-gate"):
         return HookDecision(action="allow")
 
-    # 1. Layer 1 fast bypasses: subagent, active-subagent yield, non-normal termination, and plan mode.
-    if event.is_subagent:
+    # 1. Native harness loop-breaker & non-normal / subagent bypasses.
+    if event.stop_hook_active or event.is_subagent:
         return HookDecision(action="allow")
     if event.termination_reason and event.termination_reason in _NON_NORMAL_REASONS:
         return HookDecision(action="allow")
-    if event.permission_mode.lower() == "plan":
-        return HookDecision(action="allow")
-
-    state = load_session_state(repo_root, event.session_id, event.harness)
-    subagent_bypass = bypass_when_subagent_active()
-    if subagent_bypass in ("auto", "always") and event.has_active_subagents:
-        return HookDecision(action="allow")
-    if subagent_bypass == "always" and state.get("subagent_active"):
-        return HookDecision(action="allow")
 
     # 2. Merge append-only edit logs + files modified since session baseline (catches shell-made edits).
+    state = load_session_state(repo_root, event.session_id, event.harness)
     session_edits = get_session_edits(repo_root, event.session_id, event.harness)
     baseline = load_session_baseline(repo_root, event.session_id, event.harness)
     baseline_changed = set(detect_changed_since_baseline(repo_root, baseline))
@@ -159,24 +148,16 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
         if p.startswith("_bmad/custom/") and ((repo_root / p).is_file() or p in baseline_changed)
     ]
 
-    def _reset_blocks_if_needed() -> None:
-        if int(state.get("consecutive_blocks", 0) or 0) > 0:
-            state["consecutive_blocks"] = 0
-            save_session_state(repo_root, event.session_id, event.harness, state)
-
     porcelain, dirty_paths, untracked_paths = git_porcelain_z(repo_root)
     if not porcelain.strip() and not custom_edits:
-        _reset_blocks_if_needed()
         return HookDecision(action="allow")
 
     if not session_edits:
-        _reset_blocks_if_needed()
         return HookDecision(action="allow")
 
     dirty_set = set(dirty_paths)
     scoped_paths = [p for p in session_edits if p in dirty_set or p in custom_edits]
-    if not scoped_paths or is_plan_only_paths(scoped_paths):
-        _reset_blocks_if_needed()
+    if not scoped_paths:
         return HookDecision(action="allow")
 
     # 3. Diff-hash cache (uncapped for scoped paths + gitignored `_bmad/custom/` contents).
@@ -282,28 +263,8 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
         )
 
     if failures:
-        max_loops = stop_max_loops(default=2)
-        prior_blocks = int(state.get("consecutive_blocks", 0) or 0)
-        effective_blocks = max(prior_blocks, event.loop_count, 1 if event.stop_hook_active else 0)
         state["last_blocked_hash"] = tree_hash
-        if effective_blocks >= max_loops:
-            # Layer 3 bounded loop cap reached (works even when agy emits continuationActive: false).
-            state["consecutive_blocks"] = 0
-            save_session_state(repo_root, event.session_id, event.harness, state)
-            summary = (
-                f"Stop gate reached max_loops ({max_loops}); allowing stop with remaining failures:\n\n"
-                + "\n\n".join(failures)
-            )
-            return HookDecision(action="advise", check_id="stop-max-loops", system_message=summary)
-        state["consecutive_blocks"] = effective_blocks + 1
-        if not save_session_state(repo_root, event.session_id, event.harness, state):
-            summary = (
-                "Stop gate could not persist session loop state; allowing stop with deterministic check failures:\n\n"
-                + "\n\n".join(failures)
-            )
-            if advisories:
-                summary += "\n\nAlso note:\n- " + "\n- ".join(advisories)
-            return HookDecision(action="advise", check_id="stop-state-unwritable", system_message=summary)
+        save_session_state(repo_root, event.session_id, event.harness, state)
         reason = "Stop gate found deterministic check failures:\n\n" + "\n\n".join(failures)
         if advisories:
             reason += "\n\nAlso note:\n- " + "\n- ".join(advisories)
@@ -311,7 +272,6 @@ def run_stop_gate(event: HookEvent, repo_root: Path) -> HookDecision:
 
     # Only cache a pass when every applicable check actually completed; cache incomplete separately so
     # an unchanged diff never re-runs and times out on every subsequent turn.
-    state["consecutive_blocks"] = 0
     if incomplete_checks:
         state["last_incomplete_hash"] = tree_hash
     else:

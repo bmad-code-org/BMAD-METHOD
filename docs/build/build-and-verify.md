@@ -35,7 +35,7 @@ Start a fresh chat with a clean Git working tree (meaning no uncommitted edits l
 /bmad-agent-dev build 2.1
 ```
 
-When you name a story directly, Amelia builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or describe any change directly without a ticket. See [Build a Change](./build-a-change.md) for how `LIGHT` vs. `HEAVY` triage, planning, verification, hooks, and review work inside a run.
+When you name a story directly, Amelia builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or describe any change directly without a ticket. See [Build a Change](./build-a-change.md) for how `LIGHT` vs. `HEAVY` triage, planning, verification, and review work inside a run.
 
 As a ticketed story progresses, its build plan records its status so you can pause and resume in a fresh chat anytime:
 
@@ -44,11 +44,11 @@ As a ticketed story progresses, its build plan records its status so you can pau
 | `draft` | Plan drafted, waiting on open questions |
 | `ready-for-dev` | Plan written and awaiting approval (or ready for implementation in a fresh chat) |
 | `in-progress` | Code and tests are being written |
-| `in-review` | Review and verification fixes are underway |
+| `in-review` | Legacy review status written by `bmad-build` / `bmad-build-auto` while review fixes are underway |
 | `built` | Implementation, tests, review, AC proof, and local commit finished; waiting for your acceptance |
 | `blocked` | Halted on an unresolved blocker or exhausted `max_loops`, with `blocked_reason` recorded |
 
-Amelia runs a `quick` inline adversarial 8-lens review by default (with `thorough` and `none` options). Pair her with `_bmad/custom/hooks.toml` (configured through `bmad-customize`) to verify ticket status, plan invariants, and verbatim AC proof automatically at `Stop`. After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
+Amelia runs a `thorough` fresh-context blind review by default (with `quick`, `cross-model`, and `none` options). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
 
 Once you have verified the result, tell Sofia to mark the story done:
 
@@ -71,7 +71,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 
 **You:** Anyone at the door. Go ahead.
 
-**Amelia (`bmad-agent-dev`):** Implements the change and behavior tests, runs scoped checks and `quick` review, records `## Verification & AC Proof`, commits locally, and marks `status: built`.
+**Amelia (`bmad-agent-dev`):** Implements the change and behavior tests, runs scoped checks and `thorough` review, records `## Verification & AC Proof`, commits locally, and marks `status: built`.
 
 After testing on a tablet, you tell Sofia:
 

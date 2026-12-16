@@ -39,7 +39,7 @@ Every customization falls into one of these areas:
 | What you want to change | How to do it | Examples |
 | --- | --- | --- |
 | **An agent's behavior** | Tell `bmad-customize` what to change on that agent | Change role focus, communication style, principles, standing facts, startup hooks, or custom menu shortcuts |
-| **A workflow's settings** | Tell `bmad-customize` which workflow behavior to change | Switch `bmad-agent-dev` to `thorough` review (or `bmad-code-review` to `thorough` or `cross-model`), add `on_complete` steps, configure deterministic hooks in `_bmad/custom/hooks.toml`, or set `bmad-facilitate` defaults |
+| **A workflow's settings** | Tell `bmad-customize` which workflow behavior to change | Switch `bmad-agent-dev` review depth (`quick`, `thorough`, `cross-model`, or `none`) or `bmad-code-review` (`quick` or `thorough`), add `on_complete` steps, or set `bmad-facilitate` defaults |
 | **Cross-skill rules** | Ask `bmad-customize` to write a `[[rules]]` entry in `_bmad/custom/rules.toml` (or `.user.toml`) | Apply shared `persistent_facts` or `on_complete` instructions across every skill matching `bmad-*` |
 | **Central and module settings** | Ask `bmad-customize` for `_bmad/custom/config.toml` (or `config.user.toml`) overrides, or run `bmad setup` initially | Override `core.output_folder`, external sources/destinations, or `[modules.<code>]` module settings without touching `_bmad/config.toml` |
 | **A document's structure or look** | Tell `bmad-customize` what a document should ask for, contain, or render | Add a required PRD section, change default facilitation mode, or set HTML view preferences |
@@ -63,7 +63,7 @@ Each named agent in [Meet the Agents](../agents/agents.md) has a fixed name and 
 - Add startup hooks to run extra steps before or after the agent greets you.
 - Add custom menu shortcuts that launch one of your own skills or run a saved prompt (for example, adding a `COMPLIANCE` shortcut to John or replacing one of Sofia's shortcuts).
 
-Changes to an agent apply whenever that agent is active. Changes to a single workflow (such as switching review mode in `bmad-code-review`) apply only to that workflow, and repository hook rules live in `_bmad/custom/hooks.toml` (plus personal `hooks.user.toml`). If you are not sure where a rule belongs, ask `bmad-customize`; it explains the tradeoff and recommends the cleaner fit.
+Changes to an agent apply whenever that agent is active. Changes to a single workflow (such as switching review mode in `bmad-code-review`) apply only to that workflow. If you are not sure where a rule belongs, ask `bmad-customize`; it explains the tradeoff and recommends the cleaner fit.
 
 ## Customizing Documents and Facilitated Workflows
 

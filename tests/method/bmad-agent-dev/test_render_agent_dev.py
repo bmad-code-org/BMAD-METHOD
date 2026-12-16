@@ -16,7 +16,6 @@ CONFIG_TEMPLATE = REPO / "skills/core-tools/bmad/assets/config.template.toml"
 DEV_SKILL = REPO / "skills/method/bmad-agent-dev"
 BUILD_SKILL = REPO / "skills/method/bmad-build"
 BUILD_AUTO_SKILL = REPO / "skills/method/bmad-build-auto"
-CODE_REVIEW_SKILL = REPO / "skills/method/bmad-code-review"
 
 SHARED_SCRIPTS = (
     "bmod_utils.py",
@@ -74,7 +73,7 @@ class DevAgentRenderTests(unittest.TestCase):
             check=False,
         )
 
-    def test_default_interactive_quick_render_and_progressive_disclosure(self):
+    def test_default_interactive_thorough_render_and_progressive_disclosure(self):
         workflow = rs.render(self.project, DEV_SKILL)
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
@@ -206,7 +205,10 @@ class DevAgentRenderTests(unittest.TestCase):
                     self.assertFalse(lenses_path.exists())
                     for txt in (build_text, refactor_text, debug_text):
                         self.assertNotIn("review-lenses.md", txt)
-                    self.assertNotIn("An adequate change needs no findings", build_text)
+                    self.assertNotIn("Review (`", build_text)
+                    self.assertNotIn("Review Record (`HEAVY`)", build_text)
+                    self.assertNotIn("Repeat checks and review", build_text)
+                    self.assertIn("Repeat checks after fixes", build_text)
                     self.assertIn("## 4. Verify\n", build_text)
                 else:
                     self.assertTrue(lenses_path.is_file())
@@ -267,7 +269,7 @@ class DevAgentRenderTests(unittest.TestCase):
                         self.assertNotIn("uncommitted in the working tree", txt)
                     else:
                         self.assertIn("uncommitted in the working tree", txt)
-                        self.assertNotIn("commit locally without pushing", txt.lower())
+                        self.assertNotIn("commit locally", txt.lower())
 
     def test_max_loops_and_optional_overrides(self):
         workflow = rs.render(

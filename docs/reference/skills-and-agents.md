@@ -126,7 +126,7 @@ Teams can customize or extend the lens set through `bmad-customize`.
 
 ### bmad-customize
 
-Translates plain-English customization requests into team or personal files under `_bmad/custom/` (skill overrides, cross-skill rules, central and module settings, template extensions, and repository hooks in `hooks.toml`), then verifies the merged output. See [Customize BMad](../customize/customize-bmad.md).
+Translates plain-English customization requests into team or personal files under `_bmad/custom/` (skill overrides, cross-skill rules, central and module settings, and template extensions), then verifies the merged output. See [Customize BMad](../customize/customize-bmad.md).
 
 ### bmad-brainstorming
 
@@ -191,7 +191,7 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
-| `bmad-code-review` | Review code changes in `quick`, `thorough`, or `cross-model` mode and triage findings | [Review a Change](../build/review-a-change.md) |
+| `bmad-code-review` | Review code changes in `quick` or `thorough` mode and triage findings | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
 | `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
 | `bmad-build` | Deprecated interactive build compatibility alias for explicit by-name or wrapper invocation (use `bmad-agent-dev` for new sessions) | [Build a Change](../build/build-a-change.md) |

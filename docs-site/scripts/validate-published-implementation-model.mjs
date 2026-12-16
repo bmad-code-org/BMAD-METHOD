@@ -4,7 +4,7 @@ import path from 'node:path';
 const FORBIDDEN_TERMS = [
   /\bbmad-(?:quick-dev|dev-auto|qa-generate-e2e-tests)\b/gi,
   /\bQuick[ -]?Dev\b/gi,
-  /(?<![a-z0-9-])Dev[ -]?Auto\b/gi,
+  /(?<![\w-])Dev[ -]?Auto\b/gi,
   /\bbmad-(?:create|dev)-story\b/gi,
   /\b(?:create-story|dev-story)\b/gi,
   /\b(?:Create Story|Dev Story)\b/g,

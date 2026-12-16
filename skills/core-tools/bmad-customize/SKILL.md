@@ -1,6 +1,6 @@
 ---
 name: bmad-customize
-description: 'Authors and edits customization overrides, cross-skill rules, central and module settings, facilitation templates, and verification hook configs under _bmad/custom/. Use when the user asks to customize bmad, override a skill, migrate overrides from a deprecated skill, apply a cross-skill rule, override settings in config.toml or config.user.toml, configure or sync verification hooks (hooks.toml), inspect customizable options, reset overrides, or extend an existing facilitation template. Not for initial BMad setup, installing or updating modules (use bmad), authoring new documents (use bmad-facilitate), or building new custom skills (use bmad-toolsmith).'
+description: 'Authors and edits customization overrides, cross-skill rules, central and module settings, and facilitation templates under _bmad/custom/. Use when the user asks to customize bmad, override a skill, migrate overrides from a deprecated skill, apply a cross-skill rule, override settings in config.toml or config.user.toml, inspect customizable options, reset overrides, or extend an existing facilitation template (such as a PRD, deck, or brief). Not for initial BMad setup, installing or updating modules (use bmad), authoring new documents (use bmad-facilitate), or building new custom skills (use bmad-toolsmith).'
 ---
 
 # BMad Customize
@@ -23,7 +23,6 @@ Determine the surface and load the matching reference before authoring. A change
 - **Cross-skill rule** (same rule across multiple skills or matching a pattern) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/rules.toml` or `rules.user.toml`.
 - **Central or module setting** (`[core]` or `[modules.<code>]`) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/config.toml` or `config.user.toml` (never editing setup-owned `_bmad/config.toml`).
 - **Document template** (sections, prompts, rubric, or format of a facilitated document) -> read `references/document-templates.md`.
-- **Verification hooks** (profiles, stop-gate settings, plugin tables, or 4-platform hook shims) -> read `references/hooks.md` and author `{project-root}/_bmad/custom/hooks.toml` or `hooks.user.toml`.
 - **Audit / explore** ("what can I customize?" or review active overrides) -> run Discovery below first.
 
 ## Step 2: Discovery
@@ -32,7 +31,7 @@ Determine the surface and load the matching reference before authoring. A change
 uv run "{skill-root}/scripts/list_customizable_skills.py" --project-root "{project-root}"
 ```
 
-Repeat `--extra-root <path>` when skills live in additional folders. Summarize installed `agents`, `workflows`, `modules` (`defaults` and `question_keys`), `rules`, `central_config`, and `hooks` override status, surfacing any `errors[]`.
+Repeat `--extra-root <path>` when skills live in additional folders. Summarize installed `agents`, `workflows`, `modules` (`defaults` and `question_keys`), `rules`, and `central_config` override status, surfacing any `errors[]`.
 
 ## Step 3: Choose the per-skill surface
 
@@ -59,8 +58,8 @@ For custom template swaps (`*_template`), offer to copy the shipped template und
 
 Confirm placement under `{project-root}/_bmad/custom/` before writing:
 
-- **Team (committed):** `{skill-name}.toml`, `rules.toml`, `config.toml`, `hooks.toml`, `facilitate-templates/`.
-- **Personal (gitignored):** `{skill-name}.user.toml`, `rules.user.toml`, `config.user.toml`, `hooks.user.toml`.
+- **Team (committed):** `{skill-name}.toml`, `rules.toml`, `config.toml`, `facilitate-templates/`.
+- **Personal (gitignored):** `{skill-name}.user.toml`, `rules.user.toml`, `config.user.toml`.
 
 ## Step 6: Show, confirm, write, verify
 
@@ -82,4 +81,4 @@ Confirm placement under `{project-root}/_bmad/custom/` before writing:
 
 ## Complete when
 
-The target override, cross-skill rule, central/module setting, custom template, or hooks config under `{project-root}/_bmad/custom/` is written only after explicit user confirmation, verified with the matching `--check` (and `sync_hooks.py --write` for hooks) with zero errors, and summarized with team commit guidance when applicable.
+The target override, cross-skill rule, central/module setting, or custom template under `{project-root}/_bmad/custom/` is written only after explicit user confirmation, verified with the matching `--check` with zero errors, and summarized with team commit guidance when applicable.

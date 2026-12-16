@@ -1,7 +1,7 @@
 ---
 title: "Customization Layers and Merge Rules"
-when: "_bmad/custom/ overrides, rules.toml, config overrides, hooks.toml, reset"
-tags: [customize, customization, overrides, toml, config, rules, hooks, user-toml, reset, prose, tone, voice, ai-slop, llm-writing]
+when: "_bmad/custom/ overrides, rules.toml, config overrides, reset"
+tags: [customize, customization, overrides, toml, config, rules, user-toml, reset, prose, tone, voice, ai-slop, llm-writing]
 related: [core-tools/team-adoption, bmad-facilitate/facilitate]
 ---
 
@@ -26,7 +26,7 @@ Central config merges in four tiers:
 3. `_bmad/config.toml` — setup-owned project answers (committed)
 4. `<module>/bmod.toml` `[bmod.config_defaults]` — shipped module defaults (seeded into `_bmad/config.toml` by `bmad setup`, and used as a runtime fallback if absent)
 
-Use `bmad-customize` for per-skill files, `rules.toml` or `rules.user.toml`, central `_bmad/custom/config.toml` or `config.user.toml` overrides, verification `hooks.toml` or `hooks.user.toml` configs, and facilitation templates; use `bmad` for initial setup and module setup questions.
+Use `bmad-customize` for per-skill files, `rules.toml` or `rules.user.toml`, central `_bmad/custom/config.toml` or `config.user.toml` overrides, and facilitation templates; use `bmad` for initial setup and module setup questions.
 
 ## Merge rules and limits
 
