@@ -22,7 +22,7 @@ if len(_HERE.parents) > 2:
 import frontmatter  # noqa: E402
 
 SKIP_NAMES = {".memlog.md", "plan.md"}
-SKIP_SUFFIXES = ("-plan.md", "-retrospective.md")
+SKIP_SUFFIXES = ("-plan.md", "-result.md", "-retrospective.md")
 SKIP_PREFIXES = ("plan-", "review-")
 SKIP_TEMPLATES = {"prfaq", "pitch", "narrative", "brief", "brand-identity"}
 
@@ -141,11 +141,12 @@ def _read_plan_frontmatter(plan_path: Path, *, strict: bool) -> dict:
 
 
 def _plan_status(path: Path, fm: dict) -> str:
-    """Return lowercased status from sibling `<stem>-plan.md` or a sibling plan matching `ticket:`."""
-    plan_path = path.with_name(f"{path.stem}-plan.md")
-    if plan_path.is_file():
-        pfm = _read_plan_frontmatter(plan_path, strict=True)
-        return str(pfm.get("status", "") or "").strip().lower()
+    """Return lowercased status from sibling `<stem>-result.md`, `<stem>-plan.md`, or a sibling receipt/plan matching `ticket:`."""
+    for suffix in ("-result.md", "-plan.md"):
+        receipt_path = path.with_name(f"{path.stem}{suffix}")
+        if receipt_path.is_file():
+            pfm = _read_plan_frontmatter(receipt_path, strict=True)
+            return str(pfm.get("status", "") or "").strip().lower()
 
     doc_type = str(fm.get("type", "") or "").strip().lower()
     if doc_type in ("story", "spike", "bug") or path.name.startswith(("story-", "spike-", "bug-")):
@@ -158,7 +159,11 @@ def _plan_status(path: Path, fm: dict) -> str:
                 not cand.is_file()
                 or cand == path
                 or cand.suffix != ".md"
-                or not (cand.name.endswith("-plan.md") or cand.name.startswith("plan-") or cand.name == "plan.md")
+                or not (
+                    cand.name.endswith(("-result.md", "-plan.md"))
+                    or cand.name.startswith("plan-")
+                    or cand.name == "plan.md"
+                )
             ):
                 continue
             pfm = _read_plan_frontmatter(cand, strict=False)

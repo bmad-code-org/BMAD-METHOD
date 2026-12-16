@@ -1,9 +1,6 @@
 {% if workflow.mode not in ("interactive", "auto") %}
 {{ halt("workflow.mode must be interactive or auto, not " ~ workflow.mode) }}
 {% endif %}
-{% if workflow.plan not in ("always", "interactive-only", "none") %}
-{{ halt("workflow.plan must be always, interactive-only, or none, not " ~ workflow.plan) }}
-{% endif %}
 {% if workflow.review not in ("quick", "thorough", "cross-model", "none") %}
 {{ halt("workflow.review must be quick, thorough, cross-model, or none, not " ~ workflow.review) }}
 {% endif %}

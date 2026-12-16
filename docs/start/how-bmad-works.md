@@ -117,8 +117,8 @@ _bmad-output/initiative-check-in/
     epic-door-check-in/
       epic-door-check-in.md     # the spec for this epic
       tickets/
-        story-show-each-room-on-its-door-tablet.md        # refined story criteria
-        story-show-each-room-on-its-door-tablet-plan.md   # build plan and status
+        story-show-each-room-on-its-door-tablet.md          # refined story criteria
+        story-show-each-room-on-its-door-tablet-result.md   # build result receipt and status
 ```
 
 Exact folder layout, IDs, and status fields are documented in [The Ticket Tree](../reference/ticket-tree.md).
@@ -146,7 +146,7 @@ Every size builds the same way: one build per story, over as many coding session
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |
 
-Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-agent-dev` keeps it as one ticket and works through its plan's tasks over several sessions. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
+Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-agent-dev` keeps it as one ticket and completes it across sessions using the same story spec and result receipt. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
 
 ## You Make the Calls
 

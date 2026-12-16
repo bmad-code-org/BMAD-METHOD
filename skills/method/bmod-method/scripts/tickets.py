@@ -2358,9 +2358,12 @@ def _trace_scope_entries(
                     for item in expected_ids
                     if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", pvisible)
                 ]
-                plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
-                plan_ctx_norm = {_norm_ctx_path(p) for p in plan_ctx}
-                missing_plan_ctx = [p for p in ctx_list if _norm_ctx_path(p) not in plan_ctx_norm]
+                if plan_file.name.endswith("-result.md"):
+                    missing_plan_ctx = []
+                else:
+                    plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
+                    plan_ctx_norm = {_norm_ctx_path(p) for p in plan_ctx}
+                    missing_plan_ctx = [p for p in ctx_list if _norm_ctx_path(p) not in plan_ctx_norm]
                 pbody_unfenced = "\n".join(_strip_fenced_lines(pbody_visible.splitlines()))
                 is_legacy_done = (
                     t["state"] == "done"
@@ -2755,7 +2758,7 @@ def title_slug(title: str) -> str:
         slug = "".join(c if c != "_" and f"a{c}".isidentifier() else "-" for c in text)
         slug = re.sub(r"-+", "-", unicodedata.normalize("NFKC", slug)).strip("-")
     slug = slug[:60]
-    while len(slug.encode("utf-8")) > 180:  # room left for `<type>-`, `-<id>` and `-plan.md` in 255 bytes
+    while len(slug.encode("utf-8")) > 180:  # room left for `<type>-`, `-<id>` and `-result.md` in 255 bytes
         slug = slug[:-1]
     return slug.rstrip("-") or "untitled"
 
@@ -2803,25 +2806,30 @@ def leaf_stem(t: dict, tree: dict) -> str:
     def held(o: dict, name: str) -> bool:
         if name in taken:
             return True
-        # A plan left by a deleted entry keeps its name, so a new entry never builds on another ticket's plan.
-        plan = folder / f"{name}-plan.md"
-        if o.get("plan") == plan.name or not plan.exists():
-            return False
-        try:
-            text = read_text(plan)
-            frontmatter.split(text)
-        except ValueError:
-            # Empty, or frontmatter begun and not closed: a `mark` that has created the plan and not finished writing
-            # it, so a second `mark` meets that file and is refused rather than making two. Other text is a file.
-            return not "---\n".startswith(text[:4])
-        except OSError:
-            return True
-        try:
-            owner = parse_frontmatter(text, plan.name).get("ticket")
-        except TicketError:
-            return True
-        # A plan that names this ticket is its own, even before the tree joins it.
-        return _id(owner) != o["id"]
+        # A result or legacy plan left by a deleted entry keeps its name, so a new entry never reuses it.
+        for suffix in ("-result.md", "-plan.md"):
+            cand = folder / f"{name}{suffix}"
+            if o.get("plan") == cand.name or not cand.exists():
+                continue
+            try:
+                text = read_text(cand)
+                frontmatter.split(text)
+            except ValueError:
+                # Empty, or frontmatter begun and not closed: a `mark` that has created the file and not finished
+                # writing it, so a second `mark` meets that file and is refused rather than making two.
+                if not "---\n".startswith(text[:4]):
+                    return True
+                continue
+            except OSError:
+                return True
+            try:
+                owner = parse_frontmatter(text, cand.name).get("ticket")
+            except TicketError:
+                return True
+            # A file that names this ticket is its own, even before the tree joins it.
+            if _id(owner) != o["id"]:
+                return True
+        return False
 
     for o in tree["tickets"]:
         if o["epic"] != t["epic"] or o["file"]:
@@ -2836,11 +2844,11 @@ def leaf_stem(t: dict, tree: dict) -> str:
 
 
 def plan_path(t: dict, tree: dict) -> Path:
-    """The joined plan, else `<leaf stem>-plan.md`."""
+    """The joined result/plan file, else `<leaf stem>-result.md`."""
     folder = tickets_dir(tree["folders"][t["epic"]])
     if t.get("plan"):
         return folder / t["plan"]
-    return folder / f"{leaf_stem(t, tree)}-plan.md"
+    return folder / f"{leaf_stem(t, tree)}-result.md"
 
 
 def cmd_find(args) -> dict:
@@ -3104,7 +3112,7 @@ def encode_like(text: str, old: bytes | None) -> bytes:
 
 
 def cmd_mark(args) -> dict:
-    """Write status, assignee, and the blocked fields to the ticket's plan; never to its leaf file."""
+    """Write status, assignee, baseline_revision, and blocked fields to the ticket's result/plan; never to its leaf file."""
     folder = _folder(args)
     store = store_name(project_root_for(args, folder), include_workspace=not getattr(args, "no_workspace", False))
     if store != "repo":
@@ -3114,6 +3122,7 @@ def cmd_mark(args) -> dict:
     blocked = {"blocked_at": "", "blocked_reason": ""}
     if args.blocked is not None:
         blocked = {"blocked_at": quoted(date.today().isoformat()), "blocked_reason": quoted(args.blocked)}
+    baseline = getattr(args, "baseline", None)
     created = not t.get("plan")
     if created:
         assignee = args.assignee if args.assignee is not None else t["assignee"]
@@ -3121,6 +3130,7 @@ def cmd_mark(args) -> dict:
             "title": quoted(t["title"]),
             "ticket": t["id"] if t["id"] is not None else quoted(t["file"][:-3]),
             "status": args.status,
+            "baseline_revision": quoted(baseline) if baseline else "",
             "assignee": quoted(assignee) if assignee else "",
             **blocked,
         }
@@ -3135,13 +3145,20 @@ def cmd_mark(args) -> dict:
         values = {"status": args.status, **blocked}
         if args.assignee is not None:
             values["assignee"] = quoted(args.assignee)
+        if baseline:
+            existing_fm = parse_frontmatter(read_text(path), path.name)
+            if not str(existing_fm.get("baseline_revision", "") or "").strip():
+                values["baseline_revision"] = quoted(baseline)
         text = edit_frontmatter(path, values)
     fm = parse_frontmatter(text, path.name)
-    return {
+    out = {
         "plan": str(path),
         "created": created,
         **{k: fm.get(k, "") for k in PLAN_FIELDS},
     }
+    if fm.get("baseline_revision"):
+        out["baseline_revision"] = fm["baseline_revision"]
+    return out
 
 
 MIRROR_KEYS = ("ref", "tracker_id", "remote", "tracker_status", "assignee", "after")
@@ -3905,6 +3922,7 @@ def main() -> int:
     p.add_argument("ref")
     p.add_argument("status", choices=STATUSES)
     p.add_argument("--assignee")
+    p.add_argument("--baseline", metavar="SHA", help="set baseline_revision when not already recorded")
     p.add_argument(
         "--blocked", metavar="REASON", help="set blocked_at to today and blocked_reason; else both are cleared"
     )

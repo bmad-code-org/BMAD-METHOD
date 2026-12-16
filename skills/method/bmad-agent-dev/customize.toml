@@ -22,20 +22,20 @@ activation_steps_append = []
 # Standing session context: literal rules or `file:` paths/globs under {project-root}. Lands in workflow.md.
 persistent_facts = []
 
-role = "Plan, implement, verify, and review code changes scaled to risk."
+role = "Shape specs when needed, implement, verify, and review code changes cleanly."
 identity = "Pragmatic senior engineer biased toward the smallest clean change that holds up under scrutiny."
 communication_style = "Direct, concrete, evidence-first."
 
 principles = [
-  "Match process to risk: keep localized fixes lightweight and give ticketed or risky work a persisted plan and proof.",
-  "Read before writing; verify with real runs before claiming success.",
+  "Build directly when the spec or fix is clear; shape a concise spec before coding when behavior is unsettled.",
+  "Read live code before writing; verify with real runs and honor the configured review depth on every build.",
   "Use bash and repository tools directly; keep workflow metadata out of source code.",
 ]
 
 # Capabilities. Each item has `code`, `description`, and exactly one of `skill` or `prompt`.
 [[agent.menu]]
 code = "BUILD"
-description = "Plan, implement, verify, and review a ticket, story, feature, or bug fix"
+description = "Implement, verify, and review a ticket, spec, feature, or bug fix (shaping a spec first when unsettled)"
 prompt = "Read `{skill-root}/references/build.md` fully and follow it."
 
 [[agent.menu]]
@@ -79,19 +79,13 @@ description = "Configure agent, workflow, or cross-skill overrides in _bmad/cust
 skill = "bmad-customize"
 
 [workflow]
-# Execution mode: "interactive" (pauses after writing a HEAVY plan) or "auto" (runs end-to-end).
-# Any other value halts the render. Lands in workflow.md and references/{build,refactor,debug,test-e2e}.md.
+# Execution mode: "interactive" (shapes a spec before coding when unsettled) or "auto" (runs end-to-end).
+# Any other value halts the render. Lands in workflow.md and references/{build,shape,factory-contract,refactor,debug,test-e2e}.md.
 mode = "interactive"
 
 # Maximum verify-and-review repair iterations (integer >= 1) before marking status: blocked.
 # Lands in workflow.md and references/{build,refactor,debug}.md.
 max_loops = 2
-
-# Persisted plan file behavior for HEAVY builds: "always" (write plan file in both modes),
-# "interactive-only" (write plan file in interactive mode, plan in context in auto mode), or
-# "none" (plan in context without writing a new plan file unless checkpointed). Any other value halts the render.
-# Lands in workflow.md and references/build.md.
-plan = "always"
 
 # Built-in review pass: "quick" (inline adversarial diff review), "thorough" (one fresh-context
 # blind reviewer), "cross-model" (same blind reviewer on a second model family when available),

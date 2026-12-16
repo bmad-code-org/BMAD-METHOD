@@ -6,19 +6,17 @@ Improve internal structure without changing externally observable behavior.
 For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references/factory-contract.md") }}` fully and follow it.
 {% endif %}
 
-- **Tickets (when applicable):** `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` (`find`, `mark <ref> in-progress|built`, `mark <ref> blocked --blocked "<reason>"`). On exit `2` or without `tickets.toml`, update local plan or standalone story frontmatter; never edit `tickets.toml` story files for status.
-
 1. **Baseline & scope:** Read `AGENTS.md` and relevant repo docs (`ARCHITECTURE.md`, `CONTRIBUTING.md`).
 {% if workflow.mode == "interactive" %}
    Check `git status`; ask before mixing uncommitted edits with the refactor.
 {% else %}
    Check `git status`; if unrelated uncommitted edits exist, halt `status: blocked` with `blocked_reason`.
 {% endif %}
-   Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`) and `mode: {{ workflow.mode }}` before editing, keeping any existing `baseline_revision` on a resumed ticket plan (with `ticket:` set to entry ID or `backlog/` stem).
+   Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`) and `mode: {{ workflow.mode }}` before editing, keeping any existing `baseline_revision` on a resumed ticket receipt (`<slug>-result.md` or legacy `*-plan.md`).
 {% if workflow.mode == "interactive" %}
-   Confirm scope; if the ticket or plan is already `status: done`, stop and ask before reopening. Mark `in-progress` before editing.
+   Confirm scope; if the ticket or receipt is already `status: done`, stop and ask before reopening. Mark `in-progress` with `--baseline <sha>` before editing.
 {% else %}
-   On a new plan with `'Halt after planning.'` or `plan_checkpoint`, stop at `status: ready-for-dev` without editing code. If already `status: done`, leave code untouched and report `status: blocked` (`blocked_reason`: ticket is already `done`). Otherwise mark `in-progress`.
+   On an unrefined entry with `plan_checkpoint` (or when `'Halt after planning.'` is passed), stop at `status: ready-for-dev` without editing code. If already `status: done`, leave code untouched and report `status: blocked` (`blocked_reason`: ticket is already `done`). Otherwise mark `in-progress` with `--baseline <sha>`.
 {% endif %}
 2. **Green baseline:** Run affected checks and tests first.
 {% if workflow.mode == "interactive" %}
@@ -53,10 +51,14 @@ For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references
    If checks remain red after {{ workflow.max_loops }} passes, mark `blocked` with the failing output and stop.
 {% endif %}
 {% if workflow.commit == "local" %}
-5. **Finalize:** Before appending `## Verification & AC Proof` to any ticket plan, ensure its frontmatter carries `baseline_revision` and verbatim ticket `context:`. Mark `status: built`, commit locally without pushing (skip on `NO_VCS`), and report changed files, executed commands, and pass/fail evidence.
+5. **Finalize:** When ticketed or specced, write `<slug>-result.md` (preserving `baseline_revision`, with `## Verification & AC Proof`), mark `status: built`, commit locally without pushing (skip on `NO_VCS`), and report changed files, executed commands, and pass/fail evidence.
 {% else %}
-5. **Finalize:** Before appending `## Verification & AC Proof` to any ticket plan, ensure its frontmatter carries `baseline_revision` and verbatim ticket `context:`. Mark `status: built`, leave verified changes uncommitted in the working tree, and report changed files, executed commands, and pass/fail evidence.
+5. **Finalize:** When ticketed or specced, write `<slug>-result.md` (preserving `baseline_revision`, with `## Verification & AC Proof`), mark `status: built`, leave verified changes uncommitted in the working tree, and report changed files, executed commands, and pass/fail evidence.
 {% endif %}
+
+## Ticket CLI (Only When Ticketed)
+
+When working a BMad ticket (named ref, `tickets/` or `backlog/` file, or active `Ticket tree:`), use `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` for `find <ref>`, `mark <ref> in-progress --baseline <sha>`, `mark <ref> built`, and `mark <ref> blocked --blocked "<reason>"`. On exit `2` (tracker store) or without a tree, update local `<slug>-result.md` frontmatter directly and keep ticket files immutable.
 {% if workflow.on_complete %}
 
 {{ workflow.on_complete }}

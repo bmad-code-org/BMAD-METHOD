@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Once an epic's architecture and code patterns are settled, you do not have to babysit every routine story. [`bmad-agent-dev`](../agents/amelia-dev.md) (Amelia) supports `auto` mode natively: each invocation takes one story, plans it, implements it with behavior tests, runs bounded verification and review, records AC proof, commits locally, and stops cleanly with a clear terminal status (`built` or `blocked`) that you or an orchestrator can act on.
+Once an epic's architecture and code patterns are settled, you do not have to babysit every routine story. [`bmad-agent-dev`](../agents/amelia-dev.md) (Amelia) supports `auto` mode natively: each invocation takes one story, builds directly from its spec with behavior tests (no redundant upfront code plan), runs bounded verification and review, writes a compact `<slug>-result.md` receipt with AC proof, commits locally, and stops cleanly with a clear terminal status (`built` or `blocked`) that you or an orchestrator can act on.
 
 One `bmad-agent-dev` `auto` invocation handles a single story or request without looping over a backlog on its own. Invoke `bmad-agent-dev` directly in `auto` mode for one ticket, or plug it into an external orchestrator such as [`bmad-loop`](https://github.com/bmad-code-org/bmad-loop).
 
@@ -30,8 +30,8 @@ Unattended execution enforces strict boundaries so a runaway loop cannot leave a
 
 - **Configurable review depth (subagent-optional):** Default `review = "thorough"` dispatches one fresh-context blind reviewer subagent. For headless CI or harnesses without nested subagent support, pass `review=quick` (inline review with zero subagents) or `review=none` (when your orchestrator runs `bmad-code-review` externally); pass `review=cross-model` to run the blind reviewer on a second model family when supported.
 - **Clean local commits only:** Amelia commits locally on a feature branch when checks pass and never pushes to a remote automatically.
-- **Repository ticket store:** Status transitions (`in-progress`, `built`, `blocked`) record directly in each story's build plan via `tickets.py mark`, keeping story files immutable.
-- **Explicit human checkpoints:** Orchestrators skip `hitl: true` stories, and Amelia pauses new plans at `ready-for-dev` when `Halt after planning.` is passed or `plan_checkpoint = true` is set in `tickets.toml` (surfacing `done_checkpoint = true` at `built`).
+- **Repository ticket store:** Status transitions (`in-progress`, `built`, `blocked`) and `baseline_revision` record directly in each story's `<slug>-result.md` receipt (or existing legacy `*-plan.md`) via `tickets.py mark`, keeping story files immutable.
+- **Explicit human checkpoints:** Orchestrators skip `hitl: true` stories; Amelia pauses at `ready-for-dev` when `'Halt after planning.'` is explicitly passed or `plan_checkpoint = true` applies to an unrefined entry (already-refined stories build directly unless halted explicitly), and flags `done_checkpoint = true` at `built`.
 - **Bounded loops:** Verification and review repair passes are capped at `max_loops` (default `2`); if checks stay red or verified defects remain after `max_loops`, Amelia stops cleanly at `status: blocked`.
 - **Human acceptance:** Amelia never marks work `done`; she stops at `built`.
 
@@ -45,25 +45,25 @@ Open a fresh chat on your epic's branch and invoke `bmad-agent-dev` with `auto` 
 /bmad-agent-dev auto ticket 2.3
 ```
 
-If you want Amelia to draft the plan and pause for your review before writing code, include `Halt after planning.`:
+If you want Amelia to write a derived spec/checkpoint and pause for review before writing code, include `Halt after planning.`:
 
 ```text wrap
 /bmad-agent-dev auto ticket 2.3. Halt after planning.
 ```
 
-Inspect the generated plan (`status: ready-for-dev`), and when it looks right, invoke `/bmad-agent-dev auto ticket 2.3` again to implement, verify, and review it.
+Inspect the generated `status: ready-for-dev` file, and when it looks right, invoke `/bmad-agent-dev auto ticket 2.3` again to implement, verify, and review it.
 
 ### Drive a full epic with an orchestrator
 
-For multi-story unattended runs across an epic or ticket tree, use an external deterministic loop such as [BMad Loop](https://github.com/bmad-code-org/bmad-loop) that queries `tickets.py next`, launches a fresh coding-agent session running `bmad-agent-dev` (`mode=auto`) per story, honors `plan_checkpoint` / `done_checkpoint` / `hitl`, and reads terminal frontmatter (`status: built | blocked`) from each story's plan file. Existing `bmad-loop` setups invoking `bmad-build-auto` continue to work through its deprecated compatibility alias (preserving `## Auto Run Result` and `followup_review_recommended`).
+For multi-story unattended runs across an epic or ticket tree, use an external deterministic loop such as [BMad Loop](https://github.com/bmad-code-org/bmad-loop) that queries `tickets.py next`, launches a fresh coding-agent session running `bmad-agent-dev` (`mode=auto`) per story, honors `plan_checkpoint` / `done_checkpoint` / `hitl`, and reads terminal frontmatter (`status: built | blocked`) from each story's `<slug>-result.md` receipt (or legacy `*-plan.md`). Existing `bmad-loop` setups invoking `bmad-build-auto` continue to work through its deprecated compatibility alias (preserving `## Auto Run Result` and `followup_review_recommended`).
 
 ## Check Results and Handle Blocked Runs
 
 When an unattended batch finishes, review three outputs before merging or moving to the next epic:
 
-1. **Check built stories and AC proof:** Each finished story lands at `status: built` with a local commit and a `## Verification & AC Proof` table in its plan file mapping every traced ID to executed test evidence (and marking any unrun slow/external suite `NOT VERIFIED`). Run `bmad-code-review` (`quick` or `thorough`) if you want an extra blind review pass.
+1. **Check built stories and AC proof:** Each finished story lands at `status: built` with a local commit and a `## Verification & AC Proof` table in its `<slug>-result.md` receipt mapping every traced ID to executed test evidence (and marking any unrun slow/external suite `NOT VERIFIED`). Run `bmad-code-review` (`quick` or `thorough`) if you want an extra blind review pass.
 2. **Triage any `Follow-ups:` bullets:** Genuine pre-existing out-of-scope bugs appear as 1-line `Follow-ups:` bullets in the run summary (and same-epic seam notes are added via `tickets.py note`). Ask Sofia to file any real follow-up in `backlog/` or the next epic.
-3. **Resolve any blocked stories:** A `blocked` status is a safety stop — triggered by an irreversible ambiguity, security/external decision, ungrounded spec, or checks still red after `max_loops`. Read `blocked_reason` in Sofia's `what's next?` summary or the story's plan, fix the gap (for example, update the story with Sofia), clear the block (`tickets.py mark <ref> draft` or `in-progress`), and re-run `bmad-agent-dev`.
+3. **Resolve any blocked stories:** A `blocked` status is a safety stop — triggered by an irreversible ambiguity, security/external decision, ungrounded spec, or checks still red after `max_loops`. Read `blocked_reason` in Sofia's `what's next?` summary or the story's `<slug>-result.md` receipt, fix the gap (for example, update the story with Sofia), clear the block (`tickets.py mark <ref> draft` or `in-progress`), and re-run `bmad-agent-dev`.
 
 Once you have verified the finished stories (or walked through them with `bmad-walkthrough`), tell Sofia which stories to mark `done`.
 

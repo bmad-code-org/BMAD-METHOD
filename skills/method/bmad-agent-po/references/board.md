@@ -8,7 +8,7 @@ Read a ticket, and its remote state if published, before changing it. Commit cha
 
 ## Reading the tree
 
-- `find`'s `<ref>` is `<epic id>.<entry id>`, an entry id with its epic folder, a tracker id, a file name, or an unbroken title phrase; for looser words, pick from `status`, asking when several fit. Its `story_file` is null until pulled; `plan` is the plan's path, existing or not.
+- `find`'s `<ref>` is `<epic id>.<entry id>`, an entry id with its epic folder, a tracker id, a file name, or an unbroken title phrase; for looser words, pick from `status`, asking when several fit. Its `story_file` is null until pulled; `plan` is the result/plan path (`<type>-<slug>-result.md`, or legacy `*-plan.md`), existing or not.
 - `tickets.py next [<folder>]` groups open tickets by next step; `tickets.py status [<folder>]` lists every ticket.
 - `<folder>` is an epic folder name, `backlog`, or the container, by default the active one, where `next` and `status` add a `backlog` key to show. On a program or parent initiative they list its child initiatives under `initiatives`.
 - With a tracker, sync first (Tracker sync) and pass `--synced` to `next`.
@@ -47,7 +47,7 @@ With the user's approval, start it: on a tracker, publish it if needed, `write` 
 
 ## Status
 
-The plan is `<type>-<slug>-plan.md` beside where the leaf's file is or would be, linked by its `ticket`; the leaf file's `status` counts only without a plan.
+The result/plan file is `<type>-<slug>-result.md` (or legacy `*-plan.md`) beside where the leaf's file is or would be, linked by its `ticket`; the leaf file's `status` counts only without one.
 
 `bmad-agent-dev` writes `draft` through `built` (and `blocked` when it halts); an orchestrator may set `done` through `mark`. Sofia sets `done`, `dropped`, or an assignee only when the user says so (a ticket done or dropped, or a person working it by hand).
 
@@ -61,7 +61,7 @@ The plan is `<type>-<slug>-plan.md` beside where the leaf's file is or would be,
 - {{ workflow.board_closure }}
 - Drop only after a `Dropped:` line in the ticket's Notes, or its epic's when it has no file, says why; then set `dropped` per Status, or on a tracker an unpublished entry takes `tracker_status: dropped` through `mirror`. Never delete an entry from an approved `tickets.toml`. With the user, remove or repoint the dropped ticket in each dependent's `after` (`status` lists them under `blocks`). Cancelling a container cancels its descendants once the user confirms.
 - Move an entry with `tickets.py move`; it renumbers the entry, moves its file and plan, rewrites every `after` naming it, and reports what it rewrote. It lands last in the destination's `tickets.toml`; put it in build order by hand. Move its `covers` ids between the two epics with the user if the requirement moves. An epic moves as its whole folder with its `[[epic]]` table. Then run `tickets.py status` on the initiative and clear what it reports.
-- A done standalone ticket stays in `backlog/` beside its plan.
+- A done standalone ticket stays in `backlog/` beside its result/plan file.
 
 ## Tracker sync
 

@@ -840,7 +840,8 @@ class RenderSkillTests(unittest.TestCase):
         snap = self._assert_rendered(rs.render(ws.project, skill), ws.project, "bmad-agent-dev")
         markdown = _markdown(snap)
         folder = (ws.project.resolve() / "_bmad-output" / "initiative-checkout").as_posix()
-        self.assertIn(f"{folder}/plan-<slug>.md", markdown)
+        self.assertIn(f"{folder}/spec-<slug>.md", markdown)
+        self.assertIn(f"{folder}/<slug>-result.md", markdown)
         self.assertNotIn("no active initiative", markdown)
 
     def test_dev_agent_renders_each_pinned_mode(self):
@@ -861,7 +862,7 @@ class RenderSkillTests(unittest.TestCase):
         skill = self._skill(ws, "bmad-agent-dev")
         snap = rs.render(ws.project, skill).parent
         markdown = _markdown(snap)
-        self.assertIn("Interactive Plan Gate", markdown)
+        self.assertIn("Spec Shaping (Interactive)", markdown)
         self.assertIn("Review (`thorough`)", markdown)
         self.assertIn((snap / "references" / "review-lenses.md").as_posix(), markdown)
 

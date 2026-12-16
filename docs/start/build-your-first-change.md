@@ -96,7 +96,7 @@ The `bmad` skill answers questions about BMad, explains what happened, and recom
 
 ## You Built It
 
-This Mars Rover run showed how `bmad-agent-dev` turns a short request into working software: it clarified the open choices, presented a plan for your approval, wrote the program and tests, and verified its work before presenting the result.
+This Mars Rover run showed how `bmad-agent-dev` turns a short request into working software: it clarified the open choices, shaped a concise spec for your approval, wrote the program and tests, and verified and reviewed its work before presenting the result.
 
 ## Keep Building
 

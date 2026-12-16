@@ -84,6 +84,10 @@
     "should_trigger": true
   },
   {
+    "query": "hey Amelia, let's shape a quick spec for CSV export on the invoices table before we build it",
+    "should_trigger": true
+  },
+  {
     "query": "run code review on this branch",
     "should_trigger": false
   },

@@ -71,7 +71,7 @@ When it passes 100, 500 and 1,000, show a funny message.
 One page that opens in my browser. Nothing to install.
 ```
 
-If it presents a plan, say "Approved." Localized, low-risk fixes with no ticket or explicit acceptance criteria take the `LIGHT` tier and go straight to code without writing a plan or pausing for approval; larger or newly specified work takes `HEAVY` and pauses once at the Plan Gate. At the end you have a working meeting cost timer you can open in your browser.
+If it asks a few quick questions or drafts a concise `spec-<slug>.md`, confirm the behavior and tell it to build (or grab its fresh-session handoff prompt). Clear, unambiguous requests go straight to code, tests, review, and commit without drafting an upfront code plan; unsettled ideas shape a spec first so you agree on behavior before any file changes. At the end you have a working meeting cost timer you can open in your browser.
 
 ## Part 2: Product Owner Route
 
