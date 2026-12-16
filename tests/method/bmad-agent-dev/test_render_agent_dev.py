@@ -85,10 +85,10 @@ class DevAgentRenderTests(unittest.TestCase):
         simplify_path = snap / "references" / "simplify.md"
         debug_path = snap / "references" / "debug.md"
         test_e2e_path = snap / "references" / "test-e2e.md"
-        lenses_path = snap / "references" / "review-lenses.md"
+        review_path = snap / "references" / "review.md"
         factory_path = snap / "references" / "factory-contract.md"
 
-        for p in (build_path, shape_path, refactor_path, simplify_path, debug_path, test_e2e_path, lenses_path):
+        for p in (build_path, shape_path, refactor_path, simplify_path, debug_path, test_e2e_path, review_path):
             self.assertTrue(p.is_file(), f"missing rendered reference {p.name}")
         # Interactive mode omits auto-only factory-contract.md.
         self.assertFalse(factory_path.exists())
@@ -115,8 +115,10 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn(shape_path.as_posix(), build_text)
         self.assertNotIn((DEV_SKILL / "references" / "shape.md").as_posix(), build_text)
         self.assertIn("Review (`thorough`)", build_text)
-        self.assertIn(lenses_path.as_posix(), build_text)
+        self.assertIn(review_path.as_posix(), build_text)
         self.assertIn("up to 2 cycles", build_text)
+        self.assertIn("scoped re-review", build_text)
+        self.assertIn("deferred-work.md", build_text)
         self.assertIn("<slug>-result.md", build_text)
         self.assertNotIn("LIGHT", build_text)
         self.assertNotIn("HEAVY", build_text)
@@ -133,9 +135,9 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn(build_path.as_posix(), shape_text)
         self.assertIn("installed skill visible in your skill list", shape_text)
 
-        lenses_text = lenses_path.read_text(encoding="utf-8")
-        self.assertTrue(lenses_text.strip())
-        self.assertNotIn("## Extra project lenses", lenses_text)
+        review_text = review_path.read_text(encoding="utf-8")
+        self.assertTrue(review_text.strip())
+        self.assertNotIn("## Project checks", review_text)
 
         # Interactive mode keeps scenario confirmation and omits auto-only factory contract link.
         e2e_text = test_e2e_path.read_text(encoding="utf-8")
@@ -189,6 +191,8 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("plan_checkpoint", build_text)
         self.assertNotIn("shape.md", build_text)
         self.assertNotIn("stop and ask", build_text)
+        self.assertNotIn("ask whether to ignore it", build_text)
+        self.assertIn("Never expand scope", build_text)
         self.assertNotIn("Review (`quick`)", build_text)
 
         # Factory contract renders non-empty with result receipt schema in auto mode.
@@ -216,23 +220,25 @@ class DevAgentRenderTests(unittest.TestCase):
                 build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
                 refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
                 debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
-                lenses_path = snap / "references" / "review-lenses.md"
+                review_path = snap / "references" / "review.md"
 
                 if review == "none":
-                    self.assertFalse(lenses_path.exists())
+                    self.assertFalse(review_path.exists())
                     for txt in (build_text, refactor_text, debug_text):
-                        self.assertNotIn("review-lenses.md", txt)
+                        self.assertNotIn("review.md", txt)
                     self.assertNotIn("Review (`", build_text)
                     self.assertNotIn("**Review Record:**", build_text)
-                    self.assertNotIn("Repeat checks and review", build_text)
+                    self.assertNotIn("scoped re-review", build_text)
+                    self.assertNotIn("**Incidental bugs:**", build_text)
                     self.assertIn("Repeat checks after fixes", build_text)
                     self.assertIn("## 3. Verify and Review\n", build_text)
                 else:
-                    self.assertTrue(lenses_path.is_file())
+                    self.assertTrue(review_path.is_file())
                     self.assertIn(f"Review (`{review}`)", build_text)
                     self.assertIn("**Review Record:**", build_text)
+                    self.assertIn("scoped re-review", build_text)
                     for txt in (build_text, refactor_text, debug_text):
-                        self.assertIn(lenses_path.as_posix(), txt)
+                        self.assertIn(review_path.as_posix(), txt)
                         if review == "cross-model":
                             self.assertIn("second model family", txt)
                         else:
@@ -279,7 +285,7 @@ class DevAgentRenderTests(unittest.TestCase):
         simplify_text = (snap / "references" / "simplify.md").read_text(encoding="utf-8")
         debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
         e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
-        lenses_text = (snap / "references" / "review-lenses.md").read_text(encoding="utf-8")
+        review_text = (snap / "references" / "review.md").read_text(encoding="utf-8")
 
         self.assertIn("- Check VPN connection", wf_text)
         self.assertIn("- Never modify generated migrations", wf_text)
@@ -296,7 +302,8 @@ class DevAgentRenderTests(unittest.TestCase):
         for txt in (build_text, refactor_text, simplify_text, debug_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
 
-        self.assertIn("- **Tenant isolation:** enforce tenant_id on all SQL queries.", lenses_text)
+        self.assertIn("## Project checks", review_text)
+        self.assertIn("- **Tenant isolation:** enforce tenant_id on all SQL queries.", review_text)
 
     def test_persistent_extra_review_lenses_does_not_fail_when_review_none(self):
         (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
@@ -306,7 +313,7 @@ class DevAgentRenderTests(unittest.TestCase):
         workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.review=none"])
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
-        self.assertFalse((snap / "references" / "review-lenses.md").exists())
+        self.assertFalse((snap / "references" / "review.md").exists())
 
     def test_invalid_selectors_halt_deterministically(self):
         cases = (

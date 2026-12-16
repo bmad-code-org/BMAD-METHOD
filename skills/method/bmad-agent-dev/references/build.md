@@ -41,15 +41,21 @@ For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or factory o
 {% endfor %}
 {% endif %}
 {% if workflow.review == "quick" %}
-- **Review (`quick`):** Read `{{ rendered("references/review-lenses.md") }}` and base-branch `REVIEW.md` (or `.github/copilot-instructions.md`), and run an inline review over all changes since `baseline_revision` (including untracked files) against the contract and lenses. Fix confirmed in-scope bugs; briefly note any rejected false positives in your summary.
+- **Review (`quick`):** Read `{{ rendered("references/review.md") }}` and run an inline review over all changes since `baseline_revision` (including untracked files), inspecting the diff and affected callers cold before checking against the spec/ticket, `AGENTS.md`, and base-branch `REVIEW.md`.
 {% elif workflow.review in ("thorough", "cross-model") %}
-- **Review (`{{ workflow.review }}`):** Dispatch a fresh blind reviewer subagent without reading `{{ rendered("references/review-lenses.md") }}` here or summarizing your work. Give it only pointers: `{{ rendered("references/review-lenses.md") }}`, the diff since `baseline_revision` (including untracked files), relevant caller files, the contract, repo standards (`AGENTS.md`, `REVIEW.md`), and raw test output. Tell it not to invoke review skills. Fix confirmed in-scope bugs; briefly note any rejected false positives in your summary.
+- **Review (`{{ workflow.review }}`):** Without reading `{{ rendered("references/review.md") }}` here or summarizing your work, dispatch fresh reviewer subagent(s) scaled to the change's size, risk, distinct subsystems, and your current depth/effort: one fresh reviewer for a focused diff, or parallel reviewers assigned distinct, diff-specific focus angles for large or multi-domain changes (deduplicating findings afterward). Pass only pointers: `{{ rendered("references/review.md") }}`, the diff since `baseline_revision` (including untracked files), affected callers, `AGENTS.md`, base-branch `REVIEW.md`, raw test output, and the spec or ticket file path when present (never pasted inline, so Pass 1 stays spec-blind).
 {% if workflow.review == "cross-model" %}
-  Dispatch the reviewer on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
+  Dispatch reviewer(s) on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
 {% endif %}
 {% endif %}
 {% if workflow.review != "none" %}
-- **Loop limit:** Repeat checks and review after fixes, up to {{ workflow.max_loops }} cycles; if issues remain, stop and report the failing output (marking any ticket or receipt `blocked` with `blocked_reason`).
+- **Handle findings:** Before patching a subtle or edge-case finding, reproduce it with a failing behavior test — reject findings you cannot trigger realistically instead of adding speculative guards. Fix confirmed in-scope defects and briefly note rejected false positives.
+{% if workflow.mode == "interactive" %}
+- **Incidental bugs:** Only if review surfaces an optional `Incidental` pre-existing bug outside scope, show it briefly and ask whether to ignore it, record it for later (`<slug>-result.md` or `deferred-work.md`), fix it now, or open a follow-up stacked PR.
+{% else %}
+- **Incidental bugs:** Never expand scope for optional `Incidental` pre-existing bugs; record real ones as 1-line `Follow-ups:` bullets in `<slug>-result.md` and the closing reply.
+{% endif %}
+- **Loop limit:** After fixes, re-run checks and a single scoped re-review over only the fix diff and prior findings, up to {{ workflow.max_loops }} cycles; if issues remain, stop and report the failing output (marking any ticket or receipt `blocked` with `blocked_reason`).
 {% else %}
 - **Loop limit:** Repeat checks after fixes, up to {{ workflow.max_loops }} cycles; if issues remain, stop and report the failing output (marking any ticket or receipt `blocked` with `blocked_reason`).
 {% endif %}

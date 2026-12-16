@@ -77,7 +77,7 @@ Before editing, Amelia records the full `HEAD` SHA as `baseline_revision` (calli
 Every `BUILD`, `DEBUG`, and `REFACTOR` run executes up to `max_loops` (default `2`) verification and review cycles — **always honoring your configured `workflow.review` without silent downgrade**:
 
 - **Deterministic repo checks:** Runs `verify_commands` or repository check, lint, type, and test commands from `AGENTS.md` or project config plus cumulative tests.
-- **Bounded review (`review` selector):** Defaults to `thorough` (a fresh pointer-only blind reviewer subagent across Spec and Standards lenses, honoring base-branch `REVIEW.md`). Set `quick` for a fast inline pass, `cross-model` to dispatch the blind reviewer on a second model family when your host supports model selection, or `none` for throwaway spikes and external orchestrator review loops. Run Amelia's dedicated `SIMPLIFY` command anytime for an intentional post-build cleanup pass.
+- **Bounded review (`review` selector):** Defaults to `thorough` — fresh pointer-only reviewer subagent(s) scaled to the change's size, risk, distinct subsystems, and current depth/effort (one fresh reviewer for a focused diff, or parallel reviewers assigned distinct diff-specific angles for large or multi-domain changes). Each reviewer inspects the diff and affected callers cold before opening the spec or ticket path in Pass 2 alongside `AGENTS.md` and base-branch `REVIEW.md` (no finding quotas). Subtle or edge-case findings are reproduced with a failing test before adding defensive guards, and follow-up passes scope re-review to only the fix diff and prior findings. Set `quick` for a fast inline pass, `cross-model` to run on a second model family when supported, or `none` for throwaway spikes and external orchestrator loops. Run Amelia's dedicated `SIMPLIFY` command anytime for a post-build cleanup pass.
 - **Exhausted loops:** If checks stay red or confirmed review defects remain after `max_loops`, Amelia records `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (with failing output) and stops.
 
 For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).
@@ -105,9 +105,9 @@ If a commit causes unexpected problems, use `git revert HEAD` to undo it cleanly
 
 To add dedicated API, E2E, or broader test suites after implementation, see [Test Completed Work](test-completed-work.md).
 
-## Follow-Ups Instead of Sidecar Ledgers
+## Incidental Pre-Existing Bugs and Follow-Ups
 
-Amelia fixes every verified in-scope defect during the run. When she spots a genuine pre-existing bug outside the current scope, she surfaces it as a 1-line `Follow-ups:` bullet in the closing summary (and uses `tickets.py note` when a later ticket in the same epic depends on a seam decision). Promote follow-ups worth tracking into `backlog/` or the next epic with Sofia rather than accumulating stale sidecar files.
+Amelia fixes every verified in-scope defect during the run without hunting through untouched code. Only if tracing a caller genuinely exposes a high-impact pre-existing bug outside scope, interactive runs ask whether you want to ignore it, record it for later (in `<slug>-result.md` or `deferred-work.md`), fix it now, or open a follow-up stacked PR; `auto` runs never expand scope and log it as a 1-line `Follow-ups:` bullet in `<slug>-result.md` and the closing summary (using `tickets.py note` when a later ticket in the same epic depends on a seam decision).
 
 ## When to Plan First
 

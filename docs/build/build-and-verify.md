@@ -48,7 +48,7 @@ As a ticketed story progresses, its local result receipt (`story-<slug>-result.m
 | `built` | Implementation, tests, review, AC proof, and local commit finished; waiting for your acceptance |
 | `blocked` | Halted on an unresolved blocker or exhausted `max_loops`, with `blocked_reason` recorded |
 
-Amelia runs a `thorough` fresh-context blind review by default (with `quick`, `cross-model`, and `none` options). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
+Amelia runs a `thorough` two-pass fresh-context review by default (scaling reviewer subagents to change size, risk, and depth, with `quick`, `cross-model`, and `none` options). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
 
 Once you have verified the result, tell Sofia to mark the story done:
 

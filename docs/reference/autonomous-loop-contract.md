@@ -13,7 +13,7 @@ New orchestrators should invoke `bmad-agent-dev` with `workflow.mode=auto` (or p
 
 ### Key Behavior and Checkpoints
 
-- **Review & subagent modes:** Defaults to `review = "thorough"` (one pointer-only blind reviewer subagent). Harnesses without nested subagents should pass `review=quick` (inline) or `review=none` (external review loop). `review=cross-model` uses a second model family when supported.
+- **Review & subagent modes:** Defaults to `review = "thorough"` (fresh pointer-only reviewer subagent(s) scaled to change size, risk, and depth, with cold diff Pass 1, spec-aware Pass 2, and scoped fix-round re-reviews). Harnesses without nested subagents should pass `review=quick` (inline) or `review=none` (external review loop). `review=cross-model` uses a second model family when supported.
 - **Checkpoints honored natively:**
   - **Spec checkpoint (`plan_checkpoint`):** When `plan_checkpoint = true` applies to an unrefined ticket (no `story-<slug>.md` yet) or when `'Halt after planning.'` is explicitly passed, Amelia writes a `status: ready-for-dev` spec/receipt, leaves code and tests untouched, and exits cleanly. Already-refined stories (`refined: true`) proceed directly to implementation unless `'Halt after planning.'` is explicitly passed.
   - **`done_checkpoint`:** When `tickets.toml` sets `done_checkpoint = true`, Amelia stops at `status: built` and flags the checkpoint for human sign-off.

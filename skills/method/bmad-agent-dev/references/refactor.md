@@ -38,14 +38,20 @@ For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references
 {% endfor %}
 {% endif %}
 {% if workflow.review == "quick" %}
-   Review all changes since `baseline_revision` (staged, unstaged, untracked) inline with `{{ rendered("references/review-lenses.md") }}` and base-branch `REVIEW.md` (`git show <base>:REVIEW.md`, falling back to working tree or `.github/copilot-instructions.md`). Fix confirmed in-scope findings and re-verify.
+   Review the diff since `baseline_revision` (including untracked files) inline using `{{ rendered("references/review.md") }}`, inspecting refactored code and callers cold before checking preserved contracts, `AGENTS.md`, and base-branch `REVIEW.md`.
 {% elif workflow.review in ("thorough", "cross-model") %}
-   Dispatch a fresh blind reviewer subagent without reading `{{ rendered("references/review-lenses.md") }}` here or summarizing your work. Give it only pointers: `{{ rendered("references/review-lenses.md") }}`, the diff since `baseline_revision` (including untracked files), relevant caller files, the contract, repo standards (`AGENTS.md`, `REVIEW.md`), and raw test output. Tell it not to invoke review skills. Fix confirmed in-scope findings and re-verify.
+   Without reading `{{ rendered("references/review.md") }}` here or explaining your refactor, dispatch fresh reviewer subagent(s) scaled to change size, risk, distinct subsystems, and current depth/effort (one fresh reviewer for a localized refactor, or parallel reviewers split by subsystem or contract risk for broad refactors). Supply only pointers: `{{ rendered("references/review.md") }}`, the diff since `baseline_revision` (including untracked files), affected callers, `AGENTS.md`, base-branch `REVIEW.md`, raw test output, and any ticket/spec file path unread until Pass 2.
 {% if workflow.review == "cross-model" %}
-   Dispatch the reviewer on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
+   Run the reviewer(s) on a second model family when the host supports model selection (otherwise use the default model and note the fallback).
 {% endif %}
 {% endif %}
 {% if workflow.review != "none" %}
+   Prove any subtle or edge-case finding with a failing behavior test before adding guards, fix confirmed in-scope regressions, and on follow-up passes run a single scoped re-review over only the fix diff and prior findings.
+{% if workflow.mode == "interactive" %}
+   If review surfaces an optional `Incidental` pre-existing bug outside scope, ask whether to ignore it, record it for later (`<slug>-result.md` or `deferred-work.md`), fix it now, or open a follow-up stacked PR.
+{% else %}
+   Record any real optional `Incidental` pre-existing bug as a 1-line `Follow-ups:` bullet without expanding scope.
+{% endif %}
    If checks remain red or confirmed review findings remain unresolved after {{ workflow.max_loops }} passes, mark `blocked` with the failing output or open findings and stop.
 {% else %}
    If checks remain red after {{ workflow.max_loops }} passes, mark `blocked` with the failing output and stop.

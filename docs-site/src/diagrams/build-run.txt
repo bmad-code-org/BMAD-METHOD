@@ -20,9 +20,9 @@ Human touchpoints:
 - Built / blocked -> You: you verify & mark done
 
 Review & guardrails (feed into Bounded review; modes: quick, thorough, cross-model, or none):
-- 9 Engineering Lenses: spec, edge cases, concurrency, security, simplicity
+- Two-Pass Fresh Review: cold diff first, then spec & rules
 - Repo-Native Gates: lint, typecheck, and test suite
-- Test Validity Check: no tautologies, mock drift, or skips
+- Prove Before Patching: failing repro for subtle findings
 - Truthful AC Proof: every traced ID tied to live test output (recorded in <slug>-result.md for ticketed or specced runs)
 
 Review outcomes and branches:
