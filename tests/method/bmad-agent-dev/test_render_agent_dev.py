@@ -139,6 +139,12 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertTrue(review_text.strip())
         self.assertNotIn("## Project checks", review_text)
 
+        # Refactor and debug delegate Sections 3-4 to the compiled build.md snapshot.
+        for ref_path in (refactor_path, debug_path):
+            ref_text = ref_path.read_text(encoding="utf-8")
+            self.assertIn(build_path.as_posix(), ref_text)
+            self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), ref_text)
+
         # Interactive mode keeps scenario confirmation and omits auto-only factory contract link.
         e2e_text = test_e2e_path.read_text(encoding="utf-8")
         self.assertIn("Confirm the scenario list", e2e_text)
@@ -217,15 +223,19 @@ class DevAgentRenderTests(unittest.TestCase):
                 workflow = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.review={review}"])
                 snap = workflow.parent
                 self._assert_clean_snapshot(snap)
-                build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+                build_path = snap / "references" / "build.md"
+                build_text = build_path.read_text(encoding="utf-8")
                 refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
                 debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
                 review_path = snap / "references" / "review.md"
 
+                for txt in (refactor_text, debug_text):
+                    self.assertIn(build_path.as_posix(), txt)
+                    self.assertNotIn("review.md", txt)
+
                 if review == "none":
                     self.assertFalse(review_path.exists())
-                    for txt in (build_text, refactor_text, debug_text):
-                        self.assertNotIn("review.md", txt)
+                    self.assertNotIn("review.md", build_text)
                     self.assertNotIn("Review (`", build_text)
                     self.assertNotIn("**Review Record:**", build_text)
                     self.assertNotIn("scoped re-review", build_text)
@@ -237,24 +247,23 @@ class DevAgentRenderTests(unittest.TestCase):
                     self.assertIn(f"Review (`{review}`)", build_text)
                     self.assertIn("**Review Record:**", build_text)
                     self.assertIn("scoped re-review", build_text)
-                    for txt in (build_text, refactor_text, debug_text):
-                        self.assertIn(review_path.as_posix(), txt)
-                        if review == "cross-model":
-                            self.assertIn("second model family", txt)
-                        else:
-                            self.assertNotIn("second model family", txt)
+                    self.assertIn(review_path.as_posix(), build_text)
+                    if review == "cross-model":
+                        self.assertIn("second model family", build_text)
+                    else:
+                        self.assertNotIn("second model family", build_text)
                     self.assertIn("## 3. Verify and Review\n", build_text)
                     for other in {"quick", "thorough", "cross-model"} - {review}:
                         self.assertNotIn(f"Review (`{other}`)", build_text)
 
     def test_commit_selector(self):
-        # workflow.commit: local vs none across build, refactor, debug, and test-e2e
+        # workflow.commit: local vs none across build and test-e2e (refactor/debug delegate to build.md)
         for commit in ("local", "none"):
             with self.subTest(commit=commit):
                 wf = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.commit={commit}"])
                 snap = wf.parent
                 self._assert_clean_snapshot(snap)
-                for ref in ("build.md", "refactor.md", "debug.md", "test-e2e.md"):
+                for ref in ("build.md", "test-e2e.md"):
                     txt = (snap / "references" / ref).read_text(encoding="utf-8")
                     if commit == "local":
                         self.assertNotIn("uncommitted in the working tree", txt)
@@ -281,9 +290,7 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-        refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
         simplify_text = (snap / "references" / "simplify.md").read_text(encoding="utf-8")
-        debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
         e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
         review_text = (snap / "references" / "review.md").read_text(encoding="utf-8")
 
@@ -292,14 +299,12 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("- Confirm active git branch", wf_text)
 
         self.assertIn("up to 4 cycles", build_text)
-        self.assertIn("4 passes", refactor_text)
-        self.assertIn("4 passes", debug_text)
-        for txt in (build_text, refactor_text, simplify_text, debug_text):
+        for txt in (build_text, simplify_text):
             self.assertIn("- `uv run ruff check`", txt)
             self.assertIn("- `uv run pytest -q`", txt)
         self.assertIn("Always include these configured commands", build_text)
         self.assertIn("Discover and run the repo's lint", build_text)
-        for txt in (build_text, refactor_text, simplify_text, debug_text, e2e_text):
+        for txt in (build_text, simplify_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
 
         self.assertIn("## Project checks", review_text)

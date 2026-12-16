@@ -84,21 +84,21 @@ skill = "bmad-customize"
 mode = "interactive"
 
 # Maximum verify-and-review repair iterations (integer >= 1) before marking status: blocked.
-# Lands in workflow.md and references/{build,refactor,debug}.md.
+# Lands in workflow.md and references/build.md (shared by refactor and debug).
 max_loops = 2
 
 # Built-in review pass: "quick" (inline diff review), "thorough" (fresh reviewer subagent(s)
 # scaled to change size, risk, and depth), "cross-model" (same on a second model family when
 # available), or "none" (skip review, e.g. for external orchestrators). Any other value halts
-# the render. Lands in workflow.md and references/{build,refactor,debug,review}.md.
+# the render. Lands in workflow.md and references/{build,review}.md.
 review = "thorough"
 
 # Post-verification Git commit behavior: "local" (commit locally without pushing) or "none" (leave uncommitted).
-# Any other value halts the render. Lands in workflow.md and references/{build,refactor,debug,test-e2e}.md.
+# Any other value halts the render. Lands in workflow.md and references/{build,test-e2e}.md.
 commit = "local"
 
 # Explicit check and test commands; empty discovers commands from AGENTS.md or repository config.
-# Lands in references/{build,refactor,simplify,debug}.md.
+# Lands in references/{build,simplify}.md.
 verify_commands = []
 
 # Additional team review checks appended to references/review.md when review != "none"
@@ -106,5 +106,5 @@ verify_commands = []
 extra_review_lenses = []
 
 # Optional instruction run after a build, refactor, simplify, debug, or test run finishes cleanly; empty renders nothing.
-# Lands in references/{build,refactor,simplify,debug,test-e2e}.md.
+# Lands in references/{build,simplify,test-e2e}.md.
 on_complete = ""
