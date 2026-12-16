@@ -34,14 +34,12 @@ area:build:
           - skills/method/bmad-build/**
           - skills/method/bmad-build-auto/**
           - skills/method/bmad-code-review/**
-          - skills/method/bmad-qa-generate-e2e-tests/**
           - skills/method/bmad-retrospective/**
           - skills/method/bmad-walkthrough/**
           - tests/method/bmad-agent-dev/**
           - tests/method/bmad-build/**
           - tests/method/bmad-build-auto/**
           - tests/method/bmad-code-review/**
-          - tests/method/bmad-qa-generate-e2e-tests/**
           - tests/method/bmad-retrospective/**
           - tests/method/bmad-walkthrough/**
 

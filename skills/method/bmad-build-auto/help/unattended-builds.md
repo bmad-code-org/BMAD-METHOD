@@ -1,18 +1,18 @@
 ---
 title: "Unattended Builds with bmad-build-auto"
-when: "Building a custom factory or loop harness (like bmad-loop)"
+when: "Deprecated alias for legacy bmad-loop harnesses (use bmad-agent-dev)"
 tags: [build-auto, unattended, automation, blocked, loop, retry, intent-gap]
 related: [method/implementation-skills, method/review-choices, method/multi-engineer-teams]
 ---
 
 # Unattended Builds with `bmad-build-auto`
 
-`bmad-build-auto` is an internal single-ticket worker for teams building their own custom factory or unattended loop harness (similar to `bmad-loop`). It is **not recommended for direct interactive invocation** — use `bmad-build` instead.
+`bmad-build-auto` is a deprecated compatibility alias preserving the legacy `bmad-loop` single-ticket contract for existing factories and unattended loop harnesses. For new factories or direct runs, use `bmad-agent-dev` (`mode=auto` for unattended runs, default `interactive` for direct work).
 
 ## Preconditions & fit
 
-- **Use when:** Driving headless single-ticket runs from a custom orchestrator or loop harness when patterns are settled, stories are clearly specified, subagents are available, and the git working tree is clean.
-- **Avoid when:** A human is interacting directly or the story is foundational/ambiguous (`bmad-build` handles all direct user builds).
+- **Use when:** Maintaining an existing orchestrator or `bmad-loop` harness that parses the legacy `bmad-build-auto` output contract (patterns settled, stories clearly specified, subagents available, clean git working tree).
+- **Avoid when:** Building a new factory, interacting directly, or working on foundational/ambiguous stories (use `bmad-agent-dev` instead).
 
 ## Status lifecycle & halts
 

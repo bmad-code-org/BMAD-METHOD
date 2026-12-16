@@ -4,7 +4,7 @@ Every PR that adds or edits a skill, agent, template, or module `help/` file mus
 
 ## Read before editing
 
-- **Always load first:** `skills/toolsmith/bmad-toolsmith/canon.md` (prompt-quality canon and its nine tests) and `skills/toolsmith/bmad-toolsmith/lenses/standards.md` (skill contract: frontmatter, layout, paths, `customize.toml`, `bmod.toml`, help files, scripts).
+- **Always load first:** `skills/toolsmith/bmad-toolsmith/canon.md` (prompt-quality canon and its ten tests) and `skills/toolsmith/bmad-toolsmith/lenses/standards.md` (skill contract: frontmatter, layout, paths, `customize.toml`, `bmod.toml`, help files, scripts).
 - **Load on demand:**
   - Deep review rubrics: `skills/toolsmith/bmad-toolsmith/lenses/` (`lens-leanness.md`, `lens-architecture.md`, `lens-determinism.md`, `lens-customization.md`, `lens-trigger.md`).
   - New skill shapes, rendered agents, or `bmad-facilitate` templates: `skills/toolsmith/bmad-toolsmith/shapes/`.
@@ -27,9 +27,9 @@ Write for a stateless reader seeing only the current file: never transcribe tick
 
 Audit every edited prompt file — entry, references, routes, help files, and model-read templates — against these six lenses:
 
-1. **Leanness** (`skills/toolsmith/bmad-toolsmith/lenses/lens-leanness.md`, `skills/toolsmith/bmad-toolsmith/canon.md`): one topic per paragraph, one sentence first, apply the Core Test, explain the *why* instead of ALL-CAPS `MUST`/`NEVER`, and cut worked examples whenever a format line fixes the shape.
+1. **Leanness** (`skills/toolsmith/bmad-toolsmith/lenses/lens-leanness.md`, `skills/toolsmith/bmad-toolsmith/canon.md`): one topic per paragraph, one sentence first, apply the Core Test, explain the *why* instead of ALL-CAPS `MUST`/`NEVER`, cut worked examples whenever a format line fixes the shape, strip LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms in favor of concrete actors, conditions, and actions (canon test 10), and apply pragmatic ASD-STE100 clarity (active voice naming the actor, direct verbs, concrete bounds, unambiguous noun references) plus observable EARS-style clauses on conditional rules.
 2. **Progressive disclosure** (`skills/toolsmith/bmad-toolsmith/lenses/lens-architecture.md`): move branch-only and late-phase procedures into flat `references/` files loaded on demand, one level deep, each standalone enough to survive the entry leaving context.
-3. **Contradiction and single-source sweep**: before adding a rule or menu entry, check sibling templates, agent `SKILL.md` / `workflow.md` files, and the module's `help/help.md` so each fact lives once and nothing disagrees.
+3. **Contradiction and single-source sweep**: before adding a rule or menu entry, check sibling templates, agent `SKILL.md` / `workflow.md` files, and the module's `help/routing.toml` and `help/*.md` so each fact lives once and nothing disagrees.
 4. **Determinism** (`skills/toolsmith/bmad-toolsmith/lenses/lens-determinism.md`): scripts own parsing, counting, path resolution, and structural checks; prose owns judgment and meaning.
 5. **Customization** (`skills/toolsmith/bmad-toolsmith/lenses/lens-customization.md`): every `customize.toml` key is actually read in the skill body (`{workflow.<key>}` / `{agent.<key>}` or Jinja in rendered skills); no boolean toggles.
 6. **Triggers** (`skills/toolsmith/bmad-toolsmith/lenses/lens-trigger.md`): two-part `description` (short third-person summary + `Use when ...`), at most 1024 characters, and no "when to use" prose repeated inside the body.
@@ -46,4 +46,4 @@ uv run skills/core-tools/bmad/scripts/validate_manifests.py
 uv run --frozen python -B -m pytest
 ```
 
-Inspect `prepass.py` JSON output for `frontmatter_ok`, `description_chars`, `path_findings`, `script_findings`, `customize_findings`, `toml_errors`, `long_paragraphs`, and `repeated_passages` before considering the skill ready.
+Inspect `prepass.py` JSON output for `frontmatter_ok`, `description_chars`, `path_findings`, `script_findings`, `customize_findings`, `help_findings`, `toml_errors`, `long_paragraphs`, and `repeated_passages` before considering the skill ready.

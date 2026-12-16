@@ -72,7 +72,7 @@ def plan(ticket_id, status=None, assignee=None, blocked_at=None, blocked_reason=
     for key, value in (("assignee", assignee), ("blocked_at", blocked_at), ("blocked_reason", blocked_reason)):
         if value:
             lines.append(f"{key}: '{value}'")
-    lines += ["lenses_ran: []", "deferred:", "  - summary: a", "    evidence: b", "---", "", "# x", ""]
+    lines += ["lenses_ran: []", "extra_notes:", "  - summary: a", "    evidence: b", "---", "", "# x", ""]
     return "\n".join(lines)
 
 
@@ -292,11 +292,11 @@ covers = ["R2", "R3"]
             '[[entry]]\nid = 2\ntype = "story"\ntitle = "Cafe menu"\n'
         )
         plans = [Path(json.loads(run("find", str(self.epic), n).stdout)["plan"]).name for n in ("1", "2")]
-        self.assertEqual(plans, ["story-cafe-menu-plan.md", "story-cafe-menu-2-plan.md"])
+        self.assertEqual(plans, ["story-cafe-menu-result.md", "story-cafe-menu-2-result.md"])
         self.assertEqual(json.loads(run("pull", str(self.epic), "2").stdout)["file"], "story-cafe-menu-2.md")
         self.assertEqual(json.loads(run("pull", str(self.epic), "1").stdout)["file"], "story-cafe-menu.md")
         plans = [Path(json.loads(run("find", str(self.epic), n).stdout)["plan"]).name for n in ("1", "2")]
-        self.assertEqual(plans, ["story-cafe-menu-plan.md", "story-cafe-menu-2-plan.md"])
+        self.assertEqual(plans, ["story-cafe-menu-result.md", "story-cafe-menu-2-result.md"])
 
     def test_a_title_in_another_script_names_its_file_in_that_script(self):
         (tk(self.epic) / "tickets.toml").write_text(
@@ -1232,7 +1232,7 @@ covers = ["R2", "R3"]
             found = json.loads(run("find", str(folder), ref).stdout)
             self.assertEqual((found["id"], found["state"]), ("6a", "done"))
         self.assertEqual(run("mark", str(self.epic), "2a", "in-review").returncode, 0)
-        self.assertIn("ticket: 2a\n", (tk(self.epic) / "story-totals-for-6a-plan.md").read_text(encoding="utf-8"))
+        self.assertIn("ticket: 2a\n", (tk(self.epic) / "story-totals-for-6a-result.md").read_text(encoding="utf-8"))
         self.assertEqual(self.status_rows(self.epic)[0]["state"], "review")
 
     def test_two_files_sharing_an_id_error(self):
@@ -1271,7 +1271,7 @@ covers = ["R2", "R3"]
         self.seed()
         leaf = (tk(self.epic) / "story-scaffold.md").read_text(encoding="utf-8")
         out = self.mark(str(self.epic), "1", "in-progress", "--assignee", "ann")
-        plan_file = tk(self.epic) / "story-scaffold-plan.md"
+        plan_file = tk(self.epic) / "story-scaffold-result.md"
         self.assertEqual(
             out,
             {
@@ -1295,7 +1295,7 @@ covers = ["R2", "R3"]
         path.write_text(ticket("", 1, blocked_at="2026-09-05", blocked_reason="legal"))
         out = self.mark(str(self.epic), "1", "draft", "--assignee", "\\1")
         self.assertEqual(out["assignee"], "\\1")
-        text = (tk(self.epic) / "story-scaffold-plan.md").read_text(encoding="utf-8")
+        text = (tk(self.epic) / "story-scaffold-result.md").read_text(encoding="utf-8")
         self.assertNotIn("blocked_at", text)
         self.assertIn('assignee: "\\\\1"\n', text)
         self.assertIn("blocked_reason", path.read_text(encoding="utf-8"))
@@ -1309,7 +1309,7 @@ covers = ["R2", "R3"]
             (tk(self.epic) / "story-scaffold.md").read_text().replace("---\n\n", 'assignee: "bob"\n---\n\n', 1),
         )
         self.mark(str(self.epic), "1", "ready-for-dev")
-        text = (tk(self.epic) / "story-scaffold-plan.md").read_text(encoding="utf-8")
+        text = (tk(self.epic) / "story-scaffold-result.md").read_text(encoding="utf-8")
         self.assertEqual(text, '---\ntitle: "Scaffold"\nticket: 1\nstatus: ready-for-dev\nassignee: "bob"\n---\n')
         self.assertEqual(
             [(e["file"], e["assignee"]) for e in self.next()["ready_to_start"]], [("story-scaffold.md", "bob")]
@@ -1340,7 +1340,7 @@ covers = ["R2", "R3"]
             },
         )
         self.assertIsNone(hit["story_file"])
-        self.assertEqual(hit["plan"], str(tk(epic) / "story-ui-shell-plan.md"))
+        self.assertEqual(hit["plan"], str(tk(epic) / "story-ui-shell-result.md"))
         self.assertFalse(Path(hit["plan"]).exists())
         self.assertEqual(hit["epic_file"], str(epic / "epic-cart.md"))
 
@@ -1356,7 +1356,7 @@ covers = ["R2", "R3"]
         self.add("story-scaffold.md", ticket("", 1))
         hit = json.loads(run("find", str(self.epic), "1").stdout)
         self.assertEqual(hit["story_file"], str(tk(self.epic).resolve() / "story-scaffold.md"))
-        self.assertEqual(hit["plan"], str(tk(self.epic).resolve() / "story-scaffold-plan.md"))
+        self.assertEqual(hit["plan"], str(tk(self.epic).resolve() / "story-scaffold-result.md"))
 
     def test_find_on_a_pulled_entry_leaves_the_text_to_the_file(self):
         self.breakdown_epic(
@@ -1467,9 +1467,9 @@ covers = ["R2", "R3"]
         self.assertEqual(
             [hit[k] for k in ("description", "verify", "references", "notes", "unknown")], ["", "", [], [], ""]
         )
-        self.assertEqual(hit["plan"], str(backlog.resolve() / "bug-x-plan.md"))
+        self.assertEqual(hit["plan"], str(backlog.resolve() / "bug-x-result.md"))
         self.mark(str(backlog), "bug-x", "in-review")
-        self.assertIn('\nticket: "bug-x"\n', (backlog / "bug-x-plan.md").read_text(encoding="utf-8"))
+        self.assertIn('\nticket: "bug-x"\n', (backlog / "bug-x-result.md").read_text(encoding="utf-8"))
         rows = self.status_rows(backlog)
         self.assertEqual([(t["file"], t["state"]) for t in rows], [("bug-x.md", "review")])
 
@@ -1519,7 +1519,7 @@ covers = ["R2", "R3"]
         self.breakdown_epic()
         self.mark(str(self.epic), "2", "ready-for-dev", "--assignee", "ann")
         self.assertEqual(
-            (tk(self.epic) / "story-ui-shell-plan.md").read_text(encoding="utf-8"),
+            (tk(self.epic) / "story-ui-shell-result.md").read_text(encoding="utf-8"),
             '---\ntitle: "UI shell"\nticket: 2\nstatus: ready-for-dev\nassignee: "ann"\n---\n',
         )
         self.assertEqual(
@@ -1530,14 +1530,14 @@ covers = ["R2", "R3"]
     def test_a_plan_left_by_a_deleted_entry_is_not_given_to_a_new_one_of_the_same_title(self):
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
         self.mark(str(self.epic), "1", "in-progress")
-        old = (tk(self.epic) / "story-login-plan.md").read_text(encoding="utf-8")
+        old = (tk(self.epic) / "story-login-result.md").read_text(encoding="utf-8")
         self.breakdown_epic('[[entry]]\nid = 2\ntype = "story"\ntitle = "Login"\n')
 
         r = run("find", str(self.epic), "2")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(Path(json.loads(r.stdout)["plan"]).name, "story-login-2-plan.md")
-        self.assertEqual(Path(self.mark(str(self.epic), "2", "in-progress")["plan"]).name, "story-login-2-plan.md")
-        self.assertEqual((tk(self.epic) / "story-login-plan.md").read_text(encoding="utf-8"), old)
+        self.assertEqual(Path(json.loads(r.stdout)["plan"]).name, "story-login-2-result.md")
+        self.assertEqual(Path(self.mark(str(self.epic), "2", "in-progress")["plan"]).name, "story-login-2-result.md")
+        self.assertEqual((tk(self.epic) / "story-login-result.md").read_text(encoding="utf-8"), old)
         r = run("pull", str(self.epic), "2")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((tk(self.epic) / "story-login-2.md").is_file())
@@ -1550,20 +1550,20 @@ covers = ["R2", "R3"]
         self.mark(str(self.epic), "2", "in-progress")
         self.breakdown_epic('[[entry]]\nid = 3\ntype = "story"\ntitle = "Login"\n')
 
-        self.assertEqual(Path(self.mark(str(self.epic), "3", "in-progress")["plan"]).name, "story-login-3-3-plan.md")
-        self.assertIn("ticket: 2", (tk(self.epic) / "story-login-3-plan.md").read_text(encoding="utf-8"))
+        self.assertEqual(Path(self.mark(str(self.epic), "3", "in-progress")["plan"]).name, "story-login-3-3-result.md")
+        self.assertIn("ticket: 2", (tk(self.epic) / "story-login-3-result.md").read_text(encoding="utf-8"))
 
     def test_a_plan_written_for_this_ticket_after_the_tree_was_read_keeps_its_name(self):
-        # Two marks on one ticket: the second read the tree before the first wrote the plan.
+        # Two marks on one ticket: the second read the tree before the first wrote the result.
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
         tickets = load_tickets()
         tree = tickets.load_tree(self.epic)
         entry = next(t for t in tree["tickets"] if t["id"] == 1)
         self.mark(str(self.epic), "1", "in-progress")
-        self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
+        self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-result.md")
 
     def test_a_plan_another_mark_has_created_but_not_written_keeps_its_name(self):
-        # The first `mark` has created the plan and not yet written it when the second one looks.
+        # The first `mark` has created the result and not yet written it when the second one looks.
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
         tickets = load_tickets()
         tree = tickets.load_tree(self.epic)
@@ -1571,16 +1571,16 @@ covers = ["R2", "R3"]
         # Empty, or written only partway: no closing fence yet.
         for partial in (b"", b'---\ntitle: "Login"\nticket: 1\n'):
             with self.subTest(partial=partial):
-                (tk(self.epic) / "story-login-plan.md").write_bytes(partial)
-                self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-plan.md")
+                (tk(self.epic) / "story-login-result.md").write_bytes(partial)
+                self.assertEqual(tickets.plan_path(entry, tree).name, "story-login-result.md")
                 r = run("mark", str(self.epic), "1", "in-progress")
                 self.assertEqual(r.returncode, 1, r.stdout)
-                self.assertEqual(sorted(p.name for p in tk(self.epic).glob("*-plan.md")), ["story-login-plan.md"])
+                self.assertEqual(sorted(p.name for p in tk(self.epic).glob("*-result.md")), ["story-login-result.md"])
 
     def test_a_ticket_keeps_the_name_of_its_own_plan(self):
         self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Login"\n')
         self.mark(str(self.epic), "1", "in-progress")
-        self.assertEqual(Path(self.mark(str(self.epic), "1", "in-review")["plan"]).name, "story-login-plan.md")
+        self.assertEqual(Path(self.mark(str(self.epic), "1", "in-review")["plan"]).name, "story-login-result.md")
         r = run("pull", str(self.epic), "1")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((tk(self.epic) / "story-login.md").is_file())
@@ -1590,7 +1590,7 @@ covers = ["R2", "R3"]
         self.mark(str(self.epic), "UI shell", "blocked", "--blocked", 'waiting on legal: "terms"')
         today = date.today().isoformat()
         self.assertEqual(
-            (tk(self.epic) / "story-ui-shell-plan.md").read_text(encoding="utf-8"),
+            (tk(self.epic) / "story-ui-shell-result.md").read_text(encoding="utf-8"),
             f'---\ntitle: "UI shell"\nticket: 2\nstatus: blocked\nblocked_at: "{today}"\n'
             'blocked_reason: "waiting on legal: \\"terms\\""\n---\n',
         )
@@ -1605,7 +1605,10 @@ covers = ["R2", "R3"]
             r = run("mark", str(self.epic), ref, "done")
             self.assertEqual(r.returncode, 1, r.stdout)
             self.assertIn("empty", r.stderr)
-        self.assertEqual(sorted(p.name for p in self.initiative.rglob("*-plan.md")), [])
+        self.assertEqual(
+            sorted(p.name for pat in ("*-plan.md", "*-result.md") for p in self.initiative.rglob(pat)),
+            [],
+        )
 
     @unittest.skipIf(sys.platform == "win32", "Windows passes arguments as Unicode, so none is undecodable")
     def test_mark_with_an_undecodable_value_leaves_the_plan_unchanged(self):
@@ -1625,12 +1628,12 @@ covers = ["R2", "R3"]
         self.breakdown_epic()
         for text in (plan(3), "# notes, not a plan\n"):
             with self.subTest(text=text):
-                (tk(self.epic) / "story-ui-shell-2-plan.md").unlink(missing_ok=True)
-                self.add("story-ui-shell-plan.md", text)
+                (tk(self.epic) / "story-ui-shell-2-result.md").unlink(missing_ok=True)
+                self.add("story-ui-shell-result.md", text)
                 r = run("mark", str(self.epic), "2", "done")
                 self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertEqual(Path(json.loads(r.stdout)["plan"]).name, "story-ui-shell-2-plan.md")
-                self.assertEqual((tk(self.epic) / "story-ui-shell-plan.md").read_text(encoding="utf-8"), text)
+                self.assertEqual(Path(json.loads(r.stdout)["plan"]).name, "story-ui-shell-2-result.md")
+                self.assertEqual((tk(self.epic) / "story-ui-shell-result.md").read_text(encoding="utf-8"), text)
 
     def test_project_root_flag_finds_the_store_for_tickets_outside_the_project(self):
         self.write_store("jira")
@@ -1932,7 +1935,16 @@ covers = ["R2", "R3"]
         out = json.loads(r.stdout)
         self.assertEqual(
             [out[k] for k in ("from", "to", "old_id", "id", "ref", "file", "plan", "next_id")],
-            ["epic-cart", "epic-pricing", 2, 3, "1.3", "story-ui-shell.md", "story-ui-shell-plan.md", {"epic-cart": 5}],
+            [
+                "epic-cart",
+                "epic-pricing",
+                2,
+                3,
+                "1.3",
+                "story-ui-shell.md",
+                "story-ui-shell-result.md",
+                {"epic-cart": 5},
+            ],
         )
         self.assertEqual(
             {r["where"]: r["after"] for r in out["rewritten"]},
@@ -1960,7 +1972,7 @@ covers = ["R2", "R3"]
             self.assertIn(f"\n{line}\n", head)
         self.assertIn("\n- parent — out/initiative-checkout/tickets/epic-pricing/epic-pricing.md\n", moved)
         self.assertNotIn("epic-cart", moved)
-        self.assertIn("\nticket: 3\n", (tk(pricing) / "story-ui-shell-plan.md").read_text(encoding="utf-8"))
+        self.assertIn("\nticket: 3\n", (tk(pricing) / "story-ui-shell-result.md").read_text(encoding="utf-8"))
         status = json.loads(run("status", str(self.initiative)).stdout)
         self.assertNotIn("problems", status)
         self.assertEqual({e["slug"]: e["next_id"] for e in status["epics"]}, {"epic-pricing": 4, "epic-cart": 5})
@@ -2226,12 +2238,12 @@ class ActiveInitiativeTests(TreeCase):
         backlog = self.add_backlog()
         self.add("bug-x.md", ticket("draft", 7, kind="bug", tracker_id='"SHOP-7"'), backlog)
         hit = self.ok(run("find", "bug-x.md", cwd=self.root))
-        self.assertEqual((hit["folder"], hit["plan"]), ("backlog", str(backlog.resolve() / "bug-x-plan.md")))
+        self.assertEqual((hit["folder"], hit["plan"]), ("backlog", str(backlog.resolve() / "bug-x-result.md")))
         self.assertEqual(self.ok(run("find", "SHOP-7", cwd=self.root))["ref"], "bug-x.md")
         self.fails(run("find", "bug-nope", cwd=self.root), "no ticket matches")
         self.fails(run("find", str(self.initiative), "bug-x.md"), "no ticket matches")
         self.ok(run("mark", "bug-x.md", "done", cwd=self.root))
-        self.assertTrue((backlog / "bug-x-plan.md").is_file())
+        self.assertTrue((backlog / "bug-x-result.md").is_file())
         self.write_store("jira")
         r = run("mirror", cwd=self.root, stdin=json.dumps([{"tracker_id": "SHOP-7", "tracker_status": "done"}]))
         self.assertEqual([m["ref"] for m in self.ok(r)["mirrored"]], ["bug-x.md"])
@@ -2443,8 +2455,8 @@ class ActiveInitiativeTests(TreeCase):
     def test_mark_with_no_folder_blocks_a_ticket_in_the_active_initiative(self):
         pricing = self.pricing()
         r = run("mark", "1.2", "in-progress", "--blocked", "legal", cwd=self.root)
-        self.assertEqual(self.ok(r)["plan"], str(tk(pricing).resolve() / "story-pricing-rules-plan.md"))
-        text = (tk(pricing) / "story-pricing-rules-plan.md").read_text(encoding="utf-8")
+        self.assertEqual(self.ok(r)["plan"], str(tk(pricing).resolve() / "story-pricing-rules-result.md"))
+        text = (tk(pricing) / "story-pricing-rules-result.md").read_text(encoding="utf-8")
         self.assertIn(f'\nblocked_at: "{date.today().isoformat()}"\nblocked_reason: "legal"\n', text)
         blocked = self.ok(run("next", cwd=self.root))["blocked"]
         self.assertIn(
@@ -4157,6 +4169,98 @@ class FractalStoreAndMetadataTests(TreeCase):
         bad_row = next(x for x in tr_bad["plan_coverage"] if x["ref"] == "2")
         self.assertEqual(bad_row["missing_ids"], ["INV-1"])
         self.assertEqual(bad_row["missing_context"], ["docs/spec.md"])
+
+    def test_result_receipt_baseline_flag_trace_and_legacy_plan_compat(self):
+        ep = self.root / "out" / "epic-result"
+        ep.mkdir(parents=True)
+        (self.root / "docs").mkdir(exist_ok=True)
+        (self.root / "docs" / "spec.md").write_text("# Spec\n", encoding="utf-8")
+        (ep / "epic-result.md").write_text(
+            '---\ntype: epic\ntitle: "Result"\nrefined: true\n---\n\n'
+            "## Invariants\n\n- INV-1: Always verify.\n\n"
+            "## Requirements\n\n- REQ-01 (OKR-1): Emit receipt.\n",
+            encoding="utf-8",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Emit receipt"\n'
+            'covers = ["REQ-01"]\ninvariants = ["INV-1"]\nokrs = ["OKR-1"]\ncontext = ["docs/spec.md"]\n',
+            encoding="utf-8",
+        )
+        # mark --baseline creates <stem>-result.md with baseline_revision and preserves it on subsequent mark.
+        first = self.ok(
+            run("--project-root", str(self.root), "mark", str(ep), "1", "in-progress", "--baseline", "abc1234")
+        )
+        result_path = Path(first["plan"])
+        self.assertEqual(result_path.name, "story-emit-receipt-result.md")
+        self.assertEqual(first["baseline_revision"], "abc1234")
+        second = self.ok(run("--project-root", str(self.root), "mark", str(ep), "1", "built", "--baseline", "def9999"))
+        self.assertEqual(second["baseline_revision"], "abc1234")
+
+        # Slim *-result.md with AC proof body passes trace without duplicating context: frontmatter.
+        result_path.write_text(
+            result_path.read_text(encoding="utf-8")
+            + "\n## Verification & AC Proof\n\n| REQ-01, INV-1, OKR-1 | src/a.py:1 | pytest | pass |\n",
+            encoding="utf-8",
+        )
+        tr_ok = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertTrue(tr_ok["clean"])
+        self.assertEqual(tr_ok["plan_coverage"][0]["missing_context"], [])
+        self.assertEqual(tr_ok["plan_coverage"][0]["missing_ids"], [])
+
+        # Missing traced ID in *-result.md body fails trace both while built AND after marked done (not legacy_done).
+        for status in ("built", "done"):
+            result_path.write_text(
+                f'---\ntitle: "Emit receipt"\nticket: 1\nstatus: {status}\nbaseline_revision: "abc1234"\n---\n\n'
+                "## Verification & AC Proof\n\n| REQ-01 | src/a.py:1 | pytest | pass |\n",
+                encoding="utf-8",
+            )
+            tr_missing = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+            self.assertFalse(tr_missing["clean"], f"expected clean=False for status={status}")
+            self.assertNotIn("legacy_done", tr_missing["plan_coverage"][0])
+            self.assertEqual(tr_missing["plan_coverage"][0]["missing_ids"], ["INV-1", "OKR-1"])
+            self.assertEqual(tr_missing["plan_coverage"][0]["missing_context"], [])
+
+        # Clean done *-result.md passes trace without legacy_done.
+        result_path.write_text(
+            '---\ntitle: "Emit receipt"\nticket: 1\nstatus: done\nbaseline_revision: "abc1234"\n---\n\n'
+            "## Verification & AC Proof\n\n| REQ-01, INV-1, OKR-1 | src/a.py:1 | pytest | pass |\n",
+            encoding="utf-8",
+        )
+        tr_done = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertTrue(tr_done["clean"])
+        self.assertNotIn("legacy_done", tr_done["plan_coverage"][0])
+
+        # Resumed compact receipt saved at a legacy *-plan.md path passes without duplicating context: frontmatter
+        # and still enforces missing_ids when done.
+        legacy_resume = tk(ep) / "story-resume-plan.md"
+        legacy_resume.write_text(
+            '---\ntitle: "Resume"\nticket: 3\nstatus: done\nbaseline_revision: "abc1234"\n---\n\n'
+            "## Verification & AC Proof\n\n| REQ-01, INV-1, OKR-1 | src/b.py:1 | pytest | pass |\n",
+            encoding="utf-8",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            (tk(ep) / "tickets.toml").read_text(encoding="utf-8")
+            + '\n[[entry]]\nid = 3\ntype = "story"\ntitle = "Resume"\n'
+            'covers = ["REQ-01"]\ninvariants = ["INV-1"]\nokrs = ["OKR-1"]\ncontext = ["docs/spec.md"]\n',
+            encoding="utf-8",
+        )
+        tr_resumed = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        resumed_cov = next(item for item in tr_resumed["plan_coverage"] if item["plan"] == "story-resume-plan.md")
+        self.assertTrue(tr_resumed["clean"])
+        self.assertEqual(resumed_cov["missing_context"], [])
+        self.assertNotIn("legacy_done", resumed_cov)
+
+        # Legacy *-plan.md left by deleted entry still reserves the slug for a new entry.
+        (tk(ep) / "story-login-plan.md").write_text(
+            '---\ntitle: "Login"\nticket: 99\nstatus: done\n---\n', encoding="utf-8"
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            (tk(ep) / "tickets.toml").read_text(encoding="utf-8")
+            + '\n[[entry]]\nid = 2\ntype = "story"\ntitle = "Login"\n',
+            encoding="utf-8",
+        )
+        found = self.ok(run("--project-root", str(self.root), "find", str(ep), "2"))
+        self.assertEqual(Path(found["plan"]).name, "story-login-2-result.md")
 
 
 if __name__ == "__main__":

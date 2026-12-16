@@ -3,7 +3,7 @@ title: "Add bounded webhook retry and dead-letter routing"
 type: feature
 ticket: 1
 created: "2026-12-01"
-status: built
+status: in-progress
 baseline_revision: NO_VCS
 route: full
 route_source: pinned

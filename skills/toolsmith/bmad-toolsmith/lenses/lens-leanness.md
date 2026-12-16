@@ -1,6 +1,6 @@
 # Lens: leanness
 
-Lane: whether every line beats its own absence, and whether what survives is a goal. The bar is the canon, applied line by line; cite its tests, do not restate them.
+Lane: whether every line beats its own absence, states a concrete mechanism in plain words, and leaves what survives as a goal. The bar is the canon, applied line by line; cite its tests, do not restate them. For an agent, also read `customize.toml` so its persona fields and inline menu prompts are checked.
 
 Start from the smallest version: for every paragraph of every prompt file, however short, write the one sentence that steers the model as far (canon test 2), then name the wrong action each remaining clause prevents. When the target is too large for that, take rule lists and long paragraphs first and name what was left in the verdict.
 
@@ -16,8 +16,8 @@ Severity follows size unless a bullet says otherwise: a line low, a paragraph me
 - ALL-CAPS MUST, ALWAYS, NEVER and stacked imperatives; recommend the failure the rule prevents, in plain words.
 - A stripped why: a non-obvious rule with no reason (canon test 3). Medium.
 - A prohibition where a positive form says the same; recommend the positive sentence.
-- A coined term, or an adjective run where one word the model knows would do; recommend the word.
+- Plain-mechanism defects (canon test 10 — coined jargon/invented frameworks, hollow aphorisms, gratuitous metaphors, LLM prose slop, and pragmatic ASD-STE100/conditional-clarity gaps): medium when a coined term repeats across files, for hollow aphorisms, gratuitous metaphors, slop paragraphs, or ambiguous passives/qualifiers/antecedents; high when an aphorism or missing condition forces the model to guess what to do. Put the standard word, concrete actor/condition/action, or active literal replacement in `proposed_smallest`.
 - Content the model could get by looking, a file's contents, a command's flags, copied into the skill.
 - A worked artifact where a format line would do (canon test 8); recommend the line, or a pointer to the project's own instances.
 
-Not flagged: persona voice in an agent (identity, communication style, principles, examples of voice), though repetition or contradiction inside it counts; in a memory agent, the operating rules in its bootloader and sanctum seeds are capability text, not voice. A menu item whose prompt is a sentence with no capability file. The other lenses' lanes.
+Not flagged: concrete, distinctive persona voice in an agent (identity, communication style, principles, examples of voice) and canon test 10's allowed technical terms and single `identity` character reference. Repetition, contradiction, and canon test 10 defects inside persona fields still count; in a memory agent, bootloader and sanctum-seed operating rules are capability text, not voice. A menu item whose prompt is a sentence with no capability file. The other lenses' lanes.

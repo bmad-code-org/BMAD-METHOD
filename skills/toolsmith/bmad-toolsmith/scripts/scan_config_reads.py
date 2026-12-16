@@ -85,7 +85,7 @@ def flatten_default_keys(value: object, prefix: tuple[str, ...] = ()) -> list[st
     return keys
 
 
-def scan(root: Path) -> dict | None:
+def scan(root: Path, only_codes: set[str] | None = None) -> dict | None:
     records: dict[str, dict] = {}
     members: list[Path] = []
     for folder in skill_folders(root):
@@ -93,17 +93,19 @@ def scan(root: Path) -> dict | None:
         data = load_manifest(manifest) if manifest.is_file() else {}
         bmod = data.get("bmod")
         if isinstance(bmod, dict) and bmod.get("code"):
-            questions = bmod.get("config_questions") if isinstance(bmod.get("config_questions"), list) else []
-            defaults = flatten_default_keys(bmod.get("config_defaults"))
-            entry = {
-                "code": str(bmod["code"]),
-                "path": manifest.relative_to(root).as_posix(),
-                "questions": [str(q["key"]) for q in questions if isinstance(q, dict) and q.get("key")],
-            }
-            if defaults:
-                entry["defaults"] = defaults
-            records[str(bmod["code"])] = entry
-            if "skill" not in data:
+            code = str(bmod["code"])
+            if only_codes is None or code in only_codes:
+                questions = bmod.get("config_questions") if isinstance(bmod.get("config_questions"), list) else []
+                defaults = flatten_default_keys(bmod.get("config_defaults"))
+                entry = {
+                    "code": code,
+                    "path": manifest.relative_to(root).as_posix(),
+                    "questions": [str(q["key"]) for q in questions if isinstance(q, dict) and q.get("key")],
+                }
+                if defaults:
+                    entry["defaults"] = defaults
+                records[code] = entry
+            if not isinstance(data.get("skill"), dict):
                 continue  # a multi-skill record folder holds no member reads
         members.append(folder)
     if not records:

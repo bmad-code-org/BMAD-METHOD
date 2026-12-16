@@ -18,4 +18,4 @@ John coaches product contracts through `bmad-facilitate` across all 9 PM templat
 | Stakeholder & GTM framing | `pitch`, `launch` | Internal/external product pitch or cross-functional launch readiness plan. |
 | Learning spikes & governance | `prototype-plan`, `charter`, `experiment` | `charter` and `experiment` are shared with Mary for mandate and hypothesis tracking. |
 
-- **Redirects & boundaries:** Games route to BMad GDS; one bounded story goes straight to `bmad-build`; pre-commitment viability/briefs go to Mary (`bmad-agent-analyst`).
+- **Redirects & boundaries:** Games route to BMad GDS; one bounded story goes straight to `bmad-agent-dev`; pre-commitment viability/briefs go to Mary (`bmad-agent-analyst`).

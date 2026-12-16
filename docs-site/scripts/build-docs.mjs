@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyAgentDocs } from './check-agent-docs.mjs';
 import { validatePublishedImplementationModel } from './validate-published-implementation-model.mjs';
 import { validateRedirects } from './validate-redirects.mjs';
 
@@ -85,6 +86,11 @@ function buildAstroSite() {
     siteDir,
   });
   console.log(`    ${redirectCount} redirects resolve to built pages`);
+  console.log('  → Checking agent plain-text docs and diagram sidecars...');
+  const agentStats = verifyAgentDocs({ siteRoot: SITE_ROOT, distDir: siteDir });
+  console.log(
+    `    ${agentStats.svgCount} SVG sidecars, ${agentStats.routeCount} .md twins, ${agentStats.indexEntryCount} docs-index.txt entries verified`,
+  );
 
   console.log();
   console.log(`  \u001B[32m✓\u001B[0m Astro build complete`);

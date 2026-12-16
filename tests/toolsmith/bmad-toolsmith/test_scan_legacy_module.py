@@ -265,6 +265,59 @@ class ScanLegacyModuleTest(unittest.TestCase):
         res = subprocess.run([sys.executable, str(SCRIPT), "/nonexistent"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 2)
 
+    def test_single_skill_ending_in_setup_is_not_deleted_and_dates_serialize(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "acme-env-setup"
+            write(
+                root,
+                {
+                    "SKILL.md": "---\nname: acme-env-setup\ndescription: 'Sets up env. Use when asked.'\n---\n\nBody.\n",
+                    "assets/module.yaml": "code: env\nname: Env\nmodule_version: 2026-10-01\n",
+                    "assets/module-setup.md": "Legacy setup.\n",
+                },
+            )
+            code, data, err = run(root)
+            self.assertEqual(code, 0, err)
+            self.assertIsNone(data["setup_skill"])
+            self.assertEqual(data["skills"], ["acme-env-setup"])
+            self.assertEqual(data["files_to_delete"], ["assets/module-setup.md", "assets/module.yaml"])
+            self.assertEqual(data["module"]["version"], "2026-10-01")
+
+    @unittest.skipIf(sys.platform == "win32", "Windows ignores POSIX chmod 0o000")
+    def test_unreadable_retained_member_file_exits_nonzero(self):
+        import os
+
+        if os.geteuid() == 0:
+            self.skipTest("root bypasses chmod 0o000")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "acme"
+            write(
+                root,
+                {
+                    "module.yaml": "code: acme\nname: Acme\nmodule_version: 1.0.0\n",
+                    "acme-one/SKILL.md": "---\nname: acme-one\ndescription: 'One.'\n---\n\nBody.\n",
+                },
+            )
+            locked = root / "acme-one" / "SKILL.md"
+            locked.chmod(0o000)
+            try:
+                code, data, err = run(root)
+            finally:
+                locked.chmod(0o600)
+            self.assertEqual(code, 1)
+            self.assertIsNone(data)
+            self.assertIn("acme-one/SKILL.md", err)
+
+    def test_invalid_or_non_mapping_module_yaml_exits_nonzero(self):
+        for label, body in (("empty", ""), ("list", "- a\n- b\n"), ("syntax", "code: [unclosed\n")):
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "module.yaml").write_text(body, encoding="utf-8")
+                code, data, err = run(root)
+                self.assertEqual(code, 1)
+                self.assertIsNone(data)
+                self.assertIn("not a valid YAML mapping", err)
+
 
 if __name__ == "__main__":
     unittest.main()

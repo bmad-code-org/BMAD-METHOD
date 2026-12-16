@@ -12,7 +12,7 @@ Tell me "I want you to be able to do X" and we'll create it together. I'll write
 
 ## Tools
 
-Prefer a script you wrote and saved over an external API.
+When local code can perform a repeatable transform without an external service, write and save a local script instead of calling an external API to avoid extra dependencies and network failures.
 
 ### User-Provided Tools
 

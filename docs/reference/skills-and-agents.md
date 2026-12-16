@@ -19,8 +19,8 @@ BMad gives you two ways to start work:
 
 | Mechanism | How you invoke it | What happens |
 | --- | --- | --- |
-| **Direct skill** | Type the skill name in chat (for example, `bmad-build` or `bmad-project-context`) | Runs that workflow or task directly |
-| **Agent persona** | Load an agent (for example, `bmad-agent-po` or `bmad-agent-pm`) and ask in plain English, or enter one of its optional menu codes (such as Sofia's `SPEC` or `BOARD`, or Amelia's `TESTS`) | The agent stays in character and guides the matching document or workflow |
+| **Direct skill** | Type the skill name in chat (for example, `bmad-code-review` or `bmad-project-context`) | Runs that workflow or task directly |
+| **Agent persona** | Load an agent (for example, `bmad-agent-po` or `bmad-agent-dev`) and ask in plain English, or enter one of its optional menu codes (such as Sofia's `SPEC` or `BOARD`, or Amelia's `BUILD` or `REVIEW`) | The agent stays in character and guides the matching document or workflow |
 
 Use a direct skill when you already know which workflow you want. Load an agent when you want role-specific coaching or want to move across related tasks in one persona.
 
@@ -66,7 +66,7 @@ The BMad Method module ships six named agents:
 | [Sofia, Product Owner](../agents/sofia-po.md) | `bmad-agent-po` | Distill inputs into tickets, slice programs, initiatives, and epics into stories, track what is ready next, handle mid-flight changes, and sync with external trackers |
 | [Sally, UX Designer](../agents/sally-ux-designer.md) | `bmad-agent-ux-designer` | Design user psychology trigger maps, brand kits, visual direction, app screens and flows, websites, design-tool handoffs, and UX audits |
 | [Winston, System Architect](../agents/winston-architect.md) | `bmad-agent-architect` | Choose stacks, write system and epic architecture, weigh build-vs-buy, plan migrations, run security or readiness reviews, and record ADRs and postmortems |
-| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Build changes interactively or unattended, review code independently, walk through diffs, add end-to-end tests (`TESTS`), and wrap up epics |
+| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Shape specs when unsettled, implement, simplify, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
 
 ### Optional Module Agents
 
@@ -122,7 +122,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-retrospective` runs code lenses across an epic's diff, and `bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-build` and `bmad-code-review` use their own dedicated review layers; see [Review a Change](../build/review-a-change.md).
+`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` uses its own two-pass scaled review protocol and `bmad-code-review` uses dedicated review lenses; see [Review a Change](../build/review-a-change.md).
 :::
 
 ### bmad-customize
@@ -137,7 +137,7 @@ Facilitates a divergent brainstorming session using structured creative techniqu
 
 ### bmad-deep-recon
 
-Runs decision-grade research on external topics or your own repository. Supports drafting research prompts for external tools, synthesizing finished reports, running parallel web research across market, domain, technical, competitive, user-voice, and literature angles, or producing line- and commit-cited codebase analyses that `bmad-build` can read as evidence.
+Runs decision-grade research on external topics or your own repository. Supports drafting research prompts for external tools, synthesizing finished reports, running parallel web research across market, domain, technical, competitive, user-voice, and literature angles, or producing line- and commit-cited codebase analyses that `bmad-agent-dev` can read as evidence.
 
 **Output:** A cited `research-<topic>.md`, an optional HTML briefing, and optional codebase decision records. See [Clarify the Idea](../clarify/clarify-the-idea.md#research-a-decision).
 
@@ -175,7 +175,7 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 ### bmad-ingest
 
-Turns raw source material (meeting transcripts, chat or email threads, voice memos, or long documents) into concise, cited notes that link every claim back to its place in the original without inventing facts.
+Condenses sprawling source material (transcripts, threads, voice memos, or long documents) into concise notes you can pass to the next session without blowing up its context window.
 
 - Core Tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`.
 - BMad Method adds `standup`, `retrospective`, `sprint-review`, `discovery-workshop`, and `user-interview`.
@@ -183,21 +183,20 @@ Turns raw source material (meeting transcripts, chat or email threads, voice mem
 
 See [Ingest Templates](./ingest-templates.md) for every shipped template and its output structure.
 
-**Output:** The unchanged original in `{output_folder}/raw/` (unless already inside the project) and the cited note in the caller's folder or `{output_folder}/notes/`.
+**Output:** The unchanged source in `{output_folder}/raw/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one united note alongside the per-source notes when ingesting two or more sources.
 
 ## BMad Method Workflow Skills
 
-Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agents), the BMad Method module ships seven workflow skills:
+Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agents) (including `bmad-agent-dev`, which owns interactive and `auto` implementation), the BMad Method module ships these workflow skills:
 
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
-| `bmad-build` | Implement a change or ticket interactively with planning, coding, review, and verification | [Build a Change](../build/build-a-change.md) |
-| `bmad-build-auto` | Run one unattended implementation iteration for an orchestrator or autonomous loop | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
-| `bmad-code-review` | Review code changes with independent parallel reviewers and triage findings | [Review a Change](../build/review-a-change.md) |
+| `bmad-code-review` | Review code changes in `quick` or `thorough` mode and triage findings | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
-| `bmad-qa-generate-e2e-tests` | Generate automated API and end-to-end tests for existing working features | [Test Completed Work](../build/test-completed-work.md) |
-| `bmad-retrospective` | Review a completed epic against its evidence and decide whether to accept it | [Finish an Epic](../learn/finish-an-epic.md) |
+| `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
+| `bmad-build` | Deprecated interactive build compatibility alias for explicit by-name or wrapper invocation (use `bmad-agent-dev` for new sessions) | [Build a Change](../build/build-a-change.md) |
+| `bmad-build-auto` | Deprecated autonomous build compatibility alias preserving `bmad-loop` output contracts (use `bmad-agent-dev` in `auto` mode for new sessions) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
 
 ## Toolsmith Skills
 
@@ -214,7 +213,7 @@ Earlier skill names (such as `bmad-create-prd`, `bmad-edit-prd`, `bmad-prd`, `bm
 
 ## Naming and Modules
 
-Official BMad skills use the `bmad-` prefix (`bmad-agent-dev`, `bmad-facilitate`, `bmad-build`). Custom modules use their own module code as a prefix; see [Add Modules](../customize/add-modules.md) and [Modules and Registration](../toolsmith/modules.md).
+Official BMad skills use the `bmad-` prefix (`bmad-agent-dev`, `bmad-facilitate`, `bmad-code-review`). Custom modules use their own module code as a prefix; see [Add Modules](../customize/add-modules.md) and [Modules and Registration](../toolsmith/modules.md).
 
 ## Troubleshooting
 

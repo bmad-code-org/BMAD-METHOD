@@ -10,7 +10,7 @@ recommended_skills = [{recommended_skills}]
 {/if-needs}
 {if-scripts}
 
-# Files this skill ships into _bmad/scripts, as paths under its scripts/ folder.
+# Files this skill ships into _bmad/{code}/scripts/, as paths under its scripts/ folder.
 scripts = [{scripts}]
 {/if-scripts}
 

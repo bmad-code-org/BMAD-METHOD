@@ -8,20 +8,20 @@ sidebar:
 `bmad-walkthrough` is a guided human code review. It reads a change, organizes it into a readable narrative grouped by concern, and walks you through one block at a time at your own pace. You can pause on any block to ask questions, edit code, run checks, or see the feature live, and a block finishes only when you say so.
 
 :::note[Human review]
-This skill helps a human understand and verify code. Automated agentic review happens during [`bmad-build`](build-a-change.md) or via [`bmad-code-review`](review-a-change.md).
+This skill helps a human understand and verify code. Automated agentic review happens during [`bmad-agent-dev`](build-a-change.md) or via [`bmad-code-review`](review-a-change.md).
 :::
 
 ## When to Use It
 
 Invoke `/bmad-walkthrough` (or ask [Amelia](../agents/amelia-dev.md) for a walkthrough) and point it at a commit, pull request, branch, file, or directory. Common moments to use it:
 
-- After [`bmad-build`](build-a-change.md) finishes, when you want to verify how the code works before opening a PR
+- After [`bmad-agent-dev`](build-a-change.md) finishes, when you want to verify how the code works before opening a PR
 - Reviewing a pull request that spans more than a handful of files
 - Onboarding onto unfamiliar code or a branch someone else wrote
 
 ## How It Runs
 
-1. During orientation, it reads the target alongside any linked build plan, spec, PR description, and commit messages so it explains why the change exists before moving into code.
+1. During orientation, it reads the target alongside any linked result receipt, spec, legacy build plan, PR description, and commit messages so it explains why the change exists before moving into code.
 2. It writes a structured review narrative grouped by concern (intent, broad strokes, logical slices, then peripheral edits) rather than dumping files alphabetically, placing an append-only review log beside it inside `walkthrough-<slug>/` in your active initiative folder (or your output folder when no initiative is active).
 3. It presents one interactive block at a time with a clickable link into the narrative and suggests one to three helpful moves for that block, waiting until you are ready to move on.
 
@@ -43,4 +43,4 @@ Your team can add, replace, or remove walkthrough moves anytime by invoking `bma
 
 ## What It Is Not
 
-`bmad-walkthrough` does not replace [`bmad-code-review`](review-a-change.md) or the self-review inside `bmad-build`. It does not score finding severity or issue a pass/fail verdict; it gives you clear understanding and hands-on control over the code.
+`bmad-walkthrough` does not replace [`bmad-code-review`](review-a-change.md) or the self-review inside `bmad-agent-dev`. It does not score finding severity or issue a pass/fail verdict; it gives you clear understanding and hands-on control over the code.

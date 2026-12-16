@@ -44,11 +44,12 @@ jobs:
       - name: Lint, validate, test
         run: uv run --frozen pre-commit run --all-files --show-diff-on-failure
 
-      - name: Help freshness gate (PR)
+      - name: Help & diagram freshness gates (PR)
         if: github.event_name == 'pull_request' && runner.os == 'Linux'
         run: |
           git fetch --no-tags origin "${{ github.base_ref }}"
           uv run --frozen python tools/check_help_freshness.py --base-ref "origin/${{ github.base_ref }}"
+          uv run --frozen python tools/check_diagram_freshness.py --base-ref "origin/${{ github.base_ref }}"
 
   docs-site:
     if: github.event.action != 'edited' || github.event.changes.base != null

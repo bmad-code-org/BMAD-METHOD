@@ -23,7 +23,7 @@ persistent_facts = []
 # empty for none.
 on_complete = ""
 
-# Where originals are kept, so notes can link them by a relative path.
+# Where sources are kept, so notes can link them by a relative path.
 raw_folder = "{output_folder}/raw"
 
 # Where a note goes when the caller, the work in progress and the template

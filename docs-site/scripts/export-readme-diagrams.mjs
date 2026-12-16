@@ -28,7 +28,7 @@
  *     --screenshot="$PWD/docs/images/bmad-delivery-loop.png" "file://$PWD/.tmp-diagram.html" && rm .tmp-diagram.html
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromHtml } from 'hast-util-from-html';
@@ -186,5 +186,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const target = join(REPO_ROOT, out);
     writeFileSync(target, svg);
     console.log(`wrote ${out}`);
+
+    const sidecarSource = join(SITE_ROOT, 'src', 'diagrams', `${diagram}.txt`);
+    if (existsSync(sidecarSource)) {
+      const sidecarOut = out.replace(/\.svg$/i, '.txt');
+      writeFileSync(join(REPO_ROOT, sidecarOut), readFileSync(sidecarSource, 'utf8'));
+      console.log(`wrote ${sidecarOut}`);
+    }
   }
 }

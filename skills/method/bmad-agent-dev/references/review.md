@@ -1,54 +1,30 @@
-# Reviewing a change
+{% if workflow.review != "none" %}
+# Code Review Protocol
 
-The outcome is a reviewed change and a user who knows whether another pass is worth their time.
+Inspect the diff with fresh eyes to catch real defects the author missed, leaving repository files untouched and without invoking skills or spawning subagents.
 
-{{ workflow.review_before }}
+**Core rule for every reviewer:** An adequate change needs no findings, and do not stop at diff hunks or stop early once you find an issue. Trace changed behavior, contracts, and shared state through callers and consumers until every affected path is checked, naming the exact code provably affected rather than speculating.
 
-## Which review
+## Review Pass
 
-| The change | Review | Who fixes |
-|---|---|---|
-| The one `bmad-build` just built | the review inside the build | the build fixes clear findings itself |
-| A plan a build left at `built`, wanting another pass | `bmad-build` on that plan again | the build |
-| A `done` ticket, a PR, a branch, a commit range, uncommitted work, code no build produced | `bmad-code-review` | what the user chooses |
-| A change a person has to understand and accept | WALKTHROUGH | the person finds; nothing is fixed unless asked |
-| A whole finished epic | `bmad-retrospective` | nothing; it proposes action items |
+1. **Cold diff pass:** Before opening a spec or ticket path, read every diff hunk (including untracked files) and its full enclosing function, judging correctness, regressions, and design on the code's own merits without framing bias. Check that every deleted or replaced guard or invariant is still enforced, and grep changed symbols out to callers, callees, and consumers.
+2. **Contract and standards pass:** When a spec, ticket, or intent path applies to your focus, read it next alongside `AGENTS.md` and base-branch `REVIEW.md` (or `.github/copilot-instructions.md`), plus any extra files needed to verify completeness, contract drift, and behavior tests. Spec silence does not excuse broken user-facing behavior.
 
-`bmad-code-review` right after a thorough build review of the same change repeats that review.
+## Fix-Round Re-Review
 
-## The two depths
+When verifying fixes from a prior review, skip the two-pass review above: check only whether each prior finding is addressed (`file:line`) and whether the fix diff introduces new breakage, without re-auditing untouched hunks.
 
-`quick` is one reviewer. `thorough` is four independent reviewers, called lenses, on the same diff; it costs several times more and can take half an hour or longer.
+## Bar and Scope
 
-## Another pass, and when to stop
+- **No quota, matched rigor:** Prefer zero findings over noise. Skip style or rules already enforced by repository checks, drop speculative edge cases relying on contrived or impossible caller states, and match the rigor of the surrounding codebase rather than demanding heavier patterns than it uses.
+- **Verify before reporting:** Before reporting a candidate defect, check surrounding code and callers for an existing guard that disproves it. Report only defects verified in live code (`file:line`, realistic trigger, provably affected callers/consumers, and minimal fix), listing contract/spec gaps before code defects when both exist.
+- **Scope boundary:** Stay bounded to the diff and affected callers; do not audit untouched code. Only if tracing a caller exposes a concrete, high-impact pre-existing bug unrelated to the diff, append one optional `Incidental` note outside your findings; omit it otherwise.
+{% if workflow.extra_review_lenses %}
 
-Another pass is worth it after material fixes, or when an unattended run set `followup_review_recommended`. The depth a build ran at, skipped included, was the user's choice and is no reason by itself.
+## Project checks
 
-Stop when the findings are mostly minor notes about unlikely corner cases. Real findings on a third pass point outside the change, at a weak ticket, a weak design, or unclear rules in AGENTS.md: say so.
+Also check these project-specific rules (`file:` entries name paths or globs under `{project-root}` to read):
 
-## Running `bmad-code-review`
-
-- **Target.** A PR, commit, branch, commit range, staged or uncommitted changes, a pasted diff, files, or a plan.
-- **Intent.** Hand it the ticket, the plan, or the user's own words on what the change is for; with no intent the reviewers can only judge the diff against itself.
-- **In another session.** When the review runs in a session the user is not watching, such as a worker you start or one started through an orchestration skill, add "don't ask questions" to the invocation. The model there cannot tell that nobody will answer, and without those words it stops and waits. With them it applies every clear fix without asking and lists the decisions that need the user first in its report.
-- **No fixing.** `no-code` makes it review by inspection only and write up the findings for a coding agent to fix.
-
-## What comes back
-
-Findings come back as patch, decision needed or defer. With a plan they are appended to its `## Code Review` section; without one they stay in the chat. The review never changes a ticket's `status`.
-
-## When it is slow
-
-- `thorough` takes long by design: offer `quick`.
-- Many rules in AGENTS.md or very large source files slow every reviewer.
-- A host with no subagents, or one that runs them one at a time, makes a review take far longer or read worse.
-
-## Changing review for good
-
-To change a review default for good (depth, lenses, whether it asks), invoke the `bmad-customize` skill on the skill concerned.
-
-## Hand back
-
-After the review's own summary, say whether another pass is worth it.
-
-{{ workflow.review_after }}
+{{ workflow.extra_review_lenses }}
+{% endif %}
+{% endif %}

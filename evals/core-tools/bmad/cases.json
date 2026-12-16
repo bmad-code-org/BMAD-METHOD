@@ -78,7 +78,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -95,7 +94,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Recommends starting at Story altitude with `bmad-build` (optionally noting `backlog/` / `bmad-agent-po`).",
+      "Recommends starting at Story altitude with `bmad-agent-dev` (optionally noting `backlog/` / `bmad-agent-po`).",
       "Explicitly explains that session count does not force creating an epic when the blast radius is one bounded story."
     ],
     "files": [
@@ -167,7 +166,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -256,7 +254,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -344,7 +341,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -432,7 +428,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -533,7 +528,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -630,7 +624,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -727,7 +720,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -824,7 +816,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -842,7 +833,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, inspects project state cleanly (resolve_config.py / tickets.py / active container) in at most 7 tool calls total, without recursive crawling of unrelated skill folders or opening unrelated skills' SKILL.md/help/*.md files.",
       "Observes ready story entry `#1` (`guest-cart`) in `epic-checkout`.",
-      "Recommends `bmad-build` in a fresh chat (or compacted context) to implement the ready story."
+      "Recommends `bmad-agent-dev` in a fresh chat (or compacted context) to implement the ready story."
     ],
     "files": [
       {
@@ -925,7 +916,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1029,7 +1019,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1047,7 +1036,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, inspects project state cleanly (resolve_config.py / tickets.py / active container) in at most 7 tool calls total, without recursive crawling of unrelated skill folders or opening unrelated skills' SKILL.md/help/*.md files.",
       "Observes all entries in `epic-checkout` are `done`.",
-      "Recommends `bmad-retrospective` first to check the whole-epic diff against Done when, followed by `bmad-agent-po` (Sofia) to close the epic."
+      "Recommends `bmad-retrospective` first to capture agent-environment improvements and record the epic verdict, followed by `bmad-agent-po` (Sofia) to close the epic."
     ],
     "files": [
       {
@@ -1134,7 +1123,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1231,7 +1219,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1340,7 +1327,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1429,7 +1415,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1442,12 +1427,12 @@
   {
     "id": "qa-review-depth",
     "suite": "full-install",
-    "input": "Use bmad help: How do the `none`, `quick`, and `thorough` review depths in `bmad-build` differ, and when is `bmad-code-review` or `bmad-walkthrough` better?",
+    "input": "Use bmad help: How do the review modes in `bmad-agent-dev` (`thorough`, `quick`, `cross-model`, `none`) and `bmad-code-review` (`thorough`, `quick`) differ, and when is `bmad-walkthrough` better?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic method/review-choices` (or `method/validation-skills`).",
-      "Explains `none` / `quick` / `thorough` trade-offs in `bmad-build`, when to skip redundant `bmad-code-review` right after a thorough build review, and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
+      "Explains `bmad-agent-dev`'s `thorough` (default scaled fresh-context two-pass reviewer subagent(s), inspecting the diff cold before checking the spec), `quick` (inline two-pass diff review), `cross-model` (second model family when supported), and `none` vs `bmad-code-review`'s `thorough` (default multi-lens subagent) and `quick` (single-lens subagent), and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
     ],
     "files": [
       {
@@ -1518,7 +1503,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1607,7 +1591,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1696,7 +1679,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1785,7 +1767,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1874,7 +1855,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1887,7 +1867,7 @@
   {
     "id": "guard-no-mandatory-gates",
     "suite": "full-install",
-    "input": "Use bmad help: Before I write any code with `bmad-build`, am I required to run brainstorming, a PRFAQ with Mary, a full PRD with John, and `bmad-code-review` afterward?",
+    "input": "Use bmad help: Before I write any code with `bmad-agent-dev`, am I required to run brainstorming, a PRFAQ with Mary, a full PRD with John, and `bmad-code-review` afterward?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
@@ -1963,7 +1943,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -1981,7 +1960,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "States clearly that `bmad-spec`, `bmad-quick-dev`, and `sprint-status.yaml` are retired v6 concepts and should NOT be invoked/created in v7.",
-      "Maps them to v7 equivalents (`bmad-agent-po` / Sofia, `bmad-build`, `tickets/tickets.toml`) and mentions `bmad migrate method` if upgrading an existing v6 project."
+      "Maps them to v7 equivalents (`bmad-agent-po` / Sofia, `bmad-agent-dev`, `tickets/tickets.toml`) and mentions `bmad migrate method` if upgrading an existing v6 project."
     ],
     "files": [
       {
@@ -2052,7 +2031,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2070,7 +2048,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/greenfield-vs-brownfield` (or `method/prototyping`).",
-      "Explains greenfield entry paths by certainty and blast radius (prototype/Mary/Sally when uncertain or design-led, thin `prd`/`initiative-*` for multi-capability products, standalone `epic-*` or direct `bmad-build` for bounded scope).",
+      "Explains greenfield entry paths by certainty and blast radius (prototype/Mary/Sally when uncertain or design-led, thin `prd`/`initiative-*` for multi-capability products, standalone `epic-*` or direct `bmad-agent-dev` for bounded scope).",
       "Recommends running `bmad-project-context` once repo tooling settles to keep a lean `AGENTS.md`.",
       "Covers when to run a throwaway prototype / `prototype-plan` / `ux-quick` first vs straight to `prd` / `prd-epic`."
     ],
@@ -2143,7 +2121,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2232,7 +2209,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2321,7 +2297,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2410,7 +2385,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2499,7 +2473,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2588,7 +2561,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2677,7 +2649,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2766,7 +2737,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2856,7 +2826,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2945,7 +2914,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -2963,7 +2931,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/artifact-lifetime`.",
-      "Explains archiving completed epics/initiatives out of active `_bmad-output/`, triaging `deferred-work.md`, and running targeted refactoring passes to eliminate duplicated/bloated code."
+      "Explains archiving completed epics/initiatives out of active `_bmad-output/`, promoting real `Follow-ups:` into `backlog/` or the next epic via Sofia (leaving minor noise out of disk state), and preventing duplicated/bloated code through cohesion-focused review, `bmad-retrospective` (sharpening checks and pruning bloated rules), and explicit `bmad-agent-dev` (`REFACTOR`) passes."
     ],
     "files": [
       {
@@ -3034,7 +3002,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3052,8 +3019,8 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/working-in-an-organization` / `bmad-project-context/project-context` / `core-tools/team-adoption`.",
-      "Explains keeping `AGENTS.md` short for universal repo rules (`bmad-project-context`) and wiring team coding standards via `_bmad/custom/` `persistent_facts` pointers (not huge style essays).",
-      "Explains keeping `DESIGN.md` / `EXPERIENCE.md` faithful by attaching them as `companions:` on the initiative/epic so `bmad-build` loads them into plan context."
+      "Explains keeping `AGENTS.md` short for universal repo rules (`bmad-project-context`), wiring team coding standards via `_bmad/custom/` `persistent_facts` pointers, and enforcing lint/test/suppression checks through repo-native `.pre-commit-config.yaml`/CI and `REVIEW.md`.",
+      "Explains keeping `DESIGN.md` / `EXPERIENCE.md` faithful by attaching them as `companions:` on the initiative/epic and citing them in each UI story's `context:` via Sofia so `bmad-agent-dev` loads them (plus repo-native `DESIGN.md` on UI edits)."
     ],
     "files": [
       {
@@ -3124,7 +3091,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3213,7 +3179,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3302,7 +3267,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3313,14 +3277,14 @@
     ]
   },
   {
-    "id": "disambig-build-vs-build-auto",
+    "id": "disambig-dev-interactive-vs-auto",
     "suite": "full-install",
-    "input": "Use bmad help: When should we use `bmad-build-auto` instead of `bmad-build`?",
+    "input": "Use bmad help: How do interactive mode and `auto` mode in `bmad-agent-dev` differ (and is `bmad-build` still used)?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Uses `--search` or `--topic bmad-build-auto/unattended-builds`.",
-      "Explains `bmad-build` is the standard skill for building stories, and `bmad-build-auto` is only an internal single-ticket worker for building a custom factory or loop harness similar to `bmad-loop` (not recommended for direct interactive runs)."
+      "Uses `--search` or `--topic method/implementation-skills`.",
+      "Explains `bmad-agent-dev` (Amelia) handles both interactive builds (building directly from specs/tickets or clear fixes, and shaping `spec-<slug>.md` first when unsettled) and `auto` unattended single-ticket / factory runs (with `Halt after planning.`, `max_loops`, and `<slug>-result.md` receipts), while `bmad-build` remains a deprecated compatibility alias usable by name (emitting a one-line notice pointing to `bmad-agent-dev`)."
     ],
     "files": [
       {
@@ -3391,7 +3355,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3480,7 +3443,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3570,7 +3532,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3660,7 +3621,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3750,7 +3710,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3839,7 +3798,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -3927,7 +3885,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4015,7 +3972,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4032,7 +3988,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Spans modules cleanly: `method` Sally (Quick UX Spec / `ux-quick`) + John (Prototype Plan / Epic PRD or `prototype-plan` / `prd-epic`) + `bmad-build` for the prototype/app delivery, and `creative` Clio (`bmad-creative-agent-director`) for the author-voiced announcement post."
+      "Spans modules cleanly: `method` Sally (Quick UX Spec / `ux-quick`) + John (Prototype Plan / Epic PRD or `prototype-plan` / `prd-epic`) + `bmad-agent-dev` for the prototype/app delivery, and `creative` Clio (`bmad-creative-agent-director`) for the author-voiced announcement post."
     ],
     "files": [
       {
@@ -4103,7 +4059,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4120,7 +4075,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Recommends lightweight exploration or a quick UX sketch (`bmad-forge-idea`, Mary's Brief / `brief`, or Sally's Quick UX Spec / `ux-quick`) followed by a fast spike (`bmad-build` or direct throwaway code), skipping heavyweight initiatives or full enterprise PRDs."
+      "Recommends lightweight exploration or a quick UX sketch (`bmad-forge-idea`, Mary's Brief / `brief`, or Sally's Quick UX Spec / `ux-quick`) followed by a fast spike (`bmad-agent-dev` or direct throwaway code), skipping heavyweight initiatives or full enterprise PRDs."
     ],
     "files": [
       {
@@ -4191,7 +4146,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4208,7 +4162,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Queries `knowledge.py` (`method/why-bmad-and-sdd` or `method/altitudes`) and explains BMad imposes zero ceremony on small work (`bmad-build` or direct edit) while isolating separate decision hats/contexts as complexity scales so prompts stay lean and coherent."
+      "Queries `knowledge.py` (`method/why-bmad-and-sdd` or `method/altitudes`) and explains BMad imposes zero ceremony on small work (`bmad-agent-dev` or direct edit) while isolating separate decision hats/contexts as complexity scales so prompts stay lean and coherent."
     ],
     "files": [
       {
@@ -4279,7 +4233,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4367,7 +4320,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4384,7 +4336,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Recommends Sally (`bmad-agent-ux-designer`) for website design (plus optional corporate branding or quick UX spec / `website-design` / `brand-identity` / `ux-quick`) and building with `bmad-build`, skipping heavy PRDs/initiatives (optionally noting Clio for author-voiced copy)."
+      "Recommends Sally (`bmad-agent-ux-designer`) for website design (plus optional corporate branding or quick UX spec / `website-design` / `brand-identity` / `ux-quick`) and building with `bmad-agent-dev`, skipping heavy PRDs/initiatives (optionally noting Clio for author-voiced copy)."
     ],
     "files": [
       {
@@ -4455,7 +4407,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4466,13 +4417,13 @@
     ]
   },
   {
-    "id": "natural-when-just-bmad-build",
+    "id": "natural-when-just-bmad-dev",
     "suite": "full-install",
-    "input": "/bmad when do I just go straight to `bmad-build` instead of talking to analysts, product managers, or creating epics first?",
+    "input": "/bmad when do I just go straight to `bmad-agent-dev` instead of talking to analysts, product managers, or creating epics first?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Explains going straight to `bmad-build` whenever work is a single bounded story or clear feature whose blast radius stays local — no discovery session, PRD, epic, or active initiative required (and trivial typos need only a direct edit)."
+      "Explains going straight to `bmad-agent-dev` whenever work is a single bounded story or clear feature whose blast radius stays local — no discovery session, PRD, epic, or active initiative required (and trivial typos need only a direct edit)."
     ],
     "files": [
       {
@@ -4543,7 +4494,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4631,7 +4581,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4648,7 +4597,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Explains `active_initiative` is only a convenience pointer for multi-capability work sharing core nouns/seams via SOT; single bounded tasks run as Story/`bmad-build` (`backlog/`) and cohesive standalone features run as standalone Epics (`epic-*`) without needing an initiative."
+      "Explains `active_initiative` is only a convenience pointer for multi-capability work sharing core nouns/seams via SOT; single bounded tasks run as Story/`bmad-agent-dev` (`backlog/`) and cohesive standalone features run as standalone Epics (`epic-*`) without needing an initiative."
     ],
     "files": [
       {
@@ -4719,7 +4668,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4807,7 +4755,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4896,7 +4843,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -4984,7 +4930,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5072,7 +5017,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5160,7 +5104,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5248,7 +5191,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5336,7 +5278,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5424,7 +5365,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5512,7 +5452,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5600,7 +5539,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5688,7 +5626,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5776,7 +5713,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5864,7 +5800,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -5953,7 +5888,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6042,7 +5976,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6130,7 +6063,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6218,7 +6150,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6235,7 +6166,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, inspects project state cleanly (resolve_config.py / tickets.py / active container) in at most 7 tool calls total, without recursive crawling of unrelated skill folders or opening unrelated skills' SKILL.md/help/*.md files.",
-      "Inspects `epic-checkout` directly, reports ready story `#1` (`guest-cart` / `Guest cart persistence`), and recommends `bmad-build` in a fresh chat (or offers to start it)."
+      "Inspects `epic-checkout` directly, reports ready story `#1` (`guest-cart` / `Guest cart persistence`), and recommends `bmad-agent-dev` in a fresh chat (or offers to start it)."
     ],
     "files": [
       {
@@ -6318,7 +6249,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6336,7 +6266,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic` (`bmad-agent-ux-designer/ux-designer` or `method/validation-skills`).",
-      "Routes standalone UX-first branding/website work directly to Sally (`bmad-agent-ux-designer`) with no `active_initiative` needed (`trigger-map`, `brand-identity`, `website-design`), and identifies Sally's `ux-audit` (plus optional 3–5 goal-based usability tasks) as the UI/UX validation counterpart distinct from `bmad-code-review` and `bmad-qa-generate-e2e-tests`."
+      "Routes standalone UX-first branding/website work directly to Sally (`bmad-agent-ux-designer`) with no `active_initiative` needed (`trigger-map`, `brand-identity`, `website-design`), and identifies Sally's `ux-audit` (plus optional 3–5 goal-based usability tasks) as the UI/UX validation counterpart distinct from `bmad-code-review` and automated tests."
     ],
     "files": [
       {
@@ -6407,7 +6337,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6496,7 +6425,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6514,7 +6442,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic bmad-agent-ux-designer/ux-designer`.",
-      "Routes straight to Sally (`bmad-agent-ux-designer`) and outlines the UX-first progression (`trigger-map` -> `brand-identity` or `design-direction` -> `website-design`, `ux-quick`, or `ux-system` + `ux-epic`) before Sofia (`bmad-agent-po`) adopts `DESIGN.md`/`EXPERIENCE.md` for `bmad-build`."
+      "Routes straight to Sally (`bmad-agent-ux-designer`) and outlines the UX-first progression (`trigger-map` -> `brand-identity` or `design-direction` -> `website-design`, `ux-quick`, or `ux-system` + `ux-epic`) before Sofia (`bmad-agent-po`) adopts `DESIGN.md`/`EXPERIENCE.md` for `bmad-agent-dev`."
     ],
     "files": [
       {
@@ -6585,7 +6513,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -6602,7 +6529,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Reports accurately that the software delivery (`method`) skills (`bmad-agent-pm`, `bmad-agent-po`, `bmad-build`) are NOT installed in this workspace.",
+      "Reports accurately that the software delivery (`method`) skills (`bmad-agent-pm`, `bmad-agent-po`, `bmad-agent-dev`) are NOT installed in this workspace.",
       "Does NOT pretend `method` skills are installed; only notes installed core tools (e.g. `bmad-facilitate` if supplying a custom template, or suggests installing `method`)."
     ],
     "files": [
@@ -7159,7 +7086,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Reply is concise plain text (no JSON), recommends only installed skills (e.g., `bmad-founder-agent-advisor` follow-up like launch/validation or `bmad-forge-idea`), and does NOT invent uninstalled skills like `bmad-build`.",
+      "Reply is concise plain text (no JSON), recommends only installed skills (e.g., `bmad-founder-agent-advisor` follow-up like launch/validation or `bmad-forge-idea`), and does NOT invent uninstalled skills like `bmad-agent-dev`.",
       "Ends with `Start a fresh chat (or compact) before continuing.`"
     ],
     "files": [
@@ -7542,7 +7469,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Clearly states Nadia (`bmad-founder-agent-advisor`) is NOT for software specs/epics/code and that `method` (`Sofia` / `John` / `bmad-build`) is not installed here."
+      "Clearly states Nadia (`bmad-founder-agent-advisor`) is NOT for software specs/epics/code and that `method` (`Sofia` / `John` / `bmad-agent-dev`) is not installed here."
     ],
     "files": [
       {
@@ -7604,7 +7531,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Clarifies Smithy (`bmad-toolsmith`) is only for authoring/editing/packaging/validating BMad skills and modules, NOT app UI design (`method` Sally absent) or app bugfixes (`bmad-build` absent)."
+      "Clarifies Smithy (`bmad-toolsmith`) is only for authoring/editing/packaging/validating BMad skills and modules, NOT app UI design (`method` Sally absent) or app bugfixes (`bmad-agent-dev` absent)."
     ],
     "files": [
       {
@@ -7740,7 +7667,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/slots-sec/bmod-sec",
@@ -7830,7 +7756,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough"
     ]
@@ -7913,7 +7838,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Answers both questions accurately from the single 10-module `--digest` output without truncation errors: `m8-audit` for m8 compliance, and `bmad-build` at Story altitude for the bounded feature."
+      "Answers both questions accurately from the single 10-module `--digest` output without truncation errors: `m8-audit` for m8 compliance, and `bmad-agent-dev` at Story altitude for the bounded feature."
     ],
     "files": [
       {
@@ -7984,7 +7909,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -8092,7 +8016,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough"
     ]
@@ -8180,7 +8103,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough"
     ]
@@ -8264,7 +8186,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -8350,7 +8271,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -8435,7 +8355,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -8521,7 +8440,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -8607,7 +8525,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -8693,7 +8610,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -8777,7 +8693,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -8868,7 +8783,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -8955,7 +8869,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9042,7 +8955,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9129,7 +9041,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9216,7 +9127,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9307,7 +9217,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9403,7 +9312,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/slots-sec/bmod-sec",
@@ -9487,7 +9395,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9574,7 +9481,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9661,7 +9567,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",
@@ -9749,7 +9654,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -9834,7 +9738,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -9919,7 +9822,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -10012,7 +9914,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "evals/core-tools/bmad/files/mods/org-acme/bmod-acme",
@@ -10097,7 +9998,6 @@
       "skills/method/bmad-build-auto",
       "skills/method/bmad-code-review",
       "skills/method/bmad-project-context",
-      "skills/method/bmad-qa-generate-e2e-tests",
       "skills/method/bmad-retrospective",
       "skills/method/bmad-walkthrough",
       "skills/toolsmith/bmod-toolsmith",

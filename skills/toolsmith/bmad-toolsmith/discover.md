@@ -15,17 +15,18 @@ These settle a skill:
 - The phrases a user would type to reach it, and the nearby requests it must stay quiet on.
 - What it runs on, and where the know-how lives that a model would not have, the corrections the user keeps making included.
 - Where it will run: the user's own agent and model, an organisation whose harness and model are known, or people whose model is unknown.
-- Whether the output can be checked objectively.
+- Whether the output can be checked objectively. When the consumer is a coding agent, QA verifier, or compliance reviewer acting on specs, requirements, policies, or acceptance criteria, propose EARS and pragmatic ASD-STE100 as the output contract (keep them out of persuasive, narrative, or creative outputs).
 
 Name only the one shape the answers reach; an agent that writes documents also names the document template:
 
-- A person talking something through until a document comes out is a document template, alone or carried by an agent. Settle here whether it stands alone or an agent carries it. A template alone needs only the document, its reader, a real example, who offers it and where it goes; the rest of this section and Registration are skipped.
+- A person talking something through until a document comes out: propose the smallest fit — a document template alone, then an agent carrying templates, and a skill only when coaching cannot do the job. Settle here whether a template stands alone or an agent carries it. A template alone needs only the document, its reader, a real example, who offers it and where it goes; skip the rest of this section and Registration.
 - A persona with a menu is an agent.
 - Memory across sessions is a memory agent: used daily for a month, its thirtieth session would differ from the first. "Nice if it remembered" is a stateless agent with `persistent_facts`. For a memory agent, also ask: will the owner hand it material to keep, teach it new capabilities, have it work on a schedule with nobody present, and does it own or tend anything beyond its memory that people or other agents rely on and that must outlive it? The answers set its files in the plan.
 - Mostly deterministic work is a script-backed utility.
+- A rendered skill or rendered agent only when the user asks for one, because Jinja rendering adds renderer coupling and maintenance overhead over plain `customize.toml` unless teams must swap prose inside steps or capabilities.
 - Anything else is a plain skill.
 
-How customizable it is follows who runs it. A skill for the user alone ships no `customize.toml`, and an agent keeps only its persona and activation steps there. Declare more only when other people or teams will run it and want it to behave differently. Build a rendered skill or rendered agent only when the user asks for one.
+How customizable it is follows who runs it. A skill for the user alone ships no `customize.toml`, and an agent keeps only its persona and activation steps there. Declare more only when other people or teams will run it and want it to behave differently.
 
 Push back where the idea is thin:
 
@@ -34,7 +35,6 @@ Push back where the idea is thin:
 - A constraint a script could check belongs in a script.
 - What input would break it?
 - What should it require or recommend from the installed skills?
-- Does a person talk this through and a document come out? Propose the smallest fit: a template alone, then an agent with templates, a skill only when coaching cannot do the job.
 
 A skill whose job is to hold what the user would otherwise type every time (a format, a preference, a persona) is warranted by that alone. Do not test whether the model can follow it when told.
 
@@ -58,7 +58,15 @@ The guess is a single-skill module: its own `bmod.toml` (`[bmod]`, `[skill]`, `[
 
 ## Module plan
 
-When the user is building several skills that ship together, settle the module before any one skill. Load `shapes/multi-skill-module/shape.md` for what the plan holds, present it, wait for a yes, and record it as below with `<name>` as `bmod-<code>`. Then run this discovery for each member in the plan's build order, one at a time; what the module plan settled is not asked again.
+When the user is building several skills that ship together, present **The module plan** and wait for approval before discovering any member (do not load `shapes/multi-skill-module/shape.md` until member scaffolding):
+
+- The code, and the folder the record and its members will live in.
+- Each member: its name, one line on what it gets done, and its shape.
+- The config questions shared across members (`key`, `prompt`, `default`, `scope`) and which members read each; one question serves every member that reads the value.
+- The roster: each agent member's `name`, `title`, and `icon`, plus any party-mode group the user wants.
+- The build order: a member others invoke comes first.
+
+Record the approved module plan as below with `<name>` as `bmod-<code>`. Then run discovery for each member in build order without re-asking settled items; the first member's execution plan adds the record, and every member joins `bmod-<code>` directly.
 
 ## The Smithy execution plan
 
@@ -84,6 +92,6 @@ Present it under that title, and wait for a yes or changes:
 
 A plan for a template alone holds only the document and its reader, the template id, where the file goes and who offers it; approval records it as below and loads `shapes/document-template/shape.md` in place of an approach.
 
-Approval sets `{target}` and fixes the execution plan. Record it: write `{reports_folder}/<name>-build/plan.md`, holding the plan as approved and, under `## Rests on`, one line per discovery answer it rests on. Without `_bmad/` there is no reports folder; the plan stays in the conversation.
+Approval sets `{target}` and fixes the execution plan. Record it in `{reports_folder}/<name>-build/plan.md` (if `{reports_folder}` left context, recover it via `SKILL.md` activation steps 1 and 5: `resolve_customization.py --key workflow` and `resolve_config.py --key core.output_folder`; without `_bmad/` the plan stays in the conversation), holding the approved plan and, under `## Rests on`, one line per discovery answer it rests on.
 
-Later files read the plan back from that file when the conversation no longer holds it, work from it without re-asking, and bring the user any change to what the skill does or how it sounds; a change the user approves is edited into the file. Then load `approaches/<approach>.md`.
+Then load `approaches/<approach>.md`.

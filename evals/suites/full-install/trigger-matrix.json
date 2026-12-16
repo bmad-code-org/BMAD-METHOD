@@ -201,7 +201,7 @@
   },
   {
     "query": "build story 1.2",
-    "expect": "bmad-build"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "slice this program charter into initiatives",
@@ -256,7 +256,7 @@
     "expect": "bmad-agent-dev"
   },
   {
-    "query": "build the ready tickets in this epic unattended while I am away",
+    "query": "run story 2.3 unattended in auto mode while I step away",
     "expect": "bmad-agent-dev"
   },
   {
@@ -293,15 +293,15 @@
   },
   {
     "query": "implement story 1.3",
-    "expect": "bmad-build"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "fix the bug where login redirects to a blank page",
-    "expect": "bmad-build"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "add end-to-end tests for the checkout flow",
-    "expect": "bmad-qa-generate-e2e-tests"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "what does this function do?",

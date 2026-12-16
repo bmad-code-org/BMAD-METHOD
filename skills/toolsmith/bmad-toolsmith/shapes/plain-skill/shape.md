@@ -1,6 +1,6 @@
 # Shape: plain skill
 
-A `SKILL.md` an agent follows, with references, scripts or assets only where the body would otherwise carry them.
+A `SKILL.md` an agent follows, with references, scripts or assets only where the body would otherwise carry them. Bare paths resolve from `{skill-root}`.
 
 ## Files
 
@@ -20,7 +20,7 @@ Before drafting, read `shapes/plain-skill/assets/sample-skill/SKILL.md`, a finis
 
 - The template carries the config call, the output path and the `bmad-customize` line, and `customize-template.toml` the standard keys: keep the steps this skill needs and add no key until a team asks for it.
 - A skill outside BMad has plain paths and no `_bmad/` scripts, `customize.toml`, `bmod.toml` or activation section.
-- Several operating modes get one reference each; one thing to do gets no router. A reference over about 100 lines opens with a table of contents.
-- No README, changelog or install notes inside the skill.
-- A script handles its own errors and says whether the agent runs it or reads it.
+- Give several operating modes one reference each; omit a router for a single-purpose skill. Open any reference over about 100 lines with a table of contents so the model can jump directly to the relevant section.
+- Omit README, changelog, and install notes from the skill folder so extra files do not ship with the skill or duplicate repository docs.
+- Have each script handle its own errors and exit non-zero with a reason, and state in `SKILL.md` whether the agent runs the script or reads it so the agent does not waste context reading script source.
 - The skill never saves, merges or falls back for its own customization; that is the `bmad-customize` skill's job.

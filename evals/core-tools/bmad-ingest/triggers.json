@@ -36,6 +36,22 @@
     "should_trigger": true
   },
   {
+    "query": "I have three customer call transcripts and a follow-up email thread in raw-calls/, ingest them and combine everything into one cited note",
+    "should_trigger": true
+  },
+  {
+    "query": "combine these two meeting recordings (kickoff.vtt and pricing-review.vtt) plus my voice memo into one clean note so I can see what changed",
+    "should_trigger": true
+  },
+  {
+    "query": "distill this pile of raw notes and slack threads about the checkout migration into cited notes, keeping the originals",
+    "should_trigger": true
+  },
+  {
+    "query": "ingest these four design review transcripts separately — keep them as separate notes only, no combined summary",
+    "should_trigger": true
+  },
+  {
     "query": "this PRD is 400 pages and agents choke on it, shard it into pieces they can navigate",
     "should_trigger": false
   },
@@ -69,6 +85,18 @@
   },
   {
     "query": "add a table of contents to the architecture doc so agents can find sections",
+    "should_trigger": false
+  },
+  {
+    "query": "synthesize these three Gemini Deep Research reports on payment gateways into a decision-ready recommendation with a primary pick",
+    "should_trigger": false
+  },
+  {
+    "query": "read these four customer interview transcripts and turn them directly into sprint stories and epic tickets",
+    "should_trigger": false
+  },
+  {
+    "query": "concatenate all five markdown specs in docs/legacy/ verbatim into one file without summarizing or dropping any text",
     "should_trigger": false
   }
 ]

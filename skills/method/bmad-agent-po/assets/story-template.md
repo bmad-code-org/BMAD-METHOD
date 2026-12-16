@@ -22,7 +22,7 @@ risk: [low|medium|high]
 
 ## Description
 
-[1–2 outcome sentences explaining how this story advances the epic without duplicating parent spec prose.]
+[What changes and where in the product, by the pyramid principle: lead with the main point, then group the supporting points under it, each group labelled. The reader has not read the epic and knows nothing about the project yet. Try to keep it under 300 tokens, for the reader's attention and the context window.]
 
 ## Requirements
 
