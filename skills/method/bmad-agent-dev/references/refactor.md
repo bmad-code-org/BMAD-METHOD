@@ -46,7 +46,7 @@ For `'Halt after planning.'` or orchestrator runs, read `{{ rendered("references
 {% endif %}
 {% endif %}
 {% if workflow.review != "none" %}
-   Prove any subtle or edge-case finding with a failing behavior test before adding guards, fix confirmed in-scope regressions, and on follow-up passes run a single scoped re-review over only the fix diff and prior findings.
+   Treat reviewer findings as unverified claims — confirm each against live code, prove any subtle or edge-case finding with a failing behavior test before adding guards, fix confirmed in-scope regressions, and on follow-up passes run a single scoped re-review over only the fix diff and prior findings.
 {% if workflow.mode == "interactive" %}
    If review surfaces an optional `Incidental` pre-existing bug outside scope, ask whether to ignore it, record it for later (`<slug>-result.md` or `deferred-work.md`), fix it now, or open a follow-up stacked PR.
 {% else %}

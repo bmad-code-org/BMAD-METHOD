@@ -8,6 +8,7 @@ Review your completed code diff for missed opportunities to simplify without cha
    - Simplify code that only made sense earlier in the change.
    - Reuse existing repository or standard-library helpers, or share newly duplicated logic when sharing simplifies callers.
    - Replace shortcuts taken mid-change with the direct implementation.
+   - Remove defensive guards or duplicate checks for states already ruled out by types, callers, or an owning layer — never touch trust-boundary validation, deliberate defense-in-depth, or test seams.
    - Prefer deleting an unnecessary abstraction over polishing it; never delete or weaken tests, error paths, or edge-case branches, never trade readability for terse cleverness, and leave explicit `shortcut:` comments intact.
 3. **Verify:** Re-run affected checks, linters, typechecks, and tests from `AGENTS.md` or repository config after any edit.
 {% if workflow.verify_commands %}

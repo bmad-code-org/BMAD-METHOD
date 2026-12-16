@@ -45,7 +45,7 @@ prompt = "Read `{skill-root}/references/refactor.md` fully and follow it."
 
 [[agent.menu]]
 code = "SIMPLIFY"
-description = "Clean up dead code, leftovers, and shortcuts in a working diff"
+description = "Clean up dead code, leftovers, unnecessary guards, and shortcuts in a working diff"
 prompt = "Read `{skill-root}/references/simplify.md` fully and follow it."
 
 [[agent.menu]]
