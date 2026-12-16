@@ -2358,15 +2358,20 @@ def _trace_scope_entries(
                     for item in expected_ids
                     if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", pvisible)
                 ]
-                if plan_file.name.endswith("-result.md"):
+                pbody_unfenced = "\n".join(_strip_fenced_lines(pbody_visible.splitlines()))
+                is_compact_receipt = plan_file.name.endswith("-result.md") or (
+                    bool(re.search(r"^[ \t]*##[ \t]+Verification & AC Proof\b", pbody_unfenced, re.M))
+                    and not re.search(r"^[ \t]*##[ \t]+Frozen Contract\b", pbody_unfenced, re.M)
+                )
+                if is_compact_receipt:
                     missing_plan_ctx = []
                 else:
                     plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
                     plan_ctx_norm = {_norm_ctx_path(p) for p in plan_ctx}
                     missing_plan_ctx = [p for p in ctx_list if _norm_ctx_path(p) not in plan_ctx_norm]
-                pbody_unfenced = "\n".join(_strip_fenced_lines(pbody_visible.splitlines()))
                 is_legacy_done = (
-                    t["state"] == "done"
+                    not is_compact_receipt
+                    and t["state"] == "done"
                     and "context" not in pfm
                     and not re.search(r"^[ \t]*##[ \t]+Frozen Contract\b", pbody_unfenced, re.M)
                 )

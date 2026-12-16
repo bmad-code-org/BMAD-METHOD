@@ -1605,7 +1605,10 @@ covers = ["R2", "R3"]
             r = run("mark", str(self.epic), ref, "done")
             self.assertEqual(r.returncode, 1, r.stdout)
             self.assertIn("empty", r.stderr)
-        self.assertEqual(sorted(p.name for p in self.initiative.rglob("*-plan.md")), [])
+        self.assertEqual(
+            sorted(p.name for pat in ("*-plan.md", "*-result.md") for p in self.initiative.rglob(pat)),
+            [],
+        )
 
     @unittest.skipIf(sys.platform == "win32", "Windows passes arguments as Unicode, so none is undecodable")
     def test_mark_with_an_undecodable_value_leaves_the_plan_unchanged(self):
@@ -4204,16 +4207,48 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(tr_ok["plan_coverage"][0]["missing_context"], [])
         self.assertEqual(tr_ok["plan_coverage"][0]["missing_ids"], [])
 
-        # Missing traced ID in *-result.md body still fails trace.
+        # Missing traced ID in *-result.md body fails trace both while built AND after marked done (not legacy_done).
+        for status in ("built", "done"):
+            result_path.write_text(
+                f'---\ntitle: "Emit receipt"\nticket: 1\nstatus: {status}\nbaseline_revision: "abc1234"\n---\n\n'
+                "## Verification & AC Proof\n\n| REQ-01 | src/a.py:1 | pytest | pass |\n",
+                encoding="utf-8",
+            )
+            tr_missing = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+            self.assertFalse(tr_missing["clean"], f"expected clean=False for status={status}")
+            self.assertNotIn("legacy_done", tr_missing["plan_coverage"][0])
+            self.assertEqual(tr_missing["plan_coverage"][0]["missing_ids"], ["INV-1", "OKR-1"])
+            self.assertEqual(tr_missing["plan_coverage"][0]["missing_context"], [])
+
+        # Clean done *-result.md passes trace without legacy_done.
         result_path.write_text(
-            '---\ntitle: "Emit receipt"\nticket: 1\nstatus: built\nbaseline_revision: "abc1234"\n---\n\n'
-            "## Verification & AC Proof\n\n| REQ-01 | src/a.py:1 | pytest | pass |\n",
+            '---\ntitle: "Emit receipt"\nticket: 1\nstatus: done\nbaseline_revision: "abc1234"\n---\n\n'
+            "## Verification & AC Proof\n\n| REQ-01, INV-1, OKR-1 | src/a.py:1 | pytest | pass |\n",
             encoding="utf-8",
         )
-        tr_missing = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
-        self.assertFalse(tr_missing["clean"])
-        self.assertEqual(tr_missing["plan_coverage"][0]["missing_ids"], ["INV-1", "OKR-1"])
-        self.assertEqual(tr_missing["plan_coverage"][0]["missing_context"], [])
+        tr_done = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertTrue(tr_done["clean"])
+        self.assertNotIn("legacy_done", tr_done["plan_coverage"][0])
+
+        # Resumed compact receipt saved at a legacy *-plan.md path passes without duplicating context: frontmatter
+        # and still enforces missing_ids when done.
+        legacy_resume = tk(ep) / "story-resume-plan.md"
+        legacy_resume.write_text(
+            '---\ntitle: "Resume"\nticket: 3\nstatus: done\nbaseline_revision: "abc1234"\n---\n\n'
+            "## Verification & AC Proof\n\n| REQ-01, INV-1, OKR-1 | src/b.py:1 | pytest | pass |\n",
+            encoding="utf-8",
+        )
+        (tk(ep) / "tickets.toml").write_text(
+            (tk(ep) / "tickets.toml").read_text(encoding="utf-8")
+            + '\n[[entry]]\nid = 3\ntype = "story"\ntitle = "Resume"\n'
+            'covers = ["REQ-01"]\ninvariants = ["INV-1"]\nokrs = ["OKR-1"]\ncontext = ["docs/spec.md"]\n',
+            encoding="utf-8",
+        )
+        tr_resumed = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        resumed_cov = next(item for item in tr_resumed["plan_coverage"] if item["plan"] == "story-resume-plan.md")
+        self.assertTrue(tr_resumed["clean"])
+        self.assertEqual(resumed_cov["missing_context"], [])
+        self.assertNotIn("legacy_done", resumed_cov)
 
         # Legacy *-plan.md left by deleted entry still reserves the slug for a new entry.
         (tk(ep) / "story-login-plan.md").write_text(

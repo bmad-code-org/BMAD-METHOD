@@ -55,9 +55,9 @@ bmad-agent-dev: Before implementation, I need one choice: which language should 
 You: Python 3. Make it a small old-school terminal program I can run locally, with no dependencies beyond the Python standard library.
 ```
 
-Your questions, answers, plan, and finished program will vary. Choose the behavior you want rather than copying the example answer verbatim.
+Your questions, answers, spec, and finished program will vary. Choose the behavior you want rather than copying the example answer verbatim.
 
-After you answer its questions, read the plan it proposes and approve it or ask for adjustments. The skill then writes the code and tests, reviews its own work, fixes any problems it catches, and shows you what changed.
+After you answer its questions, read the concise spec it shapes and either approve it to build (or run the fresh-session handoff command) or ask for adjustments. The skill then writes the code and tests, reviews its own work, fixes any problems it catches, and shows you what changed.
 
 ## Run the Mars Rover
 

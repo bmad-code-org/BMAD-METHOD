@@ -39,7 +39,7 @@ Next, run `bmad-retrospective` in a fresh chat (or ask [Amelia](../agents/amelia
 /bmad-retrospective 1
 ```
 
-The retrospective mines real session logs, build plans, `## Code Review` blocks, blockers, and VCS history to propose user-approved environment improvements (automated checks, `REVIEW.md`, `CONTRIBUTING.md`, pruning stale rules, leaner `AGENTS.md`, navigation, and tooling) and writes a compact `epic-<slug>-retrospective.md` inside the epic folder with a verdict (`accepted`, `accepted-with-open-items`, or `rejected`) without modifying ticket statuses. See [Finish an Epic](./finish-an-epic.md) for how the five self-improvement lenses and epic verdicts work.
+The retrospective mines real session logs, result receipts, specs, legacy build plans, `## Review` / `## Code Review` blocks, blockers, and VCS history to propose user-approved environment improvements (automated checks, `REVIEW.md`, `CONTRIBUTING.md`, pruning stale rules, leaner `AGENTS.md`, navigation, and tooling) and writes a compact `epic-<slug>-retrospective.md` inside the epic folder with a verdict (`accepted`, `accepted-with-open-items`, or `rejected`) without modifying ticket statuses. See [Finish an Epic](./finish-an-epic.md) for how the five self-improvement lenses and epic verdicts work.
 
 Once you have decided what to do with any action items, ask Sofia to close the epic:
 
@@ -88,7 +88,7 @@ Then you bring the update to Sofia:
 
 ## Follow-Up Findings
 
-Builds and code reviews fix verified in-scope defects right away. During a build, `bmad-agent-dev` reports genuine pre-existing bugs outside the current story as 1-line `Follow-ups:` bullets in its closing summary (no sidecar ledger). Standalone `bmad-code-review` records deferred items under `## Code Review` on ticket plans and appends `[Review][Defer]` entries to `deferred-work.md`.
+Builds and code reviews fix verified in-scope defects right away. When an interactive `bmad-agent-dev` review surfaces an optional incidental pre-existing bug outside the current story, Amelia asks whether to ignore it, record it in `<slug>-result.md` or `deferred-work.md`, fix it now, or spin a follow-up stacked PR (`auto` logs a 1-line `Follow-ups:` bullet). Standalone `bmad-code-review` records deferred items under `## Code Review` on result receipts or legacy plans and appends `[Review][Defer]` entries to `deferred-work.md`.
 
 Nothing turns a follow-up into a ticket automatically. When a follow-up matters, ask Sofia (`bmad-agent-po`) to file it in `backlog/` or fold it into the next epic; leave minor noise out of disk state.
 

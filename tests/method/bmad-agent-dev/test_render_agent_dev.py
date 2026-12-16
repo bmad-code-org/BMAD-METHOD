@@ -117,8 +117,6 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("Review (`thorough`)", build_text)
         self.assertIn(review_path.as_posix(), build_text)
         self.assertIn("up to 2 cycles", build_text)
-        self.assertIn("scoped re-review", build_text)
-        self.assertIn("deferred-work.md", build_text)
         self.assertIn("<slug>-result.md", build_text)
         self.assertNotIn("LIGHT", build_text)
         self.assertNotIn("HEAVY", build_text)
@@ -130,10 +128,8 @@ class DevAgentRenderTests(unittest.TestCase):
 
         shape_text = shape_path.read_text(encoding="utf-8")
         self.assertIn("spec-<slug>.md", shape_text)
-        self.assertIn("Fresh-session handoff", shape_text)
-        self.assertIn("/bmad-agent-dev <spec-path>", shape_text)
         self.assertIn(build_path.as_posix(), shape_text)
-        self.assertIn("installed skill visible in your skill list", shape_text)
+        self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), shape_text)
 
         review_text = review_path.read_text(encoding="utf-8")
         self.assertTrue(review_text.strip())
@@ -197,8 +193,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("plan_checkpoint", build_text)
         self.assertNotIn("shape.md", build_text)
         self.assertNotIn("stop and ask", build_text)
-        self.assertNotIn("ask whether to ignore it", build_text)
-        self.assertIn("Never expand scope", build_text)
+        self.assertNotIn("deferred-work.md", build_text)
         self.assertNotIn("Review (`quick`)", build_text)
 
         # Factory contract renders non-empty with result receipt schema in auto mode.
@@ -238,15 +233,13 @@ class DevAgentRenderTests(unittest.TestCase):
                     self.assertNotIn("review.md", build_text)
                     self.assertNotIn("Review (`", build_text)
                     self.assertNotIn("**Review Record:**", build_text)
-                    self.assertNotIn("scoped re-review", build_text)
                     self.assertNotIn("**Incidental bugs:**", build_text)
-                    self.assertIn("Repeat checks after fixes", build_text)
                     self.assertIn("## 3. Verify and Review\n", build_text)
                 else:
                     self.assertTrue(review_path.is_file())
                     self.assertIn(f"Review (`{review}`)", build_text)
                     self.assertIn("**Review Record:**", build_text)
-                    self.assertIn("scoped re-review", build_text)
+                    self.assertIn("**Incidental bugs:**", build_text)
                     self.assertIn(review_path.as_posix(), build_text)
                     if review == "cross-model":
                         self.assertIn("second model family", build_text)

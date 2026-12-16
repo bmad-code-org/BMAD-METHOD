@@ -124,7 +124,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |
 | `unknown` | An unresolved question that blocks the entry until answered and removed |
 | `refine` | Set `true` by default at epic inception so Sofia details every story into an approved Refined Story (`tickets/story-<slug>.md`, `refined: true`) before build pickup; omit only when explicitly opting to build straight from a bare entry |
-| `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on unrefined entries) and by orchestrators (ignored by legacy `bmad-build-auto`) |
+| `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on unrefined tickets with `refined: false` that have no existing `ready-for-dev` receipt yet; resumes directly on the next run) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 | `done_checkpoint` | Honored by `bmad-agent-dev` (flags for human sign-off at `built`) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 
 Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.

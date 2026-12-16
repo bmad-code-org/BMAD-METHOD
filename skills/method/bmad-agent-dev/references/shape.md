@@ -22,8 +22,8 @@ If recon shows the work needs deeper discovery, multi-story slicing, UX/design, 
 Once unresolved decisions clear:
 
 1. Write a concise spec at `{{ initiative_folder }}/spec-<slug>.md` (try to open it if supported):
-   - `## Intent & Invariants`: 1–3 sentences on what changes and why, binding invariants, and `Must not change` boundaries.
-   - `## Requirements`: flat, testable behavioral clauses covering happy paths and failure/edge paths (with a compact I/O or edge-case table when behavior has non-trivial inputs or error states).
+   - `## Intent & Invariants`: 1–3 sentences on what changes and why, binding invariants (EARS ubiquitous or unwanted clauses), and `Must not change` boundaries.
+   - `## Requirements`: flat, atomic EARS clauses (`WHEN` / `WHILE` / `IF ... THEN` / `WHERE` with one `shall` per clause and pragmatic ASD-STE100 active-voice clarity) covering happy paths and failure/edge paths, with a compact I/O or edge-case table when inputs or error states are non-trivial.
    - `## Verification`: how to prove the behavior works end to end.
    Keep file-level code plans out of the spec.
 2. Present the spec path and any brief assumptions, then stop and offer three explicit choices:

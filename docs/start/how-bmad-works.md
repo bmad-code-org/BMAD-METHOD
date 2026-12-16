@@ -99,7 +99,7 @@ Everyday tracked work lives in a ticket tree with three levels: Initiative, Epic
 | Program *(optional)* | Several bounded initiatives sharing portfolio outcomes or cross-domain rules | Child initiatives in build order |
 | Initiative | Several capabilities toward one outcome, such as a new product or a feature set | Its epics (or stories directly for small initiatives) in build order |
 | Epic | One cohesive capability that a person can see working by itself (can also stand alone at the top level) | Its stories in build order |
-| Story | One complete capability a person can verify end to end; also a spike (research task) or a bug | Nothing; a local build plan records its progress |
+| Story | One complete capability a person can verify end to end; also a spike (research task) or a bug | Nothing; a local result receipt records its status and verification proof |
 
 Each initiative and epic file is the single source of truth at its level. It records numbered requirements (what the work delivers), constraints (what it must obey everywhere), what done looks like, what is out of scope, and links to any shared UX or technical documents a coding session needs. Every skill working on a ticket reads that ticket first and trusts it, so later sessions do not have to re-read raw transcripts or long background notes.
 
@@ -135,14 +135,14 @@ Scope and coupling decide how many stories or epics the work needs, while stakes
 
 ![Four nested paths reuse the same unit: edit directly, run one Build, repeat Build across an epic, or repeat epic paths across a project](/diagrams/development-paths.svg)
 
-Every size builds the same way: one build per story, over as many coding sessions as its plan needs. Epics are split by user-visible capability and deployment boundaries, rather than by who will build them. Larger work adds shared context around each build and repeats the loop instead of switching to a different delivery process.
+Every size builds the same way: one build per story, over as many coding sessions as the story needs. Epics are split by user-visible capability and deployment boundaries, rather than by who will build them. Larger work adds shared context around each build and repeats the loop instead of switching to a different delivery process.
 
 ### How Big Each Piece Is
 
 | Piece | Size | When it is too big or too small |
 | --- | --- | --- |
 | Build session | One focused goal (roughly 500 changed lines, excluding tests, in a handful of files) started in a fresh chat | Keep each build session to one goal; split independent goals into separate tickets or sessions |
-| Story | One complete capability a person can see working end to end; an epic typically holds one to a few stories | Sofia merges slices that cannot be verified on their own; setup and deployment belong inside the story that needs them rather than as separate stories, and internal coding steps stay in the build plan |
+| Story | One complete capability a person can see working end to end; an epic typically holds one to a few stories | Sofia merges slices that cannot be verified on their own; setup and deployment belong inside the story that needs them rather than as separate stories, and internal coding steps stay out of the ticket |
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |
 

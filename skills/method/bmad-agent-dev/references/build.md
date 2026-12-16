@@ -64,7 +64,7 @@ For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or factory o
 
 - **Result receipt (`<slug>-result.md`):** Write a compact receipt whenever building against a ticket, `spec-*.md`, or user intent file (skip for clear ad-hoc unticketed fixes):
   - **Path:** `tickets.py find`'s `plan` path for a ticket (`<stem>-result.md`, or existing legacy `*-plan.md`), `<stem>-result.md` beside a local project spec or intent file, or `{{ initiative_folder }}/<slug>-result.md` for remote inputs (URL or external issue).
-  - **Frontmatter:** `title`, `ticket` (exact id, backlog stem, or empty), `status: built` (or `blocked` with `blocked_reason`), `mode: {{ workflow.mode }}`, `review: {{ workflow.review }}`, and `baseline_revision`.
+  - **Frontmatter:** `title`, `ticket` (exact id, backlog stem, or empty), `source` (path or URL of the input spec or intent file when unticketed; omit when ticketed), `status: built` (or `blocked` with `blocked_reason`), `mode: {{ workflow.mode }}`, `review: {{ workflow.review }}`, and `baseline_revision`.
   - **Verification & AC Proof:** Write `## Verification & AC Proof` (`| ID | Implementation (file:line) | Executed Test / Command | Observed Result |`) listing every traced ID verbatim (no ranges) with post-edit test or UI-state evidence (mark unrun items `NOT VERIFIED`; zero placeholders).
 {% if workflow.review != "none" %}
   - **Review Record:** Write `## Review` recording review mode, verdict, and any 1-line pushbacks (and include them in the closing reply).

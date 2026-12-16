@@ -20,3 +20,5 @@ When driven by `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, o
 {% endif %}
 3. **Cover and refactor:** Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`, preserving any existing value on resume) and mark any BMad ticket `in-progress` with `--baseline <sha>`. Add characterization tests where coverage is thin, then apply small behavior-preserving steps keeping public contracts intact; after two failed fixes on the same check, re-examine your root assumption.
 4. **Verify, review, and finalize:** Hand off to `{{ rendered("references/build.md") }}` from Section 3 through the end to run checks, configured review, receipt generation, commit, ticket updates, and any completion hook.
+
+**Ticket CLI (when ticketed):** Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` for `find`, `mark <ref> in-progress --baseline <sha>`, or `mark <ref> blocked --blocked "<reason>"`; if `mark` exits `2` on a tracker store, update `<slug>-result.md` frontmatter directly without modifying ticket files.

@@ -21,3 +21,5 @@ For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or orchestra
 {% endif %}
    Write a failing regression test and apply the minimal root-cause fix without weakening existing contracts.
 4. **Verify, review, and close:** Follow `{{ rendered("references/build.md") }}` from Section 3 through the end for checks, configured review, `<slug>-result.md` receipt, commit, ticket updates, and completion hooks (include root cause in your closing reply).
+
+**Ticket CLI (when working a BMad ticket):** Use `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` for `find`, `mark <ref> in-progress --baseline <sha>`, and `mark <ref> blocked --blocked "<reason>"` (on exit `2` for a tracker store, update `<slug>-result.md` frontmatter directly and keep ticket files immutable).

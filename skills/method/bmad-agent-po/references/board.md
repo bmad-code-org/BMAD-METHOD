@@ -49,7 +49,7 @@ With the user's approval, start it: on a tracker, publish it if needed, `write` 
 
 The result/plan file is `<type>-<slug>-result.md` (or legacy `*-plan.md`) beside where the leaf's file is or would be, linked by its `ticket`; the leaf file's `status` counts only without one.
 
-`bmad-agent-dev` writes `draft` through `built` (and `blocked` when it halts); an orchestrator may set `done` through `mark`. Sofia sets `done`, `dropped`, or an assignee only when the user says so (a ticket done or dropped, or a person working it by hand).
+`bmad-agent-dev` writes `ready-for-dev`, `in-progress`, `built`, and `blocked` (legacy `bmad-build` / `bmad-build-auto` also write `draft` and `in-review`); an orchestrator may set `done` through `mark`. Sofia sets `done`, `dropped`, or an assignee only when the user says so (a ticket done or dropped, or a person working it by hand).
 
 - **Repo store.** `tickets.py mark [<folder>] <ref> <status> [--assignee <who>] [--blocked <reason>]`, then commit. `mark` writes only the plan; the checks here are yours.
 - **Tracker.** `write` transitions the item to `[tickets.status].<state>`, with `<state>` as `tickets.py status` reports it, never a `status` word, and sets its assignee; then mirror. `mark` refuses a tracker store.

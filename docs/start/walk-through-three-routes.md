@@ -49,7 +49,7 @@ Your coding tool asks permission before running commands it has not seen before,
 
 ## Part 1: Quick Build
 
-A single, self-contained change or small app goes straight to `bmad-agent-dev`. It plans the work, writes the code, runs its checks, and commits locally with no planning documents and no initiative folder.
+A single, self-contained change or small app goes straight to `bmad-agent-dev`. It shapes a concise spec if behavior is open, writes the code and tests, runs its checks and review, and commits locally with no initiative folder.
 
 The project is a single web page that shows how much a meeting is costing in real time. Start with:
 
@@ -57,7 +57,7 @@ The project is a single web page that shows how much a meeting is costing in rea
 /bmad I want a fun web page that shows how much a meeting is costing while it runs. What's next?
 ```
 
-BMad recommends `bmad-agent-dev` because this is one self-contained build. Say "Yes." Paste these details with your first reply so it plans from your requirements:
+BMad recommends `bmad-agent-dev` because this is one self-contained build. Say "Yes." Paste these details with your first reply so it builds from your requirements:
 
 ```text wrap
 I type how many people are in the meeting and their average hourly pay.
@@ -71,7 +71,7 @@ When it passes 100, 500 and 1,000, show a funny message.
 One page that opens in my browser. Nothing to install.
 ```
 
-If it asks a few quick questions or drafts a concise `spec-<slug>.md`, confirm the behavior and tell it to build (or grab its fresh-session handoff prompt). Clear, unambiguous requests go straight to code, tests, review, and commit without drafting an upfront code plan; unsettled ideas shape a spec first so you agree on behavior before any file changes. At the end you have a working meeting cost timer you can open in your browser.
+If it asks a few quick questions or drafts a concise `spec-<slug>.md`, confirm the behavior and tell it to build (or if you choose its fresh-session handoff option, open a fresh chat and run the printed `/bmad-agent-dev <spec-path>` command). Clear, unambiguous requests go straight to code, tests, review, and commit without drafting an upfront code plan; unsettled ideas shape a spec first so you agree on behavior before any file changes. At the end you have a working meeting cost timer you can open in your browser.
 
 ## Part 2: Product Owner Route
 
@@ -128,9 +128,9 @@ In a new session, ask `/bmad What's next?`. BMad suggests `bmad-agent-dev` for s
 - If `What's next?` offers to merge the previous story first, say "Yes." If the build has not started after that, say "Start the build here."
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first," even if it recommends leaving them. If it asks which branch to build on in the same question, add "Take your recommendation on the branch."
 - If it asks which branch to build on, accept its recommendation. It may put each story on its own branch, and may merge the previous one into `main` first; step 4 merges what is left.
-- If it asks questions before showing its plan, take its recommendations.
+- If it asks a clarifying question on a detail the story left open, take its recommendation.
 - If it asks whether it may use subagents, say "Yes."
-- If it shows a plan, say "Approved."
+- Refined stories build directly without an upfront code plan; if it pauses on an open question or draft spec, confirm it so implementation runs.
 
 You get working code, tested and committed, with story 1 marked `built`. If the build's last message doesn't say how to run the app, ask "How do I run the app?" Start the app, open the address in your browser, and try what the build says to check. If the story you built includes booking, book a free slot and reload the page to confirm the booking persists. Slots that have already started can't be booked, so nothing can be booked after 17:30; check it before then.
 
@@ -305,8 +305,8 @@ Run this step once per story. In a new session, ask `/bmad What's next?`. BMad s
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first."
 - If it suggests a new branch for the story, or asks which branch to build on, accept its recommendation. For story 2, that may first bring story 1 into `main`.
 - If `What's next?` offers to merge the previous story first, say "Yes." If the build has not started after that, say "Start the build here."
-- If it asks questions before showing its plan, take its recommendations.
-- If it shows its build plan, say "Approved."
+- If it asks a clarifying question on a detail the story left open, take its recommendation.
+- Refined stories build directly without an upfront code plan; if it pauses on an open question or draft spec, confirm it so implementation runs.
 
 :::tip[Want to tailor how builds run?]
 If you ever want to adjust how `bmad-agent-dev` writes tests, handles review depth, or enforces team conventions, invoke `bmad-customize` and describe what you want changed. See [Customize BMad](../customize/customize-bmad.md) for examples.

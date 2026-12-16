@@ -152,7 +152,7 @@ Run this step once per story. In a new session, ask `/bmad What's next?`. BMad s
 
 - If it reports uncommitted changes, such as BMad setup files, say "Commit them first."
 - If it asks which branch to build on, accept its recommendation; a new story branch starts from the one you are on. If it doesn't ask, it stays on your current branch, which is fine.
-- If it shows a build plan, say "Approved."
+- Refined stories build directly without an upfront code plan; if it pauses on an open question or draft spec, confirm it so implementation runs.
 
 Verify each story yourself. Ask "How do I run the app?" After each build, run `uv run alembic upgrade head` before restarting the server; it does nothing when the build added no database change, and skipping it after one makes pages such as Rooms, My bookings, or the new download return a server error. Then check what the story delivered:
 

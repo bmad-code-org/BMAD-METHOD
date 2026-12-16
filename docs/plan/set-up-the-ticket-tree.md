@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-[Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), plans and tracks work in a shared folder called the ticket tree: requirements, epics, stories, and their build plans. `bmad-agent-dev`, `bmad-code-review`, and `bmad-retrospective` all read from that tree.
+[Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), plans and tracks work in a shared folder called the ticket tree: requirements, epics, stories, and their build result receipts. `bmad-agent-dev`, `bmad-code-review`, and `bmad-retrospective` all read from that tree.
 
 With BMad installed and tickets stored inside your repository (the default), nothing needs to be configured: go straight to [Write and Slice the Initiative](./write-and-slice-the-initiative.md). Read on if you want to install only Sofia's skills, keep planning files in a separate folder shared across multiple repos, migrate from an older BMad version, or connect an external issue tracker.
 
@@ -53,8 +53,8 @@ rooms-workspace/                         # start planning sessions here; not a c
 │   │           ├── ux-epic-usage-dashboard/   # Sally's epic UX design
 │   │           └── tickets/
 │   │               ├── tickets.toml           # stories in build order
-│   │               ├── story-show-room-occupancy.md       # refined story file (created by default)
-│   │               └── story-show-room-occupancy-plan.md  # build plan and status
+│   │               ├── story-show-room-occupancy.md         # refined story file (created by default)
+│   │               └── story-show-room-occupancy-result.md  # result receipt and status
 │   ├── epic-door-tablet-kiosk/          # standalone single-epic project (no initiative wrapper needed)
 │   │   ├── epic-door-tablet-kiosk.md
 │   │   └── tickets/
@@ -144,7 +144,7 @@ When using an external tracker, ask Sofia to start a story before you build so s
 /bmad-agent-po start story 1.2
 ```
 
-Sofia mirrors the tracker's card state separately from the local build plan status so moving a card on a board never tricks a build session into skipping planning.
+Sofia mirrors the tracker's card state separately from the local result receipt status so moving a card on a board never overwrites local build state or bypasses checkpoints.
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:

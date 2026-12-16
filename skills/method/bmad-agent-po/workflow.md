@@ -115,8 +115,8 @@ Leave an epic with open product discovery `refined: false`, run the applicable c
         tickets/
           tickets.toml                        # every planned entry, pulled or not
           story-shoppers-build-a-cart.md      # pulled or Refined Story; id in frontmatter
-          story-shoppers-build-a-cart-plan.md # Amelia's local build plan + status
-          story-shoppers-pay-less-plan.md     # a plan for an entry with no file
+          story-shoppers-build-a-cart-result.md # Amelia's local result receipt + status
+          story-shoppers-pay-less-result.md     # a result receipt for an entry with no file
           spike-discount-engine-latency.md
   backlog/
     bug-checkout-total-ignores-discount-codes.md
@@ -127,6 +127,6 @@ Leave an epic with open product discovery `refined: false`, run the applicable c
 - `id` is a number (or an existing id like `6a`), never reused; new tickets take `next_id` from `tickets.py status <folder>`. Refer to it as `3` in its epic, `2.3` from another. File names carry no id except the `-<id>` `pull` adds on a collision; a title change renames the file.
 - Table order in `tickets.toml` is the build order, not `id`.
 - A leaf file is truth once it exists: keep the entry's `id`, `type`, `title`, `covers`, `after`, and `hitl` aligned with it.
-- A leaf's `status`, blocked fields, and repo-store assignee live in its plan file, never the leaf; change them only per `board.md`. Never send the plan to a tracker.
+- A leaf's `status`, blocked fields, and repo-store assignee live in its result receipt (or legacy plan file), never the leaf; change them only per `board.md`. Never send receipts or plans to a tracker.
 
 Run read-heavy, small-output work in subagents; if blocked, say so and continue inline.

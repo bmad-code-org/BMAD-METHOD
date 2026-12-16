@@ -38,7 +38,7 @@
         <text x="235" y="118" fill="var(--dg-ink)" font-size="13.2" font-weight="600">Intent</text>
         <rect class="node" x="355" y="77" width="150" height="66" rx="2"/>
         <text x="430" y="108" fill="var(--dg-ink)" font-size="13.2" font-weight="700">Build</text>
-        <text x="430" y="130" fill="var(--dg-muted)" font-size="8.8">plan · build · review</text>
+        <text x="430" y="130" fill="var(--dg-muted)" font-size="8.8">spec · build · review</text>
         <rect class="node" x="550" y="77" width="150" height="66" rx="2" stroke="var(--dg-ok)"/>
         <text x="625" y="118" fill="var(--dg-ink)" font-size="13.2" font-weight="600">Result</text>
       </g>

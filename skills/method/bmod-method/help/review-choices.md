@@ -22,7 +22,7 @@ related: [method/validation-skills, method/implementation-skills]
 
 ## Another pass & when to stop
 
-- Re-run standalone review on any PR, branch, commit, or `built`/`done` plan with `bmad-code-review` (supply the ticket/plan/intent so its `quick` and `intent-alignment` lenses check implementation against requirements and acceptance criteria).
+- Re-run standalone review on any PR, branch, commit, or `built`/`done` result receipt (or legacy plan) with `bmad-code-review` (supply the ticket, spec/intent file, or receipt so its `quick` and `intent-alignment` lenses check implementation against requirements and acceptance criteria).
 - Stop when findings are minor corner cases. Real findings after `max_loops` point to a weak spec or inconsistent repo rules — fix those upstream instead of looping review.
 - **Human review and retrospectives:** Use `bmad-walkthrough` for guided human comprehension/sign-off; use `bmad-retrospective` after any session, story, branch, or epic to improve automated checks, `REVIEW.md`, `CONTRIBUTING.md`, and `AGENTS.md` (plus record an epic verdict).
 - **Customize:** `bmad-customize` sets defaults per project or user (`review`, `max_loops`, and `extra_review_lenses` on `bmad-agent-dev`; `review`, `fixes`, `interactive`, `handoff_format`, `handoff_delivery`, and `quick_lenses`/`thorough_lenses` on `bmad-code-review`).

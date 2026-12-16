@@ -604,6 +604,17 @@ title: "Backlog closed story"
         self.assertEqual(dir_res["files_checked"], 0)
         self.assertEqual(dir_res["files_skipped"], [closed_result_story.as_posix()])
 
+        # 6. Open ticket whose title ends in "result" (story-show-result.md) is STILL linted in directory scans.
+        open_result_titled = self.write_md(
+            "epic-e/tickets/story-show-result.md",
+            '---\nid: 10\ntype: story\ntitle: "Show result"\n---\n\n## Requirements\n\n- REQ-01: App shows the result fast.\n',
+        )
+        open_dir = run_lint("--fail-on-findings", str(open_result_titled.parent))
+        self.assertEqual(open_dir.returncode, 1)
+        open_data = json.loads(open_dir.stdout)
+        self.assertEqual(open_data["files_checked"], 1)
+        self.assertTrue(any(f["file"] == open_result_titled.as_posix() for f in open_data["findings"]))
+
     def test_indented_id_colon_continuation_does_not_split_clause(self):
         wrapped = self.write_md(
             "wrapped-id-colon.md",

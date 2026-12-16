@@ -43,7 +43,7 @@ review_mode: '' # set at runtime: full or no-plan
    - Otherwise → `review_mode` = `no-plan`, `plan_file` = `''`.
 {% endif %}
 
-6. If `review_mode` = `full`, load each referenced doc listed in `{plan_file}`'s or `{ticket_file}`'s frontmatter `context` list and warn about any that cannot be found. Open a file `{ticket_file}` lists in `sources:` or `companions:` only for a section the ticket cites; never re-derive requirements from it.
+6. If `review_mode` = `full`, load each referenced doc listed in `{plan_file}`'s frontmatter `context`, `{ticket_file}`'s frontmatter `context`, or the entry's `context` list returned by `tickets.py find` (when `story_file` is null), and warn about any that cannot be found. Open a file `{ticket_file}` lists in `sources:` or `companions:` only for a section the ticket cites; never re-derive requirements from it.
 
 7. If `{diff_file}` exceeds about 3000 lines, warn the user and offer to chunk the review by file group. If they accept, agree on the first group, rebuild `{diff_file}` for it, and list the remaining groups for follow-up runs.
 
