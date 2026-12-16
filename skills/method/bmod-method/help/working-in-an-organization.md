@@ -13,7 +13,7 @@ Use the full path (`prd`, `ux-system` if UI-bearing, `arch-spine`, Epic Inceptio
 
 - **Existing PRD / docs:** Pass external PRDs to John (`bmad-agent-pm`) to `validate` read-only or reshape into an altitude-appropriate `prd` (tagging gaps `[ASSUMPTION]`). Never hand-edit generated `prd-*.md` files; update via John so diffs stay consistent.
 - **Sally & Winston:** Both inherit existing design systems, architecture docs, and live code rather than inventing greenfield stacks.
-- **Jira, Linear, GitHub Issues:** Keep your tracker for team visibility and reviews. Markdown files remain the working spec; Sofia syncs via `publication` (`at_inception` or `on_start`) without overwriting local build plans. Teams with custom release/MVP fields can add them via `bmad-customize` on Sofia.
+- **Jira, Linear, GitHub Issues:** Keep your tracker for team visibility and reviews. Markdown files remain the working spec; Sofia syncs via `publication` (`at_inception` or `on_start`) without overwriting local result receipts or legacy build plans. Teams with custom release/MVP fields can add them via `bmad-customize` on Sofia.
 
 ## Roles, personas, and document ownership
 
@@ -25,14 +25,14 @@ Each artifact has one owning agent so downstream specs never conflict silently (
 | Product manager | `bmad-agent-pm` | `prd-program`, `prd`, `prd-epic`, `srs`, `pitch`, `launch`, `prototype-plan` |
 | Designer | `bmad-agent-ux-designer` | `DESIGN.md`, `EXPERIENCE.md`, `BRAND.md`, mockups |
 | Architect | `bmad-agent-architect` | `arch-enterprise`, `arch-spine`, `arch-epic` (+ `contract.yaml`), RFCs, readiness, ADRs |
-| Epic / Board / Delivery | `bmad-agent-po`, `bmad-agent-dev`, `bmad-retrospective` | Container SOTs, ticket tree, stories, local plans, code, retrospectives |
+| Epic / Board / Delivery | `bmad-agent-po`, `bmad-agent-dev`, `bmad-retrospective` | Container SOTs, ticket tree, stories, local result receipts, code, retrospectives |
 
 **Why distinct personas beat one orchestrator:** Separating Mary, John, Sally, Winston, Sofia, and Amelia keeps each session's context focused on one discipline's rubric (product discovery vs. architecture vs. verification) instead of blending conflicting goals in one long prompt.
 
 ## Enforcing coding standards & `DESIGN.md`
 
 - **Coding standards & gates:** Keep `AGENTS.md` short for universal repo rules (`bmad-project-context`), wire team coding standards or doc pointers into `_bmad/custom/bmad-agent-dev.toml` / `bmad-code-review.toml` via `persistent_facts` (`core-tools/team-adoption`), and enforce lint, test, and suppression checks via repo-native `.pre-commit-config.yaml`/CI plus `REVIEW.md`.
-- **Faithful `DESIGN.md` builds:** Attach `DESIGN.md`, `EXPERIENCE.md`, and mockups as `companions:` on the initiative/epic via Sofia's reconcile pass, and let Sofia cite the relevant paths in each UI story's `context:` when slicing. `bmad-agent-dev` loads the story's `context:` contracts into its plan and reads repo-native `DESIGN.md` on UI or frontend edits.
+- **Faithful `DESIGN.md` builds:** Attach `DESIGN.md`, `EXPERIENCE.md`, and mockups as `companions:` on the initiative/epic via Sofia's reconcile pass, and let Sofia cite the relevant paths in each UI story's `context:` when slicing. `bmad-agent-dev` reads the story's `context:` contracts directly alongside repo-native `DESIGN.md` on UI edits.
 
 ## Multi-team, multi-app & sign-off gates
 

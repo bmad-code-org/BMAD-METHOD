@@ -3,7 +3,7 @@
 Add deterministic end-to-end, API, or browser regression tests without altering product behavior (except minimal test hooks such as `data-testid`, listed in the report).
 {% if workflow.mode == "auto" %}
 
-For external orchestrator runs, read `{{ rendered("references/factory-contract.md") }}` fully and follow it (keep ticket files and ticket `status` untouched; close with the fenced `json` summary reporting `"plan": null` and `"status": "built"` or `"blocked"`).
+For external orchestrator runs, read `{{ rendered("references/factory-contract.md") }}` fully and follow it (keep ticket files and ticket `status` untouched; close with the fenced `json` summary reporting `"result": null` and `"status": "built"` or `"blocked"`).
 {% endif %}
 
 1. **Scope scenarios:** Read any named ticket (`uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>`) or feature code while keeping ticket files read-only (never `pull` or `mark`). List plain-English user-visible scenarios tagged with verbatim traced IDs (`REQ`/`INV`/`OKR`), noting existing coverage.

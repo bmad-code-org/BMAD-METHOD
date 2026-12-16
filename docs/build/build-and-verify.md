@@ -10,7 +10,7 @@ Use this page to see how a planned story, or a direct request with no ticket, be
 | | Build and verify |
 | --- | --- |
 | **You start with** | One change a person can verify end to end, or a ready story from your ticket tree |
-| **You produce** | Updated code and behavior tests, a local Git commit, and (for ticketed or risky work) a build plan with AC proof and status |
+| **You produce** | Updated code and behavior tests, a local Git commit, and (for ticketed or specced runs) a compact `<slug>-result.md` receipt with AC proof and status |
 | **It is done when** | You check the result and mark the story done; the build itself stops at `built` |
 | **Skip it when** | The edit is tiny and low risk: ask your AI coding tool directly |
 | **What comes next** | The next ready story, or [Learn and Adjust](../learn/learn-and-adjust.md) when an epic finishes |
@@ -35,20 +35,20 @@ Start a fresh chat with a clean Git working tree (meaning no uncommitted edits l
 /bmad-agent-dev build 2.1
 ```
 
-When you name a story directly, Amelia builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or describe any change directly without a ticket. See [Build a Change](./build-a-change.md) for how `LIGHT` vs. `HEAVY` triage, planning, verification, and review work inside a run.
+When you name a story directly, Amelia builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or describe any change directly without a ticket. See [Build a Change](./build-a-change.md) for how spec readiness, interactive spec shaping, verification, review, and `<slug>-result.md` receipts work inside a run.
 
-As a ticketed story progresses, its build plan records its status so you can pause and resume in a fresh chat anytime:
+As a ticketed story progresses, its local result receipt (`story-<slug>-result.md`, or legacy `*-plan.md`) records its status so you can pause and resume in a fresh chat anytime:
 
 | Status | Meaning |
 | --- | --- |
-| `draft` | Plan drafted, waiting on open questions |
-| `ready-for-dev` | Plan written and awaiting approval (or ready for implementation in a fresh chat) |
+| `draft` | Legacy draft status (from `bmad-build` / `bmad-build-auto`) |
+| `ready-for-dev` | Spec/checkpoint written and awaiting approval (or ready for implementation in a fresh chat) |
 | `in-progress` | Code and tests are being written |
 | `in-review` | Legacy review status written by `bmad-build` / `bmad-build-auto` while review fixes are underway |
 | `built` | Implementation, tests, review, AC proof, and local commit finished; waiting for your acceptance |
 | `blocked` | Halted on an unresolved blocker or exhausted `max_loops`, with `blocked_reason` recorded |
 
-Amelia runs a `thorough` fresh-context blind review by default (with `quick`, `cross-model`, and `none` options). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
+Amelia runs a `thorough` two-pass fresh-context review by default (scaling reviewer subagents to change size, risk, and depth, with `quick`, `cross-model`, and `none` options). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
 
 Once you have verified the result, tell Sofia to mark the story done:
 
@@ -56,7 +56,7 @@ Once you have verified the result, tell Sofia to mark the story done:
 /bmad-agent-po mark story 2.1 done
 ```
 
-A build never marks its own story done; acceptance stays your call. A story at `built` already unblocks dependent stories so work keeps moving while you review. Keep the build plan files in your store because they hold each story's status and the evidence the epic retrospective reads later.
+A build never marks its own story done; acceptance stays your call. A story at `built` already unblocks dependent stories so work keeps moving while you review. Keep the result receipt files (`story-<slug>-result.md`, or legacy `*-plan.md`) in your store because they hold each story's status and the evidence the epic retrospective reads later.
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:
@@ -67,11 +67,11 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 /bmad-agent-dev build story 1.2
 ```
 
-**Amelia (`bmad-agent-dev`):** Traces callers and existing room-check-in code, writes `story-door-check-in-plan.md` (`status: ready-for-dev`), and surfaces one open question the epic did not specify: may anyone at the door check in, or only people invited to the meeting?
+**Amelia (`bmad-agent-dev`):** Reads `story-door-check-in.md` and live room-check-in callers, spots one edge-case gap the story did not specify (may anyone at the door check in, or only invited guests?), and asks before editing.
 
 **You:** Anyone at the door. Go ahead.
 
-**Amelia (`bmad-agent-dev`):** Implements the change and behavior tests, runs scoped checks and `thorough` review, records `## Verification & AC Proof`, commits locally, and marks `status: built`.
+**Amelia (`bmad-agent-dev`):** Marks `in-progress` with `baseline_revision`, implements the change and behavior tests, runs scoped checks and `thorough` review, writes `story-door-check-in-result.md` (`## Verification & AC Proof` and `## Review`), commits locally, and marks `status: built`.
 
 After testing on a tablet, you tell Sofia:
 

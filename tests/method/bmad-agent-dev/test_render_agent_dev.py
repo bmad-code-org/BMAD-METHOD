@@ -80,14 +80,15 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_path = snap / "references" / "build.md"
+        shape_path = snap / "references" / "shape.md"
         refactor_path = snap / "references" / "refactor.md"
         simplify_path = snap / "references" / "simplify.md"
         debug_path = snap / "references" / "debug.md"
         test_e2e_path = snap / "references" / "test-e2e.md"
-        lenses_path = snap / "references" / "review-lenses.md"
+        review_path = snap / "references" / "review.md"
         factory_path = snap / "references" / "factory-contract.md"
 
-        for p in (build_path, refactor_path, simplify_path, debug_path, test_e2e_path, lenses_path):
+        for p in (build_path, shape_path, refactor_path, simplify_path, debug_path, test_e2e_path, review_path):
             self.assertTrue(p.is_file(), f"missing rendered reference {p.name}")
         # Interactive mode omits auto-only factory-contract.md.
         self.assertFalse(factory_path.exists())
@@ -109,30 +110,43 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn((self.project.resolve() / "_bmad-output").as_posix(), wf_text)
         self.assertNotIn("_None._", wf_text)
         self.assertNotIn("Autonomous mode:", wf_text)
-        self.assertNotIn("Interactive Plan Gate", wf_text)
 
         build_text = build_path.read_text(encoding="utf-8")
-        self.assertIn("try to open the plan file", build_text)
-        self.assertIn("Interactive Plan Gate", build_text)
+        self.assertIn(shape_path.as_posix(), build_text)
+        self.assertNotIn((DEV_SKILL / "references" / "shape.md").as_posix(), build_text)
         self.assertIn("Review (`thorough`)", build_text)
-        self.assertIn(lenses_path.as_posix(), build_text)
+        self.assertIn(review_path.as_posix(), build_text)
         self.assertIn("up to 2 cycles", build_text)
+        self.assertIn("<slug>-result.md", build_text)
+        self.assertNotIn("LIGHT", build_text)
+        self.assertNotIn("HEAVY", build_text)
         # Dead branches compiled out.
         self.assertNotIn("Review (`quick`)", build_text)
         self.assertNotIn("factory-contract.md", build_text)
         self.assertNotIn("Ruling:", build_text)
         self.assertNotIn("Always include these configured commands", build_text)
 
-        lenses_text = lenses_path.read_text(encoding="utf-8")
-        self.assertTrue(lenses_text.strip())
-        self.assertNotIn("## Extra project lenses", lenses_text)
+        shape_text = shape_path.read_text(encoding="utf-8")
+        self.assertIn("spec-<slug>.md", shape_text)
+        self.assertIn(build_path.as_posix(), shape_text)
+        self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), shape_text)
+
+        review_text = review_path.read_text(encoding="utf-8")
+        self.assertTrue(review_text.strip())
+        self.assertNotIn("## Project checks", review_text)
+
+        # Refactor and debug delegate Sections 3-4 to the compiled build.md snapshot.
+        for ref_path in (refactor_path, debug_path):
+            ref_text = ref_path.read_text(encoding="utf-8")
+            self.assertIn(build_path.as_posix(), ref_text)
+            self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), ref_text)
 
         # Interactive mode keeps scenario confirmation and omits auto-only factory contract link.
         e2e_text = test_e2e_path.read_text(encoding="utf-8")
         self.assertIn("Confirm the scenario list", e2e_text)
         self.assertNotIn("factory-contract.md", e2e_text)
 
-    def test_active_initiative_resolves_in_workflow_and_build(self):
+    def test_active_initiative_resolves_in_workflow_build_and_shape(self):
         (self.project / "_bmad" / "custom" / "config.user.toml").write_text(
             '[core]\nactive_initiative = "initiative-checkout"\n',
             encoding="utf-8",
@@ -144,11 +158,13 @@ class DevAgentRenderTests(unittest.TestCase):
         expected = (self.project.resolve() / "_bmad-output" / "initiative-checkout").as_posix()
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        shape_text = (snap / "references" / "shape.md").read_text(encoding="utf-8")
         self.assertIn(f"Ticket tree: `{expected}`", wf_text)
         self.assertNotIn("no active initiative", wf_text)
-        self.assertIn(f"`{expected}/plan-<slug>.md`", build_text)
+        self.assertIn(f"`{expected}/<slug>-result.md`", build_text)
+        self.assertIn(f"`{expected}/spec-<slug>.md`", shape_text)
 
-    def test_auto_mode_strips_interactive_branches_across_all_workflows(self):
+    def test_auto_mode_strips_interactive_branches_and_shape_reference(self):
         workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.mode=auto"])
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
@@ -158,27 +174,32 @@ class DevAgentRenderTests(unittest.TestCase):
         refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
         debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
         e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
+        shape_path = snap / "references" / "shape.md"
         factory_path = snap / "references" / "factory-contract.md"
         factory_text = factory_path.read_text(encoding="utf-8")
 
+        # Auto mode omits interactive-only shape.md and includes auto-only factory-contract.md.
+        self.assertFalse(shape_path.exists())
         self.assertTrue(factory_path.is_file())
         self.assertIn("Autonomous mode: skip greetings", wf_text)
         self.assertNotIn("Prefix replies with", wf_text)
         self.assertNotIn("No request:", wf_text)
         self.assertNotIn("offer setup", wf_text)
 
-        # Build auto mode: factory contract linked in Section 1, no GUI editor open, no interactive pauses.
-        sec1, _, _ = build_text.partition("## 2. Plan File")
+        # Build auto mode: factory contract linked in Section 1, no interactive shaping or pauses.
+        sec1, _, _ = build_text.partition("## 2. Implement and Test")
         self.assertIn(factory_path.as_posix(), sec1)
         self.assertIn("Ruling:", build_text)
         self.assertIn("plan_checkpoint", build_text)
-        self.assertNotIn("try to open the plan file", build_text)
-        self.assertNotIn("Interactive Plan Gate", build_text)
+        self.assertNotIn("shape.md", build_text)
         self.assertNotIn("stop and ask", build_text)
+        self.assertNotIn("deferred-work.md", build_text)
         self.assertNotIn("Review (`quick`)", build_text)
 
-        # Factory contract renders non-empty in auto mode.
+        # Factory contract renders non-empty with result receipt schema in auto mode.
         self.assertTrue(factory_text.strip())
+        self.assertIn('"result":', factory_text)
+        self.assertIn("Spec checkpoint", factory_text)
 
         # Refactor, debug, and test-e2e strip all interactive prompts and link factory-contract.md in auto mode.
         for name, text in (("refactor", refactor_text), ("debug", debug_text), ("test-e2e", e2e_text)):
@@ -189,6 +210,7 @@ class DevAgentRenderTests(unittest.TestCase):
                 self.assertNotIn("stop and ask", text)
                 self.assertNotIn("wait for confirmation", text)
         self.assertNotIn("Confirm the scenario list", e2e_text)
+        self.assertIn('"result": null', e2e_text)
 
     def test_every_review_selector_value(self):
         for review in ("quick", "thorough", "cross-model", "none"):
@@ -196,74 +218,45 @@ class DevAgentRenderTests(unittest.TestCase):
                 workflow = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.review={review}"])
                 snap = workflow.parent
                 self._assert_clean_snapshot(snap)
-                build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+                build_path = snap / "references" / "build.md"
+                build_text = build_path.read_text(encoding="utf-8")
                 refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
                 debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
-                lenses_path = snap / "references" / "review-lenses.md"
+                review_path = snap / "references" / "review.md"
+
+                for txt in (refactor_text, debug_text):
+                    self.assertIn(build_path.as_posix(), txt)
+                    self.assertNotIn("review.md", txt)
 
                 if review == "none":
-                    self.assertFalse(lenses_path.exists())
-                    for txt in (build_text, refactor_text, debug_text):
-                        self.assertNotIn("review-lenses.md", txt)
+                    self.assertFalse(review_path.exists())
+                    self.assertNotIn("review.md", build_text)
                     self.assertNotIn("Review (`", build_text)
-                    self.assertNotIn("Review Record (`HEAVY`)", build_text)
-                    self.assertNotIn("Repeat checks and review", build_text)
-                    self.assertIn("Repeat checks after fixes", build_text)
-                    self.assertIn("## 4. Verify\n", build_text)
+                    self.assertNotIn("**Review Record:**", build_text)
+                    self.assertNotIn("**Incidental bugs:**", build_text)
+                    self.assertIn("## 3. Verify and Review\n", build_text)
                 else:
-                    self.assertTrue(lenses_path.is_file())
+                    self.assertTrue(review_path.is_file())
                     self.assertIn(f"Review (`{review}`)", build_text)
-                    for txt in (build_text, refactor_text, debug_text):
-                        self.assertIn(lenses_path.as_posix(), txt)
-                        if review == "cross-model":
-                            self.assertIn("second model family", txt)
-                        else:
-                            self.assertNotIn("second model family", txt)
-                    self.assertIn("## 4. Verify\n", build_text)
+                    self.assertIn("**Review Record:**", build_text)
+                    self.assertIn("**Incidental bugs:**", build_text)
+                    self.assertIn(review_path.as_posix(), build_text)
+                    if review == "cross-model":
+                        self.assertIn("second model family", build_text)
+                    else:
+                        self.assertNotIn("second model family", build_text)
+                    self.assertIn("## 3. Verify and Review\n", build_text)
                     for other in {"quick", "thorough", "cross-model"} - {review}:
                         self.assertNotIn(f"Review (`{other}`)", build_text)
 
-    def test_plan_and_commit_selectors(self):
-        # workflow.plan: always vs interactive-only (both modes) vs none (both modes)
-        plan_cases = (
-            ("interactive", "always", True),
-            ("auto", "always", True),
-            ("interactive", "interactive-only", True),
-            ("auto", "interactive-only", False),
-            ("interactive", "none", False),
-            ("auto", "none", False),
-        )
-        for mode, plan, expects_plan_file in plan_cases:
-            with self.subTest(mode=mode, plan=plan):
-                wf = rs.render(
-                    self.project,
-                    DEV_SKILL,
-                    assignments=[f"workflow.mode={mode}", f"workflow.plan={plan}"],
-                )
-                snap = wf.parent
-                self._assert_clean_snapshot(snap)
-                build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-                if expects_plan_file:
-                    self.assertIn("## 2. Plan File (`HEAVY`)", build_text)
-                    self.assertNotIn("## 2. Plan (`HEAVY`, in-context)", build_text)
-                    self.assertIn("Append `## Verification & AC Proof`", build_text)
-                else:
-                    self.assertIn("## 2. Plan (`HEAVY`, in-context)", build_text)
-                    self.assertNotIn("## 2. Plan File (`HEAVY`)", build_text)
-                    self.assertIn("Include a `Verification & AC Proof` table", build_text)
-                    if mode == "interactive":
-                        self.assertIn("Interactive Plan Gate", build_text)
-                    else:
-                        self.assertNotIn("Interactive Plan Gate", build_text)
-                        self.assertIn("Plan Checkpoint", build_text)
-
-        # workflow.commit: local vs none across build, refactor, debug, and test-e2e
+    def test_commit_selector(self):
+        # workflow.commit: local vs none across build and test-e2e (refactor/debug delegate to build.md)
         for commit in ("local", "none"):
             with self.subTest(commit=commit):
                 wf = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.commit={commit}"])
                 snap = wf.parent
                 self._assert_clean_snapshot(snap)
-                for ref in ("build.md", "refactor.md", "debug.md", "test-e2e.md"):
+                for ref in ("build.md", "test-e2e.md"):
                     txt = (snap / "references" / ref).read_text(encoding="utf-8")
                     if commit == "local":
                         self.assertNotIn("uncommitted in the working tree", txt)
@@ -290,28 +283,25 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-        refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
         simplify_text = (snap / "references" / "simplify.md").read_text(encoding="utf-8")
-        debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
         e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
-        lenses_text = (snap / "references" / "review-lenses.md").read_text(encoding="utf-8")
+        review_text = (snap / "references" / "review.md").read_text(encoding="utf-8")
 
         self.assertIn("- Check VPN connection", wf_text)
         self.assertIn("- Never modify generated migrations", wf_text)
         self.assertIn("- Confirm active git branch", wf_text)
 
         self.assertIn("up to 4 cycles", build_text)
-        self.assertIn("4 passes", refactor_text)
-        self.assertIn("4 passes", debug_text)
-        for txt in (build_text, refactor_text, simplify_text, debug_text):
+        for txt in (build_text, simplify_text):
             self.assertIn("- `uv run ruff check`", txt)
             self.assertIn("- `uv run pytest -q`", txt)
         self.assertIn("Always include these configured commands", build_text)
         self.assertIn("Discover and run the repo's lint", build_text)
-        for txt in (build_text, refactor_text, simplify_text, debug_text, e2e_text):
+        for txt in (build_text, simplify_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
 
-        self.assertIn("- **Tenant isolation:** enforce tenant_id on all SQL queries.", lenses_text)
+        self.assertIn("## Project checks", review_text)
+        self.assertIn("- **Tenant isolation:** enforce tenant_id on all SQL queries.", review_text)
 
     def test_persistent_extra_review_lenses_does_not_fail_when_review_none(self):
         (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
@@ -321,12 +311,11 @@ class DevAgentRenderTests(unittest.TestCase):
         workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.review=none"])
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
-        self.assertFalse((snap / "references" / "review-lenses.md").exists())
+        self.assertFalse((snap / "references" / "review.md").exists())
 
     def test_invalid_selectors_halt_deterministically(self):
         cases = (
             ("workflow.mode=turbo", "workflow.mode must be interactive or auto, not turbo"),
-            ("workflow.plan=sometimes", "workflow.plan must be always, interactive-only, or none, not sometimes"),
             ("workflow.review=auto", "workflow.review must be quick, thorough, cross-model, or none, not auto"),
             ("workflow.review=terse", "workflow.review must be quick, thorough, cross-model, or none"),
             ("workflow.commit=push", "workflow.commit must be local or none, not push"),

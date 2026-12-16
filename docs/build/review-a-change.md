@@ -25,9 +25,9 @@ run code review
 /bmad-code-review Review https://github.com/org/repo/pull/42
 ```
 
-With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. When you pick a ticket (or pass a build plan directly), it diffs every commit since that build started and verifies implementation and test coverage against the ticket's traced `REQ`, `INV`, and `OKR` IDs (or legacy Given/When/Then criteria) without editing any ticket files.
+With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. When you pick a ticket (or pass a result receipt or legacy build plan directly), it diffs every commit since that build started and verifies implementation and test coverage against the ticket's traced `REQ`, `INV`, and `OKR` IDs (or source spec / legacy criteria) without editing any ticket files.
 
-Without a plan, the skill runs in **no-plan mode**. Reviewers still catch real bugs by checking the diff and commit messages, while triage flags any ambiguous fix as needing your decision (listing options and its recommendation) rather than guessing what you meant. Automated PR review bots often land in no-plan mode unless configured carefully; pass the PR description and the build plan whenever available so the intent-alignment check has real claims to verify.
+Without a ticket, spec, or result receipt, the skill runs in **no-plan mode**. Reviewers still catch real bugs by checking the diff and commit messages, while triage flags any ambiguous fix as needing your decision (listing options and its recommendation) rather than guessing what you meant. Automated PR review bots often land in no-plan mode unless configured carefully; pass the PR description and the ticket, spec, or result receipt whenever available so the intent-alignment check has real claims to verify.
 
 Before launching reviewers, the skill writes a unified diff file and confirms the target and intent context with you. This works best in a tool that supports parallel subagents (or calling another model via CLI).
 
@@ -44,7 +44,7 @@ A **patch** finding has one clear fix. A **defer** finding is a real pre-existin
 
 By default, `bmad-code-review` runs interactively so you can answer decision questions and choose how to apply patches. When nobody is present (such as in CI or a PR bot), tell it not to ask questions when invoking it, or use `bmad-customize` to make it non-interactive permanently; it then applies clear patches automatically and puts open decisions at the top of the report.
 
-Every run presents a triaged summary in chat. When reviewing with a build plan, findings are appended under a dated `## Code Review` block in that plan. In both plan and no-plan runs, every `defer` finding is appended to `deferred-work.md` in your active initiative folder (or output folder if no initiative is active) so pre-existing bugs never vanish. `bmad-code-review` never changes a ticket's status; marking a story done remains your decision.
+Every run presents a triaged summary in chat. When reviewing with a result receipt or legacy build plan, findings are appended under a dated `## Code Review` block in that file. In both tracked and no-plan runs, every `defer` finding is appended to `deferred-work.md` in your active initiative folder (or output folder if no initiative is active) so pre-existing bugs never vanish. `bmad-code-review` never changes a ticket's status; marking a story done remains your decision.
 
 ## Choose the Depth
 
@@ -55,7 +55,7 @@ Standalone `bmad-code-review` supports two review depths: `quick` and `thorough`
 | `quick` | Runs a single context-free subagent reviewer against the plan, project rules, and diff; faster and significantly cheaper |
 | `thorough` (default) | Runs four independent lenses in parallel (Blind Hunter, Edge Case Hunter, Verification Gap Reviewer, and Intent Alignment Auditor); slower and uses more tokens, tuned to catch subtle bugs and missing coverage |
 
-By contrast, `bmad-agent-dev`'s built-in review defaults to `thorough` (one fresh-context blind subagent), with `quick` (inline diff review with no subagent), `cross-model` (blind subagent on a second model family when supported), and `none`. Quick review fits small changes and early prototypes; thorough review is worth running on any code heading to production. A practical team workflow uses `bmad-agent-dev`'s built-in review during local iteration and runs standalone `bmad-code-review` on thorough before merging high-risk PRs or in a pull request review bot.
+By contrast, `bmad-agent-dev`'s built-in review defaults to `thorough` (fresh-context reviewer subagent(s) scaled to change size, risk, and depth, reading the diff cold before checking the spec in Pass 2), with `quick` (inline diff review with no subagent), `cross-model` (same on a second model family when supported), and `none`. Quick review fits small changes and early prototypes; thorough review is worth running on any code heading to production. A practical team workflow uses `bmad-agent-dev`'s built-in review during local iteration and runs standalone `bmad-code-review` on thorough before merging high-risk PRs or in a pull request review bot.
 
 Say `thorough` or `quick` in your prompt to override the depth for one run. To change the default permanently for either skill, invoke `bmad-customize` and tell it what default you want.
 

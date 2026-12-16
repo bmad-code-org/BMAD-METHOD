@@ -83,7 +83,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
 
 ## What You Have at the End
 
-You finish with the cited call note, the initiative and epic specifications, a refined story file (`story-<slug>.md`) with acceptance criteria for each story, tested code, a local build plan recording each run, and a retrospective for each epic. No PRD, UX document, or shared architecture file was created because nobody needed one.
+You finish with the cited call note, the initiative and epic specifications, a refined story file (`story-<slug>.md`) with acceptance criteria for each story, tested code, a local result receipt recording each run, and a retrospective for each epic. No PRD, UX document, or shared architecture file was created because nobody needed one.
 
 ## Shorter and Longer Routes
 

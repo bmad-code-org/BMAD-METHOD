@@ -15,11 +15,11 @@ v7 replaces fragmented v6 files and standalone workflows with the fractal Intent
 |---|---|
 | `bmad-help` + installer menus | `bmad` (`bmad setup`, `bmad status`, `bmad migrate`, Help) |
 | `bmad-spec` + `bmad-ticket` + `bmad-create-epics-and-stories` + `bmad-sprint-planning` + `bmad-correct-course` | Sofia (`bmad-agent-po`: Minimal Altitude SOT, slicing, Epic Inception, board, `REPLAN`) |
-| `epics.md` + `sprint-status.yaml` | Fractal folders (`program-*` / `initiative-*` / `epic-*`) with `tickets/tickets.toml` and local `story-*-plan.md` |
+| `epics.md` + `sprint-status.yaml` | Fractal folders (`program-*` / `initiative-*` / `epic-*`) with `tickets/tickets.toml` and local `story-*-result.md` |
 | `bmad-product-brief`, `bmad-prfaq` | Mary (`bmad-agent-analyst`) on `bmad-facilitate` |
 | `bmad-prd` | John (`bmad-agent-pm`: `prd-program`, `prd`, `prd-epic`) |
 | `bmad-ux`, `bmad-architecture` | Absorbed into Sally (`bmad-agent-ux-designer`) and Winston (`bmad-agent-architect`) |
-| `bmad-quick-dev` | `(Story ->) bmad-agent-dev` (Amelia — `LIGHT` or `HEAVY`, interactive or `auto`) |
+| `bmad-quick-dev` | `(Story ->) bmad-agent-dev` (Amelia — spec-first or direct build, interactive or `auto`) |
 | `bmad-generate-project-context` / `bmad-document-project` | `bmad-project-context` (lean `AGENTS.md`) + `bmad-deep-recon` (factual codebase research) |
 | `bmad-builder` | `bmad-toolsmith` (Smithy) + `bmad-eval` |
 

@@ -13,7 +13,7 @@ Isolated coding sessions and reviews fix the immediate task, yet the same enviro
 
 ## Five Ranked Self-Improvement Lenses
 
-`bmad-retrospective` mines whatever primary sources exist for your chosen scope — the current session, discoverable session logs or transcripts on disk, build plans (`*-plan.md` / `plan-*.md`), `## Code Review` blocks, `blocked_reason` notes, VCS history when present, and existing repo checks and docs — with or without Git and with or without `tickets.toml`. Every proposed change cites a real primary source; ungrounded claims are dropped.
+`bmad-retrospective` mines whatever primary sources exist for your chosen scope — the current session, discoverable session logs or transcripts on disk, result receipts (`*-result.md`), specs (`spec-*.md`), legacy build plans (`*-plan.md` / `plan-*.md`), `## Code Review` blocks, `blocked_reason` notes, VCS history when present, and existing repo checks and docs — with or without Git and with or without `tickets.toml`. Every proposed change cites a real primary source; ungrounded claims are dropped.
 
 Candidates are ranked in priority order, favoring subtraction over bloat:
 
@@ -28,7 +28,7 @@ Retrospectives stay focused on the agent environment: they never refactor produc
 ## What You Get
 
 - **Interactive runs:** Ranked environment improvement candidates with primary sources and exact proposed diffs. Nothing changes until you explicitly approve each diff (with `bmad-project-context` available for `AGENTS.md` updates), and committing stays up to you. Team discussion through [party mode](../customize/run-multi-agent-discussions.md) is off by default and runs only when you explicitly ask to discuss findings as a team.
-- **Ticket-tree epics (`tickets.toml`):** In addition to environment improvements, `bmad-retrospective` checks `tickets.py status` for unfinished tickets (`pending_tickets`) and writes a compact `epic-<slug>-retrospective.md` inside the epic folder with machine-readable frontmatter (`verdict: accepted | accepted-with-open-items | rejected`). It never edits the epic spec, story files, build plans, or ticket statuses (closing the epic stays Sofia's job).
+- **Ticket-tree epics (`tickets.toml`):** In addition to environment improvements, `bmad-retrospective` checks `tickets.py status` for unfinished tickets (`pending_tickets`) and writes a compact `epic-<slug>-retrospective.md` inside the epic folder with machine-readable frontmatter (`verdict: accepted | accepted-with-open-items | rejected`). It never edits the epic spec, story files, result receipts, legacy plans, or ticket statuses (closing the epic stays Sofia's job).
 - **Headless runs (`-H` / `--headless`):** Require an explicit scope (such as `-H <epic>`), skip prompts and party mode, propose environment updates without editing repository files, and write only `epic-<slug>-retrospective.md` (including an Assumptions section) when targeting an epic.
 
 A ticket counts as finished once it reaches `built`, `done`, or `dropped`. Builds stop at `built`, and you mark stories done through Sofia. You can run the retrospective while stories are still at `built` (the report notes which ones are not marked done yet), or mark them done with Sofia beforehand.
@@ -46,7 +46,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 /bmad-retrospective 1
 ```
 
-**`bmad-retrospective`:** Verdict is `accepted-with-open-items`. Primary sources (`story-1.2-plan.md` `## Code Review` and session logs) show two environment improvements: add a pre-commit check catching timezone-naive timestamps (automated check) and delete two stale API-path bullets in `AGENTS.md` (prune no-ops). Optional follow-up for `bmad-agent-dev`: add an offline tablet alert for facilities.
+**`bmad-retrospective`:** Verdict is `accepted-with-open-items`. Primary sources (`story-1.2-result.md` `## Review` and session logs) show two environment improvements: add a pre-commit check catching timezone-naive timestamps (automated check) and delete two stale API-path bullets in `AGENTS.md` (prune no-ops). Optional follow-up for `bmad-agent-dev`: add an offline tablet alert for facilities.
 
 You approve both environment diffs, ask Sofia to log the follow-up bug, and close the epic:
 

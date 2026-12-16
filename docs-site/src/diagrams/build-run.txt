@@ -1,33 +1,32 @@
 Diagram: The bmad-agent-dev run
 
 Main flow:
-1. Intent or ticket -> (inputs)
-2. Recon & triage -> (HEAVY)
-3. Plan (HEAVY)
-4. Approved / auto
+1. Spec, ticket, or idea -> (inputs)
+2. Recon & spec readiness -> (unsettled idea)
+3. Shape spec (shape.md)
+4. Spec ready / handoff
 5. Implement & test
 6. Checks green? (decision gate)
 7. Bounded review
-8. AC proof & commit
+8. Result receipt & commit
 9. Built / blocked
 
-Routing shortcuts:
-- Recon & triage -> Implement & test: LIGHT tier (localized low-risk fix with no ticket, no explicit ACs, and no planning checkpoint), bypassing Plan (HEAVY) and Approved / auto
-- Checks green? -> Built / blocked: LIGHT tier commits locally and finishes directly, bypassing Bounded review and AC proof
+Direct shortcut:
+- Recon & spec readiness -> Implement & test: spec, ticket, or clear fix (skips shaping and drafts no upfront code plan; every build still honors your configured review mode)
 
 Human touchpoints:
-- You -> Plan (HEAVY): open decisions if interactive
-- You -> Approved / auto: plan approval (in auto mode, pauses only on Halt after planning. or plan_checkpoint = true)
+- You -> Shape spec (shape.md): open questions or any fitting installed specialist skill in a fresh chat
+- You -> Spec ready / handoff: refine, fresh-session handoff (/bmad-agent-dev <spec-path>), or build now
 - Built / blocked -> You: you verify & mark done
 
 Review & guardrails (feed into Bounded review; modes: quick, thorough, cross-model, or none):
-- 9 Engineering Lenses: spec, edge cases, concurrency, security, simplicity
+- Two-Pass Fresh Review: cold diff first, then spec & rules
 - Repo-Native Gates: lint, typecheck, and test suite
-- Test Validity Check: no tautologies, mock drift, or skips
-- Truthful AC Proof: every traced ID tied to live test output
+- Prove Before Patching: failing repro for subtle findings
+- Truthful AC Proof: every traced ID tied to live test output (recorded in <slug>-result.md for ticketed or specced runs)
 
 Review outcomes and branches:
-- Pass: Bounded review -> AC proof & commit -> Built / blocked
+- Pass: Bounded review -> Result receipt & commit -> Built / blocked
 - fix & re-verify: Bounded review -> Bounded review (fix verified in-scope defects and re-verify)
 - discard noise: Bounded review -> No padding (adequate change needs no findings)
 - out-of-scope: Bounded review -> Follow-ups bullet (1-line summary note)

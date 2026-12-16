@@ -1432,7 +1432,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic method/review-choices` (or `method/validation-skills`).",
-      "Explains `bmad-agent-dev`'s `thorough` (default fresh-context blind subagent), `quick` (inline diff review), `cross-model` (second model family when supported), and `none` vs `bmad-code-review`'s `thorough` (default multi-lens subagent) and `quick` (single-lens subagent), and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
+      "Explains `bmad-agent-dev`'s `thorough` (default scaled fresh-context two-pass reviewer subagent(s), inspecting the diff cold before checking the spec), `quick` (inline two-pass diff review), `cross-model` (second model family when supported), and `none` vs `bmad-code-review`'s `thorough` (default multi-lens subagent) and `quick` (single-lens subagent), and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
     ],
     "files": [
       {
@@ -3284,7 +3284,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic method/implementation-skills`.",
-      "Explains `bmad-agent-dev` (Amelia) handles both interactive builds (pausing for plan approval on `HEAVY` work) and `auto` unattended single-ticket / factory runs (with `Halt after planning.` and `max_loops` support), while `bmad-build` remains a deprecated compatibility alias usable by name (emitting a one-line notice pointing to `bmad-agent-dev`)."
+      "Explains `bmad-agent-dev` (Amelia) handles both interactive builds (building directly from specs/tickets or clear fixes, and shaping `spec-<slug>.md` first when unsettled) and `auto` unattended single-ticket / factory runs (with `Halt after planning.`, `max_loops`, and `<slug>-result.md` receipts), while `bmad-build` remains a deprecated compatibility alias usable by name (emitting a one-line notice pointing to `bmad-agent-dev`)."
     ],
     "files": [
       {

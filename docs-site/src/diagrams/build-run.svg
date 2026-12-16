@@ -1,26 +1,26 @@
 <svg class="bmad-diagram" viewBox="0 0 940 762" role="img" xmlns="http://www.w3.org/2000/svg" aria-labelledby="bd-title">
-<title id="bd-title">The bmad-agent-dev run: intent and callers are traced, triaged into LIGHT (direct fix, test, repo checks, local commit — skipping plan, review, and AC proof) or HEAVY (persisted plan, optional interactive plan gate or auto mode with plan checkpoints), implemented with behavior tests, then verified and reviewed (quick, thorough, cross-model, or none) with repo-native checks and bounded loops before recording AC proof, committing locally, and surfacing any out-of-scope follow-ups.</title>
+<title id="bd-title">The bmad-agent-dev run: live code and inputs are inspected; tickets, specs, or clear fixes go straight to implementation with no upfront code plan, while unsettled unticketed ideas load shape.md (offering specialists or shaping spec-&lt;slug&gt;.md with a refine, fresh-session handoff, or build-now choice). Every build runs behavior tests, repo-native checks, and the configured review mode (quick, thorough, cross-model, or none) within max_loops, then writes a compact &lt;slug&gt;-result.md receipt (for ticketed or specced runs), commits locally, and surfaces out-of-scope follow-ups.</title>
 <defs>
 <marker id="bd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="bd-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head soft" d="M0 0 L10 5 L0 10 z"/></marker>
 <g id="bd-person"><circle cx="0" cy="-7" r="6.5"/><path d="M-11 12a11 11 0 0 1 22 0z"/></g>
 </defs>
-<rect class="node cap" x="322.0" y="20.0" width="156" height="40" rx="20"/>
-<text class="n" x="400" y="45">Intent or ticket</text>
-<rect class="node" x="300.0" y="102.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="127">Recon &amp; triage</text>
-<rect class="node" x="300.0" y="184.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="209">Plan (HEAVY)</text>
-<rect class="node cap" x="322.0" y="266.0" width="156" height="40" rx="20"/>
-<text class="n" x="400" y="291">Approved / auto</text>
+<rect class="node cap" x="312.0" y="20.0" width="176" height="40" rx="20"/>
+<text class="n" x="400" y="45">Spec, ticket, or idea</text>
+<rect class="node" x="292.0" y="102.0" width="216" height="40" rx="2"/>
+<text class="n" x="400" y="127">Recon &amp; spec readiness</text>
+<rect class="node" x="292.0" y="184.0" width="216" height="40" rx="2"/>
+<text class="n" x="400" y="209">Shape spec (shape.md)</text>
+<rect class="node cap" x="306.0" y="266.0" width="188" height="40" rx="20"/>
+<text class="n" x="400" y="291">Spec ready / handoff</text>
 <rect class="node" x="300.0" y="348.0" width="200" height="40" rx="2"/>
 <text class="n" x="400" y="373">Implement &amp; test</text>
 <path class="node gate" d="M400 424 L482 450 L400 476 L318 450 z"/>
 <text class="n" x="400" y="455">Checks green?</text>
 <rect class="node" x="300.0" y="512.0" width="200" height="40" rx="2"/>
 <text class="n" x="400" y="537">Bounded review</text>
-<rect class="node" x="300.0" y="594.0" width="200" height="40" rx="2"/>
-<text class="n" x="400" y="619">AC proof &amp; commit</text>
+<rect class="node" x="292.0" y="594.0" width="216" height="40" rx="2"/>
+<text class="n" x="400" y="619">Result receipt &amp; commit</text>
 <rect class="node cap" x="322.0" y="676.0" width="156" height="40" rx="20"/>
 <text class="n" x="400" y="701">Built / blocked</text>
 <path class="edge" d="M400 60.0 V102.0" marker-end="url(#bd-arrow)"/>
@@ -32,13 +32,10 @@
 <path class="edge" d="M400 552.0 V594.0" marker-end="url(#bd-arrow)"/>
 <path class="edge" d="M400 634.0 V676.0" marker-end="url(#bd-arrow)"/>
 <text class="k" x="410" y="78">inputs</text>
-<text class="k" x="410" y="160">HEAVY</text>
-<path class="edge" d="M300.0 132 H266 Q254 132 254 144 V356 Q254 368 266 368 H298.0" marker-end="url(#bd-arrow)"/>
-<text class="k" x="154" y="332">LIGHT tier</text>
-<text class="k" x="154" y="344">localized fix</text>
-<path class="edge" d="M318 450 H100 Q88 450 88 462 V640 Q88 652 100 652 H350 Q362 652 362 664 V674" marker-end="url(#bd-arrow)"/>
-<text class="k" x="108" y="632">LIGHT: commit locally</text>
-<text class="k" x="108" y="644">(skips review &amp; AC proof)</text>
+<text class="k" x="410" y="160">unsettled idea</text>
+<path class="edge" d="M292.0 132 H262 Q250 132 250 144 V356 Q250 368 262 368 H298.0" marker-end="url(#bd-arrow)"/>
+<text class="k" x="108" y="332">spec, ticket, or</text>
+<text class="k" x="108" y="344">clear fix (direct)</text>
 <path class="edge" d="M360 512 C 350 484 262 488 258 512 C 254 532 276 530 298.0 527" marker-end="url(#bd-arrow)"/>
 <text class="k" x="230" y="478">fix &amp; re-verify</text>
 <path class="edge" d="M300.0 545 H183" marker-end="url(#bd-arrow)"/>
@@ -51,31 +48,31 @@
 <text class="sub" x="596" y="694">Follow-ups bullet</text>
 <path class="edge" d="M500.0 524 H540 Q552 524 552 512 V380 Q552 368 540 368 H502.0" marker-end="url(#bd-arrow)"/>
 <text class="k" x="546" y="446" transform="rotate(-90 546 446)">max_loops</text>
-<use href="#bd-person" class="glyph" transform="translate(96 196)"/>
-<path class="edge soft" d="M128 200 H298.0" marker-end="url(#bd-arrow-soft)"/>
-<text class="k" x="142" y="182">open decisions</text>
-<text class="k" x="142" y="194">if interactive</text>
-<use href="#bd-person" class="glyph" transform="translate(96 282)"/>
-<path class="edge soft" d="M128 286 H320.0" marker-end="url(#bd-arrow-soft)"/>
-<text class="k" x="130" y="266">plan approval</text>
-<text class="k" x="130" y="278">(auto: checkpoint)</text>
-<use href="#bd-person" class="glyph" transform="translate(96 692)"/>
-<path class="edge soft" d="M322.0 696 H111" marker-end="url(#bd-arrow-soft)"/>
-<text class="k" x="140" y="686">you verify &amp; mark done</text>
+<use href="#bd-person" class="glyph" transform="translate(88 196)"/>
+<path class="edge soft" d="M120 200 H290.0" marker-end="url(#bd-arrow-soft)"/>
+<text class="k" x="128" y="182">open questions</text>
+<text class="k" x="128" y="194">or specialists</text>
+<use href="#bd-person" class="glyph" transform="translate(88 282)"/>
+<path class="edge soft" d="M120 286 H304.0" marker-end="url(#bd-arrow-soft)"/>
+<text class="k" x="128" y="266">refine, handoff,</text>
+<text class="k" x="128" y="278">or build now</text>
+<use href="#bd-person" class="glyph" transform="translate(88 692)"/>
+<path class="edge soft" d="M322.0 696 H103" marker-end="url(#bd-arrow-soft)"/>
+<text class="k" x="132" y="686">you verify &amp; mark done</text>
 <rect class="panel" x="660" y="292" width="260" height="262" rx="2"/>
 <text class="k panel-title" x="676" y="314">Review &amp; guardrails</text>
 <text class="sub" x="676" y="329">quick · thorough · cross-model · none</text>
 <rect class="node" x="676" y="340" width="228" height="44" rx="2"/>
-<text class="n small" x="688" y="359">9 Engineering Lenses</text>
-<text class="sub" x="688" y="374">spec, edge cases, concurrency, security</text>
+<text class="n small" x="688" y="359">Two-Pass Fresh Review</text>
+<text class="sub" x="688" y="374">cold diff first, then spec &amp; rules</text>
 <path class="edge soft lens" d="M676 362 C 620 362 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="392" width="228" height="44" rx="2"/>
 <text class="n small" x="688" y="411">Repo-Native Gates</text>
 <text class="sub" x="688" y="426">lint, typecheck, and test suite</text>
 <path class="edge soft lens" d="M676 414 C 620 414 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="444" width="228" height="44" rx="2"/>
-<text class="n small" x="688" y="463">Test Validity Check</text>
-<text class="sub" x="688" y="478">no tautologies, mock drift, or skips</text>
+<text class="n small" x="688" y="463">Prove Before Patching</text>
+<text class="sub" x="688" y="478">failing repro for subtle findings</text>
 <path class="edge soft lens" d="M676 466 C 620 466 600 532 502.0 532" marker-end="url(#bd-arrow-soft)"/>
 <rect class="node" x="676" y="496" width="228" height="44" rx="2"/>
 <text class="n small" x="688" y="515">Truthful AC Proof</text>

@@ -12,7 +12,7 @@ Match its detail level, not its sample domain.
 
 ## Each fact lives in one place
 
-A **Refined Story** (`story-<slug>.md`) — authored at epic inception by default, or at pickup for any story left thin, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose out and leave code paths and build tasks in Amelia's local `story-<slug>-plan.md`.
+A **Refined Story** (`story-<slug>.md`) — authored at epic inception by default, or at pickup for any story left thin, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose and internal implementation details out — Amelia implements straight from the story and writes verification proof to `story-<slug>-result.md`.
 
 {% if workflow.ticket_template %}
 Full acceptance criteria ("Reviewing or refining an existing ticket" says when) follow the configured template's criteria format to cover behavior changes, failure paths, binding decisions, and production measurement checks when the epic or OKR requires them; point at the epic for everything else.

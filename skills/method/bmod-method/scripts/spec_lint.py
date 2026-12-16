@@ -24,6 +24,8 @@ import frontmatter  # noqa: E402
 SKIP_NAMES = {".memlog.md", "plan.md"}
 SKIP_SUFFIXES = ("-plan.md", "-retrospective.md")
 SKIP_PREFIXES = ("plan-", "review-")
+TICKET_TYPES = {"story", "bug", "spike", "epic"}
+RECEIPT_KEYS = ("ticket", "baseline_revision", "review", "mode")
 SKIP_TEMPLATES = {"prfaq", "pitch", "narrative", "brief", "brand-identity"}
 
 FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
@@ -82,11 +84,26 @@ class LintError(Exception):
     pass
 
 
+def _is_result_receipt(path: Path) -> bool:
+    """Return True when a *-result.md file is a build receipt rather than a ticket whose title ends in 'result'."""
+    fm = _read_plan_frontmatter(path, strict=False)
+    if any(k in fm for k in RECEIPT_KEYS):
+        return True
+    if str(fm.get("type", "")).strip().lower() in TICKET_TYPES or "covers" in fm or "refined" in fm:
+        return False
+    stem_source = path.with_name(path.name[: -len("-result.md")] + ".md")
+    if stem_source.is_file():
+        return True
+    return "status" in fm or not fm
+
+
 def _should_skip_scan_file(path: Path) -> bool:
     name = path.name
     if name in SKIP_NAMES or name.startswith("."):
         return True
     if name.endswith(SKIP_SUFFIXES) or name.startswith(SKIP_PREFIXES):
+        return True
+    if name.endswith("-result.md") and _is_result_receipt(path):
         return True
     return False
 
@@ -141,11 +158,12 @@ def _read_plan_frontmatter(plan_path: Path, *, strict: bool) -> dict:
 
 
 def _plan_status(path: Path, fm: dict) -> str:
-    """Return lowercased status from sibling `<stem>-plan.md` or a sibling plan matching `ticket:`."""
-    plan_path = path.with_name(f"{path.stem}-plan.md")
-    if plan_path.is_file():
-        pfm = _read_plan_frontmatter(plan_path, strict=True)
-        return str(pfm.get("status", "") or "").strip().lower()
+    """Return lowercased status from sibling `<stem>-result.md`, `<stem>-plan.md`, or a sibling receipt/plan matching `ticket:`."""
+    for suffix in ("-result.md", "-plan.md"):
+        receipt_path = path.with_name(f"{path.stem}{suffix}")
+        if receipt_path.is_file():
+            pfm = _read_plan_frontmatter(receipt_path, strict=True)
+            return str(pfm.get("status", "") or "").strip().lower()
 
     doc_type = str(fm.get("type", "") or "").strip().lower()
     if doc_type in ("story", "spike", "bug") or path.name.startswith(("story-", "spike-", "bug-")):
@@ -158,7 +176,11 @@ def _plan_status(path: Path, fm: dict) -> str:
                 not cand.is_file()
                 or cand == path
                 or cand.suffix != ".md"
-                or not (cand.name.endswith("-plan.md") or cand.name.startswith("plan-") or cand.name == "plan.md")
+                or not (
+                    cand.name.endswith(("-result.md", "-plan.md"))
+                    or cand.name.startswith("plan-")
+                    or cand.name == "plan.md"
+                )
             ):
                 continue
             pfm = _read_plan_frontmatter(cand, strict=False)

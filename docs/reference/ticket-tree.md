@@ -37,8 +37,8 @@ _bmad-output/
             tickets/
               tickets.toml            # [[entry]] items, in build order
               story-<slug>.md         # Refined Story (leaf file; written by default at epic inception)
-              story-<slug>-plan.md    # local build plan written by bmad-agent-dev
-  backlog/                            # standalone tickets with no epic, and their plans
+              story-<slug>-result.md  # local result receipt written by bmad-agent-dev (legacy *-plan.md still read)
+  backlog/                            # standalone tickets with no epic, and their result receipts
 ```
 
 **Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
@@ -124,7 +124,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |
 | `unknown` | An unresolved question that blocks the entry until answered and removed |
 | `refine` | Set `true` by default at epic inception so Sofia details every story into an approved Refined Story (`tickets/story-<slug>.md`, `refined: true`) before build pickup; omit only when explicitly opting to build straight from a bare entry |
-| `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on new plans) and by orchestrators (ignored by legacy `bmad-build-auto`) |
+| `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on unrefined tickets with `refined: false` that have no existing `ready-for-dev` receipt yet; resumes directly on the next run) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 | `done_checkpoint` | Honored by `bmad-agent-dev` (flags for human sign-off at `built`) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 
 Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
@@ -166,21 +166,21 @@ after = [{ epic = 1, needs = "check-ins recorded by the door tablet" }]
 | `undeclared_after` | A story entry declares an `after` dependency on another epic that its own epic did not declare in the parent `tickets.toml`. |
 | `order_conflict` | An entry or container depends (`after`) on an item that appears later in `tickets.toml` build order, or forms a cycle. |
 
-## Status and Plan Files
+## Status and Result Receipts
 
-On the repository store, a ticket's live `status` lives in its local build plan (`<type>-<slug>-plan.md` beside `tickets.toml`, or `<type>-<slug>-<id>-plan.md` when another ticket's file or plan already holds the name). Plans always remain local and are never published to external trackers.
+On the repository store, a ticket's live `status` lives in its local result receipt (`<type>-<slug>-result.md` beside `tickets.toml`, or `<type>-<slug>-<id>-result.md` when another ticket's file, receipt, or legacy plan already holds the name). Existing legacy `<type>-<slug>-plan.md` files remain read and joined seamlessly. Receipts and plans always remain local and are never published to external trackers.
 
 | Status | Written by | Board state |
 | --- | --- | --- |
-| No plan and no leaf file (bare entry) | Nobody yet | `planned` |
-| Leaf file with no plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build as it plans | `backlog` |
-| `in-progress` | Build | `in-progress` |
+| No receipt/plan and no leaf file (bare entry) | Nobody yet | `planned` |
+| Leaf file with no receipt/plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build on checkpoints (`draft` is legacy) | `backlog` |
+| `in-progress` | Build (`tickets.py mark <ref> in-progress --baseline <sha>`) | `in-progress` |
 | `blocked` | `bmad-agent-dev` when it halts or exhausts `max_loops`, with `blocked_reason` | `in-progress` |
 | `in-review`, `built` | `bmad-agent-dev` writes `built` as its final status (`in-review` is written by legacy `bmad-build` / `bmad-build-auto`) | `review` |
 | `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 
-Key frontmatter fields on `<type>-<slug>-plan.md`:
+Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
 
 | Key | Holds |
 | --- | --- |
@@ -188,10 +188,10 @@ Key frontmatter fields on `<type>-<slug>-plan.md`:
 | `ticket` | The entry's exact id, or the file stem for a standalone `backlog/` ticket |
 | `status` | One of the statuses above |
 | `baseline_revision` | Commit SHA recorded before implementation begins (used by code review and retrospective) |
-| `context` | `{project-root}`-relative story `context:` paths and governing UX/architecture contracts |
+| `mode`, `review` | Execution mode and review depth used by `bmad-agent-dev` |
 | `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
 
-`bmad-code-review` appends dated findings under `## Code Review` in the plan and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` plan still places an open story in Blocked).
+`bmad-code-review` appends dated findings under `## Code Review` in the result/plan file and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` receipt still places an open story in Blocked).
 
 ## What Is Ready
 
@@ -228,11 +228,11 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
-| `trace [dir]` | Checks end-to-end coverage of declared requirements, invariants, OKRs, and story `context:` file paths (plus plan alignment) across an epic, initiative, program, or `backlog/` |
-| `find [dir] <ref>` | Resolves one ticket: its entry, `okrs`, `invariants`, `context`, epic file, leaf file (if present), `refined` state, prerequisites, and plan path |
+| `trace [dir]` | Checks end-to-end coverage of declared requirements, invariants, OKRs, and story `context:` file paths (plus receipt/plan ID coverage) across an epic, initiative, program, or `backlog/` |
+| `find [dir] <ref>` | Resolves one ticket: its entry, `okrs`, `invariants`, `context`, epic file, leaf file (if present), `refined` state, prerequisites, and result/plan path (`plan` key) |
 | `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
-| `mark [dir] <ref> <status> [--assignee <who>] [--blocked <reason>]` | Writes `status` (plus optional assignee or block reason) to the ticket's plan file, creating frontmatter-only plans if needed (repo store only) |
+| `mark [dir] <ref> <status> [--assignee <who>] [--baseline <sha>] [--blocked <reason>]` | Writes `status` (plus optional assignee, baseline SHA, or block reason) to the ticket's `<stem>-result.md` receipt (or existing legacy `*-plan.md`), creating a frontmatter-only receipt if needed (repo store only) |
 | `mirror [dir]` | Writes tracker ids, remote links, and tracker statuses into leaf files (tracker stores only) |
 | `note [dir] <ref> <text>` | Appends a one-line handoff note to an unstarted ticket's entry `notes` or leaf `## Notes` (repo store only; refuses tickets with a plan or status) |
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
