@@ -367,11 +367,20 @@ def test_a_printed_discount_rate_given_for_the_discount_exits_1(tmp_path, capsys
     path = tmp_path / "cap.json"
     path.write_text(json.dumps(cap_table([])), encoding="utf-8")
     error = fails(capsys, "round", "--cap-table", str(path), "--safe", f"X:100000::{discount}")
-    assert f"discount {discount} must be 50 or less" in error and "100 minus the discount" in error
+    assert f"--safe 'X' discount {discount} must be 50 or less" in error and "100 minus the discount" in error
+    assert "--safe 'X'" in fails(capsys, "safes", "--cap-table", str(path), "--safe", f"X:100000:5000000:{discount}")
 
     path.write_text(json.dumps(cap_table([{"name": "S", "amount": 100_000, "discount": discount}])), encoding="utf-8")
     for command in ("round", "safes"):
         assert "100 minus the discount" in fails(capsys, command, "--cap-table", str(path))
+
+
+def test_a_printed_discount_rate_given_as_a_fraction_names_the_discount(tmp_path, capsys):
+    path = tmp_path / "cap.json"
+    path.write_text(json.dumps(cap_table([{"name": "S", "amount": 100_000, "discount": 0.8}])), encoding="utf-8")
+    notes = run(capsys, "round", "--cap-table", str(path), "--safe", "X:100000::0.85")["notes"]
+    assert "the discount is 20%: write 20." in notes[0]
+    assert "the discount is 15%: pass 15." in notes[1]
 
 
 def test_a_discount_of_50_is_accepted():
