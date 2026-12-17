@@ -1,4 +1,4 @@
-{% raw %}# Review log: {{review_identifier}}
+# Review log: {{review_identifier}}
 
 Target: {{target_reference}}
 
@@ -35,4 +35,3 @@ Session: {{session_id}} · Timestamp: {{timestamp}}
 - Result: {{findings_outcome_or_decision_and_reason}}
 - Evidence: {{file_references_commands_or_result_links}}
 - Open: {{unresolved_work_or_question}}
-{% endraw %}

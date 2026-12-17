@@ -227,13 +227,12 @@ def _require_keyed_tables(value: Any, label: str, key: str) -> list[dict[str, st
 
 
 def _load_sources(skill_dir: Path) -> dict[str, str]:
+    """The Markdown at the skill root (except SKILL.md) and in references/: the prompt text a render binds."""
     sources: dict[str, str] = {}
-    for candidate in sorted(skill_dir.rglob("*.md")):
-        if candidate.name == "SKILL.md":
+    for candidate in sorted((*skill_dir.glob("*.md"), *skill_dir.glob("references/*.md"))):
+        if candidate.name == "SKILL.md" and candidate.parent == skill_dir:
             continue
         name = candidate.relative_to(skill_dir).as_posix()
-        if name.startswith(".eval-results/"):
-            continue  # eval reports are output, not templates
         path = candidate.resolve(strict=True)
         if not path.is_relative_to(skill_dir):
             raise RenderError(f"render source escapes skill directory: {name}")
@@ -248,14 +247,18 @@ def _load_sources(skill_dir: Path) -> dict[str, str]:
     return sources
 
 
-def _load_assets(skill_dir: Path) -> dict[str, bytes]:
-    """Non-Markdown files under assets/ are copied into the generation unchanged, so a
-    customization value's `{skill-root}` (bound to the generation) reaches them too."""
+def _load_assets(skill_dir: Path, sources: dict[str, str]) -> dict[str, bytes]:
+    """Files copied into the snapshot unchanged: everything under assets/ and every Markdown file that is not a source.
+
+    Customization values bind `{skill-root}` to the snapshot, so a value naming
+    `{skill-root}/review-prompts/x.md` needs that file in the snapshot too.
+    """
+    candidates = {*(skill_dir / "assets").rglob("*"), *skill_dir.rglob("*.md")}
     assets: dict[str, bytes] = {}
-    for candidate in sorted((skill_dir / "assets").rglob("*")):
-        if candidate.suffix == ".md" or not candidate.is_file():
-            continue
+    for candidate in sorted(candidates):
         name = candidate.relative_to(skill_dir).as_posix()
+        if name in sources or name == "SKILL.md" or name.startswith(".eval-results/") or not candidate.is_file():
+            continue  # eval reports are output, not skill files
         path = candidate.resolve(strict=True)
         if not path.is_relative_to(skill_dir):
             raise RenderError(f"render asset escapes skill directory: {name}")
@@ -398,16 +401,23 @@ class _TableList(list):
         return _format_markdown_list(["\n".join(f"{key}: {text}" for key, text in table.items()) for table in self])
 
 
-def _bind_customization(value: Any, label: str, destination: Path) -> Any:
-    """Bind `{skill-root}` in customization prose to the generation and wrap lists for insertion."""
-    root = destination.as_posix()
+def _bind_roots(text: str, skill_root: Path, project_root: Path) -> str:
+    return text.replace("{skill-root}", skill_root.as_posix()).replace("{project-root}", project_root.as_posix())
+
+
+def _bind_customization(value: Any, label: str, destination: Path, project_root: Path) -> Any:
+    """Bind `{skill-root}` in customization prose to the generation, `{project-root}` to the project, and wrap lists."""
+
+    def bind(text: str) -> str:
+        return _bind_roots(text, destination, project_root)
+
     if isinstance(value, str):
-        return _Text(value.replace("{skill-root}", root), label)
+        return _Text(bind(value), label)
     if isinstance(value, list):
         if value and all(isinstance(item, dict) for item in value):
-            tables = [{key: text.replace("{skill-root}", root) for key, text in table.items()} for table in value]
+            tables = [{key: bind(text) for key, text in table.items()} for table in value]
             return _TableList(tables) if _keyed_by_code(tables) else _LayerList(tables)
-        return _MarkdownList([item.replace("{skill-root}", root) for item in value])
+        return _MarkdownList([bind(item) for item in value])
     return value
 
 
@@ -501,7 +511,7 @@ class _CustomizationTable(_Table):
             return _CustomizationTable(default, value, path, self._ctx)
         resolved = _resolve_customization_value(value, default, label)
         self._ctx.inputs[label] = resolved
-        return _bind_customization(resolved, label, self._ctx.destination)
+        return _bind_customization(resolved, label, self._ctx.destination, self._ctx.project_root)
 
 
 class _RenderContext:
@@ -600,9 +610,9 @@ def _template_location(error: BaseException, source_names: set[str]) -> str | No
 
 def _render_sources(sources: dict[str, str], skill_dir: Path, context: _RenderContext) -> dict[str, str]:
     """Render every source as a Jinja2 template against the context; return the non-empty outputs."""
-    # Skill sources name their bundled non-Markdown files (scripts, assets)
-    # through {skill-root}; those stay in the installed skill directory.
-    bound = {name: content.replace("{skill-root}", skill_dir.as_posix()) for name, content in sources.items()}
+    # Skill sources name their bundled non-Markdown files (scripts, assets) through {skill-root}, which stay in the
+    # installed skill directory, and project files through {project-root}, the root the generation is keyed by.
+    bound = {name: _bind_roots(content, skill_dir, context.project_root) for name, content in sources.items()}
     environment = jinja2.Environment(
         loader=_SourceLoader(bound),
         undefined=jinja2.StrictUndefined,
@@ -730,7 +740,7 @@ def render(
         raise RenderError(f"project root does not contain _bmad/: {project_root}")
 
     sources = _load_sources(skill_dir)
-    assets = _load_assets(skill_dir)
+    assets = _load_assets(skill_dir, sources)
     roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
     effective_root = roots[-1]
     discovered = tuple(discover_default_skill_roots(roots)) if not skill_roots else ()

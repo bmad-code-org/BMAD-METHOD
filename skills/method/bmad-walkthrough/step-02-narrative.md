@@ -13,7 +13,7 @@ unused before creating it.
   are satisfied with it. Note whether it changed during review and
   identify the current block. Work performed on a block does not
   itself mean it is accepted.
-- **Review log:** Read and use `{{ rendered("templates/log-template.md") }}`.
+- **Review log:** Read and use `{skill-root}/templates/log-template.md`.
   Keep findings, decisions, edits, and test results out of the review
   narrative.
 
