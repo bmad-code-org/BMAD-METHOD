@@ -32,7 +32,7 @@ Then launch one subagent per rewritten file with the absolute path to `roles/che
 
 Run `uv run "{skill-root}/scripts/check_skill.py" "{target}" --project-root "{project-root}" --run-tests` (passing `--outside-bmad` outside BMAD-METHOD) and fix findings until clean.
 
-When `SKILL.md` calls `render_skill.py`, render the skill with `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{target}" --require-version 2`, once as shipped and once per allowed value of each selector with `--set workflow.<key>=<value>`; each render finishes without error. Where that script does not exist, report the render as not run.
+When `SKILL.md` calls `render_skill.py`, render the skill with `uv run --cache-dir "{project-root}/.bmad-uv-cache" "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{target}" --require-version 2`, once as shipped and once per allowed value of each selector with `--set workflow.<key>=<value>`; each render finishes without error. Where that script does not exist, report the render as not run.
 
 ## Hand over
 

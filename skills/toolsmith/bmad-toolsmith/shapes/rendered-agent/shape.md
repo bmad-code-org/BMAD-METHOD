@@ -21,7 +21,7 @@ Fill each template with `uv run "{skill-root}/scripts/process_template.py" "{ski
 
 ## Rules
 
-- `SKILL.md` only runs `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2`, maps invocation words to `--set workflow.<key>=<value>`, follows the printed `workflow.md`, and halts on any failure. Keep Jinja out of `SKILL.md`, because the renderer excludes it.
+- `SKILL.md` only runs `uv run --cache-dir "{project-root}/.bmad-uv-cache" "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2`, maps invocation words to `--set workflow.<key>=<value>`, follows the printed `workflow.md`, and halts on any failure. Keep Jinja out of `SKILL.md`, because the renderer excludes it.
 - Keep Jinja (`{{ agent.key }}`, `{{ workflow.key }}`, `{% if %}`, `rendered("references/<capability>.md")`) in `workflow.md` and capabilities only. Wrap any agent-facing `{{placeholder}}` in `{% raw %}...{% endraw %}`; single-brace `{placeholder}` passes through untouched.
 - Route documents under `{{ initiative_folder }}`, and guard each selector at the top of `workflow.md` with `{{ halt("...") }}` so misspelled values fail early.
 - Inside a capability, name another file via `{{ rendered("references/<file>.md") }}`; in `[[agent.menu]]`, the renderer binds `{skill-root}` to the rendered generation automatically.
