@@ -31,7 +31,7 @@ def test_create(tmp_path):
 
 def test_update(tmp_path):
     note = tmp_path / "note.md"
-    note.write_text("---\ntitle: Old\nowner: Alex\nsource_date: 2026-12-01\n---\n# Note\n", encoding="utf-8")
+    note.write_bytes(b"---\ntitle: Old\nowner: Alex\nsource_date: 2026-12-01\n---\n# Note\n")
     fields, body = write_header(note, "https://example.org/report")
     assert fields["title"] == "Title"
     assert fields["owner"] == "Alex"
