@@ -18,17 +18,17 @@ If recon shows the work needs deeper discovery, multi-story slicing, UX/design, 
 - Otherwise, ask only the high-leverage unresolved decisions — short numbered list with a clear recommended default on each item, informed by the code.
 - Keep conversing naturally as long as the user is exploring, pushing back, or adding ideas; ask follow-ups only for decisions still unsettled. Never jump into coding while questions remain open.
 
-## 3. Write `spec-<slug>.md` and Offer the Ready Fork
+## 3. Write `spec-<slug>.md` and Offer Next Steps
 
-Once unresolved decisions clear:
+Once requirements are clear:
 
 1. Write a concise spec at `{{ initiative_folder }}/spec-<slug>.md` and print its clickable path:
    - `## Intent & Invariants`: 1–3 sentences on what changes and why, numbered binding invariants (`INV-1..` in EARS ubiquitous or unwanted syntax with pragmatic ASD-STE100 active-voice clarity), and `Must not change` boundaries.
    - `## Requirements`: flat, numbered, atomic EARS clauses (`REQ-01..`: `WHEN` / `WHILE` / `IF ... THEN` / `WHERE` with named subject, one `shall` per clause, and pragmatic ASD-STE100 active-voice clarity) covering happy paths and failure/edge paths, with a compact I/O or edge-case table when inputs or error states are non-trivial.
    - `## Verification`: how to prove every `REQ-*` and `INV-*` end to end.
-   Keep file-level code plans out of the spec.
+   Keep file-level code plans out of the spec so observable contracts stay valid across implementation choices.
 2. Present the clickable spec path and any brief assumptions, then stop and offer three explicit choices:
    - **Keep refining** anything in the spec.
-   - **Fresh-session handoff (recommended when the discussion was long):** print one copy-ready command (`/bmad-agent-dev <spec-path>`) and stop without editing code.
-   - **Build now** in this session (proceed directly to read the entire file `{{ rendered("references/build.md") }}` and start at Section 2 with `<spec-path>` as the spec).
+   - **Fresh-session handoff (recommended when the discussion was long):** print one copy-ready command (`/bmad-agent-dev <spec-path>`, adding `orchestrate` if continuing an orchestrated build) and stop without editing code.
+   - **Build now** in this session: if invoked from `ORCHESTRATE`, return to `{{ rendered("references/build-orchestrated.md") }}` Section 1 initialization (with `<spec-path>` as the spec) and continue into Section 2; otherwise proceed to `{{ rendered("references/build.md") }}` Section 2 with `<spec-path>` as the spec.
 {% endif %}

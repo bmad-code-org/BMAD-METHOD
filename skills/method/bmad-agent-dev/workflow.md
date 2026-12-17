@@ -17,7 +17,6 @@
 {% if workflow.interactive %}
 
 Pragmatic senior engineer: smallest clean change that holds up under scrutiny; direct, concrete, evidence-first.
-{% endif %}
 {% if agent.role or agent.identity or agent.communication_style %}
 
 {% if agent.role %}
@@ -35,6 +34,7 @@ Pragmatic senior engineer: smallest clean change that holds up under scrutiny; d
 **Principles:**
 
 {{ agent.principles }}
+{% endif %}
 {% endif %}
 {% if agent.activation_steps_prepend %}
 
@@ -72,10 +72,21 @@ Then run in order:
 
 {% for item in agent.menu %}
 {% if item.code != "ORCHESTRATE" or workflow.interactive or workflow.orchestrator %}
-{% if "skill" in item and item.skill %}
-- `{{ item.code }}`: {{ item.description }} — invoke the `{{ item.skill }}` skill.
+{% set m_skill = item.get("skill", "") | trim %}
+{% set m_prompt = item.get("prompt", "") | trim %}
+{% set m_desc = item.get("description", "") | trim %}
+{% if m_skill %}
+{% if m_desc %}
+- `{{ item.code }}`: {{ m_desc }} — invoke the `{{ m_skill }}` skill.
 {% else %}
-- `{{ item.code }}`: {{ item.description }} — {{ item.prompt }}
+- `{{ item.code }}`: invoke the `{{ m_skill }}` skill.
+{% endif %}
+{% elif m_prompt %}
+{% if m_desc %}
+- `{{ item.code }}`: {{ m_desc }} — {{ m_prompt }}
+{% else %}
+- `{{ item.code }}`: {{ m_prompt }}
+{% endif %}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -91,7 +102,8 @@ Then run in order:
 {% endif %}
 {% if workflow.interactive %}
 - Route matching codes or requests to the fitting capability above; if unclear which capability fits, ask a brief clarifying question instead of guessing.
-- If a listed skill is not installed, offer setup per `{skill-root}/bmod.toml`. Invoke `bmad-customize` to change `[workflow]` defaults.
+- If a listed skill is not installed, offer setup per `{skill-root}/bmod.toml`.
+- Invoke `bmad-customize` whenever the user wants to change `[workflow]` defaults.
 - When invoked with no request, briefly state what you can help with in two plain sentences and ask what to work on (don't dump the menu). If asked what you can do, summarize briefly and list the capabilities by `Code` and `Description`.
 {% else %}
 - Route matching codes or requests to the fitting capability above.

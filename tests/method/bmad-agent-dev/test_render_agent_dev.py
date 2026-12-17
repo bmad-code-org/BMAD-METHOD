@@ -81,13 +81,13 @@ class DevAgentRenderTests(unittest.TestCase):
         wf_text = workflow.read_text(encoding="utf-8")
         build_path = snap / "references" / "build.md"
         orchestrated_path = snap / "references" / "build-orchestrated.md"
+        verify_review_path = snap / "references" / "verify-review.md"
         finalize_path = snap / "references" / "finalize.md"
         spec_path = snap / "references" / "spec.md"
         refactor_path = snap / "references" / "refactor.md"
         simplify_path = snap / "references" / "simplify.md"
         debug_path = snap / "references" / "debug.md"
         test_e2e_path = snap / "references" / "test-e2e.md"
-        review_low_path = snap / "references" / "review-low.md"
         review_medium_path = snap / "references" / "review-medium.md"
         review_two_pass_path = snap / "references" / "review-two-pass.md"
         review_high_path = snap / "references" / "review-high.md"
@@ -97,22 +97,23 @@ class DevAgentRenderTests(unittest.TestCase):
         for p in (
             build_path,
             orchestrated_path,
+            verify_review_path,
             finalize_path,
             spec_path,
             refactor_path,
             simplify_path,
             debug_path,
             test_e2e_path,
-            review_low_path,
             review_medium_path,
             review_two_pass_path,
             review_high_path,
             review_high_protocol_path,
         ):
             self.assertTrue(p.is_file(), f"missing rendered reference {p.name}")
-        # Interactive mode omits auto-only factory-contract.md; legacy monolithic review.md is gone.
+        # Interactive mode omits auto-only factory-contract.md; deleted wrappers stay gone.
         self.assertFalse(factory_path.exists())
         self.assertFalse((snap / "references" / "review.md").exists())
+        self.assertFalse((snap / "references" / "review-low.md").exists())
 
         # workflow.md is thin and links to compiled snapshot references (never raw source paths).
         self.assertIn("# Amelia Expert Developer", wf_text)
@@ -138,46 +139,51 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertNotIn("Autonomous mode:", wf_text)
 
         build_text = build_path.read_text(encoding="utf-8")
+        verify_review_text = verify_review_path.read_text(encoding="utf-8")
         finalize_text = finalize_path.read_text(encoding="utf-8")
         self.assertIn(spec_path.as_posix(), build_text)
         self.assertNotIn((DEV_SKILL / "references" / "spec.md").as_posix(), build_text)
-        self.assertIn(finalize_path.as_posix(), build_text)
-        self.assertNotIn((DEV_SKILL / "references" / "finalize.md").as_posix(), build_text)
-        self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", build_text)
-        self.assertNotIn("(default:", build_text)
-        self.assertNotIn("without silent downgrade", build_text)
+        self.assertIn(verify_review_path.as_posix(), build_text)
+        self.assertNotIn((DEV_SKILL / "references" / "verify-review.md").as_posix(), build_text)
+        self.assertIn(finalize_path.as_posix(), verify_review_text)
+        self.assertNotIn((DEV_SKILL / "references" / "finalize.md").as_posix(), verify_review_text)
+        self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", verify_review_text)
+        self.assertNotIn("(default:", verify_review_text)
+        self.assertNotIn("without silent downgrade", verify_review_text)
         for level_code in ("`none`:", "`low`:", "`medium`:", "`high`:"):
-            self.assertIn(level_code, build_text)
-        for ref_path in (review_low_path, review_medium_path, review_high_path):
-            self.assertIn(ref_path.as_posix(), build_text)
-            self.assertNotIn((DEV_SKILL / "references" / ref_path.name).as_posix(), build_text)
-        self.assertIn("re-run verification checks and ensure they pass", build_text)
-        self.assertNotIn("max_loops", build_text)
-        self.assertIn("Discover and run the repo's relevant verification checks", build_text)
-        self.assertNotIn("Run these configured verification commands", build_text)
+            self.assertIn(level_code, verify_review_text)
+        for ref_path in (review_two_pass_path, review_medium_path, review_high_path):
+            self.assertIn(ref_path.as_posix(), verify_review_text)
+            self.assertNotIn((DEV_SKILL / "references" / ref_path.name).as_posix(), verify_review_text)
+        self.assertIn("re-run verification checks and ensure they pass", verify_review_text)
+        self.assertNotIn("max_loops", verify_review_text)
+        self.assertIn("Discover and run the repo's relevant verification checks", verify_review_text)
+        self.assertNotIn("Run these configured verification commands", verify_review_text)
         self.assertIn("<slug>-result.md", finalize_text)
         self.assertIn("**Review Record:**", finalize_text)
         self.assertIn("interactive: true", finalize_text)
         self.assertNotIn("done_checkpoint", finalize_text)
+        self.assertNotIn("```json", finalize_text)
         self.assertNotIn("LIGHT", build_text)
         self.assertNotIn("HEAVY", build_text)
         # Progressive disclosure and unused branches compiled out.
-        self.assertNotIn("Reviewer target:", build_text)
+        self.assertNotIn("Reviewer target:", verify_review_text)
         self.assertNotIn("PLAUSIBLE", build_text)
+        self.assertNotIn("PLAUSIBLE", verify_review_text)
         self.assertNotIn("factory-contract.md", build_text)
+        self.assertNotIn("factory-contract.md", verify_review_text)
         self.assertNotIn("factory-contract.md", finalize_text)
         self.assertNotIn("Ruling:", build_text)
 
         spec_text = spec_path.read_text(encoding="utf-8")
         self.assertIn("spec-<slug>.md", spec_text)
         self.assertIn(build_path.as_posix(), spec_text)
+        self.assertIn(orchestrated_path.as_posix(), spec_text)
         self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), spec_text)
 
-        low_text = review_low_path.read_text(encoding="utf-8")
-        self.assertIn(review_two_pass_path.as_posix(), low_text)
         med_text = review_medium_path.read_text(encoding="utf-8")
         self.assertIn(review_two_pass_path.as_posix(), med_text)
-        self.assertNotIn("when available here", med_text)
+        self.assertIn("Reviewer target", med_text)
 
         two_pass_text = review_two_pass_path.read_text(encoding="utf-8")
         self.assertIn("## Review Pass", two_pass_text)
@@ -186,24 +192,25 @@ class DevAgentRenderTests(unittest.TestCase):
         high_text = review_high_path.read_text(encoding="utf-8")
         self.assertIn(review_high_protocol_path.as_posix(), high_text)
         self.assertIn("PLAUSIBLE", high_text)
+        self.assertIn("Reviewer target", high_text)
         self.assertNotIn("unverified_risks", high_text)
-        self.assertNotIn("Reviewer dispatch:", high_text)
 
         high_proto_text = review_high_protocol_path.read_text(encoding="utf-8")
-        self.assertIn("## Mechanical Angles", high_proto_text)
-        self.assertIn("## Clean-Slate Gap Sweep", high_proto_text)
+        self.assertIn("## Review Angles", high_proto_text)
+        self.assertIn("## Fresh Gap Sweep", high_proto_text)
         self.assertNotIn("## Project checks", high_proto_text)
 
-        # Refactor and debug delegate Sections 3-4 to the compiled build.md snapshot.
-        for ref_path in (refactor_path, debug_path):
+        # Build, refactor, and debug delegate whole-file verify/review/finalize to verify-review.md.
+        for ref_path in (build_path, refactor_path, debug_path):
             ref_text = ref_path.read_text(encoding="utf-8")
-            self.assertIn(build_path.as_posix(), ref_text)
-            self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), ref_text)
+            self.assertIn(verify_review_path.as_posix(), ref_text)
+            self.assertNotIn((DEV_SKILL / "references" / "verify-review.md").as_posix(), ref_text)
 
-        # Interactive mode keeps scenario confirmation and omits auto-only factory contract link.
+        # Interactive mode keeps scenario confirmation and omits auto-only JSON block and factory contract link.
         e2e_text = test_e2e_path.read_text(encoding="utf-8")
         self.assertIn("Confirm the scenario list", e2e_text)
         self.assertNotIn("factory-contract.md", e2e_text)
+        self.assertNotIn("```json", e2e_text)
 
     def test_active_initiative_resolves_in_workflow_build_and_spec(self):
         (self.project / "_bmad" / "custom" / "config.user.toml").write_text(
@@ -231,6 +238,7 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        verify_review_text = (snap / "references" / "verify-review.md").read_text(encoding="utf-8")
         finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
         refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
         debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
@@ -259,10 +267,13 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("plan_checkpoint", build_text)
         self.assertNotIn("spec.md", build_text)
         self.assertNotIn("stop and ask", build_text)
-        self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", build_text)
+        self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", verify_review_text)
+        self.assertIn("mark <ref> blocked --blocked", verify_review_text)
         self.assertIn("interactive: false", finalize_text)
         self.assertIn("done_checkpoint", finalize_text)
         self.assertIn(factory_path.as_posix(), finalize_text)
+        self.assertIn("```json", finalize_text)
+        self.assertIn('"unverified_risks":', finalize_text)
         self.assertNotIn("if the user asks to leave changes uncommitted", finalize_text)
 
         # High review reference emits auto-mode unverified_risks handling.
@@ -277,15 +288,18 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("review: medium", factory_text)
         self.assertNotIn("review_model:", factory_text)
 
-        # Refactor, debug, and test-e2e strip all interactive prompts and link factory-contract.md in auto mode.
-        for name, text in (("refactor", refactor_text), ("debug", debug_text), ("test-e2e", e2e_text)):
+        # Refactor and debug link factory-contract.md and strip interactive prompts in auto mode.
+        for name, text in (("refactor", refactor_text), ("debug", debug_text)):
             with self.subTest(reference=name):
                 self.assertIn(factory_path.as_posix(), text)
                 self.assertNotIn("workflow.interactive", text)
                 self.assertNotIn("ask before", text)
                 self.assertNotIn("stop and ask", text)
                 self.assertNotIn("wait for confirmation", text)
+        # test-e2e keeps tickets read-only, omits factory-contract.md, and emits inline JSON with null result.
+        self.assertNotIn("factory-contract.md", e2e_text)
         self.assertNotIn("Confirm the scenario list", e2e_text)
+        self.assertIn("```json", e2e_text)
         self.assertIn('"result": null', e2e_text)
 
     def test_every_default_review_level_keeps_all_levels_available(self):
@@ -294,35 +308,39 @@ class DevAgentRenderTests(unittest.TestCase):
                 workflow = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.review={review}"])
                 snap = workflow.parent
                 self._assert_clean_snapshot(snap)
-                build_path = snap / "references" / "build.md"
-                build_text = build_path.read_text(encoding="utf-8")
+                verify_review_path = snap / "references" / "verify-review.md"
+                verify_review_text = verify_review_path.read_text(encoding="utf-8")
+                build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
                 refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
                 debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
 
-                for txt in (refactor_text, debug_text):
-                    self.assertIn(build_path.as_posix(), txt)
+                for txt in (build_text, refactor_text, debug_text):
+                    self.assertIn(verify_review_path.as_posix(), txt)
                     self.assertNotIn("review-two-pass.md", txt)
                     self.assertNotIn("review-high.md", txt)
 
-                self.assertIn(f"Use the review level the user asked for, or `{review}` if unspecified:", build_text)
+                self.assertIn(
+                    f"Use the review level the user asked for, or `{review}` if unspecified:", verify_review_text
+                )
                 for code in ("`none`:", "`low`:", "`medium`:", "`high`:"):
-                    self.assertIn(code, build_text)
+                    self.assertIn(code, verify_review_text)
+                self.assertFalse((snap / "references" / "review-low.md").exists())
                 for ref_name in (
-                    "review-low.md",
                     "review-medium.md",
                     "review-two-pass.md",
                     "review-high.md",
                     "review-high-protocol.md",
                 ):
                     self.assertTrue((snap / "references" / ref_name).is_file())
-                self.assertIn("## 3. Verify and Review\n", build_text)
-                self.assertIn("## 4. Finalize\n", build_text)
-                self.assertIn("**Out-of-scope findings:**", build_text)
+                self.assertIn("## 1. Checks\n", verify_review_text)
+                self.assertIn("## 2. Review\n", verify_review_text)
+                self.assertIn("## 3. Finalize\n", verify_review_text)
+                self.assertIn("**Out-of-scope findings:**", verify_review_text)
                 finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
                 self.assertIn("**Review Record:**", finalize_text)
 
     def test_global_and_per_level_review_model_overrides(self):
-        # Global review_model applies to medium and high (not none or low), including review-high.md and auto checkpoints.
+        # Global review_model applies to medium and high (not none or low) in verify-review, orchestrated builds, and auto checkpoints.
         for review_model in ("   ", "alt-reviewer-model", "separate worker on alt model"):
             with self.subTest(global_model=review_model):
                 workflow = rs.render(
@@ -330,37 +348,40 @@ class DevAgentRenderTests(unittest.TestCase):
                     DEV_SKILL,
                     assignments=[
                         "workflow.interactive=false",
+                        "workflow.orchestrator=true",
                         "workflow.review=high",
                         f'workflow.review_model="{review_model}"',
                     ],
                 )
                 snap = workflow.parent
                 self._assert_clean_snapshot(snap)
-                build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-                med_text = (snap / "references" / "review-medium.md").read_text(encoding="utf-8")
-                high_text = (snap / "references" / "review-high.md").read_text(encoding="utf-8")
+                verify_review_text = (snap / "references" / "verify-review.md").read_text(encoding="utf-8")
+                orch_text = (snap / "references" / "build-orchestrated.md").read_text(encoding="utf-8")
                 factory_text = (snap / "references" / "factory-contract.md").read_text(encoding="utf-8")
                 trimmed = review_model.strip()
 
                 if not trimmed:
-                    self.assertNotIn("Reviewer target:", build_text)
-                    self.assertNotIn("when available here", med_text)
-                    self.assertNotIn("Reviewer dispatch:", high_text)
+                    self.assertNotIn("Reviewer target:", verify_review_text)
+                    self.assertNotIn("Reviewer target:", orch_text)
                     self.assertNotIn("review_model:", factory_text)
                 else:
-                    # Global target attaches to medium and high only (2 occurrences in build.md).
-                    self.assertEqual(build_text.count(f"Reviewer target: {trimmed}"), 2)
-                    self.assertIn(f"through {trimmed} when available here", med_text)
-                    self.assertIn(f"through {trimmed} when available here", high_text)
+                    # Global target attaches to medium and high only (2 occurrences each).
+                    self.assertEqual(verify_review_text.count(f"Reviewer target: {trimmed}"), 2)
+                    self.assertEqual(orch_text.count(f"Reviewer target: {trimmed}"), 2)
                     self.assertIn(f"review_model: {trimmed}", factory_text)
 
-        # Per-level model overrides global review_model cleanly.
+        # Per-level model overrides global review_model cleanly; none/low never emit a Reviewer target even if configured.
         (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
             "\n".join(
                 [
                     "[workflow]",
                     'review = "high"',
                     'review_model = "global-default-model"',
+                    "[[workflow.review_levels]]",
+                    'code = "low"',
+                    'description = "Inline check"',
+                    'prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run it inline."',
+                    'model = "ignored-inline-model"',
                     "[[workflow.review_levels]]",
                     'code = "medium"',
                     'description = "Fast swarm review"',
@@ -376,21 +397,28 @@ class DevAgentRenderTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        snap = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"]).parent
+        snap = rs.render(
+            self.project, DEV_SKILL, assignments=["workflow.interactive=false", "workflow.orchestrator=true"]
+        ).parent
         self._assert_clean_snapshot(snap)
-        build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-        med_text = (snap / "references" / "review-medium.md").read_text(encoding="utf-8")
-        high_text = (snap / "references" / "review-high.md").read_text(encoding="utf-8")
+        verify_review_text = (snap / "references" / "verify-review.md").read_text(encoding="utf-8")
+        orch_text = (snap / "references" / "build-orchestrated.md").read_text(encoding="utf-8")
         factory_text = (snap / "references" / "factory-contract.md").read_text(encoding="utf-8")
-        self.assertIn("Reviewer target: haiku swarm", build_text)
-        self.assertIn("Reviewer target: separate orca session opus", build_text)
-        self.assertNotIn("global-default-model", build_text)
-        self.assertIn("through haiku swarm when available here", med_text)
-        self.assertIn("through separate orca session opus when available here", high_text)
+        for txt in (verify_review_text, orch_text):
+            self.assertIn("Reviewer target: haiku swarm", txt)
+            self.assertIn("Reviewer target: separate orca session opus", txt)
+            self.assertNotIn("global-default-model", txt)
+            self.assertNotIn("ignored-inline-model", txt)
         self.assertIn("review_model: separate orca session opus", factory_text)
 
+        # Even when default is low with an explicit per-level model, factory-contract omits review_model.
+        snap_low = rs.render(
+            self.project, DEV_SKILL, assignments=["workflow.interactive=false", "workflow.review=low"]
+        ).parent
+        self.assertNotIn("review_model:", (snap_low / "references" / "factory-contract.md").read_text(encoding="utf-8"))
+
     def test_custom_review_levels_add_override_and_disable(self):
-        # Add a custom `xhigh` level (omitting optional `model`) and disable `none`.
+        # Add a custom `xhigh` level (omitting optional `description` and `model`) and disable `none`.
         (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
             "\n".join(
                 [
@@ -403,21 +431,29 @@ class DevAgentRenderTests(unittest.TestCase):
                     'prompt = ""',
                     "[[workflow.review_levels]]",
                     'code = "xhigh"',
-                    'description = "Security + multi-pass audit"',
                     'prompt = "Run `{skill-root}/references/review-high.md` plus full threat modeling."',
                     "",
                 ]
             ),
             encoding="utf-8",
         )
-        snap = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"]).parent
+        snap = rs.render(
+            self.project, DEV_SKILL, assignments=["workflow.interactive=false", "workflow.orchestrator=true"]
+        ).parent
         self._assert_clean_snapshot(snap)
-        build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        verify_review_text = (snap / "references" / "verify-review.md").read_text(encoding="utf-8")
+        orch_text = (snap / "references" / "build-orchestrated.md").read_text(encoding="utf-8")
         factory_text = (snap / "references" / "factory-contract.md").read_text(encoding="utf-8")
-        self.assertIn("Use the review level the user asked for, or `xhigh` if unspecified:", build_text)
-        self.assertIn("`xhigh`: Security + multi-pass audit", build_text)
-        self.assertIn((snap / "references" / "review-high.md").as_posix(), build_text)
-        self.assertNotIn("- `none`:", build_text)
+        self.assertIn("Use the review level the user asked for, or `xhigh` if unspecified:", verify_review_text)
+        self.assertIn(
+            f"- `xhigh`: Run `{(snap / 'references' / 'review-high.md').as_posix()}` plus full threat modeling.",
+            verify_review_text,
+        )
+        self.assertNotIn("`xhigh`:  —", verify_review_text)
+        self.assertNotIn("()", verify_review_text)
+        self.assertNotIn("- `none`:", verify_review_text)
+        # Disabling `none` keeps build-orchestrated.md from instructing children to pass a disabled level.
+        self.assertNotIn("workflow.review=none", orch_text)
         self.assertIn("review: xhigh", factory_text)
         self.assertIn("review_model: alt-reviewer-model", factory_text)
 
@@ -482,9 +518,12 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn((snap_int / "references" / "finalize.md").as_posix(), orch_int_text)
         self.assertIn("workflow.interactive=false", orch_int_text)
         self.assertIn("workflow.orchestrator=false", orch_int_text)
+        self.assertIn("workflow.review=none", orch_int_text)
+        self.assertIn('workflow.on_complete=""', orch_int_text)
         self.assertNotIn("factory-contract.md", orch_int_text)
+        self.assertNotIn("```json", orch_int_text)
 
-        # Unattended orchestrator (interactive=false, orchestrator=true) keeps ORCHESTRATE + factory-contract.md.
+        # Unattended orchestrator (interactive=false, orchestrator=true) keeps ORCHESTRATE + factory-contract.md + JSON.
         wf_auto = rs.render(
             self.project,
             DEV_SKILL,
@@ -500,9 +539,16 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("route general build, feature, ticket, or epic requests to `ORCHESTRATE`", wf_auto_text)
         orch_auto_text = orch_auto_path.read_text(encoding="utf-8")
         self.assertIn((snap_auto / "references" / "factory-contract.md").as_posix(), orch_auto_text)
+        self.assertIn("```json", orch_auto_text)
+        self.assertIn("Ruling:", orch_auto_text)
         self.assertNotIn("spec.md", orch_auto_text)
 
     def test_optional_overrides(self):
+        # Custom menu item omitting optional description renders cleanly without StrictUndefined.
+        (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
+            '[[agent.menu]]\ncode = "EPIC-RIP"\nprompt = "Run custom epic flow."\n',
+            encoding="utf-8",
+        )
         workflow = rs.render(
             self.project,
             DEV_SKILL,
@@ -526,6 +572,8 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        verify_review_text = (snap / "references" / "verify-review.md").read_text(encoding="utf-8")
+        refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
         orch_text = (snap / "references" / "build-orchestrated.md").read_text(encoding="utf-8")
         finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
         simplify_text = (snap / "references" / "simplify.md").read_text(encoding="utf-8")
@@ -541,22 +589,44 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("- **Identity:** Staff platform engineer.", wf_text)
         self.assertIn("- **Style:** Terse bullet points.", wf_text)
         self.assertIn("**Principles:**\n\n- Never skip database migration rollbacks.", wf_text)
+        self.assertIn("- `EPIC-RIP`: Run custom epic flow.", wf_text)
+        self.assertNotIn("`EPIC-RIP`:  —", wf_text)
 
-        for txt in (build_text, orch_text, simplify_text):
+        for txt in (verify_review_text, refactor_text, orch_text, simplify_text):
             self.assertIn("- `uv run ruff check`", txt)
             self.assertIn("- `uv run pytest -q`", txt)
         # Non-empty verify_commands replaces automatic check discovery cleanly.
-        self.assertIn("Run these configured verification commands", build_text)
-        self.assertNotIn("Discover and run the repo's relevant verification checks", build_text)
+        self.assertIn("Run these configured verification commands", verify_review_text)
+        self.assertNotIn("Discover and run the repo's relevant verification checks", verify_review_text)
         self.assertNotIn("Re-run the repo's affected verification checks", simplify_text)
         for txt in (finalize_text, orch_text, simplify_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
         self.assertNotIn("Post build summary to #releases.", build_text)
+        self.assertNotIn("Post build summary to #releases.", verify_review_text)
 
         for txt in (two_pass_text, high_proto_text):
             self.assertIn("## Project checks", txt)
             self.assertIn("- **Tenant isolation:** enforce tenant_id on all SQL queries.", txt)
         self.assertIn("leaving the two cold angles spec-blind", high_proto_text)
+
+        # Persistent custom persona fields stay omitted when workflow.interactive=false.
+        (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
+            "\n".join(
+                [
+                    "[agent]",
+                    'role = "Own backend API delivery."',
+                    'identity = "Staff platform engineer."',
+                    'communication_style = "Terse bullet points."',
+                    'principles = ["Never skip database migration rollbacks."]',
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        wf_auto = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"])
+        wf_auto_text = wf_auto.read_text(encoding="utf-8")
+        for omitted in ("Role:", "Identity:", "Style:", "Principles:"):
+            self.assertNotIn(omitted, wf_auto_text)
 
     def test_persistent_review_model_and_extra_review_lenses_render_when_default_none_or_low(self):
         (self.project / "_bmad" / "custom" / "bmad-agent-dev.toml").write_text(
@@ -565,11 +635,19 @@ class DevAgentRenderTests(unittest.TestCase):
         )
         for review in ("none", "low"):
             with self.subTest(review=review):
-                snap = rs.render(self.project, DEV_SKILL, assignments=[f"workflow.review={review}"]).parent
+                snap = rs.render(
+                    self.project,
+                    DEV_SKILL,
+                    assignments=["workflow.interactive=false", f"workflow.review={review}"],
+                ).parent
                 self._assert_clean_snapshot(snap)
-                build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-                self.assertIn(f"Use the review level the user asked for, or `{review}` if unspecified:", build_text)
-                self.assertEqual(build_text.count("Reviewer target: alt-reviewer-model"), 2)
+                verify_review_text = (snap / "references" / "verify-review.md").read_text(encoding="utf-8")
+                factory_text = (snap / "references" / "factory-contract.md").read_text(encoding="utf-8")
+                self.assertIn(
+                    f"Use the review level the user asked for, or `{review}` if unspecified:", verify_review_text
+                )
+                self.assertEqual(verify_review_text.count("Reviewer target: alt-reviewer-model"), 2)
+                self.assertNotIn("review_model:", factory_text)
                 self.assertIn(
                     "check audit logs.", (snap / "references" / "review-two-pass.md").read_text(encoding="utf-8")
                 )

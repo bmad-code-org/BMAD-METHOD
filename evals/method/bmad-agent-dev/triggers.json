@@ -12,7 +12,7 @@
     "should_trigger": true
   },
   {
-    "query": "run the build auto on ticket 3.2 with max 3 loops",
+    "query": "run the build auto on ticket 3.2 with review=low",
     "should_trigger": true
   },
   {
@@ -85,6 +85,14 @@
   },
   {
     "query": "hey Amelia, let's draft a quick spec for CSV export on the invoices table before we build it",
+    "should_trigger": true
+  },
+  {
+    "query": "orchestrate building the whole checkout epic end-to-end",
+    "should_trigger": true
+  },
+  {
+    "query": "address the PR review comments on this branch and verify each one before fixing",
     "should_trigger": true
   },
   {

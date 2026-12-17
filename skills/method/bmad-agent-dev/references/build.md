@@ -36,42 +36,14 @@ For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or factory o
 - Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, pause and flag the contradiction to the user instead of silently editing the spec.
 {% else %}
 - Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, stop and report `status: blocked` with `blocked_reason` instead of silently editing the spec.
-- Record minor judgment calls inline (`Ruling: <decision> - <why> - <cost if wrong>`). Mark `blocked` only for irreversible actions, security decisions, external side effects, or ungrounded specs.
+- Record minor judgment calls in `<slug>-result.md` (when written) and the closing reply as `Ruling: <decision> - <why> - <cost if wrong>`.
+- Mark `blocked` only for irreversible actions, security decisions, external side effects, or ungrounded specs.
 {% endif %}
 - Add or update behavior tests for the changed requirements and key failure/edge cases, testing real code rather than mocking out the logic under test. Keep unrelated existing tests green; update or remove an existing assertion only when the new contract intentionally changes that behavior. When a test fails, verify whether the defect is in the implementation or the test before fixing.
 
-## 3. Verify and Review
+## 3. Verify, Review, and Finalize
 
-{% if workflow.verify_commands %}
-- **Checks:** Run these configured verification commands (scoped while iterating, all of them before finishing):
-{% for cmd in workflow.verify_commands %}
-  - `{{ cmd }}`
-{% endfor %}
-  Fix root causes instead of suppressing warnings or skipping checks; record any unrun slow or external suite as `NOT VERIFIED`.
-{% else %}
-- **Checks:** Discover and run the repo's relevant verification checks (scoped while iterating, full relevant suite before finishing unless repo policy reserves slow or external suites for CI). Fix root causes instead of suppressing warnings or skipping checks; record any unrun slow or external suite as `NOT VERIFIED`.
-{% endif %}
-- **Review:** Use the review level the user asked for, or `{{ workflow.review }}` if unspecified:
-{% for level in workflow.review_levels %}
-{% if level.get("prompt", "") | trim %}
-{% set lm = level.get("model", "") | trim %}
-{% set eff_model = lm if lm else (workflow.review_model | trim if level.code not in ("none", "low") else "") %}
-  - `{{ level.code }}`: {{ level.get("description", "") }} — {{ level.get("prompt", "") | trim }}
-{% if eff_model %}
-    Reviewer target: {{ eff_model }} (when unavailable in this host, fall back to default host subagents on the session model and note the fallback).
-{% endif %}
-{% endif %}
-{% endfor %}
-- **Out-of-scope findings:** Never expand scope or interrupt the run for out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas surfaced during coding or review); keep a brief list to handle in Finalize.
-{% if workflow.interactive %}
-- **Post-review fixes:** After review, fix confirmed in-scope findings in one pass (with regression tests for subtle defects), then re-run verification checks and ensure they pass — if a root cause stays unresolved, stop and report the failure rather than thrashing or silencing checks.
-{% else %}
-- **Post-review fixes:** After review, fix confirmed in-scope findings in one pass (with regression tests for subtle defects), then re-run verification checks and ensure they pass — if a root cause stays unresolved, stop, report the failure, and mark any ticket or receipt `blocked` with `blocked_reason`.
-{% endif %}
-
-## 4. Finalize
-
-Read `{{ rendered("references/finalize.md") }}` fully and follow it.
+Read `{{ rendered("references/verify-review.md") }}` fully and follow it.
 
 ## Ticket CLI and External Review Fixes (Only When Applicable)
 

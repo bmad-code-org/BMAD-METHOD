@@ -38,7 +38,7 @@ prompt = "Read `{skill-root}/references/build.md` fully and follow it."
 
 [[agent.menu]]
 code = "ORCHESTRATE"
-description = "Orchestrate a large build, multi-story sequence, or epic by delegating exploration, implementation, and fixes to fresh subagents or harness workers while keeping this session thin"
+description = "Orchestrate a large build, multi-story sequence, or epic by delegating exploration, implementation, and fixes to fresh subagents or harness workers while keeping parent context small"
 prompt = "Read `{skill-root}/references/build-orchestrated.md` fully and follow it."
 
 [[agent.menu]]
@@ -83,32 +83,32 @@ skill = "bmad-customize"
 
 [workflow]
 # Interactive execution: true (human in chat; drafts a quick spec when none is supplied) or false (unattended/auto end-to-end).
-# Lands in workflow.md and references/{build,build-orchestrated,finalize,spec,factory-contract,refactor,debug,test-e2e,review-high}.md.
+# Lands in workflow.md and references/{build,build-orchestrated,verify-review,finalize,spec,factory-contract,refactor,debug,test-e2e,review-high}.md.
 interactive = true
 
-# Default build style: false (direct in-session build via build.md) or true (thin conductor delegating
+# Default build style: false (direct in-session build via build.md) or true (parent orchestrator delegating
 # exploration, implementation, and fixes to fresh subagents or harness workers via build-orchestrated.md).
 # Lands in workflow.md and references/build-orchestrated.md.
 orchestrator = false
 
 # Default built-in review level (must match an active `code` in [[workflow.review_levels]] below).
-# All active levels stay selectable per run or mid-session. Lands in workflow.md and references/{build,build-orchestrated,factory-contract}.md.
+# All active levels stay selectable per run or mid-session. Lands in workflow.md and references/{verify-review,build-orchestrated,factory-contract}.md.
 review = "medium"
 
 # Optional default reviewer model or dispatch target for subagent review levels (empty uses
 # default host subagents on the current session model). Enter any model name, alias, family, or
-# runtime/CLI dispatch target; a level's own `model` overrides this. Falls back to default host
-# subagents on the session model with a note if unavailable (unused by "none" and inline "low").
-# Lands in references/{build,build-orchestrated,review-medium,review-high,factory-contract}.md.
+# runtime/CLI dispatch target; a level's own `model` overrides this (even on --set). Falls back to
+# default host subagents on the session model with a note if unavailable (unused by "none" and inline "low").
+# Lands in references/{verify-review,build-orchestrated,factory-contract}.md.
 review_model = ""
 
 # Default post-verification Git commit behavior: "local" (commit locally without pushing) or
 # "none" (leave uncommitted). Overridable in interactive chat; strict in auto mode. Any other
-# value halts the render. Lands in workflow.md and references/{finalize,test-e2e}.md.
+# value halts the render. Lands in workflow.md and references/{finalize,build-orchestrated,test-e2e}.md.
 commit = "local"
 
 # Explicit verification commands; non-empty replaces automatic check discovery, empty discovers repo checks.
-# Lands in references/{build,build-orchestrated,simplify}.md.
+# Lands in references/{verify-review,build-orchestrated,refactor,simplify}.md.
 verify_commands = []
 
 # Additional team review checks appended to references/{review-two-pass,review-high-protocol}.md
@@ -121,7 +121,7 @@ on_complete = ""
 
 # Customizable review levels (merge by `code`: restate a level to override its recipe or per-level
 # `model`, set `prompt = ""` to disable it, or append new levels such as `xhigh`). All active
-# entries stay selectable at runtime; `review` sets the default. Lands in workflow.md and references/{build,build-orchestrated,review-medium,review-high,factory-contract}.md.
+# entries stay selectable at runtime; `review` sets the default. Lands in workflow.md and references/{verify-review,build-orchestrated,factory-contract}.md.
 [[workflow.review_levels]]
 code = "none"
 description = "Skip built-in review (run repo checks only)"
@@ -131,17 +131,17 @@ model = ""
 [[workflow.review_levels]]
 code = "low"
 description = "Fast inline two-pass diff review (zero subagents)"
-prompt = "Read `{skill-root}/references/review-low.md` fully and follow it."
+prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes inline against changes since `baseline_revision` (including untracked files)."
 model = ""
 
 [[workflow.review_levels]]
 code = "medium"
-description = "Scaled fresh pointer-only reviewer subagent(s)"
+description = "Scaled fresh reviewer subagent(s) using file paths and git refs"
 prompt = "Read `{skill-root}/references/review-medium.md` fully and follow it."
 model = ""
 
 [[workflow.review_levels]]
 code = "high"
-description = "4 parallel mechanical finders + 3-state verification + gap sweep"
+description = "4 parallel focused reviewers + 3-state verification + gap sweep"
 prompt = "Read `{skill-root}/references/review-high.md` fully and follow it."
 model = ""
