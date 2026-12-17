@@ -10,9 +10,9 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 
 Organize the note by the pyramid principle so a reader can take it in top-down and react to any point without re-reading the source:
 
-- **Lead with the main point:** Give brief context only when the reader needs it, then state the main conclusion(s) everything below supports.
+- **Lead with the main point:** Briefly identify the kind of source, its author if known, and its date if it helps interpret the content. Then state the main conclusions the rest of the note supports.
 - **Group supporting points:** Organize the supporting points into roughly 3–7 non-overlapping, logically ordered groups, each headed by its takeaway rather than a bare topic label.
-- **Number each point:** Under each heading, write numbered points (`- **1.1**`, `- **1.2**`, `- **2.1**`, ...) — one distinct claim, finding, decision, or commitment per point in 1–2 crisp sentences.
+- **Number each point:** Under each heading, write numbered points (`- **1.1**`, `- **1.2**`, `- **2.1**`, ...) — one claim per point, normally one sentence. Split a point if a reader could accept one part and reject another.
 {% if standalone is not defined %}
 - **Keep supporting detail in the source:** State each point without packing in supporting history, examples, granular figures, or deep tables — link to the source (or per-source note) instead. End with the numbers of any points that rest on weak, stale, or unverified evidence and a short note on what detail stays in the sources.
 {% else %}
@@ -21,10 +21,11 @@ Organize the note by the pyramid principle so a reader can take it in top-down a
 
 ## Fidelity and voice
 
-- **Descriptive names:** Replace the source's shorthand labels with short, descriptive names that make sense on their own.
-- **Direct voice:** State each point directly rather than narrating who spoke or which source mentioned it; let citations carry attribution and name people or sources in prose only when attribution, ownership, or conflict matters.
+- **Descriptive names:** Replace the source's shorthand labels with short, descriptive names that make sense on their own. On first mention, give enough context to tell who or what you mean.
+- **Direct voice:** State each numbered point directly. Let citations carry attribution and name people or sources only when attribution, ownership, or conflict matters.
 - **Strict grounding:** Include nothing the source does not say. Distinguish proposals, offers, and opinions from settled decisions or commitments, and flag any inferred premise not stated outright. Record owners, dates, figures, and conditions only as stated, adding calendar dates beside relative ones ("next Monday") when the source date is known. Compute date math via shell.
 - **Reversals:** Give the final position and note any reversal or correction.
+- **Alternatives:** When a source recommends a choice, preserve which alternatives it ruled out and why.
 {% if standalone is not defined %}
 - **Unsettled points:** Mark unresolved disagreements between sources inline on the affected point (`Unsettled: ...`). Mark other uncertainties the same way only if they could change a conclusion in the combined note. Leave the rest in the sources.
 {% else %}

@@ -38,12 +38,14 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 
 ## Storage
 
+Use a date from the filename or source only when it helps interpret the content. Otherwise, treat the source as undated.
+
 {% if workflow.sources_folder %}
 - **Sources:** Leave sources already in the project in place. Copy external sources, their attachments, and fetched content unchanged into `{{ workflow.sources_folder }}`.
 {% else %}
 - **Sources:** Leave sources already in the project in place. Copy external sources, their attachments, and fetched content unchanged into `{{ config.core.output_folder }}/distill-sources`.
 {% endif %}
-  Name each copy `YYYY-MM-DD-<slug>` using the date in the filename or source. Omit the date if unknown. Use a folder for a source with attachments. If the name is taken, append `-2`, `-3`, and so on.
+  Name each copy `<slug>` or `YYYY-MM-DD-<slug>` for dated sources. Use a folder for a source with attachments. If the name is taken, append `-2`, `-3`, and so on.
 {% if workflow.notes_folder %}
 - **Notes:** Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, follow `{{ workflow.notes_folder }}`.
 {% else %}
