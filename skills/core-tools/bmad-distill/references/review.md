@@ -13,4 +13,4 @@ Flag every instance of:
 - an important point, caveat, or open question dropped or distorted;
 - a misquoted fact, quote, or attribution, or a missing or broken relative path in frontmatter or citation links;
 - a proposal or offer shown as settled, a reversed point shown in an earlier state, an unflagged inference, or a point that bundles distinct claims;
-- when `source_notes` are given: a hidden cross-source disagreement, a reversal misfiled as an unresolved conflict, or supporting detail packed into the combined note instead of left in `source_notes`.
+- when reviewing multiple sources: a hidden cross-source disagreement, a reversal misfiled as an unresolved conflict, or supporting detail packed into the combined note instead of left in the sources or per-source notes.

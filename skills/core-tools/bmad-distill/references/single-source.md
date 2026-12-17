@@ -1,4 +1,5 @@
-{% include "references/distill.md" %}
+{% set standalone = true %}
+{% include "references/source-note.md" %}
 
 ## Finish
 

@@ -174,11 +174,9 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 ### bmad-distill
 
-Distills sprawling source material (transcripts, threads, voice memos, research outputs or any long documents) into concise notes structured top-down by the pyramid principle so a reader or agent can accept, challenge, or act on them point by point without re-reading the sources.
+Turns transcripts, threads, voice memos, and long reports into a concise note. Give it several sources to see where they agree, what changed, and which questions remain open.
 
-**Output:** The unchanged source in `{output_folder}/distill-sources/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one combined note alongside the per-source notes when distilling two or more sources.
-
-By default, a fresh subagent reviews each note. Use `bmad-customize` to choose a different model, session, or CLI for individual notes (`workflow.source_review_handoff`) or the combined note (`workflow.combined_review_handoff`). In each setting, describe how to send `{prompt}` to the reviewer and get its findings back. The prompt includes absolute paths to the review instructions and inputs.
+**Output:** A Markdown note with the main conclusion first and numbered points linked to the original passages.
 
 ## BMad Method Workflow Skills
 

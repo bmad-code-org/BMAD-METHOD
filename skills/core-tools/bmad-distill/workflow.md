@@ -1,9 +1,16 @@
-{% if workflow.mode not in ("single", "multi") %}{{ halt('workflow.mode must be "single" or "multi", not ' ~ workflow.mode) }}{% endif %}
+{% if workflow.size_threshold_kb <= 0 %}
+{{ halt("workflow.size_threshold_kb must be a positive integer") }}
+{% endif %}
+{% if workflow.mode not in ("auto", "single", "direct", "multi") %}
+{{ halt("workflow.mode must be auto, single, direct or multi") }}
+{% endif %}
 # BMad Distill
 
 Distill sprawling source material — transcripts, threads, voice memos, or long documents — into a concise note a person or agent can read in one sitting and accept, challenge, or act on point by point without re-reading the source.
 
 Keep each source untouched so every point stays verifiable. Run without asking questions when invoked headless or with no person present.
+
+Check the size of each source file, including files inside directories and content fetched from URLs. If any file exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes), stop the whole run, name the oversized files and recommend sharding them first (`bmad-shard-pro` for Markdown).
 {% if workflow.activation_steps_prepend %}
 
 ## Before starting
@@ -38,8 +45,18 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 - **Notes:** Save notes in the folder the caller or user named, an active document folder, or `{{ config.core.output_folder }}/notes`.
 {% endif %}
 
-{% if workflow.mode == "single" %}
+{% if workflow.mode == "auto" %}
+## Choose a workflow
+
+Read and follow the first matching workflow in full.
+
+- For one file, one URL, or a single directory containing just one file, follow `{{ rendered("references/single-source.md") }}`.
+- If the user requests per-source notes or the files total {{ workflow.size_threshold_kb }} kB or more, follow `{{ rendered("references/multi-source.md") }}`.
+- Otherwise, follow `{{ rendered("references/single-source.md") }}` for one directory or `{{ rendered("references/direct.md") }}` for several inputs.
+{% elif workflow.mode == "single" %}
 {% include "references/single-source.md" %}
+{% elif workflow.mode == "direct" %}
+{% include "references/direct.md" %}
 {% else %}
 {% include "references/multi-source.md" %}
 {% endif %}

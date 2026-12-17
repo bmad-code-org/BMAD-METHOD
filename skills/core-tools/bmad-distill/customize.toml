@@ -24,9 +24,13 @@ persistent_facts = []
 # or "none" to disable.
 on_complete = "In interactive runs, when the note captures ideas or proposals worth pressure-testing, offer to invoke the `bmad-forge-idea` skill."
 
-# Distill mode. One of: "single" (one source), "multi" (two or more sources).
-# Any other value halts the render.
-mode = "single"
+# Size threshold in decimal kilobytes (1 kB = 1,000 bytes). Use a positive integer.
+# Larger files need sharding. At this total, distill each source first.
+size_threshold_kb = 200
+
+# "auto" chooses by input size. To force a route, use "single" for one source,
+# "direct" to combine originals, or "multi" to distill each source first.
+mode = "auto"
 
 # Where external sources are saved so notes can link them by relative path.
 # Empty defaults to <output_folder>/distill-sources.
@@ -46,7 +50,7 @@ Spawn a review subagent with fresh context (no inherited conversation history) a
 If the main session has no subagents, run {prompt} yourself as a separate review pass.
 """
 
-# The synthesis of two or more source notes.
+# The final combined note, whether written from originals or per-source notes.
 combined_review_handoff = """
 Give {prompt} to a review subagent with fresh context (no inherited conversation history). For large sets, split the review across parallel subagents.
 If no subagents are available, run {prompt} yourself as a separate review pass.

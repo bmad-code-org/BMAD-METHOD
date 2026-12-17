@@ -27,8 +27,8 @@ def one_line(value: str) -> str:
 
 
 def relative(path: Path, note: Path) -> str:
-    if not path.is_file() or path.samefile(note):
-        raise ValueError(f"expected an existing file distinct from the output note: {path}")
+    if not (path.is_file() or path.is_dir()) or path.samefile(note):
+        raise ValueError(f"expected a file or directory distinct from the output note: {path}")
     return Path(os.path.relpath(path, note.parent)).as_posix()
 
 
@@ -41,7 +41,12 @@ def source_ref(source: str, base: Path, note: Path) -> str:
 def metadata(args: argparse.Namespace) -> dict:
     fields = {"title": args.title, "description": args.description, "distilled": date.today().isoformat()}
     if args.source is not None:
-        fields["source"] = source_ref(args.source, Path.cwd(), args.note)
+        sources = [source_ref(source, Path.cwd(), args.note) for source in args.source]
+        if len(sources) > 1:
+            if args.source_date:
+                raise ValueError("--source-date requires a single source")
+            return {**fields, "sources": sources}
+        fields["source"] = sources[0]
         if args.source_date:
             fields["source_date"] = args.source_date.isoformat()
         return fields
@@ -95,7 +100,7 @@ def main() -> None:
     parser.add_argument("--title", required=True, type=one_line)
     parser.add_argument("--description", required=True, type=one_line)
     inputs = parser.add_mutually_exclusive_group(required=True)
-    inputs.add_argument("--source", help="local source file or URL")
+    inputs.add_argument("--source", action="append", help="repeat for each source file, directory or URL")
     inputs.add_argument("--source-note", action="append", type=Path, help="repeat for each note being combined")
     parser.add_argument("--source-date", type=date.fromisoformat, help="date of a single source (YYYY-MM-DD)")
     args = parser.parse_args()

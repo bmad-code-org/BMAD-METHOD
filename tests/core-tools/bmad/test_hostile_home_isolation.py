@@ -394,7 +394,7 @@ class HostileHomeIsolationTests(unittest.TestCase):
         self.assertEqual(fac_data["missing"], [])
         self.assertEqual(fac_data["unreachable"], [])
 
-        for mode, heading in (("single", "## Single-source workflow"), ("multi", "## Multi-source workflow")):
+        for mode, source_flag in (("single", "--source"), ("multi", "--source-note")):
             distill_rendered = run_cli(
                 shared_scripts,
                 "render_skill.py",
@@ -410,7 +410,7 @@ class HostileHomeIsolationTests(unittest.TestCase):
                 f"workflow.mode={mode}",
             )
             self.assertEqual(distill_rendered.returncode, 0, msg=distill_rendered.stderr + distill_rendered.stdout)
-            self.assertIn(heading, distill_rendered.stdout)
+            self.assertIn(source_flag, distill_rendered.stdout.split())
             self.assertNotIn("poison", distill_rendered.stdout.lower())
 
         # 8. setup.py --status (from bmad skill scripts, checking SHARED_SCRIPTS = current)
