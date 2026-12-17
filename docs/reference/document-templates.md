@@ -5,13 +5,13 @@ sidebar:
   order: 3
 ---
 
-Use this page to find a shipped facilitation template to extend or copy, or to see a working example of a specific capability — spanning structured specs, brand kits, UX systems, interactive HTML decks, creative formats, and decision workouts. Modules store templates in `doc-templates/` beside their `bmod.toml`: `bmod-method` (35 templates), `bmad-founder-agent-advisor` (17 templates), and `bmad-creative-agent-director` (8 templates).
+Use this page to find a shipped facilitation template to extend or copy, or to see a working example of a specific capability — spanning structured specs, brand kits, UX systems, interactive HTML decks, creative formats, and decision workouts. Modules store templates in `doc-templates/` beside their `bmod.toml`: `bmod-method` (36 templates), `bmad-founder-agent-advisor` (17 templates), and `bmad-creative-agent-director` (8 templates).
 
 To customize a shipped template for your team without losing future updates, extend it; see [Customize Facilitation for Your Team](../customize/customize-a-document-for-your-team.md). To write a new template or inspect every frontmatter field, see [Write a Facilitation Template](../customize/write-a-document-template.md).
 
 ## BMad Method Templates
 
-BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`. Technical specification templates (`prd-program`, `prd`, `prd-epic`, `srs`, `ux-epic`, `arch-epic`, and `decision-record`) follow `guidance-method.md`'s EARS patterns and pragmatic ASD-STE100 clarity rules (checked by the advisory `spec_lint.py` hook), while persuasive and narrative templates (`prfaq`, `pitch`, `narrative`, `brief`, and `brand-identity`) keep a natural human voice.
+BMad Method keeps its 36 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`. Technical specification templates (`prd-program`, `prd`, `prd-epic`, `srs`, `ux-epic`, `arch-epic`, and `decision-record`) follow `guidance-method.md`'s EARS patterns and pragmatic ASD-STE100 clarity rules (checked by the advisory `spec_lint.py` hook), while persuasive and narrative templates (`prfaq`, `pitch`, `narrative`, `brief`, and `brand-identity`) keep a natural human voice.
 
 ### Mary and John (Analysis and Product)
 
@@ -59,6 +59,7 @@ A `business-case` or `narrative` finishes with a `## For requirements` id list s
 | `api-design` | Public API, webhook, or partner integration contract with versioning and error rules |
 | `tech-evaluation` | Weighted build-vs-buy, vendor, or stack bake-off with total cost of ownership (`order: fixed`) |
 | `migration-plan` | Data, platform, or API migration plan with parity proof and rollback gates |
+| `modernization-roadmap` | Phased, risk-tiered roadmap for moving a legacy system's components to their target architecture — per-component strategy, wave sequencing, and decommission criteria |
 | `agent-readiness` | Codebase audit for AI-assisted delivery friction, doc noise, and pattern drift (`view: always`) |
 | `production-readiness` | Pre-launch production readiness review: SLOs, capacity, recovery, and go/no-go verdict |
 | `decision-record` | Recording a technical choice, rejected alternatives, and tradeoffs (`mode: fast`) |
