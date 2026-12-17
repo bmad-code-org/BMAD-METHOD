@@ -178,6 +178,8 @@ Distills sprawling source material (transcripts, threads, voice memos, research 
 
 **Output:** The unchanged source in `{output_folder}/distill-sources/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one combined note alongside the per-source notes when distilling two or more sources.
 
+By default, a fresh subagent reviews each note. Use `bmad-customize` to choose a different model, session, or CLI for individual notes (`workflow.source_review_handoff`) or the combined note (`workflow.combined_review_handoff`). In each setting, describe how to send `{prompt}` to the reviewer and get its findings back. The prompt includes absolute paths to the review instructions and inputs.
+
 ## BMad Method Workflow Skills
 
 Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agents) (including `bmad-agent-dev`, which owns interactive and `auto` implementation), the BMad Method module ships these workflow skills:

@@ -6,7 +6,7 @@
    - `output_note_path`: `<pre-assigned unique note path from filename/URL slug>`
    - return `note`, `source`, `unsettled`, and `reviewed` (`true`/`false`)
 
-   For each source returning `reviewed: false`, spawn a review subagent with fresh context. Pass `{{ rendered("references/review.md") }}` directly (without reading it first) plus `note` and `sources`. Verify findings against the source, apply real fixes, and update that note's `unsettled` count before step 2.
+   For each `reviewed: false`, run step 2 of `{{ rendered("references/distill.md") }}` on that note and update its `unsettled` count before combining.
 
    Only if there are no subagents at all, read `{{ rendered("references/distill.md") }}` and follow it directly for each source.
 
@@ -16,12 +16,13 @@
    - Merge overlapping points into one numbered point citing every supporting source. Read dated sources oldest to newest to resolve reversals.
    - Mark unresolved cross-source disagreements inline (`Unsettled: ...`); leave single-source ambiguities and supporting detail in the per-source notes.
    - After writing the combined Markdown body with your editor, run `uv run "{skill-root}/scripts/set_frontmatter.py" "<combined note>" --title "<title>" --description "<one line>" --source-note "<first note>" --source-note "<second note>"`. Repeat `--source-note` for each additional note. The script preserves the body and makes local paths relative to the combined note.
-3. Spawn a review subagent (or parallel subagents for large sets) with fresh context to check the combined note, passing `{{ rendered("references/review.md") }}` directly (without reading it first) and:
-   - `note`: `<combined note path>`
-   - `source_notes`: `<per-source note paths>`
-   - `sources`: `<underlying source paths for spot-checking>`
+3. Fill in absolute paths in the reviewer prompt (`{prompt}`). Pass the instruction file by path without reading it first.
 
-   Only if there are no subagents at all, read `{{ rendered("references/review.md") }}` and run a separate review pass yourself. Check each finding against the per-source note (and source if needed) before editing, fix real issues, and record genuine cross-source conflicts inline rather than picking a side.
+   > Follow `{{ rendered("references/review.md") }}` with `note` = `<combined note path>`, `source_notes` = `<per-source note paths>` and `sources` = `<underlying source paths for spot-checking>`.
+
+   {{ workflow.combined_review_handoff | trim | indent(3) }}
+
+   Wait for the review. Check each finding against the per-source note (and source if needed) before editing, fix real issues, and record genuine cross-source conflicts inline.
 
 ## Finish
 

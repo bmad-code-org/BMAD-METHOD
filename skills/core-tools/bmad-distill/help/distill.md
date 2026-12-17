@@ -23,4 +23,5 @@ related: [bmad-shard-pro/shard-pro, core-tools/team-adoption]
 
 - **Sources:** Stored unchanged in `{output_folder}/distill-sources/` (or kept in place if already inside the project). Override `workflow.sources_folder` via `bmad-customize` to keep sensitive recordings outside source control.
 - **Notes:** Written into the caller's folder, an active document folder, or `{output_folder}/notes/` (overridable via `workflow.notes_folder`).
+- To have a different model or tool review source notes or the combined note, invoke `bmad-customize` and set `workflow.source_review_handoff` or `workflow.combined_review_handoff` independently.
 - Supports unattended/headless invocation for single- and multi-source runs.
