@@ -129,7 +129,7 @@ PAYBACK_CEILING = 12.0
 SAFE_TOLERANCE = 1e-9
 SAFE_MAX_ITERATIONS = 10000
 SAFE_RUNAWAY = 1e9
-# Above this, the number is almost certainly a YC SAFE's printed Discount Rate, not the discount.
+# Above this, the number is almost certainly the standard SAFE form's printed Discount Rate, not the discount.
 MAX_DISCOUNT = 50.0
 PERCENT_FLAGS = ("revenue_growth", "cost_growth", "gross_margin", "churn", "reachable", "win_rate", "pool_target")
 CAP_TABLE_SCHEMA = """\
@@ -141,7 +141,7 @@ CAP_TABLE_SCHEMA = """\
 
 SAFE_HELP = (
     "repeatable 'name:amount[:cap[:discount]]', a SAFE added to the file's, such as one on offer; "
-    "discount in percent up to 50, 20 for 20%%, which a YC SAFE prints as a Discount Rate of 80%%"
+    "discount in percent up to 50, 20 for 20%%, which the standard SAFE form prints as a Discount Rate of 80%%"
 )
 
 
@@ -505,7 +505,7 @@ def read_table(data: dict) -> tuple[list, float, float, list]:
 def check_discount(label: str, discount: float) -> None:
     require(
         discount <= MAX_DISCOUNT,
-        f"{label} {discount:g} must be {MAX_DISCOUNT:g} or less. A YC SAFE prints its Discount Rate "
+        f"{label} {discount:g} must be {MAX_DISCOUNT:g} or less. The standard SAFE form prints its Discount Rate "
         "as 100 minus the discount, so a printed 80% is a 20% discount: give 20",
     )
 
@@ -535,8 +535,8 @@ def discount_note(label: str, value: float, where: str = "", verb: str = "pass")
         return fraction_note(label, value, where, verb)
     rate = 100 * value
     return (
-        f"{label} {value:g}{where} is read as {value:g}%; if it is a YC SAFE's Discount Rate of {rate:g}%, "
-        f"the discount is {100 - rate:g}%: {verb} {100 - rate:g}."
+        f"{label} {value:g}{where} is read as {value:g}%; if it is the standard SAFE form's Discount Rate "
+        f"of {rate:g}%, the discount is {100 - rate:g}%: {verb} {100 - rate:g}."
     )
 
 

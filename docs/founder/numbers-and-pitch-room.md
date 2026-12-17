@@ -18,7 +18,7 @@ Estimating runway, dilution, or unit economics in prose leads to quiet math mist
 | SAFEs and priced rounds | Models ownership and dilution when post-money SAFEs (early investment agreements that lock in the investor's ownership slice after the SAFE money enters) convert, or when a priced round (an investment round that sets an explicit share price and valuation) closes; cap table state lives in `company/numbers/cap-table.json` |
 | Monthly operating models | Projects month-by-month cash flow with dated hires, recurring costs, and one-off expenses, exporting a dated CSV spreadsheet (`company/numbers/YYYY-MM-DD-model.csv`) alongside the stated assumptions |
 
-Give a SAFE discount as the discount itself, up to 50. YC's form prints a Discount Rate of 100 minus the discount, so a printed 80% is a discount of 20.
+Give a SAFE discount as the discount itself, up to 50. The standard SAFE form, published by Y Combinator, prints a Discount Rate of 100 minus the discount, so a printed 80% is a discount of 20.
 
 ## Customer Evidence and Strategic Calls
 
