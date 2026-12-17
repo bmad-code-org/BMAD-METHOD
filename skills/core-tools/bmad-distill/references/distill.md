@@ -14,9 +14,9 @@ Organize the note by the pyramid principle so a reader can take it in top-down a
 - **Group supporting points:** Organize the supporting points into roughly 3–7 non-overlapping, logically ordered groups, each headed by its takeaway rather than a bare topic label.
 - **Number each point:** Under each heading, write numbered points (`- **1.1**`, `- **1.2**`, `- **2.1**`, ...) — one distinct claim, finding, decision, or commitment per point in 1–2 crisp sentences.
 {% if standalone is not defined %}
-- **Keep supporting detail in the source:** State each point without packing in supporting history, examples, granular figures, or deep tables — link to the source (or per-source note) instead. Close with any points resting on weak, stale, or unverified evidence (by number) and a short note on what supporting detail stays in the sources.
+- **Keep supporting detail in the source:** State each point without packing in supporting history, examples, granular figures, or deep tables — link to the source (or per-source note) instead. End with the numbers of any points that rest on weak, stale, or unverified evidence and a short note on what detail stays in the sources.
 {% else %}
-- **Keep supporting detail in the source:** State each point without packing in supporting history, examples, granular figures, or deep tables — link to the source instead. Close with any points resting on weak, stale, or unverified evidence (by number) and a short note on what supporting detail stays in the source.
+- **Keep supporting detail in the source:** State each point without packing in supporting history, examples, granular figures, or deep tables — link to the source instead. End with the numbers of any points that rest on weak, stale, or unverified evidence and a short note on what detail stays in the source.
 {% endif %}
 
 ## Fidelity and voice
@@ -31,4 +31,5 @@ Organize the note by the pyramid principle so a reader can take it in top-down a
 - **Unsettled points:** Put unresolved contradictions, ambiguities, or open questions inline on the point they affect (`Unsettled: ...`) rather than smoothing them over or separating them into a recap table.
 {% endif %}
 - **Quotes:** Quote verbatim where exact wording carries weight (commitments, customer language).
-- **Clickable citations:** In every point, link a short, descriptive phrase to the supporting passage in the specific file. Use a Markdown link relative to the note (`[phrase](<path>#L23)` or `[phrase](<path>) 00:12:40`).
+- **Fetched sources:** Record the original URL in frontmatter. Use the saved local copy for citations and review.
+- **Clickable citations:** In every point, link a short, descriptive phrase to the supporting passage in the specific file. Use a Markdown link relative to the note (`[phrase](<path>#L23)` or `[phrase](<path>) 00:12:40`). For extracted text, cite the original page, section, or timestamp. Use `#L` only for line numbers in the original.

@@ -5,21 +5,21 @@ sidebar:
   order: 2
 ---
 
-Use this route when a decision came out of a conversation or brainstorm and nobody needs a formal PRD to align on it. The call transcript or brainstorm summary is your starting input, and the initiative [Sofia](../agents/sofia-po.md) writes from it becomes your specification.
+Use this route when a decision came out of a conversation or brainstorm and nobody needs a formal PRD to align on it. Start with a call transcript, your own brainstorm notes, or an existing summary. The initiative [Sofia](../agents/sofia-po.md) writes becomes your specification.
 
 The example uses the [room booker](../start/how-bmad-works.md#the-example-app). On a call, the office manager and the facilities lead talked through rooms that are booked and left empty. The office manager has decision authority, and you saved the call transcript.
 
-![Build from a Conversation: in Clarify, bmad-distill turns a call into a condensed note, or a brainstorm into a summary; Sofia writes the initiative from it, then the epics and the first epic's stories in Plan; bmad-agent-dev builds one story per chat and you mark each done; the retrospective judges the finished epic, then Sofia validates and closes it](/diagrams/scenario-conversation.svg)
+![In Clarify, use bmad-distill on a call transcript or your own brainstorm notes, or start with a summary you already have. In Plan, Sofia writes the initiative, the epics, and the first epic's stories. In Build, bmad-agent-dev builds one story per chat and you mark each done. In Learn, bmad-retrospective reviews the finished epic, then Sofia validates and closes it.](/diagrams/scenario-conversation.svg)
 
 ## Steps
 
-1. Turn the call into a condensed note where each takeaway links back to its timestamp and any disagreement stays flagged for you to resolve. See [Clarify the Idea](../clarify/clarify-the-idea.md#turn-raw-input-into-notes).
+1. Use `bmad-distill` to [condense the call transcript](../clarify/clarify-the-idea.md#turn-raw-input-into-notes) into a note with timestamps and any unresolved disagreements. If you brainstormed on your own, give it your notes instead.
 
    ```text wrap
    /bmad-distill ~/Downloads/rooms-call.txt
    ```
 
-   If you are starting from a brainstorm summary from `bmad-brainstorming` or a hardened report from `bmad-forge-idea`, skip directly to step 2.
+   If you already have a summary from `bmad-brainstorming` or a hardened report from `bmad-forge-idea`, skip to step 2.
 
 2. Have Sofia, the Product Owner, write the initiative from the note.
 
@@ -27,10 +27,10 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-agent-po write the initiative from the rooms call note
    ```
 
-   If you started from a brainstorm, point her to its summary instead:
+   If you started from a brainstorm, give Sofia the note or summary.
 
    ```text wrap
-   /bmad-agent-po write the initiative from the brainstorm summary
+   /bmad-agent-po write the initiative from my brainstorm note
    ```
 
 3. Settle her open questions with the office manager, then reply to Sofia in the same chat.

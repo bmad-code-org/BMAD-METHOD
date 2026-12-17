@@ -25,7 +25,8 @@ persistent_facts = []
 on_complete = "In interactive runs, when the note captures ideas or proposals worth pressure-testing, offer to invoke the `bmad-forge-idea` skill."
 
 # Size threshold in decimal kilobytes (1 kB = 1,000 bytes). Use a positive integer.
-# Larger files need sharding. At this total, distill each source first.
+# Stop if one file's text exceeds this size. In auto mode, if the combined text
+# of multiple sources reaches this size, each gets its own note before combining.
 size_threshold_kb = 200
 
 # "auto" chooses by input size. To force a route, use "single" for one source,

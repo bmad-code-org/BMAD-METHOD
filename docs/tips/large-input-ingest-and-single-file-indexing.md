@@ -1,6 +1,6 @@
 ---
 title: Prepare Large Inputs with bmad-distill and Single-File Indexing
-description: Use bmad-distill first to distill large messy inputs, and favor single-file top-of-file indexing over splitting when a long doc must stay intact.
+description: Use bmad-distill to condense messy inputs and bmad-shard-pro to index a long document that needs to stay in one file.
 tags:
   - ingest
   - context
@@ -8,7 +8,7 @@ contributor: Brian
 validated: v7.1+
 ---
 
-Make `bmad-distill` your first step whenever you bring messy or oversized source material into a project: meeting transcripts, chat threads, voice memos, or long vendor reports. It distills concise notes while keeping the originals intact so downstream planning agents stay sharp and inexpensive.
+Use `bmad-distill` to turn meeting transcripts, chat threads, voice memos, or long vendor reports into concise notes for planning. Each point links back to the original so you can check it in context.
 
 When you have a long specification or reference manual that must stay in one file, `bmad-shard-pro`'s standout single-file feature is adding a clean top-of-file contents index with line ranges rather than breaking the file into dozens of fragments. Line-capped agent readers scan the index once and jump straight to the exact section without missing split shards.
 

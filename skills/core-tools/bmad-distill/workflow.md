@@ -10,7 +10,11 @@ Distill sprawling source material — transcripts, threads, voice memos, or long
 
 Keep each source untouched so every point stays verifiable. Run without asking questions when invoked headless or with no person present.
 
-Check the size of each source file, including files inside directories and content fetched from URLs. If any file exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes), stop the whole run, name the oversized files and recommend sharding them first (`bmad-shard-pro` for Markdown).
+For each source that isn't plain text, extract its full text into a temporary file outside the input folders. If you're unsure how to do this faithfully, stop and ask the user. In headless runs, report the problem and stop.
+
+Use the extracted text for distillation and review. Pass its path alongside the original in each handoff. Keep temporary paths out of citations and frontmatter.
+
+Measure only source text, including files in directories and content fetched from URLs. Exclude attachments from file counts and sizes. If any file's text exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes), stop the run, name the oversized files and suggest splitting them or raising `workflow.size_threshold_kb` for this run.
 {% if workflow.activation_steps_prepend %}
 
 ## Before starting
@@ -35,14 +39,15 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 ## Storage
 
 {% if workflow.sources_folder %}
-- **Sources:** Leave sources already inside the project in place; copy any external source (with its attachments) or fetched URL content untouched into `{{ workflow.sources_folder }}` as `YYYY-MM-DD-<slug>` (file, or folder when it has attachments; dated from the filename or source when known, undated if none, `-2`/`-3` on collision) so relative links stay verifiable.
+- **Sources:** Leave sources already in the project in place. Copy external sources, their attachments, and fetched content unchanged into `{{ workflow.sources_folder }}`.
 {% else %}
-- **Sources:** Leave sources already inside the project in place; copy any external source (with its attachments) or fetched URL content untouched into `{{ config.core.output_folder }}/distill-sources` as `YYYY-MM-DD-<slug>` (file, or folder when it has attachments; dated from the filename or source when known, undated if none, `-2`/`-3` on collision) so relative links stay verifiable.
+- **Sources:** Leave sources already in the project in place. Copy external sources, their attachments, and fetched content unchanged into `{{ config.core.output_folder }}/distill-sources`.
 {% endif %}
+  Name each copy `YYYY-MM-DD-<slug>` using the date in the filename or source. Omit the date if unknown. Use a folder for a source with attachments. If the name is taken, append `-2`, `-3`, and so on.
 {% if workflow.notes_folder %}
-- **Notes:** Save notes in the folder the caller or user named, an active document folder, or follow: `{{ workflow.notes_folder }}`.
+- **Notes:** Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, follow `{{ workflow.notes_folder }}`.
 {% else %}
-- **Notes:** Save notes in the folder the caller or user named, an active document folder, or `{{ config.core.output_folder }}/notes`.
+- **Notes:** Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, use `{{ config.core.output_folder }}/notes`.
 {% endif %}
 - Before writing a note or assigning its path to a subagent, check whether the destination resolves to any input file. If so, add `-2`, `-3`, … before `.md` until the path is unused.
 
@@ -51,8 +56,8 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 
 Read and follow the first matching workflow in full.
 
-- For one file, one URL, or a single directory containing just one file, follow `{{ rendered("references/single-source.md") }}`.
-- If the user requests per-source notes or the files total {{ workflow.size_threshold_kb }} kB or more, follow `{{ rendered("references/multi-source.md") }}`.
+- For one file, one URL, or a single directory containing just one source file, follow `{{ rendered("references/single-source.md") }}`.
+- If the user requests one note per source or per file, or the total size of the source text is {{ workflow.size_threshold_kb }} kB or more, follow `{{ rendered("references/multi-source.md") }}`.
 - Otherwise, follow `{{ rendered("references/single-source.md") }}` for one directory or `{{ rendered("references/direct.md") }}` for several inputs.
 {% elif workflow.mode == "single" %}
 {% include "references/single-source.md" %}

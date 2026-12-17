@@ -49,9 +49,12 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 /bmad-distill ~/Downloads/rooms-call.txt
 ```
 
-**`bmad-distill`:** I archived the original transcript and distilled a top-down note in your output folder. One point is unsettled in the source: the office manager said a room counts as unused after 10 minutes `[00:12:40]` while facilities said 15 minutes `[00:13:05]`.
+**`bmad-distill`:** Distilled: `rooms-call.txt` — call about freeing booked rooms that sit empty — into `rooms-call.md`
 
-The note also captures the agreed rule to free unused rooms and confirms that recurring series are never cancelled as a whole `[00:27:05]`.
+**Excerpt from `rooms-call.md`**
+
+> - **1.1** Unsettled: How long should a room sit empty before it's released? The office manager proposed 10 minutes `[00:12:40]` and facilities proposed 15 `[00:13:05]`.
+> - **1.2** Release only the unused booking. Keep the rest of the recurring series `[00:27:05]`.
 :::
 
 ## Generate or Pressure-Test an Idea
