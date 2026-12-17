@@ -1,6 +1,6 @@
 [module]
 role = "Authoring, reviewing, cutting, packaging, migrating, and evaluating skills, agents, and modules."
-not_for = "App code implementation (bmad-build) or non-repeating one-off asks."
+not_for = "App code implementation (bmad-agent-dev) or non-repeating one-off asks."
 rules = [
   "Route skill/agent/module create, edit, cut, review, convert, package, validate, or migrate to bmad-toolsmith.",
   "Recommend bmad-eval directly only when a skill and cases already exist.",

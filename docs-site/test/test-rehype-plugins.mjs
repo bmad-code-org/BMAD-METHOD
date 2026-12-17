@@ -496,6 +496,84 @@ describe('rehype-inline-diagrams', () => {
       const rereadTree = makeImgTree('/diagrams/flow.svg');
       sharedTransform(rereadTree, { path: EN_PAGE });
       assert.equal(textValues(rereadTree).includes('Redrawn'), true);
+
+      // Sidecar .txt injection for SVG diagrams
+      writeFileSync(join(dRoot, 'src', 'diagrams', 'flow.txt'), 'Diagram: Flow\n\nStep 1 -> Step 2\n');
+      const withSidecar = inlineDiagrams(makeImgTree('/diagrams/flow.svg'), EN_PAGE, dRoot);
+      assert.equal(withSidecar.children[0].tagName, 'svg');
+      assert.equal(withSidecar.children[0].properties.ariaDescribedBy, 'diagram-desc-flow');
+      assert.equal(withSidecar.children[1]?.tagName, 'div');
+      assert.equal(withSidecar.children[1]?.properties?.id, 'diagram-desc-flow');
+      assert.equal(withSidecar.children[1]?.properties?.className?.includes('sr-only'), true);
+
+      // Standalone image inside <p> upgrades <p> to <figure> to keep HTML5 valid
+      const pTree = {
+        type: 'root',
+        children: [
+          {
+            type: 'element',
+            tagName: 'p',
+            properties: {},
+            children: [{ type: 'element', tagName: 'img', properties: { src: '/diagrams/flow.svg', alt: 'flow' }, children: [] }],
+          },
+        ],
+      };
+      inlineDiagrams(pTree, EN_PAGE, dRoot);
+      assert.equal(pTree.children[0].tagName, 'figure');
+      assert.equal(pTree.children[0].properties.className?.includes('bmad-diagram-figure'), true);
+      assert.equal(pTree.children[0].children[0].tagName, 'svg');
+      assert.equal(pTree.children[0].children[1].tagName, 'div');
+
+      // Linked image inside <p><a><img></a></p> uses <span> so HTML parsing never splits the link/paragraph
+      const linkedInParagraphTree = {
+        type: 'root',
+        children: [
+          {
+            type: 'element',
+            tagName: 'p',
+            properties: {},
+            children: [
+              { type: 'text', value: 'See ' },
+              {
+                type: 'element',
+                tagName: 'a',
+                properties: { href: '/build/' },
+                children: [{ type: 'element', tagName: 'img', properties: { src: '/diagrams/flow.svg', alt: 'flow' }, children: [] }],
+              },
+              { type: 'text', value: ' for details.' },
+            ],
+          },
+        ],
+      };
+      inlineDiagrams(linkedInParagraphTree, EN_PAGE, dRoot);
+      const paragraph = linkedInParagraphTree.children[0];
+      assert.equal(paragraph.tagName, 'p');
+      const link = paragraph.children[1];
+      assert.equal(link.tagName, 'a');
+      assert.equal(link.children[0].tagName, 'svg');
+      assert.equal(link.children[1].tagName, 'span');
+      assert.equal(link.children[1].properties.className?.includes('sr-only'), true);
+      assert.equal(link.children[1].properties.id, 'diagram-desc-flow');
+
+      // Edited .txt sidecar busts cache on next run of the shared transform
+      const initialSidecarTree = makeImgTree('/diagrams/flow.svg');
+      sharedTransform(initialSidecarTree, { path: EN_PAGE });
+      assert.equal(textValues(initialSidecarTree).includes('Diagram: Flow'), true);
+
+      writeFileSync(join(dRoot, 'src', 'diagrams', 'flow.txt'), 'Diagram: Flow Updated\n');
+      const futureTxt = Date.now() / 1000 + 20;
+      utimesSync(join(dRoot, 'src', 'diagrams', 'flow.txt'), futureTxt, futureTxt);
+      const updatedSidecar = makeImgTree('/diagrams/flow.svg');
+      sharedTransform(updatedSidecar, { path: EN_PAGE });
+      assert.equal(textValues(updatedSidecar).includes('Diagram: Flow Updated'), true);
+
+      // Informative raster image in public/img/ with matching .txt sidecar
+      mkdirSync(join(dRoot, 'public', 'img'), { recursive: true });
+      writeFileSync(join(dRoot, 'public', 'img', 'overview.txt'), 'Diagram: Overview raster\n');
+      const rasterWithSidecar = inlineDiagrams(makeImgTree('/img/overview.png', 'overview'), EN_PAGE, dRoot);
+      assert.equal(rasterWithSidecar.children[0].tagName, 'img');
+      assert.equal(rasterWithSidecar.children[0].properties.ariaDescribedBy, 'diagram-desc-overview');
+      assert.equal(rasterWithSidecar.children[1]?.properties?.id, 'diagram-desc-overview');
     } finally {
       rmSync(dRoot, { recursive: true, force: true });
     }

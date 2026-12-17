@@ -5,6 +5,7 @@ import { unified } from '@astrojs/markdown-remark';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
+import bmadAgentText from './src/integrations/agent-text.js';
 import bmadDiagrams from './src/integrations/diagrams.js';
 import rehypeInlineDiagrams from './src/rehype-inline-diagrams.js';
 import rehypeMarkdownLinks from './src/rehype-markdown-links.js';
@@ -103,7 +104,9 @@ export default defineConfig({
 
       // Custom components
       components: {
+        Head: './src/components/Head.astro',
         Header: './src/components/Header.astro',
+        MarkdownContent: './src/components/MarkdownContent.astro',
         MobileMenuFooter: './src/components/MobileMenuFooter.astro',
         Sidebar: './src/components/Sidebar.astro',
         SiteTitle: './src/components/SiteTitle.astro',
@@ -114,5 +117,6 @@ export default defineConfig({
       // Table of contents
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
     }),
+    bmadAgentText({ sidebar: SIDEBAR }),
   ],
 });

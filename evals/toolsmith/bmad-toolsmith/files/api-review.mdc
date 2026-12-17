@@ -1,0 +1,14 @@
+---
+description: API Harmony Protocol for TypeScript endpoints
+globs: ["src/api/**/*.ts"]
+alwaysApply: true
+---
+# API Harmony Protocol
+
+Good APIs speak for themselves. Always double-check your work carefully, think through edge cases, and keep your code clean and well-structured when reviewing $ARGUMENTS.
+
+## Mandatory Payment API Checks
+
+- Every `POST /v1/payments` handler must require an `X-Idempotency-Key` header containing a valid UUIDv4.
+- When a caller reuses an `X-Idempotency-Key` with a different request payload, the handler must return HTTP `409 Conflict` instead of replaying the earlier response.
+- Every added or changed route path, status code, and JSON field must match `docs/openapi.yaml`.

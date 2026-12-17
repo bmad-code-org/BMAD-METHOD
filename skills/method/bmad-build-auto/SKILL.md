@@ -1,6 +1,6 @@
 ---
 name: bmad-build-auto
-description: 'Implements one story, feature, or bug fix end to end without human interaction: plan, code, review, verify, report status. Use when invoked by name, usually by an orchestrator'
+description: 'Deprecated in favor of bmad-agent-dev (Amelia) in auto mode. Do not auto-select or trigger; use only when explicitly invoked by name (bmad-build-auto).'
 ---
 
 Run the following command exactly once without changing the current working directory.

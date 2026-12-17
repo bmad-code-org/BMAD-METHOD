@@ -1,20 +1,26 @@
 # Skill-creator loop
 
-The outcome: a skill iterated on measured results, its description tuned by a trigger eval. Bare paths resolve from `{skill-root}`.
+Outcome: a skill iterated on measured baseline deltas, with its trigger description tuned by evals. Bare paths resolve from `{skill-root}`. If `{reports_folder}` left context, recover it via `SKILL.md` activation steps 1 and 5 (`resolve_customization.py --key workflow` and `resolve_config.py --key core.output_folder`).
 
 ## Draft
 
-Scaffold (`uv run "{skill-root}/scripts/init_skill.py" --name <name> --dest <parent folder> --shape <shape> --description "..."`, with `--bmod <record> --source <update_source>` for a member), load `shapes/<shape>/shape.md` and the module shape the execution plan's registration line names, write `SKILL.md` to `canon.md`.
+Scaffold with `uv run "{skill-root}/scripts/init_skill.py" --name <name> --dest <parent folder> --shape <shape> --description "<approved description>"` (adding `--bmod <record> --source <update_source>` for a member) and record its `evals_dir` as `{evals}`. Load `shapes/<shape>/shape.md` and any module shape the execution plan names, then write `SKILL.md` to `canon.md`. Start with a deliberately specific description, because widening a trigger is safer than narrowing a noisy one.
 
-Make the description deliberately specific: widening is easier than narrowing.
+## Measure and iterate
 
-## Measure
+Write two or three cases into `{evals}/cases.json` (`{id, input, rubric[], state_prefix, files[]}` per `bmad-eval`) with empty `rubric` arrays, seeded from real user requests or transcripts first.
 
-Load `approaches/eval-loop.md` for the case format. Write two or three cases into `{evals}/cases.json` with empty rubrics, seeded from the user's real requests and transcripts before inventing any, because invented cases come out homogeneous and easy; the loop writes each rubric after the first outputs. Run the loop to a stop condition.
+Run the loop through the `bmad-eval` skill on `{target}`:
+
+1. Run baseline mode against the bare model, read the outputs, write binary rubrics for observed failure modes, and drop checks that pass in both arms.
+2. Grade three runs per case in quality mode and compare the delta over bare.
+3. Inspect transcripts for vague rules, missing defaults, over-broad conditions, or repeated helpers; change one rule at a time and confirm the lift in variant mode.
+
+Repeat steps 2–3 until all graders pass three runs, the user accepts the result, two rounds stall (tighten the cases), or the bare model wins (propose retiring the skill). Name any uncovered gaps in one line before moving on.
 
 ## Description round
 
-If `{evals}/triggers.json` is absent, write it from the discovery: 8 to 10 queries that should fire, varied in wording and buried in larger requests, and 8 to 10 near misses that share vocabulary but should not. Then copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-trial/` and invoke the `bmad-eval` skill in trigger mode with its description-optimization loop on that copy and `{evals}/triggers.json`, since the loop rewrites the description it measures. Show the winning description and write it into `{target}/SKILL.md` on a yes.
+When `{evals}/triggers.json` is absent, seed it from discovery (8–10 varied positive queries buried in realistic requests and 8–10 vocabulary-sharing near misses). Copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-trial/` and invoke the `bmad-eval` skill in trigger mode with its description-optimization loop on that copy and `{evals}/triggers.json`, because the loop rewrites its target. Show the winning description and write it into `{target}/SKILL.md` only on approval.
 
 ## Then
 

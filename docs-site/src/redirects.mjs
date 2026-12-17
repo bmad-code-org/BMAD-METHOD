@@ -13,7 +13,7 @@ export const REDIRECTS = {
   '/how-to/non-interactive-installation': 'start/install-bmad/',
   '/tutorials/getting-started': 'start/build-your-first-change/',
   '/how-to/get-answers-about-bmad': 'start/get-answers-about-bmad/',
-  '/how-to/upgrade-to-v6': 'start/install-bmad/',
+  '/how-to/upgrade-to-v6': 'start/upgrade-from-v6/',
   '/how-to/quick-fixes': 'build/build-a-change/',
   '/explanation/build': 'build/build-a-change/',
   '/explanation/checkpoint-preview': 'build/walk-through-a-change/',

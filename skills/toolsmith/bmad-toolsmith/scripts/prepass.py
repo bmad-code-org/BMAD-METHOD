@@ -24,10 +24,12 @@ Usage:
 
 Output, one JSON object on stdout:
   {"skill", "shape_hint", "files": [{"path", "tokens", "kind"}], "skill_md_tokens", "total_tokens", "token_method",
-   "has_customize", "has_scripts", "scripts": [{"path", "has_pep723", "has_test", "has_argparse"}],
+   "evals_dir", "tests_dir", "skill_path", "triggers": {"path", "exists", "positive", "negative", "error"?},
+   "has_customize", "has_scripts", "scripts": [{"path", "has_pep723", "has_test", "has_argparse", "copy_of"?}],
    "description_chars", "has_use_when", "frontmatter_ok", "bmod_kind", "path_findings": [...], "script_findings": [...],
    "long_paragraphs": [{"path", "line", "words", "sentences", "longest_sentence"}], "toml_errors": [{"path", "error"}],
-   "customize_findings": [{"rule", "location", "detail"}], "repeated_passages": [{"text", "locations": [{"path", "line"}]}]}
+   "help_findings": [{"rule", "location", "detail"}], "customize_findings": [{"rule", "location", "detail"}],
+   "repeated_passages": [{"text", "locations": [{"path", "line"}]}]}
   kind is one of entry, prompt, script, test, asset, config, other.
   token_method is tiktoken, or fallback (characters / 4) when any file could not be counted with tiktoken.
   Token counts are reported, never judged: no field flags a file for its size.
@@ -37,17 +39,25 @@ Output, one JSON object on stdout:
   one line: past 120 words, holding a sentence past 60 words, or at least 80 words in at least 6 sentences
   (sentences counts clauses joined by a semicolon too). Headings, tables, code fences and frontmatter are skipped.
   customize_findings checks the root customize.toml only (a skill's assets/ may hold templates that do not parse):
-    unknown-token        a `{workflow.<key>}` or `{agent.<key>}` token in an entry or prompt file or in
-                         customize.toml naming no key of that table (every one, with no customize.toml); in a
-                         rendered skill also any `workflow.<key>` or `agent.<key>` inside a Jinja `{{ }}` or
-                         `{% %}` construct, outside its string literals, unless the same file binds that name
-                         (`{% for workflow in ... %}`, `{% set agent = ... %}`)
-    unread-key           a [workflow] key no file outside customize.toml names: not as `{workflow.<key>}`, not
-                         in a Jinja `{{ }}` or `{% %}` construct, not in a script or by its bare name
-    entry-without-id     an array-of-tables entry with neither `code` nor `id`
-    boolean-toggle       a true or false value, outside array-of-tables entries (where it is data)
-    agent-missing-field  [agent] without `name`, `title` or `icon`
-    menu-item-target     an [[agent.menu]] item with both or neither of `skill` and `prompt`
+    unknown-token             a `{workflow.<key>}` or `{agent.<key>}` token in an entry or prompt file or in
+                              customize.toml naming no key of that table (every one, with no customize.toml); in a
+                              rendered skill also any `workflow.<key>` or `agent.<key>` inside a Jinja `{{ }}` or
+                              `{% %}` construct, outside its string literals, unless the same file binds that name
+                              (`{% for workflow in ... %}`, `{% set agent = ... %}`)
+    unread-key                a [workflow] key no file outside customize.toml names: not as `{workflow.<key>}`, not
+                              in a Jinja `{{ }}` or `{% %}` construct, not in a script or by its bare name
+    persona-in-workflow       `identity`, `communication_style`, or `principles` declared under `[workflow]`
+    unknown-agent-key         a key under `[agent]` not listed in standards.md
+    missing-resolver-call     a non-rendered skill with customize.toml whose prompt files never call resolve_customization.py
+    mixed-id-keys             an array-of-tables mixing `code` and `id` across its entries
+    jinja-without-renderer    Jinja `{{ }}` or `{% %}` outside fences, inline code spans, and `{% raw %}` in a
+                              non-rendered skill
+    template-has-runtime-vars in a rendered skill or agent, a file whose name contains `template` carrying
+                              `config.*`, `workflow.*`, or `agent.*` inside a Jinja construct
+    entry-without-id          an array-of-tables entry with neither `code` nor `id`
+    boolean-toggle            a true or false value, outside array-of-tables entries (where it is data)
+    agent-missing-field       [agent] without `name`, `title` or `icon`
+    menu-item-target          an [[agent.menu]] item with both or neither of `skill` and `prompt`
   location is "<path>:<line>"; a key's line is found inside its own table. Nothing is reported when customize.toml does not parse; toml_errors has it.
   repeated_passages groups near-identical sentences (at least 8 words, outside code fences) found in two or
   more entry or prompt files; text is the first one, locations every place it appears.
@@ -62,12 +72,14 @@ import sys
 import tomllib
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from difflib import SequenceMatcher  # noqa: E402
 
+import frontmatter  # noqa: E402
 from count_tokens import count_tokens, iter_text_files, read_text  # noqa: E402
-from init_skill import USE_WHEN_RE, bad_frontmatter_keys, parse_frontmatter  # noqa: E402
+from init_skill import USE_WHEN_RE, bad_frontmatter_keys, mirror_paths, parse_frontmatter  # noqa: E402
 from scan_paths import scan_skill  # noqa: E402
 from scan_scripts import scan_scripts  # noqa: E402
 
@@ -80,14 +92,36 @@ DENSE_SENTENCES = 6
 SENTENCE_END_RE = re.compile(r"(?<=[.?!])\s+")
 CLAUSE_END_RE = re.compile(r"(?<=[.?!;])\s+")
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+FENCE_LINE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\r\n]*)$")
 LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 TOKEN_RE = re.compile(r"(?<!\{)\{(workflow|agent)\.([A-Za-z_][\w-]*)")
-JINJA_CONSTRUCT_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
-JINJA_REF_RE = re.compile(r"(?<![\w.])(workflow|agent)\.(\w[\w-]*)")
-JINJA_STRING_RE = re.compile(r"\"[^\"]*\"|'[^']*'")
+JINJA_STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+JINJA_RAW_RE = re.compile(r"\{%-?\s*raw\s*-?%\}.*?\{%-?\s*endraw\s*-?%\}", re.DOTALL)
+JINJA_COMMENT_RE = re.compile(r"\{#.*?#\}", re.DOTALL)
+JINJA_REF_RE = re.compile(r"(?<![\w.])(workflow|agent)\.([A-Za-z_]\w*)")
+TEMPLATE_VAR_RE = re.compile(r"(?<![\w.])(config|workflow|agent)\.([A-Za-z_]\w*)")
 JINJA_BIND_RE = re.compile(r"\{%-?\s*(?:for\s+([\w\s,()]+?)\s+in\b|set\s+(\w+)\s*(?:=|-?%\}))")
+JINJA_FOR_RE = re.compile(r"^\{%-?\s*for\s+([\w\s,()]+?)\s+in\s+(.*?)\s*-?%\}$", re.DOTALL)
+JINJA_ENDFOR_RE = re.compile(r"^\{%-?\s*endfor\b")
+JINJA_SET_RE = re.compile(r"^\{%-?\s*set\s+(\w+)\s*(?:=(.*?))?\s*-?%\}$", re.DOTALL)
+INLINE_CODE_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
+PERSONA_KEYS = {"identity", "communication_style", "principles"}
+ALLOWED_AGENT_KEYS = {
+    "name",
+    "title",
+    "icon",
+    "role",
+    "identity",
+    "communication_style",
+    "principles",
+    "activation_steps_prepend",
+    "activation_steps_append",
+    "persistent_facts",
+    "menu",
+    "dominion",
+}
 # `[ \t]*`, not `\s*`: under MULTILINE, `^\s*` starts the match on a blank line above.
-TOML_HEADER_RE = re.compile(r"^[ \t]*\[\[?([^\[\]#\n]+)\]\]?[ \t]*(?:#.*)?$", re.MULTILINE)
+TOML_HEADER_RE = re.compile(r"^[ \t]*\[\[?([^\[\]#\r\n]+)\]\]?[ \t]*(?:#[^\r\n]*)?\r?$", re.MULTILINE)
 REPEAT_MIN_WORDS = 8
 REPEAT_SIMILARITY = 0.85
 WORD_RE = re.compile(r"[a-z0-9_]+(?:['-][a-z0-9_]+)*")
@@ -117,7 +151,7 @@ def load_toml(path: Path) -> dict:
 def toml_errors(root: Path) -> list[dict]:
     """Manifests that exist but do not parse; a lens reading an empty table would misjudge the shape."""
     errors = []
-    for name in ("customize.toml", "bmod.toml"):
+    for name in ("customize.toml", "bmod.toml", "help/routing.toml"):
         path = root / name
         if not path.is_file():
             continue
@@ -128,6 +162,59 @@ def toml_errors(root: Path) -> list[dict]:
     return errors
 
 
+def help_findings(root: Path, kind: str) -> list[dict]:
+    """Deterministic checks on module help/routing.toml presence and help/*.md YAML frontmatter."""
+    found: list[dict] = []
+    if kind in ("record", "record+skill") and not (root / "help" / "routing.toml").is_file():
+        found.append(
+            {
+                "rule": "missing-routing-toml",
+                "location": "help/routing.toml:1",
+                "detail": "module record has no help/routing.toml",
+            }
+        )
+    help_dir = root / "help"
+    if not help_dir.is_dir():
+        return found
+    for path in sorted((p for p in help_dir.glob("*.md") if p.is_file()), key=lambda p: p.as_posix()):
+        rel = f"help/{path.name}"
+        try:
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError as exc:
+            found.append({"rule": "help-frontmatter-invalid", "location": f"{rel}:1", "detail": f"{rel}: {exc}"})
+            continue
+        try:
+            block, _ = frontmatter.split(text)
+            meta = frontmatter.load(block, typed=True)
+        except ValueError:
+            has_fence = bool(frontmatter._FENCE.match(text.removeprefix("\ufeff")))
+            rule = "help-frontmatter-invalid" if has_fence else "help-frontmatter-missing"
+            detail = (
+                f"{rel} frontmatter failed to parse"
+                if rule == "help-frontmatter-invalid"
+                else f"{rel} has no YAML frontmatter"
+            )
+            found.append({"rule": rule, "location": f"{rel}:1", "detail": detail})
+            continue
+        missing: list[str] = []
+        for k in ("title", "when"):
+            val = meta.get(k)
+            if not (isinstance(val, str) and val.strip()):
+                missing.append(k)
+        tags = meta.get("tags")
+        if not (isinstance(tags, list) and any(isinstance(t, str) and t.strip() for t in tags)):
+            missing.append("tags")
+        if missing:
+            found.append(
+                {
+                    "rule": "help-frontmatter-keys",
+                    "location": f"{rel}:1",
+                    "detail": f"{rel} missing required frontmatter keys: {', '.join(missing)}",
+                }
+            )
+    return found
+
+
 def shape_hint(root: Path, skill_text: str | None) -> str:
     if skill_text is None:
         return "unknown"
@@ -136,14 +223,14 @@ def shape_hint(root: Path, skill_text: str | None) -> str:
         return "memory-agent"
     if any(e["path"] == "customize.toml" for e in toml_errors(root)):
         return "unknown"
-    is_agent = "agent" in load_toml(root / "customize.toml")
+    is_agent = isinstance(load_toml(root / "customize.toml").get("agent"), dict)
     if "render_skill.py" in skill_text:
         return "rendered-agent" if is_agent else "rendered-skill"
     if is_agent:
         return "agent"
     bmod = load_toml(root / "bmod.toml")
-    if "bmod" in bmod:
-        return "single-skill-module" if "skill" in bmod else "multi-skill-module"
+    if isinstance(bmod.get("bmod"), dict):
+        return "single-skill-module" if isinstance(bmod.get("skill"), dict) else "multi-skill-module"
     if scripts.is_dir() and len(skill_text.splitlines()) < SCRIPT_UTILITY_MAX_LINES:
         return "script-utility"
     return "plain-skill"
@@ -167,6 +254,7 @@ def bmod_kind(root: Path) -> str:
 
 def prose_lines(text: str):
     """(line number, stripped line) for each prose line: frontmatter, fences, headings and tables skipped."""
+    text = text.removeprefix("\ufeff")
     _, body = parse_frontmatter(text)
     start = len(text[: len(text) - len(body)].splitlines())
     fence = ""
@@ -177,7 +265,7 @@ def prose_lines(text: str):
             if marker and stripped == marker[1] and stripped[0] == fence[0] and len(stripped) >= len(fence):
                 fence = ""
             continue
-        if marker:
+        if marker and not (marker[1][0] == "`" and "`" in stripped[marker.end() :]):
             fence = marker[1]
             continue
         if stripped and not stripped.startswith(("#", "|")):
@@ -274,26 +362,242 @@ def key_line(raw: str, table: str, key: str, value: str = "") -> int:
     return line_of(raw, pattern.pattern)
 
 
+def _mask_match(match: re.Match) -> str:
+    return re.sub(r"[^\r\n]", " ", match.group(0))
+
+
+def _blank_fences_commonmark(text: str) -> str:
+    """Replace CommonMark fenced code blocks with spaces while preserving offsets and newlines."""
+    out: list[str] = []
+    open_char = ""
+    open_len = 0
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        eol = line[len(body) :]
+        if not open_char:
+            match = FENCE_LINE_RE.match(body)
+            if match:
+                marker, info = match.group(1), match.group(2)
+                if marker[0] != "`" or "`" not in info:
+                    open_char = marker[0]
+                    open_len = len(marker)
+                    out.append(" " * len(body) + eol)
+                    continue
+            out.append(line)
+        else:
+            out.append(" " * len(body) + eol)
+            close = body.strip(" \t")
+            if len(close) >= open_len and set(close) == {open_char}:
+                open_char = ""
+    return "".join(out)
+
+
+def _blank_jinja_raw_and_comments(text: str) -> str:
+    """Replace Jinja {% raw %} blocks and {# ... #} comments with spaces preserving offsets and newlines."""
+    cleaned = JINJA_RAW_RE.sub(_mask_match, text)
+    return JINJA_COMMENT_RE.sub(_mask_match, cleaned)
+
+
+def _strip_toml_comments(raw: str) -> str:
+    """Replace TOML `#` comments outside string literals with spaces, preserving offsets and newlines."""
+    out: list[str] = []
+    n = len(raw)
+    i = 0
+    while i < n:
+        ch = raw[i]
+        if ch == "#":
+            start = i
+            while i < n and raw[i] not in "\r\n":
+                i += 1
+            out.append(" " * (i - start))
+            continue
+        if ch in ('"', "'"):
+            start = i
+            triple = raw[i : i + 3] == ch * 3
+            delim = ch * 3 if triple else ch
+            i += len(delim)
+            if triple:
+                while i < n:
+                    if ch == '"' and raw[i] == "\\" and i + 1 < n:
+                        i += 2
+                        continue
+                    if raw[i : i + 3] == delim:
+                        j = i + 3
+                        while j < n and raw[j] == ch and j - i < 5:
+                            j += 1
+                        i = j
+                        break
+                    i += 1
+            else:
+                while i < n and raw[i] not in "\r\n":
+                    if ch == '"' and raw[i] == "\\" and i + 1 < n:
+                        i += 2
+                        continue
+                    if raw[i] == ch:
+                        i += 1
+                        break
+                    i += 1
+            out.append(raw[start:i])
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _iter_jinja_constructs(text: str) -> list[tuple[int, int, str]]:
+    """Linear-time scan for Jinja `{{ ... }}` and `{% ... %}` constructs, skipping quoted string literals."""
+    constructs: list[tuple[int, int, str]] = []
+    n = len(text)
+    i = 0
+    exhausted: set[str] = set()
+    while i < n - 1:
+        if text[i] == "{" and text[i + 1] in ("{", "%"):
+            close = "}}" if text[i + 1] == "{" else "%}"
+            if close in exhausted:
+                i += 2
+                continue
+            if text.find(close, i + 2) == -1:
+                exhausted.add(close)
+                i += 2
+                continue
+            start = i
+            j = i + 2
+            in_quote = ""
+            closed = False
+            while j < n:
+                ch = text[j]
+                if in_quote:
+                    if ch in "\r\n":
+                        in_quote = ""
+                        j += 1
+                        continue
+                    if ch == "\\" and j + 1 < n:
+                        j += 2
+                        continue
+                    if ch == in_quote:
+                        in_quote = ""
+                    j += 1
+                    continue
+                if ch in ('"', "'"):
+                    line_end = text.find("\n", j + 1)
+                    if text.find(ch, j + 1, n if line_end == -1 else line_end) != -1:
+                        in_quote = ch
+                        j += 1
+                        continue
+                if text[j : j + 2] == close:
+                    j += 2
+                    constructs.append((start, j, text[start:j]))
+                    i = j
+                    closed = True
+                    break
+                j += 1
+            if not closed:
+                exhausted.add(close)
+                i = start + 2
+            continue
+        i += 1
+    return constructs
+
+
 def jinja_tokens(text: str):
     """(offset, table, key) for each workflow.<key> or agent.<key> inside a Jinja construct, bound names skipped."""
-    bound = {name for m in JINJA_BIND_RE.finditer(text) for name in re.findall(r"\w+", m.group(1) or m.group(2))}
-    for construct in JINJA_CONSTRUCT_RE.finditer(text):
+    cleaned = _blank_jinja_raw_and_comments(text)
+    bound = {name for m in JINJA_BIND_RE.finditer(cleaned) for name in re.findall(r"\w+", m.group(1) or m.group(2))}
+    for start, _end, raw_construct in _iter_jinja_constructs(cleaned):
         # String literals name files, not keys: `rendered("workflow.md")`.
-        code = JINJA_STRING_RE.sub(lambda m: " " * len(m.group(0)), construct.group(0))
+        code = JINJA_STRING_RE.sub(lambda m: " " * len(m.group(0)), raw_construct)
         for ref in JINJA_REF_RE.finditer(code):
             if ref.group(1) not in bound:
-                yield construct.start() + ref.start(), ref.group(1), ref.group(2)
+                yield start + ref.start(), ref.group(1), ref.group(2)
+
+
+def _blank_non_executable_jinja(text: str) -> str:
+    """Replace fenced code blocks, inline code spans, and Jinja raw/comment blocks with spaces preserving newlines."""
+    cleaned = _blank_fences_commonmark(text)
+    cleaned = INLINE_CODE_RE.sub(_mask_match, cleaned)
+    return _blank_jinja_raw_and_comments(cleaned)
+
+
+def trigger_stats(root: Path, evals_dir: str | None) -> dict:
+    """Locate triggers.json (mirror evals dir first, else skill/evals/) and count positive and negative cases."""
+    candidates: list[Path] = []
+    if evals_dir:
+        candidates.append(Path(evals_dir) / "triggers.json")
+    candidates.append(root / "evals" / "triggers.json")
+    chosen = next((p for p in candidates if p.is_file()), candidates[0])
+    if not chosen.is_file():
+        return {"path": chosen.as_posix(), "exists": False, "positive": 0, "negative": 0}
+    try:
+        raw = json.loads(chosen.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        return {"path": chosen.as_posix(), "exists": True, "positive": 0, "negative": 0, "error": str(exc)}
+    if not isinstance(raw, list):
+        return {
+            "path": chosen.as_posix(),
+            "exists": True,
+            "positive": 0,
+            "negative": 0,
+            "error": "triggers.json must be a JSON list",
+        }
+    positive = sum(1 for q in raw if isinstance(q, dict) and q.get("should_trigger") is True)
+    negative = sum(1 for q in raw if isinstance(q, dict) and q.get("should_trigger") is False)
+    return {"path": chosen.as_posix(), "exists": True, "positive": positive, "negative": negative}
+
+
+def _template_runtime_var_findings(where: str, text: str) -> list[dict]:
+    """Find `config.*`, `workflow.*`, or `agent.*` in a rendered template, respecting loop/set scope."""
+    # Jinja renders inside Markdown code fences and inline code spans too; only {% raw %} and {# #} suppress it.
+    masked = _blank_jinja_raw_and_comments(text)
+    found: list[dict] = []
+    set_vars: set[str] = set()
+    loop_stack: list[set[str]] = []
+
+    def check_expr(expr: str, base_offset: int) -> None:
+        code = JINJA_STRING_RE.sub(lambda m: " " * len(m.group(0)), expr)
+        for ref in TEMPLATE_VAR_RE.finditer(code):
+            name = ref.group(1)
+            if name in set_vars or any(name in frame for frame in loop_stack):
+                continue
+            offset = base_offset + ref.start()
+            found.append(
+                {
+                    "rule": "template-has-runtime-vars",
+                    "location": f"{where}:{text.count(chr(10), 0, offset) + 1}",
+                    "detail": f"{name}.{ref.group(2)} inside a file named template",
+                }
+            )
+
+    for start, _end, raw_construct in _iter_jinja_constructs(masked):
+        for_match = JINJA_FOR_RE.match(raw_construct)
+        if for_match:
+            check_expr(for_match.group(2), start + for_match.start(2))
+            loop_stack.append(set(re.findall(r"\w+", for_match.group(1))))
+            continue
+        if JINJA_ENDFOR_RE.match(raw_construct):
+            if loop_stack:
+                loop_stack.pop()
+            continue
+        set_match = JINJA_SET_RE.match(raw_construct)
+        if set_match:
+            if set_match.group(2) is not None:
+                check_expr(set_match.group(2), start + set_match.start(2))
+            target_scope = loop_stack[-1] if loop_stack else set_vars
+            target_scope.add(set_match.group(1))
+            continue
+        check_expr(raw_construct, start)
+    return found
 
 
 def customize_findings(
     root: Path, prompt_texts: dict[str, str], all_texts: dict[str, str], rendered: bool
 ) -> list[dict]:
     path = root / "customize.toml"
-    raw = path.read_text(encoding="utf-8-sig", errors="replace") if path.is_file() else ""
-    if raw:
+    raw = ""
+    if path.is_file():
         try:
+            raw = path.read_text(encoding="utf-8-sig")
             data = tomllib.loads(raw)
-        except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
             return []
     else:
         data = {}
@@ -302,21 +606,43 @@ def customize_findings(
     def add(rule: str, line: int, detail: str, where: str = "customize.toml") -> None:
         found.append({"rule": rule, "location": f"{where}:{line}", "detail": detail})
 
-    uncommented = "\n".join("" if line.lstrip().startswith("#") else line for line in raw.split("\n"))
+    uncommented = _strip_toml_comments(raw) if raw else ""
     # Jinja reaches the model verbatim in a skill that is not rendered, so there it names nothing.
+    # customize.toml is never rendered by Jinja, so only {table.key} tokens apply there.
     for where, text in {**prompt_texts, "customize.toml": uncommented}.items():
         hits = [(m.start(), m.group(1), m.group(2)) for m in TOKEN_RE.finditer(text)]
-        if rendered:
+        if rendered and where != "customize.toml":
             hits.extend(jinja_tokens(text))
         for offset, table, key in hits:
             declared = data.get(table)
             if not isinstance(declared, dict) or key not in declared:
                 add("unknown-token", text.count("\n", 0, offset) + 1, f"{table}.{key} is not declared", where)
 
+    if not rendered:
+        if path.is_file() and not any("resolve_customization.py" in t for t in prompt_texts.values()):
+            add("missing-resolver-call", 1, "customize.toml exists but no prompt file calls resolve_customization.py")
+        for where, text in prompt_texts.items():
+            masked = _blank_non_executable_jinja(text)
+            for start, _end, raw_construct in _iter_jinja_constructs(masked):
+                add(
+                    "jinja-without-renderer",
+                    text.count("\n", 0, start) + 1,
+                    f"Jinja construct `{raw_construct[:60]}` in a skill that does not call render_skill.py",
+                    where,
+                )
+    else:
+        for where, text in all_texts.items():
+            rel_path = Path(where)
+            if rel_path.suffix.lower() != ".md" or where == "SKILL.md" or "template" not in rel_path.name.lower():
+                continue
+            found.extend(_template_runtime_var_findings(where, text))
+
     workflow = data.get("workflow")
     if isinstance(workflow, dict):
         others = "\n".join(text for rel, text in all_texts.items() if rel != "customize.toml")
         for key in workflow:
+            if key in PERSONA_KEYS:
+                add("persona-in-workflow", key_line(raw, "workflow", key), f"workflow.{key} belongs in [agent]")
             if not re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", others):
                 add("unread-key", key_line(raw, "workflow", key), f"workflow.{key} is read nowhere")
 
@@ -329,22 +655,39 @@ def customize_findings(
             elif isinstance(value, dict):
                 walk(value, name)
             elif isinstance(value, list) and value and all(isinstance(v, dict) for v in value):
+                id_kinds = set()
                 for n, entry in enumerate(value):
-                    if "code" not in entry and "id" not in entry:
+                    has_code = isinstance(entry.get("code"), str) and bool(entry["code"].strip())
+                    has_id = isinstance(entry.get("id"), str) and bool(entry["id"].strip())
+                    if has_code:
+                        id_kinds.add("code")
+                    if has_id:
+                        id_kinds.add("id")
+                    if not has_code and not has_id:
                         line = line_of(raw, rf"^[ \t]*\[\[\s*{re.escape(name)}\s*\]\]", n)
                         add("entry-without-id", line, f"{name} entry {n + 1} has neither code nor id")
+                if id_kinds == {"code", "id"}:
+                    line = line_of(raw, rf"^[ \t]*\[\[\s*{re.escape(name)}\s*\]\]")
+                    add("mixed-id-keys", line, f"{name} mixes `code` and `id` across entries")
 
     walk(data, "")
 
     agent = data.get("agent")
     if isinstance(agent, dict):
+        for key in agent:
+            if key not in ALLOWED_AGENT_KEYS:
+                add("unknown-agent-key", key_line(raw, "agent", key), f"agent.{key} is not a standard [agent] key")
         missing = [k for k in ("name", "title", "icon") if k not in agent]
         if missing:
             add("agent-missing-field", line_of(raw, r"^[ \t]*\[agent\]"), "[agent] has no " + ", ".join(missing))
         menu = agent.get("menu")
         for n, item in enumerate(menu if isinstance(menu, list) else []):
-            if isinstance(item, dict) and ("skill" in item) == ("prompt" in item):
-                which = "both skill and prompt" if "skill" in item else "neither skill nor prompt"
+            if not isinstance(item, dict):
+                continue
+            has_skill = isinstance(item.get("skill"), str) and bool(item["skill"].strip())
+            has_prompt = isinstance(item.get("prompt"), str) and bool(item["prompt"].strip())
+            if has_skill == has_prompt:
+                which = "both skill and prompt" if has_skill else "neither skill nor prompt"
                 line = line_of(raw, r"^[ \t]*\[\[\s*agent\.menu\s*\]\]", n)
                 add("menu-item-target", line, f"menu item {item.get('code', n + 1)} has {which}")
     found.sort(key=lambda f: (f["location"].rsplit(":", 1)[0], int(f["location"].rsplit(":", 1)[1]), f["rule"]))
@@ -383,6 +726,8 @@ def build(root: Path) -> dict:
     frontmatter_ok = bool(meta and meta.get("name") == root.name and description and not bad_frontmatter_keys(meta))
 
     scripts_result = scan_scripts(root)
+    mirror = mirror_paths(root)
+    kind = bmod_kind(root)
     return {
         "skill": root.name,
         "shape_hint": shape_hint(root, skill_text),
@@ -390,6 +735,8 @@ def build(root: Path) -> dict:
         "skill_md_tokens": skill_md_tokens,
         "total_tokens": sum(f["tokens"] for f in files),
         "token_method": method,
+        **mirror,
+        "triggers": trigger_stats(root, mirror["evals_dir"]),
         "has_customize": (root / "customize.toml").is_file(),
         "has_scripts": (root / "scripts").is_dir(),
         "scripts": [
@@ -398,14 +745,16 @@ def build(root: Path) -> dict:
                 "has_pep723": s["has_pep723"],
                 "has_test": s["has_test"],
                 "has_argparse": s["has_argparse"],
+                **({"copy_of": s["copy_of"]} if "copy_of" in s else {}),
             }
             for s in scripts_result["scripts"]
         ],
         "description_chars": len(description),
         "has_use_when": bool(USE_WHEN_RE.search(description)),
         "frontmatter_ok": frontmatter_ok,
-        "bmod_kind": bmod_kind(root),
+        "bmod_kind": kind,
         "toml_errors": toml_errors(root),
+        "help_findings": help_findings(root, kind),
         "path_findings": scan_skill(root)["findings"],
         "script_findings": scripts_result["findings"],
         "long_paragraphs": long_lines,
@@ -423,7 +772,12 @@ def main(argv: list[str] | None = None) -> int:
     root = args.skill.expanduser().resolve()
     if not root.is_dir():
         p.error(f"not a directory: {args.skill}")
-    print(json.dumps(build(root), indent=2))
+    try:
+        result = build(root)
+    except OSError as exc:
+        print(f"prepass: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
     return 0
 
 

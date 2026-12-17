@@ -20,7 +20,7 @@ A module is a set of related skills packaged with metadata so the BMad Agent (`b
 | **[BMad Loop](https://github.com/bmad-code-org/bmad-loop)** | Deterministic CLI/TUI orchestrator for unattended epic builds, reviews, verification, and commits | `uv tool install "bmad-loop[tui] @ git+https://github.com/bmad-code-org/bmad-loop.git"` |
 | **[Game Dev Studio (GDS)](https://game-dev-studio-docs.bmad-method.org/)** (`gds`) | Game design documents and game-aware planning for Unity, Unreal, Godot, Roblox, and custom engines *(currently v6.12 — v7 coming soon)* | [Game Dev Studio docs](https://game-dev-studio-docs.bmad-method.org/) |
 
-Creative replaces the older Creative Intelligence Suite (`cis`), and Toolsmith replaces BMad Builder (`bmb`); `bmad setup` offers to remove any retired skills still installed. TEA's `bmad-tea-automate` provides deeper test coverage than the built-in `bmad-qa-generate-e2e-tests`; see [Test Completed Work](../build/test-completed-work.md) to choose between them.
+Creative replaces the older Creative Intelligence Suite (`cis`), and Toolsmith replaces BMad Builder (`bmb`); `bmad setup` offers to remove any retired skills still installed. TEA's `bmad-tea-automate` provides deeper test architecture and reusable fixture libraries beyond what `bmad-agent-dev` builds by default; see [Test Completed Work](../build/test-completed-work.md) to choose between them.
 
 ## Discover and Add a Module
 

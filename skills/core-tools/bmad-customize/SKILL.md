@@ -1,6 +1,6 @@
 ---
 name: bmad-customize
-description: 'Authors and edits customization overrides, cross-skill rules, central and module settings, and facilitation templates under _bmad/custom/. Use when the user asks to customize bmad, override a skill, apply a cross-skill rule, override settings in config.toml or config.user.toml, inspect customizable options, reset overrides, or extend an existing facilitation template (such as a PRD, deck, or brief). Not for initial BMad setup, installing or updating modules (use bmad), authoring new documents (use bmad-facilitate), or building new custom skills (use bmad-toolsmith).'
+description: 'Authors and edits customization overrides, cross-skill rules, central and module settings, and facilitation templates under _bmad/custom/. Use when the user asks to customize bmad, override a skill, migrate overrides from a deprecated skill, apply a cross-skill rule, override settings in config.toml or config.user.toml, inspect customizable options, reset overrides, or extend an existing facilitation template (such as a PRD, deck, or brief). Not for initial BMad setup, installing or updating modules (use bmad), authoring new documents (use bmad-facilitate), or building new custom skills (use bmad-toolsmith).'
 ---
 
 # BMad Customize
@@ -41,6 +41,7 @@ Read the target skill's `customize.toml` and any existing `{project-root}/_bmad/
 - **Workflow surface** (`[workflow]`): output path, template choice, step hooks (`activation_steps_prepend`/`append`), completion hooks (`on_complete`), workflow-specific options.
 - **Several specific skills or cross-cutting rules:** prefer `{project-root}/_bmad/custom/rules.toml` (or `.user.toml`) per `references/central-and-rules.md` instead of repeating identical overrides across files.
 - **Missing field in `customize.toml`:** state what is unexposed and offer `activation_steps_prepend`/`append` or `persistent_facts`, or suggest `bmad-toolsmith` to build a custom skill.
+- **Migrating overrides from a deprecated or renamed skill:** read the replacement skill's `customize.toml`, transfer only matching keys (such as `activation_steps_*`, `persistent_facts`, `on_complete`, or `review`) into `{project-root}/_bmad/custom/<target-skill>.toml` or `.user.toml`, drop retired keys, confirm the diff, and validate in Step 6.
 
 ## Step 4: Compose sparse TOML
 
@@ -80,4 +81,4 @@ Confirm placement under `{project-root}/_bmad/custom/` before writing:
 
 ## Complete when
 
-The target override, cross-skill rule, central/module setting, or custom template under `{project-root}/_bmad/custom/` is written only after explicit user confirmation, verified with the matching `--check` and resolution commands (zero `errors[]`), and summarized with team commit guidance when applicable.
+The target override, cross-skill rule, central/module setting, or custom template under `{project-root}/_bmad/custom/` is written only after explicit user confirmation, verified with the matching `--check` with zero errors, and summarized with team commit guidance when applicable.

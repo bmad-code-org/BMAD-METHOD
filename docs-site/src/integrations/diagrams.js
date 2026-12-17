@@ -24,19 +24,31 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIAGRAM_DIR = 'src/diagrams';
 const STAMP = 'bmad-diagrams';
 
-/** Absolute paths of every diagram file, sorted for a stable hash. */
+/** Absolute paths of every diagram SVG and sidecar text file, sorted for a stable hash. */
 function diagramFiles(root) {
-  const dir = fileURLToPath(new URL(`${DIAGRAM_DIR}/`, root));
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith('.svg'))
-    .sort()
-    .map((name) => dir + name);
+  const dirs = [
+    { url: new URL(`${DIAGRAM_DIR}/`, root), extensions: ['.svg', '.txt'] },
+    { url: new URL('public/img/', root), extensions: ['.txt'] },
+    { url: new URL('../docs/images/', root), extensions: ['.txt'] },
+  ];
+
+  const files = [];
+  for (const { url, extensions } of dirs) {
+    const dir = fileURLToPath(url);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir)) {
+      if (extensions.some((ext) => name.endsWith(ext))) {
+        files.push(path.join(dir, name));
+      }
+    }
+  }
+  return files.sort();
 }
 
 /** A digest of every diagram's contents. */
@@ -80,7 +92,8 @@ export default function bmadDiagrams() {
           const previous = existsSync(stampPath) ? readFileSync(stampPath, 'utf8') : '';
           if (current === previous) return;
 
-          for (const store of stores.filter((path) => existsSync(path))) {
+          for (const store of stores) {
+            if (!existsSync(store)) continue;
             rmSync(store);
             logger.info('diagram changed, cleared the content layer cache');
           }

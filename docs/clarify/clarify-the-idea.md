@@ -36,9 +36,9 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 ## Turn Raw Input into Notes
 
-Planning skills work best on settled takeaways rather than raw transcripts of how people debated them. Give `bmad-ingest` a call transcript, chat thread, email chain, voice memo, or long document, and it extracts a structured note that later sessions can read cleanly. Every item cites where it came from (a timestamp, section, or speaker and date), records owners and deadlines only when stated explicitly, and places unresolved contradictions under a dedicated "Unclear in the source" section.
+`bmad-ingest` condenses sprawling inputs — transcripts, threads, voice memos, or long reports — into a concise note you can feed into the next session without blowing up its context window.
 
-`bmad-ingest` preserves your original file untouched in your output folder and saves the clean note beside it. It picks a fitting structure (such as a meeting summary or user interview) and explains its choice. When multiple sources cover the same topic, ask for a single combined note so conflicting accounts sit side by side.
+Give it multiple sources and it combines them into one top-down note alongside the per-source notes, reconciling updates and flagging conflicts.
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app, the office manager and facilities lead held a call about rooms that get booked and left empty.
@@ -82,7 +82,7 @@ A **PRFAQ** (Press Release and Frequently Asked Questions, Amazon's Working Back
 
 Mary walks through four parts in sequence: the press release, the customer FAQ, the internal FAQ covering feasibility, viability, resourcing, and risk, and finally a narrative verdict. Her stance shifts with each part, moving from editor to skeptical customer to executive review panel. The verdict explains what holds up, what still needs work before writing a PRD, and what could sink the concept alongside what it would take to fix each gap.
 
-A throwaway prototype does not need a formal workflow; prompt your AI coding tool directly when you just want to try something fast. When you want a structured run with a clear outcome recorded, ask [John, Product Manager](../agents/john-pm.md) (`bmad-agent-pm`), for a prototype plan (which can hand off to `bmad-build-auto` and then asks you to keep the code, throw it away, or drop the idea) or an experiment card with pass and fail thresholds agreed before running. Make the keep-or-discard choice deliberately: throwing away prototype code while handing its lessons to [Sofia](../agents/sofia-po.md) is often the cleanest path, whereas keeping the code turns it into an existing codebase that needs normal planning and tests.
+A throwaway prototype does not need a formal workflow; prompt your AI coding tool directly when you just want to try something fast. When you want a structured run with a clear outcome recorded, ask [John, Product Manager](../agents/john-pm.md) (`bmad-agent-pm`), for a prototype plan (which can hand off to `bmad-agent-dev` in `auto` mode and then asks you to keep the code, throw it away, or drop the idea) or an experiment card with pass and fail thresholds agreed before running. Make the keep-or-discard choice deliberately: throwing away prototype code while handing its lessons to [Sofia](../agents/sofia-po.md) is often the cleanest path, whereas keeping the code turns it into an existing codebase that needs normal planning and tests.
 
 ### Business and Strategic Documents
 

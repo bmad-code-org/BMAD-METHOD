@@ -1,0 +1,33 @@
+Diagram: The bmad-agent-dev run
+
+Main flow:
+1. Spec, ticket, or idea -> (inputs)
+2. Recon & spec readiness -> (unsettled idea)
+3. Shape spec (shape.md)
+4. Spec ready / handoff
+5. Implement & test
+6. Checks green? (decision gate)
+7. Bounded review
+8. Result receipt & commit
+9. Built / blocked
+
+Direct shortcut:
+- Recon & spec readiness -> Implement & test: spec, ticket, or clear fix (skips shaping and drafts no upfront code plan; every build still honors your configured review mode)
+
+Human touchpoints:
+- You -> Shape spec (shape.md): open questions or any fitting installed specialist skill in a fresh chat
+- You -> Spec ready / handoff: refine, fresh-session handoff (/bmad-agent-dev <spec-path>), or build now
+- Built / blocked -> You: you verify & mark done
+
+Review & guardrails (feed into Bounded review; modes: quick, thorough, cross-model, or none):
+- Two-Pass Fresh Review: cold diff first, then spec & rules
+- Repo-Native Gates: lint, typecheck, and test suite
+- Prove Before Patching: failing repro for subtle findings
+- Truthful AC Proof: every traced ID tied to live test output (recorded in <slug>-result.md for ticketed or specced runs)
+
+Review outcomes and branches:
+- Pass: Bounded review -> Result receipt & commit -> Built / blocked
+- fix & re-verify: Bounded review -> Bounded review (fix verified in-scope defects and re-verify)
+- discard noise: Bounded review -> No padding (adequate change needs no findings)
+- out-of-scope: Bounded review -> Follow-ups bullet (1-line summary note)
+- max_loops: Bounded review -> Implement & test (up to max_loops, else status: blocked)

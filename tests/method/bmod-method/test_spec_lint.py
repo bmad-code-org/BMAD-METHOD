@@ -591,6 +591,30 @@ title: "Backlog closed story"
         healthy_res = run_lint("--fail-on-findings", str(healthy_story))
         self.assertEqual(healthy_res.returncode, 0, healthy_res.stderr)
 
+        # 5. Result receipts (*-result.md) are skipped by directory scan and mark sibling stories closed.
+        closed_result_story = self.write_md(
+            "epic-d/tickets/story-result-closed.md",
+            '---\nid: 9\ntype: story\ntitle: "Result closed"\n---\n\n## Requirements\n\n- Legacy text without modal verb.\n',
+        )
+        self.write_md(
+            "epic-d/tickets/story-result-closed-result.md",
+            "---\nticket: 9\nstatus: done\n---\nrobust result receipt\n",
+        )
+        dir_res = json.loads(run_lint("--fail-on-findings", str(closed_result_story.parent)).stdout)
+        self.assertEqual(dir_res["files_checked"], 0)
+        self.assertEqual(dir_res["files_skipped"], [closed_result_story.as_posix()])
+
+        # 6. Open ticket whose title ends in "result" (story-show-result.md) is STILL linted in directory scans.
+        open_result_titled = self.write_md(
+            "epic-e/tickets/story-show-result.md",
+            '---\nid: 10\ntype: story\ntitle: "Show result"\n---\n\n## Requirements\n\n- REQ-01: App shows the result fast.\n',
+        )
+        open_dir = run_lint("--fail-on-findings", str(open_result_titled.parent))
+        self.assertEqual(open_dir.returncode, 1)
+        open_data = json.loads(open_dir.stdout)
+        self.assertEqual(open_data["files_checked"], 1)
+        self.assertTrue(any(f["file"] == open_result_titled.as_posix() for f in open_data["findings"]))
+
     def test_indented_id_colon_continuation_does_not_split_clause(self):
         wrapped = self.write_md(
             "wrapped-id-colon.md",

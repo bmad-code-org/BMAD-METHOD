@@ -17,7 +17,7 @@ Sofia owns the **Minimal Altitude SOT** (`program-*.md`, `initiative-*.md`, `epi
 
 ## John — Product Manager (`bmad-agent-pm`)
 
-John coaches product contracts (`prd-program`, `prd`, `prd-epic`, `srs`, `pitch`, `launch`, `prototype-plan`, `charter`, `experiment`) by blast radius and stakes (`bmad-agent-pm/pm`). Skip for single bounded stories (`bmad-build`) or light pre-commitment briefs (Mary `brief` → Sofia).
+John coaches product contracts (`prd-program`, `prd`, `prd-epic`, `srs`, `pitch`, `launch`, `prototype-plan`, `charter`, `experiment`) by blast radius and stakes (`bmad-agent-pm/pm`). Skip for single bounded stories (`bmad-agent-dev`) or light pre-commitment briefs (Mary `brief` → Sofia).
 
 ## Sally — UX Designer (`bmad-agent-ux-designer`)
 

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import concurrent.futures
 import contextlib
 import copy
@@ -165,10 +166,9 @@ from bmod_utils import (
 from bmod_utils import (
     validate_source as validate_source,
 )
-from config_utils import (  # noqa: E402
-    RESERVED_CUSTOM_FILES as RESERVED_CUSTOM_FILES,
-)
 from config_utils import (
+    _KEYED_MERGE_FIELDS,
+    _STRING_LIST_CUSTOM_KEYS,
     ConfigError,
     _anchor_layer_paths,
     find_git_repo_root,
@@ -181,8 +181,12 @@ from config_utils import (
     load_cross_boundary_toml,
     resolve_worktree_path_fallback,
     workspace_link_diagnostics,
+    worktree_fallback_custom_file_path,
     worktree_fallback_user_config_candidate,
     worktree_fallback_user_config_path,
+)
+from config_utils import (  # noqa: E402
+    RESERVED_CUSTOM_FILES as RESERVED_CUSTOM_FILES,
 )
 
 SHARED_SCRIPTS = frozenset(
@@ -487,7 +491,8 @@ def setup(
     if user_added:
         reject_unwritable_user_config(project_root)
 
-    retirement = retirement_report(project_root, skill_root, installation, retired_skills(scoped, installation.modules))
+    retired = retired_skills(scoped, installation.modules)
+    retirement = retirement_report(project_root, skill_root, installation, retired)
 
     module_trees: dict[str, PlainTree] = {}
     for installed in scoped:
@@ -539,6 +544,13 @@ def setup(
     )
     added_modules = {question.module for question in pending} | {default.module for default in missing_defaults}
     problems = [*installation.problems, *custom_gitignore_problems(gitignore_state)]
+    scoped_skills = None if selected is None else {selected.folder, *selected.skills}
+    incompatible = incompatible_customizations(
+        project_root,
+        installation,
+        scoped_skills=scoped_skills,
+        retired_names={entry.name for entry in retired},
+    )
     return {
         "mode": "setup",
         "status": "created" if created else "repaired" if changed else "current",
@@ -592,7 +604,14 @@ def setup(
         "duplicate_skills": duplicates_json(installation.duplicates, project_root),
         "problems": problems,
         **retirement_json(retirement),
-        "current": (next_command is None and not unmet and not problems and not installation.missing_records),
+        "custom_incompatible": incompatible,
+        "current": (
+            next_command is None
+            and not unmet
+            and not problems
+            and not incompatible
+            and not installation.missing_records
+        ),
         "next": next_command,
     }
 
@@ -1243,6 +1262,328 @@ def retirement_json(retirement: Retirement) -> dict[str, object]:
         "custom_unused": [{"skill": skill, "file": custom(name)} for skill, name in retirement.unused],
         "install_offers": list(retirement.install_offers),
     }
+
+
+_WORKFLOW_ENUM_GUARD = re.compile(
+    r"\{%-?\s*if\s+(?P<path>(?:workflow|agent)(?:\.[A-Za-z0-9_-]+)+)\s+not\s+in\s+"
+    r"(?P<allowed>\([^)]*\)|\[[^\]]*\])\s*-?%\}\s*\{\{-?\s*halt\s*\(",
+    re.DOTALL,
+)
+_WORKFLOW_MIN_GUARD = re.compile(
+    r"\{%-?\s*if\s+(?P<path>(?:workflow|agent)(?:\.[A-Za-z0-9_-]+)+)\s*<\s*"
+    r"(?P<minimum>-?\d+)\s*-?%\}\s*\{\{-?\s*halt\s*\(",
+    re.DOTALL,
+)
+
+
+def _custom_leaf_paths(table: dict[str, object], prefix: tuple[str, ...] = ()) -> set[tuple[str, ...]]:
+    """Key path tuples in a customization override table (empty tables yield their own path)."""
+    leaves: set[tuple[str, ...]] = set()
+    for key, value in table.items():
+        path = (*prefix, key)
+        if isinstance(value, dict) and value:
+            leaves |= _custom_leaf_paths(value, path)
+        else:
+            leaves.add(path)
+    return leaves
+
+
+def _schema_declares(defaults: dict[str, object], path: tuple[str, ...]) -> bool:
+    """True when `defaults` (from `customize.toml`) declares key `path`, allowing keys under open `{}` subtables."""
+    node: object = defaults
+    for index, part in enumerate(path):
+        if not isinstance(node, dict):
+            return False
+        if index > 0 and len(node) == 0:
+            return True
+        if part not in node:
+            return False
+        node = node[part]
+    return True
+
+
+def _extract_template_guards(skill_dir: Path) -> tuple[dict[str, tuple[object, ...]], dict[str, int]]:
+    """Extract literal enum and lower-bound `halt(...)` guards from a rendered skill's `workflow.md`."""
+    workflow_md = skill_dir / "workflow.md"
+    try:
+        if not workflow_md.is_file():
+            return {}, {}
+        text = workflow_md.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return {}, {}
+    enum_guards: dict[str, tuple[object, ...]] = {}
+    for match in _WORKFLOW_ENUM_GUARD.finditer(text):
+        try:
+            parsed = ast.literal_eval(match.group("allowed"))
+        except (SyntaxError, ValueError):
+            continue
+        if isinstance(parsed, (tuple, list)) and parsed and all(isinstance(x, (str, int, float, bool)) for x in parsed):
+            enum_guards[match.group("path")] = tuple(parsed)
+    min_guards: dict[str, int] = {
+        match.group("path"): int(match.group("minimum")) for match in _WORKFLOW_MIN_GUARD.finditer(text)
+    }
+    return enum_guards, min_guards
+
+
+def _keyed_table_field(items: list[object]) -> str | None:
+    """Return the keyed merge field (`code` or `id`) when every default entry declares it as a non-empty string."""
+    if not items or not all(isinstance(item, dict) for item in items):
+        return None
+    for candidate in _KEYED_MERGE_FIELDS:
+        if all(isinstance(item.get(candidate), str) and item[candidate] for item in items):
+            return candidate
+    return None
+
+
+def _validate_declared_values(
+    override: dict[str, object],
+    defaults: dict[str, object],
+    enum_guards: dict[str, tuple[object, ...]],
+    min_guards: dict[str, int],
+    *,
+    is_rendered: bool = False,
+    prefix: str = "",
+    issues: list[dict[str, object]],
+) -> None:
+    """Validate declared override leaves against `customize.toml` types and `workflow.md` halt guards."""
+    for key, value in sorted(override.items()):
+        path = f"{prefix}{key}"
+        if key not in defaults:
+            continue
+        default = defaults[key]
+        if isinstance(default, dict):
+            if not isinstance(value, dict):
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "reason": f"{path} must be a table, got {type(value).__name__}",
+                    }
+                )
+            elif default:
+                _validate_declared_values(
+                    value,
+                    default,
+                    enum_guards,
+                    min_guards,
+                    is_rendered=is_rendered,
+                    prefix=f"{path}.",
+                    issues=issues,
+                )
+            continue
+        if isinstance(value, dict):
+            if not value:
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "reason": f"{path} must be {type(default).__name__}, got table",
+                    }
+                )
+            continue
+        # Non-rendered skills allow polymorphic `workflow.on_complete` (either a string scalar or list of strings).
+        if not is_rendered and path == "workflow.on_complete" and isinstance(default, (str, list)):
+            if isinstance(value, str):
+                continue
+            if isinstance(value, list):
+                if any(not isinstance(item, str) for item in value):
+                    issues.append(
+                        {
+                            "key": path,
+                            "value": value,
+                            "reason": f"{path} entries must be strings",
+                        }
+                    )
+                continue
+            issues.append(
+                {
+                    "key": path,
+                    "value": value,
+                    "reason": f"{path} must be str or list of strings, got {type(value).__name__}",
+                }
+            )
+            continue
+        if isinstance(default, list):
+            if not isinstance(value, list):
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "reason": f"{path} must be a list, got {type(value).__name__}",
+                    }
+                )
+            elif default and all(isinstance(item, dict) for item in default):
+                if any(not isinstance(item, dict) for item in value):
+                    issues.append(
+                        {
+                            "key": path,
+                            "value": value,
+                            "reason": f"{path} entries must be tables",
+                        }
+                    )
+                else:
+                    merge_key = _keyed_table_field(default)
+                    if merge_key is not None:
+                        for item in value:
+                            raw_id = item.get(merge_key)
+                            if not isinstance(raw_id, str) or not raw_id:
+                                issues.append(
+                                    {
+                                        "key": path,
+                                        "value": value,
+                                        "reason": f"{path} entries must define a non-empty string `{merge_key}`",
+                                    }
+                                )
+                                break
+            elif (default and all(isinstance(item, str) for item in default)) or (
+                not default and (is_rendered or key in _STRING_LIST_CUSTOM_KEYS)
+            ):
+                if any(not isinstance(item, str) for item in value):
+                    issues.append(
+                        {
+                            "key": path,
+                            "value": value,
+                            "reason": f"{path} entries must be strings",
+                        }
+                    )
+            continue
+        if type(value) is not type(default):
+            issues.append(
+                {
+                    "key": path,
+                    "value": value,
+                    "reason": f"{path} must be {type(default).__name__}, got {type(value).__name__}",
+                }
+            )
+            continue
+        if path in enum_guards:
+            allowed = enum_guards[path]
+            if not any(type(value) is type(opt) and value == opt for opt in allowed):
+                allowed_list = list(allowed)
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "allowed": allowed_list,
+                        "reason": f"{path} must be one of {', '.join(str(opt) for opt in allowed_list)}, not {value!r}",
+                    }
+                )
+                continue
+        if path in min_guards and isinstance(value, int) and not isinstance(value, bool):
+            minimum = min_guards[path]
+            if value < minimum:
+                issues.append(
+                    {
+                        "key": path,
+                        "value": value,
+                        "minimum": minimum,
+                        "reason": f"{path} must be at least {minimum}, not {value}",
+                    }
+                )
+
+
+def incompatible_customizations(
+    project_root: Path,
+    installation: Installation,
+    *,
+    scoped_skills: set[str] | None = None,
+    retired_names: set[str] = frozenset(),
+) -> list[dict[str, object]]:
+    """Installed skills whose `_bmad/custom/<skill>{,.user}.toml` sets undeclared keys, invalid values, or bad TOML."""
+    custom = project_root / "_bmad" / "custom"
+    try:
+        has_custom_dir = custom.is_dir()
+    except OSError:
+        has_custom_dir = False
+
+    entries: list[dict[str, object]] = []
+    for skill_name in sorted(installation.folders):
+        if skill_name in retired_names:
+            continue
+        if scoped_skills is not None and skill_name not in scoped_skills:
+            continue
+        skill_dir = installation.folders[skill_name]
+        customize_path = skill_dir / "customize.toml"
+        try:
+            has_customize = customize_path.is_file()
+        except OSError:
+            continue
+        if not has_customize:
+            continue
+
+        candidates: list[tuple[Path, str, bool]] = []
+        for suffix in (".toml", ".user.toml"):
+            filename = f"{skill_name}{suffix}"
+            if filename in RESERVED_CUSTOM_FILES:
+                continue
+            local_path = custom / filename
+            local_exists = False
+            if has_custom_dir:
+                try:
+                    local_exists = local_path.is_file()
+                except OSError:
+                    local_exists = False
+            if local_exists:
+                candidates.append((local_path, f"_bmad/custom/{filename}", False))
+            elif suffix == ".user.toml":
+                fallback = worktree_fallback_custom_file_path(project_root, filename)
+                if fallback is not None:
+                    candidates.append((fallback, shown_path(fallback, project_root), True))
+
+        if not candidates:
+            continue
+
+        try:
+            defaults = tomllib.loads(customize_path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+            continue
+        if not isinstance(defaults, dict):
+            continue
+
+        is_rendered = (skill_dir / "workflow.md").is_file()
+        enum_guards, min_guards = _extract_template_guards(skill_dir)
+
+        for override_path, label, cross_boundary in candidates:
+            try:
+                if cross_boundary:
+                    override = load_cross_boundary_toml(override_path)
+                else:
+                    override = tomllib.loads(override_path.read_text(encoding="utf-8-sig"))
+            except (OSError, UnicodeError, tomllib.TOMLDecodeError, ConfigError) as error:
+                entries.append(
+                    {
+                        "skill": skill_name,
+                        "file": label,
+                        "undeclared_keys": [],
+                        "parse_error": str(error),
+                    }
+                )
+                continue
+            if not isinstance(override, dict):
+                continue
+            undeclared = sorted(
+                ".".join(path) for path in _custom_leaf_paths(override) if not _schema_declares(defaults, path)
+            )
+            invalid_values: list[dict[str, object]] = []
+            _validate_declared_values(
+                override,
+                defaults,
+                enum_guards,
+                min_guards,
+                is_rendered=is_rendered,
+                issues=invalid_values,
+            )
+            if undeclared or invalid_values:
+                entry: dict[str, object] = {
+                    "skill": skill_name,
+                    "file": label,
+                    "undeclared_keys": undeclared,
+                }
+                if invalid_values:
+                    entry["invalid_values"] = invalid_values
+                entries.append(entry)
+
+    return entries
 
 
 def remove_retired(
@@ -2002,7 +2343,15 @@ def status_report(
     unmet = unmet_requirements(installation, skill_root, module=code)
     gitignore_state = custom_gitignore_state(project_root)
     problems.extend(custom_gitignore_problems(gitignore_state))
-    retirement = retirement_report(project_root, skill_root, installation, retired_skills(scoped, installation.modules))
+    retired = retired_skills(scoped, installation.modules)
+    retirement = retirement_report(project_root, skill_root, installation, retired)
+    scoped_skills = None if selected is None else {selected.folder, *selected.skills}
+    incompatible = incompatible_customizations(
+        project_root,
+        installation,
+        scoped_skills=scoped_skills,
+        retired_names={entry.name for entry in retired},
+    )
     setup_owed = (
         not bmad.is_dir()
         or shared_state != "current"
@@ -2048,10 +2397,12 @@ def status_report(
         "unmet_recommendations": unmet_recommendations(installation, skill_root, module=code),
         "problems": problems,
         **retirement_json(retirement),
+        "custom_incompatible": incompatible,
         "current": (
             next_command is None
             and not unmet
             and not problems
+            and not incompatible
             and not installation.missing_records
             and all(state in settled for state in update_states)
         ),
@@ -2332,10 +2683,8 @@ def read_plain_tree(root: Path) -> PlainTree:
 def shared_scripts_tree(src: Path) -> PlainTree:
     """Only the shared runtime scripts belong in `_bmad/scripts/`; installer and authoring tools stay in the skill."""
     tree = read_plain_tree(src)
-    return PlainTree(
-        (),
-        tuple(item for item in tree.files if len(item[0].parts) == 1 and item[0].name in SHARED_SCRIPTS),
-    )
+    files = tuple(item for item in tree.files if len(item[0].parts) == 1 and item[0].name in SHARED_SCRIPTS)
+    return PlainTree((), files)
 
 
 def tree_matches(root: Path, expected: PlainTree) -> bool:

@@ -5,7 +5,7 @@ label: "System UX Design"
 version: 1.0.0
 category: ux-product
 description: "Initiative UX system: DESIGN.md visual tokens and EXPERIENCE.md shared IA, components, and accessibility."
-not_for: "One epic's screen flows and mockups under an existing design system (`ux-epic`); corporate brand kit and logo (`brand-identity`); public marketing site (`website-design`); single-flow tool (`ux-quick`); single story fitting existing patterns (`bmad-build`)."
+not_for: "One epic's screen flows and mockups under an existing design system (`ux-epic`); corporate brand kit and logo (`brand-identity`); public marketing site (`website-design`); single-flow tool (`ux-quick`); single story fitting existing patterns (`bmad-agent-dev`)."
 agents: [bmad-agent-ux-designer]
 companions: [DESIGN.md, EXPERIENCE.md]
 facilitation_order: [design-brief-and-foundation, visual-identity-and-tokens, information-architecture, component-and-state-patterns, interaction-and-accessibility, key-system-flows, artifacts-and-handoffs, open-questions]
@@ -25,7 +25,7 @@ updated: ""
 <!-- inputs: Ticket Requirements, `trigger-map` / `design-direction`, PRD journeys and invariants, existing `branding/` kit or `imports/`, and user-confirmed aesthetic, typography, and behavioral trade-offs. -->
 
 <!-- writing:
-  - Write the two peer contracts directly into `{run}/DESIGN.md` (Google Labs YAML frontmatter tokens + canonical sections) and `{run}/EXPERIENCE.md` (clean linkable `##` sections so tickets and `bmad-build` cite `EXPERIENCE.md#<section>` directly). Keep `{doc}` concise as the run router/index linking both companions and promoted artifacts rather than duplicating tables.
+  - Write the two peer contracts directly into `{run}/DESIGN.md` (Google Labs YAML frontmatter tokens + canonical sections) and `{run}/EXPERIENCE.md` (clean linkable `##` sections so tickets and `bmad-agent-dev` cite `EXPERIENCE.md#<section>` directly). Keep `{doc}` concise as the run router/index linking both companions and promoted artifacts rather than duplicating tables.
   - Keep three-tier token discipline (`Raw -> Semantic -> Component`), and record only deltas and references when inheriting a brand package or UI system.
   - Lock a consistent product-wide Tone of Voice in `EXPERIENCE.md` for UI microcopy (labels, buttons, errors, empty states, toasts), distinct from page-level persuasive copy.
   - In prose, backtick `{path.to.token}` and UI interpolation tokens such as `` `{name}` ``; inside `DESIGN.md` YAML frontmatter, ensure every `{path.to.token}` points to a key defined in that frontmatter or an inherited parent.

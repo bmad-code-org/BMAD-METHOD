@@ -120,7 +120,7 @@ Re-run the Set check in `validate.md`, `tickets.py status`, `tickets.py trace <e
 {% endif %}
 Then repoint any `blocks` entries waiting on this epic to the exact entry, clear any `unpinned_after`, `undeclared_after`, or `order_conflict`, and commit — or on a tracker, offer to publish **after** the stories are approved (`board.md`) so each story is sent once and complete.
 
-Report the `ready_to_start` approved stories (and any `ready_to_refine` stories left thin), inviting the user to start a fresh chat for `bmad-build`.
+Report the `ready_to_start` approved stories (and any `ready_to_refine` stories left thin), inviting the user to start a fresh chat for `bmad-agent-dev`.
 
 ## Re-slicing
 

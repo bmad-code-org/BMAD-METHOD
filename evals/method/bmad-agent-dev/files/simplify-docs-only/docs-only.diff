@@ -1,0 +1,11 @@
+diff --git a/docs/release-notes.md b/docs/release-notes.md
+new file mode 100644
+--- /dev/null
++++ b/docs/release-notes.md
+@@ -0,0 +1,6 @@
++# Release Notes
++
++## v2.4.0
++
++- Added invoice and refund summary calculations with strict positive-amount validation.
++- Standardized half-up currency rounding across billing helpers.

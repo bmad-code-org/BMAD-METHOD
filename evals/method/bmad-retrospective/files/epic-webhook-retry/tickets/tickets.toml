@@ -1,0 +1,11 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Add bounded webhook retry and dead-letter routing"
+covers = ["E01-REQ-01", "E01-REQ-02"]
+okrs = ["OKR-1"]
+invariants = ["INV-1"]
+context = ["docs/retry-contract.yaml"]
+after = []
+risk = "medium"
+refine = true

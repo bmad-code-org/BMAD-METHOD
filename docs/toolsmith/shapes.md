@@ -65,7 +65,7 @@ When a user talks through a topic and ends with a structured document (such as a
 
 ## Rendered Skills and Agents (Advanced)
 
-For complex shared workflows maintained by a module author (such as `bmad-build` or `bmad-agent-po`), a rendered skill or rendered agent keeps its instructions as Jinja templates compiled against the team's resolved configuration before each run. That lets teams select fixed routes or swap entire instruction blocks at declared extension points without forking. A standard plain skill or agent with `customize.toml` achieves nearly the same flexibility with far less machinery, so Smithy only builds the rendered shape when you specifically ask for it, and memory agents are never rendered.
+For complex shared workflows maintained by a module author (such as `bmad-agent-dev` or `bmad-agent-po`), a rendered skill or rendered agent keeps its instructions as Jinja templates compiled against the team's resolved configuration before each run. That lets teams select fixed routes or swap entire instruction blocks at declared extension points without forking. A standard plain skill or agent with `customize.toml` achieves nearly the same flexibility with far less machinery, so Smithy only builds the rendered shape when you specifically ask for it, and memory agents are never rendered.
 
 ## Changing Shape Later
 

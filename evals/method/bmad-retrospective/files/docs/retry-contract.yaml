@@ -1,0 +1,5 @@
+retry_policy:
+  max_retries: 3
+  attempt_indexing: 1-based retry number (1..3 retry; >3 routes to dead_letter_queue)
+  dead_letter_queue: webhook_dlq
+  metric: webhook_retry_total

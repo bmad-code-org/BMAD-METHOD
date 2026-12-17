@@ -1,24 +1,25 @@
 ---
 title: "Implementation Skills in Detail"
-when: "bmad-build: 60s preamble, contracts, ACs, REPLAN"
-tags: [implementation, bmad-build, amelia, micro-preamble, contracts, replan, refined-story]
-related: [method/review-choices, method/ticketing-and-epics]
+when: "bmad-agent-dev (Amelia): spec shaping, build, auto mode, AC proof, review"
+tags: [implementation, bmad-agent-dev, amelia, auto, spec, result, contracts, replan, refined-story, bmad-build, bmad-build-auto]
+related: [method/review-choices, method/ticketing-and-epics, method/preparing-a-repo-for-agents]
 ---
 
 # Implementation Skills in Detail
 
-`bmad-build` delivers one bounded story/change per session: clarifies intent, plans, implements, reviews, and commits locally (never pushes).
+Amelia (`bmad-agent-dev`) is the single builder for stories, specs, features, diff simplification (`SIMPLIFY`), refactors (`REFACTOR`), debugging (`DEBUG`), black-box E2E tests (`TEST`), bug fixes, and unattended runs: she builds directly from specs or clear asks, shapes a concise spec first when unticketed behavior is unsettled, tests, reviews per your configured depth, writes a compact result receipt, and commits locally (never pushes). `bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases usable by name from users, wrapper skills, or orchestrators (`bmad-build-auto` preserves legacy `bmad-loop` output contracts, and both emit a one-line notice pointing to `bmad-agent-dev`).
 
-## Inputs & contract loading
+## Spec readiness, shaping & contract loading
 
-- **Accepted inputs:** Free text, ticket ref (`1.2`, file, or title), nothing (next ready ticket), an existing plan to resume, an intent file, or conversation context.
-- **Parent-chain `context:`:** Reads the story file (or entry) and epic file in full, copies story `context:` paths plus linked `companions:` (`DESIGN.md`, `EXPERIENCE.md`, mockups, architecture contracts) as `{project-root}`-relative entries into plan `context:`, walks `parent:` upward only when the epic defers something, and skips re-reading already-distilled `sources:`.
-- **Standalone `(Story ->) bmad-build`:** From free text with no ticket, Amelia runs a quick repo scan + 60-second micro-preamble confirming scope and a one-line success signal before planning, escalating only if multi-story coupling surfaces.
-- **Traced intent contract:** Copies story `REQ`/`CAP`/`FR`/`R<n>`, `INV-N`, and `OKR-N` IDs verbatim into the plan's frozen intent block without editing ticket files.
-- **Acceptance criteria:** Full plans write atomic EARS acceptance criteria in `## Tasks & Acceptance` (preserving legacy Given/When/Then criteria on older stories).
+- **Accepted inputs:** Ticket ref (`1.2`, story file, or title), `spec-*.md` or user intent file, clear free-text fix, an existing result/plan to resume, or conversation context (interactive runs orient when omitted; `auto` halts `blocked`). Pass `auto` (or `mode=auto`) for unattended single-ticket or factory runs (`Halt after planning.` supported).
+- **Spec readiness (no upfront code plans):** Tickets, stories, `spec-*.md`, intent files, and clear unticketed fixes go straight to code without an upfront code plan (clear unticketed fixes write zero `_bmad-output/` files).
+- **Interactive spec shaping:** When an unticketed request in `interactive` mode would require guessing on a material decision, Amelia recommends any fitting installed specialist skill in a fresh chat or shapes `spec-<slug>.md` with code-grounded questions and defaults, then offers refining, a fresh-session handoff prompt, or building now without editing code before approval.
+- **Straight to Amelia vs. Sofia standalone `backlog/` ticket → Amelia:** Go straight to Amelia for clear fixes or single-slice features needing no board tracking. Start with Sofia (`bmad-agent-po`) for a standalone `backlog/story-<slug>.md` when you want formal EARS refinement or Obeya/external-tracker tracking.
+- **Ticket `context:` & repo-native standards:** Reads the story (or entry), its `context:` paths (`DESIGN.md`, `EXPERIENCE.md`, architecture contracts), `AGENTS.md`, and trigger-gated repo standards (`CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md` on UI edits, `SECURITY.md`, `CODEOWNERS`, and base-branch `REVIEW.md`), keeping ticket files, `spec-*.md`, and user-supplied intent files immutable.
+- **Compact result receipt (`<slug>-result.md`) & AC proof:** Ticketed, `spec-*.md`, and intent-file builds write `<slug>-result.md` (beside local input files, or in `{initiative_folder}/` for remote inputs; legacy `*-plan.md` resumes stay supported). Each receipt records `status`, `baseline_revision`, `## Verification & AC Proof` mapping traced IDs verbatim to post-edit file:line and test output, and `## Review`, advancing ticket status to `built` or `blocked` via `tickets.py mark`.
 
-## Sizing, review & midstream changes
+## Review, process knobs & midstream changes
 
-- Target ~500 changed lines (excluding tests) per fresh session; split independent goals rather than shipping half-wired placeholders.
-- Built-in review defaults to `quick` (one lens); `thorough` runs four independent lenses (`method/review-choices`). Advances plan `status` to `built` so the user or orchestrator marks `done`.
+- **Independent review depth & loops:** Every `BUILD`, `DEBUG`, and `REFACTOR` honors configured `workflow.review` without downgrade: `thorough` default (scaled fresh pointer-only reviewer subagent(s), cold diff Pass 1 before spec path Pass 2, scoped fix-round re-reviews), `quick` (inline two-pass review), `cross-model` (second model family when supported), or `none` (`method/review-choices`), capped by `max_loops`.
+- **Proof, incidental bugs, and knobs:** Subtle findings require a failing repro test before adding defensive guards; optional incidental pre-existing bugs prompt interactively (ignore, record for later, fix now, or follow-up stacked PR) or log as 1-line `Follow-ups:` in `auto` mode. Customize `commit` (`local` | `none`), `verify_commands`, `extra_review_lenses`, and `on_complete`, and run `SIMPLIFY` on demand for post-build cleanup.
 - **Midstream pivots/blockers:** Start a fresh chat with Sofia (`bmad-agent-po`) to `REPLAN` ("this changed, what now") rather than patching future stories ad hoc.

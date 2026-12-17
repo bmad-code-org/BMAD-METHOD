@@ -1,10 +1,14 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+recommended_skills = [
+  "bmad-project-context",
+  { skill = "bmad-party-mode", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
+]
 
 [skill.help]
 phase = "validate"
-when = "Whole-epic review against Done when before Sofia closes epic"
-not_when = "Single ticket/PR review (bmad-code-review)"
-writes = "epic-<slug>-retrospective.md, approved adr-*.md"
+when = "Improve agent checks, REVIEW.md, CONTRIBUTING.md, and lean AGENTS.md from any session, story, branch, epic, or project (plus compact epic verdict)"
+not_when = "Code review of a diff or PR (bmad-code-review), or refactoring production code (bmad-agent-dev)"
+writes = "User-approved check/doc updates; epic-<slug>-retrospective.md for ticket-tree epics"
 after = ["bmad-agent-po"]

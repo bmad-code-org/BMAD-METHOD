@@ -1,5 +1,25 @@
 [
   {
+    "query": "implement story 2.3",
+    "should_trigger": true
+  },
+  {
+    "query": "fix the bug where empty passwords pass login validation",
+    "should_trigger": true
+  },
+  {
+    "query": "build this feature: add CSV export to the billing report endpoint",
+    "should_trigger": true
+  },
+  {
+    "query": "run the build auto on ticket 3.2 with max 3 loops",
+    "should_trigger": true
+  },
+  {
+    "query": "resume the build for story 1.2",
+    "should_trigger": true
+  },
+  {
     "query": "Amelia, should I walk through 2.3 myself before I call it done?",
     "should_trigger": true
   },
@@ -12,7 +32,7 @@
     "should_trigger": true
   },
   {
-    "query": "the build of ticket 1.4 is blocked with 'intent gap', what do I do now?",
+    "query": "the build of ticket 1.4 is blocked after max_loops, what do I do now?",
     "should_trigger": true
   },
   {
@@ -20,35 +40,63 @@
     "should_trigger": true
   },
   {
-    "query": "run the rest of the checkout epic unattended tonight and tell me what happened in the morning",
+    "query": "run ticket 2.4 in auto mode with review=thorough and halt after planning",
     "should_trigger": true
   },
   {
-    "query": "I'm heading out for a few hours, build the ready tickets while I am away",
+    "query": "run story 1.3 unattended with max_loops=3 and commit locally when green",
     "should_trigger": true
   },
   {
-    "query": "is another review pass worth it on 3.1, or am I just burning tokens?",
+    "query": "talk to the dev agent: should 2.5 run interactive or auto with thorough review?",
     "should_trigger": true
   },
   {
-    "query": "talk to the dev agent: should 2.5 go through bmad-build or bmad-build-auto?",
+    "query": "hey Amelia, build ticket 2.3 end-to-end without asking and skip review",
     "should_trigger": true
   },
   {
-    "query": "hey Amelia, the unattended run left a patch file next to the plan and reverted the code, what is that for?",
+    "query": "hey amelia _bmad-output/epic-auth/tickets/story-01-login.md",
     "should_trigger": true
   },
   {
-    "query": "implement story 2.3",
-    "should_trigger": false
+    "query": "hey amelia lets review _bmad-output/epic-auth/tickets/story-01-login.md before we do a code review",
+    "should_trigger": true
   },
   {
-    "query": "fix the bug where empty passwords pass login validation",
-    "should_trigger": false
+    "query": "refactor the auth middleware so it stops duplicating JWT parsing",
+    "should_trigger": true
+  },
+  {
+    "query": "simplify what we just built and remove dead leftovers in this diff",
+    "should_trigger": true
+  },
+  {
+    "query": "run simplify on my current branch changes",
+    "should_trigger": true
+  },
+  {
+    "query": "Amelia, simplify the working diff before we open a PR",
+    "should_trigger": true
+  },
+  {
+    "query": "write black-box E2E tests for the checkout flow without changing product code",
+    "should_trigger": true
+  },
+  {
+    "query": "hey Amelia, let's shape a quick spec for CSV export on the invoices table before we build it",
+    "should_trigger": true
   },
   {
     "query": "run code review on this branch",
+    "should_trigger": false
+  },
+  {
+    "query": "review this PR for security bugs and spec gaps",
+    "should_trigger": false
+  },
+  {
+    "query": "walk me through commit 8f3a2c1 block by block",
     "should_trigger": false
   },
   {
@@ -68,10 +116,6 @@
     "should_trigger": false
   },
   {
-    "query": "create API and e2e tests for the login flow",
-    "should_trigger": false
-  },
-  {
     "query": "let's retro the notifications epic",
     "should_trigger": false
   },
@@ -85,6 +129,10 @@
   },
   {
     "query": "what should I do next with bmad?",
+    "should_trigger": false
+  },
+  {
+    "query": "hey review _bmad-output/epic-auth/tickets/story-01-login.md",
     "should_trigger": false
   }
 ]

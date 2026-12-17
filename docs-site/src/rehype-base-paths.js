@@ -128,7 +128,7 @@ export default function rehypeBasePaths(options = {}) {
     if (docPath.endsWith('/index') || docPath === 'index') {
       docPath = docPath.slice(0, -'index'.length);
     }
-    const route = `${normalizedBase}${docPath.replace(/\/?$/, '/')}`.replace(/\/\/+/g, '/');
+    const route = `${normalizedBase}${docPath.replace(/\/?$/, '/')}`.replaceAll(/\/\/+/g, '/');
     return route + suffix;
   }
 

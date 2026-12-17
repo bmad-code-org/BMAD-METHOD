@@ -10,7 +10,7 @@ related: [method/altitudes, method/planning-skills, method/epic-sizing-and-incep
 ## Why BMad isn't bloated
 
 - BMad gives you specialized tools and decision hats without requiring ceremonies or heavyweight gates.
-- A button typo needs a direct edit; one bounded feature runs `bmad-build` at Story altitude without a PRD, epic, or active initiative.
+- A button typo needs a direct edit; one bounded feature runs `bmad-agent-dev` at Story altitude without a PRD, epic, or active initiative.
 - Separate agent contexts (discovery, contract, UX, architecture, SOT, build) prevent bloated prompts and competing assumptions when scope grows.
 
 ## SDD vs. AI SDLC — and what a "spec" is
@@ -23,7 +23,7 @@ related: [method/altitudes, method/planning-skills, method/epic-sizing-and-incep
 
 - **No** — most everyday work never uses `active_initiative`:
   - **1 trivial fix:** direct code edit.
-  - **1 bounded story:** `bmad-build` directly (or `backlog/` via Sofia).
+  - **1 bounded story:** `bmad-agent-dev` directly (or `backlog/` via Sofia).
   - **Standalone UX/architecture/analysis doc:** run Sally (`website-design`, `ux-quick`, `brand-identity`), Winston (`solution-design`, `api-design`), or Mary (`brief`, `prfaq`) standalone.
   - **1 cohesive capability:** standalone Epic (`epic-*`).
 - Reach for an active **Initiative** (`initiative-*`) only when 2+ capabilities share core domain nouns, states, or cross-epic dependencies and need one shared SOT hub (`tickets/tickets.toml`).

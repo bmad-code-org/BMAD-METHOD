@@ -42,23 +42,23 @@
     fill: #8c96a3;
   }
   </style>
-  <rect width="1120" height="490" rx="20" fill="#111418"/>
+  <rect width="1120" height="490" rx="20" fill="#111418" />
   <title id="title">BMad v7 overview</title>
   <desc id="description">The BMad Agent (bmad) acts as your Chief of Staff coordinating two tracks into Build and Verify with Amelia: a straight Fast Lane for small changes, and a Full Depth specialist track through Clarify (Mary), Plan and Design (John, Sally, Winston), and Slice (Sofia), with a Learn and adjust return loop and an expanding optional and custom modules strip below.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path class="head" d="M 0 0 L 10 5 L 0 10 z"/>
+      <path class="head" d="M 0 0 L 10 5 L 0 10 z" />
     </marker>
     <marker id="arrow-entry" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path class="head accent" d="M 0 0 L 10 5 L 0 10 z"/>
+      <path class="head accent" d="M 0 0 L 10 5 L 0 10 z" />
     </marker>
   </defs>
 
   <!-- Subtle background grid -->
-  <path class="grid" d="M0 120H1120M0 200H1120M0 280H1120M0 360H1120M140 20V410M280 20V410M420 20V410M560 20V410M700 20V410M840 20V410M980 20V410"/>
+  <path class="grid" d="M0 120H1120M0 200H1120M0 280H1120M0 360H1120M140 20V410M280 20V410M420 20V410M560 20V410M700 20V410M840 20V410M980 20V410" />
 
   <!-- Chief of Staff spotlight hub -->
-  <rect class="node hot" x="260" y="20" width="600" height="78" rx="2"/>
+  <rect class="node hot" x="260" y="20" width="600" height="78" rx="2" />
   <g text-anchor="middle">
     <text class="k" x="560" y="41" text-anchor="middle" fill="#7fa0ff">Your Chief of Staff</text>
     <text x="560" y="64" fill="#e6eaf0" font-size="19" font-weight="600">BMad Agent (bmad)</text>
@@ -66,85 +66,85 @@
   </g>
 
   <!-- Orchestration connectors from Chief of Staff -->
-  <path class="edge soft lens" d="M560 98 C560 130 135 122 135 148"/>
-  <path class="edge soft lens" d="M560 98 C560 142 315 150 315 234"/>
-  <path class="edge soft lens" d="M560 98 C560 156 512 170 512 234"/>
-  <path class="edge soft lens" d="M560 98 C560 146 696 156 696 234"/>
-  <path class="edge soft lens" d="M560 98 C560 130 946 126 946 172"/>
+  <path class="edge soft lens" d="M560 98 C560 130 135 122 135 148" />
+  <path class="edge soft lens" d="M560 98 C560 142 315 150 315 234" />
+  <path class="edge soft lens" d="M560 98 C560 156 512 170 512 234" />
+  <path class="edge soft lens" d="M560 98 C560 146 696 156 696 234" />
+  <path class="edge soft lens" d="M560 98 C560 130 946 126 946 172" />
 
   <!-- Fast Lane (top track) -->
   <text class="k" x="62" y="160">FAST LANE</text>
-  <rect class="chip" x="60" y="172" width="150" height="36" rx="18"/>
+  <rect class="chip" x="60" y="172" width="150" height="36" rx="18" />
   <text class="n" x="135" y="195">Small change</text>
-  <path class="edge entry" d="M216 190 H825" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <path class="edge entry" d="M216 190 H825" stroke-linecap="round" marker-end="url(#arrow-entry)" />
   <text class="k" x="752" y="178" text-anchor="middle" fill="#7fa0ff">Go straight to build</text>
 
   <!-- Full Depth (bottom track) -->
   <text class="k" x="62" y="242">FULL DEPTH</text>
-  <rect class="chip" x="60" y="256" width="150" height="36" rx="18"/>
+  <rect class="chip" x="60" y="256" width="150" height="36" rx="18" />
   <text class="n" x="135" y="279">Big or fuzzy idea</text>
 
-  <path class="edge" d="M214 274 H240" stroke-linecap="round" marker-end="url(#arrow)"/>
+  <path class="edge" d="M214 274 H240" stroke-linecap="round" marker-end="url(#arrow)" />
 
   <g transform="translate(246 234)">
-    <rect class="node" width="138" height="80" rx="2" stroke-opacity=".7"/>
+    <rect class="node" width="138" height="80" rx="2" stroke-opacity="0.7" />
     <text class="n" x="69" y="34" font-size="16" font-weight="600">Clarify</text>
     <text class="sub mid" x="69" y="56">Mary (Analyst)</text>
   </g>
 
-  <path class="edge" d="M388 274 H414" stroke-linecap="round" marker-end="url(#arrow)"/>
+  <path class="edge" d="M388 274 H414" stroke-linecap="round" marker-end="url(#arrow)" />
 
   <g transform="translate(420 234)">
-    <rect class="node" width="184" height="80" rx="2" stroke-opacity=".7"/>
-    <text class="n" x="92" y="30" font-size="16" font-weight="600">Plan &amp; Design</text>
+    <rect class="node" width="184" height="80" rx="2" stroke-opacity="0.7" />
+    <text class="n" x="92" y="30" font-size="16" font-weight="600">Plan &#x26; Design</text>
     <text class="sub mid" x="92" y="50">John (PM) · Sally (UX)</text>
     <text class="sub mid" x="92" y="66">Winston (Architect)</text>
   </g>
 
-  <path class="edge" d="M608 274 H634" stroke-linecap="round" marker-end="url(#arrow)"/>
+  <path class="edge" d="M608 274 H634" stroke-linecap="round" marker-end="url(#arrow)" />
 
   <g transform="translate(640 234)">
-    <rect class="node" width="112" height="80" rx="2" stroke-opacity=".7"/>
+    <rect class="node" width="112" height="80" rx="2" stroke-opacity="0.7" />
     <text class="n" x="56" y="34" font-size="16" font-weight="600">Slice</text>
     <text class="sub mid" x="56" y="56">Sofia (PO)</text>
   </g>
 
   <!-- Merge curve from Slice into Build & Verify -->
-  <path class="edge entry" d="M756 274 C792 274 794 236 825 236" stroke-linecap="round" marker-end="url(#arrow-entry)"/>
+  <path class="edge entry" d="M756 274 C792 274 794 236 825 236" stroke-linecap="round" marker-end="url(#arrow-entry)" />
 
   <!-- Build & Verify destination card -->
   <g transform="translate(832 172)">
-    <rect class="node hot" width="228" height="108" rx="2"/>
-    <text class="n" x="114" y="44" font-size="16" font-weight="600">Build &amp; Verify</text>
+    <rect class="node hot" width="228" height="108" rx="2" />
+    <text class="n" x="114" y="44" font-size="16" font-weight="600">Build &#x26; Verify</text>
     <text class="sub mid" x="114" y="66">Amelia (Dev)</text>
-    <text class="sub mid mono" x="114" y="86">bmad-build · review · verify</text>
+    <text class="sub mid mono" x="114" y="86">bmad-agent-dev · review · verify</text>
   </g>
 
   <!-- Learn & adjust feedback loop -->
   <!-- The return is dashed as a path rather than a step, but a dash pattern
        can end in a gap and leave the arrowhead floating, so the last stretch
        into the box is drawn solid and carries the head. -->
-  <path class="edge" d="M946 284V352Q946 378 920 378H538Q512 378 512 352V334" stroke-opacity=".75" stroke-dasharray="9 10"/>
-  <path class="edge" d="M512 336V318" stroke-opacity=".75" marker-end="url(#arrow)"/>
-  <rect class="chip" x="667" y="366" width="124" height="24" rx="12"/>
-  <text class="sub mid" x="729" y="382">Learn &amp; adjust</text>
+  <path class="edge" d="M946 284V352Q946 378 920 378H538Q512 378 512 352V334" stroke-opacity="0.75" stroke-dasharray="9 10" />
+  <path class="edge" d="M512 336V318" stroke-opacity="0.75" marker-end="url(#arrow)" />
+  <rect class="chip" x="667" y="366" width="124" height="24" rx="12" />
+  <text class="sub mid" x="729" y="382">Learn &#x26; adjust</text>
 
   <!-- Bottom ecosystem divider and pills -->
-  <path class="rule" d="M60 416 H1060"/>
-  <text class="sub" x="76" y="456" font-size="12">Expands with optional &amp; custom modules:</text>
+  <path class="rule" d="M60 416 H1060" />
+  <text class="sub" x="76" y="456" font-size="12">Expands with optional &#x26; custom modules:</text>
 
-  <rect class="chip" x="336" y="438" width="140" height="28" rx="14"/>
+  <rect class="chip" x="336" y="438" width="140" height="28" rx="14" />
   <text class="sub mid" x="406" y="456">Smithy (Toolsmith)</text>
 
-  <rect class="chip" x="486" y="438" width="126" height="28" rx="14"/>
+  <rect class="chip" x="486" y="438" width="126" height="28" rx="14" />
   <text class="sub mid" x="549" y="456">Nadia (Founder)</text>
 
-  <rect class="chip" x="622" y="438" width="118" height="28" rx="14"/>
+  <rect class="chip" x="622" y="438" width="118" height="28" rx="14" />
   <text class="sub mid" x="681" y="456">Clio (Creative)</text>
 
-  <rect class="chip" x="750" y="438" width="108" height="28" rx="14"/>
+  <rect class="chip" x="750" y="438" width="108" height="28" rx="14" />
   <text class="sub mid" x="804" y="456">Murat (TEA)</text>
 
-  <rect class="chip" x="868" y="438" width="132" height="28" rx="14" stroke-dasharray="4 3"/>
+  <rect class="chip" x="868" y="438" width="132" height="28" rx="14" stroke-dasharray="4 3" />
   <text class="sub mid" x="934" y="456">+ Your Modules</text>
 </svg>

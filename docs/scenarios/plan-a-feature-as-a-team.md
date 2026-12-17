@@ -99,13 +99,13 @@ Each epic has one owner, and the two epics proceed in parallel: you own door che
    /bmad-agent-po finish refining the door check-in epic, then plan its stories
    ```
 
-9. [Amelia](../agents/amelia-dev.md) implements each story with `bmad-build`, starting each story in a fresh chat. Stories use `epic.story` numbering (`1.1` is epic 1, story 1). See [Build and Verify](../build/build-and-verify.md).
+9. [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) implements each story, starting each story in a fresh chat. Stories use `epic.story` numbering (`1.1` is epic 1, story 1). See [Build and Verify](../build/build-and-verify.md).
 
    ```text wrap
    /bmad-agent-dev build story 1.1
    ```
 
-   Because story `2.1` depends on `1.2`, Dana claims `2.1` once `1.2` is built. On the default repository board, assigning records ownership in the plan file:
+   Because story `2.1` depends on `1.2`, Dana claims `2.1` once `1.2` is built. On the default repository board, assigning records ownership in the result receipt (or legacy plan file):
 
    ```text wrap
    /bmad-agent-po assign story 2.1 to Dana
@@ -157,7 +157,7 @@ Whenever anyone loses track of the current state, ask `/bmad what's next?` or `/
 
 ## What You Have at the End
 
-You finish with a validated PRD, the initiative and its two epic specifications, the shared UX design and shared architecture (plus any epic-specific UX or technical designs), refined story files, tested and reviewed code, a local build plan per story, and a retrospective per epic. The work is finished once the final epic's retrospective has run and Sofia has closed the epic. Well-settled stories can also run unattended via `bmad-build-auto`, with a developer reviewing each output and marking it done.
+You finish with a validated PRD, the initiative and its two epic specifications, the shared UX design and shared architecture (plus any epic-specific UX or technical designs), refined story files, tested and reviewed code, a local result receipt per story, and a retrospective per epic. The work is finished once the final epic's retrospective has run and Sofia has closed the epic. Well-settled stories can also run unattended via `bmad-agent-dev` (`auto` mode), with a developer reviewing each output and marking it done.
 
 ## Where People Approve
 
