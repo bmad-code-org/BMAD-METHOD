@@ -3284,7 +3284,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic method/implementation-skills`.",
-      "Explains `bmad-agent-dev` (Amelia) handles both interactive builds (building directly from specs/tickets or clear fixes, and shaping `spec-<slug>.md` first when unsettled) and `auto` unattended single-ticket / factory runs (with `Halt after planning.`, `max_loops`, and `<slug>-result.md` receipts), while `bmad-build` remains a deprecated compatibility alias usable by name (emitting a one-line notice pointing to `bmad-agent-dev`)."
+      "Explains `bmad-agent-dev` (Amelia) handles both interactive builds (building directly from specs/tickets, and drafting a quick `spec-<slug>.md` first when no spec or ticket is supplied) and `auto` (`interactive=false`) unattended single-ticket / factory runs (with `Halt after planning.`, `<slug>-result.md` receipts, and optional `orchestrator=true` multi-story orchestration), while `bmad-build` remains a deprecated compatibility alias usable by name (emitting a one-line notice pointing to `bmad-agent-dev`)."
     ],
     "files": [
       {

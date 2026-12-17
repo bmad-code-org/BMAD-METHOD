@@ -175,7 +175,7 @@ On the repository store, a ticket's live `status` lives in its local result rece
 | No receipt/plan and no leaf file (bare entry) | Nobody yet | `planned` |
 | Leaf file with no receipt/plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build on checkpoints (`draft` is legacy) | `backlog` |
 | `in-progress` | Build (`tickets.py mark <ref> in-progress --baseline <sha>`) | `in-progress` |
-| `blocked` | `bmad-agent-dev` when it halts or exhausts `max_loops`, with `blocked_reason` | `in-progress` |
+| `blocked` | `bmad-agent-dev` when it halts on an unresolved blocker or check failure, with `blocked_reason` | `in-progress` |
 | `in-review`, `built` | `bmad-agent-dev` writes `built` as its final status (`in-review` is written by legacy `bmad-build` / `bmad-build-auto`) | `review` |
 | `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |

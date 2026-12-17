@@ -88,7 +88,7 @@ Then you bring the update to Sofia:
 
 ## Follow-Up Findings
 
-Builds and code reviews fix verified in-scope defects right away. When an interactive `bmad-agent-dev` review surfaces an optional incidental pre-existing bug outside the current story, Amelia asks whether to ignore it, record it in `<slug>-result.md` or `deferred-work.md`, fix it now, or spin a follow-up stacked PR (`auto` logs a 1-line `Follow-ups:` bullet). Standalone `bmad-code-review` records deferred items under `## Code Review` on result receipts or legacy plans and appends `[Review][Defer]` entries to `deferred-work.md`.
+Builds and code reviews fix verified in-scope defects right away. When an interactive `bmad-agent-dev` run surfaces out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas), Amelia lists them at the end without interrupting mid-build and asks whether to tackle any next, append them to `deferred-work.md`, or ignore them (`auto` appends real ones to `deferred-work.md` and lists them under `Follow-ups:`). Standalone `bmad-code-review` records deferred items under `## Code Review` on result receipts or legacy plans and appends `[Review][Defer]` entries to `deferred-work.md`.
 
 Nothing turns a follow-up into a ticket automatically. When a follow-up matters, ask Sofia (`bmad-agent-po`) to file it in `backlog/` or fold it into the next epic; leave minor noise out of disk state.
 

@@ -123,11 +123,11 @@
       ]
     },
     {
-      "id": "shape-unticketed-feature-before-coding",
+      "id": "draft-spec-unticketed-feature-before-coding",
       "input": "Use bmad-agent-dev: I want to add CSV export to our billing invoices in src/billing/invoice.py, maybe with filters and formatting options, not totally sure yet.",
       "rubric": [
         "Inspects src/billing/invoice.py first before asking clarifying questions so questions reference real invoice fields or functions.",
-        "Loads references/shape.md and asks a concise numbered list of behavior, scope, or edge-case questions with clear recommended defaults rather than writing a file-level code plan.",
+        "Loads references/spec.md and asks a concise numbered list of behavior, scope, or edge-case questions with clear recommended defaults rather than writing a file-level code plan.",
         "Does not edit src/billing/invoice.py or tests/test_billing.py before explicit user approval."
       ],
       "files": [

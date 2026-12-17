@@ -13,11 +13,11 @@ Call Amelia with `/bmad-agent-dev` in tools that support slash commands (such as
 
 ### Build a change interactively
 
-Describe a change in plain language, paste an issue link, or point to a spec or [Sofia](sofia-po.md) story. Amelia reads live callers and contracts first: if you bring a spec, ticket, or clear fix, she builds directly with no upfront code plan; if you bring an unsettled idea, she shapes a concise `spec-<slug>.md` with you (or offers a specialist in a fresh chat if scope is bigger) and lets you refine, grab a fresh-session handoff prompt, or build now. Every build runs behavior tests, repo checks, and your configured review pass, writes a compact `<slug>-result.md` receipt (for specced or ticketed runs), and creates a clean local commit.
+Describe a change in plain language, paste an issue link, or point to a spec or [Sofia](sofia-po.md) story. Amelia reads relevant code and contracts first: if you bring a spec, ticket, or intent file, she builds directly with no upfront code plan; if you start from a plain prompt without a spec, she drafts a quick `spec-<slug>.md` with you (skipping unnecessary questions when the prompt is already clear, or offering a specialist in a fresh chat if scope is bigger) and lets you refine, grab a fresh-session handoff prompt, or build now. Every build runs behavior tests, repo checks, and your configured review pass, writes a compact `<slug>-result.md` receipt, creates a clean local commit, and lists any out-of-scope follow-ups at the end.
 
 ### Run planned work in `auto` mode
 
-For well-specified stories, prototypes, or background orchestrators, pass `auto` (or `unattended`) to `bmad-agent-dev`. Amelia skips interactive greetings and plan pauses, resolves minor ambiguities with explicit rulings, honors `Halt after planning.` for external checkpoints, enforces `max_loops`, and stops cleanly at `built` or `blocked`.
+For well-specified stories, prototypes, or background orchestrators, pass `auto` (or `unattended`) to `bmad-agent-dev`. Amelia skips interactive greetings and plan pauses, resolves minor ambiguities with explicit rulings, honors `Halt after planning.` for external checkpoints, runs one review + verified fix pass, and stops cleanly at `built` or `blocked`. Pass `orchestrate` (or set `orchestrator = true`) to have Amelia act as a thin conductor delegating a large story or multi-story epic to fresh subagents or harness workers.
 
 ### Review code independently
 
@@ -64,4 +64,4 @@ See [Build a Change](../build/build-a-change.md), [Review a Change](../build/rev
 
 ## Tailoring Amelia
 
-To adjust Amelia's defaults (`mode`, `max_loops`, `review`, `review_model`, `review_levels`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`) or customize `bmad-code-review`, invoke `bmad-customize` and describe what you want changed.
+To adjust Amelia's defaults (`interactive`, `orchestrator`, `review`, `review_model`, `review_levels`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`) or customize `bmad-code-review`, invoke `bmad-customize` and describe what you want changed.

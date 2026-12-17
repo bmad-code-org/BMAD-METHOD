@@ -7,7 +7,7 @@ related: [method/implementation-skills, method/review-choices, method/multi-engi
 
 # Unattended Builds with `bmad-build-auto`
 
-`bmad-build-auto` is a deprecated compatibility alias preserving the legacy `bmad-loop` single-ticket contract for existing factories and unattended loop harnesses. For new factories or direct runs, use `bmad-agent-dev` (`mode=auto` for unattended runs, default `interactive` for direct work).
+`bmad-build-auto` is a deprecated compatibility alias preserving the legacy `bmad-loop` single-ticket contract for existing factories and unattended loop harnesses. For new factories or direct runs, use `bmad-agent-dev` (`interactive=false` / `auto` for unattended runs, default `interactive=true` for direct work).
 
 ## Preconditions & fit
 

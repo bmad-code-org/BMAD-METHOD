@@ -25,7 +25,7 @@ SKIP_NAMES = {".memlog.md", "plan.md"}
 SKIP_SUFFIXES = ("-plan.md", "-retrospective.md")
 SKIP_PREFIXES = ("plan-", "review-")
 TICKET_TYPES = {"story", "bug", "spike", "epic"}
-RECEIPT_KEYS = ("ticket", "baseline_revision", "review", "mode")
+RECEIPT_KEYS = ("ticket", "baseline_revision", "review", "interactive", "mode")
 SKIP_TEMPLATES = {"prfaq", "pitch", "narrative", "brief", "brand-identity"}
 
 FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")

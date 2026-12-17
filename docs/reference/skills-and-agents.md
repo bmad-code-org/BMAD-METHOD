@@ -66,7 +66,7 @@ The BMad Method module ships six named agents:
 | [Sofia, Product Owner](../agents/sofia-po.md) | `bmad-agent-po` | Distill inputs into tickets, slice programs, initiatives, and epics into stories, track what is ready next, handle mid-flight changes, and sync with external trackers |
 | [Sally, UX Designer](../agents/sally-ux-designer.md) | `bmad-agent-ux-designer` | Design user psychology trigger maps, brand kits, visual direction, app screens and flows, websites, design-tool handoffs, and UX audits |
 | [Winston, System Architect](../agents/winston-architect.md) | `bmad-agent-architect` | Choose stacks, write system and epic architecture, weigh build-vs-buy, plan migrations, run security or readiness reviews, and record ADRs and postmortems |
-| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Shape specs when unsettled, implement, simplify, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
+| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Draft quick specs when needed, implement, simplify, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
 
 ### Optional Module Agents
 

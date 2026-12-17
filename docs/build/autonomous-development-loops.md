@@ -32,7 +32,7 @@ Unattended execution enforces strict boundaries so a runaway loop cannot leave a
 - **Clean local commits only:** Amelia commits locally on a feature branch when checks pass and never pushes to a remote automatically.
 - **Repository ticket store:** Status transitions (`in-progress`, `built`, `blocked`) and `baseline_revision` record directly in each story's `<slug>-result.md` receipt (or existing legacy `*-plan.md`) via `tickets.py mark`, keeping story files immutable.
 - **Explicit human checkpoints:** Orchestrators skip `hitl: true` stories; Amelia pauses at `ready-for-dev` when `'Halt after planning.'` is explicitly passed or `plan_checkpoint = true` applies to an unrefined entry (already-refined stories build directly unless halted explicitly), and flags `done_checkpoint = true` at `built`.
-- **Bounded loops:** Verification and review repair passes are capped at `max_loops` (default `2`); if checks stay red or verified defects remain after `max_loops`, Amelia stops cleanly at `status: blocked`.
+- **Single verified fix pass:** After review, confirmed in-scope findings are fixed in one pass (with regression tests for subtle defects), followed by re-running verification checks and ensuring they pass; if a root cause stays unresolved, Amelia stops cleanly at `status: blocked`.
 - **Human acceptance:** Amelia never marks work `done`; she stops at `built`.
 
 ## Start an Unattended Run
@@ -55,7 +55,7 @@ Inspect the generated `status: ready-for-dev` file, and when it looks right, inv
 
 ### Drive a full epic with an orchestrator
 
-For multi-story unattended runs across an epic or ticket tree, use an external deterministic loop such as [BMad Loop](https://github.com/bmad-code-org/bmad-loop) that queries `tickets.py next`, launches a fresh coding-agent session running `bmad-agent-dev` (`mode=auto`) per story, honors `plan_checkpoint` / `done_checkpoint` / `hitl`, and reads terminal frontmatter (`status: built | blocked`) from each story's `<slug>-result.md` receipt (or legacy `*-plan.md`). Existing `bmad-loop` setups invoking `bmad-build-auto` continue to work through its deprecated compatibility alias (preserving `## Auto Run Result` and `followup_review_recommended`).
+For multi-story unattended runs across an epic or ticket tree, use an external deterministic loop such as [BMad Loop](https://github.com/bmad-code-org/bmad-loop) that queries `tickets.py next`, launches a fresh coding-agent session running `bmad-agent-dev` (`interactive=false` / `auto`) per story, honors `plan_checkpoint` / `done_checkpoint` / `hitl`, and reads terminal frontmatter (`status: built | blocked`) from each story's `<slug>-result.md` receipt (or legacy `*-plan.md`). Existing `bmad-loop` setups invoking `bmad-build-auto` continue to work through its deprecated compatibility alias (preserving `## Auto Run Result` and `followup_review_recommended`).
 
 ## Check Results and Handle Blocked Runs
 
@@ -63,10 +63,10 @@ When an unattended batch finishes, review three outputs before merging or moving
 
 1. **Check built stories and AC proof:** Each finished story lands at `status: built` with a local commit and a `## Verification & AC Proof` table in its `<slug>-result.md` receipt mapping every traced ID to executed test evidence (and marking any unrun slow/external suite `NOT VERIFIED`). Run `bmad-code-review` (`quick` or `thorough`) if you want an extra blind review pass.
 2. **Triage any `Follow-ups:` bullets:** Genuine pre-existing out-of-scope bugs appear as 1-line `Follow-ups:` bullets in the run summary (and same-epic seam notes are added via `tickets.py note`). Ask Sofia to file any real follow-up in `backlog/` or the next epic.
-3. **Resolve any blocked stories:** A `blocked` status is a safety stop — triggered by an irreversible ambiguity, security/external decision, ungrounded spec, or checks still red after `max_loops`. Read `blocked_reason` in Sofia's `what's next?` summary or the story's `<slug>-result.md` receipt, fix the gap (for example, update the story with Sofia), clear the block (`tickets.py mark <ref> draft` or `in-progress`), and re-run `bmad-agent-dev`.
+3. **Resolve any blocked stories:** A `blocked` status is a safety stop — triggered by an irreversible ambiguity, security/external decision, ungrounded spec, or unresolved check failures after fixing. Read `blocked_reason` in Sofia's `what's next?` summary or the story's `<slug>-result.md` receipt, fix the gap (for example, update the story with Sofia), clear the block (`tickets.py mark <ref> draft` or `in-progress`), and re-run `bmad-agent-dev`.
 
 Once you have verified the finished stories (or walked through them with `bmad-walkthrough`), tell Sofia which stories to mark `done`.
 
 ## Customize Unattended Behavior
 
-Pass per-run flags directly in the prompt (`auto`, `max_loops=3`, `review=low`, `review=high`, `review_model=<model>`) or invoke `bmad-customize` to persist defaults in `_bmad/custom/bmad-agent-dev.toml`. For exact override files and settings, see [Configuration](../reference/configuration.md). For full machine-readable contracts and exit states for external orchestrators (`bmad-agent-dev` `auto` mode and legacy `bmad-build-auto`), see [Autonomous Loop Contract](../reference/autonomous-loop-contract.md).
+Pass per-run flags directly in the prompt (`auto`, `orchestrate`, `review=low`, `review=high`, `review_model=<model>`) or invoke `bmad-customize` to persist defaults in `_bmad/custom/bmad-agent-dev.toml`. For exact override files and settings, see [Configuration](../reference/configuration.md). For full machine-readable contracts and exit states for external orchestrators (`bmad-agent-dev` `auto` mode and legacy `bmad-build-auto`), see [Autonomous Loop Contract](../reference/autonomous-loop-contract.md).

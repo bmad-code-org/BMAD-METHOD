@@ -1,5 +1,5 @@
 <svg class="bmad-diagram" viewBox="0 0 940 762" role="img" xmlns="http://www.w3.org/2000/svg" aria-labelledby="bd-title">
-<title id="bd-title">The bmad-agent-dev run: live code and inputs are inspected; tickets, specs, or clear fixes go straight to implementation with no upfront code plan, while unsettled unticketed ideas load shape.md (offering specialists or shaping spec-&lt;slug&gt;.md with a refine, fresh-session handoff, or build-now choice). Every build runs behavior tests, repo-native checks, and the configured review effort (none, low, medium, or high; optional review_model override) within max_loops, then writes a compact &lt;slug&gt;-result.md receipt (for ticketed or specced runs), commits locally, and surfaces out-of-scope follow-ups.</title>
+<title id="bd-title">The bmad-agent-dev run: code and inputs are inspected; tickets, specs, and intent files go straight to implementation with no upfront code plan, while plain prompts without a spec load spec.md (offering specialists or drafting a quick spec-&lt;slug&gt;.md with a refine, fresh-session handoff, or build-now choice). Every build runs behavior tests, repo checks, and one review + verified fix pass at the configured effort (none, low, medium, or high; optional review_model override; optional orchestrated build via build-orchestrated.md), then loads finalize.md to write a compact &lt;slug&gt;-result.md receipt, commit locally, and surface out-of-scope follow-ups.</title>
 <defs>
 <marker id="bd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="bd-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head soft" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -10,7 +10,7 @@
 <rect class="node" x="292.0" y="102.0" width="216" height="40" rx="2"/>
 <text class="n" x="400" y="127">Recon &amp; spec readiness</text>
 <rect class="node" x="292.0" y="184.0" width="216" height="40" rx="2"/>
-<text class="n" x="400" y="209">Shape spec (shape.md)</text>
+<text class="n" x="400" y="209">Draft spec (spec.md)</text>
 <rect class="node cap" x="306.0" y="266.0" width="188" height="40" rx="20"/>
 <text class="n" x="400" y="291">Spec ready / handoff</text>
 <rect class="node" x="300.0" y="348.0" width="200" height="40" rx="2"/>
@@ -47,7 +47,7 @@
 <g class="glyph" transform="translate(614 632)"><path d="M0 0h20l10 10v30H0z"/><path class="fold" d="M20 0v10h10z"/></g>
 <text class="sub" x="596" y="694">Follow-ups bullet</text>
 <path class="edge" d="M500.0 524 H540 Q552 524 552 512 V380 Q552 368 540 368 H502.0" marker-end="url(#bd-arrow)"/>
-<text class="k" x="546" y="446" transform="rotate(-90 546 446)">max_loops</text>
+<text class="k" x="546" y="446" transform="rotate(-90 546 446)">fix pass</text>
 <use href="#bd-person" class="glyph" transform="translate(88 196)"/>
 <path class="edge soft" d="M120 200 H290.0" marker-end="url(#bd-arrow-soft)"/>
 <text class="k" x="128" y="182">open questions</text>

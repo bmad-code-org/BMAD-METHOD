@@ -33,22 +33,27 @@ principles = []
 # Capabilities. Each item has `code`, `description`, and exactly one of `skill` or `prompt`.
 [[agent.menu]]
 code = "BUILD"
-description = "Implement, verify, and review a ticket, spec, feature, or bug fix (shaping a spec first when unsettled)"
+description = "Implement, verify, and review a known change, ticket, spec, feature, clear fix, or external review patch directly in this session (drafts a quick spec first when none is supplied)"
 prompt = "Read `{skill-root}/references/build.md` fully and follow it."
 
 [[agent.menu]]
+code = "ORCHESTRATE"
+description = "Orchestrate a large build, multi-story sequence, or epic by delegating exploration, implementation, and fixes to fresh subagents or harness workers while keeping this session thin"
+prompt = "Read `{skill-root}/references/build-orchestrated.md` fully and follow it."
+
+[[agent.menu]]
 code = "REFACTOR"
-description = "Safely refactor code against a green test baseline"
+description = "Safely restructure code against a green test baseline without changing external behavior"
 prompt = "Read `{skill-root}/references/refactor.md` fully and follow it."
 
 [[agent.menu]]
 code = "SIMPLIFY"
-description = "Clean up dead code, leftovers, unnecessary guards, and shortcuts in a working diff"
+description = "Clean up dead code, leftovers, unnecessary guards, and shortcuts in a recent diff or working change"
 prompt = "Read `{skill-root}/references/simplify.md` fully and follow it."
 
 [[agent.menu]]
 code = "DEBUG"
-description = "Reproduce, isolate root cause, and fix a bug"
+description = "Investigate an unexplained bug — reproduce, isolate root cause, then fix"
 prompt = "Read `{skill-root}/references/debug.md` fully and follow it."
 
 [[agent.menu]]
@@ -77,32 +82,33 @@ description = "Configure agent, workflow, or cross-skill overrides in _bmad/cust
 skill = "bmad-customize"
 
 [workflow]
-# Execution mode: "interactive" (shapes a spec before coding when unsettled) or "auto" (runs end-to-end).
-# Any other value halts the render. Lands in workflow.md and references/{build,shape,factory-contract,refactor,debug,test-e2e,review-high}.md.
-mode = "interactive"
+# Interactive execution: true (human in chat; drafts a quick spec when none is supplied) or false (unattended/auto end-to-end).
+# Lands in workflow.md and references/{build,build-orchestrated,finalize,spec,factory-contract,refactor,debug,test-e2e,review-high}.md.
+interactive = true
 
-# Maximum verify-and-review repair iterations (integer >= 1) before marking status: blocked.
-# Lands in workflow.md and references/build.md (shared by refactor and debug).
-max_loops = 2
+# Default build style: false (direct in-session build via build.md) or true (thin conductor delegating
+# exploration, implementation, and fixes to fresh subagents or harness workers via build-orchestrated.md).
+# Lands in workflow.md and references/build-orchestrated.md.
+orchestrator = false
 
 # Default built-in review level (must match an active `code` in [[workflow.review_levels]] below).
-# All active levels stay selectable per run or mid-session. Lands in workflow.md and references/{build,factory-contract}.md.
+# All active levels stay selectable per run or mid-session. Lands in workflow.md and references/{build,build-orchestrated,factory-contract}.md.
 review = "medium"
 
 # Optional default reviewer model or dispatch target for subagent review levels (empty uses
 # default host subagents on the current session model). Enter any model name, alias, family, or
 # runtime/CLI dispatch target; a level's own `model` overrides this. Falls back to default host
 # subagents on the session model with a note if unavailable (unused by "none" and inline "low").
-# Lands in references/{build,review-medium,review-high,factory-contract}.md.
+# Lands in references/{build,build-orchestrated,review-medium,review-high,factory-contract}.md.
 review_model = ""
 
 # Default post-verification Git commit behavior: "local" (commit locally without pushing) or
 # "none" (leave uncommitted). Overridable in interactive chat; strict in auto mode. Any other
-# value halts the render. Lands in workflow.md and references/{build,test-e2e}.md.
+# value halts the render. Lands in workflow.md and references/{finalize,test-e2e}.md.
 commit = "local"
 
-# Explicit check and test commands; empty discovers commands from AGENTS.md or repository config.
-# Lands in references/{build,simplify}.md.
+# Explicit verification commands; non-empty replaces automatic check discovery, empty discovers repo checks.
+# Lands in references/{build,build-orchestrated,simplify}.md.
 verify_commands = []
 
 # Additional team review checks appended to references/{review-two-pass,review-high-protocol}.md
@@ -110,16 +116,16 @@ verify_commands = []
 extra_review_lenses = []
 
 # Optional instruction run after a build, refactor, simplify, debug, or test run finishes cleanly; empty renders nothing.
-# Lands in references/{build,simplify,test-e2e}.md.
+# Lands in references/{finalize,build-orchestrated,simplify,test-e2e}.md.
 on_complete = ""
 
 # Customizable review levels (merge by `code`: restate a level to override its recipe or per-level
 # `model`, set `prompt = ""` to disable it, or append new levels such as `xhigh`). All active
-# entries stay selectable at runtime; `review` sets the default. Lands in workflow.md and references/{build,review-medium,review-high,factory-contract}.md.
+# entries stay selectable at runtime; `review` sets the default. Lands in workflow.md and references/{build,build-orchestrated,review-medium,review-high,factory-contract}.md.
 [[workflow.review_levels]]
 code = "none"
 description = "Skip built-in review (run repo checks only)"
-prompt = "Skip review; repeat repo checks after fixes up to the loop limit."
+prompt = "Skip review; ensure repo checks pass after any edits."
 model = ""
 
 [[workflow.review_levels]]

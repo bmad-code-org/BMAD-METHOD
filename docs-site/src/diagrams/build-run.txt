@@ -2,8 +2,8 @@ Diagram: The bmad-agent-dev run
 
 Main flow:
 1. Spec, ticket, or idea -> (inputs)
-2. Recon & spec readiness -> (unsettled idea)
-3. Shape spec (shape.md)
+2. Recon & spec readiness -> (no spec supplied)
+3. Draft spec (spec.md)
 4. Spec ready / handoff
 5. Implement & test
 6. Checks green? (decision gate)
@@ -12,10 +12,10 @@ Main flow:
 9. Built / blocked
 
 Direct shortcut:
-- Recon & spec readiness -> Implement & test: spec, ticket, or clear fix (skips shaping and drafts no upfront code plan; every build still honors your configured review effort)
+- Recon & spec readiness -> Implement & test: spec, ticket, or intent file (skips spec drafting and writes no upfront code plan; every build still honors your configured review effort)
 
 Human touchpoints:
-- You -> Shape spec (shape.md): open questions or any fitting installed specialist skill in a fresh chat
+- You -> Draft spec (spec.md): quick spec or open questions, or any fitting installed specialist skill in a fresh chat
 - You -> Spec ready / handoff: refine, fresh-session handoff (/bmad-agent-dev <spec-path>), or build now
 - Built / blocked -> You: you verify & mark done
 
@@ -27,7 +27,7 @@ Review & guardrails (feed into Bounded review; effort: none, low, medium, or hig
 
 Review outcomes and branches:
 - Pass: Bounded review -> Result receipt & commit -> Built / blocked
-- fix & re-verify: Bounded review -> Bounded review (fix verified in-scope defects and re-verify)
+- fix & re-verify: Bounded review -> Bounded review (fix confirmed in-scope defects in one pass and ensure checks pass)
 - discard noise: Bounded review -> No padding (adequate change needs no findings)
 - out-of-scope: Bounded review -> Follow-ups bullet (1-line summary note)
-- max_loops: Bounded review -> Implement & test (up to max_loops, else status: blocked)
+- fix pass: Bounded review -> Implement & test (one verified fix pass, else status: blocked)

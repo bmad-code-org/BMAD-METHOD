@@ -53,7 +53,7 @@ Work starts at the lowest level that holds it and moves up when it proves bigger
 | Status | Written by |
 |---|---|
 | `ready-for-dev`, `in-progress`, `built` | `bmad-agent-dev` as it works (`draft` and `in-review` remain supported for legacy `bmad-build` / `bmad-build-auto`) |
-| `blocked` | `bmad-agent-dev` when it halts or exhausts `max_loops`, with `blocked_reason` in the receipt/plan |
+| `blocked` | `bmad-agent-dev` when it halts on an unresolved blocker or check failure, with `blocked_reason` in the receipt/plan |
 | `done` | the user, or an orchestrator, through `tickets.py mark` |
 | `dropped` | `bmad-agent-po`, when the user says so |
 

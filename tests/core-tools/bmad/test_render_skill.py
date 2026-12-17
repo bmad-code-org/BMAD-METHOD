@@ -842,29 +842,40 @@ class RenderSkillTests(unittest.TestCase):
         folder = (ws.project.resolve() / "_bmad-output" / "initiative-checkout").as_posix()
         self.assertIn(f"{folder}/spec-<slug>.md", markdown)
         self.assertIn(f"{folder}/<slug>-result.md", markdown)
-        self.assertNotIn("no active initiative", markdown)
+        self.assertNotIn("no active ticket tree", markdown)
 
     def test_dev_agent_renders_each_pinned_mode(self):
-        for mode in ("interactive", "auto"):
-            for review in ("none", "low", "medium", "high"):
-                for review_model in ("", "alt-reviewer-model"):
-                    with self.subTest(mode=mode, review=review, review_model=review_model):
-                        ws = self._workspace()
-                        skill = self._skill(ws, "bmad-agent-dev")
-                        assignments = [f"workflow.mode={mode}", f"workflow.review={review}"]
-                        if review_model:
-                            assignments.append(f"workflow.review_model={review_model}")
-                        workflow = rs.render(ws.project, skill, assignments=assignments)
-                        self._assert_rendered(workflow, ws.project, "bmad-agent-dev")
+        for interactive in ("true", "false"):
+            for orchestrator in ("false", "true"):
+                for review in ("none", "low", "medium", "high"):
+                    for review_model in ("", "alt-reviewer-model"):
+                        with self.subTest(
+                            interactive=interactive,
+                            orchestrator=orchestrator,
+                            review=review,
+                            review_model=review_model,
+                        ):
+                            ws = self._workspace()
+                            skill = self._skill(ws, "bmad-agent-dev")
+                            assignments = [
+                                f"workflow.interactive={interactive}",
+                                f"workflow.orchestrator={orchestrator}",
+                                f"workflow.review={review}",
+                            ]
+                            if review_model:
+                                assignments.append(f"workflow.review_model={review_model}")
+                            workflow = rs.render(ws.project, skill, assignments=assignments)
+                            self._assert_rendered(workflow, ws.project, "bmad-agent-dev")
 
     def test_dev_agent_defaults_to_interactive_medium_review(self):
         ws = self._workspace()
         skill = self._skill(ws, "bmad-agent-dev")
         snap = rs.render(ws.project, skill).parent
         markdown = _markdown(snap)
-        self.assertIn("Spec Shaping (Interactive)", markdown)
+        self.assertIn("Draft Spec (Interactive)", markdown)
         self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", markdown)
         self.assertNotIn("Reviewer target:", markdown)
+        self.assertIn((snap / "references" / "finalize.md").as_posix(), markdown)
         self.assertIn((snap / "references" / "review-low.md").as_posix(), markdown)
         self.assertIn((snap / "references" / "review-medium.md").as_posix(), markdown)
         self.assertIn((snap / "references" / "review-two-pass.md").as_posix(), markdown)
@@ -1127,12 +1138,12 @@ class RenderSkillTests(unittest.TestCase):
         interactive_snap = rs.render(ws.project, skill).parent
         self.assertIn(
             "ON-COMPLETE-SENTINEL {project-root}",
-            (interactive_snap / "references" / "build.md").read_text(encoding="utf-8"),
+            (interactive_snap / "references" / "finalize.md").read_text(encoding="utf-8"),
         )
-        auto_snap = rs.render(ws.project, skill, assignments=["workflow.mode=auto"]).parent
+        auto_snap = rs.render(ws.project, skill, assignments=["workflow.interactive=false"]).parent
         self.assertIn(
             "ON-COMPLETE-SENTINEL {project-root}",
-            (auto_snap / "references" / "build.md").read_text(encoding="utf-8"),
+            (auto_snap / "references" / "finalize.md").read_text(encoding="utf-8"),
         )
 
     def test_installed_renderer_identity_change_publishes_a_new_generation(self):

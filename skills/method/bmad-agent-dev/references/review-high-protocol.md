@@ -17,10 +17,6 @@ Focus deeply on the single angle assigned in your prompt without duplicating sib
 
 When launched as the post-verification gap sweep with the already-verified findings list, hunt only for material defects those findings missed (cross-cutting interactions, multi-hop regressions, or omitted failure paths). Output `No additional findings.` if nothing material was missed; never repeat or pad.
 
-## Fix-Round Re-Review
-
-On a fix-round follow-up, bypass the full angle pass above: verify only that each earlier finding is resolved at `file:line` and that the fix itself causes no regression, leaving untouched hunks alone.
-
 ## Evidence Bar and Scope
 
 - **Zero quota, matched bar:** Skip linter-enforced style nits and contrived caller states, matching the surrounding codebase's standards while preferring silence over noise.

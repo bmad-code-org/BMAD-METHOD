@@ -80,7 +80,9 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_path = snap / "references" / "build.md"
-        shape_path = snap / "references" / "shape.md"
+        orchestrated_path = snap / "references" / "build-orchestrated.md"
+        finalize_path = snap / "references" / "finalize.md"
+        spec_path = snap / "references" / "spec.md"
         refactor_path = snap / "references" / "refactor.md"
         simplify_path = snap / "references" / "simplify.md"
         debug_path = snap / "references" / "debug.md"
@@ -94,7 +96,9 @@ class DevAgentRenderTests(unittest.TestCase):
 
         for p in (
             build_path,
-            shape_path,
+            orchestrated_path,
+            finalize_path,
+            spec_path,
             refactor_path,
             simplify_path,
             debug_path,
@@ -116,9 +120,11 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("Prefix replies with 💻.", wf_text)
         for omitted in ("Role:", "Identity:", "Style:", "Principles:"):
             self.assertNotIn(omitted, wf_text)
-        for p in (build_path, refactor_path, simplify_path, debug_path, test_e2e_path):
+        for p in (build_path, orchestrated_path, refactor_path, simplify_path, debug_path, test_e2e_path):
             self.assertIn(p.as_posix(), wf_text)
             self.assertNotIn((DEV_SKILL / "references" / p.name).as_posix(), wf_text)
+        self.assertIn("`ORCHESTRATE`:", wf_text)
+        self.assertIn("route general build, feature, or ticket requests to `BUILD`", wf_text)
         self.assertIn("bmad-code-review", wf_text)
         self.assertIn("bmad-walkthrough", wf_text)
         self.assertIn("bmad-retrospective", wf_text)
@@ -132,8 +138,11 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertNotIn("Autonomous mode:", wf_text)
 
         build_text = build_path.read_text(encoding="utf-8")
-        self.assertIn(shape_path.as_posix(), build_text)
-        self.assertNotIn((DEV_SKILL / "references" / "shape.md").as_posix(), build_text)
+        finalize_text = finalize_path.read_text(encoding="utf-8")
+        self.assertIn(spec_path.as_posix(), build_text)
+        self.assertNotIn((DEV_SKILL / "references" / "spec.md").as_posix(), build_text)
+        self.assertIn(finalize_path.as_posix(), build_text)
+        self.assertNotIn((DEV_SKILL / "references" / "finalize.md").as_posix(), build_text)
         self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", build_text)
         self.assertNotIn("(default:", build_text)
         self.assertNotIn("without silent downgrade", build_text)
@@ -142,21 +151,27 @@ class DevAgentRenderTests(unittest.TestCase):
         for ref_path in (review_low_path, review_medium_path, review_high_path):
             self.assertIn(ref_path.as_posix(), build_text)
             self.assertNotIn((DEV_SKILL / "references" / ref_path.name).as_posix(), build_text)
-        self.assertIn("up to 2 cycles", build_text)
-        self.assertIn("<slug>-result.md", build_text)
+        self.assertIn("re-run verification checks and ensure they pass", build_text)
+        self.assertNotIn("max_loops", build_text)
+        self.assertIn("Discover and run the repo's relevant verification checks", build_text)
+        self.assertNotIn("Run these configured verification commands", build_text)
+        self.assertIn("<slug>-result.md", finalize_text)
+        self.assertIn("**Review Record:**", finalize_text)
+        self.assertIn("interactive: true", finalize_text)
+        self.assertNotIn("done_checkpoint", finalize_text)
         self.assertNotIn("LIGHT", build_text)
         self.assertNotIn("HEAVY", build_text)
         # Progressive disclosure and unused branches compiled out.
         self.assertNotIn("Reviewer target:", build_text)
         self.assertNotIn("PLAUSIBLE", build_text)
         self.assertNotIn("factory-contract.md", build_text)
+        self.assertNotIn("factory-contract.md", finalize_text)
         self.assertNotIn("Ruling:", build_text)
-        self.assertNotIn("Always include these configured commands", build_text)
 
-        shape_text = shape_path.read_text(encoding="utf-8")
-        self.assertIn("spec-<slug>.md", shape_text)
-        self.assertIn(build_path.as_posix(), shape_text)
-        self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), shape_text)
+        spec_text = spec_path.read_text(encoding="utf-8")
+        self.assertIn("spec-<slug>.md", spec_text)
+        self.assertIn(build_path.as_posix(), spec_text)
+        self.assertNotIn((DEV_SKILL / "references" / "build.md").as_posix(), spec_text)
 
         low_text = review_low_path.read_text(encoding="utf-8")
         self.assertIn(review_two_pass_path.as_posix(), low_text)
@@ -190,7 +205,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("Confirm the scenario list", e2e_text)
         self.assertNotIn("factory-contract.md", e2e_text)
 
-    def test_active_initiative_resolves_in_workflow_build_and_shape(self):
+    def test_active_initiative_resolves_in_workflow_build_and_spec(self):
         (self.project / "_bmad" / "custom" / "config.user.toml").write_text(
             '[core]\nactive_initiative = "initiative-checkout"\n',
             encoding="utf-8",
@@ -201,46 +216,54 @@ class DevAgentRenderTests(unittest.TestCase):
 
         expected = (self.project.resolve() / "_bmad-output" / "initiative-checkout").as_posix()
         wf_text = workflow.read_text(encoding="utf-8")
-        build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
-        shape_text = (snap / "references" / "shape.md").read_text(encoding="utf-8")
-        self.assertIn(f"Ticket tree: `{expected}`", wf_text)
-        self.assertNotIn("no active initiative", wf_text)
-        self.assertIn(f"`{expected}/<slug>-result.md`", build_text)
-        self.assertIn(f"`{expected}/spec-<slug>.md`", shape_text)
+        finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
+        spec_text = (snap / "references" / "spec.md").read_text(encoding="utf-8")
+        self.assertIn(f"Active ticket tree and output folder: `{expected}`", wf_text)
+        self.assertNotIn("no active ticket tree", wf_text)
+        self.assertIn(f"`{expected}/<slug>-result.md`", finalize_text)
+        self.assertIn(f"`{expected}/deferred-work.md`", finalize_text)
+        self.assertIn(f"`{expected}/spec-<slug>.md`", spec_text)
 
-    def test_auto_mode_strips_interactive_branches_and_shape_reference(self):
-        workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.mode=auto"])
+    def test_auto_mode_strips_interactive_branches_and_spec_reference(self):
+        workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"])
         snap = workflow.parent
         self._assert_clean_snapshot(snap)
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
         refactor_text = (snap / "references" / "refactor.md").read_text(encoding="utf-8")
         debug_text = (snap / "references" / "debug.md").read_text(encoding="utf-8")
         e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
-        shape_path = snap / "references" / "shape.md"
+        spec_path = snap / "references" / "spec.md"
+        orchestrated_path = snap / "references" / "build-orchestrated.md"
         factory_path = snap / "references" / "factory-contract.md"
         factory_text = factory_path.read_text(encoding="utf-8")
 
-        # Auto mode omits interactive-only shape.md and includes auto-only factory-contract.md.
-        self.assertFalse(shape_path.exists())
+        # Child-worker non-interactive mode (orchestrator=false) omits both spec.md and build-orchestrated.md.
+        self.assertFalse(spec_path.exists())
+        self.assertFalse(orchestrated_path.exists())
         self.assertTrue(factory_path.is_file())
         self.assertIn("Autonomous mode: skip greetings", wf_text)
+        self.assertNotIn("`ORCHESTRATE`:", wf_text)
+        self.assertIn("route build, feature, or ticket requests to `BUILD` directly", wf_text)
         self.assertNotIn("Pragmatic senior engineer:", wf_text)
         self.assertNotIn("Prefix replies with", wf_text)
-        self.assertNotIn("No request:", wf_text)
+        self.assertNotIn("When invoked with no request", wf_text)
         self.assertNotIn("offer setup", wf_text)
 
-        # Build auto mode: factory contract linked in Section 1, no interactive shaping or pauses.
+        # Build auto mode: factory contract linked in Section 1, no interactive spec drafting or pauses.
         sec1, _, _ = build_text.partition("## 2. Implement and Test")
         self.assertIn(factory_path.as_posix(), sec1)
         self.assertIn("Ruling:", build_text)
         self.assertIn("plan_checkpoint", build_text)
-        self.assertNotIn("shape.md", build_text)
+        self.assertNotIn("spec.md", build_text)
         self.assertNotIn("stop and ask", build_text)
-        self.assertNotIn("deferred-work.md", build_text)
         self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", build_text)
-        self.assertNotIn("if the user asks to leave changes uncommitted", build_text)
+        self.assertIn("interactive: false", finalize_text)
+        self.assertIn("done_checkpoint", finalize_text)
+        self.assertIn(factory_path.as_posix(), finalize_text)
+        self.assertNotIn("if the user asks to leave changes uncommitted", finalize_text)
 
         # High review reference emits auto-mode unverified_risks handling.
         high_text = (snap / "references" / "review-high.md").read_text(encoding="utf-8")
@@ -250,6 +273,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertTrue(factory_text.strip())
         self.assertIn('"result":', factory_text)
         self.assertIn("Spec checkpoint", factory_text)
+        self.assertIn("interactive: false", factory_text)
         self.assertIn("review: medium", factory_text)
         self.assertNotIn("review_model:", factory_text)
 
@@ -257,7 +281,7 @@ class DevAgentRenderTests(unittest.TestCase):
         for name, text in (("refactor", refactor_text), ("debug", debug_text), ("test-e2e", e2e_text)):
             with self.subTest(reference=name):
                 self.assertIn(factory_path.as_posix(), text)
-                self.assertNotIn('workflow.mode == "interactive"', text)
+                self.assertNotIn("workflow.interactive", text)
                 self.assertNotIn("ask before", text)
                 self.assertNotIn("stop and ask", text)
                 self.assertNotIn("wait for confirmation", text)
@@ -292,8 +316,10 @@ class DevAgentRenderTests(unittest.TestCase):
                 ):
                     self.assertTrue((snap / "references" / ref_name).is_file())
                 self.assertIn("## 3. Verify and Review\n", build_text)
-                self.assertIn("**Review Record:**", build_text)
-                self.assertIn("**Incidental bugs:**", build_text)
+                self.assertIn("## 4. Finalize\n", build_text)
+                self.assertIn("**Out-of-scope findings:**", build_text)
+                finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
+                self.assertIn("**Review Record:**", finalize_text)
 
     def test_global_and_per_level_review_model_overrides(self):
         # Global review_model applies to medium and high (not none or low), including review-high.md and auto checkpoints.
@@ -303,7 +329,7 @@ class DevAgentRenderTests(unittest.TestCase):
                     self.project,
                     DEV_SKILL,
                     assignments=[
-                        "workflow.mode=auto",
+                        "workflow.interactive=false",
                         "workflow.review=high",
                         f'workflow.review_model="{review_model}"',
                     ],
@@ -350,7 +376,7 @@ class DevAgentRenderTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        snap = rs.render(self.project, DEV_SKILL, assignments=["workflow.mode=auto"]).parent
+        snap = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"]).parent
         self._assert_clean_snapshot(snap)
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
         med_text = (snap / "references" / "review-medium.md").read_text(encoding="utf-8")
@@ -384,7 +410,7 @@ class DevAgentRenderTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        snap = rs.render(self.project, DEV_SKILL, assignments=["workflow.mode=auto"]).parent
+        snap = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"]).parent
         self._assert_clean_snapshot(snap)
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
         factory_text = (snap / "references" / "factory-contract.md").read_text(encoding="utf-8")
@@ -413,21 +439,21 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("must keep at least one active review level", res_empty.stdout)
 
     def test_commit_selector(self):
-        # workflow.commit: local vs none across interactive (overridable default) and auto (strict)
-        for mode in ("interactive", "auto"):
+        # workflow.commit: local vs none across interactive (overridable default) and non-interactive (strict)
+        for interactive in ("true", "false"):
             for commit in ("local", "none"):
-                with self.subTest(mode=mode, commit=commit):
+                with self.subTest(interactive=interactive, commit=commit):
                     wf = rs.render(
                         self.project,
                         DEV_SKILL,
-                        assignments=[f"workflow.mode={mode}", f"workflow.commit={commit}"],
+                        assignments=[f"workflow.interactive={interactive}", f"workflow.commit={commit}"],
                     )
                     snap = wf.parent
                     self._assert_clean_snapshot(snap)
-                    for ref in ("build.md", "test-e2e.md"):
+                    for ref in ("finalize.md", "test-e2e.md"):
                         txt = (snap / "references" / ref).read_text(encoding="utf-8")
                         self.assertNotIn("(default", txt.lower())
-                        if mode == "interactive":
+                        if interactive == "true":
                             if commit == "local":
                                 self.assertIn("leave", txt.lower())
                                 self.assertIn("commit locally", txt.lower())
@@ -441,12 +467,47 @@ class DevAgentRenderTests(unittest.TestCase):
                                 self.assertIn("uncommitted in the working tree", txt)
                                 self.assertNotIn("commit locally", txt.lower())
 
-    def test_max_loops_and_optional_overrides(self):
+    def test_orchestrator_selector_and_anti_recursion(self):
+        # Default interactive + orchestrator=true defaults routing to ORCHESTRATE while keeping BUILD available.
+        wf_int = rs.render(self.project, DEV_SKILL, assignments=["workflow.orchestrator=true"])
+        snap_int = wf_int.parent
+        self._assert_clean_snapshot(snap_int)
+        wf_int_text = wf_int.read_text(encoding="utf-8")
+        orch_int_path = snap_int / "references" / "build-orchestrated.md"
+        self.assertTrue(orch_int_path.is_file())
+        self.assertIn("route general build, feature, ticket, or epic requests to `ORCHESTRATE`", wf_int_text)
+        self.assertIn(orch_int_path.as_posix(), wf_int_text)
+        orch_int_text = orch_int_path.read_text(encoding="utf-8")
+        self.assertIn((snap_int / "references" / "spec.md").as_posix(), orch_int_text)
+        self.assertIn((snap_int / "references" / "finalize.md").as_posix(), orch_int_text)
+        self.assertIn("workflow.interactive=false", orch_int_text)
+        self.assertIn("workflow.orchestrator=false", orch_int_text)
+        self.assertNotIn("factory-contract.md", orch_int_text)
+
+        # Unattended orchestrator (interactive=false, orchestrator=true) keeps ORCHESTRATE + factory-contract.md.
+        wf_auto = rs.render(
+            self.project,
+            DEV_SKILL,
+            assignments=["workflow.interactive=false", "workflow.orchestrator=true"],
+        )
+        snap_auto = wf_auto.parent
+        self._assert_clean_snapshot(snap_auto)
+        wf_auto_text = wf_auto.read_text(encoding="utf-8")
+        orch_auto_path = snap_auto / "references" / "build-orchestrated.md"
+        self.assertTrue(orch_auto_path.is_file())
+        self.assertFalse((snap_auto / "references" / "spec.md").exists())
+        self.assertIn("`ORCHESTRATE`:", wf_auto_text)
+        self.assertIn("route general build, feature, ticket, or epic requests to `ORCHESTRATE`", wf_auto_text)
+        orch_auto_text = orch_auto_path.read_text(encoding="utf-8")
+        self.assertIn((snap_auto / "references" / "factory-contract.md").as_posix(), orch_auto_text)
+        self.assertNotIn("spec.md", orch_auto_text)
+
+    def test_optional_overrides(self):
         workflow = rs.render(
             self.project,
             DEV_SKILL,
             assignments=[
-                "workflow.max_loops=4",
+                "workflow.orchestrator=true",
                 'workflow.verify_commands=["uv run ruff check", "uv run pytest -q"]',
                 'workflow.extra_review_lenses=["**Tenant isolation:** enforce tenant_id on all SQL queries."]',
                 "workflow.on_complete=Post build summary to #releases.",
@@ -465,6 +526,8 @@ class DevAgentRenderTests(unittest.TestCase):
 
         wf_text = workflow.read_text(encoding="utf-8")
         build_text = (snap / "references" / "build.md").read_text(encoding="utf-8")
+        orch_text = (snap / "references" / "build-orchestrated.md").read_text(encoding="utf-8")
+        finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
         simplify_text = (snap / "references" / "simplify.md").read_text(encoding="utf-8")
         e2e_text = (snap / "references" / "test-e2e.md").read_text(encoding="utf-8")
         two_pass_text = (snap / "references" / "review-two-pass.md").read_text(encoding="utf-8")
@@ -479,14 +542,16 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("- **Style:** Terse bullet points.", wf_text)
         self.assertIn("**Principles:**\n\n- Never skip database migration rollbacks.", wf_text)
 
-        self.assertIn("up to 4 cycles", build_text)
-        for txt in (build_text, simplify_text):
+        for txt in (build_text, orch_text, simplify_text):
             self.assertIn("- `uv run ruff check`", txt)
             self.assertIn("- `uv run pytest -q`", txt)
-        self.assertIn("Always include these configured commands", build_text)
-        self.assertIn("Discover and run the repo's lint", build_text)
-        for txt in (build_text, simplify_text, e2e_text):
+        # Non-empty verify_commands replaces automatic check discovery cleanly.
+        self.assertIn("Run these configured verification commands", build_text)
+        self.assertNotIn("Discover and run the repo's relevant verification checks", build_text)
+        self.assertNotIn("Re-run the repo's affected verification checks", simplify_text)
+        for txt in (finalize_text, orch_text, simplify_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
+        self.assertNotIn("Post build summary to #releases.", build_text)
 
         for txt in (two_pass_text, high_proto_text):
             self.assertIn("## Project checks", txt)
@@ -524,7 +589,10 @@ class DevAgentRenderTests(unittest.TestCase):
 
     def test_invalid_selectors_halt_deterministically(self):
         cases = (
-            ("workflow.mode=turbo", "workflow.mode must be interactive or auto, not turbo"),
+            ("workflow.interactive=turbo", "invalid TOML value"),
+            ('workflow.interactive="auto"', "must be bool"),
+            ("workflow.orchestrator=yes", "invalid TOML value"),
+            ('workflow.orchestrator="parallel"', "must be bool"),
             ("workflow.review=auto", "workflow.review must be one of none, low, medium, high, not auto"),
             ("workflow.review=quick", "workflow.review must be one of none, low, medium, high, not quick"),
             ("workflow.review=thorough", "workflow.review must be one of none, low, medium, high, not thorough"),
@@ -532,9 +600,6 @@ class DevAgentRenderTests(unittest.TestCase):
             ("workflow.review=cross-model", "workflow.review must be one of none, low, medium, high, not cross-model"),
             ("workflow.review=xhigh", "workflow.review must be one of none, low, medium, high, not xhigh"),
             ("workflow.commit=push", "workflow.commit must be local or none, not push"),
-            ("workflow.max_loops=0", "workflow.max_loops must be at least 1, not 0"),
-            ("workflow.max_loops=-1", "workflow.max_loops must be at least 1, not -1"),
-            ("workflow.max_loops=many", "invalid TOML value"),
         )
         for assignment, expected in cases:
             with self.subTest(assignment=assignment):

@@ -1,11 +1,11 @@
 ---
 title: 'Build a Change'
-description: Use bmad-agent-dev (Amelia) to shape a spec when needed, build directly from specs or clear fixes, verify and review per your settings, and emit compact result receipts.
+description: Use bmad-agent-dev (Amelia) to draft a quick spec when needed, build directly from specs or tickets, verify and review per your settings, and emit compact result receipts.
 sidebar:
   order: 2
 ---
 
-The core implementation skill is `bmad-agent-dev` (Amelia). Give her a ticket, spec, issue link, or plain-English request and she inspects your live code first, skips upfront code planning whenever the spec or fix is clear, shapes a concise spec with you when unticketed behavior is unsettled, implements with behavior tests, runs your configured review pass, records truthful AC proof in a compact `<slug>-result.md` receipt, and commits locally.
+The core implementation skill is `bmad-agent-dev` (Amelia). Give her a ticket, spec, issue link, or plain-English request and she inspects your code first, builds directly from specs or tickets without upfront code planning, drafts a quick spec with you when no spec is supplied, implements with behavior tests, runs your configured review pass, records truthful AC proof in a compact `<slug>-result.md` receipt, and commits locally.
 
 :::note[Compatibility aliases]
 `bmad-build` and `bmad-build-auto` remain installed as deprecated compatibility aliases that users, wrapper skills, and orchestrators (including `bmad-loop`) can still invoke by name (both emitting a one-line notice pointing to `bmad-agent-dev`). New sessions and docs should invoke `bmad-agent-dev` directly, where all dev capabilities (`BUILD`, `SIMPLIFY`, `REFACTOR`, `DEBUG`, `TEST`, `REVIEW`, `WALKTHROUGH`, `RETRO`) live.
@@ -23,7 +23,7 @@ For a tiny edit you are comfortable reviewing yourself (like fixing a typo), ski
 
 ### 1. Start a Fresh Chat
 
-Open a **fresh chat** in your AI coding tool. Reusing a long conversation from another task mixes unrelated context and degrades both spec shaping and code review.
+Open a **fresh chat** in your AI coding tool. Reusing a long conversation from another task mixes unrelated context and degrades both spec drafting and code review.
 
 ### 2. Give Amelia Your Input
 
@@ -45,26 +45,26 @@ Describe what you want, paste an issue link, point to a `spec-*.md` or user inte
 /bmad-agent-dev auto ticket 2.3 review=high
 ```
 
-You can steer a single run in plain words or explicit options: `auto` / `unattended`, `max_loops=<n>`, `review=none|low|medium|high` (or any custom `review_levels` code), `review_model=<target>`, and `commit=local|none`.
+You can steer a single run in plain words or explicit options: `auto` / `unattended`, `orchestrate` (or `orchestrator=true|false`), `review=none|low|medium|high` (or any custom `review_levels` code), `review_model=<target>`, and `commit=local|none`.
 
 ### 3. Recon and Spec Readiness (No Upfront Code Plans)
 
-Amelia reads any named ticket (`tickets.py find <ref>`), story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, or user intent file, `AGENTS.md`, linked `context:`/`companions:`, and triggered repo-native contracts (`CONTRIBUTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`). She traces live callers and seams first, then separates **spec readiness** from **review rigor**:
+Amelia reads any named ticket (`tickets.py find <ref>`), story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, or intent file, linked `context:`/`companions:`, plus `TESTING.md` and any relevant repo guides (`ARCHITECTURE.md`, `DESIGN.md`) if present. She traces callers and contracts first, then separates **spec readiness** from **review rigor**:
 
 | Input state | What Amelia does | Files written |
 | --- | --- | --- |
-| **Ticket, story, `spec-*.md`, or user intent file** | Skips shaping and drafts **no upfront code plan**; pauses only if live code contradicts the spec or material ambiguities remain, then implements directly | Compact `<slug>-result.md` receipt at completion (spec/ticket stays immutable) |
-| **Clear unticketed request (nothing material to guess)** | No questions needed; implements directly with a regression test, repo checks, and your configured review pass | None in `_bmad-output/` (local commit + concise chat summary) |
-| **Unticketed request requiring material decisions** (`interactive`) | Loads `references/shape.md`: offers any fitting installed specialist skill if deeper discovery/slicing/UX/architecture fits better, runs a code-grounded Q&A with recommended defaults, writes `spec-<slug>.md`, and waits for your explicit go-ahead | `spec-<slug>.md` (input) + `spec-<slug>-result.md` (output after build) |
+| **Ticket, story, `spec-*.md`, or user intent file** | Builds directly without an upfront code plan; pauses only if the code contradicts the spec or material requirements are open | Compact `<slug>-result.md` receipt at completion (spec/ticket stays immutable) |
+| **Plain prompt with no ticket or spec** (`interactive`) | Loads `references/spec.md`: offers any fitting specialist skill if deeper discovery/slicing/UX/architecture fits better, skips Q&A when already clear (or asks concise defaults when open), writes `spec-<slug>.md`, and waits for your go-ahead | `spec-<slug>.md` (input) + `spec-<slug>-result.md` (output after build) |
+| **Clear unambiguous prompt** (`auto`) | Proceeds directly to implementation without pausing | Local commit + summary (`status: blocked` if ambiguous) |
 
 In `auto` mode, an ungrounded or ambiguous prompt with no ticket or spec halts cleanly with `status: blocked` and `blocked_reason`.
 
-### 4. Shape a Spec When Unsettled (Interactive Only)
+### 4. Draft a Quick Spec (Interactive Only)
 
-When `references/shape.md` runs, Amelia never edits source or test files until you explicitly tell her to build:
+When `references/spec.md` runs, Amelia never edits source or test files until you explicitly tell her to build:
 
 1. **Scope check:** If recon shows the work needs deeper discovery, multi-story slicing, UX/design, architecture, or stress-testing first, she says so plainly and lets you choose between a fresh chat with a fitting installed specialist skill or scoping a single bounded slice with her.
-2. **Code-grounded questions:** She asks only the high-leverage unresolved decisions as a short numbered list with concrete recommended defaults grounded in live code.
+2. **Code-grounded clarification:** If no material decisions are open, she skips questions and writes a brief spec straight away; otherwise she asks only the high-leverage unresolved decisions as a short numbered list with concrete recommended defaults grounded in the code.
 3. **Spec and Ready Fork:** Once unresolved decisions clear, she writes a concise `spec-<slug>.md` (`## Intent & Invariants`, `## Requirements`, `## Verification` — no file-level code essay) and offers three explicit choices:
    - **Keep refining** anything in the spec
    - **Fresh-session handoff (recommended after a long discussion):** prints a copy-ready `/bmad-agent-dev <spec-path>` command and stops without editing code
@@ -74,19 +74,20 @@ When `references/shape.md` runs, Amelia never edits source or test files until y
 
 Before editing, Amelia records the full `HEAD` SHA as `baseline_revision` (calling `tickets.py mark <ref> in-progress --baseline <sha>` for ticketed work, keeping ticket files, `spec-*.md`, and user-supplied intent files immutable). She reuses existing seams without refactoring unrelated legacy debt and writes behavior tests at public seams without weakening prior tests.
 
-Every `BUILD`, `DEBUG`, and `REFACTOR` run executes up to `max_loops` (default `2`) verification and review cycles using the requested review level (or your configured `workflow.review` default):
+Every `BUILD`, `ORCHESTRATE`, `DEBUG`, and `REFACTOR` run executes repo checks and one review + verified fix pass using the requested review level (or your configured `workflow.review` default):
 
-- **Deterministic repo checks:** Runs `verify_commands` or repository check, lint, type, and test commands from `AGENTS.md` or project config plus cumulative tests.
-- **Bounded review (`review`, `review_levels`, and `review_model`):** All active levels in `[[workflow.review_levels]]` remain selectable per run or mid-session while `workflow.review` sets the default (`medium`): `medium` dispatches fresh pointer-only reviewer subagent(s) scaled to the change's size, risk, and distinct subsystems (cold diff Pass 1 before spec/standards Pass 2, with zero finding quotas); `low` runs a fast inline two-pass review (zero subagents); `high` runs 4 parallel mechanical finders (2 cold + 2 contract/verification), recall-first 3-state verification, and 1 clean-slate gap sweep; `none` skips review for throwaway spikes or external orchestrators. Customize levels by `code` (including per-level `model` targets, disabling a level, or adding new levels such as `xhigh`), or set top-level `workflow.review_model` (empty default uses default host subagents on the session model) to any model name, alias, family, or runtime/CLI dispatch target. Subtle confirmed findings are reproduced with a failing test before adding defensive guards, and follow-up passes scope re-review to only the fix diff and prior findings. Run Amelia's dedicated `SIMPLIFY` command anytime for a post-build cleanup pass.
-- **Exhausted loops:** If checks stay red or confirmed review defects remain after `max_loops`, Amelia records `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (with failing output) and stops.
+- **Deterministic repo checks:** Runs configured `verify_commands` (replacing automatic discovery when set) or discovers and runs the repo's relevant verification checks.
+- **Bounded review (`review`, `review_levels`, and `review_model`):** All active levels in `[[workflow.review_levels]]` remain selectable per run or mid-session while `workflow.review` sets the default (`medium`): `medium` dispatches fresh pointer-only reviewer subagent(s) scaled to the change's size, risk, and distinct subsystems (cold diff Pass 1 before spec/standards Pass 2, with zero finding quotas); `low` runs a fast inline two-pass review (zero subagents); `high` runs 4 parallel mechanical finders (2 cold + 2 contract/verification), recall-first 3-state verification, and 1 clean-slate gap sweep; `none` skips review for throwaway spikes or external orchestrators. Customize levels by `code` (including per-level `model` targets, disabling a level, or adding new levels such as `xhigh`), or set top-level `workflow.review_model` (empty default uses default host subagents on the session model) to any model name, alias, family, or runtime/CLI dispatch target. Confirmed in-scope findings are fixed in one pass (with regression tests for subtle defects), followed by re-running verification checks and ensuring they pass. Run Amelia's dedicated `SIMPLIFY` command anytime for a post-build cleanup pass.
+- **Unresolved failures:** If verification checks still fail on an unresolved root cause after fixing, Amelia stops and reports the failure (recording `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` in non-interactive runs).
+- **Orchestrated builds (`ORCHESTRATE` / `workflow.orchestrator`):** Pass `orchestrate` (or set `orchestrator = true`) for a large story, multi-story sequence, or epic so Amelia stays thin as a conductor (`references/build-orchestrated.md`) — delegating exploration, fresh worker sessions/subagents (in isolated worktrees with a merger subagent on unblocked DAG frontiers), and post-review fixes while tracking progress and rolled-up AC proof in a durable `<stem>-result.md` receipt kept for `bmad-retrospective`. On multi-item runs, `low`/`medium` review runs once over the integration branch; `high` runs per-item review gates plus a final whole-branch review.
 
 For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).
 
 ### 6. Result Receipt, Commit, and Inspect
 
-Whenever building against a ticket, `spec-*.md`, or user intent file, Amelia writes a compact `<slug>-result.md` receipt (beside local input files, or under `{initiative_folder}/` for remote inputs; resuming a legacy `*-plan.md` updates that file cleanly):
+Whenever building against a ticket, `spec-*.md`, or user intent file, Amelia writes a compact `<slug>-result.md` receipt (beside tickets or specs inside `{initiative_folder}/`, or under `{initiative_folder}/` for repo docs outside the output folder and remote inputs; resuming an existing `*-plan.md` updates that file cleanly):
 
-- **Frontmatter:** `title`, `ticket`, `status: built` (or `blocked` with `blocked_reason`), `mode`, `review`, optional `review_model` (when set on `medium` or `high`), and `baseline_revision`
+- **Frontmatter:** `title`, `ticket`, `status: built` (or `blocked` with `blocked_reason`), `interactive`, `review`, optional `review_model` (when set on `medium` or `high`), and `baseline_revision`
 - **`## Verification & AC Proof`:** `| ID | Implementation (file:line) | Executed Test / Command | Observed Result |` citing every traced ID verbatim with post-edit evidence (marking unrun slow/external suites `NOT VERIFIED`)
 - **`## Review`:** Review effort, reviewer model (when overridden on `medium` or `high`), verdict, and any 1-line pushbacks (when `review != "none"`)
 
@@ -105,9 +106,9 @@ If a commit causes unexpected problems, use `git revert HEAD` to undo it cleanly
 
 To add dedicated API, E2E, or broader test suites after implementation, see [Test Completed Work](test-completed-work.md).
 
-## Incidental Pre-Existing Bugs and Follow-Ups
+## Out-of-Scope Findings and Follow-Ups
 
-Amelia fixes every verified in-scope defect during the run without hunting through untouched code. Only if tracing a caller genuinely exposes a high-impact pre-existing bug outside scope, interactive runs ask whether you want to ignore it, record it for later (in `<slug>-result.md` or `deferred-work.md`), fix it now, or open a follow-up stacked PR; `auto` runs never expand scope and log it as a 1-line `Follow-ups:` bullet in `<slug>-result.md` and the closing summary (using `tickets.py note` when a later ticket in the same epic depends on a seam decision).
+Amelia fixes every verified in-scope defect during the run without hunting through untouched code or interrupting mid-build. When coding or review surfaces out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas), interactive runs list them as 1-line `Follow-ups:` at the end and ask whether to tackle any next, append them to `{initiative_folder}/deferred-work.md`, or ignore them; `auto` runs append real ones to `{initiative_folder}/deferred-work.md` and list them in `<slug>-result.md` and the closing summary (using `tickets.py note` when a later ticket depends on an interface or design decision).
 
 ## When to Plan First
 
@@ -124,7 +125,7 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 
 | Skill | Purpose | Produces |
 | --- | --- | --- |
-| `bmad-agent-dev` | Shape a spec when needed, implement, test, and review any change or story interactively or in `auto` mode (this page) | `spec-<slug>.md` (when shaped), code, tests, `<slug>-result.md`, local commit |
+| `bmad-agent-dev` | Draft a quick spec when needed, implement, test, and review any change or story interactively or in `auto` mode (this page) | `spec-<slug>.md` (when drafted), code, tests, `<slug>-result.md`, local commit |
 | `bmad-code-review` | Review any diff, PR, or branch with `quick` or `thorough` review ([Review a Change](./review-a-change.md)) | Triaged findings, `## Code Review` record, optional fixes |
 | `bmad-walkthrough` | Walk through a commit, PR, file, or directory step by step ([Walk Through a Change](./walk-through-a-change.md)) | Guided walkthrough and optional notes |
 | `bmad-agent-po` | Replan after a mid-flight scope change ([Learn and Adjust](../learn/learn-and-adjust.md#a-change-mid-flight)) | Updated requirements and stories |
@@ -132,4 +133,4 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 
 ## Tailoring Builds
 
-Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`mode`, `max_loops`, `review`, `review_model`, `review_levels`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`). See [Customize BMad](../customize/customize-bmad.md).
+Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`interactive`, `orchestrator`, `review`, `review_model`, `review_levels`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`). See [Customize BMad](../customize/customize-bmad.md).

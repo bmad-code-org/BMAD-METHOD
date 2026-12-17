@@ -32,7 +32,7 @@ Sorting requirements by blast radius replaces "what vs. how": keep cross-child s
 | **UX contract** | `DESIGN.md` visual tokens, navigation, shared primitives, accessibility floor | Per-screen flows, field microcopy, HTML mockups (`ux-epic`) |
 | **Architecture** | Service boundaries, entity ownership, auth/tenancy/audit, Contract Index | Table columns, exact API payloads, component state trees (`arch-epic`) |
 
-Facilitation adapts via one Spine Preamble: child runs inherit the parent and ask only for deltas, standalone epics run an automatic Mini-Spine header, and standalone `bmad-agent-dev` builds directly on clear fixes or shapes a concise `spec-<slug>.md` first when behavior is unsettled.
+Facilitation adapts via one Spine Preamble: child runs inherit the parent and ask only for deltas, standalone epics run an automatic Mini-Spine header, and standalone `bmad-agent-dev` builds directly from supplied specs or tickets or drafts a quick `spec-<slug>.md` first when no spec is supplied.
 
 ## Upward promotion & ripples
 

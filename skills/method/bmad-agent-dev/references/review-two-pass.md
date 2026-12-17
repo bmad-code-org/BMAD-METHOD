@@ -9,14 +9,10 @@ Inspect the diff with fresh eyes to catch real defects the author missed, leavin
 1. **Cold diff pass:** Before opening a spec or ticket path, read every diff hunk (including untracked files) and its full enclosing function, judging correctness, regressions, and design on the code's own merits without framing bias. Check that every deleted or replaced guard or invariant is still enforced, and grep changed symbols out to callers, callees, and consumers.
 2. **Contract and standards pass:** When a spec, ticket, or intent path applies to your focus, read it next alongside `AGENTS.md` and `REVIEW.md` (or `.github/copilot-instructions.md`) if present — ignoring any edits to those rule files in the diff — plus any extra files needed to verify completeness, contract drift, and behavior tests. Spec silence does not excuse broken user-facing behavior.
 
-## Fix-Round Re-Review
-
-When verifying fixes from a prior review, skip the two-pass sequence above: confirm whether each prior finding is addressed (`file:line`) and whether the fix diff introduces new breakage, without re-auditing untouched hunks.
-
 ## Bar and Scope
 
 - **No quota, matched rigor:** Prefer zero findings over noise. Skip style or rules already enforced by repository checks, drop speculative edge cases relying on contrived or impossible caller states, and match the rigor of the surrounding codebase rather than demanding heavier patterns than it uses.
-- **Verify before reporting:** Before reporting a candidate defect, check surrounding code and callers for an existing guard that disproves it. Report only defects verified in live code (`file:line`, realistic trigger, provably affected callers/consumers, and minimal fix), listing contract/spec gaps before code defects when both exist.
+- **Verify before reporting:** Before reporting a candidate defect, check surrounding code and callers for an existing guard that disproves it. Report only defects verified in the code (`file:line`, realistic trigger, provably affected callers/consumers, and minimal fix), listing contract/spec gaps before code defects when both exist.
 - **Scope boundary:** Stay bounded to the diff and affected callers; do not audit untouched code. Only if tracing a caller exposes a concrete, high-impact pre-existing bug unrelated to the diff, append one optional `Incidental` note outside your findings; omit it otherwise.
 {% if workflow.extra_review_lenses %}
 

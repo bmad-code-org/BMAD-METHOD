@@ -32,7 +32,7 @@
     "should_trigger": true
   },
   {
-    "query": "the build of ticket 1.4 is blocked after max_loops, what do I do now?",
+    "query": "the build of ticket 1.4 is blocked on a failing test, what do I do now?",
     "should_trigger": true
   },
   {
@@ -44,7 +44,7 @@
     "should_trigger": true
   },
   {
-    "query": "run story 1.3 unattended with max_loops=3 and commit locally when green",
+    "query": "run story 1.3 unattended and commit locally when green",
     "should_trigger": true
   },
   {
@@ -84,7 +84,7 @@
     "should_trigger": true
   },
   {
-    "query": "hey Amelia, let's shape a quick spec for CSV export on the invoices table before we build it",
+    "query": "hey Amelia, let's draft a quick spec for CSV export on the invoices table before we build it",
     "should_trigger": true
   },
   {

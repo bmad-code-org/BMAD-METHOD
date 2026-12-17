@@ -49,7 +49,7 @@ Your coding tool asks permission before running commands it has not seen before,
 
 ## Part 1: Quick Build
 
-A single, self-contained change or small app goes straight to `bmad-agent-dev`. It shapes a concise spec if behavior is open, writes the code and tests, runs its checks and review, and commits locally with no initiative folder.
+A single, self-contained change or small app goes straight to `bmad-agent-dev`. It drafts a quick spec if none was supplied, writes the code and tests, runs its checks and review, and commits locally with no initiative folder.
 
 The project is a single web page that shows how much a meeting is costing in real time. Start with:
 
@@ -71,7 +71,7 @@ When it passes 100, 500 and 1,000, show a funny message.
 One page that opens in my browser. Nothing to install.
 ```
 
-If it asks a few quick questions or drafts a concise `spec-<slug>.md`, confirm the behavior and tell it to build (or if you choose its fresh-session handoff option, open a fresh chat and run the printed `/bmad-agent-dev <spec-path>` command). Clear, unambiguous requests go straight to code, tests, review, and commit without drafting an upfront code plan; unsettled ideas shape a spec first so you agree on behavior before any file changes. At the end you have a working meeting cost timer you can open in your browser.
+If it asks a few quick questions or drafts a concise `spec-<slug>.md`, confirm the behavior and tell it to build (or if you choose its fresh-session handoff option, open a fresh chat and run the printed `/bmad-agent-dev <spec-path>` command). Supplied specs or tickets go straight to code, tests, review, and commit without an upfront code plan; plain prompts draft a quick spec first so you agree on behavior before any file changes. At the end you have a working meeting cost timer you can open in your browser.
 
 ## Part 2: Product Owner Route
 
