@@ -97,8 +97,10 @@ review = "medium"
 
 # Optional default reviewer model or dispatch target for subagent review levels (empty uses
 # default host subagents on the current session model). Enter any model name, alias, family, or
-# runtime/CLI dispatch target; a level's own `model` overrides this (even on --set). Falls back to
-# default host subagents on the session model with a note if unavailable (unused by "none" and inline "low").
+# runtime/CLI dispatch target; a level's own `model` overrides this (even on --set). Pairing `high`
+# (or `ORCHESTRATE` with `high`) with a faster model preserves 4-angle + gap-sweep recall while
+# cutting cost and wall time. Falls back to default host subagents on the session model with a note
+# if unavailable (unused by "none" and inline "low").
 # Lands in references/{verify-review,build-orchestrated,factory-contract}.md.
 review_model = ""
 

@@ -34,7 +34,7 @@ Add deterministic end-to-end, API, or browser regression tests without altering 
 6. **Report:** In pragmatic ASD-STE100 prose, report covered scenarios (with traced IDs), clickable test file paths, bugs found (`xfail`), any minimal harness hook touched, and the exact re-run command.
 {% if not workflow.interactive %}
 
-Close with one fenced `json` summary:
+Close with one fenced `json` summary (always keep `"result": null` — E2E runs write no result receipt file):
 
 ```json
 {

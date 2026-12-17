@@ -5,7 +5,7 @@ Implement, verify, and review a change cleanly. If your harness provides a task 
 ## 1. Recon and Readiness
 {% if not workflow.interactive %}
 
-For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or factory orchestrator runs, read `{{ rendered("references/factory-contract.md") }}` fully and follow it.
+Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`), or final reply, read `{{ rendered("references/factory-contract.md") }}` fully and end with its 5-key fenced `json` summary.
 {% endif %}
 
 1. Read the input (ticket via Ticket CLI below, story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, intent file, or prompt), any linked `context:`, `references:`, `companions:`, and `sources:` docs, plus `TESTING.md` and any other repo guides (`ARCHITECTURE.md`, `DESIGN.md`) relevant to this change if present.
@@ -14,12 +14,12 @@ For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or factory o
 3. Check status and spec readiness:
    - If an existing ticket or receipt is already `status: done`, verify in code if unsure whether it is actually complete, then stop and ask before reopening or editing.
    - If a ticket, story, `spec-*.md`, or intent file was supplied, check it against the code; pause and clarify first if the code contradicts it or leaves material requirements open, otherwise proceed to Section 2.
-   - If no ticket, spec, or intent file was supplied, read `{{ rendered("references/spec.md") }}` fully and draft a concise `spec-<slug>.md` first before Section 2.
+   - If no ticket, spec, or intent file was supplied, stop here — read `{{ rendered("references/spec.md") }}` fully and follow it to draft a concise `spec-<slug>.md` before asking questions or writing code.
 {% else %}
 3. Check status and spec readiness:
-   - If an existing ticket or receipt is already `status: done` (unless explicitly reopening or running a follow-up review pass), leave code, receipt, and status untouched and report `status: blocked` (`blocked_reason`: ticket is already `done`).
+   - If an existing ticket or receipt is already `status: done` (unless explicitly reopening or running a follow-up review pass), leave code, receipt, and status untouched, report `status: blocked` (`blocked_reason`: ticket is already `done`), and emit the closing `json` summary from `factory-contract.md`.
    - If a ticket, spec, or clear unambiguous request was supplied, proceed directly to Section 2 (unless a spec checkpoint applies per `{{ rendered("references/factory-contract.md") }}`).
-   - If the request is ambiguous or ungrounded with no ticket or spec, leave code untouched and report `status: blocked` with `blocked_reason`.
+   - If the request is ambiguous or ungrounded with no ticket or spec, leave code untouched, report `status: blocked` with `blocked_reason`, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}
 
 ## 2. Implement and Test
@@ -35,7 +35,7 @@ For `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or factory o
 {% if workflow.interactive %}
 - Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, pause and flag the contradiction to the user instead of silently editing the spec.
 {% else %}
-- Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, stop and report `status: blocked` with `blocked_reason` instead of silently editing the spec.
+- Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, mark any ticket `blocked` with `--blocked "<reason>"`, stop without silently editing the spec, and emit the closing `json` summary from `factory-contract.md`.
 - Record minor judgment calls in `<slug>-result.md` (when written) and the closing reply as `Ruling: <decision> - <why> - <cost if wrong>`.
 - Mark `blocked` only for irreversible actions, security decisions, external side effects, or ungrounded specs.
 {% endif %}
