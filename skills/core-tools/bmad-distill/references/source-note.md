@@ -4,7 +4,7 @@
 {% if not standalone %}
 1. Read the assigned source in full and distill it into `output_note_path`.
 {% else %}
-1. Read and distill the source into `<source-name>.md` in the note folder (suffix `-2`, `-3` only when a different source already owns that name).
+1. Read and distill the source into `<source-name>.md` in the note folder. If that file exists and is not a previous note for this source, use the first free suffix (`-2`, `-3`, …).
 {% endif %}
    - For a directory, read all its files, cite the individual files, and pass the directory path as the source for frontmatter and review.
    - Link important attachments from the sources folder rather than copying them into the note folder.

@@ -52,6 +52,10 @@
     "should_trigger": true
   },
   {
+    "query": "can you summarize this research report for me?",
+    "should_trigger": true
+  },
+  {
     "query": "this PRD is 400 pages and agents choke on it, shard it into pieces they can navigate",
     "should_trigger": false
   },

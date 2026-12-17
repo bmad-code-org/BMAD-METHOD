@@ -1,5 +1,7 @@
 Stop and report any unreadable source.
 
+{% include "references/distill.md" %}
+
 1. Read all originals in full, including all files in each directory.
 {% include "references/combine.md" %}
    - Write the Markdown body with your editor. Then run `uv run "{skill-root}/scripts/set_frontmatter.py" "<combined note>" --title "<title>" --description "<one line>" --source "<first source>" --source "<second source>"`. Repeat `--source` for each additional original. The script preserves the body and makes local paths relative to the note.

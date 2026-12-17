@@ -44,6 +44,7 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 {% else %}
 - **Notes:** Save notes in the folder the caller or user named, an active document folder, or `{{ config.core.output_folder }}/notes`.
 {% endif %}
+- Before writing a note or assigning its path to a subagent, check whether the destination resolves to any input file. If so, add `-2`, `-3`, … before `.md` until the path is unused.
 
 {% if workflow.mode == "auto" %}
 ## Choose a workflow

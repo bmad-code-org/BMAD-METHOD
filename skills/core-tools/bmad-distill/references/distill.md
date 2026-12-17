@@ -24,6 +24,11 @@ Organize the note by the pyramid principle so a reader can take it in top-down a
 - **Descriptive names:** Replace the source's shorthand labels with short, descriptive names that make sense on their own.
 - **Direct voice:** State each point directly rather than narrating who spoke or which source mentioned it; let citations carry attribution and name people or sources in prose only when attribution, ownership, or conflict matters.
 - **Strict grounding:** Include nothing the source does not say. Distinguish proposals, offers, and opinions from settled decisions or commitments, and flag any inferred premise not stated outright. Record owners, dates, figures, and conditions only as stated, adding calendar dates beside relative ones ("next Monday") when the source date is known. Compute date math via shell.
-- **Reversals and unsettled points:** When a position is later reversed or corrected, state the final state and note that it changed. Put unresolved contradictions, ambiguities, or open questions inline on the point they affect (`Unsettled: ...`) rather than smoothing them over or separating them into a recap table.
+- **Reversals:** Give the final position and note any reversal or correction.
+{% if standalone is not defined %}
+- **Unsettled points:** Mark unresolved disagreements between sources inline on the affected point (`Unsettled: ...`). Mark other uncertainties the same way only if they could change a conclusion in the combined note. Leave the rest in the sources.
+{% else %}
+- **Unsettled points:** Put unresolved contradictions, ambiguities, or open questions inline on the point they affect (`Unsettled: ...`) rather than smoothing them over or separating them into a recap table.
+{% endif %}
 - **Quotes:** Quote verbatim where exact wording carries weight (commitments, customer language).
 - **Clickable citations:** In every point, link a short, descriptive phrase to the supporting passage in the specific file. Use a Markdown link relative to the note (`[phrase](<path>#L23)` or `[phrase](<path>) 00:12:40`).
