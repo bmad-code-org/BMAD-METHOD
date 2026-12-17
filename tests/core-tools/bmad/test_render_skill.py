@@ -801,11 +801,11 @@ class RenderSkillTests(unittest.TestCase):
             with self.subTest(name):
                 ws = self._workspace()
                 skill = self._skill(ws, name)
-                review = "thorough"
+                review = "medium" if name == "bmad-agent-dev" else "thorough"
                 workflow = rs.render(ws.project, skill, assignments=[f"workflow.review={review}"])
                 snap = self._assert_rendered(workflow, ws.project, name)
                 expected = (
-                    snap / "references" / "review.md"
+                    snap / "references" / "review-two-pass.md"
                     if name == "bmad-agent-dev"
                     else snap / "review-prompts" / "edge-case-hunter.md"
                 )
@@ -846,25 +846,30 @@ class RenderSkillTests(unittest.TestCase):
 
     def test_dev_agent_renders_each_pinned_mode(self):
         for mode in ("interactive", "auto"):
-            for review in ("quick", "thorough", "none"):
-                with self.subTest(mode=mode, review=review):
-                    ws = self._workspace()
-                    skill = self._skill(ws, "bmad-agent-dev")
-                    workflow = rs.render(
-                        ws.project,
-                        skill,
-                        assignments=[f"workflow.mode={mode}", f"workflow.review={review}"],
-                    )
-                    self._assert_rendered(workflow, ws.project, "bmad-agent-dev")
+            for review in ("none", "low", "medium", "high"):
+                for review_model in ("", "alt-reviewer-model"):
+                    with self.subTest(mode=mode, review=review, review_model=review_model):
+                        ws = self._workspace()
+                        skill = self._skill(ws, "bmad-agent-dev")
+                        assignments = [f"workflow.mode={mode}", f"workflow.review={review}"]
+                        if review_model:
+                            assignments.append(f"workflow.review_model={review_model}")
+                        workflow = rs.render(ws.project, skill, assignments=assignments)
+                        self._assert_rendered(workflow, ws.project, "bmad-agent-dev")
 
-    def test_dev_agent_defaults_to_interactive_thorough_review(self):
+    def test_dev_agent_defaults_to_interactive_medium_review(self):
         ws = self._workspace()
         skill = self._skill(ws, "bmad-agent-dev")
         snap = rs.render(ws.project, skill).parent
         markdown = _markdown(snap)
         self.assertIn("Spec Shaping (Interactive)", markdown)
-        self.assertIn("Review (`thorough`)", markdown)
-        self.assertIn((snap / "references" / "review.md").as_posix(), markdown)
+        self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", markdown)
+        self.assertNotIn("Reviewer target:", markdown)
+        self.assertIn((snap / "references" / "review-low.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "review-medium.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "review-two-pass.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "review-high.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "review-high-protocol.md").as_posix(), markdown)
 
     def test_skill_root_binds_bundled_scripts_to_the_installed_skill(self):
         ws = self._workspace()
@@ -1073,7 +1078,11 @@ class RenderSkillTests(unittest.TestCase):
         self.assertIn("Team review shortcut", (snap / "workflow.md").read_text(encoding="utf-8"))
         self.assertIn(
             "Check tenant isolation on every SQL query",
-            (snap / "references" / "review.md").read_text(encoding="utf-8"),
+            (snap / "references" / "review-two-pass.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "Check tenant isolation on every SQL query",
+            (snap / "references" / "review-high-protocol.md").read_text(encoding="utf-8"),
         )
 
     def test_review_layer_override_guard_and_empty_layer_halt(self):

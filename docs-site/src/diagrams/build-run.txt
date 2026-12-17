@@ -12,14 +12,14 @@ Main flow:
 9. Built / blocked
 
 Direct shortcut:
-- Recon & spec readiness -> Implement & test: spec, ticket, or clear fix (skips shaping and drafts no upfront code plan; every build still honors your configured review mode)
+- Recon & spec readiness -> Implement & test: spec, ticket, or clear fix (skips shaping and drafts no upfront code plan; every build still honors your configured review effort)
 
 Human touchpoints:
 - You -> Shape spec (shape.md): open questions or any fitting installed specialist skill in a fresh chat
 - You -> Spec ready / handoff: refine, fresh-session handoff (/bmad-agent-dev <spec-path>), or build now
 - Built / blocked -> You: you verify & mark done
 
-Review & guardrails (feed into Bounded review; modes: quick, thorough, cross-model, or none):
+Review & guardrails (feed into Bounded review; effort: none, low, medium, or high; optional review_model override):
 - Two-Pass Fresh Review: cold diff first, then spec & rules
 - Repo-Native Gates: lint, typecheck, and test suite
 - Prove Before Patching: failing repro for subtle findings

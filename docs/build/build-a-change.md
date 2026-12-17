@@ -42,10 +42,10 @@ Describe what you want, paste an issue link, point to a `spec-*.md` or user inte
 ```
 
 ```text
-/bmad-agent-dev auto ticket 2.3 review=thorough
+/bmad-agent-dev auto ticket 2.3 review=high
 ```
 
-You can steer a single run in plain words or explicit options: `auto` / `unattended`, `max_loops=<n>`, `review=quick|thorough|cross-model|none`, and `commit=local|none`.
+You can steer a single run in plain words or explicit options: `auto` / `unattended`, `max_loops=<n>`, `review=none|low|medium|high` (or any custom `review_levels` code), `review_model=<target>`, and `commit=local|none`.
 
 ### 3. Recon and Spec Readiness (No Upfront Code Plans)
 
@@ -74,10 +74,10 @@ When `references/shape.md` runs, Amelia never edits source or test files until y
 
 Before editing, Amelia records the full `HEAD` SHA as `baseline_revision` (calling `tickets.py mark <ref> in-progress --baseline <sha>` for ticketed work, keeping ticket files, `spec-*.md`, and user-supplied intent files immutable). She reuses existing seams without refactoring unrelated legacy debt and writes behavior tests at public seams without weakening prior tests.
 
-Every `BUILD`, `DEBUG`, and `REFACTOR` run executes up to `max_loops` (default `2`) verification and review cycles — **always honoring your configured `workflow.review` without silent downgrade**:
+Every `BUILD`, `DEBUG`, and `REFACTOR` run executes up to `max_loops` (default `2`) verification and review cycles using the requested review level (or your configured `workflow.review` default):
 
 - **Deterministic repo checks:** Runs `verify_commands` or repository check, lint, type, and test commands from `AGENTS.md` or project config plus cumulative tests.
-- **Bounded review (`review` selector):** Defaults to `thorough` — fresh pointer-only reviewer subagent(s) scaled to the change's size, risk, distinct subsystems, and current depth/effort (one fresh reviewer for a focused diff, or parallel reviewers assigned distinct diff-specific angles for large or multi-domain changes). Each reviewer inspects the diff and affected callers cold before opening the spec or ticket path in Pass 2 alongside `AGENTS.md` and base-branch `REVIEW.md` (no finding quotas). Subtle or edge-case findings are reproduced with a failing test before adding defensive guards, and follow-up passes scope re-review to only the fix diff and prior findings. Set `quick` for a fast inline pass, `cross-model` to run on a second model family when supported, or `none` for throwaway spikes and external orchestrator loops. Run Amelia's dedicated `SIMPLIFY` command anytime for a post-build cleanup pass.
+- **Bounded review (`review`, `review_levels`, and `review_model`):** All active levels in `[[workflow.review_levels]]` remain selectable per run or mid-session while `workflow.review` sets the default (`medium`): `medium` dispatches fresh pointer-only reviewer subagent(s) scaled to the change's size, risk, and distinct subsystems (cold diff Pass 1 before spec/standards Pass 2, with zero finding quotas); `low` runs a fast inline two-pass review (zero subagents); `high` runs 4 parallel mechanical finders (2 cold + 2 contract/verification), recall-first 3-state verification, and 1 clean-slate gap sweep; `none` skips review for throwaway spikes or external orchestrators. Customize levels by `code` (including per-level `model` targets, disabling a level, or adding new levels such as `xhigh`), or set top-level `workflow.review_model` (empty default uses default host subagents on the session model) to any model name, alias, family, or runtime/CLI dispatch target. Subtle confirmed findings are reproduced with a failing test before adding defensive guards, and follow-up passes scope re-review to only the fix diff and prior findings. Run Amelia's dedicated `SIMPLIFY` command anytime for a post-build cleanup pass.
 - **Exhausted loops:** If checks stay red or confirmed review defects remain after `max_loops`, Amelia records `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (with failing output) and stops.
 
 For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).
@@ -86,9 +86,9 @@ For a standalone review of a PR, another branch, or an extra pass, see [Review a
 
 Whenever building against a ticket, `spec-*.md`, or user intent file, Amelia writes a compact `<slug>-result.md` receipt (beside local input files, or under `{initiative_folder}/` for remote inputs; resuming a legacy `*-plan.md` updates that file cleanly):
 
-- **Frontmatter:** `title`, `ticket`, `status: built` (or `blocked` with `blocked_reason`), `mode`, `review`, and `baseline_revision`
+- **Frontmatter:** `title`, `ticket`, `status: built` (or `blocked` with `blocked_reason`), `mode`, `review`, optional `review_model` (when set on `medium` or `high`), and `baseline_revision`
 - **`## Verification & AC Proof`:** `| ID | Implementation (file:line) | Executed Test / Command | Observed Result |` citing every traced ID verbatim with post-edit evidence (marking unrun slow/external suites `NOT VERIFIED`)
-- **`## Review`:** Review mode, verdict, and any 1-line pushbacks (when `review != "none"`)
+- **`## Review`:** Review effort, reviewer model (when overridden on `medium` or `high`), verdict, and any 1-line pushbacks (when `review != "none"`)
 
 Amelia marks ticketed work `status: built` via `tickets.py mark <ref> built`, commits locally without pushing (per `workflow.commit`), and closes concisely with the receipt path, changed files, split diff stats (`prod +N/-M | tests +N/-M`), any unverified risk or pushbacks, and 1-line `Follow-ups:` bullets for genuine pre-existing out-of-scope bugs.
 
@@ -132,4 +132,4 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 
 ## Tailoring Builds
 
-Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`mode`, `max_loops`, `review`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`). See [Customize BMad](../customize/customize-bmad.md).
+Use `bmad-customize` to override `[workflow]` defaults in `_bmad/custom/bmad-agent-dev.toml` (`mode`, `max_loops`, `review`, `review_model`, `review_levels`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`). See [Customize BMad](../customize/customize-bmad.md).

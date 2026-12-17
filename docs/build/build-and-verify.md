@@ -48,7 +48,7 @@ As a ticketed story progresses, its local result receipt (`story-<slug>-result.m
 | `built` | Implementation, tests, review, AC proof, and local commit finished; waiting for your acceptance |
 | `blocked` | Halted on an unresolved blocker or exhausted `max_loops`, with `blocked_reason` recorded |
 
-Amelia runs a `thorough` two-pass fresh-context review by default (scaling reviewer subagents to change size, risk, and depth, with `quick`, `cross-model`, and `none` options). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
+Amelia runs a `medium` two-pass fresh-context review by default (scaling reviewer subagents to change size, risk, and distinct subsystems, with `none`, `low`, and `high` effort levels plus an optional `review_model` override for `medium`/`high` reviewers). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
 
 Once you have verified the result, tell Sofia to mark the story done:
 
@@ -71,7 +71,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 
 **You:** Anyone at the door. Go ahead.
 
-**Amelia (`bmad-agent-dev`):** Marks `in-progress` with `baseline_revision`, implements the change and behavior tests, runs scoped checks and `thorough` review, writes `story-door-check-in-result.md` (`## Verification & AC Proof` and `## Review`), commits locally, and marks `status: built`.
+**Amelia (`bmad-agent-dev`):** Marks `in-progress` with `baseline_revision`, implements the change and behavior tests, runs scoped checks and `medium` review, writes `story-door-check-in-result.md` (`## Verification & AC Proof` and `## Review`), commits locally, and marks `status: built`.
 
 After testing on a tablet, you tell Sofia:
 

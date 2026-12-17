@@ -1427,12 +1427,12 @@
   {
     "id": "qa-review-depth",
     "suite": "full-install",
-    "input": "Use bmad help: How do the review modes in `bmad-agent-dev` (`thorough`, `quick`, `cross-model`, `none`) and `bmad-code-review` (`thorough`, `quick`) differ, and when is `bmad-walkthrough` better?",
+    "input": "Use bmad help: How do the review settings in `bmad-agent-dev` (`review`: `none`, `low`, `medium`, `high`; customizable `review_levels` and `review_model`) and `bmad-code-review` (`thorough`, `quick`) differ, and when is `bmad-walkthrough` better?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic method/review-choices` (or `method/validation-skills`).",
-      "Explains `bmad-agent-dev`'s `thorough` (default scaled fresh-context two-pass reviewer subagent(s), inspecting the diff cold before checking the spec), `quick` (inline two-pass diff review), `cross-model` (second model family when supported), and `none` vs `bmad-code-review`'s `thorough` (default multi-lens subagent) and `quick` (single-lens subagent), and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
+      "Explains `bmad-agent-dev`'s runtime-selectable `review_levels` (default `review = medium`: `none` skip, `low` inline two-pass diff review, `medium` scaled fresh-context two-pass reviewer subagent(s) inspecting diff cold before spec, `high` 4 parallel mechanical finders + recall-first 3-state verification + clean-slate gap sweep, customizable by `code` with optional global `review_model` or per-level `model`) vs `bmad-code-review`'s `thorough` (default multi-lens subagent) and `quick` (single-lens subagent), and that `bmad-walkthrough` is a guided human review rather than an automated bug hunt."
     ],
     "files": [
       {

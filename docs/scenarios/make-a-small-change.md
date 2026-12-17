@@ -24,7 +24,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app), 
 4. Review what it reports once it writes the change and its tests, runs your configured review pass, commits locally, and offers to open a pull request if the repository has a Git remote.
 5. Verify the result yourself; because this change has no ticket on a board, there is nothing to mark done afterward.
 
-[Build a Change](../build/build-a-change.md) walks through every step of a run. To tune review depth (`quick`, `thorough`, `cross-model`, or `none`) or commit behavior, invoke `bmad-customize`; see [Customize BMad](../customize/customize-bmad.md).
+[Build a Change](../build/build-a-change.md) walks through every step of a run. To tune review effort (`none`, `low`, `medium`, or `high`), reviewer model (`review_model`), or commit behavior, invoke `bmad-customize`; see [Customize BMad](../customize/customize-bmad.md).
 
 ## What You Have at the End
 

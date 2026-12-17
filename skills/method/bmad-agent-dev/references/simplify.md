@@ -17,7 +17,7 @@ Review your completed code diff for missed opportunities to simplify without cha
    - `{{ cmd }}`
 {% endfor %}
 {% endif %}
-4. **Report:** Summarize what was removed or simplified (or note that the diff was already clean), report executed checks, and show neutral split diff stats (`prod +N/-M | tests +N/-M` — telemetry only, not a line-reduction target).
+4. **Report:** Using pragmatic ASD-STE100 technical prose (active voice, exact paths, no filler), state what was removed or simplified (or that the diff was already clean), report executed checks, and show neutral split diff stats (`prod +N/-M | tests +N/-M` — telemetry only, not a line-reduction target).
 {% if workflow.on_complete %}
 
 {{ workflow.on_complete }}

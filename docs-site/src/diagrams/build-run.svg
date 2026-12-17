@@ -1,5 +1,5 @@
 <svg class="bmad-diagram" viewBox="0 0 940 762" role="img" xmlns="http://www.w3.org/2000/svg" aria-labelledby="bd-title">
-<title id="bd-title">The bmad-agent-dev run: live code and inputs are inspected; tickets, specs, or clear fixes go straight to implementation with no upfront code plan, while unsettled unticketed ideas load shape.md (offering specialists or shaping spec-&lt;slug&gt;.md with a refine, fresh-session handoff, or build-now choice). Every build runs behavior tests, repo-native checks, and the configured review mode (quick, thorough, cross-model, or none) within max_loops, then writes a compact &lt;slug&gt;-result.md receipt (for ticketed or specced runs), commits locally, and surfaces out-of-scope follow-ups.</title>
+<title id="bd-title">The bmad-agent-dev run: live code and inputs are inspected; tickets, specs, or clear fixes go straight to implementation with no upfront code plan, while unsettled unticketed ideas load shape.md (offering specialists or shaping spec-&lt;slug&gt;.md with a refine, fresh-session handoff, or build-now choice). Every build runs behavior tests, repo-native checks, and the configured review effort (none, low, medium, or high; optional review_model override) within max_loops, then writes a compact &lt;slug&gt;-result.md receipt (for ticketed or specced runs), commits locally, and surfaces out-of-scope follow-ups.</title>
 <defs>
 <marker id="bd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="bd-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head soft" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -61,7 +61,7 @@
 <text class="k" x="132" y="686">you verify &amp; mark done</text>
 <rect class="panel" x="660" y="292" width="260" height="262" rx="2"/>
 <text class="k panel-title" x="676" y="314">Review &amp; guardrails</text>
-<text class="sub" x="676" y="329">quick · thorough · cross-model · none</text>
+<text class="sub" x="676" y="329">none · low · medium · high</text>
 <rect class="node" x="676" y="340" width="228" height="44" rx="2"/>
 <text class="n small" x="688" y="359">Two-Pass Fresh Review</text>
 <text class="sub" x="688" y="374">cold diff first, then spec &amp; rules</text>

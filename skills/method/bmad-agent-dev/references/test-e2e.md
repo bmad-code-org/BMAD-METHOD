@@ -22,10 +22,18 @@ For external orchestrator runs, read `{{ rendered("references/factory-contract.m
    - **Test wrong** (locator, setup, expectation): fix the test.
    - **Harness wrong** (app startup, fixtures, credentials): fix the harness setup.
    - **App wrong** (product bug): keep the test as written, mark it expected-failure (`xfail` or framework equivalent) citing the bug reason, and report it without weakening assertions or silently editing product code unless asked.
+{% if workflow.mode == "interactive" %}
 {% if workflow.commit == "local" %}
-5. **Report:** Summarize covered scenarios (with traced IDs), test files, bugs found (`xfail`), any minimal harness hook touched, and the exact command to re-run (commit locally only when clean and VCS exists, never push).
+5. **Report:** Report covered scenarios (with traced IDs), test files, bugs found (`xfail`), any minimal harness hook touched, and the exact re-run command in pragmatic ASD-STE100 prose (commit locally when clean and VCS exists unless asked to leave uncommitted; never push).
 {% else %}
-5. **Report:** Summarize covered scenarios (with traced IDs), test files, bugs found (`xfail`), any minimal harness hook touched, and the exact command to re-run (leave verified changes uncommitted in the working tree).
+5. **Report:** Report covered scenarios (with traced IDs), test files, bugs found (`xfail`), any minimal harness hook touched, and the exact re-run command in pragmatic ASD-STE100 prose (leave verified changes uncommitted unless asked to commit locally; never push).
+{% endif %}
+{% else %}
+{% if workflow.commit == "local" %}
+5. **Report:** Report covered scenarios (with traced IDs), test files, bugs found (`xfail`), any minimal harness hook touched, and the exact re-run command in pragmatic ASD-STE100 prose (commit locally only when clean and VCS exists, never push).
+{% else %}
+5. **Report:** Report covered scenarios (with traced IDs), test files, bugs found (`xfail`), any minimal harness hook touched, and the exact re-run command in pragmatic ASD-STE100 prose (leave verified changes uncommitted in the working tree).
+{% endif %}
 {% endif %}
 {% if workflow.on_complete %}
 

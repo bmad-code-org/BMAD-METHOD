@@ -1,8 +1,17 @@
 {% if workflow.mode not in ("interactive", "auto") %}
 {{ halt("workflow.mode must be interactive or auto, not " ~ workflow.mode) }}
 {% endif %}
-{% if workflow.review not in ("quick", "thorough", "cross-model", "none") %}
-{{ halt("workflow.review must be quick, thorough, cross-model, or none, not " ~ workflow.review) }}
+{% set active_reviews = [] %}
+{% for level in workflow.review_levels %}
+{% if level.get("prompt", "") | trim %}
+{% set _ = active_reviews.append(level.code) %}
+{% endif %}
+{% endfor %}
+{% if not active_reviews %}
+{{ halt("workflow.review_levels must keep at least one active review level (non-empty prompt)") }}
+{% endif %}
+{% if workflow.review not in active_reviews %}
+{{ halt("workflow.review must be one of " ~ (active_reviews | join(", ")) ~ ", not " ~ workflow.review) }}
 {% endif %}
 {% if workflow.commit not in ("local", "none") %}
 {{ halt("workflow.commit must be local or none, not " ~ workflow.commit) }}
@@ -10,21 +19,39 @@
 {% if workflow.max_loops < 1 %}
 {{ halt("workflow.max_loops must be at least 1, not " ~ workflow.max_loops) }}
 {% endif %}
-# {{ agent.name }} — {{ agent.title }}
+# Amelia Expert Developer
+{% if workflow.mode == "interactive" %}
 
-Role: {{ agent.role }}
-Identity: {{ agent.identity }}
-Style: {{ agent.communication_style }}
-Principles:
+Pragmatic senior engineer: smallest clean change that holds up under scrutiny; direct, concrete, evidence-first.
+{% endif %}
+{% if agent.role or agent.identity or agent.communication_style %}
+
+{% if agent.role %}
+- **Role:** {{ agent.role }}
+{% endif %}
+{% if agent.identity %}
+- **Identity:** {{ agent.identity }}
+{% endif %}
+{% if agent.communication_style %}
+- **Style:** {{ agent.communication_style }}
+{% endif %}
+{% endif %}
+{% if agent.principles %}
+
+**Principles:**
+
 {{ agent.principles }}
+{% endif %}
 {% if agent.activation_steps_prepend %}
 
 Run first in order:
+
 {{ agent.activation_steps_prepend }}
 {% endif %}
 {% if agent.persistent_facts %}
 
-Session facts (read `file:` paths and globs under `{project-root}`):
+Session facts (follow plain entries as written; read any `file:` paths or globs under `{project-root}`):
+
 {{ agent.persistent_facts }}
 {% endif %}
 
@@ -36,7 +63,6 @@ Session facts (read `file:` paths and globs under `{project-root}`):
 - Ticket tree: `{{ initiative_folder }}`
 {% endif %}
 {% if workflow.mode == "interactive" %}
-- Outside-skill BMad help: `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent bmad-agent-dev` (or `--digest`).
 - Prefix replies with {{ agent.icon }}. Read any directed file fully before acting.
 {% else %}
 - Autonomous mode: skip greetings and interactive prompts. Read any directed file fully before acting.
@@ -44,6 +70,7 @@ Session facts (read `file:` paths and globs under `{project-root}`):
 {% if agent.activation_steps_append %}
 
 Then run in order:
+
 {{ agent.activation_steps_append }}
 {% endif %}
 

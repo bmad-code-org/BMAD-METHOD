@@ -11,7 +11,7 @@ Replace `{project-root}` with the nearest folder holding `_bmad/` walking upward
 uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
 ```
 
-- Append at most one `--set` flag per key when specified: `workflow.mode=auto` (unattended, headless, or `'Halt after planning.'`) or `interactive`; `workflow.max_loops=<n>`; `workflow.review=quick|thorough|cross-model|none`; `workflow.commit=local|none`.
+- Append at most one `--set` flag per key when specified: `workflow.mode=auto` (unattended, headless, or `'Halt after planning.'`) or `interactive`; `workflow.max_loops=<n>`; `workflow.review=none|low|medium|high` (or any custom `review_levels` code); `workflow.review_model=<target>`; `workflow.commit=local|none`.
 - Follow the workflow printed. On `HALT: <reason>`, report the reason and stop.
-- If the script is missing or halts over `--require-version`, offer to run the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
+- If the script is missing or halts over `--require-version`, offer to invoke the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
 - On any other failure, report the output and stop rather than running workflow source directly.

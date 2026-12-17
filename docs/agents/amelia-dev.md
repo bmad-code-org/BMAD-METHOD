@@ -64,4 +64,4 @@ See [Build a Change](../build/build-a-change.md), [Review a Change](../build/rev
 
 ## Tailoring Amelia
 
-To adjust Amelia's defaults (`mode`, `max_loops`, `review`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`) or customize `bmad-code-review`, invoke `bmad-customize` and describe what you want changed.
+To adjust Amelia's defaults (`mode`, `max_loops`, `review`, `review_model`, `review_levels`, `commit`, `verify_commands`, `extra_review_lenses`, `on_complete`) or customize `bmad-code-review`, invoke `bmad-customize` and describe what you want changed.

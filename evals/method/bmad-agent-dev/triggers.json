@@ -40,7 +40,7 @@
     "should_trigger": true
   },
   {
-    "query": "run ticket 2.4 in auto mode with review=thorough and halt after planning",
+    "query": "run ticket 2.4 in auto mode with review=high and halt after planning",
     "should_trigger": true
   },
   {
@@ -48,7 +48,7 @@
     "should_trigger": true
   },
   {
-    "query": "talk to the dev agent: should 2.5 run interactive or auto with thorough review?",
+    "query": "talk to the dev agent: should 2.5 run interactive or auto with high review?",
     "should_trigger": true
   },
   {
