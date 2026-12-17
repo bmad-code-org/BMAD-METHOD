@@ -129,6 +129,8 @@ PAYBACK_CEILING = 12.0
 SAFE_TOLERANCE = 1e-9
 SAFE_MAX_ITERATIONS = 10000
 SAFE_RUNAWAY = 1e9
+# Above this, the number is almost certainly a YC SAFE's printed Discount Rate, not the discount.
+MAX_DISCOUNT = 50.0
 PERCENT_FLAGS = ("revenue_growth", "cost_growth", "gross_margin", "churn", "reachable", "win_rate", "pool_target")
 CAP_TABLE_SCHEMA = """\
   {"holders": [{"name": "Founder A", "shares": 4000000, "class": "common"}, ...],
@@ -139,7 +141,7 @@ CAP_TABLE_SCHEMA = """\
 
 SAFE_HELP = (
     "repeatable 'name:amount[:cap[:discount]]', a SAFE added to the file's, such as one on offer; "
-    "discount in percent, 20 for 20%%"
+    "discount in percent, 20 for 20%%, which a YC SAFE prints as a Discount Rate of 80%%"
 )
 
 
@@ -488,7 +490,11 @@ def read_table(data: dict) -> tuple[list, float, float, list]:
     for i, s in enumerate(data.get("safes") or []):
         require(isinstance(s, dict) and isinstance(s.get("name"), str), f"safes[{i}] needs a `name`")
         discount = _number(s.get("discount"), f"safes[{i}].discount", optional=True) or 0.0
-        require(discount < 100, f"safes[{i}].discount must be under 100")
+        require(
+            discount <= MAX_DISCOUNT,
+            f"safes[{i}].discount {discount:g} must be {MAX_DISCOUNT:g} or less. A YC SAFE prints its Discount Rate "
+            "as 100 minus the discount, so a printed 80% is a 20% discount: give 20",
+        )
         safes.append(
             {
                 "name": s["name"],
