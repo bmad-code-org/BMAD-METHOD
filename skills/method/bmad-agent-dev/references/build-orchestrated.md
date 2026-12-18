@@ -32,7 +32,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 ## 2. Dispatch and Supervise Workers
 
 - **File-path and git-ref handoffs:** Pass only file paths, git refs, and brief interfaces (ticket or spec paths, shared research notes, `baseline_revision`, relevant repo guides such as `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/` if present, and exact interfaces from earlier completed items) — never paste accumulated prior-item history into later dispatches.
-- **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s) sequentially, or in isolated worktrees when committing. For a reported bug or defect, require the worker to reproduce the failure at the real symptom seam on `HEAD` and stop with observed evidence before editing production code if it does not reproduce. Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
+- **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s) sequentially, or in isolated worktrees when committing (merging any single-item worktrees onto the integration branch before Section 3 verification). For a reported bug or defect, require the worker to reproduce the failure at the real symptom seam on `HEAD` and stop with observed evidence before editing production code if it does not reproduce. Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
 {% set has_none = namespace(ok=false) %}
 {% for level in workflow.review_levels %}
 {% if level.code == "none" and level.get("prompt", "") | trim %}
@@ -65,7 +65,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 {% if workflow.interactive %}
   On spec contradictions, `hitl` tickets, or irreversible actions, pause and ask the user how to proceed.
 {% else %}
-  For minor local ambiguities, record a `Ruling:` in the receipt and continue. On spec contradictions, `hitl` tickets, security-sensitive decisions, or irreversible actions, never make a unilateral ruling — mark the item and parent receipt `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (or frontmatter directly) and stop or park dependent items.
+  For minor reversible ambiguities, make the call, record a `Ruling:` in the receipt, and continue. On spec contradictions, `hitl` tickets, security-sensitive decisions, or irreversible actions, never make a unilateral ruling — mark that item `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (or frontmatter directly), park only its dependents, and continue any remaining unblocked independent frontier items (marking the parent receipt `blocked` at closeout if blocked items remain).
 {% endif %}
 
 ## 3. Verify and Review
@@ -111,6 +111,13 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
   - Before removing any temporary worker git worktree, verify its branch is merged and check `git status --ignored` so no uncommitted files or uncopied child receipts are lost (copy receipts out first; never pass `--force` or `rm` on a dirty worktree). Keep the parent `<stem>-result.md` receipt on disk (`bmad-retrospective` reads it alongside child story receipts).
   - Verify completed ticket statuses and ID coverage via `tickets.py status` and `tickets.py trace` (when working a BMad ticket tree), confirming each completed ticket has its `<slug>-result.md` receipt and `built` status.
   - Finalize the parent `<stem>-result.md` receipt with frontmatter (`status: built` or `blocked` with `blocked_reason`, `interactive`, `review`, optional `review_model`, `baseline_revision`), integration branch, per-item receipt links, and `## Review`. Include a roll-up `## Verification & AC Proof` table mapping every parent/epic requirement, invariant, OKR, and `Done when` criterion to a verified child receipt row or an executed integration check (mark unrun items `NOT VERIFIED`; drop zero criteria).
+{% if workflow.commit == "local" %}
+{% if workflow.interactive %}
+  - Commit any remaining task-scoped integration changes (post-merge review fixes and tracked parent result updates) locally without pushing, confirming no unrelated staged files (skip if `NO_VCS` or if the user asks to leave changes uncommitted).
+{% else %}
+  - Commit any remaining task-scoped integration changes (post-merge review fixes and tracked parent result updates) locally without pushing, confirming no unrelated staged files (skip if `NO_VCS`).
+{% endif %}
+{% endif %}
 {% if workflow.interactive %}
   - List any out-of-scope findings collected across workers as 1-line `Follow-ups:` bullets at the end and ask whether to tackle any next, append them to `{{ initiative_folder }}/deferred-work.md`, or ignore them.
 {% else %}

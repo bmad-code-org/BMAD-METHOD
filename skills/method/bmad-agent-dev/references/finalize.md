@@ -27,7 +27,7 @@ Write result receipts, ticket notes, and closing replies in pragmatic ASD-STE100
   - **Review Record:** Unless review was `none`, write `## Review` recording the executed level, any reviewer target (and fallback if any), verdict, and any rejected findings with 1-line reasons (include those rejected findings in the closing reply too).
 - **Ticket status:** For ticketed work, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark <ref> built` (on exit `2` for a tracker store, update `<slug>-result.md` frontmatter directly). Only users or orchestrators mark `done`. Add a 1-line `note <ref> "<text>"` when downstream tickets need an interface or design decision made here.
 {% if not workflow.interactive %}
-  If `done_checkpoint = true`, stop at `built` and note the sign-off checkpoint per `{{ rendered("references/factory-contract.md") }}`.
+  If `done_checkpoint = true`, keep ticket status at `built`, note the sign-off checkpoint per `{{ rendered("references/factory-contract.md") }}`, and complete the remaining finalization steps and closing JSON summary below before stopping.
 {% endif %}
 {% if workflow.interactive %}
 - **Out-of-scope follow-ups:** If coding or review surfaced out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas), list them as 1-line `Follow-ups:` bullets in the closing reply and ask whether the user wants to tackle any next, append them to `{{ initiative_folder }}/deferred-work.md`, or ignore them.

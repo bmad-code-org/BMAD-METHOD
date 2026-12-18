@@ -4,7 +4,7 @@ Run 4 parallel focused reviewers, 3-state verification, one verified fix pass, a
 
 ## 1. Dispatch 4 Parallel Focused Reviewers
 
-When `baseline_revision` is `NO_VCS`, skip Git checks and pass the changed and created file paths directly; otherwise preflight `baseline_revision` (`git rev-parse`, verifying non-empty diff or `git ls-files --others --exclude-standard`, using `git diff --merge-base <baseline_revision>` when upstream commits were merged into this branch so unrelated commits stay out).
+When `baseline_revision` is `NO_VCS`, pass the changed and created file paths directly; otherwise preflight `baseline_revision` and confirm changes exist (including untracked or new files), scoping the diff to this branch's changes rather than pulled-in upstream commits if upstream was merged in.
 
 Do not load `{{ rendered("references/review-high-protocol.md") }}` into the builder session, and pass no author summary or reassuring framing (such as "simple fix" or "only touched X") — that preserves reviewer independence and keeps builder context clean. Launch 4 parallel fresh reviewer subagents assigned the four review angles in `{{ rendered("references/review-high-protocol.md") }}`:
 
@@ -14,7 +14,7 @@ Do not load `{{ rendered("references/review-high-protocol.md") }}` into the buil
 
 ## 2. Verify Findings and Apply Fixes
 
-- **3-state verification:** Verify every candidate independently against the code into `CONFIRMED`, `PLAUSIBLE`, or `REFUTED`, keeping realistic runtime risks (races, partial failures, cold/missing state) as `PLAUSIBLE` unless a quoted line disproves them.
+- **3-state verification:** Verify every candidate independently against the code into `CONFIRMED`, `PLAUSIBLE`, or `REFUTED` — keeping unproven realistic runtime risks (races, partial failures, cold/missing state) as `PLAUSIBLE` rather than `REFUTED` unless a quoted line disproves them.
 - **Apply confirmed fixes first:** Fix every sub-part of every `CONFIRMED` in-scope finding in one pass (proving subtle defects with a failing behavior test before editing production code), then re-run verification checks and ensure they pass. In `ORCHESTRATE`, delegate this fix pass to a fresh fix worker rather than editing in the parent session. If no `CONFIRMED` in-scope findings exist, proceed directly to Section 3.
 
 ## 3. Post-Fix Fresh Gap Sweep
