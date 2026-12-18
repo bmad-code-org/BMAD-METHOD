@@ -1,7 +1,7 @@
 ---
 title: "The Fractal Ticket Tree"
-when: "Fractal tree (program/init/epic), tickets.toml, trace, spec_lint"
-tags: [ticket-tree, tickets-toml, refined-stories, containers, program, initiative, epic, backlog, pre-tickets, ears, asd-ste100, spec-lint, trace]
+when: "Fractal tree (program/init/epic), tickets.toml, trace"
+tags: [ticket-tree, tickets-toml, refined-stories, containers, program, initiative, epic, backlog, pre-tickets, ears, asd-ste100, trace]
 related: [method/ticketing-setup, method/altitudes, method/artifact-lifetime]
 ---
 
@@ -40,4 +40,3 @@ A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `t
 - **Entries vs. Refined Stories vs. Result Receipts:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) at inception by default, or leaves `refine = true` for pickup. `story-<slug>-result.md` (and legacy `*-plan.md`) stays local (`built` → human/orchestrator `done`).
 - **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-agent-dev` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
 - **Traceability:** `tickets.py trace [dir]` checks requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` paths, and result-receipt/plan coverage deterministically.
-- **Advisory linting:** `spec_lint.py` flags EARS and ASD-STE100 clarity gaps on open technical specs (exit `0` by default, `--fail-on-findings` for CI) and skips `done`/`dropped` tickets.

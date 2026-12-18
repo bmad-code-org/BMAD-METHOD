@@ -3,14 +3,14 @@
 Improve internal structure without changing externally observable behavior.
 {% if not workflow.interactive %}
 
-When driven by `'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`, or an external orchestrator, load `{{ rendered("references/factory-contract.md") }}` first.
+Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`), or final reply, read `{{ rendered("references/factory-contract.md") }}` fully and end with its 5-key fenced `json` summary.
 {% endif %}
 
-1. **Clean tree & context:** Read any named ticket or spec, plus `TESTING.md` and any relevant repo guides (`ARCHITECTURE.md`) if present.
+1. **Clean tree & context:** Read any named ticket or spec, plus `TESTING.md` and any relevant repo guides (`ARCHITECTURE.md`, `GLOSSARY.md`, `docs/adr/`) if present.
 {% if workflow.interactive %}
-   Check `git status` and ask before mixing uncommitted edits with the refactor (a clean working tree makes behavior-preserving rollbacks safe). If an existing ticket or receipt is already `status: done`, stop and ask before reopening; pause on scope only if a structural boundary or public contract is unclear.
+   Check `git status` and current branch; ask before mixing uncommitted edits with the refactor or editing directly on `main` or `master` (a clean feature branch makes behavior-preserving rollbacks safe). If an existing ticket or receipt is already `status: done`, stop and ask before reopening; pause on scope only if a structural boundary or public contract is unclear.
 {% else %}
-   Check `git status`; if unexpected uncommitted edits touch files you need to edit, halt `status: blocked` with `blocked_reason`. When already `status: done`, leave files untouched and exit `status: blocked` (`blocked_reason`: ticket is already `done`). Honor any spec checkpoint in `{{ rendered("references/factory-contract.md") }}` before editing.
+   Check `git status` and current branch (`git branch --show-current`); if unexpected uncommitted edits touch files you need to edit, or the current branch is `main` or `master` without explicit consent, halt `status: blocked` with `blocked_reason`. When already `status: done`, leave files untouched and exit `status: blocked` (`blocked_reason`: ticket is already `done`). Honor any spec checkpoint in `{{ rendered("references/factory-contract.md") }}` before editing.
 {% endif %}
 {% if workflow.verify_commands %}
 2. **Green baseline:** Run these configured verification checks before editing:

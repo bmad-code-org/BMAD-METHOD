@@ -42,7 +42,7 @@ risk: [low|medium|high; best guess until sliced, then children's highest]
 
 ## Invariants
 
-<!-- Binary rules in EARS Ubiquitous or Unwanted syntax (`INV-N` / `RULE-N` preserved verbatim). Active voice, named subject, <= 25 words, zero vague qualifiers. -->
+<!-- Binary rules in EARS Ubiquitous or Unwanted syntax (`INV-N` / `RULE-N` preserved verbatim). Active voice, named subject, zero vague qualifiers. -->
 
 - **INV-1 — [Short handle]:** [Subject] shall [always-true rule].
 - **INV-2 — [Failure handle]:** IF [unwanted condition], THEN [Subject] shall [response].

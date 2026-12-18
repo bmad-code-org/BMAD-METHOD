@@ -5,7 +5,11 @@ Turn the request into a concise, unambiguous spec before writing any code. Never
 
 ## 1. Quick Recon and Scope Check
 
-Inspect the relevant code, callers, and any relevant repo guides (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`) if present before asking anything so every question is grounded in the codebase.
+Inspect the relevant code, callers, and any repo guides relevant to the change (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, or `docs/adr/`) if present before asking anything. Search at the concept level for existing helpers or partial implementations so you reuse them instead of re-specifying solved work, and flag any conflict with an existing ADR.
+
+When the request names no prior docs, check `{{ initiative_folder }}` (and any relevant nested epic folder under `tickets/`) by inspecting `<folder>/<folder>.md` primary files for relevant research or context docs. Read what clearly applies, cite those paths in `references:`, and name the pulled-in doc paths during clarification and when presenting the spec so the user can confirm or trim them (ask only if candidate docs are ambiguous).
+
+When speccing a reported defect or bug, check whether the report states how the failure manifests (ask if unclear) and validate it actually reproduces on `HEAD` via the closest real path (local app/UI/API/CLI with seeded or demo data, or an unmocked test against the broken seam), leaving the working tree clean afterward. If it does not reproduce, stop and show the observed evidence instead of speccing a fix for a non-bug.
 
 If recon shows the work needs deeper discovery, multi-story slicing, UX/design, architecture, or stress-testing first, say what you see in two or three plain lines and let the user choose:
 
@@ -15,7 +19,8 @@ If recon shows the work needs deeper discovery, multi-story slicing, UX/design, 
 ## 2. Code-Grounded Clarification
 
 - If the request and codebase already leave no material decisions open, skip questions and write a brief, crisp spec straight away.
-- Otherwise, ask only the high-leverage unresolved decisions — short numbered list with a clear recommended default on each item, informed by the code.
+- Otherwise, ask only unblocked frontier decisions first (skip downstream questions that depend on an unresolved choice), as a short numbered list with a code-informed recommended default on each item.
+- Probe relevant boundary and failure classes (missing or stale state, partial failure, retries or concurrency, invalid input or permissions) when the request is silent on them, and mark any agent-chosen defaults explicitly.
 - Keep conversing naturally as long as the user is exploring, pushing back, or adding ideas; ask follow-ups only for decisions still unsettled. Never jump into coding while questions remain open.
 
 ## 3. Write `spec-<slug>.md` and Offer Next Steps
@@ -23,10 +28,11 @@ If recon shows the work needs deeper discovery, multi-story slicing, UX/design, 
 Once requirements are clear:
 
 1. Write a concise spec at `{{ initiative_folder }}/spec-<slug>.md` and print its clickable path:
-   - `## Intent & Invariants`: 1–3 sentences on what changes and why, numbered binding invariants (`INV-1..` in EARS ubiquitous or unwanted syntax with pragmatic ASD-STE100 active-voice clarity), and `Must not change` boundaries.
+   - Compact YAML frontmatter: `title`, optional `source` (issue/PR URL or prompt context), and `references:` listing any recon reports or prior docs used so fresh-session builds and reviewers retain that context.
+   - `## Intent & Invariants`: 1–3 sentences on what changes and why, numbered binding invariants (`INV-1..` in EARS ubiquitous or unwanted syntax with pragmatic ASD-STE100 active-voice clarity), explicit `Out of scope` items, and `Must not change` boundaries.
    - `## Requirements`: flat, numbered, atomic EARS clauses (`REQ-01..`: `WHEN` / `WHILE` / `IF ... THEN` / `WHERE` with named subject, one `shall` per clause, and pragmatic ASD-STE100 active-voice clarity) covering happy paths and failure/edge paths, with a compact I/O or edge-case table when inputs or error states are non-trivial.
-   - `## Verification`: how to prove every `REQ-*` and `INV-*` end to end.
-   Keep file-level code plans out of the spec so observable contracts stay valid across implementation choices.
+   - `## Verification`: state how to prove every `REQ-*` and `INV-*` across automated tests (naming target public test seams and prior-art test files when present) and live runtime checks. Include booting the local app or server with demo or seeded data to drive UI, HTTP/API, CLI, or unmocked persistence paths whenever user-visible or cross-layer behavior changes and the repo runs locally.
+   Keep file-level code plans out of the spec so observable contracts stay valid across implementation choices. When amending any requirement later (with user confirmation), update matching lines in `## Verification` together.
 2. Present the clickable spec path and any brief assumptions, then stop and offer three explicit choices:
    - **Keep refining** anything in the spec.
    - **Fresh-session handoff (recommended when the discussion was long):** print one copy-ready command (`/bmad-agent-dev <spec-path>`, adding `orchestrate` if continuing an orchestrated build) and stop without editing code.

@@ -1,7 +1,7 @@
 ---
 title: "Planning Skills in Detail"
-when: "Sofia, John, Sally, Winston roles, Capabilities Matrix, EARS, spec_lint"
-tags: [planning, sofia, john, sally, winston, prd, ux, architecture, slicing, epic-inception, capabilities-matrix, ears, asd-ste100, spec-lint, trace]
+when: "Sofia, John, Sally, Winston roles, Capabilities Matrix, EARS, trace"
+tags: [planning, sofia, john, sally, winston, prd, ux, architecture, slicing, epic-inception, capabilities-matrix, ears, asd-ste100, trace]
 related: [method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-inception, bmad-agent-ux-designer/ux-designer, bmad-agent-architect/architect, bmad-agent-pm/pm]
 ---
 

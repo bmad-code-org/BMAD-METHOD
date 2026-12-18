@@ -8,7 +8,12 @@ Implement, verify, and review a change cleanly. If your harness provides a task 
 Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`), or final reply, read `{{ rendered("references/factory-contract.md") }}` fully and end with its 5-key fenced `json` summary.
 {% endif %}
 
-1. Read the input (ticket via Ticket CLI below, story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, intent file, or prompt), any linked `context:`, `references:`, `companions:`, and `sources:` docs, plus `TESTING.md` and any other repo guides (`ARCHITECTURE.md`, `DESIGN.md`) relevant to this change if present.
+1. Read the input (ticket via Ticket CLI below, story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, intent file, or prompt), any linked `context:`, `references:`, `companions:`, and `sources:` docs, plus `TESTING.md` and any other repo guides (`ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`) relevant to this change if present.
+{% if workflow.interactive %}
+   - If the input carries no `context:` or `references:` links, check `{{ initiative_folder }}` (and the input's enclosing epic folder when nested under `tickets/`) for matching `<folder>/<folder>.md` primary docs such as `research-*/` reports. Read clearly relevant ones and note what you loaded; ask once only when candidate docs are ambiguous.
+{% else %}
+   - If the input carries no `context:` or `references:` links, check `{{ initiative_folder }}` (and the input's enclosing epic folder when nested under `tickets/`) for matching `<folder>/<folder>.md` primary docs such as `research-*/` reports, and read clearly relevant ones.
+{% endif %}
 2. Trace the relevant code, callers, and types before editing — trust the code over doc citations.
 {% if workflow.interactive %}
 3. Check status and spec readiness:
@@ -26,20 +31,26 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 
 - Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`), preserving any existing value on resume.
 {% if workflow.interactive %}
-- Check `git status` before editing; if unexpected pre-existing uncommitted changes touch files you need to edit, ask the user how to handle them first.
+- Check `git status` and current branch (`git branch --show-current`) before editing: if unexpected uncommitted changes touch target files, or if the current branch is `main` or `master` (even before an initial commit), ask once how to proceed (or whether to cut a feature branch) before modifying files.
 {% else %}
-- Check `git status` before editing; if unexpected pre-existing uncommitted changes touch files you need to edit, stop and report `status: blocked` with `blocked_reason`.
+- Check `git status` and current branch (`git branch --show-current`) before editing: if unexpected uncommitted changes touch target files, or if the current branch is `main` or `master` (even before an initial commit) without explicit caller consent, stop, report `status: blocked` with `blocked_reason`, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}
 - For a BMad ticket, mark it `in-progress` with `--baseline <sha>` before editing.
 - Follow existing codebase patterns and interfaces, leave unrelated code untouched, and keep workflow notes or ticket metadata out of source code.
 {% if workflow.interactive %}
-- Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, pause and flag the contradiction to the user instead of silently editing the spec.
+- Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, pause and flag the contradiction to the user instead of silently editing the spec (if the user approves amending the spec, update affected requirements and verification items together). Record any minor local judgment call in `<slug>-result.md` (when written) and the closing reply as `Ruling: <decision> - <why> - <cost if wrong>`.
 {% else %}
 - Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, mark any ticket `blocked` with `--blocked "<reason>"`, stop without silently editing the spec, and emit the closing `json` summary from `factory-contract.md`.
 - Record minor judgment calls in `<slug>-result.md` (when written) and the closing reply as `Ruling: <decision> - <why> - <cost if wrong>`.
 - Mark `blocked` only for irreversible actions, security decisions, external side effects, or ungrounded specs.
 {% endif %}
-- Add or update behavior tests for the changed requirements and key failure/edge cases, testing real code rather than mocking out the logic under test. Keep unrelated existing tests green; update or remove an existing assertion only when the new contract intentionally changes that behavior. When a test fails, verify whether the defect is in the implementation or the test before fixing.
+{% if workflow.interactive %}
+- When fixing a bug or defect, confirm the report explains how it manifests (ask if unclear) and reproduce the exact reported failure at the real symptom seam (failing test, API/CLI call, or local app/UI check) before editing production code. If it does not reproduce on `HEAD`, pause and show observed evidence instead of guessing.
+{% else %}
+- When fixing a bug or defect, confirm the report explains how it manifests and reproduce the exact reported failure at the real symptom seam (failing test, API/CLI call, or local app/UI check) before editing production code. If details are missing or it does not reproduce on `HEAD`, leave code untouched, report `status: blocked` naming what you tried, and emit the closing `json` summary from `factory-contract.md`.
+{% endif %}
+- Implement in small vertical slices, running scoped checks and tests while iterating rather than waiting until the end. Keep unrelated existing tests green; update or remove an existing assertion only when the new contract intentionally changes that behavior, and verify whether a failure is in the implementation or the test before fixing.
+- Write behavior tests for changed requirements and key failure/edge cases using independent expected values (never mirroring the implementation formula) against real code. Ground boundary mocks in actual schemas or types, avoid test-only production helpers and brittle copy checks, and confirm new tests catch a real failure rather than passing vacuously.
 
 ## 3. Verify, Review, and Finalize
 

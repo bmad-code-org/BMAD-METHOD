@@ -36,18 +36,18 @@ Write result receipts, ticket notes, and closing replies in pragmatic ASD-STE100
 {% endif %}
 {% if workflow.interactive %}
 {% if workflow.commit == "local" %}
-- **Commit:** Once the last edit passes verification, stage only the files belonging to this task (code, tests, and any tracked ticket or receipt updates inside the repo, leaving unrelated dirty files alone) and commit locally without pushing (skip if `NO_VCS` or if the user asks to leave changes uncommitted).
+- **Commit:** Once the last edit passes verification, stage only files belonging to this task (code, tests, and tracked ticket or receipt updates). Confirm `git diff --cached --name-only` holds no unrelated staged files (or pass explicit task pathspecs to `git commit`), then commit locally without pushing (skip if `NO_VCS` or if the user asks to leave changes uncommitted).
 {% else %}
-- **Commit:** Leave verified changes uncommitted in the working tree unless the user asks to commit locally (never push; if committing, stage only files belonging to this task).
+- **Commit:** Leave verified changes uncommitted in the working tree unless the user asks to commit locally (never push; if committing, stage only files belonging to this task and verify `git diff --cached --name-only` holds no unrelated staged files).
 {% endif %}
 {% else %}
 {% if workflow.commit == "local" %}
-- **Commit:** Once the last edit passes verification, stage only the files belonging to this task (code, tests, and any tracked ticket or receipt updates inside the repo, leaving unrelated dirty files alone) and commit locally without pushing (skip if `NO_VCS`).
+- **Commit:** Once the last edit passes verification, stage only files belonging to this task (code, tests, and tracked ticket or receipt updates). Confirm `git diff --cached --name-only` holds no unrelated staged files (or pass explicit task pathspecs to `git commit`), then commit locally without pushing (skip if `NO_VCS`).
 {% else %}
 - **Commit:** Leave verified changes uncommitted in the working tree (do not commit or push).
 {% endif %}
 {% endif %}
-- **Report:** Reply concisely with clickable paths for the result receipt (when written) and changed files, diff stats (`prod +N/-M | tests +N/-M`), verification commands and results, any unverified risks or rejected findings, and any `Follow-ups:`.
+- **Report:** Reply concisely with clickable paths for the result receipt (when written) and changed files, diff stats (`prod +N/-M | tests +N/-M`), verification commands and results, any `Ruling:` calls, any unverified risks or rejected findings, and any `Follow-ups:`.
 {% if not workflow.interactive %}
 
 Close with one fenced `json` summary:

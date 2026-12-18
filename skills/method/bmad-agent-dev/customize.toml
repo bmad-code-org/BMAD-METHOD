@@ -144,6 +144,6 @@ model = ""
 
 [[workflow.review_levels]]
 code = "high"
-description = "4 parallel focused reviewers + 3-state verification + gap sweep"
+description = "4 parallel focused reviewers + 3-state verification + verified fix pass + post-fix gap sweep"
 prompt = "Read `{skill-root}/references/review-high.md` fully and follow it."
 model = ""

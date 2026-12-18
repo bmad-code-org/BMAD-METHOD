@@ -23,7 +23,7 @@ Use this contract when invoked with `'Halt after planning.'`, when `tickets.toml
   - Record terminal state (`status: ready-for-dev`, `status: built`, or `status: blocked` with `blocked_reason`) in `<slug>-result.md` (or an existing `*-plan.md` beside the ticket), keeping ticket files immutable.
   - For ticketed blocks on the repo store, run `tickets.py mark <ref> blocked --blocked "<reason>"` (never bare `mark blocked`, which clears `blocked_reason`); on exit `2` (tracker store), update the local receipt frontmatter directly.
   - When `done_checkpoint = true`, stop at `status: built` and note the sign-off checkpoint in the report.
-- **Machine summary:** On any early stop (`ready-for-dev` or `blocked`) or completion, close with one fenced `json` block matching this schema:
+- **Machine summary:** On any early stop (`ready-for-dev` or `blocked`) or completion, close with one fenced `json` block matching this schema (`changed_files` lists modified repository code, test, and tracked doc paths — omit the result receipt file already named in `result`):
 
 ```json
 {

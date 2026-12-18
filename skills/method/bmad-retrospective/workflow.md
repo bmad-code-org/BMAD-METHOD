@@ -31,9 +31,9 @@ Accept any body of work: the current session (default interactively when unnamed
 Mine whatever primary sources exist for that scope:
 
 - Current session plus discoverable session logs or transcripts on disk (especially across a multi-story epic)
-- Result receipts and legacy plans (`*-result.md` / `*-plan.md`), `spec-*.md` files, `## Code Review` blocks, `blocked_reason` fields, and friction notes
+- Result receipts and legacy plans (`*-result.md` / `*-plan.md`), `spec-*.md` files, `## Review` and `## Code Review` blocks, `Ruling:` lines, `NOT VERIFIED` AC proof rows, `blocked_reason` fields, `deferred-work.md`, and friction notes
 - VCS history and diffs (`git log --stat`, `jj`, or equivalent) when present
-- Existing repo checks and standing docs (lint, typecheck, test, CI configs, `.pre-commit-config.yaml`, `AGENTS.md`, `REVIEW.md`, `CONTRIBUTING.md`)
+- Existing repo checks and standing docs (lint, typecheck, test, CI configs, `.pre-commit-config.yaml`, `AGENTS.md`, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`)
 
 Cite a real primary source (file, commit, review block, or log) for every candidate item; drop any claim you cannot ground directly.
 
@@ -42,8 +42,8 @@ Cite a real primary source (file, commit, review block, or log) for every candid
 Rank candidates in priority order, favoring subtraction over bloat:
 
 1. **Automated checks first:** Mistakes a linter, typecheck, test, pre-commit hook, or CI check could catch. Inspect existing repo lint, test, and CI commands first so unwired or broken checks surface instead of reinventing them.
-2. **`REVIEW.md` vs `AGENTS.md` and `CONTRIBUTING.md`:** Mechanical patterns get a deterministic check; genuine judgment calls go to `REVIEW.md` (read by the reviewer under low context pressure, keeping the coding agent lean); workflow, git, PR, and release guardrails go to `CONTRIBUTING.md`. Add to `AGENTS.md` only for verified pitfalls that matter on every coding session.
-3. **Prune bloat and no-ops:** Actively hunt for stale, redundant, or ignored lines in `AGENTS.md`, `CONTRIBUTING.md`, or `REVIEW.md` and propose deleting them or moving heavy guidance out of `AGENTS.md`.
+2. **`REVIEW.md` vs `AGENTS.md`, `CONTRIBUTING.md`, `TESTING.md`, and `GLOSSARY.md`:** Mechanical patterns get a deterministic check; genuine judgment calls go to `REVIEW.md` (read by the reviewer under low context pressure, keeping the coding agent lean); workflow, git, PR, and release guardrails go to `CONTRIBUTING.md`; test-harness conventions go to `TESTING.md`; domain vocabulary goes to `GLOSSARY.md`. Add to `AGENTS.md` only for verified pitfalls that matter on every coding session.
+3. **Prune bloat and no-ops:** Actively hunt for stale, redundant, or ignored lines in `AGENTS.md`, `CONTRIBUTING.md`, `REVIEW.md`, or `TESTING.md` and propose deleting them or moving heavy guidance out of `AGENTS.md`.
 4. **Navigation pointers:** Add concise pointers only where the work actually burned turns hunting for files, entry points, or hidden dependencies.
 5. **Tool economy and information access:** Fix clumsy or expensive CLI/MCP/tool calls and missing feedback loops (server logs, test output, read-only service visibility).
 

@@ -173,15 +173,3 @@ class VendoredFrontmatterTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("MODE: FIRST_BREATH", res.stdout)
-
-            # spec_lint.py
-            spec_dir = base / "spec_pkg"
-            spec_dir.mkdir()
-            shutil.copy2(ROOT / "skills/method/bmod-method/scripts/spec_lint.py", spec_dir)
-            shutil.copy2(CANONICAL, spec_dir)
-            res = subprocess.run(
-                [sys.executable, str(spec_dir / "spec_lint.py"), str(doc)],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res.returncode, 0, res.stderr)

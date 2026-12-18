@@ -40,12 +40,9 @@ Apply EARS and pragmatic ASD-STE100 to requirements and invariant specifications
 - One word, one meaning: use exact Shared Nouns and Technical Names verbatim without synonym rotation.
 - Active voice with explicit subject: name the acting actor or service (never a data field or event name); avoid actorless passive `shall be` statements.
 - One requirement or instruction per sentence; never chain multiple `shall` clauses or bundle distinct responses with `and`.
-- Short sentence cap: at most 25 words for descriptive or specification clauses and 20 words for procedural steps.
 - Direct verbs over nominalizations (`validate the token`, not `perform validation of the token`).
 - Concrete measurable bounds: ban vague qualifiers (`fast`, `seamlessly`, `robust`, `appropriately`, `gracefully`, `user-friendly`, `intuitive`, `etc.`).
 - Explicit noun references: avoid ambiguous `it`, `this`, `that`, or `the above` when multiple nouns are in scope.
-
-Treat `spec_lint.py` findings as an advisory nudge: fix genuine EARS or clarity gaps, and keep intentional user-approved wording or domain terms rather than rewriting clear prose to satisfy a heuristic.
 
 ## The level below
 

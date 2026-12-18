@@ -155,10 +155,10 @@ class DevAgentRenderTests(unittest.TestCase):
         for ref_path in (review_two_pass_path, review_medium_path, review_high_path):
             self.assertIn(ref_path.as_posix(), verify_review_text)
             self.assertNotIn((DEV_SKILL / "references" / ref_path.name).as_posix(), verify_review_text)
-        self.assertIn("re-run verification checks and ensure they pass", verify_review_text)
+        self.assertIn("re-run full verification checks fresh and confirm zero regressions", verify_review_text)
         self.assertNotIn("max_loops", verify_review_text)
-        self.assertIn("Discover and run the repo's relevant verification checks", verify_review_text)
-        self.assertNotIn("Run these configured verification commands", verify_review_text)
+        self.assertIn("Run the full relevant repository verification suite fresh", verify_review_text)
+        self.assertNotIn("Run all configured verification commands", verify_review_text)
         self.assertIn("<slug>-result.md", finalize_text)
         self.assertIn("**Review Record:**", finalize_text)
         self.assertIn("interactive: true", finalize_text)
@@ -173,7 +173,9 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertNotIn("factory-contract.md", build_text)
         self.assertNotIn("factory-contract.md", verify_review_text)
         self.assertNotIn("factory-contract.md", finalize_text)
-        self.assertNotIn("Ruling:", build_text)
+        self.assertNotIn("blocked_reason", build_text)
+        self.assertIn("Ruling:", build_text)
+        self.assertIn("Ruling:", finalize_text)
 
         spec_text = spec_path.read_text(encoding="utf-8")
         self.assertIn("spec-<slug>.md", spec_text)
@@ -596,8 +598,8 @@ class DevAgentRenderTests(unittest.TestCase):
             self.assertIn("- `uv run ruff check`", txt)
             self.assertIn("- `uv run pytest -q`", txt)
         # Non-empty verify_commands replaces automatic check discovery cleanly.
-        self.assertIn("Run these configured verification commands", verify_review_text)
-        self.assertNotIn("Discover and run the repo's relevant verification checks", verify_review_text)
+        self.assertIn("Run all configured verification commands", verify_review_text)
+        self.assertNotIn("Run the full relevant repository verification suite fresh", verify_review_text)
         self.assertNotIn("Re-run the repo's affected verification checks", simplify_text)
         for txt in (finalize_text, orch_text, simplify_text, e2e_text):
             self.assertIn("Post build summary to #releases.", txt)
