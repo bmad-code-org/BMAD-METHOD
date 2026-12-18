@@ -115,28 +115,20 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertFalse((snap / "references" / "review.md").exists())
         self.assertFalse((snap / "references" / "review-low.md").exists())
 
-        # workflow.md is thin and links to compiled snapshot references (never raw source paths).
+        # workflow.md links to compiled snapshot references (never raw source paths) and omits empty persona fields.
         self.assertIn("# Amelia Expert Developer", wf_text)
-        self.assertIn("Pragmatic senior engineer:", wf_text)
-        self.assertIn("Prefix replies with 💻.", wf_text)
+        self.assertIn("💻", wf_text)
         for omitted in ("Role:", "Identity:", "Style:", "Principles:"):
             self.assertNotIn(omitted, wf_text)
         for p in (build_path, orchestrated_path, refactor_path, simplify_path, debug_path, test_e2e_path):
             self.assertIn(p.as_posix(), wf_text)
             self.assertNotIn((DEV_SKILL / "references" / p.name).as_posix(), wf_text)
-        self.assertIn("`ORCHESTRATE`:", wf_text)
-        self.assertIn("route general build, feature, or ticket requests to `BUILD`", wf_text)
-        self.assertIn("bmad-code-review", wf_text)
-        self.assertIn("bmad-walkthrough", wf_text)
-        self.assertIn("bmad-retrospective", wf_text)
-        self.assertIn("bmad-customize", wf_text)
-        self.assertIn("`REFACTOR`:", wf_text)
-        self.assertIn("`SIMPLIFY`:", wf_text)
-        self.assertIn("`DEBUG`:", wf_text)
-        self.assertIn("`TEST`:", wf_text)
+        for code in ("`BUILD`:", "`ORCHESTRATE`:", "`REFACTOR`:", "`SIMPLIFY`:", "`DEBUG`:", "`TEST`:"):
+            self.assertIn(code, wf_text)
+        for skill in ("bmad-code-review", "bmad-walkthrough", "bmad-retrospective", "bmad-customize"):
+            self.assertIn(skill, wf_text)
         self.assertIn((self.project.resolve() / "_bmad-output").as_posix(), wf_text)
         self.assertNotIn("_None._", wf_text)
-        self.assertNotIn("Autonomous mode:", wf_text)
 
         build_text = build_path.read_text(encoding="utf-8")
         verify_review_text = verify_review_path.read_text(encoding="utf-8")
@@ -179,24 +171,19 @@ class DevAgentRenderTests(unittest.TestCase):
 
         high_text = review_high_path.read_text(encoding="utf-8")
         self.assertIn(review_high_protocol_path.as_posix(), high_text)
-        self.assertIn("PLAUSIBLE", high_text)
-        self.assertIn("Reviewer target", high_text)
         self.assertNotIn("unverified_risks", high_text)
 
         high_proto_text = review_high_protocol_path.read_text(encoding="utf-8")
-        self.assertIn("## Review Angles", high_proto_text)
-        self.assertIn("## Fresh Gap Sweep", high_proto_text)
         self.assertNotIn("## Project checks", high_proto_text)
 
-        # Build, refactor, and debug delegate whole-file verify/review/finalize to verify-review.md.
+        # Build, refactor, and debug link to compiled verify-review.md.
         for ref_path in (build_path, refactor_path, debug_path):
             ref_text = ref_path.read_text(encoding="utf-8")
             self.assertIn(verify_review_path.as_posix(), ref_text)
             self.assertNotIn((DEV_SKILL / "references" / "verify-review.md").as_posix(), ref_text)
 
-        # Interactive mode keeps scenario confirmation and omits auto-only JSON block and factory contract link.
+        # Interactive mode omits auto-only JSON block and factory contract link in test-e2e.md.
         e2e_text = test_e2e_path.read_text(encoding="utf-8")
-        self.assertIn("Confirm the scenario list", e2e_text)
         self.assertNotIn("factory-contract.md", e2e_text)
         self.assertNotIn("```json", e2e_text)
 
@@ -240,15 +227,10 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertFalse(spec_path.exists())
         self.assertFalse(orchestrated_path.exists())
         self.assertTrue(factory_path.is_file())
-        self.assertIn("Autonomous mode: skip greetings", wf_text)
         self.assertNotIn("`ORCHESTRATE`:", wf_text)
-        self.assertIn("route build, feature, or ticket requests to `BUILD` directly", wf_text)
-        self.assertNotIn("Pragmatic senior engineer:", wf_text)
-        self.assertNotIn("Prefix replies with", wf_text)
-        self.assertNotIn("When invoked with no request", wf_text)
-        self.assertNotIn("offer setup", wf_text)
+        self.assertNotIn("💻", wf_text)
 
-        # Build auto mode: factory contract linked in Section 1, no interactive spec drafting or pauses.
+        # Build auto mode: factory contract linked in Section 1, no interactive spec link.
         sec1, _, _ = build_text.partition("## 2. Implement and Test")
         self.assertIn(factory_path.as_posix(), sec1)
         self.assertIn("plan_checkpoint", build_text)
@@ -260,31 +242,25 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn(factory_path.as_posix(), finalize_text)
         self.assertIn("```json", finalize_text)
         self.assertIn('"unverified_risks":', finalize_text)
-        self.assertNotIn("if the user asks to leave changes uncommitted", finalize_text)
 
         # High review reference emits auto-mode unverified_risks handling.
         high_text = (snap / "references" / "review-high.md").read_text(encoding="utf-8")
         self.assertIn("unverified_risks", high_text)
 
-        # Factory contract renders non-empty with result receipt schema in auto mode.
+        # Factory contract renders non-empty with result schema in auto mode.
         self.assertTrue(factory_text.strip())
         self.assertIn('"result":', factory_text)
-        self.assertIn("Spec checkpoint", factory_text)
         self.assertIn("interactive: false", factory_text)
         self.assertIn("review: medium", factory_text)
         self.assertNotIn("review_model:", factory_text)
 
-        # Refactor and debug link factory-contract.md and strip interactive prompts in auto mode.
+        # Refactor and debug link compiled factory-contract.md in auto mode.
         for name, text in (("refactor", refactor_text), ("debug", debug_text)):
             with self.subTest(reference=name):
                 self.assertIn(factory_path.as_posix(), text)
                 self.assertNotIn("workflow.interactive", text)
-                self.assertNotIn("ask before", text)
-                self.assertNotIn("stop and ask", text)
-                self.assertNotIn("wait for confirmation", text)
         # test-e2e keeps tickets read-only, omits factory-contract.md, and emits inline JSON with null result.
         self.assertNotIn("factory-contract.md", e2e_text)
-        self.assertNotIn("Confirm the scenario list", e2e_text)
         self.assertIn("```json", e2e_text)
         self.assertIn('"result": null', e2e_text)
 

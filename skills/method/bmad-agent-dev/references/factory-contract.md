@@ -5,7 +5,7 @@ Use this contract when invoked with `'Halt after planning.'`, when `tickets.toml
 
 - **Spec checkpoint:** Pause at `status: ready-for-dev` without editing code or tests when `'Halt after planning.'` is explicitly passed, or when `plan_checkpoint = true` applies to an unrefined ticket (`refined: false` in `tickets.py find`) without an existing `status: ready-for-dev` receipt or spec. Already-refined stories (`refined: true`) and resumed `status: ready-for-dev` checkpoints proceed directly to implementation unless `'Halt after planning.'` is explicitly passed.
   - For a reported bug or defect, reproduce the failure at the real symptom seam on `HEAD` first — if details are missing or it does not reproduce, stop `status: blocked` with observed evidence instead of writing `ready-for-dev`.
-  - Write the `status: ready-for-dev` spec beside the ticket as `<stem>-result.md` (using the path from `tickets.py find` when no story file exists, or `{{ initiative_folder }}/spec-<slug>.md` when unticketed).
+  - Write the `status: ready-for-dev` spec to the existing `plan` path from `tickets.py find` (or `<stem>-result.md` beside the ticket, or `{{ initiative_folder }}/spec-<slug>.md` when unticketed).
   - Include frontmatter (`title`, `ticket`, `status: ready-for-dev`, `interactive: false`, `review: {{ workflow.review }}`, `baseline_revision`) plus concise Intent & Invariants (EARS ubiquitous/unwanted clauses with `INV-1..`), Requirements (atomic EARS clauses with pragmatic ASD-STE100 clarity, preserving traced `covers`/`invariants`/`okrs` IDs verbatim or numbering `REQ-01..` when unticketed), and Verification sections, then stop and emit the machine summary below.
 {% set cp = namespace(model="") %}
 {% for level in workflow.review_levels %}

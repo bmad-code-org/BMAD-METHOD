@@ -45,7 +45,7 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 - Mark `blocked` only for irreversible actions, security decisions, external side effects, or ungrounded specs.
 {% endif %}
 {% if workflow.interactive %}
-- When fixing a bug or defect, confirm the report explains how it manifests (ask if unclear) and reproduce the exact reported failure at the real symptom seam (failing test, API/CLI call, or local app/UI check) before editing production code. If it does not reproduce on `HEAD`, pause and show observed evidence instead of guessing.
+- When fixing a bug or defect, confirm the report explains how it manifests (ask if unclear) and reproduce the exact reported failure at the real symptom seam (failing test, API/CLI call, or local app/UI check) before editing production code. If expected behavior already holds on `HEAD`, write the observed evidence to `<slug>-result.md` (when ticketed) and pause; if it cannot be reproduced locally (such as prod-only, timing, or external-system issues), show what you tried and ask whether to gather more details, proceed from indirect evidence (flagging the unverified repro), or stop.
 {% else %}
 - When fixing a bug or defect, confirm the report explains how it manifests and reproduce the exact reported failure at the real symptom seam (failing test, API/CLI call, or local app/UI check) before editing production code. If details are missing or it does not reproduce on `HEAD`, leave code untouched, report `status: blocked` naming what you tried, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}

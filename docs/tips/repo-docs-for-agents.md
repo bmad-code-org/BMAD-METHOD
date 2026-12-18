@@ -31,7 +31,7 @@ Add these files in established repositories to bound blast radius, prevent agent
 
 | File | What it governs | Why it matters for agents |
 | --- | --- | --- |
-| `docs/adr/` (or `docs/decisions/`) | Short records of settled architectural trade-offs | Loaded directly by `bmad-agent-dev` and Sofia to stop agents from reverting hard-to-reverse choices that look odd in isolation. |
+| `docs/adr/` (or trigger-linked `docs/decisions/`) | Short records of settled architectural trade-offs | `docs/adr/` is loaded directly by `bmad-agent-dev` and Sofia (link `docs/decisions/` via `AGENTS.md` if used) to stop agents from reverting hard-to-reverse choices that look odd in isolation. |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Required PR proof and verification checklist | Gives agents the exact evidence format humans expect on every PR. |
 | API schemas (`openapi.yaml`, GraphQL, Protobuf) | Machine-readable service and payload contracts | Prevents silent contract drift better than prose endpoint descriptions. |
 | `.editorconfig` and commit-convention configs | Formatting and commit-message rules | Moves mechanical style rules out of prompt text and into tooling. |

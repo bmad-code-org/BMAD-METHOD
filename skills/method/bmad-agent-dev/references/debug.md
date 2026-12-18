@@ -16,7 +16,7 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 {% endif %}
    - Before forming theories or modifying code, build a red-capable feedback loop at the real symptom seam (failing test, `curl`/HTTP call, CLI fixture, browser/Playwright against the running local app with demo or seeded data, or `git bisect run`; for flaky bugs, loop or add concurrency to raise the failure rate). Confirm it triggers the user's exact symptom and shrink to a minimal repro.
 {% if workflow.interactive %}
-   - If the defect still does not reproduce on `HEAD`, stop and show what you tried instead of guessing at fixes.
+   - If expected behavior already holds on `HEAD`, write the observed evidence to `<slug>-result.md` (when ticketed) and stop; if the defect cannot be reproduced locally (such as prod-only, timing, or external-system issues), show what you tried and ask whether to gather more details, investigate from indirect evidence (flagging the unverified repro), or stop.
 {% else %}
    - If the defect still does not reproduce on `HEAD`, leave code untouched, report `status: blocked` naming what you tried instead of guessing at fixes, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}

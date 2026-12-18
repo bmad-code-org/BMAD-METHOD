@@ -6,5 +6,5 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 phase = "implement"
 when = "Deprecated alias (use bmad-agent-dev)"
 not_when = "All new work"
-writes = "*-plan.md"
+writes = "*-plan.md / plan-<slug>.md / <leaf>-result.md"
 after = ["bmad-code-review"]

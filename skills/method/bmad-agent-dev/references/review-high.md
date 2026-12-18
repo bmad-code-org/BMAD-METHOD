@@ -4,7 +4,7 @@ Run 4 parallel focused reviewers, 3-state verification, one verified fix pass, a
 
 ## 1. Dispatch 4 Parallel Focused Reviewers
 
-Preflight `baseline_revision` (`git rev-parse`, verifying non-empty diff or `git ls-files --others --exclude-standard`; use `git diff --merge-base <baseline_revision>` when upstream commits were merged into this branch so unrelated commits stay out). When `baseline_revision` is `NO_VCS`, pass the changed and created file paths directly instead of a git diff.
+When `baseline_revision` is `NO_VCS`, skip Git checks and pass the changed and created file paths directly; otherwise preflight `baseline_revision` (`git rev-parse`, verifying non-empty diff or `git ls-files --others --exclude-standard`, using `git diff --merge-base <baseline_revision>` when upstream commits were merged into this branch so unrelated commits stay out).
 
 Do not load `{{ rendered("references/review-high-protocol.md") }}` into the builder session, and pass no author summary or reassuring framing (such as "simple fix" or "only touched X") — that preserves reviewer independence and keeps builder context clean. Launch 4 parallel fresh reviewer subagents assigned the four review angles in `{{ rendered("references/review-high-protocol.md") }}`:
 

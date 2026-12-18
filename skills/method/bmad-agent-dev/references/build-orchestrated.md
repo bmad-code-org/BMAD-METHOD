@@ -19,9 +19,9 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 - **Single item (1 large story, spec, or feature):**
 {% if workflow.interactive %}
   - If no ticket, spec, or intent file was supplied, dispatch a read-only research subagent for light recon, then run `{{ rendered("references/spec.md") }}` in this session before dispatching implementation.
-  - Check `status: done`, `git status`, and current branch (ask before reopening, mixing dirty target files, or editing directly on `main` or `master`), record `baseline_revision`, mark any BMad ticket `in-progress` with `--baseline <sha>`, and initialize its `<stem>-result.md` receipt.
+  - Check `status: done`, `hitl`, `git status`, and current branch (ask before reopening, starting a `hitl` ticket, mixing dirty target files, or editing directly on `main` or `master`), record `baseline_revision`, mark any BMad ticket `in-progress` with `--baseline <sha>`, and initialize its `<stem>-result.md` receipt.
 {% else %}
-  - Check `status: done`, spec checkpoints, `git status`, and current branch (`git branch --show-current`: exit `status: blocked` with `blocked_reason` on dirty target files, ambiguous unticketed prompts, or when the current branch is `main` or `master` without explicit consent), record `baseline_revision`, mark any BMad ticket `in-progress` with `--baseline <sha>`, and initialize its `<stem>-result.md` receipt.
+  - Check `status: done`, `hitl`, spec checkpoints, `git status`, and current branch (`git branch --show-current`: exit `status: blocked` with `blocked_reason` on `hitl` tickets, dirty target files, ambiguous unticketed prompts, or when the current branch is `main` or `master` without explicit consent), record `baseline_revision`, mark any BMad ticket `in-progress` with `--baseline <sha>`, and initialize its `<stem>-result.md` receipt.
 {% endif %}
   - Optionally dispatch one read-only exploration subagent to write concise shared research notes outside the repo so implementer workers skip redundant codebase discovery.
 - **Multi-item sequence or epic (N stories or work items):**
@@ -32,7 +32,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 ## 2. Dispatch and Supervise Workers
 
 - **File-path and git-ref handoffs:** Pass only file paths, git refs, and brief interfaces (ticket or spec paths, shared research notes, `baseline_revision`, relevant repo guides such as `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/` if present, and exact interfaces from earlier completed items) — never paste accumulated prior-item history into later dispatches.
-- **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s). For a reported bug or defect, require the worker to reproduce the failure at the real symptom seam on `HEAD` and stop with observed evidence if it does not reproduce before editing production code. Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
+- **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s) sequentially, or in isolated worktrees when committing. For a reported bug or defect, require the worker to reproduce the failure at the real symptom seam on `HEAD` and stop with observed evidence before editing production code if it does not reproduce. Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
 {% set has_none = namespace(ok=false) %}
 {% for level in workflow.review_levels %}
 {% if level.code == "none" and level.get("prompt", "") | trim %}
@@ -52,12 +52,12 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
   - Instruct each child worker to return its compact fenced `json` summary plus at most 10 lines of summary prose.
   - Run tightly coupled items sequentially on the integration branch.
 {% if workflow.commit == "local" %}
-  - Run independent frontier items concurrently in isolated git worktrees (passing `workflow.commit=local`, with each worker operating strictly inside its own worktree root so its commit and `built` status land on the integration branch only when merged). Require each worker to confirm its worktree `HEAD` includes the local integration branch tip (`git merge-base --is-ancestor <integration_tip> HEAD`, resetting or fast-forwarding if branched from stale `main`), merge the latest integration tip in, and re-verify tests on the merged state before reporting.
+  - Run independent frontier items concurrently in isolated git worktrees (passing `workflow.commit=local`, with each worker operating strictly inside its own worktree root so its commit and `built` status land on the integration branch only when merged; when `baseline_revision` is `NO_VCS`, run items sequentially without Git worktrees). Require each worker to confirm its worktree `HEAD` includes the local integration branch tip (`git merge-base --is-ancestor <integration_tip> HEAD`, resetting or fast-forwarding if branched from stale `main`), merge the latest integration tip in, and re-verify tests on the merged state before reporting.
   - Use a dedicated merger subagent to merge each completed worktree onto the integration branch and confirm the merged integration state passes checks before unlocking the next frontier wave.
 {% else %}
   - Because `workflow.commit` is `none`, run items sequentially without committing — or pass `workflow.commit=local` inside isolated worktrees, merge onto the integration branch, and soft-reset the merged changes back to uncommitted before finishing.
 {% endif %}
-  - When the active review level is `high` (or a custom level requesting per-item gates), verify the worker left a clean worktree and non-empty `baseline..worker_tip` diff, then run the parent review + delegated fix gate before merging into the integration branch.
+  - When the active review level is `high` (or a custom level requesting per-item gates), verify the worker left a clean worktree and non-empty `baseline..worker_tip` diff, then run the parent review + delegated fix gate against the worker's worktree/diff before merging into the integration branch.
 - **Handling worker reports and escalations:**
   - `NEEDS_CONTEXT`: supply the exact missing paths or answers and re-dispatch.
   - `DONE_WITH_CONCERNS`: verify each concern against code or contract before accepting or merging; delegate a targeted follow-up for any real defect or record residual risk if benign.

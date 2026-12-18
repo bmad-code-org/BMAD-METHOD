@@ -46,7 +46,7 @@ risk: [low|medium|high]
 | [E01-REQ-01] | [Valid input] | [Expected output/state] | [Automated test at public seam / live app UI or API check] |
 | [E01-REQ-02] | [Invalid/failure input] | [Error response / unchanged state] | [Negative test] |
 
-Verify: [One concrete runtime check a non-builder or agent can run against the live app, API, or CLI with demo or seeded data.]
+Verify: [One concrete runtime check a non-builder or agent can run against the live app, HTTP API, CLI, or library's public API with demo or seeded data.]
 
 ## References
 
