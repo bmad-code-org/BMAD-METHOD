@@ -75,7 +75,7 @@ Starting with one self-contained change shows how `bmad-agent-dev` respects code
 
 - If it reports uncommitted changes (such as BMad setup files), say "Commit them first."
 - If it asks whether it may use subagents, say "Yes." If it asks a design question, take its recommendation.
-- If it presents a plan, say "Approved."
+- When it presents the quick spec (`spec-<slug>.md`), say "Build now."
 
 It inspects the existing code first, matches the patterns it finds, adds tests, and commits locally (on a new branch if it creates one, or on `my-changes`). Stay on that branch so the remaining parts build on top of it. Restart the server (`uv run uvicorn roombooker.app:app`), open a booking from My bookings, and click Book again to confirm the form opens one week later and warns you when that slot is taken.
 

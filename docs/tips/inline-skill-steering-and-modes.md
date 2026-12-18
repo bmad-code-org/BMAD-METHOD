@@ -12,7 +12,7 @@ You never need to edit an installed skill file to steer a single run. V7 retired
 
 - `bmad-facilitate` (the adaptive document and coaching engine): choose `freeform`, `fast`, `step-by-step`, or `headless`.
 - `bmad-code-review`: combine `non-interactive`, `quick`, `thorough`, or `no-code`.
-- `bmad-agent-dev`: specify `auto` / `unattended`, `orchestrate` (or `orchestrator=true|false`), `review=none|low|medium|high`, and optional `review_model=<model>`.
+- `bmad-agent-dev`: specify capabilities (`BUILD`, `ORCHESTRATE`, `DEBUG`, `REFACTOR`, `SIMPLIFY`, `TEST`), `auto` / `unattended` (`interactive=true|false`), `orchestrate` (`orchestrator=true|false`), `review=none|low|medium|high` (or any custom `review_levels` code), `commit=local|none`, and optional `review_model=<target>` (model name, alias, family, or runtime/CLI target).
 - `bmad-party-mode`: pass `--non-interactive` or choose `--mode session`, `--mode subagent`, or `--mode agent-team`.
 
 ## Try This in Chat

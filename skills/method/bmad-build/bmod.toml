@@ -4,7 +4,7 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 
 [skill.help]
 phase = "implement"
-when = "Deprecated alias for interactive builds (use bmad-agent-dev)"
-not_when = "New workflows (use bmad-agent-dev)"
-writes = "story-<slug>-plan.md, deferred-work.md"
-after = ["bmad-code-review", "bmad-walkthrough", "bmad-retrospective"]
+when = "Deprecated alias (use bmad-agent-dev)"
+not_when = "All new work"
+writes = "*-plan.md"
+after = ["bmad-code-review"]

@@ -64,7 +64,7 @@ Each role on a software team has a specialist agent you can talk to in plain lan
 | Product owner | [Sofia](../agents/sofia-po.md) (`bmad-agent-po`) | Turns ideas, notes, or PRDs into clear requirements and ordered stories, tracks what is ready next, and replans when scope shifts |
 | UX designer | [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) | Designs how your product looks, feels, and works: user motivations, brand identity, visual direction, screens and flows, websites, external design handoffs, and UI audits |
 | System architect | [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) | Settles shared technical rules, weighs build-vs-buy trade-offs, plans migrations, reviews security, and audits repos for AI coding agent readiness |
-| Developer | [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) | Builds changes interactively or unattended, runs independent code reviews, walks you through unfamiliar code, adds end-to-end tests, and runs epic retrospectives |
+| Developer | [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) | Builds or orchestrates changes interactively or unattended, simplifies diffs, refactors, debugs root causes, runs independent code reviews, walks you through unfamiliar code, adds end-to-end tests, and runs epic retrospectives |
 
 Say what you want in plain words. Powered by the BMad Facilitation Engine, each agent carries deep capabilities it recommends organically in conversation — offering adaptive coaching without cluttering your coding tool with dozens of single-purpose skills. If you open an agent without a specific request, they orient you in a few short sentences and ask one starter question so you never have to memorize commands.
 
@@ -99,7 +99,7 @@ Everyday tracked work lives in a ticket tree with three levels: Initiative, Epic
 | Program *(optional)* | Several bounded initiatives sharing portfolio outcomes or cross-domain rules | Child initiatives in build order |
 | Initiative | Several capabilities toward one outcome, such as a new product or a feature set | Its epics (or stories directly for small initiatives) in build order |
 | Epic | One cohesive capability that a person can see working by itself (can also stand alone at the top level) | Its stories in build order |
-| Story | One complete capability a person can verify end to end; also a spike (research task) or a bug | Nothing; a local result receipt records its status and verification proof |
+| Story | One complete capability a person can verify end to end; also a spike (research task) or a bug | Nothing; a local result file records its status and verification proof |
 
 Each initiative and epic file is the single source of truth at its level. It records numbered requirements (what the work delivers), constraints (what it must obey everywhere), what done looks like, what is out of scope, and links to any shared UX or technical documents a coding session needs. Every skill working on a ticket reads that ticket first and trusts it, so later sessions do not have to re-read raw transcripts or long background notes.
 
@@ -118,7 +118,7 @@ _bmad-output/initiative-check-in/
       epic-door-check-in.md     # the spec for this epic
       tickets/
         story-show-each-room-on-its-door-tablet.md          # refined story criteria
-        story-show-each-room-on-its-door-tablet-result.md   # build result receipt and status
+        story-show-each-room-on-its-door-tablet-result.md   # build result file and status
 ```
 
 Exact folder layout, IDs, and status fields are documented in [The Ticket Tree](../reference/ticket-tree.md).
@@ -135,7 +135,7 @@ Scope and coupling decide how many stories or epics the work needs, while stakes
 
 ![Four nested paths reuse the same unit: edit directly, run one Build, repeat Build across an epic, or repeat epic paths across a project](/diagrams/development-paths.svg)
 
-Every size builds the same way: one build per story, over as many coding sessions as the story needs. Epics are split by user-visible capability and deployment boundaries, rather than by who will build them. Larger work adds shared context around each build and repeats the loop instead of switching to a different delivery process.
+Every size builds the same way: one build per story (or `ORCHESTRATE` coordinating fresh depth-1 workers across an epic's stories), over as many coding sessions as the work needs. Epics are split by user-visible capability and deployment boundaries, rather than by who will build them. Larger work adds shared context around each build and repeats the loop instead of switching to a different delivery process.
 
 ### How Big Each Piece Is
 
@@ -146,7 +146,7 @@ Every size builds the same way: one build per story, over as many coding session
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |
 
-Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-agent-dev` keeps it as one ticket and completes it across sessions using the same story spec and result receipt. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
+Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-agent-dev` keeps it as one ticket and completes it across sessions using the same story spec and result file. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
 
 ## You Make the Calls
 

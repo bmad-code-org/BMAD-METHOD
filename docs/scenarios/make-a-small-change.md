@@ -13,22 +13,22 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app), 
 
 ## Steps
 
-1. Hand the change to `bmad-agent-dev` in a fresh chat inside the repository, starting from a clean Git working tree.
+1. Hand the change to `bmad-agent-dev` in a fresh chat inside the repository, starting from a clean feature branch (Amelia checks `git status` and asks once before modifying files directly on `main` or `master`).
 
    ```text wrap
    /bmad-agent-dev show each room's capacity next to its name in the room list
    ```
 
 2. Answer only the behavior choices it cannot read from code, such as whether capacity should display as a plain number or alongside an icon; it inspects the repository for everything else.
-3. Let it build: supplied specs or tickets go straight to code, tests, review, and commit without an upfront file-level code plan. For a plain prompt with no spec, Amelia drafts a concise `spec-<slug>.md` with you first (skipping unnecessary questions when already clear, then offering to keep refining, grab a fresh-session handoff prompt, or build now).
-4. Review what it reports once it writes the change and its tests, runs your configured review pass, commits locally, and offers to open a pull request if the repository has a Git remote.
+3. Let it build: supplied specs or tickets go straight to code, tests, review, and commit without an upfront file-level code plan. For a plain prompt with no spec, Amelia drafts a concise `spec-<slug>.md` with you first (skipping unnecessary questions when already clear, then offering to keep refining, grab a fresh-session handoff prompt, or build now). On reported bugs, she confirms how the defect manifests and reproduces it on `HEAD` before speccing or editing code.
+4. Review what it reports once it writes the change and its tests, runs your configured review pass, and commits task-scoped files locally (without pushing): clickable result and changed file paths, split diff stats (`prod +N/-M | tests +N/-M`), verification results, any `Ruling:` calls, and `Follow-ups:`.
 5. Verify the result yourself; because this change has no ticket on a board, there is nothing to mark done afterward.
 
-[Build a Change](../build/build-a-change.md) walks through every step of a run. To tune review effort (`none`, `low`, `medium`, or `high`), reviewer model (`review_model`), or commit behavior, invoke `bmad-customize`; see [Customize BMad](../customize/customize-bmad.md).
+[Build a Change](../build/build-a-change.md) walks through every step of a run (plus `DEBUG`, `REFACTOR`, `SIMPLIFY`, `TEST`, and `ORCHESTRATE`). Pass per-run flags inline (`review=none|low|medium|high`, `review_model=<target>`, `commit=none`), or invoke `bmad-customize` to persist defaults and custom `review_levels`; see [Customize BMad](../customize/customize-bmad.md).
 
 ## What You Have at the End
 
-One local commit containing the change and its tests — plus `spec-<slug>.md` and a compact `spec-<slug>-result.md` receipt when drafting a spec together. No initiative, epic, or story was created because the change did not need one.
+One local commit containing the change and its tests — plus `spec-<slug>.md` and a compact `spec-<slug>-result.md` file when drafting a spec together. No initiative, epic, or story was created because the change did not need one.
 
 ## Want a Ticket First or Tracker Sync? (Sofia → Amelia)
 
@@ -37,14 +37,14 @@ If you want a quick change without an initiative, epic, or PRD — but still wan
 Sofia creates a standalone ticket under `_bmad-output/backlog/story-<slug>.md` (or your configured Obeya folder, such as `_bmad-obeya/backlog/`) with zero initiative, epic, or PRD overhead. Use it when you want to track the work on your Obeya board or hand a refined story directly to an interactive or headless (`auto`) Amelia session.
 
 :::note[Tracker and Obeya Sync]
-Amelia's local `spec-<slug>.md` and `*-result.md` receipts stay strictly local and are never pushed to an external tracker (Jira, Linear, or GitHub Issues). Creating a standalone ticket file through Sofia is how a quick change appears in your Obeya board and syncs to your configured tracker alongside Amelia's local result receipt; see [Map Your Tracker to the Ticket Tree](../reference/map-your-tracker.md).
+Amelia's local `spec-<slug>.md` and `*-result.md` result files stay strictly local and are never pushed to an external tracker (Jira, Linear, or GitHub Issues). Creating a standalone ticket file through Sofia is how a quick change appears in your Obeya board and syncs to your configured tracker alongside Amelia's local result file; see [Map Your Tracker to the Ticket Tree](../reference/map-your-tracker.md).
 :::
 
 | Route | Best for | Artifacts created | Tracker / Obeya sync |
 | --- | --- | --- | --- |
 | **Straight to Amelia** (`bmad-agent-dev`) | Clear fix or single-slice feature you want specified and built without board tracking | Code, tests, and local commit (plus `spec-<slug>.md` and `spec-<slug>-result.md` when drafting a spec) | None (local files are never pushed to external trackers) |
 | **Sofia Standalone Ticket → Amelia** (`bmad-agent-po` → `bmad-agent-dev`) | Quick change you want formally refined in `backlog/`, tracked on a board, or handed to `auto` mode | `_bmad-output/backlog/story-<slug>.md` (or your Obeya folder) plus Amelia's local `<story-stem>-result.md` | Tracked in your Obeya board; synced to Jira, Linear, or GitHub Issues via Sofia when an external tracker is configured |
-| **Full Epic / Initiative Route** | Multi-feature work with shared UX, architecture, or cross-story dependencies | Initiative or epic spec, `tickets.toml`, refined story files, and per-story result receipts | Yes — full hierarchy synced to your configured tracker |
+| **Full Epic / Initiative Route** | Multi-feature work with shared UX, architecture, or cross-story dependencies | Initiative or epic spec, `tickets.toml`, refined story files, and per-story result files | Yes — full hierarchy synced to your configured tracker |
 
 ## Skip Ahead When
 

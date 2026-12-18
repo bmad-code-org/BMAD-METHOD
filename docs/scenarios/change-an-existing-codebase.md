@@ -37,7 +37,7 @@ This illustrative scenario uses a two-year-old version of the [room booker](../s
    Where does the booking expiry timer run today, and what depends on it?
    ```
 
-   Pass that cited report to [Sofia](../agents/sofia-po.md) when she writes the initiative so your tickets cite verified codebase facts; standalone builds also read it from your planning folder.
+   Pass that cited report to [Sofia](../agents/sofia-po.md) when she writes the initiative so your tickets cite verified codebase facts; standalone builds also auto-discover unlinked `<folder>/<folder>.md` primary reports (such as `research-*/`) in your initiative or epic folder.
 
 3. Make one small, self-contained change first to see how `bmad-agent-dev` adapts to the repository. Adding a characterization test that pins current behavior is a safe first run before a larger feature modifies that path:
 
@@ -53,8 +53,8 @@ You finish with a verified project context in `AGENTS.md` that every future sess
 
 ## How a Build Treats Existing Code
 
-`bmad-agent-dev` inspects your codebase first, identifies existing helpers to reuse and constraints to preserve, and follows local conventions. When you intentionally want to break an established pattern, state that in your prompt and record the reason in the ticket so later sessions adopt the new rule. [Build Follows What It Finds](../existing-codebases/start-in-an-existing-codebase.md#build-follows-what-it-finds) explains this in more detail.
+`bmad-agent-dev` inspects your codebase first alongside repo guides (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`), identifies existing helpers to reuse and constraints to preserve, guards `main`/`master`, reproduces reported bugs on `HEAD` before speccing or editing, and follows local conventions. When you intentionally want to break an established pattern, state that in your prompt and record the reason in the ticket so later sessions adopt the new rule. [Build Follows What It Finds](../existing-codebases/start-in-an-existing-codebase.md#build-follows-what-it-finds) explains this in more detail.
 
-When Sofia slices an epic in an existing repository, she checks the live code to see where boundaries and shared files sit. Whenever the actual codebase contradicts a written requirement, she flags a **source conflict** (a noted mismatch between what the code does and what the requirement assumed) and proposes a correction for you to approve before coding starts.
+When Sofia slices an epic in an existing repository, she checks the live code alongside `GLOSSARY.md` and `docs/adr/` when present to see where boundaries, reusable helpers, and shared files sit. Whenever the actual codebase or an existing ADR contradicts a written requirement, she flags a **source conflict** (a noted mismatch between what the code or ADR does and what the requirement assumed) and proposes a correction for you to approve before coding starts.
 
 To practice this workflow hands-on against a working Python room booker app, follow [Walk Through an Existing Codebase](../start/walk-through-an-existing-codebase.md). New to BMad? Start with [Install BMad](../start/install-bmad.md).

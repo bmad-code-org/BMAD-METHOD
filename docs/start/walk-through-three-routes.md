@@ -324,7 +324,7 @@ Once both stories are marked done, run the retrospective to evaluate the finishe
 /bmad-agent-dev run the retrospective on the offices and rooms epic
 ```
 
-She proposes cited agent-environment improvements (automated checks, `REVIEW.md`, `CONTRIBUTING.md`, or `AGENTS.md` updates and pruning) along with an epic verdict, and leaves team discussion off unless you ask for it. Approve any environment diffs you want (or skip them) and confirm the verdict. The compact retrospective is saved inside the epic's folder.
+She proposes cited agent-environment improvements (automated checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, or `AGENTS.md` updates and pruning) along with an epic verdict, and leaves team discussion off unless you ask for it. Approve any environment diffs you want (or skip them) and confirm the verdict. The compact retrospective is saved inside the epic's folder.
 
 Next, in a new session, ask Sofia to validate the epic against its requirements and completion criteria and close it, as described in [Finish an Epic](../learn/finish-an-epic.md):
 

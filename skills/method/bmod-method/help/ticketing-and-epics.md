@@ -24,12 +24,13 @@ Sofia (`bmad-agent-po`) tracks work in one fractal tree under `{output_folder}/`
           epic-<slug>/                 # Altitude 2 (or top-level)
             epic-<slug>.md
             prd-epic-<slug>/, ux-epic-<slug>/, arch-epic-<slug>/
+            epic-<slug>-result.md      # optional parent result file when orchestrated
             epic-<slug>-retrospective.md
             tickets/
               tickets.toml             # 1-2 sentence [[entry]] items
               story-<slug>.md          # Refined Story (inception or pickup)
-              story-<slug>-result.md   # local build result receipt (legacy *-plan.md still read)
-  backlog/                             # standalone leaves and result receipts
+              story-<slug>-result.md   # local build result file (legacy *-plan.md still read)
+  backlog/                             # standalone leaves and result files
 ```
 
 A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `tickets.py` error pointing to `bmad migrate method`.
@@ -37,6 +38,6 @@ A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `t
 ## Rules
 
 - **Thin epics (`refined: false`):** Slicing creates thin epic stubs; Sofia refines each epic at Epic Inception before slicing stories (epics lacking `refined` count as refined).
-- **Entries vs. Refined Stories vs. Result Receipts:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) at inception by default, or leaves `refine = true` for pickup. `story-<slug>-result.md` (and legacy `*-plan.md`) stays local (`built` → human/orchestrator `done`).
+- **Entries vs. Refined Stories vs. Result Files:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) at inception by default, or leaves `refine = true` for pickup. `story-<slug>-result.md` (and legacy `*-plan.md`) stays local (`built` → human/orchestrator `done`).
 - **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-agent-dev` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
-- **Traceability:** `tickets.py trace [dir]` checks requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` paths, and result-receipt/plan coverage deterministically.
+- **Traceability:** `tickets.py trace [dir]` checks requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` paths, and result-file/plan coverage deterministically.

@@ -26,11 +26,11 @@ Give Sofia rough notes, meeting takeaways, a product brief, a PRD, or designs. S
 
 ### Break big goals into buildable steps (and run epic inception)
 
-Sofia slices larger goals into thin epic outlines in build order so you do not over-plan work that is weeks away. Right before you start building an epic, she runs **epic inception**: she checks whether that epic needs a focused epic PRD from John or epic-level designs from Sally and Winston, slices the epic into right-sized stories that deliver real verifiable outcomes, checks that nothing is missing, circular, or out of order, and writes each story's full refined story file with acceptance criteria once you approve.
+Sofia slices larger goals into thin epic outlines in build order so you do not over-plan work that is weeks away. Right before you start building an epic, she runs **epic inception**: she reads live code alongside `GLOSSARY.md` and `docs/adr/` when present (flagging conflicts before slicing), checks whether that epic needs a focused epic PRD from John or epic-level designs from Sally and Winston, slices the epic into right-sized stories (using expand–contract slices for wide migrations) that deliver real verifiable outcomes, checks that nothing is missing, circular, or out of order, and writes each story's full refined story file with acceptance criteria once you approve.
 
 ### Prepare clear instructions and attach designs
 
-For each story, Sofia writes clear acceptance criteria in plain language (concrete checks that prove the work is complete, including how you will measure whether it worked) and links any finished UX designs or architecture notes so coding agents read the right context automatically.
+For each story, Sofia writes clear acceptance criteria in plain language (concrete checks that prove the work is complete, including live runtime checks and how you will measure whether it worked) and links any finished UX designs or architecture notes so coding agents read the right context automatically. When filing a bug ticket, she validates that the defect reproduces on `HEAD` first before adding it to the backlog.
 
 ### Track progress and tell you what is next
 

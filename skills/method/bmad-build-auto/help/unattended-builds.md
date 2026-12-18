@@ -1,11 +1,11 @@
 ---
-title: "Unattended Builds with bmad-build-auto"
-when: "Deprecated alias for legacy bmad-loop harnesses (use bmad-agent-dev)"
-tags: [build-auto, unattended, automation, blocked, loop, retry, intent-gap]
+title: "Deprecated bmad-build-auto"
+when: "Legacy bmad-loop alias only (use bmad-agent-dev auto)"
+tags: [deprecated, legacy-alias, bmad-build-auto]
 related: [method/implementation-skills, method/review-choices, method/multi-engineer-teams]
 ---
 
-# Unattended Builds with `bmad-build-auto`
+# Legacy Unattended Builds (Deprecated `bmad-build-auto`)
 
 `bmad-build-auto` is a deprecated compatibility alias preserving the legacy `bmad-loop` single-ticket contract for existing factories and unattended loop harnesses. For new factories or direct runs, use `bmad-agent-dev` (`interactive=false` / `auto` for unattended runs, default `interactive=true` for direct work).
 

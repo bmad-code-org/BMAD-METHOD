@@ -66,7 +66,7 @@ The BMad Method module ships six named agents:
 | [Sofia, Product Owner](../agents/sofia-po.md) | `bmad-agent-po` | Distill inputs into tickets, slice programs, initiatives, and epics into stories, track what is ready next, handle mid-flight changes, and sync with external trackers |
 | [Sally, UX Designer](../agents/sally-ux-designer.md) | `bmad-agent-ux-designer` | Design user psychology trigger maps, brand kits, visual direction, app screens and flows, websites, design-tool handoffs, and UX audits |
 | [Winston, System Architect](../agents/winston-architect.md) | `bmad-agent-architect` | Choose stacks, write system and epic architecture, weigh build-vs-buy, plan migrations, run security or readiness reviews, and record ADRs and postmortems |
-| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Draft quick specs when needed, implement, simplify, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
+| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Draft quick specs when needed, implement, orchestrate multi-story or epic builds, triage PR comments, simplify, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
 
 ### Optional Module Agents
 
@@ -121,7 +121,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` uses its own two-pass scaled review protocol and `bmad-code-review` uses dedicated review lenses; see [Review a Change](../build/review-a-change.md).
+`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` uses its own configurable review levels (`none`, `low` inline two-pass, `medium` scaled fresh two-pass subagents, `high` 4 parallel focused reviewers + 3-state verification + post-fix gap sweep) and `bmad-code-review` uses dedicated review lenses; see [Review a Change](../build/review-a-change.md).
 :::
 
 ### bmad-customize
@@ -193,7 +193,7 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
 | `bmad-code-review` | Review code changes in `quick` or `thorough` mode and triage findings | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
-| `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
+| `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
 | `bmad-build` | Deprecated interactive build compatibility alias for explicit by-name or wrapper invocation (use `bmad-agent-dev` for new sessions) | [Build a Change](../build/build-a-change.md) |
 | `bmad-build-auto` | Deprecated autonomous build compatibility alias preserving `bmad-loop` output contracts (use `bmad-agent-dev` in `auto` mode for new sessions) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
 

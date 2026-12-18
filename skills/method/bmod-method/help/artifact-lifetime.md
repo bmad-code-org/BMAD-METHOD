@@ -11,8 +11,8 @@ Long-running projects accumulate hundreds of planning files and oversized code f
 
 ## Ticket tree & `_bmad-output/` hygiene
 
-- **Keep live result receipts with their epic:** `<type>-<slug>-result.md` (`story-*`, `bug-*`, `spike-*`, plus legacy `*-plan.md`) files are live ticket state even after a ticket is `done`; deleting them turns finished entries back into planned work.
-- **Close epics properly:** Run `bmad-retrospective`, handle findings, then ask Sofia to close the epic. Keep `epic-*`, `tickets.toml`, result receipts (and legacy plans), leaf files, and the retrospective together.
+- **Keep live result files with their epic:** `<type>-<slug>-result.md` (`story-*`, `bug-*`, `spike-*`, plus parent `epic-<slug>-result.md` beside `epic-<slug>.md` when orchestrated, and legacy `*-plan.md`) files are live ticket state even after a ticket is `done`; deleting them turns finished entries back into planned work.
+- **Close epics properly:** Run `bmad-retrospective` (which reads child result files, `epic-<slug>-result.md`, and `deferred-work.md`), handle findings, then ask Sofia to close the epic. Keep `epic-*`, `tickets.toml`, result files (and legacy plans), leaf files, and the retrospective together.
 - **Archive finished initiatives/epics:** Once an initiative or standalone epic is completely closed, move its folder to `_bmad-output/.archive/` (or point `core.active_initiative` strictly at the active container) and scope `AGENTS.md` reads to active containers so ordinary agent sessions never load stale 100-story history.
 - **Version planning output in git:** Keep `_bmad-output/` in its own git repo (or tracked cleanly) so history survives archiving (`method/monorepo-and-polyrepo`).
 
