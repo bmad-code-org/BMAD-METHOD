@@ -19,5 +19,5 @@ Stop and report any unreadable source.
 
 ## Finish
 
-- **Interactive:** Report one line per source: `Distilled: [source](path) — <source description in ≤30 tokens> — into [note](path)`. Link the combined note on its own line if written. Do not recap the notes or review results.
+- **Interactive:** If you wrote a combined note, report only `Distilled: [<combined note title>](path)`. Otherwise, report one line per source: `Distilled: [source](path) — <source description in ≤30 tokens> — into [note](path)`. Do not recap the notes or review results.
 - **Headless:** After saving all edits, count `Unsettled:` markers in each note. End with one JSON object: `{"note": "<combined>", "unsettled": <count>, "notes": [{"note": "<path>", "source": "<path>", "unsettled": <count>}]}`. Omit the top-level `note` and `unsettled` if there is no combined note.
