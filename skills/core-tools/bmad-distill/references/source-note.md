@@ -10,9 +10,8 @@
    - For a directory, read all source files, cite the individual files, and pass the directory path as the source for frontmatter and review.
    - Link important attachments from the sources folder rather than copying them into the note folder.
    - Write only the Markdown body with your editor. Then run `uv run "{skill-root}/scripts/set_frontmatter.py" "<note>" --title "<title>" --description "<one line for deciding whether to open the note>" --source "<original URL or local source path>"`. Add `--source-date YYYY-MM-DD` only when the date helps interpret the content. The script preserves the body and makes local paths relative to the note.
-2. Replace `{prompt}` with the quoted text below, filling in absolute paths. Open the review instructions only if you do the review yourself.
-
-   > Follow `{{ rendered("references/review.md") }}` with `note` = `<note path>` and `sources` = `<local source path>`. Read the full source, including every source file in a directory.
+2. Use the following prompt for the source review.
+{% include "references/review-prompt.md" %}
 
    {{ workflow.source_review_handoff | trim | indent(3) }}
 
