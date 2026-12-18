@@ -37,7 +37,7 @@ severity: [P0|P1|P2|P3]   # P0 outage, data loss, security exposure; P1 core fun
 
 - **BUG-01 — Expected behavior:** WHEN [reproduction condition occurs], [the system] shall [observable expected behavior].
 - **BUG-02 — Regression tests:** WHEN the test suite runs, new regression tests shall fail without the fix and pass across affected cases.
-- **BUG-03 — No-change proof:** IF the reproduction passes on current code, THEN the implementer shall record proof in `<slug>-result.md` (or via `tickets.py note`) without editing this ticket file (superseding `BUG-01` and `BUG-02`).
+- **BUG-03 — No-change proof:** IF the reproduction passes on current code, THEN the implementer shall record proof in `<slug>-result.md` without editing this ticket file (superseding `BUG-01` and `BUG-02`).
 
 ## References
 

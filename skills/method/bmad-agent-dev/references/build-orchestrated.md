@@ -15,7 +15,7 @@ Coordinate fresh subagents or harness workers across a large build, multi-story 
 For checkpoint or external factory runs, follow `{{ rendered("references/factory-contract.md") }}`.
 {% endif %}
 
-- **Resume check:** If an existing `<stem>-result.md` receipt has `status: in-progress`, read it and verify recorded commit SHAs against `git log` first. Skip already-landed items, preserve `baseline_revision`, and resume from the next unfinished frontier item rather than re-initializing.
+- **Resume check:** If an existing `<stem>-result.md` receipt has `status: in-progress`, read it and verify recorded commit SHAs against `git log` first. Reconcile any item marked `built` whose commit is missing from the integration branch (or uncommitted under `commit=none`), skip only confirmed landed items, preserve `baseline_revision`, and resume from the next unfinished frontier item rather than re-initializing.
 - **Single item (1 large story, spec, or feature):**
 {% if workflow.interactive %}
   - If no ticket, spec, or intent file was supplied, dispatch a read-only research subagent for light recon, then run `{{ rendered("references/spec.md") }}` in this session before dispatching implementation.
@@ -27,19 +27,23 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 - **Multi-item sequence or epic (N stories or work items):**
   - Treat items as a dependency graph (DAG), not a flat list. On a BMad ticket tree, query `tickets.py status` and `tickets.py next` to read the ready frontier directly; for arbitrary unlinked items, dispatch a read-only research subagent to map blocking dependencies and return a compact ordered frontier.
   - Before dispatching any parallel wave, check that concurrent items will not edit the same files or invent conflicting types or interfaces; serialize overlapping items or pin shared interfaces first.
-  - Create or confirm one integration branch (never land multi-story work directly on `main` or `master` without explicit consent) and initialize the epic or run `<stem>-result.md` receipt (`status: in-progress`).
+  - Create or confirm one integration branch (never land multi-story work directly on `main` or `master` without explicit consent), record its starting `HEAD` SHA (or `NO_VCS`) as `baseline_revision`, and initialize the epic or run `<stem>-result.md` receipt (`status: in-progress`) before dispatching workers.
 
 ## 2. Dispatch and Supervise Workers
 
 - **File-path and git-ref handoffs:** Pass only file paths, git refs, and brief interfaces (ticket or spec paths, shared research notes, `baseline_revision`, relevant repo guides such as `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/` if present, and exact interfaces from earlier completed items) — never paste accumulated prior-item history into later dispatches.
-- **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s). Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
+- **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s). For a reported bug or defect, require the worker to reproduce the failure at the real symptom seam on `HEAD` and stop with observed evidence if it does not reproduce before editing production code. Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
 {% set has_none = namespace(ok=false) %}
 {% for level in workflow.review_levels %}
 {% if level.code == "none" and level.get("prompt", "") | trim %}
 {% set has_none.ok = true %}
 {% endif %}
 {% endfor %}
-- **Multi-item frontier execution:** For each unblocked frontier item, spawn a fresh `bmad-agent-dev` worker with `workflow.interactive=false`, `workflow.orchestrator=false`, and `workflow.on_complete=""` (so completion hooks run once at the end, not per item).
+{% if workflow.interactive %}
+- **Multi-item frontier execution:** Before dispatching any `hitl` ticket, pause and ask the user how to proceed. For each remaining unblocked frontier item, spawn a fresh `bmad-agent-dev` worker with `workflow.interactive=false`, `workflow.orchestrator=false`, and `workflow.on_complete=""` (so completion hooks run once at the end, not per item).
+{% else %}
+- **Multi-item frontier execution:** Before dispatching workers, never grant write authority to a `hitl` ticket — mark it `blocked` via `tickets.py mark <ref> blocked --blocked "hitl ticket requires human approval"` (or frontmatter directly) and park dependent items. For each remaining unblocked frontier item, spawn a fresh `bmad-agent-dev` worker with `workflow.interactive=false`, `workflow.orchestrator=false`, and `workflow.on_complete=""` (so completion hooks run once at the end, not per item).
+{% endif %}
 {% if has_none.ok %}
   Also pass `workflow.review=none` to every child worker so orchestration stays strictly depth 1 (this parent owns all review gates below).
 {% else %}
@@ -48,7 +52,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
   - Instruct each child worker to return its compact fenced `json` summary plus at most 10 lines of summary prose.
   - Run tightly coupled items sequentially on the integration branch.
 {% if workflow.commit == "local" %}
-  - Run independent frontier items concurrently in isolated git worktrees (passing `workflow.commit=local`). Require each worker to confirm its worktree `HEAD` includes the local integration branch tip (`git merge-base --is-ancestor <integration_tip> HEAD`, resetting or fast-forwarding if branched from stale `main`), merge the latest integration tip in, and re-verify tests on the merged state before reporting.
+  - Run independent frontier items concurrently in isolated git worktrees (passing `workflow.commit=local`, with each worker operating strictly inside its own worktree root so its commit and `built` status land on the integration branch only when merged). Require each worker to confirm its worktree `HEAD` includes the local integration branch tip (`git merge-base --is-ancestor <integration_tip> HEAD`, resetting or fast-forwarding if branched from stale `main`), merge the latest integration tip in, and re-verify tests on the merged state before reporting.
   - Use a dedicated merger subagent to merge each completed worktree onto the integration branch and confirm the merged integration state passes checks before unlocking the next frontier wave.
 {% else %}
   - Because `workflow.commit` is `none`, run items sequentially without committing — or pass `workflow.commit=local` inside isolated worktrees, merge onto the integration branch, and soft-reset the merged changes back to uncommitted before finishing.
@@ -74,7 +78,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 {% else %}
 - **Verification:** Run the full relevant repository verification suite fresh on the merged integration result — task scope bounds edits, not verification (check actual exit codes and pass/fail counts; record any unrun slow or external suite as `NOT VERIFIED`).
 {% endif %}
-  Delegate any integration failure investigation or fix to a fresh worker rather than debugging inside parent context.
+  When any spec names a runtime check — or merged changes touch user-visible UI, HTTP/API, CLI, or persisted state and the app runs locally — verify the real running boundary on the final integrated state (starting and stopping the local app cleanly with seeded or demo data), or record any unrun check as `NOT VERIFIED`. Delegate any integration failure investigation or fix to a fresh worker rather than debugging inside parent context.
 - **Review selection:** Apply the requested review level, defaulting to `{{ workflow.review }}` (for `low`, override its inline default here by delegating the two-pass protocol to one lightweight read-only subagent so full diffs stay out of parent context):
 {% for level in workflow.review_levels %}
 {% set oprompt = level.get("prompt", "") | trim %}
@@ -102,7 +106,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 
 ## 4. Finalize
 
-- **Single item:** Read `{{ rendered("references/finalize.md") }}` fully and follow it, finalizing the same `<stem>-result.md` receipt in place.
+- **Single item:** Read `{{ rendered("references/finalize.md") }}` fully and follow it, finalizing the same `<stem>-result.md` receipt in place (it owns the closing summary and `on_complete` hook; stop there without running the multi-item closeout below).
 - **Multi-item sequence or epic:**
   - Before removing any temporary worker git worktree, verify its branch is merged and check `git status --ignored` so no uncommitted files or uncopied child receipts are lost (copy receipts out first; never pass `--force` or `rm` on a dirty worktree). Keep the parent `<stem>-result.md` receipt on disk (`bmad-retrospective` reads it alongside child story receipts).
   - Verify completed ticket statuses and ID coverage via `tickets.py status` and `tickets.py trace` (when working a BMad ticket tree), confirming each completed ticket has its `<slug>-result.md` receipt and `built` status.
@@ -114,21 +118,21 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 {% endif %}
   - Close concisely in pragmatic ASD-STE100 prose with the integration branch, clickable parent and per-item receipt paths, verification summary, any `Ruling:` entries, any blocked items or unverified risks, and `Follow-ups:`.
 {% if not workflow.interactive %}
+  - Close multi-item closeout with one fenced `json` summary:
 
-Close with one fenced `json` summary:
-
-```json
-{
-  "result": "<parent result receipt path>",
-  "status": "ready-for-dev | built | blocked",
-  "changed_files": ["<repo-relative path>"],
-  "blocked_reason": "<reason or null>",
-  "unverified_risks": ["<risk or NOT VERIFIED suite>"]
-}
-```
+    ```json
+    {
+      "result": "<parent result receipt path>",
+      "status": "ready-for-dev | built | blocked",
+      "changed_files": ["<repo-relative path>"],
+      "blocked_reason": "<reason or null>",
+      "unverified_risks": ["<risk or NOT VERIFIED suite>"]
+    }
+    ```
 {% endif %}
 {% if workflow.on_complete %}
+  - After multi-item closeout finishes cleanly, run:
 
-{{ workflow.on_complete }}
+    {{ workflow.on_complete }}
 {% endif %}
 {% endif %}

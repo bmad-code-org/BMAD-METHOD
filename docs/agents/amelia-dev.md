@@ -19,7 +19,7 @@ Before editing, Amelia guards `main`/`master` (asking once whether to cut a feat
 
 ### Orchestrate large stories or epics (`ORCHESTRATE`)
 
-Pass `orchestrate` (or set `orchestrator = true`) — interactively or in `auto` mode — when you want Amelia to act as a conductor across a large story, multi-story sequence, or epic while keeping parent context small. She tracks progress in a live `<stem>-result.md` (or `epic-<slug>-result.md`) result file for compaction-safe resume, delegates work to depth-1 child workers (`interactive=false`, `orchestrator=false`, `review=none`), runs independent DAG frontier items concurrently in isolated git worktrees with a merger subagent, runs single-gate (`low`/`medium`) or per-item + whole-branch (`high`) review, and writes rolled-up AC proof at closeout.
+Pass `orchestrate` (or set `orchestrator = true`) — interactively or in `auto` mode — when you want Amelia to act as a conductor across a large story, multi-story sequence, or epic while keeping parent context small. She tracks progress in a live `<stem>-result.md` (or `epic-<slug>-result.md`) result file for compaction-safe resume, delegates work to depth-1 child workers (`interactive=false`, `orchestrator=false`, `review=none`), runs independent DAG frontier items concurrently in isolated git worktrees with a merger subagent when `commit=local` (or sequentially / soft-resetting merged worktrees when `commit=none`), runs single-gate (`low`/`medium`) or per-item + whole-branch (`high`) review, and writes rolled-up AC proof at closeout.
 
 ### Run planned work in `auto` mode
 

@@ -4,7 +4,7 @@ ticket: "1"
 status: built
 interactive: false
 review: low
-baseline_revision: abc1234000000000000000000000000000000000
+baseline_revision: NO_VCS
 ---
 
 # Tax calculation — Result

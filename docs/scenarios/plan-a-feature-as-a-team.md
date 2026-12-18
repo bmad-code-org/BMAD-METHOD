@@ -113,7 +113,7 @@ Each epic has one owner, and the two epics proceed in parallel: you own door che
 
    On a connected external tracker, `start story 2.1` claims the ticket and moves its card to in-progress instead; see [Set Up the Ticket Tree](../plan/set-up-the-ticket-tree.md#use-sofia).
 
-10. Review the code, verify the result, and mark the story done. For work going to production, run an independent code review right after each story's build (unless the build already ran `review=high` or a pull request review bot covers it), before marking the story done and before starting the next build so the diff stays isolated to that story:
+10. Review the code, verify the result, and mark the story done. For work going to production, run an independent code review right after each story's build (unless the build already ran `review=high` with independent reviewers or a pull request review bot covers it), before marking the story done and before starting the next build so the diff stays isolated to that story:
 
     ```text wrap
     /bmad-agent-dev review the code for story 1.1

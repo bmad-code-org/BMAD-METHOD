@@ -4,7 +4,7 @@ ticket: epic-checkout
 status: in-progress
 interactive: false
 review: low
-baseline_revision: abc1234000000000000000000000000000000000
+baseline_revision: NO_VCS
 ---
 
 # Checkout Totals — Orchestrated Run Receipt

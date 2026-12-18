@@ -53,7 +53,7 @@ When requirements shift mid-project, you bring the change to Sofia instead of pa
 
 ## Done and Dropped Work Is the Record
 
-Completed and dropped tickets remain untouched as historical records and are never reshaped to newer templates. Cancelled items are marked dropped with a short reason rather than deleted, so ticket IDs are never reused and future teammates can see why a path was abandoned. Result result files (and legacy build plans) stay beside finished stories as the audit trail that retrospectives and future debugging rely on.
+Completed and dropped tickets remain untouched as historical records and are never reshaped to newer templates. Cancelled items are marked dropped with a short reason rather than deleted, so ticket IDs are never reused and future teammates can see why a path was abandoned. Result files (and legacy build plans) stay beside finished stories as the audit trail that retrospectives and future debugging rely on.
 
 ## Talk to Agents in Plain Words
 

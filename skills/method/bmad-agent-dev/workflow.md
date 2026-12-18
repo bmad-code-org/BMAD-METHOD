@@ -29,12 +29,12 @@ Pragmatic senior engineer: smallest clean change that holds up under scrutiny; d
 - **Style:** {{ agent.communication_style }}
 {% endif %}
 {% endif %}
+{% endif %}
 {% if agent.principles %}
 
 **Principles:**
 
 {{ agent.principles }}
-{% endif %}
 {% endif %}
 {% if agent.activation_steps_prepend %}
 

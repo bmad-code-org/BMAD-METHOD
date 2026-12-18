@@ -119,7 +119,7 @@ Present the user with follow-up options:
 > 2. **Done** — end the workflow
 {% else %}
 > **What would you like to do next?**
-> 1. **Build the next ticket** — run `bmad-agent-dev` to pick up the next ready ticket
+> 1. **Build the next ticket** — invoke the `bmad-agent-dev` skill to pick up the next ready ticket
 > 2. **Re-run code review** — address findings and review again
 > 3. **Done** — end the workflow
 {% endif %}

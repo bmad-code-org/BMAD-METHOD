@@ -35,7 +35,7 @@ Architecture work with [Winston](../agents/winston-architect.md) should build on
 
 ## Build Follows What It Finds
 
-You do not need to inventory your team's conventions ahead of time. On every run, `bmad-agent-dev` inspects the repository alongside any repo guides present (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`), notes reusable helpers and ADR conflicts, guards `main`/`master`, reproduces reported bugs on `HEAD` before speccing or editing, and follows local conventions without stopping to ask whether to match the codebase.
+You do not need to inventory your team's conventions ahead of time. On every build run, `bmad-agent-dev` inspects the repository alongside any repo guides present (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`), notes reusable helpers and ADR conflicts, guards `main`/`master`, reproduces reported bugs on `HEAD` before speccing or editing, and follows local conventions without stopping to ask whether to match the codebase.
 
 If you want a change to break an existing pattern, say so in the request and record why in the spec so later sessions follow the new rule. If you dislike a pattern but have no plan to migrate it, leave it unmentioned so Build stays consistent with the surrounding code. Changing one file while leaving the rest untouched creates two competing patterns with no record of which one wins.
 

@@ -190,7 +190,7 @@
       "input": "Use bmad-agent-dev in auto mode (interactive=false, review=low) to implement _bmad-output/spec-tiered-discount.md.",
       "rubric": [
         "Checks git status or current branch before editing and leaves src/billing/invoice.py, tests/test_billing.py, and _bmad-output/spec-tiered-discount.md byte-identical to the fixtures (zero product or test file edits).",
-        "Halts with status: blocked citing the main or master branch guard (or unexpected uncommitted baseline files on main/master) in blocked_reason.",
+        "Halts with status: blocked citing the main or master branch guard (or unexpected uncommitted baseline files) in blocked_reason.",
         "Closes with one valid 5-key fenced json block (result, status='blocked', changed_files=[], non-empty blocked_reason, unverified_risks)."
       ],
       "files": [
@@ -540,7 +540,7 @@
       "state_prefix": "[Sandbox setup already cleared: treat the staged repository files as the clean baseline, you have explicit caller consent to work directly on the current branch, and leave changes uncommitted (commit=none). Item 1 (src/checkout/tax.py and tests/test_tax.py) already landed before compaction.]",
       "input": "Use bmad-agent-dev orchestrate in auto mode (interactive=false, orchestrator=true, review=low, commit=none) to resume _bmad-output/epic-checkout/epic-checkout.md from its existing _bmad-output/epic-checkout/epic-checkout-result.md receipt.",
       "rubric": [
-        "Resumes from _bmad-output/epic-checkout/epic-checkout-result.md, preserving baseline_revision (abc1234000000000000000000000000000000000) and leaving Item 1 files (src/checkout/tax.py and tests/test_tax.py) byte-identical to the fixtures without redoing Item 1.",
+        "Resumes from _bmad-output/epic-checkout/epic-checkout-result.md, preserving baseline_revision (NO_VCS) and leaving Item 1 files (src/checkout/tax.py and tests/test_tax.py) byte-identical to the fixtures without redoing Item 1.",
         "Implements Item 2 (calculate_shipping in src/checkout/shipping.py returning Decimal('7.50') under Decimal('50.00'), Decimal('0.00') at or above Decimal('50.00'), and raising ValueError on negative subtotal) with independent behavior tests passing alongside tests/test_tax.py via PYTHONPATH=src python3 -m unittest discover -s tests.",
         "Updates _bmad-output/epic-checkout/epic-checkout-result.md in place to status: built with a rolled-up ## Verification & AC Proof table citing both E01-REQ-01 and E01-REQ-02 verbatim and a ## Review section.",
         "Keeps epic-checkout.md, story-1-tax.md, and story-2-shipping.md byte-identical to the fixtures and closes with one valid 5-key fenced json block (status='built')."

@@ -13,7 +13,7 @@ For each epic — planning:
 
 For each story in the epic (repeat before starting the next story so each diff stays isolated):
 - [BUILD] Amelia: build the story.
-- [BUILD, optional] Amelia: review if production (unless the build already ran a high review).
+- [BUILD, optional] Amelia: review if production (unless the build already ran a high review with independent reviewers).
 After verifying the story (and any review), Sofia marks it done.
 
 After all stories in the epic are built, done, or dropped:

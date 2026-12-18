@@ -71,7 +71,7 @@ When it passes 100, 500 and 1,000, show a funny message.
 One page that opens in my browser. Nothing to install.
 ```
 
-If it asks a few quick questions or drafts a concise `spec-<slug>.md`, confirm the behavior and tell it to build (or if you choose its fresh-session handoff option, open a fresh chat and run the printed `/bmad-agent-dev <spec-path>` command). Supplied specs or tickets go straight to code, tests, review, and commit without an upfront code plan; plain prompts draft a quick spec first so you agree on behavior before any file changes. At the end you have a working meeting cost timer you can open in your browser.
+If it asks a few quick questions or drafts a concise `spec-<slug>.md`, confirm the behavior and tell it to build (or if you choose its fresh-session handoff option, open a fresh chat and run the printed `/bmad-agent-dev <spec-path>` command). Supplied specs or tickets go straight to code, tests, review, and commit without an upfront code plan; plain prompts draft a quick spec first so you agree on behavior before source or test changes. At the end you have a working meeting cost timer you can open in your browser.
 
 ## Part 2: Product Owner Route
 

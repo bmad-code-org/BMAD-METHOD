@@ -193,7 +193,7 @@ Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
 | `interactive`, `review`, `review_model` | Whether the run was interactive (`true`/`false`), executed review level (`none`, `low`, `medium`, `high`, or custom), and optional reviewer target when used (`bmad-agent-dev`; legacy result files may carry `mode`) |
 | `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
 
-`bmad-agent-dev` writes `## Verification & AC Proof` and `## Review` into `<type>-<slug>-result.md` (and parent `epic-<slug>-result.md` when orchestrated), while standalone `bmad-code-review` appends dated findings under `## Code Review` and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` result file still places an open story in Blocked).
+On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (unless `review=none`) `## Review` into `<type>-<slug>-result.md` (and parent `epic-<slug>-result.md` when orchestrated; `ready-for-dev` checkpoints record specification sections instead), while standalone `bmad-code-review` appends dated findings under `## Code Review` and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` result file still places an open story in Blocked).
 
 ## What Is Ready
 

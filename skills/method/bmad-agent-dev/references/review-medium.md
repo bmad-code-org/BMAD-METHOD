@@ -2,7 +2,7 @@
 
 Run a scaled fresh two-pass review over all changes since `baseline_revision` (including untracked files) and return verified findings without editing repository files here.
 
-1. **Preflight the diff:** Confirm `baseline_revision` resolves (`git rev-parse`) and changes exist (diff or `git ls-files --others --exclude-standard`). Use `git diff --merge-base <baseline_revision>` when upstream commits were merged into this branch so unrelated commits stay out.
+1. **Preflight the diff:** Confirm `baseline_revision` resolves (`git rev-parse`) and changes exist (diff or `git ls-files --others --exclude-standard`). Use `git diff --merge-base <baseline_revision>` when upstream commits were merged into this branch so unrelated commits stay out. When `baseline_revision` is `NO_VCS`, pass the changed and created file paths directly instead of a git diff.
 2. **Dispatch fresh reviewer(s):** Skip reading `{{ rendered("references/review-two-pass.md") }}` in this session, and pass no author summary or reassuring framing (such as "simple fix" or "only touched X"). Launch fresh reviewer subagent(s) scaled to change size, risk, and distinct subsystems — one reviewer for a focused diff, or parallel reviewers on distinct diff-specific angles for large or multi-domain changes, deduplicating afterward. Pass only file paths and git refs:
    - `{{ rendered("references/review-two-pass.md") }}` and the resolved `{project-root}` path
    - `baseline_revision` (for diff inspection and `git status`, or a saved diff file if the reviewer lacks shell access) and affected caller paths
