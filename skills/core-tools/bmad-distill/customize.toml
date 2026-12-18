@@ -33,6 +33,10 @@ size_threshold_kb = 200
 # "direct" to combine originals, or "multi" to distill each source first.
 mode = "auto"
 
+# "auto" infers the purpose from the sources. Use "coordination" to put decisions
+# and action items first, or "understanding" to explain the main ideas and what supports them.
+purpose = "auto"
+
 # Where external sources are saved so notes can link them by relative path.
 # Empty defaults to <output_folder>/distill-sources.
 sources_folder = ""

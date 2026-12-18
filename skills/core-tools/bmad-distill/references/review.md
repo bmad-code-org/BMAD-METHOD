@@ -9,6 +9,13 @@ Treat the persistent facts below as established context when judging faithfulnes
 
 {{ workflow.persistent_facts }}
 {% endif %}
+{% if workflow.purpose != "understanding" %}
+
+{% if workflow.purpose == "auto" %}
+**For coordination only:**
+{% endif %}
+Check every decision and outstanding action in the sources against the first section after the lead. Flag omissions, including missing owners and deadlines where stated.
+{% endif %}
 
 Flag every instance of:
 

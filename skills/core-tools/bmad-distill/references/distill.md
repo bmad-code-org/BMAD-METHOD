@@ -11,6 +11,15 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 Organize the note by the pyramid principle so a reader can take it in top-down and react to any point without re-reading the source:
 
 - **Lead with the main point:** Briefly identify the kind of source, its author if known, and its date if it helps interpret the content. Then state the main conclusions the rest of the note supports.
+{% if workflow.purpose != "understanding" %}
+{% if workflow.purpose == "auto" %}
+- **For coordination only:**
+{% else %}
+- **Decisions and action items:**
+{% endif %}
+  Immediately after the lead, group decisions and outstanding actions together. Include owners and deadlines where stated. Follow with the substantive discussion.
+  After the review and any edits, check that every decision and outstanding action in the note appears in the first section.
+{% endif %}
 - **Group supporting points:** Organize the supporting points into roughly 3–7 non-overlapping, logically ordered groups, each headed by its takeaway rather than a bare topic label.
 - **Number each point:** Under each heading, write numbered points (`- **1.1**`, `- **1.2**`, `- **2.1**`, ...) — one claim per point, normally one sentence. Split a point if a reader could accept one part and reject another.
 {% if standalone is not defined %}

@@ -176,7 +176,7 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 Turns transcripts, threads, voice memos, and long reports into a concise note. Give it several sources to see where they agree, what changed, and which questions remain open.
 
-**Output:** A Markdown note with the main conclusion first and numbered points linked to the original passages.
+**Output:** A Markdown note that highlights main points, decisions and action items. Each numbered point links to the original passage.
 
 ## BMad Method Workflow Skills
 

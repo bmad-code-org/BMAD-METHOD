@@ -4,6 +4,9 @@
 {% if workflow.mode not in ("auto", "single", "direct", "multi") %}
 {{ halt("workflow.mode must be auto, single, direct or multi") }}
 {% endif %}
+{% if workflow.purpose not in ("auto", "understanding", "coordination") %}
+{{ halt("workflow.purpose must be auto, understanding or coordination") }}
+{% endif %}
 # BMad Distill
 
 Distill sprawling source material — transcripts, threads, voice memos, or long documents — into a concise note a person or agent can read in one sitting and accept, challenge, or act on point by point without re-reading the source.
@@ -34,6 +37,16 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 ## On activation
 
 {{ workflow.activation_steps_append }}
+{% endif %}
+{% if workflow.purpose == "auto" %}
+
+Choose one purpose for the whole run. Inspect enough of each source to tell whether people are deciding what to do or coordinating work.
+
+- If all sources fit, use `coordination`.
+- If none fit, use `understanding`.
+- Otherwise, ask the user which purpose to use. In headless runs, stop and report that the intended purpose is unclear.
+
+Pass the chosen purpose to every distiller and reviewer, including in subagent handoffs.
 {% endif %}
 
 ## Storage
