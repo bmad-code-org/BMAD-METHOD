@@ -107,6 +107,15 @@ def test_resolve_primary_skills_minimal_with_modules_and_conflicts(tmp_path: Pat
         dogfood.resolve_primary_skills(a_bad, {}, tmp_path)
     assert exc.value.code == 1
 
+    # Conflicting keys in dogfood.toml also fail loudly rather than dropping settings.
+    for bad_settings in (
+        {"minimal": True, "with_modules": ["creative"]},
+        {"skills": ["bmad"], "modules": ["core"]},
+    ):
+        with pytest.raises(SystemExit) as exc:
+            dogfood.resolve_primary_skills(Args(), bad_settings, tmp_path)
+        assert exc.value.code == 1
+
 
 def test_parse_extra_spec_handles_skills_urls_ssh_ports_and_windows_drives() -> None:
     assert dogfood.parse_extra_spec("../bmad-cis") == ("../bmad-cis", None)

@@ -276,6 +276,10 @@ def resolve_primary_skills(args: argparse.Namespace, settings: dict, discovery_r
         return discover_module_skills(discovery_root, modules)
 
     # Fall back to dogfood.toml settings, then default full core-tools + method.
+    if settings.get("minimal") and (settings.get("skills") or settings.get("modules") or settings.get("with_modules")):
+        fail(f"{SETTINGS}: minimal cannot be combined with skills, modules, or with_modules")
+    if settings.get("skills") and (settings.get("modules") or settings.get("with_modules")):
+        fail(f"{SETTINGS}: skills cannot be combined with modules or with_modules")
     if settings.get("minimal"):
         return list(MINIMAL_SKILLS)
     if settings.get("skills"):
