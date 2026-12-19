@@ -4,9 +4,9 @@
 # ///
 """Set up BMad in a fresh checkout or worktree of this repo.
 
-Installs the full `core-tools` and `method` skill sets from this checkout by default.
+Installs the full `core-tools`, `method`, and `toolsmith` skill sets from this checkout by default.
 Pass `--minimal` for the lean core workflow subset, `--with <module>...` (e.g. `creative`,
-`founder`, `toolsmith`) to include extra modules from this repo, or `--extra <source>`
+`founder`) to include extra modules from this repo, or `--extra <source>`
 (optionally `<source>:<skill1>,<skill2>`) to pull in external skill repos such as `../bmad-cis`.
 Defaults can also be overridden via CLI flags or an optional gitignored `dogfood.toml` in the
 worktree or main checkout:
@@ -61,7 +61,7 @@ if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 from _common import reconfigure_stdio  # noqa: E402
 
-DEFAULT_MODULES = ("core-tools", "method")
+DEFAULT_MODULES = ("core-tools", "method", "toolsmith")
 MODULE_ALIASES = {
     "core": "core-tools",
     "bmm": "method",
@@ -250,7 +250,7 @@ def resolve_extras(
 
 
 def resolve_primary_skills(args: argparse.Namespace, settings: dict, discovery_root: Path) -> list[str]:
-    """Select the primary skill list: `--minimal`, `--skills`, `--modules`, or default `core-tools` + `method` (+ `--with`)."""
+    """Select the primary skill list: `--minimal`, `--skills`, `--modules`, or default `core-tools` + `method` + `toolsmith` (+ `--with`)."""
     cli_minimal = bool(args.minimal)
     cli_explicit = any((args.skills, args.modules, args.with_modules))
     if cli_minimal and cli_explicit:
@@ -275,7 +275,7 @@ def resolve_primary_skills(args: argparse.Namespace, settings: dict, discovery_r
                 modules.append(extra_mod)
         return discover_module_skills(discovery_root, modules)
 
-    # Fall back to dogfood.toml settings, then default full core-tools + method.
+    # Fall back to dogfood.toml settings, then default full core-tools + method + toolsmith.
     if settings.get("minimal") and (settings.get("skills") or settings.get("modules") or settings.get("with_modules")):
         fail(f"{SETTINGS}: minimal cannot be combined with skills, modules, or with_modules")
     if settings.get("skills") and (settings.get("modules") or settings.get("with_modules")):
@@ -450,13 +450,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source", help="where `npx skills add` installs from; default the project root")
     parser.add_argument("--minimal", action="store_true", help="install only the minimal core+method workflow subset")
     parser.add_argument(
-        "--modules", nargs="+", help="in-repo skill modules to install (replaces default core-tools + method)"
+        "--modules",
+        nargs="+",
+        help="in-repo skill modules to install (replaces default core-tools + method + toolsmith)",
     )
     parser.add_argument(
         "--with",
         dest="with_modules",
         nargs="+",
-        help="extra in-repo modules to add alongside core-tools + method (e.g. creative founder toolsmith)",
+        help="extra in-repo modules to add alongside core-tools + method + toolsmith (e.g. creative founder)",
     )
     parser.add_argument("--skills", nargs="+", help="explicit skill names to install")
     parser.add_argument(
