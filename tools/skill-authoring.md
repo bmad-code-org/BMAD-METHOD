@@ -13,7 +13,7 @@ Every PR that adds or edits a skill, agent, template, or module `help/` file mus
 
 ## Core-vs-module boundary hygiene
 
-`skills/core-tools/` is 100% module-agnostic. Core skills (`bmad`, `bmad-facilitate`, `bmad-review`, `bmad-ingest`, and siblings), their references, scripts, and rubrics carry no `method` concepts — no ticket-tree rules, PRD/epic/initiative workflows, or module-specific agent names.
+`skills/core-tools/` is 100% module-agnostic. Core skills (`bmad`, `bmad-facilitate`, `bmad-review`, `bmad-distill`, and siblings), their references, scripts, and rubrics carry no `method` concepts — no ticket-tree rules, PRD/epic/initiative workflows, or module-specific agent names.
 
 Domain guidance, document templates, and review rubrics belong in the module that owns them (`skills/method/bmod-method/`, `skills/founder/`, and so on), discovered through `bmod.toml` and module libraries rather than hardcoded in core-tools.
 

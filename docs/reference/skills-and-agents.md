@@ -172,17 +172,11 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 **Output:** A main index file, verified shards, and the frozen original in `.source/` (or an updated contents table in place).
 
-### bmad-ingest
+### bmad-distill
 
-Condenses sprawling source material (transcripts, threads, voice memos, or long documents) into concise notes you can pass to the next session without blowing up its context window.
+Turns transcripts, threads, voice memos, and long reports into a concise note. Give it several sources to see where they agree, what changed, and which questions remain open.
 
-- Core Tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`.
-- BMad Method adds `standup`, `retrospective`, `sprint-review`, `discovery-workshop`, and `user-interview`.
-- Teams can add, replace, or extend templates under `_bmad/custom/ingest-templates/`, configured template libraries, or module `ingest-templates/` folders.
-
-See [Ingest Templates](./ingest-templates.md) for every shipped template and its output structure.
-
-**Output:** The unchanged source in `{output_folder}/raw/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one united note alongside the per-source notes when ingesting two or more sources.
+**Output:** A Markdown note that highlights main points, decisions and action items. Each numbered point links to the original passage.
 
 ## BMad Method Workflow Skills
 

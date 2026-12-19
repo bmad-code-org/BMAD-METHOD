@@ -118,7 +118,7 @@ For v6.0 to v6.4 projects (or when you do not need to carry forward old sprint f
 
 1. Commit or archive your existing `_bmad/` and `_bmad-output/` folders so you keep a reference copy, then remove `_bmad/` from the project.
 2. Install v7 with `npx bmad-method` and run `/bmad setup`, as described in [Install BMad](./install-bmad.md).
-3. Run `bmad-project-context` to record repository rules in `AGENTS.md`, and use `bmad-ingest` on any v6 specs or notes you want v7 planning agents to reference.
+3. Run `bmad-project-context` to record repository rules in `AGENTS.md`, and use `bmad-distill` on any v6 specs or notes you want v7 planning agents to reference.
 
 ## Tips
 

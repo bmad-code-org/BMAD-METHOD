@@ -24,6 +24,7 @@ VENDORED_FRONTMATTER_PATHS: tuple[str, ...] = (
     "skills/core-tools/bmad-brainstorming/scripts/frontmatter.py",
     "skills/core-tools/bmad-customize/scripts/frontmatter.py",
     "skills/core-tools/bmad-deep-recon/scripts/frontmatter.py",
+    "skills/core-tools/bmad-distill/scripts/frontmatter.py",
     "skills/core-tools/bmad-facilitate/scripts/frontmatter.py",
     "skills/core-tools/bmad-shard-pro/scripts/frontmatter.py",
     "skills/creative/bmad-creative-agent-director/scripts/frontmatter.py",

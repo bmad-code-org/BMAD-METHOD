@@ -32,7 +32,7 @@
     "should_trigger": true
   },
   {
-    "query": "run our retro transcript through the retrospective template and drop the note in the epic's sources folder",
+    "query": "distill our retro transcript and drop the note in the epic's sources folder",
     "should_trigger": true
   },
   {
@@ -49,6 +49,10 @@
   },
   {
     "query": "ingest these four design review transcripts separately — keep them as separate notes only, no combined summary",
+    "should_trigger": true
+  },
+  {
+    "query": "can you summarize this research report for me?",
     "should_trigger": true
   },
   {

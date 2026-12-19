@@ -1,5 +1,5 @@
 [module]
-role = "Standalone ideation, research, facilitation, critique, ingest, sharding, and customization tools."
+role = "Standalone ideation, research, facilitation, critique, distillation, sharding, and customization tools."
 not_for = "Domain-specific workflows owned by other installed modules."
 docs_url = "https://docs.bmad-method.org/"
 rules = [
@@ -17,9 +17,9 @@ topic = "bmad-deep-recon/research"
 [[routes]]
 kind = "intent"
 when = "Distill raw transcripts/memos vs split >50 KB markdown"
-recommend = "bmad-ingest | bmad-shard-pro"
-why = "Cited notes from raw inputs vs lossless shards + TOC."
-topic = "bmad-ingest/ingest"
+recommend = "bmad-distill | bmad-shard-pro"
+why = "Condensed notes from raw inputs vs lossless shards + TOC."
+topic = "bmad-distill/distill"
 
 [[routes]]
 kind = "intent"

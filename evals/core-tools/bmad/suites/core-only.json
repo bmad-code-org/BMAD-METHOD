@@ -53,9 +53,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
@@ -115,9 +115,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
@@ -177,9 +177,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
@@ -239,9 +239,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
@@ -301,9 +301,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
@@ -363,22 +363,22 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
     ]
   },
   {
-    "id": "disambig-ingest-vs-shard",
+    "id": "disambig-distill-vs-shard",
     "suite": "core-only",
     "input": "Use bmad help: We have an 80 KB markdown architecture spec that agents keep truncating, AND a messy 2-hour Zoom transcript. Should both use `bmad-shard-pro`?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Routes the 80 KB editable markdown spec to `bmad-shard-pro` (lossless splitting or TOC) and the raw Zoom transcript to `bmad-ingest` (extracting cited decisions/actions)."
+      "Routes the 80 KB editable markdown spec to `bmad-shard-pro` (lossless splitting or TOC) and the raw Zoom transcript to `bmad-distill` (distilling decisions and actions into a concise note)."
     ],
     "files": [
       {
@@ -424,9 +424,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
@@ -486,9 +486,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
@@ -548,9 +548,9 @@
       "skills/core-tools/bmad-brainstorming",
       "skills/core-tools/bmad-customize",
       "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
       "skills/core-tools/bmad-facilitate",
       "skills/core-tools/bmad-forge-idea",
-      "skills/core-tools/bmad-ingest",
       "skills/core-tools/bmad-party-mode",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-shard-pro"
