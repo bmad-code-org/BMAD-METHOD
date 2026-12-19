@@ -1,0 +1,23 @@
+{
+  "run_id": "20260410-142205-acme-brief-quality",
+  "cases_file": "evals/acme-brief/cases.json",
+  "skill_path": "skills/acme-brief",
+  "variant_path": null,
+  "mode": "quality",
+  "configs": [
+    "skill"
+  ],
+  "runs_per_case": 1,
+  "read_only": false,
+  "harness": "customization",
+  "command": [
+    "acme-cli",
+    "exec",
+    "--json",
+    "--ephemeral",
+    "--dangerously-skip-permissions",
+    "{prompt}"
+  ],
+  "started_at": "2026-04-10T14:22:05Z",
+  "case_count": 2
+}

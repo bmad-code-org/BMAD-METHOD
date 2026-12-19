@@ -11,7 +11,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-eval/
 RUNNER = SCRIPTS_DIR / "run_matrix.py"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from run_matrix import discover, frontmatter, score, stage_all  # noqa: E402
+from run_matrix import discover, frontmatter, loaded_skills, score, stage_all  # noqa: E402
 
 FAKE = Path(__file__).resolve().parent / "fake_harness.py"
 RESOLVER = Path(__file__).resolve().parents[3] / "skills/core-tools/bmad/scripts"
@@ -226,6 +226,76 @@ class MatrixTest(unittest.TestCase):
         )  # fmt: skip
         self.assertEqual(res.returncode, 3, res.stderr)
         self.assertEqual(json.loads(res.stdout)["status"], "skipped")
+
+    def test_loaded_skills_ignores_tool_results_and_reads_assistant_output_only(self):
+        canaries = {"ROUTED-aaaa111111": "alpha", "ROUTED-bbbb222222": "beta"}
+        # Claude JSONL: tool_result dumped both skill bodies, assistant only invoked beta
+        claude_tx = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "user",
+                        "message": {
+                            "content": [
+                                {
+                                    "type": "tool_result",
+                                    "tool_use_id": "t1",
+                                    "content": "ROUTED-aaaa111111\nROUTED-bbbb222222",
+                                }
+                            ]
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {"content": [{"type": "text", "text": "ROUTED-bbbb222222"}]},
+                    }
+                ),
+            ]
+        )
+        self.assertEqual(loaded_skills(claude_tx, canaries), ["beta"])
+
+        # Agy tool output only -> empty
+        agy_tool_tx = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 1,
+                            "step_type": "tool",
+                            "state": "DONE",
+                            "tool_info": {"output": "ROUTED-aaaa111111"},
+                        },
+                    }
+                ),
+                json.dumps({"event": "result", "result": {"response": "No skill needed."}}),
+            ]
+        )
+        self.assertEqual(loaded_skills(agy_tool_tx, canaries), [])
+
+        # Codex agent_message -> alpha; command_execution -> ignored
+        codex_tx = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "item.completed",
+                        "item": {"type": "command_execution", "aggregated_output": "ROUTED-bbbb222222"},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "item.completed",
+                        "item": {"type": "agent_message", "text": "ROUTED-aaaa111111"},
+                    }
+                ),
+            ]
+        )
+        self.assertEqual(loaded_skills(codex_tx, canaries), ["alpha"])
+
+        # Plain text fallback -> works
+        self.assertEqual(loaded_skills("ROUTED-aaaa111111 done", canaries), ["alpha"])
 
 
 if __name__ == "__main__":

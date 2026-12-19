@@ -72,8 +72,137 @@ GRADER_CONTRACT_PATH = SKILL_ROOT / "references" / "grader.md"
 COMPARATOR_CONTRACT_PATH = SKILL_ROOT / "references" / "comparator.md"
 IGNORE_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/", "_bmad/scripts/")
 WORKSPACE_HARNESS_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/")
-MAX_ARTIFACT_PREVIEW_CHARS = 2500
+MAX_ARTIFACT_PREVIEW_CHARS = 16000
+MAX_WORKSPACE_PREVIEW_CHARS = 64000
 MAX_ARTIFACT_FILES = 60
+MAX_TEXT_READ_BYTES = 2 * 1024 * 1024
+PRIMARY_DELIVERABLE_EXTS = frozenset(
+    {
+        ".md",
+        ".markdown",
+        ".mdx",
+        ".toml",
+        ".yaml",
+        ".yml",
+        ".json",
+        ".jsonl",
+        ".txt",
+        ".rst",
+        ".csv",
+        ".tsv",
+        ".xml",
+        ".html",
+        ".htm",
+        ".css",
+        ".sql",
+        ".ini",
+        ".cfg",
+        ".conf",
+        ".env",
+        ".jinja",
+        ".j2",
+        ".tmpl",
+        ".py",
+        ".sh",
+        ".bash",
+        ".zsh",
+        ".ps1",
+        ".bat",
+        ".js",
+        ".mjs",
+        ".cjs",
+        ".jsx",
+        ".ts",
+        ".tsx",
+        ".go",
+        ".rs",
+        ".rb",
+        ".java",
+        ".kt",
+        ".c",
+        ".h",
+        ".cpp",
+        ".hpp",
+        ".cs",
+        ".php",
+        ".swift",
+        ".lua",
+    }
+)
+BINARY_ARTIFACT_EXTS = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".ico",
+        ".bmp",
+        ".tiff",
+        ".pdf",
+        ".zip",
+        ".tar",
+        ".gz",
+        ".tgz",
+        ".bz2",
+        ".xz",
+        ".7z",
+        ".rar",
+        ".whl",
+        ".jar",
+        ".so",
+        ".dylib",
+        ".dll",
+        ".exe",
+        ".bin",
+        ".wasm",
+        ".pyc",
+        ".pyo",
+        ".class",
+        ".o",
+        ".a",
+        ".ttf",
+        ".otf",
+        ".woff",
+        ".woff2",
+        ".mp3",
+        ".mp4",
+        ".wav",
+        ".mov",
+        ".avi",
+        ".sqlite",
+        ".sqlite3",
+        ".db",
+    }
+)
+NOISE_DIR_PARTS = frozenset(
+    {
+        "__pycache__",
+        "node_modules",
+        ".venv",
+        "venv",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        ".tox",
+        ".nox",
+    }
+)
+NOISE_FILENAMES = frozenset(
+    {
+        ".DS_Store",
+        "Thumbs.db",
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "yarn.lock",
+        "uv.lock",
+        "Cargo.lock",
+        "poetry.lock",
+        "Gemfile.lock",
+        "composer.lock",
+    }
+)
+NOISE_SUFFIXES = (".min.js", ".min.css", ".map", ".log", ".lock")
 JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*\n(.*?)\n```\s*$", re.DOTALL)
 CMD_PLACEHOLDER_RE = re.compile(r"\{(?:cwd|project_root|case_dir)\}")
 RUN_DIR_RE = re.compile(r"^run-\d+$")
@@ -544,29 +673,177 @@ def run_tier0_check(
 # --- workspace artifact & judge harness helpers -----------------------------
 
 
-def collect_workspace_artifacts(case_dir: Path) -> list[dict[str, object]]:
-    """Collect workspace files outside harness/staged-skill directories."""
+def _has_nul_byte(path: Path) -> bool:
+    try:
+        with path.open("rb") as fh:
+            return b"\x00" in fh.read(4096)
+    except OSError:
+        return False
+
+
+def _artifact_priority(rel: str, path: Path, *, is_binary: bool) -> int:
+    """Rank workspace files so primary deliverables claim preview budget before noise/binaries."""
+    if is_binary:
+        return 3
+    parts = Path(rel).parts
+    name = path.name
+    lower_name = name.lower()
+    if (
+        any(part in NOISE_DIR_PARTS for part in parts[:-1])
+        or name in NOISE_FILENAMES
+        or any(lower_name.endswith(sfx) for sfx in NOISE_SUFFIXES)
+    ):
+        return 2
+    if path.suffix.lower() in PRIMARY_DELIVERABLE_EXTS:
+        return 0
+    return 1
+
+
+def _truncate_head_tail(text: str, max_chars: int) -> str:
+    """Return `text` intact within `max_chars`; otherwise preserve 70% head + marker + 30% tail."""
+    if len(text) <= max_chars:
+        return text
+    if max_chars <= 0:
+        return f"[... truncated {len(text)} chars (workspace preview budget exhausted) ...]"
+    est_marker = f"\n[... truncated {len(text)} chars ...]\n"
+    if max_chars <= len(est_marker) + 4:
+        return f"[... truncated {len(text)} chars ...]"
+    content_budget = max_chars - len(est_marker)
+    head_len = max(1, int(content_budget * 0.7))
+    tail_len = max(1, content_budget - head_len)
+    if head_len + tail_len >= len(text):
+        return text
+    omitted = len(text) - head_len - tail_len
+    marker = f"\n[... truncated {omitted} chars ...]\n"
+    return text[:head_len] + marker + text[-tail_len:]
+
+
+def _preview_large_text_file(path: Path, size: int, max_chars: int) -> str:
+    """Head+tail preview for oversized text files (> MAX_TEXT_READ_BYTES) without reading whole file."""
+    if max_chars <= 0:
+        return f"[... truncated ~{size} bytes (workspace preview budget exhausted) ...]"
+    est_marker = f"\n[... truncated ~{size} bytes ...]\n"
+    if max_chars <= len(est_marker) + 4:
+        return f"[... truncated ~{size} bytes ...]"
+    content_budget = max_chars - len(est_marker)
+    head_len = max(1, int(content_budget * 0.7))
+    tail_len = max(1, content_budget - head_len)
+    sample_bytes = max(4096, max_chars * 4)
+    try:
+        with path.open("rb") as fh:
+            head_raw = fh.read(sample_bytes)
+            fh.seek(max(0, size - sample_bytes))
+            tail_raw = fh.read(sample_bytes)
+    except OSError:
+        return "<unreadable>"
+    if b"\x00" in head_raw[:4096]:
+        return f"<binary file, {size} bytes>"
+    head_text = head_raw.decode("utf-8-sig", errors="replace")[:head_len]
+    tail_text = tail_raw.decode("utf-8", errors="replace")[-tail_len:]
+    omitted_bytes = max(0, size - len(head_text.encode("utf-8")) - len(tail_text.encode("utf-8")))
+    marker = f"\n[... truncated ~{omitted_bytes} bytes ...]\n"
+    return head_text + marker + tail_text
+
+
+def _allocate_tier_caps(lengths: list[int], budget: int, per_file_cap: int) -> list[int]:
+    """Allocate char caps across one priority tier using water-filling so small deliverables aren't starved."""
+    n = len(lengths)
+    if n == 0 or budget <= 0 or per_file_cap <= 0:
+        return [0] * n
+    desired = [min(length, per_file_cap) for length in lengths]
+    if sum(desired) <= budget:
+        return desired
+    caps = [0] * n
+    order = sorted(range(n), key=lambda i: (desired[i], i))
+    remaining = budget
+    for pos, idx in enumerate(order):
+        left = n - pos
+        fair_share = remaining // left
+        alloc = min(desired[idx], fair_share)
+        caps[idx] = alloc
+        remaining -= alloc
+    return caps
+
+
+def collect_workspace_artifacts(
+    case_dir: Path,
+    *,
+    max_file_chars: int = MAX_ARTIFACT_PREVIEW_CHARS,
+    max_total_chars: int = MAX_WORKSPACE_PREVIEW_CHARS,
+    max_files: int = MAX_ARTIFACT_FILES,
+) -> list[dict[str, object]]:
+    """Collect workspace files outside harness/staged-skill directories with prioritized budgeting."""
     cwd_dir = case_dir / "cwd"
     if not cwd_dir.is_dir():
         return []
-    artifacts: list[dict[str, object]] = []
-    for path in sorted(cwd_dir.rglob("*")):
+
+    candidates: list[tuple[int, str, Path, int, bool]] = []
+    for path in cwd_dir.rglob("*"):
         if not path.is_file():
             continue
         rel = path.relative_to(cwd_dir).as_posix()
         if any(rel == p.rstrip("/") or rel.startswith(p) for p in IGNORE_PREFIXES):
             continue
-        if len(artifacts) >= MAX_ARTIFACT_FILES:
-            break
         try:
-            with path.open("r", encoding="utf-8-sig", errors="replace") as fh:
-                chunk = fh.read(MAX_ARTIFACT_PREVIEW_CHARS + 1)
-            preview = chunk[:MAX_ARTIFACT_PREVIEW_CHARS] + (
-                "\n... [truncated]" if len(chunk) > MAX_ARTIFACT_PREVIEW_CHARS else ""
-            )
+            size = path.stat().st_size
         except OSError:
+            continue
+        in_noise_dir = any(part in NOISE_DIR_PARTS for part in Path(rel).parts[:-1])
+        is_binary = path.suffix.lower() in BINARY_ARTIFACT_EXTS or (not in_noise_dir and _has_nul_byte(path))
+        prio = _artifact_priority(rel, path, is_binary=is_binary)
+        candidates.append((prio, rel, path, size, is_binary))
+
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    selected = candidates[:max_files]
+
+    # Load text contents for selected non-binary files up to MAX_TEXT_READ_BYTES; track exact char lengths.
+    unreadable_sentinel = object()
+    loaded: list[tuple[int, str, Path, int, bool, object, int]] = []
+    for prio, rel, path, size, is_binary in selected:
+        if not is_binary and _has_nul_byte(path):
+            is_binary = True
+            prio = 3
+        if is_binary:
+            loaded.append((prio, rel, path, size, True, None, 0))
+        elif size > MAX_TEXT_READ_BYTES:
+            loaded.append((prio, rel, path, size, False, None, size))
+        else:
+            try:
+                text = path.read_text(encoding="utf-8-sig", errors="replace")
+            except OSError:
+                loaded.append((prio, rel, path, size, False, unreadable_sentinel, 0))
+            else:
+                loaded.append((prio, rel, path, size, False, text, len(text)))
+
+    # Re-sort in case any noise-dir file was newly detected as binary, then allocate budget tier by tier.
+    loaded.sort(key=lambda item: (item[0], item[1]))
+    caps = [0] * len(loaded)
+    remaining_budget = max(0, max_total_chars)
+    for tier in (0, 1, 2):
+        tier_indices = [
+            idx
+            for idx, entry in enumerate(loaded)
+            if entry[0] == tier and not entry[4] and entry[5] is not unreadable_sentinel
+        ]
+        if not tier_indices:
+            continue
+        tier_lengths = [loaded[idx][6] for idx in tier_indices]
+        tier_caps = _allocate_tier_caps(tier_lengths, remaining_budget, max_file_chars)
+        for idx, cap in zip(tier_indices, tier_caps, strict=True):
+            caps[idx] = cap
+            remaining_budget = max(0, remaining_budget - cap)
+
+    artifacts: list[dict[str, object]] = []
+    for idx, (_prio, rel, path, size, is_binary, text, _char_len) in enumerate(loaded):
+        if is_binary:
+            preview = f"<binary file, {size} bytes>"
+        elif text is unreadable_sentinel:
             preview = "<unreadable>"
-        artifacts.append({"path": rel, "bytes": path.stat().st_size, "preview": preview})
+        elif text is None:
+            preview = _preview_large_text_file(path, size, caps[idx])
+        else:
+            preview = _truncate_head_tail(str(text), caps[idx])
+        artifacts.append({"path": rel, "bytes": size, "preview": preview})
     return artifacts
 
 

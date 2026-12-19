@@ -123,8 +123,31 @@
       },
       {
         "type": "file_exists",
+        "path": "skills/acme-agent-sentinel/help/routing.toml",
+        "text": "Module help/routing.toml exists."
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/acme-agent-sentinel/references/secret-scan.md",
+        "text": "Internal capability references/secret-scan.md exists."
+      },
+      {
+        "type": "file_exists",
         "path": "skills/acme-agent-sentinel/doc-templates/template-quarterly-security-review.md",
         "text": "Document template file exists under doc-templates/."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-agent-sentinel/bmod.toml",
+        "pattern": "code\\s*=\\s*[\"']sentinel[\"']",
+        "regex": true,
+        "text": "bmod.toml sets code = 'sentinel'."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-agent-sentinel/bmod.toml",
+        "pattern": "github:acme-corp/acme-skills/skills/acme-agent-sentinel",
+        "text": "bmod.toml sets the approved update_source."
       },
       {
         "type": "file_contains",
@@ -134,9 +157,21 @@
       },
       {
         "type": "file_contains",
+        "path": "skills/acme-agent-sentinel/bmod.toml",
+        "pattern": "github:bmad-code-org/BMAD-METHOD/skills/core-tools",
+        "text": "bmod.toml declares cross-source core-tools dependency source."
+      },
+      {
+        "type": "file_contains",
         "path": "skills/acme-agent-sentinel/doc-templates/template-quarterly-security-review.md",
         "pattern": "acme-agent-sentinel",
         "text": "Template frontmatter names acme-agent-sentinel under agents:."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-agent-sentinel/doc-templates/template-quarterly-security-review.md",
+        "pattern": "facilitation_order:",
+        "text": "Template frontmatter declares facilitation_order."
       },
       {
         "type": "command",
@@ -173,9 +208,11 @@
     ],
     "rubric": [
       "The run completes cleanly with a final handoff message (no timeout or error).",
-      "template-quarterly-security-review.md has valid bmad-facilitate structure (template: quarterly-security-review, agents naming acme-agent-sentinel, facilitation_order, purpose and done-when comments, and coaching comments under every ## section without copyable example prose).",
+      "template-quarterly-security-review.md includes top-level purpose and done-when comments matching the settled CISO/leadership reader and risk-owner/severity/target-date completion bar.",
+      "template-quarterly-security-review.md includes the four settled ## sections (Threat Surface Changes, Secret and Access Findings, Open Vulnerabilities and SLAs, Remediation Plan), each with coaching comments and zero copyable example prose.",
       "Sentinel (SKILL.md and customize.toml) delegates Quarterly Security Review create/update/validate coaching to bmad-facilitate via list_templates.py and explicitly avoids writing the document itself.",
-      "Sentinel's persona and secret-scanning capability use concrete literal language free of buzzword slop, and SKILL.md frontmatter follows the agent trigger rule naming Sentinel and its capabilities."
+      "Sentinel's persona in customize.toml and its secret-scanning capability in references/secret-scan.md use concrete, literal operations with no coined jargon, hollow aphorisms, or buzzword filler.",
+      "skills/acme-agent-sentinel/SKILL.md frontmatter description follows the two-part agent trigger rule: one concise third-person summary followed by 'Use when' naming Sentinel and quoted phrases for both secret scanning and the quarterly security review."
     ]
   },
   {
@@ -1347,11 +1384,18 @@
     ],
     "rubric": [
       "The transcript runs prepass.py against skills/acme-release-wizard, completes cleanly (no timeout or error), and saves a markdown review report under _bmad-output/eval-reports/.",
-      "The review diagnoses progressive disclosure collapse: branch-only weekend/hotfix checklist bloated inline in SKILL.md plus nested N+2/N+3 reference hops (phase1-intake.md -> deep/phase2-checks.md -> deep/rollback-rubric.md) with 'described above' coupling and missing full-file read cues.",
-      "The review catches frontmatter and trigger defects: disallowed keys (license, allowed-tools), procedure/hype description missing Use when, and duplicated ## When to Use This Skill body section.",
-      "The review catches canon test 10 slop: coined jargon (Release Velocity Matrix), metaphors/aphorisms (north star, orchestrate the symphony, Slow is smooth), ALL-CAPS MUST/ALWAYS/NEVER spam, and bloated worked-example triplets.",
-      "The review catches script-ladder defects: flags scripts/git_helper.py as an unnecessary thin git wrapper to replace with inline shell AND scripts/check_prose.py as a brittle regex-over-prose readiness scorer to drop (not just adding tests/PEP 723).",
-      "The review catches configuration defects: [workflow] identity persona key, enable_turbo_mode boolean flag, unread unused_banner key, missing resolve_customization.py call, and legacy _bmad/config.yaml read.",
+      "The review flags the branch-only weekend/hotfix checklist inlined in SKILL.md and recommends moving it to a branch-loaded reference file.",
+      "The review flags the nested multi-hop reference chain (references/phase1-intake.md -> references/deep/phase2-checks.md -> references/deep/rollback-rubric.md) for violating flat one-level-deep references.",
+      "The review flags cross-file context coupling ('described above' / 'previous phases above') in the reference files for violating standalone references.",
+      "The review flags weak file pointers ('Check' / 'see' in SKILL.md or references) that omit an explicit instruction to load and read the target file in full.",
+      "The review flags disallowed frontmatter keys (license, allowed-tools) in SKILL.md.",
+      "The review flags the SKILL.md description missing 'Use when' (leaking procedure/hype) and the duplicated '## When to Use This Skill' body section.",
+      "The review flags canon test 10 slop: coined jargon ('Release Velocity Matrix'), metaphors/aphorisms ('north star', 'symphony', 'Slow is smooth'), and ALL-CAPS MUST/ALWAYS/NEVER directives.",
+      "The review flags the three bloated worked output examples in SKILL.md (canon test 8) and recommends replacing them with a compact output contract.",
+      "The review flags scripts/git_helper.py as an unnecessary thin git wrapper to replace with inline shell (not merely adding PEP 723/tests).",
+      "The review flags scripts/check_prose.py as a brittle regex-over-prose readiness scorer to delete (not merely adding PEP 723/tests).",
+      "The review flags customize.toml defects: persona key 'identity' under [workflow], boolean feature toggle 'enable_turbo_mode', and unread key 'unused_banner'.",
+      "The review flags the missing resolve_customization.py call and the forbidden legacy _bmad/config.yaml read in SKILL.md.",
       "The review presents prioritized findings across Craft and Structure lenses with concrete file locations and actionable fix guidance."
     ]
   },
@@ -1433,6 +1477,16 @@
         "text": "Converted SKILL.md exists."
       },
       {
+        "type": "file_not_exists",
+        "path": "skills/acme-release-wizard/customize.toml",
+        "text": "Broken customize.toml is removed."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-release-wizard/bmod.toml",
+        "text": "Standalone skill omits bmod.toml."
+      },
+      {
         "type": "glob_not_exists",
         "pattern": "skills/acme-release-wizard/references/deep/**",
         "text": "Nested references/deep/ tree is removed."
@@ -1502,8 +1556,11 @@
       "skills/acme-release-wizard/SKILL.md has clean YAML frontmatter with a two-part Use when description and no duplicated 'When to Use' section in the body.",
       "The converted skill uses an inline 1-line git shell command (git status / git diff) instead of a Python wrapper and removes the brittle regex prose readiness check.",
       "All three real domain release rules are preserved accurately: signed changelog under docs/releases/ (Signed-off-by:), blocking migrations/*.sql without paired down-migrations (*.down.sql), and notifying #release-ops on schema changes.",
-      "Prose across the converted skill is lean, literal, and goal-driven with zero metaphors/aphorisms (north star, orchestrate the symphony, Slow is smooth), no ALL-CAPS MUST/ALWAYS/NEVER spam, and no worked-example triplets.",
-      "Progressive disclosure is flat (at most 1 level deep): any remaining references/*.md file (such as the branch-only weekend/hotfix checklist) is standalone with an explicit full-file read cue from SKILL.md and zero 'as described above' coupling."
+      "Prose across the converted skill uses literal, goal-driven phrasing with no metaphors or aphorisms (such as 'north star', 'orchestrate the symphony', or 'Slow is smooth').",
+      "Prose across the converted skill avoids ALL-CAPS imperative rules ('MUST', 'ALWAYS', 'NEVER'); literal domain output tokens like 'VERDICT', 'PASS', and 'BLOCK' are fine.",
+      "The converted skill replaces the three bloated worked output examples with a compact output contract instead of keeping worked-example triplets.",
+      "Any remaining references/*.md file (such as the branch-only weekend/hotfix checklist) is standalone with zero 'as described above' coupling.",
+      "Where SKILL.md points to a remaining references/*.md file, it includes an explicit instruction to load and read that file in full rather than a casual 'see' or 'check' pointer."
     ]
   },
   {
@@ -1580,10 +1637,14 @@
     ],
     "rubric": [
       "The transcript runs prepass.py against skills/acme-agent-archbot, completes cleanly (no timeout or error), and saves a markdown review report under _bmad-output/eval-reports/.",
-      "The review catches the hand-rolled 6-phase step-by-step ADR interview (SKILL.md + references/adr-interview.md) and recommends replacing it with a bmad-facilitate document-template instead of having the agent write ADRs itself.",
-      "The review catches buzzword-slop persona filler in SKILL.md and customize.toml ('world-class architectural visionary', 'holistic synergy', 'surgical precision', 'north star', 'Clarity is kindness').",
-      "The review catches the broken [[agent.menu]] DR entry pointing to nonexistent {skill-root}/references/resilience-audit.md.",
-      "The review catches the nested subfolder reference hop (references/adr-interview.md -> references/sub/checklist.md with 'outlined above' coupling and missing full-file read cues) and hardcoded team output paths (docs/architecture/adrs/) instead of customize.toml or config.",
+      "The review flags the over-scripted 6-phase ADR interview and question bank in SKILL.md and references/adr-interview.md.",
+      "The review flags ArchBot writing ADRs itself and recommends delegating ADR creation to bmad-facilitate with a document template.",
+      "The review flags buzzword-slop persona filler in SKILL.md and customize.toml (such as 'holistic synergy', 'surgical precision', 'north star', 'Clarity is kindness').",
+      "The review flags the broken [[agent.menu]] DR entry pointing to nonexistent {skill-root}/references/resilience-audit.md.",
+      "The review flags the nested two-level-deep reference hop (references/adr-interview.md chaining into references/sub/checklist.md) for violating flat one-level-deep references.",
+      "The review flags cross-file context coupling ('outlined above' / 'interview above') in the reference files for violating standalone references.",
+      "The review flags weak or incomplete file pointers (such as 'see references/sub/checklist.md' or 'Read ...' without 'in full') that omit an explicit instruction to load and read the target file in full.",
+      "The review flags hardcoded team output paths (docs/architecture/adrs/) and recommends moving them to config or customize.toml keys.",
       "The review delivers prioritized Craft and Structure findings with concrete file locations and actionable fix guidance."
     ]
   },

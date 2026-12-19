@@ -25,6 +25,8 @@ from eval_common import (  # noqa: E402
     account_transcript,
     build_argv,
     build_case_env,
+    detect_load,
+    extract_assistant_text,
     extract_transcript_text,
     run_each_harness,
     run_in_clean_room,
@@ -248,6 +250,46 @@ class AccountTranscriptTest(unittest.TestCase):
         self.assertEqual(cx["usage"]["total_tokens"], 50)
 
         self.assertEqual(extract_transcript_text("plain text")["final_response"], "plain text")
+
+    def test_extract_assistant_text_and_detect_load_edge_cases(self):
+        token = "TRIGGER-LOADED-11223344"
+        # Pretty-printed single JSON object (non-streaming --output-format json)
+        pretty_result = json.dumps({"type": "result", "subtype": "success", "result": f"{token} ok"}, indent=2)
+        self.assertTrue(detect_load(pretty_result, token))
+
+        pretty_tool_result = json.dumps(
+            {"type": "user", "message": {"content": [{"type": "tool_result", "content": token}]}}, indent=2
+        )
+        self.assertFalse(detect_load(pretty_tool_result, token))
+
+        # Anthropic SSE stream_event deltas rejoined across chunks
+        sse_stream = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "stream_event",
+                        "event": {
+                            "type": "content_block_delta",
+                            "delta": {"type": "text_delta", "text": "TRIGGER-LOAD"},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "stream_event",
+                        "event": {
+                            "type": "content_block_delta",
+                            "delta": {"type": "text_delta", "text": "ED-11223344 hi"},
+                        },
+                    }
+                ),
+            ]
+        )
+        self.assertIn(token, extract_assistant_text(sse_stream))
+        self.assertTrue(detect_load(sse_stream, token))
+
+        # Empty token never triggers
+        self.assertFalse(detect_load(f"{token}", ""))
 
 
 class CleanRoomPoolIsolationTest(unittest.TestCase):

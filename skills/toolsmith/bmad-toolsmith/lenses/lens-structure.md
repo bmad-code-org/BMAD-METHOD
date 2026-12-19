@@ -7,6 +7,7 @@ Read pre-pass JSON, `canon.md`, `lenses/standards.md`, and all prompt and model-
 ## Disclosure and layout
 
 - **Entry & layering:** branch-only prose in `SKILL.md` (`skill_md_tokens`, `files[].tokens` are evidence, not thresholds) high if a large share, else medium; reference smaller than pointer low (inline); reference depending on another or "as described above" high (sequential hand-offs allowed); 1-line/single-branch router medium; pre-loaded unreached routes high if often unreached, else medium.
+- **Read cues:** pointers to skill files using casual "see"/"check" wording or omitting an explicit full-file read instruction (such as "load and read <file> in full") — medium (high on nested hops or gating steps).
 - **Paths & patterns:** valid `path_findings` high (critical if activation depends on them); over-applied patterns medium (parallel reviewers on 1-file edit, state files on 1-shot task, menus on 1-job skill, missing multi-turn state, decision log duplicating live draft).
 
 ## Templates and memory agents

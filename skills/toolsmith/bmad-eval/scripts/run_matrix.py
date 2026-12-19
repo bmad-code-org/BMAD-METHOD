@@ -53,6 +53,7 @@ from eval_common import (
     RESULTS_DIR,
     account_transcript,
     add_harness_args,
+    extract_assistant_text,
     find_project_root,
     make_run_dir,
     read_json,
@@ -138,7 +139,8 @@ def stage_all(skills_dir: Path, skills: dict[str, str]) -> dict[str, str]:
 
 
 def loaded_skills(output: str, canaries: dict[str, str]) -> list[str]:
-    return sorted(name for token, name in canaries.items() if token in output)
+    searchable = extract_assistant_text(output)
+    return sorted(name for token, name in canaries.items() if token and token in searchable)
 
 
 def score(query: dict, runs: list[list[str]], expected_runs: int, threshold: float) -> dict:

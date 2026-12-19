@@ -51,6 +51,7 @@ from eval_common import (  # noqa: E402
     DEFAULT_SKILL_DIR,
     account_transcript,
     add_harness_args,
+    detect_load,
     find_project_root,
     make_run_dir,
     read_json,
@@ -97,11 +98,6 @@ def write_synthetic_skill(skills_dir: Path, skill_name: str, description: str, t
         newline="\n",
     )
     return clean_name
-
-
-def detect_load(output: str, token: str) -> bool:
-    """Did the synthetic skill load? Its canary token in the output says so."""
-    return token in output
 
 
 # --- per-attempt execution ----------------------------------------------------

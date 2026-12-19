@@ -879,6 +879,219 @@ def account_transcript(transcript_text: str) -> dict:
     }
 
 
+def _parse_transcript_events(raw_text: str) -> list[dict]:
+    """Parse line-delimited JSON objects (or a single JSON object/list of objects) from transcript text."""
+    events: list[dict] = []
+    for line in raw_text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            evt = json.loads(s)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(evt, dict):
+            events.append(evt)
+    if events:
+        return events
+    stripped = raw_text.strip()
+    if stripped.startswith(("{", "[")):
+        try:
+            whole = json.loads(stripped)
+        except json.JSONDecodeError:
+            return []
+        if isinstance(whole, dict):
+            return [whole]
+        if isinstance(whole, list):
+            return [item for item in whole if isinstance(item, dict)]
+    return []
+
+
+def _extract_content_text_blocks(content: object) -> list[str]:
+    """Extract only text blocks from a message content payload (never tool_use, tool_result, or thinking)."""
+    if isinstance(content, str):
+        return [content] if content else []
+    if not isinstance(content, list):
+        return []
+    texts: list[str] = []
+    for item in content:
+        if not isinstance(item, dict):
+            continue
+        if item.get("type") in ("text", "output_text") and isinstance(item.get("text"), str):
+            texts.append(item["text"])
+    return texts
+
+
+def extract_assistant_text(raw_text: str) -> str:
+    """Return assistant-only output text for JSONL transcripts, or `raw_text` for plain text.
+
+    When `raw_text` parses as JSONL events (at least one JSON object line) or a single JSON object,
+    scans ONLY assistant output (assistant message text blocks, final result text, assistant text
+    deltas, and Codex `agent_message` items) — never `tool_result`, `user`, `tool_use` inputs,
+    thinking blocks, or raw file-read payloads. Falls back to `raw_text` only for plain text.
+    """
+    events = _parse_transcript_events(raw_text)
+    if not events:
+        return raw_text
+
+    chunks: list[str] = []
+    agy_step_deltas: dict[object, list[str]] = {}
+    agy_anon_buf: list[str] = []
+    gemini_delta_buf: list[str] = []
+    stream_delta_buf: list[str] = []
+
+    def _flush(buf: list[str]) -> None:
+        if buf:
+            chunks.append("".join(buf))
+            buf.clear()
+
+    for evt in events:
+        evt_event = evt.get("event")
+        evt_type = evt.get("type")
+
+        # Agy stream-json (`{"event": "step_update", ...}` / `{"event": "result", ...}`)
+        if evt_event == "step_update" and isinstance(evt.get("step_update"), dict):
+            _flush(gemini_delta_buf)
+            _flush(stream_delta_buf)
+            su = evt["step_update"]
+            if su.get("step_type") == "agent_response":
+                delta = su.get("text_delta")
+                if isinstance(delta, str):
+                    si = su.get("step_index")
+                    if si is not None:
+                        agy_step_deltas.setdefault(si, []).append(delta)
+                    else:
+                        agy_anon_buf.append(delta)
+                if isinstance(su.get("text"), str):
+                    chunks.append(su["text"])
+                if "content" in su:
+                    chunks.extend(_extract_content_text_blocks(su.get("content")))
+            else:
+                _flush(agy_anon_buf)
+            continue
+
+        if evt_event == "result" and isinstance(evt.get("result"), dict):
+            _flush(agy_anon_buf)
+            _flush(gemini_delta_buf)
+            _flush(stream_delta_buf)
+            res_obj = evt["result"]
+            for key in ("response", "text"):
+                val = res_obj.get(key)
+                if isinstance(val, str) and val:
+                    chunks.append(val)
+            continue
+
+        _flush(agy_anon_buf)
+
+        # Gemini CLI stream-json (`{"type": "message", "role": "assistant"|"model", ...}`)
+        if evt_type == "message":
+            _flush(stream_delta_buf)
+            if evt.get("role") in ("assistant", "model"):
+                if evt.get("delta") is True and isinstance(evt.get("content"), str):
+                    gemini_delta_buf.append(evt["content"])
+                else:
+                    _flush(gemini_delta_buf)
+                    chunks.extend(_extract_content_text_blocks(evt.get("content")))
+                    if isinstance(evt.get("text"), str):
+                        chunks.append(evt["text"])
+            else:
+                _flush(gemini_delta_buf)
+            continue
+
+        _flush(gemini_delta_buf)
+
+        # Claude Code / Cursor stream-json (`{"type": "assistant", ...}`, `{"type": "result", ...}`)
+        if evt_type == "assistant":
+            _flush(stream_delta_buf)
+            msg = evt.get("message")
+            if isinstance(msg, dict):
+                chunks.extend(_extract_content_text_blocks(msg.get("content")))
+            elif "content" in evt:
+                chunks.extend(_extract_content_text_blocks(evt.get("content")))
+            elif isinstance(evt.get("text"), str):
+                chunks.append(evt["text"])
+            continue
+
+        if evt_type == "result":
+            _flush(stream_delta_buf)
+            res = evt.get("result")
+            if isinstance(res, str) and res:
+                chunks.append(res)
+            elif isinstance(res, dict):
+                for key in ("response", "text"):
+                    val = res.get(key)
+                    if isinstance(val, str) and val:
+                        chunks.append(val)
+            elif isinstance(evt.get("response"), str) and evt["response"]:
+                chunks.append(evt["response"])
+            continue
+
+        # Anthropic SSE partial streaming (`claude --include-partial-messages`)
+        if evt_type == "stream_event" and isinstance(evt.get("event"), dict):
+            inner = evt["event"]
+            itype = inner.get("type")
+            if itype == "content_block_delta":
+                delta = inner.get("delta")
+                if isinstance(delta, dict) and delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+                    stream_delta_buf.append(delta["text"])
+            elif itype == "content_block_start":
+                cb = inner.get("content_block")
+                if isinstance(cb, dict) and cb.get("type") == "text" and isinstance(cb.get("text"), str):
+                    stream_delta_buf.append(cb["text"])
+            elif itype in ("content_block_stop", "message_stop"):
+                _flush(stream_delta_buf)
+            continue
+
+        # OpenAI Responses / Codex streaming deltas
+        if evt_type == "response.output_text.delta" and isinstance(evt.get("delta"), str):
+            stream_delta_buf.append(evt["delta"])
+            continue
+
+        if evt_type == "response.output_text.done" and isinstance(evt.get("text"), str):
+            _flush(stream_delta_buf)
+            chunks.append(evt["text"])
+            continue
+
+        _flush(stream_delta_buf)
+
+        # Codex CLI (`codex exec --json`): `{"type": "item.completed", "item": {"type": "agent_message", ...}}`
+        if evt_type in ("item.completed", "item.updated", "item.started") and isinstance(evt.get("item"), dict):
+            item = evt["item"]
+            item_type = item.get("type")
+            if item_type == "agent_message" or (item_type == "message" and item.get("role") == "assistant"):
+                if isinstance(item.get("text"), str):
+                    chunks.append(item["text"])
+                if "content" in item:
+                    chunks.extend(_extract_content_text_blocks(item.get("content")))
+            continue
+
+        # Minimal generic JSONL object `{"text": "..."}` with no event/type/tool metadata
+        if (
+            evt_event is None
+            and evt_type is None
+            and evt.get("role") in (None, "assistant", "model")
+            and not any(k in evt for k in ("tool_use_id", "tool_name", "tool_info", "tool_result"))
+            and isinstance(evt.get("text"), str)
+        ):
+            chunks.append(evt["text"])
+
+    _flush(agy_anon_buf)
+    _flush(gemini_delta_buf)
+    _flush(stream_delta_buf)
+    for parts in agy_step_deltas.values():
+        if parts:
+            chunks.append("".join(parts))
+
+    return "\n".join(chunks)
+
+
+def detect_load(output: str, token: str) -> bool:
+    """Did a synthetic skill load? Checks for its canary token in assistant output only."""
+    if not token:
+        return False
+    return token in extract_assistant_text(output)
+
+
 def extract_transcript_text(raw_text: str, max_tool_output_chars: int = 20000) -> dict[str, object]:
     """Distill raw transcript text (step_update JSONL, stream-json, Codex JSONL, or plain text)."""
     parsed_events: list[dict] = []

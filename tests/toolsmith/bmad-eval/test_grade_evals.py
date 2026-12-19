@@ -6,8 +6,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-eval/scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
+import grade_evals  # noqa: E402
+
 GRADER = SCRIPTS_DIR / "grade_evals.py"
 
 
@@ -536,6 +540,141 @@ class CalibrateModeTest(unittest.TestCase):
             self.assertEqual(len(out["mismatches"]), 2)
             self.assertEqual({m["kind"] for m in out["mismatches"]}, {"fp", "fn"})
             self.assertEqual(len(out["unmatched"]), 1)
+
+
+class WorkspaceArtifactPreviewTest(unittest.TestCase):
+    def test_5000_char_artifact_preserved_in_full_without_truncation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "case"
+            body = "HEADER-START\n" + ("section coaching line\n" * 240) + "FOOTER-END\n"
+            self.assertGreater(len(body), 5000)
+            write(case_dir / "cwd" / "doc-templates" / "template-review.md", body)
+            write(case_dir / "cwd" / "SKILL.md", "# Skill\n" + ("rule\n" * 800) + "DELEGATE_END\n")
+            write(case_dir / "cwd" / "customize.toml", "[menu]\n" + ("item = 'x'\n" * 280) + "QSR_END = true\n")
+
+            artifacts = grade_evals.collect_workspace_artifacts(case_dir)
+            by_path = {a["path"]: a for a in artifacts}
+            self.assertEqual(by_path["doc-templates/template-review.md"]["preview"], body)
+            self.assertIn("FOOTER-END", by_path["doc-templates/template-review.md"]["preview"])
+            self.assertNotIn("[... truncated", by_path["doc-templates/template-review.md"]["preview"])
+            self.assertIn("DELEGATE_END", by_path["SKILL.md"]["preview"])
+            self.assertIn("QSR_END = true", by_path["customize.toml"]["preview"])
+
+    def test_giant_file_preserves_head_and_tail_with_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "case"
+            giant = "HEAD_MARKER\n" + ("x" * 30000) + "\nTAIL_MARKER\n"
+            write(case_dir / "cwd" / "big-report.md", giant)
+
+            artifacts = grade_evals.collect_workspace_artifacts(case_dir)
+            self.assertEqual(len(artifacts), 1)
+            preview = str(artifacts[0]["preview"])
+            self.assertLessEqual(len(preview), grade_evals.MAX_ARTIFACT_PREVIEW_CHARS)
+            self.assertTrue(preview.startswith("HEAD_MARKER\n"))
+            self.assertTrue(preview.endswith("\nTAIL_MARKER\n"))
+            self.assertRegex(preview, r"\[\.\.\. truncated \d+ chars \.\.\.\]")
+            head_part, tail_part = preview.split("\n[... truncated ", 1)
+            tail_body = tail_part.split(" ...]\n", 1)[1]
+            # ~70% head / ~30% tail split
+            ratio = len(head_part) / (len(head_part) + len(tail_body))
+            self.assertAlmostEqual(ratio, 0.7, delta=0.05)
+
+    def test_prioritizes_deliverables_over_binary_and_noise_and_respects_total_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "case"
+            # Binary file (extension + NUL bytes)
+            png_path = case_dir / "cwd" / "assets" / "logo.png"
+            png_path.parent.mkdir(parents=True, exist_ok=True)
+            png_path.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + b"\x00" * 500)
+            # Extensionless binary file (detected via NUL byte)
+            blob_path = case_dir / "cwd" / "a_blob"
+            blob_path.write_bytes(b"ELF\x00\x01\x02\x03" * 200)
+            # Noise / lockfile that sorts alphabetically before deliverable
+            write(case_dir / "cwd" / "package-lock.json", "LOCK_HEAD\n" + ("L" * 12000) + "\nLOCK_TAIL")
+            write(case_dir / "cwd" / "node_modules" / "pkg" / "index.js", "M" * 8000)
+            # Giant deliverable + small deliverable
+            write(case_dir / "cwd" / "a-giant.md", "G_HEAD\n" + ("G" * 20000) + "\nG_TAIL")
+            small_body = "SMALL_HEAD\n" + ("S" * 1500) + "\nSMALL_TAIL"
+            write(case_dir / "cwd" / "z-skill.md", small_body)
+
+            artifacts = grade_evals.collect_workspace_artifacts(case_dir, max_file_chars=4000, max_total_chars=6000)
+            paths = [a["path"] for a in artifacts]
+            # Primary deliverables come before noise and binaries
+            self.assertLess(paths.index("z-skill.md"), paths.index("package-lock.json"))
+            self.assertLess(paths.index("package-lock.json"), paths.index("assets/logo.png"))
+
+            by_path = {a["path"]: a for a in artifacts}
+            # Small deliverable preserved in full despite giant sibling and lockfile
+            self.assertEqual(by_path["z-skill.md"]["preview"], small_body)
+            # Giant deliverable capped with head + tail
+            self.assertTrue(str(by_path["a-giant.md"]["preview"]).startswith("G_HEAD\n"))
+            self.assertTrue(str(by_path["a-giant.md"]["preview"]).endswith("\nG_TAIL"))
+            # Binary files consume zero text budget and report metadata
+            self.assertIn("<binary file,", str(by_path["assets/logo.png"]["preview"]))
+            self.assertIn("<binary file,", str(by_path["a_blob"]["preview"]))
+            # Remaining budget for noise is small, never exceeding total budget
+            self.assertIn("[... truncated", str(by_path["package-lock.json"]["preview"]))
+
+    def test_oversized_text_file_uses_head_tail_byte_sampling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case_dir = Path(tmp) / "case"
+            content = "START_BIG\n" + ("Z" * 10000) + "\nEND_BIG\n"
+            write(case_dir / "cwd" / "huge.txt", content)
+            with mock.patch.object(grade_evals, "MAX_TEXT_READ_BYTES", 2048):
+                artifacts = grade_evals.collect_workspace_artifacts(case_dir, max_file_chars=1000)
+            preview = str(artifacts[0]["preview"])
+            self.assertLessEqual(len(preview), 1000)
+            self.assertTrue(preview.startswith("START_BIG\n"))
+            self.assertTrue(preview.endswith("\nEND_BIG\n"))
+            self.assertRegex(preview, r"\[\.\.\. truncated ~\d+ bytes \.\.\.\]")
+
+    def test_compare_and_grade_modes_preserve_5000_char_artifact_in_judge_payload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            body = "TOP_SECTION\n" + ("coaching detail line\n" * 240) + "BOTTOM_SENTINEL\n"
+            self.assertGreater(len(body), 5000)
+            dir_a = root / "run" / "skill"
+            dir_b = root / "run" / "bare"
+            make_attempt(dir_a / "c1", case_id="c1", rubric=["Contains bottom sentinel"], cwd_files={"doc.md": body})
+            make_attempt(dir_b / "c1", case_id="c1", rubric=["Contains bottom sentinel"], cwd_files={"doc.md": "short"})
+
+            grade_judge = make_judge_harness(
+                root,
+                "verify_full_grade",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "assert 'BOTTOM_SENTINEL' in prompt, 'bottom of 5000-char artifact was truncated!'\n"
+                    "print(json.dumps({\n"
+                    "  'expectations': [{'text': 'Contains bottom sentinel', 'evidence': 'BOTTOM_SENTINEL visible', 'confidence': 0.99, 'passed': True}]\n"
+                    "}))\n"
+                ),
+            )
+            res_a = run_grader(str(dir_a), "--judge-harness", str(grade_judge), "--quiet")
+            self.assertEqual(res_a.returncode, 0, res_a.stderr)
+            self.assertEqual(json.loads(res_a.stdout)["mean_pass_rate"], 1.0)
+
+            cmp_judge = make_judge_harness(
+                root,
+                "verify_full_cmp",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "payload = json.loads(prompt.split('## Blind Comparison Payload\\n', 1)[1])\n"
+                    "a_files = {f['path']: f['preview'] for f in payload['output_a']['workspace_files']}\n"
+                    "b_files = {f['path']: f['preview'] for f in payload['output_b']['workspace_files']}\n"
+                    "if 'BOTTOM_SENTINEL' in a_files.get('doc.md', ''):\n"
+                    "    winner = 'A'\n"
+                    "elif 'BOTTOM_SENTINEL' in b_files.get('doc.md', ''):\n"
+                    "    winner = 'B'\n"
+                    "else:\n"
+                    "    raise AssertionError('BOTTOM_SENTINEL missing from compare payload')\n"
+                    "print(json.dumps({'evidence_a': 'a', 'evidence_b': 'b', 'reasoning': 'found sentinel', 'winner': winner}))\n"
+                ),
+            )
+            res_b = run_grader("--compare", str(dir_a), str(dir_b), "--judge-harness", str(cmp_judge), "--quiet")
+            self.assertEqual(res_b.returncode, 0, res_b.stderr)
+            self.assertEqual(json.loads(res_b.stdout)["summary"]["wins_a"], 1)
 
 
 if __name__ == "__main__":

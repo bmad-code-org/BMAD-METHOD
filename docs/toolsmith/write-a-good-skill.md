@@ -83,6 +83,7 @@ When a description fails, adjust its situations and boundaries rather than pasti
 - Split by relevance rather than arbitrary line count, placing branch-only rules in references.
 - Keep references one level deep so one reference never chains into another.
 - Name a reference only at the branch where it is needed, not ahead of time.
+- Tell the model to load and read each referenced file in full instead of using casual `"see"` or `"check"` pointers that invite skimming.
 - Make each file stand alone, because the entry prompt can scroll out of context in long chats.
 - Hold every file a model reads to the same leanness standard, templates included.
 

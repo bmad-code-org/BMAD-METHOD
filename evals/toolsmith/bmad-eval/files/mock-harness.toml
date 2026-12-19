@@ -1,0 +1,5 @@
+[workflow.harness]
+command = ["python3", "-m", "acme_eval_harness", "exec", "--json", "--dangerously-skip-permissions", "{prompt}"]
+skill_dir = ".agents/skills"
+env = { BROWSER = "/usr/bin/false", NO_BROWSER = "1" }
+home_files = []
