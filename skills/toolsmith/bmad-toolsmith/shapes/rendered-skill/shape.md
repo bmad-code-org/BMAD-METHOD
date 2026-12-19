@@ -15,7 +15,7 @@ Fill each template with `uv run "{skill-root}/scripts/process_template.py" "{ski
 
 ## Rules
 
-- `SKILL.md` only renders: it runs `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2`, maps the words of the invocation to `--set workflow.<key>=<value>`, follows the printed `workflow.md`, and halts on any failure.
+- `SKILL.md` only renders: it runs `uv run --cache-dir "{project-root}/.bmad-uv-cache" "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2`, maps the words of the invocation to `--set workflow.<key>=<value>`, follows the printed `workflow.md`, and halts on any failure.
 - Keep Jinja (`{{ workflow.key }}`, `{% if %}`, `rendered("step-02-<name>.md")`) in `workflow.md` and step files only; the renderer excludes `SKILL.md`.
 - Wrap any agent-facing `{{placeholder}}` in `{% raw %}...{% endraw %}`; single-brace `{placeholder}` passes through untouched.
 - Route the skill's documents under `{{ initiative_folder }}` (the output folder plus the active initiative, if set).
