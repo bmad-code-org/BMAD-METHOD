@@ -22,7 +22,7 @@ def _make_skill(base: Path, *parts: str) -> Path:
     return skill_dir
 
 
-def test_default_discovers_full_core_and_method_excluding_nested_assets() -> None:
+def test_default_discovers_core_method_and_toolsmith_excluding_nested_assets() -> None:
     skills = dogfood.discover_module_skills(REPO_ROOT, dogfood.DEFAULT_MODULES)
     assert "bmad" in skills
     assert "bmod-core-tools" in skills
@@ -30,10 +30,12 @@ def test_default_discovers_full_core_and_method_excluding_nested_assets() -> Non
     assert "bmod-method" in skills
     assert "bmad-agent-dev" in skills
     assert "bmad-agent-po" in skills
-    # Other modules and nested template assets must not leak into default core+method.
+    assert "bmod-toolsmith" in skills
+    assert "bmad-toolsmith" in skills
+    assert "bmad-eval" in skills
+    # Other modules and nested template assets must not leak into default core+method+toolsmith.
     assert "bmad-creative-agent-director" not in skills
     assert "bmad-founder-agent-advisor" not in skills
-    assert "bmad-toolsmith" not in skills
     assert "sample-skill" not in skills
 
 
@@ -61,6 +63,7 @@ def test_resolve_primary_skills_minimal_with_modules_and_conflicts(tmp_path: Pat
     _make_skill(tmp_path, "skills", "core-tools", "bmad-review")
     _make_skill(tmp_path, "skills", "method", "bmod-method")
     _make_skill(tmp_path, "skills", "method", "bmad-agent-dev")
+    _make_skill(tmp_path, "skills", "toolsmith", "bmad-toolsmith")
     _make_skill(tmp_path, "skills", "creative", "bmad-creative-agent-director")
 
     class Args:
@@ -69,12 +72,13 @@ def test_resolve_primary_skills_minimal_with_modules_and_conflicts(tmp_path: Pat
         modules = None
         with_modules = None
 
-    # Default: full core-tools + method
+    # Default: full core-tools + method + toolsmith
     assert dogfood.resolve_primary_skills(Args(), {}, tmp_path) == [
         "bmad",
         "bmad-review",
         "bmad-agent-dev",
         "bmod-method",
+        "bmad-toolsmith",
     ]
 
     # --minimal: exact MINIMAL_SKILLS
@@ -82,7 +86,7 @@ def test_resolve_primary_skills_minimal_with_modules_and_conflicts(tmp_path: Pat
     a_min.minimal = True
     assert dogfood.resolve_primary_skills(a_min, {}, tmp_path) == list(dogfood.MINIMAL_SKILLS)
 
-    # --with creative: adds creative on top of default core-tools + method
+    # --with creative: adds creative on top of default core-tools + method + toolsmith
     a_with = Args()
     a_with.with_modules = ["creative"]
     assert dogfood.resolve_primary_skills(a_with, {}, tmp_path) == [
@@ -90,6 +94,7 @@ def test_resolve_primary_skills_minimal_with_modules_and_conflicts(tmp_path: Pat
         "bmad-review",
         "bmad-agent-dev",
         "bmod-method",
+        "bmad-toolsmith",
         "bmad-creative-agent-director",
     ]
 
@@ -256,6 +261,7 @@ def test_main_resolves_relative_source_against_project_root(tmp_path: Path, monk
     checkout = tmp_path / "checkout"
     _make_skill(checkout, "skills", "core-tools", "bmad")
     _make_skill(checkout, "skills", "method", "bmod-method")
+    _make_skill(checkout, "skills", "toolsmith", "bmad-toolsmith")
     other_cwd = tmp_path / "other"
     other_cwd.mkdir()
 
@@ -267,7 +273,7 @@ def test_main_resolves_relative_source_against_project_root(tmp_path: Path, monk
     monkeypatch.setattr(dogfood, "point_tickets", lambda root, main: None)
 
     assert dogfood.main(["--project-root", str(checkout), "--source", "."]) == 0
-    assert installed == [(checkout.resolve(), str(checkout.resolve()), ["bmad", "bmod-method"])]
+    assert installed == [(checkout.resolve(), str(checkout.resolve()), ["bmad", "bmod-method", "bmad-toolsmith"])]
 
 
 def test_setup_bmad_omits_module_answers_when_none_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
