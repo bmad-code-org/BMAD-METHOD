@@ -38,7 +38,7 @@ Inside your coding tool's chat (not in your shell), ask the `bmad` skill to set 
 /bmad setup
 ```
 
-Commit the generated setup files if `bmad-agent-dev` later prompts you for a clean working tree, or let it commit them when it asks.
+Commit the generated setup files if `bmad-agent-dev` prompts you for a clean working tree, and if it asks about editing directly on `main` or `master`, let it cut a feature branch (or confirm working on `main` for this scratch exercise).
 
 ## Build a Mars Rover
 
@@ -57,7 +57,7 @@ You: Python 3. Make it a small old-school terminal program I can run locally, wi
 
 Your questions, answers, spec, and finished program will vary. Choose the behavior you want rather than copying the example answer verbatim.
 
-After you answer its questions, read the concise spec it shapes and either approve it to build (or run the fresh-session handoff command) or ask for adjustments. The skill then writes the code and tests, reviews its own work, fixes any problems it catches, and shows you what changed.
+After you answer its questions, read the concise spec it drafts and either approve it to build (or run the fresh-session handoff command) or ask for adjustments. The skill then writes the code and tests, reviews its own work, fixes any problems it catches, and shows you what changed.
 
 ## Run the Mars Rover
 
@@ -96,7 +96,7 @@ The `bmad` skill answers questions about BMad, explains what happened, and recom
 
 ## You Built It
 
-This Mars Rover run showed how `bmad-agent-dev` turns a short request into working software: it clarified the open choices, shaped a concise spec for your approval, wrote the program and tests, and verified and reviewed its work before presenting the result.
+This Mars Rover run showed how `bmad-agent-dev` turns a short request into working software: it clarified the open choices, drafted a concise spec for your approval, wrote the program and tests, and verified and reviewed its work before presenting the result.
 
 ## Keep Building
 

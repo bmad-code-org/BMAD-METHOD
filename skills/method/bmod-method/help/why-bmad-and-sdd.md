@@ -17,7 +17,7 @@ related: [method/altitudes, method/planning-skills, method/epic-sizing-and-incep
 
 - **Spec-Driven Development (SDD)** captures intent before code so AI agents execute against agreed constraints instead of guessing. Naive SDD stalls when teams generate giant upfront specs across every future capability ("AI waterfall").
 - BMad implements an iterative **AI SDLC**: clarify just enough at the lowest fitting altitude, verify live assumptions, and defer lower-level detail until Epic Inception or Story time.
-- A **spec** in BMad is not one monolithic `spec.md` — it is the smallest structured artifact holding that altitude's blast radius: a Story (`backlog/` or epic entry), an Epic (`epic-*` + `prd-epic`/`ux-epic`/`arch-epic`), or an Initiative/Program (`prd`, `srs`, `arch-spine`).
+- A **spec** in BMad is not one monolithic `spec.md` — it is the smallest structured artifact holding that altitude's blast radius: a quick `spec-<slug>.md` or Story (`backlog/` or epic entry), an Epic (`epic-*` + `prd-epic`/`ux-epic`/`arch-epic`), or an Initiative/Program (`prd`, `srs`, `arch-spine`).
 
 ## Do I need an active initiative?
 

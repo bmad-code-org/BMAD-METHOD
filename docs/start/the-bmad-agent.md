@@ -28,7 +28,7 @@ Hey BMad, check if my BMad installation is up to date, and add the Founder modul
 ```
 
 ```text
-Hey BMad, customize the build skill to always check our API compatibility rules when modifying endpoints, and ensure we are always in thorough review mode.
+Hey BMad, customize Amelia (bmad-agent-dev) to always check our API compatibility rules when modifying endpoints, and default to high review.
 ```
 
 ## What the BMad Agent Can Do

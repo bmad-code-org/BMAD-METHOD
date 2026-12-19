@@ -10,7 +10,6 @@ mode: fast
 facilitation_order: [context, decision-drivers, options-considered, decision, consequences, confirmation, links, status]
 guidance: guidance-method.md
 rubric: rubric-planning.md
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""
@@ -26,7 +25,7 @@ updated: ""
 
 <!-- writing:
   - One page.
-  - Follow `guidance-method.md` ASD-STE100 rules (active voice, explicit subject, exact Shared Nouns, <= 25 words per sentence).
+  - Follow `guidance-method.md` ASD-STE100 rules (active voice, explicit subject, exact Shared Nouns, concise sentences).
   - Cite governing `REQ`, `CAP`, `INV`, and `OKR` IDs verbatim without renumbering.
   - Context states facts and forces without arguing for the outcome.
   - Decision opens with one active-voice sentence: "We will ..." or "<Subject> will ...".

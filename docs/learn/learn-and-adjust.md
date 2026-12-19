@@ -10,7 +10,7 @@ Use this page after a session, branch, or finished epic, when requirements chang
 | | Learn and adjust |
 | --- | --- |
 | **You start with** | A finished epic, a mid-flight change, or follow-up findings from builds |
-| **You produce** | Sharper automated checks, `REVIEW.md` / `CONTRIBUTING.md` / leaner `AGENTS.md` updates, an epic retrospective verdict when wrapping up an epic, a closed epic or initiative, and updated specs |
+| **You produce** | Sharper automated checks, `REVIEW.md` / `CONTRIBUTING.md` / `TESTING.md` / `GLOSSARY.md` / leaner `AGENTS.md` updates, an epic retrospective verdict when wrapping up an epic, a closed epic or initiative, and updated specs |
 | **It is done when** | The verdict is recorded, the work is closed, and action items or follow-ups are filed, turned into rules, or explicitly dropped |
 | **Skip it when** | Rarely at an epic boundary, since this is the check no single story review performs. Mid-epic, run it only when a change or follow-up calls for it |
 | **What comes next** | Plan the next epic in [Plan the Work](../plan/plan-the-work.md), or close the initiative once its epics finish |
@@ -39,7 +39,7 @@ Next, run `bmad-retrospective` in a fresh chat (or ask [Amelia](../agents/amelia
 /bmad-retrospective 1
 ```
 
-The retrospective mines real session logs, result receipts, specs, legacy build plans, `## Review` / `## Code Review` blocks, blockers, and VCS history to propose user-approved environment improvements (automated checks, `REVIEW.md`, `CONTRIBUTING.md`, pruning stale rules, leaner `AGENTS.md`, navigation, and tooling) and writes a compact `epic-<slug>-retrospective.md` inside the epic folder with a verdict (`accepted`, `accepted-with-open-items`, or `rejected`) without modifying ticket statuses. See [Finish an Epic](./finish-an-epic.md) for how the five self-improvement lenses and epic verdicts work.
+The retrospective mines real session logs, result files, specs, legacy build plans, `## Review` / `## Code Review` blocks, `Ruling:` lines, `NOT VERIFIED` AC proof rows, `deferred-work.md`, blockers, and VCS history to propose user-approved environment improvements (automated checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, pruning stale rules, leaner `AGENTS.md`, navigation, and tooling) and writes a compact `epic-<slug>-retrospective.md` inside the epic folder with a verdict (`accepted`, `accepted-with-open-items`, or `rejected`) without modifying ticket statuses. See [Finish an Epic](./finish-an-epic.md) for how the five self-improvement lenses and epic verdicts work.
 
 Once you have decided what to do with any action items, ask Sofia to close the epic:
 
@@ -88,7 +88,7 @@ Then you bring the update to Sofia:
 
 ## Follow-Up Findings
 
-Builds and code reviews fix verified in-scope defects right away. When an interactive `bmad-agent-dev` review surfaces an optional incidental pre-existing bug outside the current story, Amelia asks whether to ignore it, record it in `<slug>-result.md` or `deferred-work.md`, fix it now, or spin a follow-up stacked PR (`auto` logs a 1-line `Follow-ups:` bullet). Standalone `bmad-code-review` records deferred items under `## Code Review` on result receipts or legacy plans and appends `[Review][Defer]` entries to `deferred-work.md`.
+`bmad-agent-dev` builds fix verified in-scope defects right away; standalone `bmad-code-review` either applies verified fixes (`fixes=apply`, with an interactive option to leave patch findings as action items when a result/plan file exists) or hands patch findings off as action items (`fixes=handoff`). When an interactive `bmad-agent-dev` run surfaces out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas), Amelia lists them at the end without interrupting mid-build and asks whether to tackle any next, append them to `deferred-work.md`, or ignore them (`auto` appends real ones to `deferred-work.md` and lists them under `Follow-ups:`). Standalone `bmad-code-review` records deferred items under `## Code Review` on result files or legacy plans and appends `[Review][Defer]` entries to `deferred-work.md`.
 
 Nothing turns a follow-up into a ticket automatically. When a follow-up matters, ask Sofia (`bmad-agent-po`) to file it in `backlog/` or fold it into the next epic; leave minor noise out of disk state.
 
@@ -96,8 +96,8 @@ Nothing turns a follow-up into a ticket automatically. When a follow-up matters,
 
 A retrospective is most valuable when recurring mistakes stop happening in future runs. You can invoke `bmad-retrospective` after any session, branch, or epic — or update your standing rules directly:
 
-- Run `bmad-retrospective` to surface unwired automated checks, move judgment rules into `REVIEW.md` and workflow guardrails into `CONTRIBUTING.md`, prune stale or ignored lines, and apply exact diffs only on approval.
+- Run `bmad-retrospective` to surface unwired automated checks, route judgment rules into `REVIEW.md`, workflow guardrails into `CONTRIBUTING.md`, test conventions into `TESTING.md`, and domain terms into `GLOSSARY.md`, prune stale or ignored lines, and apply exact diffs only on approval.
 - Run `bmad-project-context` to maintain a lean `AGENTS.md` with verified commands, pitfalls, and trigger-gated pointers so every future coding and review session reads them automatically.
-- Invoke `bmad-customize` to wire repo-native checks (`verify_commands`), append custom code-review lenses (`extra_review_lenses`), adjust default review modes, or add team-specific planning checks for Sofia, John, Sally, or Winston.
+- Invoke `bmad-customize` to wire repo-native checks (`verify_commands`), append custom code-review lenses (`extra_review_lenses`), adjust default review levels (`review`, `review_levels`, `review_model`), or add team-specific planning checks for Sofia, John, Sally, or Winston.
 
 Taking two minutes to record a recurring lesson after an epic prevents repeating the same fix in the next one.

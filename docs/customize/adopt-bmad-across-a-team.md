@@ -155,7 +155,7 @@ You can organize `_bmad/` and your installed skills to fit single-repo or multi-
 
 ## Troubleshooting
 
-- In a scattered polyrepo, `bmad.workspace` lets the configuration scripts find the shared workspace. Some skills, including `bmad-build`, look for `_bmad/` in the current directory and its parents before they call those scripts. If the skill says BMad is missing after you link the workspace, use a local directory link as described below.
+- In a scattered polyrepo, `bmad.workspace` lets the configuration scripts find the shared workspace. Some skills, including `bmad-agent-dev`, look for `_bmad/` in the current directory and its parents before they call those scripts. If the skill says BMad is missing after you link the workspace, use a local directory link as described below.
 - When an override does not take effect, ask `bmad-customize` to inspect your overrides, or verify the file under `_bmad/custom/` matches the exact skill directory name (for example, `bmad-agent-dev.toml`, not `bmad-dev.toml`).
 - When an MCP tool does not run, confirm the exact tool name exposed by your connected MCP server in the current session, because a rule naming a disconnected server is skipped until that server is active.
 - When you need exact TOML keys or CLI inspection commands, see [Configuration and Customization Reference](../reference/configuration.md). For multi-team planning workflows, see [Plan Inside an Organization](../plan/plan-inside-an-organization.md).

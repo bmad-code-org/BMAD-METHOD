@@ -1,0 +1,17 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Tax calculation"
+covers = ["E01-REQ-01"]
+after = []
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Flat shipping with free threshold"
+covers = ["E01-REQ-02"]
+after = []
+risk = "low"
+refine = true

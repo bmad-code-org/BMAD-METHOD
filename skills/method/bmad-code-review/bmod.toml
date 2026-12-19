@@ -5,5 +5,5 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 [skill.help]
 phase = "validate"
 when = "Independent code review of PR, branch, commit, or ticket"
-not_when = "Right after thorough bmad-build review, or whole-epic retro (use retro)"
+not_when = "Right after high bmad-agent-dev review, or whole-epic retro (use retro)"
 writes = "## Code Review block in plan or chat"

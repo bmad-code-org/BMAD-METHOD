@@ -16,10 +16,12 @@ Wire each existing Tier 1 file under `## Where things are` in `AGENTS.md` with a
 
 | File | What it governs | Why it matters for agents |
 | --- | --- | --- |
-| `CONTRIBUTING.md` | Git, branch, commit, push, PR, release, and test workflow | **Start here.** One shared workflow contract for agents and humans replaces brittle custom hooks. |
-| `REVIEW.md` | Testing focus, `Always check`, and `Skip` review rules | Read from the default/base branch by `bmad-agent-dev`, humans, and cloud review bots so a PR cannot relax its own rules. |
+| `CONTRIBUTING.md` & `CODING_STANDARDS.md` | Git, branch, commit, push, PR, release, and team coding conventions | **Start here.** Shared workflow and coding contracts for agents and humans replace brittle custom hooks. |
+| `TESTING.md` | Test-harness conventions, runners, fixtures, and local seeded/demo app startup | Loaded by `bmad-agent-dev` before coding and updated via `bmad-retrospective` so tests and live runtime checks run right the first time. |
+| `REVIEW.md` (or `CODE_REVIEW_GUIDELINES.md`) | Review focus, `Always check`, and `Skip` judgment rules | Shared review contract for humans, external review bots, and applicable `bmad-agent-dev` reviewers (which read modified rule files at `baseline_revision` to prevent working-diff tampering, while keeping `high`'s two cold angles spec-blind). |
 | `ARCHITECTURE.md` | Module boundaries, ownership, and system invariants | Prevents cross-layer leaks without pasting stale repo tours into `AGENTS.md`. |
 | `DESIGN.md` | UI tokens, component patterns, and Do's/Don'ts | Keeps UI work consistent with the design system across sessions. |
+| `GLOSSARY.md` | Canonical domain terms and definitions | Prevents naming drift across specs, stories, and code; loaded directly by `bmad-agent-dev` and Sofia (`bmad-agent-po`). |
 | `SECURITY.md` | Auth, tenant isolation, secrets, and redaction invariants | Guards sensitive paths with explicit rules before code reaches review. |
 | `Makefile`, `justfile`, `.pre-commit-config.yaml` | Single-command local verify gate and automated checks | Enforces lint, formatting, types, and tests deterministically so `AGENTS.md` only records non-obvious caveats. |
 
@@ -29,12 +31,12 @@ Add these files in established repositories to bound blast radius, prevent agent
 
 | File | What it governs | Why it matters for agents |
 | --- | --- | --- |
-| `CODEOWNERS` | Path ownership and required reviewers | Signals blast-radius escalation before an agent edits sensitive areas. |
-| `docs/adr/` (or `docs/decisions/`) | Short records of settled architectural trade-offs | Stops agents from reverting hard-to-reverse choices that look odd in isolation. |
+| `docs/adr/` (or trigger-linked `docs/decisions/`) | Short records of settled architectural trade-offs | `docs/adr/` is loaded directly by `bmad-agent-dev` and Sofia (link `docs/decisions/` via `AGENTS.md` if used) to stop agents from reverting hard-to-reverse choices that look odd in isolation. |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Required PR proof and verification checklist | Gives agents the exact evidence format humans expect on every PR. |
 | API schemas (`openapi.yaml`, GraphQL, Protobuf) | Machine-readable service and payload contracts | Prevents silent contract drift better than prose endpoint descriptions. |
 | `.editorconfig` and commit-convention configs | Formatting and commit-message rules | Moves mechanical style rules out of prompt text and into tooling. |
 | `.env.example` | Safe environment variable names and defaults | Documents required config without exposing real credentials. |
+| `CODEOWNERS` *(optional)* | Path ownership and required human reviewers | For human PR ownership escalation only — not auto-loaded by `bmad-agent-dev` and not auto-linked by `bmad-project-context`. |
 
 ## Tier 3: Human-Facing Docs
 

@@ -32,7 +32,7 @@ Sorting requirements by blast radius replaces "what vs. how": keep cross-child s
 | **UX contract** | `DESIGN.md` visual tokens, navigation, shared primitives, accessibility floor | Per-screen flows, field microcopy, HTML mockups (`ux-epic`) |
 | **Architecture** | Service boundaries, entity ownership, auth/tenancy/audit, Contract Index | Table columns, exact API payloads, component state trees (`arch-epic`) |
 
-Facilitation adapts via one Spine Preamble: child runs inherit the parent and ask only for deltas, standalone epics run an automatic Mini-Spine header, and standalone `bmad-agent-dev` builds directly on clear fixes or shapes a concise `spec-<slug>.md` first when behavior is unsettled.
+Facilitation adapts via one Spine Preamble: child runs inherit the parent and ask only for deltas, standalone epics run an automatic Mini-Spine header, and standalone `bmad-agent-dev` builds directly from supplied specs or tickets (drafting a quick `spec-<slug>.md` first in interactive mode when no spec is supplied; clear unattended prompts proceed directly).
 
 ## Upward promotion & ripples
 
@@ -43,7 +43,7 @@ Facilitation adapts via one Spine Preamble: child runs inherit the parent and as
 ## Artifacts & tiered OKRs
 
 - **Specs** (`program-*.md`, `initiative-*.md`, `epic-*.md` Minimal Altitude SOT + companions) hold agreed decisions and provenance.
-- **Tickets** (`tickets.toml`) hold 1–2 outcome sentences + `verify`, `covers`, `okrs`, `invariants`, and `context`; **Refined Stories** (`story-*.md`) hold flat atomic EARS `E0X-REQ-xx` clauses and compact verification; **Result Receipts** (`story-*-result.md`, legacy `*-plan.md`) hold `status`, `baseline_revision`, `Verification & AC Proof`, and `Review`.
+- **Tickets** (`tickets.toml`) hold 1–2 outcome sentences + `verify`, `covers`, `okrs`, `invariants`, and `context`; **Refined Stories** (`story-*.md`) hold flat atomic EARS `E0X-REQ-xx` clauses and compact verification; **Result Files** (`story-*-result.md`, legacy `*-plan.md`) hold `status`, `baseline_revision`, `Verification & AC Proof`, and `Review`.
 - **Binary invariants (`INV-N` / `BR-N` / `RULE-N`):** Pass/fail non-negotiables (isolation, RBAC, audit).
 - **Tiered OKRs (`OKR-N`):** `Passable` (ship floor/rollback line), `Good` (target), `Excellent` (long-horizon moat). Every key result must name production measurement mapped by Sofia to an owning epic; Winston verifies `AD-n` decisions against those bounds.
 - **Mary's upstream role:** Mary (`bmad-agent-analyst`) owns pre-commitment discovery (`brief`, `prfaq`, `opportunity`, `business-case`, `narrative`, `brd`, plus shared `charter`/`experiment`), feeding John or Sofia's SOT directly.

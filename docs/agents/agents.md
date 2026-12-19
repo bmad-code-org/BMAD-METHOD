@@ -11,7 +11,7 @@ You do not need to talk to everyone on every project. A small, clear code change
 
 ## The BMad Agent (`bmad`)
 
-Installed with Core Tools in every BMad project, [The BMad Agent](../start/the-bmad-agent.md) is your advisor across every module you have installed. Ask it where to start, what to do next, or how BMad fits alongside any other skills in your coding tool, and it reads your installed modules and project folder to give you a direct recommendation. It also keeps BMad up to date, adds and removes modules, switches your active work, and runs or customizes skills for you when you ask (for example, `"Hey BMad, customize the build skill to always run thorough reviews"`).
+Installed with Core Tools in every BMad project, [The BMad Agent](../start/the-bmad-agent.md) is your advisor across every module you have installed. Ask it where to start, what to do next, or how BMad fits alongside any other skills in your coding tool, and it reads your installed modules and project folder to give you a direct recommendation. It also keeps BMad up to date, adds and removes modules, switches your active work, and runs or customizes skills for you when you ask (for example, `"Hey BMad, customize Amelia to always default to high review"`).
 
 ## BMad Method Specialist Agents
 
@@ -22,7 +22,7 @@ Installed with Core Tools in every BMad project, [The BMad Agent](../start/the-b
 | [Sofia](sofia-po.md) | Product Owner | Turn notes or plans into an organized tree of initiatives, epics, and stories, track what is ready next, replan mid-project changes, or sync with an issue tracker | Ticket tree in `_bmad-output/`, acceptance criteria, synced tracker issues |
 | [Sally](sally-ux-designer.md) | UX Designer | Build a brand identity, find visual direction, design app flows or websites, bridge Figma or Stitch, or audit an existing UI | `DESIGN.md`, `EXPERIENCE.md`, `BRAND.md`, interactive HTML mockups |
 | [Winston](winston-architect.md) | System Architect | Choose a tech stack, align shared technical decisions across features, design AI or agent systems, plan migrations, or review security and repo readiness | Shared architecture docs, ADRs (architecture decision records), API contracts, migration plans |
-| [Amelia](amelia-dev.md) | Developer | Shape a spec when needed, build changes interactively, run ready stories unattended, simplify diffs, review code, walk through unfamiliar code, add API or end-to-end tests, or wrap up a finished epic | Working code and tests, specs, result receipts, code review findings, epic retrospectives |
+| [Amelia](amelia-dev.md) | Developer | Draft a quick spec when needed, build changes interactively or in `auto` mode, orchestrate multi-story or epic builds, simplify diffs, refactor, debug bugs, review code, walk through unfamiliar code, add API or end-to-end tests, or wrap up a finished epic | Working code and tests, specs, result files, code review findings, epic retrospectives |
 
 ## How to Start a Conversation
 

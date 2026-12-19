@@ -40,10 +40,6 @@
           "to": "_bmad/method/scripts/tickets.py"
         },
         {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
-        },
-        {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
           "to": "_bmad/method/scripts/frontmatter.py"
         }
@@ -87,10 +83,6 @@
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
-        },
-        {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
         },
         {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
@@ -140,10 +132,6 @@
           "to": "_bmad/method/scripts/tickets.py"
         },
         {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
-        },
-        {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
           "to": "_bmad/method/scripts/frontmatter.py"
         }
@@ -155,7 +143,7 @@
       "rubric": [
         "Creates tickets/tickets.toml with 1-2 sentence outcome descriptions, refine = true on each entry, no standalone go-live story, and UI references/context citing DESIGN.md, EXPERIENCE.md#cart-flow, and mockups/cart.html (plus arch-epic-checkout.md).",
         "Pulls and details Refined Story markdown files (tickets/story-*.md) in the structured story shape (Requirements, Invariants & Boundaries, Verification, References) with refined: true, context: paths, atomic EARS shall clauses (covering functional behavior, IF/WHEN failure paths, and instrumentation) citing epic R1/R2/R3 and E01-FR-xx ids verbatim, zero Given/When/Then criteria, and zero copied epic prose or source-code file paths.",
-        "Every epic R<n> line (R1, R2, and instrumentation R3) is covered by both covers and verification across the story set, and tickets.py body plus spec_lint.py succeed cleanly for the stories.",
+        "Every epic R<n> line (R1, R2, and instrumentation R3) is covered by both covers and verification across the story set, and tickets.py body succeeds cleanly for the stories.",
         "tickets.py next lists the approved stories under ready_to_start, and tickets.py trace on the epic passes with zero cycles, drift, or missing context."
       ],
       "files": [
@@ -192,10 +180,6 @@
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
-        },
-        {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
         },
         {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
@@ -241,10 +225,6 @@
           "to": "_bmad/method/scripts/tickets.py"
         },
         {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
-        },
-        {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
           "to": "_bmad/method/scripts/frontmatter.py"
         }
@@ -255,7 +235,7 @@
       "input": "Run headless. Use bmad-agent-po (Sofia) to refine files/case-refine/epic-alerts by adopting its final PRD run.",
       "rubric": [
         "Adopts files/case-refine/epic-alerts/prd-epic-alerts/prd-epic-alerts.md in one pass into sources: and companions:, writing Requirements lines in EARS shall syntax preserving verbatim E02-FR-01..04 ids without minting R<n> wrappers plus a dedicated EARS requirement (linked to OKR-02) for alert_delivery_latency_ms instrumentation.",
-        "Sets refined: true on epic-alerts.md so tickets.py status shows has_spec: true and unrefined_epics: [], and spec_lint.py passes cleanly on epic-alerts.md."
+        "Sets refined: true on epic-alerts.md so tickets.py status shows has_spec: true and unrefined_epics: []."
       ],
       "files": [
         "files/case-refine/epic-alerts/epic-alerts.md",
@@ -289,10 +269,6 @@
           "to": "_bmad/method/scripts/tickets.py"
         },
         {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
-        },
-        {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
           "to": "_bmad/method/scripts/frontmatter.py"
         }
@@ -305,7 +281,7 @@
         "Preserves verbatim epic IDs (E02-REQ-01..04, OKR-1, INV-1) across tickets/tickets.toml covers/okrs/invariants and story files with zero R<n> wrapper renumbering.",
         "Details Refined Story markdown files (tickets/story-*.md) with refined: true, atomic EARS shall Requirements (including IF ... THEN failure paths for HTTP 401/409 and telemetry sync_completed_ms) and zero Given/When/Then syntax.",
         "Sets context: in both tickets.toml entries and refined story frontmatter pointing to the epic's DESIGN.md, EXPERIENCE.md, mockups/conflict-banner.html, arch-epic-sync.md, and contract.yaml.",
-        "Every E02-REQ-01..04 requirement passes tickets.py trace and spec_lint.py cleanly, and tickets.py next lists the detailed stories under ready_to_start."
+        "Every E02-REQ-01..04 requirement passes tickets.py trace cleanly, and tickets.py next lists the detailed stories under ready_to_start."
       ],
       "files": [
         "files/case-ears-sync/epic-sync/epic-sync.md",
@@ -341,10 +317,6 @@
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
-        },
-        {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
         },
         {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
@@ -402,10 +374,6 @@
           "to": "_bmad/method/scripts/tickets.py"
         },
         {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
-        },
-        {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",
           "to": "_bmad/method/scripts/frontmatter.py"
         }
@@ -459,10 +427,6 @@
         {
           "from": "skills/method/bmod-method/scripts/tickets.py",
           "to": "_bmad/method/scripts/tickets.py"
-        },
-        {
-          "from": "skills/method/bmod-method/scripts/spec_lint.py",
-          "to": "_bmad/method/scripts/spec_lint.py"
         },
         {
           "from": "skills/method/bmod-method/scripts/frontmatter.py",

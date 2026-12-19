@@ -36,14 +36,14 @@ risk: [low|medium|high; best guess until sliced, then stories' highest]
 
 ## Invariants
 
-<!-- Binary rules in EARS Ubiquitous or Unwanted syntax (`INV-N` preserved verbatim). Active voice, named subject, <= 25 words, zero vague qualifiers. -->
+<!-- Binary rules in EARS Ubiquitous or Unwanted syntax (`INV-N` preserved verbatim). Active voice, named subject, zero vague qualifiers. -->
 
 - **INV-1 — [Short handle]:** [Subject] shall [always-true rule].
 - **INV-2 — [Failure handle]:** IF [unwanted condition], THEN [Subject] shall [response].
 
 ## Requirements
 
-<!-- Preserve `E0X-REQ-xx` or standalone `REQ-NN` IDs verbatim (legacy `E0X-FR-xx` / `R<n>` accepted when updating older trees). Include happy-path behavior, `IF ... THEN` failure paths, and `(OKR-N)` measurement clauses. One `shall` per line, active voice, named subject, <= 25 words, zero vague qualifiers. -->
+<!-- Preserve `E0X-REQ-xx` or standalone `REQ-NN` IDs verbatim (legacy `E0X-FR-xx` / `R<n>` accepted when updating older trees). Include happy-path behavior, `IF ... THEN` failure paths, and `(OKR-N)` measurement clauses. One `shall` per line, active voice, named subject, zero vague qualifiers. -->
 
 - **E01-REQ-01 — [Short handle]:** WHEN [trigger], [the system] shall [observable response].
 - **E01-REQ-02 — [Failure handle]:** IF [unwanted condition], THEN [the system] shall [observable recovery].
