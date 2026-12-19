@@ -58,6 +58,14 @@ report_path = ""
 #   output_preferences = "Cap output at the 20 highest-impact findings."
 output_preferences = ""
 
+# Directive for the diagram lens's Step 2 (optional): how to render a diagram to
+# validate compilation and layout. Empty = no renderer; the lens validates diagrams
+# by reading them.
+#
+# Example:
+#   diagram_renderer = "Render with mmdc (@mermaid-js/mermaid-cli) and flag any compile error."
+diagram_renderer = ""
+
 # --- Editorial lens settings (used by the structure and prose lenses) ---
 
 # Default reader the editorial lenses calibrate for when the request doesn't
@@ -139,3 +147,10 @@ applies_to = "docs"
 after = "structure"
 when = "Documents being copy-edited."
 instruction = "Load `references/lens-prose.md` from the skill root and follow it."
+
+[[workflow.lenses]]
+code = "diagram"
+name = "Diagram"
+applies_to = "any"
+when = "Content containing a fenced diagram block — architecture maps, dependency and cutover graphs, sequence diagrams, state machines. Skip content with no diagram."
+instruction = "Load `references/lens-diagram.md` from the skill root and follow it."
