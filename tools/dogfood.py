@@ -195,21 +195,22 @@ def resolve_local_source(raw: str, project_root: Path, main: Path | None) -> Pat
 
 
 def parse_extra_spec(spec: str) -> tuple[str, list[str] | None]:
-    """Parse `<source>` or `<source>:<skill1>,<skill2>` (ignoring URL schemes like `https://` and Windows drive letters)."""
+    """Parse `<source>` or `<source>:<skill1>,<skill2>` (preserving URLs, ports, SSH git remotes, and Windows drives)."""
     if ":" not in spec:
         return spec, None
-    # Split on the last colon only when it is not part of a URL scheme or Windows drive prefix (e.g. C:\...).
+    # Split on the last colon only when the suffix looks like a skill list (never a path, URL port, or Windows drive).
     idx = spec.rfind(":")
     prefix, suffix = spec[:idx], spec[idx + 1 :]
     if (
         not prefix
         or not suffix
-        or suffix.startswith("//")
-        or suffix.startswith("\\")
+        or "/" in suffix
+        or "\\" in suffix
+        or suffix.isdigit()
         or (len(prefix) == 1 and prefix.isalpha())
     ):
         return spec, None
-    if prefix.endswith("http") or prefix.endswith("https") or prefix.endswith("ssh") or prefix.endswith("git"):
+    if prefix in {"http", "https", "ssh", "git"}:
         return spec, None
     skills = [part.strip() for part in suffix.split(",") if part.strip()]
     return (prefix, skills) if skills else (spec, None)
@@ -313,6 +314,23 @@ def install_skills(project_root: Path, source: str, skills: list[str], agents: l
     print(f"installed {label} from {source}")
 
 
+def _flatten_answer_table(table: dict, prefix: str = "") -> list[tuple[str, str]]:
+    """Flatten nested TOML answer tables into dotted `(key, value)` pairs."""
+    items: list[tuple[str, str]] = []
+    for key, val in table.items():
+        full_key = f"{prefix}.{key}" if prefix else key
+        if isinstance(val, str):
+            items.append((full_key, val))
+        elif isinstance(val, dict):
+            items.extend(_flatten_answer_table(val, full_key))
+    return items
+
+
+def _toml_string(val: str) -> str:
+    """Serialize a string as a valid TOML 1.0 basic string (preserving Unicode scalars like emoji)."""
+    return json.dumps(val, ensure_ascii=False).replace("\x7f", "\\u007f")
+
+
 def load_known_answers(settings: dict) -> dict[tuple[str, str], str]:
     """Load default answers from `tools/dogfood-answers.toml` merged with `[answers]` from `dogfood.toml`."""
     answers: dict[tuple[str, str], str] = {}
@@ -321,14 +339,12 @@ def load_known_answers(settings: dict) -> dict[tuple[str, str], str]:
         data = tomllib.loads(default_file.read_text(encoding="utf-8-sig"))
         for mod, table in (data.get("modules") or {}).items():
             if isinstance(table, dict):
-                for key, val in table.items():
-                    if isinstance(val, str):
-                        answers[(mod, key)] = val
+                for key, val in _flatten_answer_table(table):
+                    answers[(mod, key)] = val
     for mod, table in (settings.get("answers") or {}).items():
         if isinstance(table, dict):
-            for key, val in table.items():
-                if isinstance(val, str):
-                    answers[(mod, key)] = val
+            for key, val in _flatten_answer_table(table):
+                answers[(mod, key)] = val
     return answers
 
 
@@ -341,7 +357,7 @@ def format_module_answers_toml(answers: dict[tuple[str, str], str]) -> str:
     for mod, pairs in by_module.items():
         lines.append(f"[modules.{mod}]")
         for key, val in pairs:
-            lines.append(f"{key} = {json.dumps(val)}")
+            lines.append(f"{key} = {_toml_string(val)}")
         lines.append("")
     return "\n".join(lines)
 
@@ -455,7 +471,12 @@ def main(argv: list[str] | None = None) -> int:
     settings = local_settings(project_root, main_dir)
     source = args.source or settings.get("source") or str(project_root)
     source_path = Path(source).expanduser()
-    discovery_root = source_path.resolve() if source_path.is_dir() else project_root
+    resolved_source = source_path if source_path.is_absolute() else (project_root / source_path)
+    if resolved_source.is_dir():
+        discovery_root = resolved_source.resolve()
+        source = str(discovery_root)
+    else:
+        discovery_root = project_root
     skills = resolve_primary_skills(args, settings, discovery_root)
     extras = resolve_extras(args.extra, settings, project_root, main_dir)
     agents = list(args.agents or settings.get("agents") or DEFAULT_AGENTS)
@@ -464,9 +485,10 @@ def main(argv: list[str] | None = None) -> int:
         custom_from = Path(custom_from).expanduser().resolve()
         if not custom_from.is_dir():
             fail(f"custom_from {custom_from} is not a directory")
+    has_wildcard_extra = any("*" in ext_skills for _, ext_skills in extras)
     all_primary_and_extra = set(skills) | {s for _, ext_skills in extras for s in ext_skills}
     missing = [skill for skill in REQUIRED_SKILLS if skill not in all_primary_and_extra]
-    if missing:
+    if missing and not has_wildcard_extra:
         fail(f"the skill list is missing {', '.join(missing)}, which setup needs to build _bmad")
 
     if args.reset:

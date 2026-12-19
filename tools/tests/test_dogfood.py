@@ -108,7 +108,7 @@ def test_resolve_primary_skills_minimal_with_modules_and_conflicts(tmp_path: Pat
     assert exc.value.code == 1
 
 
-def test_parse_extra_spec_handles_skills_urls_and_windows_drives() -> None:
+def test_parse_extra_spec_handles_skills_urls_ssh_ports_and_windows_drives() -> None:
     assert dogfood.parse_extra_spec("../bmad-cis") == ("../bmad-cis", None)
     assert dogfood.parse_extra_spec("../bmad-cis:bmod-cis,bmad-cis-storytelling") == (
         "../bmad-cis",
@@ -122,7 +122,24 @@ def test_parse_extra_spec_handles_skills_urls_and_windows_drives() -> None:
         "https://github.com/bmad-code-org/bmad-plugins",
         ["foo", "bar"],
     )
+    assert dogfood.parse_extra_spec("git@github.com:bmad-code-org/bmad-plugins.git") == (
+        "git@github.com:bmad-code-org/bmad-plugins.git",
+        None,
+    )
+    assert dogfood.parse_extra_spec("git@github.com:bmad-code-org/bmad-plugins.git:foo,bar") == (
+        "git@github.com:bmad-code-org/bmad-plugins.git",
+        ["foo", "bar"],
+    )
+    assert dogfood.parse_extra_spec("https://git.example.com:8443/org/repo") == (
+        "https://git.example.com:8443/org/repo",
+        None,
+    )
+    assert dogfood.parse_extra_spec("https://git.example.com:8443/org/repo:foo") == (
+        "https://git.example.com:8443/org/repo",
+        ["foo"],
+    )
     assert dogfood.parse_extra_spec(r"C:\repos\bmad-cis") == (r"C:\repos\bmad-cis", None)
+    assert dogfood.parse_extra_spec(r"C:\repos\bmad-cis:bmod-cis") == (r"C:\repos\bmad-cis", ["bmod-cis"])
 
 
 def test_resolve_extras_supports_local_flat_repo_main_fallback_and_remote(tmp_path: Path) -> None:
@@ -194,6 +211,54 @@ def test_setup_bmad_filters_and_merges_pending_module_answers(tmp_path: Path, mo
     # Temp answers file is cleaned up after setup completes.
     ans_path = Path(calls[1][calls[1].index("--module-answers") + 1])
     assert not ans_path.exists()
+
+
+def test_nested_and_emoji_module_answers_round_trip() -> None:
+    settings = {
+        "answers": {
+            "creative": {
+                "record_folder": "{project-root}/🎨-creative",
+                "nested": {"answer": "chosen"},
+            }
+        }
+    }
+    known = dogfood.load_known_answers(settings)
+    assert known[("creative", "record_folder")] == "{project-root}/🎨-creative"
+    assert known[("creative", "nested.answer")] == "chosen"
+
+    rendered = dogfood.format_module_answers_toml(
+        {
+            ("creative", "record_folder"): "{project-root}/🎨-creative",
+            ("creative", "nested.answer"): "chosen",
+        }
+    )
+    parsed = tomllib.loads(rendered)
+    assert parsed == {
+        "modules": {
+            "creative": {
+                "record_folder": "{project-root}/🎨-creative",
+                "nested": {"answer": "chosen"},
+            }
+        }
+    }
+
+
+def test_main_resolves_relative_source_against_project_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    checkout = tmp_path / "checkout"
+    _make_skill(checkout, "skills", "core-tools", "bmad")
+    _make_skill(checkout, "skills", "method", "bmod-method")
+    other_cwd = tmp_path / "other"
+    other_cwd.mkdir()
+
+    installed: list[tuple[Path, str, list[str]]] = []
+    monkeypatch.chdir(other_cwd)
+    monkeypatch.setattr(dogfood, "main_checkout", lambda root: None)
+    monkeypatch.setattr(dogfood, "install_skills", lambda root, src, sk, ag: installed.append((root, src, sk)))
+    monkeypatch.setattr(dogfood, "setup_bmad", lambda root, settings: None)
+    monkeypatch.setattr(dogfood, "point_tickets", lambda root, main: None)
+
+    assert dogfood.main(["--project-root", str(checkout), "--source", "."]) == 0
+    assert installed == [(checkout.resolve(), str(checkout.resolve()), ["bmad", "bmod-method"])]
 
 
 def test_setup_bmad_omits_module_answers_when_none_pending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
