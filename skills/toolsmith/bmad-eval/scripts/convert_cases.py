@@ -54,6 +54,8 @@ def to_runner(data: dict) -> list[dict]:
 def to_skill_creator(cases: list[dict], skill_name: str) -> dict:
     evals = []
     for case in cases:
+        if case.get("rubric_from"):
+            raise ValueError(f"case {case['id']}: skill-creator has no rubric_from; copy its checks into rubric first")
         raw_id = str(case["id"])
         expectations = []
         expected_output = ""
@@ -104,7 +106,11 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         result: object = to_runner(data)
     else:
-        result = to_skill_creator(load_cases(data), args.skill_name or default_skill_name(args.input))
+        try:
+            result = to_skill_creator(load_cases(data), args.skill_name or default_skill_name(args.input))
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
 
     text = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
     if args.output:
