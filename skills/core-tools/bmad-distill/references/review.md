@@ -2,7 +2,7 @@
 
 Before opening `sources` or `source_notes`, read the note at `note` and flag any gaps that make it hard to follow on its own.
 
-If given `source_notes`, check the note against them and spot-check the originals. Otherwise, read every source file in full and check the note against it. Use `extracted_text` where supplied.
+If given `source_notes`, check the note against them and spot-check the originals. Otherwise, read every source file in full — in sequential chunks if a file exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes) — and check the note against it. Use `extracted_text` where supplied.
 
 Do not edit any file. Return only concrete findings with exact locations in the note and, for fidelity issues, in the source. If none, return `No issues found.`
 {% if workflow.persistent_facts %}

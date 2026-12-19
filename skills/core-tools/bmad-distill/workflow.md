@@ -13,11 +13,11 @@ Distill sprawling source material — transcripts, threads, voice memos, or long
 
 Keep each source untouched so every point stays verifiable. Run without asking questions when invoked headless or with no person present.
 
-For each source that isn't plain text, extract its full text into a temporary file outside the input folders. If you're unsure how to do this faithfully, stop and ask the user. In headless runs, report the problem and stop.
+For each source that isn't plain text, extract its full text into a temporary file outside the input folders. If a single source is unreadable or cannot be extracted faithfully, stop and report (ask the user in interactive runs). In a multi-source run, skip unreadable inputs and list them at Finish; if no readable inputs remain, stop and report the failure.
 
 Use the extracted text for distillation and review. Pass its path alongside the original in each handoff. Keep temporary paths out of citations and frontmatter.
 
-Measure only source text, including files in directories and content fetched from URLs. Exclude attachments from file counts and sizes. If any file's text exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes), stop the run, name the oversized files and suggest splitting them or raising `workflow.size_threshold_kb` for this run.
+Measure only source text, including files in directories and content fetched from URLs. Exclude attachments from file counts and sizes.
 {% if workflow.activation_steps_prepend %}
 
 ## Before starting
@@ -40,7 +40,7 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 {% endif %}
 {% if workflow.purpose == "auto" %}
 
-Choose one purpose for the whole run. Inspect enough of each source to tell whether people are deciding what to do or coordinating work.
+Choose one purpose for the whole run. Inspect enough of each readable source to tell whether people are deciding what to do or coordinating work.
 
 - If all sources fit, use `coordination`.
 - If none fit, use `understanding`.

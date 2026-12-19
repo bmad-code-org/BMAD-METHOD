@@ -1,8 +1,6 @@
-Stop and report any unreadable source.
-
 {% include "references/distill.md" %}
 
-1. Read all source text in full, including every source file in each directory.
+1. Read all readable source text in full, including every source file in each directory.
 {% include "references/combine.md" %}
    - Write the Markdown body with your editor. Then run `uv run "{skill-root}/scripts/set_frontmatter.py" "<combined note>" --title "<title>" --description "<one line>" --source "<first source>" --source "<second source>"`. Repeat `--source` for each additional original. The script preserves the body and makes local paths relative to the note.
 3. Use the following prompt for the combined review.
@@ -14,5 +12,5 @@ Stop and report any unreadable source.
 
 ## Finish
 
-- **Interactive:** Report only `Distilled: [<combined note title>](path)`. Do not recap the note or review results.
-- **Headless:** End with one JSON object: `{"note": "<combined>", "unsettled": <count>}`.
+- **Interactive:** Report only `Distilled: [<combined note title>](path)`, plus a `Skipped: ...` line if any inputs were skipped. Do not recap the note or review results.
+- **Headless:** End with one JSON object: `{"note": "<combined>", "unsettled": <count>}`. Add `"skipped": ["<input>"]` when any inputs were skipped.

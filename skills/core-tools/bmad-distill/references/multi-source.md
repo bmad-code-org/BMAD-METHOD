@@ -1,8 +1,6 @@
-Stop and report any unreadable source.
+1. Count each readable source file separately if the user requests one note per file or the total size of the directory's source text is {{ workflow.size_threshold_kb }} kB or more. Otherwise count the directory as one source.
 
-1. Count each source file separately if the user requests one note per file or the total size of the directory's source text is {{ workflow.size_threshold_kb }} kB or more. Otherwise count the directory as one source.
-
-   Spawn one subagent per source in parallel with fresh context (no inherited conversation history). Send exactly the prompt below. Fill in the chosen purpose and absolute paths, using a unique output path per note. Omit the URL and extracted text fields when they don't apply.
+   Spawn one subagent per readable source in parallel with fresh context (no inherited conversation history). Send exactly the prompt below. Fill in the chosen purpose and absolute paths, using a unique output path per note. Omit the URL and extracted text fields when they don't apply.
 
    > Read and follow `{{ rendered("references/source-note.md") }}`.
    >
@@ -28,5 +26,5 @@ Stop and report any unreadable source.
 
 ## Finish
 
-- **Interactive:** If you wrote a combined note, report only `Distilled: [<combined note title>](path)`. Otherwise, report one line per source: `Distilled: [source](path) — <source description in ≤30 tokens> — into [note](path)`. Do not recap the notes or review results.
-- **Headless:** After saving all edits, count `Unsettled:` markers in each note. End with one JSON object: `{"note": "<combined>", "unsettled": <count>, "notes": [{"note": "<path>", "source": "<path>", "unsettled": <count>}]}`. Omit the top-level `note` and `unsettled` if there is no combined note.
+- **Interactive:** If you wrote a combined note, report only `Distilled: [<combined note title>](path)`. Otherwise, report one line per source: `Distilled: [source](path) — <source description in ≤30 tokens> — into [note](path)`. Add a `Skipped: ...` line if any inputs were skipped. Do not recap the notes or review results.
+- **Headless:** After saving all edits, count `Unsettled:` markers in each note. End with one JSON object: `{"note": "<combined>", "unsettled": <count>, "notes": [{"note": "<path>", "source": "<path>", "unsettled": <count>}]}`. Omit the top-level `note` and `unsettled` if there is no combined note, and add `"skipped": ["<input>"]` when any inputs were skipped.
