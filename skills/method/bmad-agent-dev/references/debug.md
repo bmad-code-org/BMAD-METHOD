@@ -8,10 +8,10 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 
 1. **Status, repro sufficiency & tight feedback loop:**
 {% if workflow.interactive %}
-   - Check any named ticket or receipt (`status: done` -> verify in code if unsure, then stop and ask before reopening) and check `git status` and current branch (ask before mixing unexpected uncommitted edits in target files or editing directly on `main` or `master`).
+   - Check any named ticket or result file (`status: done` -> verify in code if unsure, then stop and ask before reopening) and check working-tree status and current branch (even before an initial commit); ask before mixing unexpected uncommitted edits in target files or editing directly on `main` or `master`.
    - Check whether the report states how the defect manifests (steps, inputs, or observed vs. expected behavior); if unclear, ask the user before guessing.
 {% else %}
-   - Check any named ticket or receipt (`status: done` -> leave code untouched and exit `status: blocked` with `blocked_reason`: ticket is already `done`), and honor any spec checkpoint in `{{ rendered("references/factory-contract.md") }}`. Check `git status` and current branch (`git branch --show-current`): exit `status: blocked` if unexpected uncommitted edits touch target files or the current branch is `main` or `master` without explicit consent.
+   - Check any named ticket or result file (`status: done` -> leave code untouched and exit `status: blocked` with `blocked_reason`: ticket is already `done`), and honor any spec checkpoint in `{{ rendered("references/factory-contract.md") }}`. Check working-tree status and current branch (even before an initial commit): exit `status: blocked` if unexpected uncommitted edits touch target files or the current branch is `main` or `master` without explicit consent.
    - Check whether the report states how the defect manifests (steps, inputs, or observed vs. expected behavior); if unclear, leave code untouched, report `status: blocked` naming what is missing, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}
    - Before forming theories or modifying code, build a red-capable feedback loop at the real symptom seam (failing test, `curl`/HTTP call, CLI fixture, browser/Playwright against the running local app with demo or seeded data, or `git bisect run`; for flaky bugs, loop or add concurrency to raise the failure rate). Confirm it triggers the user's exact symptom and shrink to a minimal repro.

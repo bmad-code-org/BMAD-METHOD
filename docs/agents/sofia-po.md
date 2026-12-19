@@ -30,7 +30,7 @@ Sofia slices larger goals into thin epic outlines in build order so you do not o
 
 ### Prepare clear instructions and attach designs
 
-For each story, Sofia writes clear acceptance criteria in plain language (concrete checks that prove the work is complete, including live runtime checks and how you will measure whether it worked) and links any finished UX designs or architecture notes so coding agents read the right context automatically. When filing a bug ticket, she validates that the defect reproduces on `HEAD` first before adding it to the backlog.
+For each story, Sofia writes clear acceptance criteria in plain language (concrete checks that prove the work is complete, including live runtime checks and how you will measure whether it worked) and links any finished UX designs or architecture notes so coding agents read the right context automatically. When filing a bug ticket, she validates the defect on `HEAD` first (creating nothing if expected behavior already holds, or asking whether to gather more details or file `refined: false` with attempted checks when it cannot yet be reproduced locally; reproduction stays required before `refined: true`).
 
 ### Track progress and tell you what is next
 

@@ -2,7 +2,7 @@ Diagram: The bmad-agent-dev run
 
 Main flow:
 1. Spec, ticket, or idea -> (inputs)
-2. Recon & spec readiness (reproducing reported bugs on HEAD before speccing or editing) -> (no spec supplied)
+2. Recon & spec readiness (checking reported bugs on HEAD before speccing or editing: stop if already working, ask interactively if unreproducible locally, block in auto) -> (no spec supplied)
 3. Draft spec (spec.md)
 4. Spec ready / handoff
 5. Implement & test (guards main/master and git status before editing)

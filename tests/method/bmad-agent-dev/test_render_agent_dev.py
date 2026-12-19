@@ -116,7 +116,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertFalse((snap / "references" / "review-low.md").exists())
 
         # workflow.md links to compiled snapshot references (never raw source paths) and omits empty persona fields.
-        self.assertIn("# Amelia Expert Developer", wf_text)
+        self.assertIn("# Amelia — Developer", wf_text)
         self.assertIn("💻", wf_text)
         for omitted in ("Role:", "Identity:", "Style:", "Principles:"):
             self.assertNotIn(omitted, wf_text)
@@ -656,7 +656,7 @@ class DevAgentRenderTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertIn("# Amelia Expert Developer", res.stdout)
+        self.assertIn("# Amelia — Developer", res.stdout)
         self.assertFalse(res.stdout.startswith("HALT:"))
 
     def test_deprecated_build_skills_render_with_deprecation_notice(self):
