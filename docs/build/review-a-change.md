@@ -1,21 +1,24 @@
 ---
 title: 'Review a Change'
-description: Use bmad-code-review for a standalone multi-lens review of a pull request, branch, commit, or built story.
+description: Use bmad-code-review for a standalone low, medium, or high review of a pull request, branch, commit, diff, ticket, or existing code slice/repository.
 sidebar:
   order: 3
 ---
 
 Ten seconds of your attention costs more than ten minutes of model compute, and a bug that reaches production costs far more than one caught during development. Code an agent just wrote can and should be reviewed and cleaned up by independent reviewers before any human inspects it.
 
-If you came from [Build a Change](build-a-change.md), you have already seen this in action because `bmad-agent-dev` includes a built-in review stage (`workflow.review` defaults to `medium`, with `none`, `low`, and `high` effort levels, plus an optional `workflow.review_model` override). To run an independent review pass on a pull request, another developer's branch, a commit range, a file, or a `built`/`done` ticket, use `bmad-code-review`. Stop running extra passes once findings narrow to low-value exotic edge cases. If a third review pass still uncovers serious problems, the real issue usually sits upstream in weak design or unclear requirements; fix the root cause instead of looping review again.
+If you came from [Build a Change](build-a-change.md), you have already seen this in action because `bmad-agent-dev` includes a built-in review stage (`workflow.review` defaults to `medium`, with `none`, `low`, and `high` effort levels, plus an optional `workflow.review_model` override). Use `bmad-code-review` for independent reviews across three dedicated target modes: pull requests (`mode-pr.md`), code changes such as branches, commits, diffs, or `built`/`done` tickets (`mode-change.md`), and existing-code defect audits covering a service slice or full repository (`mode-audit.md`).
 
-To review a document, ticket, or plan instead of code, or to run only the lenses you name (such as the prose lens on a README), use [`bmad-review`](../reference/skills-and-agents.md#bmad-review). It reports findings and leaves the fixes to you, while `bmad-code-review` also verifies each finding against the code and fixes the clear ones.
+Keep the boundary clean across sibling skills:
+
+- **Document, ticket, or plan prose review:** [`bmad-review`](../reference/skills-and-agents.md#bmad-review).
+- **Agentic-readiness diagnosis** (competing conventions, `AGENTS.md` bloat, slow feedback loops): Winston (`bmad-agent-architect`) `agent-readiness` assessment.
+- **`AGENTS.md` setup, refresh, or audit:** [`bmad-project-context`](../existing-codebases/set-and-maintain-project-context.md).
+- **Existing-code defects, security, concurrency, and test gaps:** `bmad-code-review`.
 
 ## Run `bmad-code-review`
 
-Start a fresh chat and invoke the skill with whatever target you want checked: a pull request URL, commit, branch, file, or your current uncommitted changes.
-
-If you have a spec, ticket, PR description, or brief explanation of what the change is supposed to accomplish, pass that along too. Review quality depends heavily on knowing the intent, because without it reviewers can only check the diff against itself.
+Start a fresh chat and invoke the skill with the target you want inspected: a pull request URL or number, commit, branch, commit range, diff file, current uncommitted changes, built ticket, or existing service directory / repository.
 
 ```text
 run code review
@@ -25,77 +28,89 @@ run code review
 /bmad-code-review Review https://github.com/org/repo/pull/42
 ```
 
-With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. When you pick a ticket (or pass a result file or legacy build plan directly), it diffs every commit since that build started and verifies implementation and test coverage against the ticket's traced `REQ`, `INV`, and `OKR` IDs (or source spec / legacy criteria) without editing any ticket files.
+```text
+/bmad-code-review Audit src/payments/ for security bugs, races, and missing tests
+```
 
-Without a ticket, spec, or result file, the skill runs in **no-plan mode**. Reviewers still catch real bugs by checking the diff and commit messages, while triage flags any ambiguous fix as needing your decision (listing options and its recommendation) rather than guessing what you meant. Automated PR review bots often land in no-plan mode unless configured carefully; pass the PR description and the ticket, spec, or result file whenever available so the intent-alignment check has real claims to verify.
+With no target named, `bmad-code-review` scans your ticket tree for stories awaiting review and lets you pick one. To link governing intent deterministically, it follows a **3-tier ticket resolution ladder**:
 
-Before launching reviewers, the skill writes a unified diff file and confirms the target and intent context with you. This works best in a tool that supports parallel subagents (or calling another model via CLI).
+1. **Explicit link (authoritative):** `*-result.md` / `*-plan.md` frontmatter `ticket:`, a user-named ticket ref, PR/commit `Closes/Fixes/Implements`/`Ticket:` references, or linked tracker metadata.
+2. **Verified branch token:** An issue key (`PROJ-123`) or `story-<slug>` extracted from the branch name and confirmed via `tickets.py find` or tracker lookup.
+3. **Tagged semantic inference:** A candidate match from `tickets.py status` or open tracker issues — confirmed interactively, or labeled *inferred candidate intent* unattended without failing hard checks on an unconfirmed guess.
+
+Without a ticket, spec, or result file, the skill automatically runs in **no-plan mode** (no confirmation prompt asking for a missing plan). On unambiguous targets (named PR, branch, commit, ticket, diff, or `slice` audit), it prints a compact 2-line staged summary and launches reviewers immediately — pausing beforehand only when confirming an unnamed current-branch fallback, a Tier-3 inferred ticket match, or multi-wave `campaign` scope.
+
+Pass inline focus areas such as `"focus on auth edge cases"` or `"check SQL performance"`: the skill distills them into a neutral **`{focus_directive}`** sent to **all** active lenses (including cold hunters, where it can also activate `security-concurrency` or a dedicated focus subagent). Pass **`re-review`**, **`incremental`**, **`verify fixes`**, or **`since <sha>`** to parse any prior `## Code Review` block via `stage_review.py --prior-review-file`, verify prior open `[Review][Patch]` items closed cleanly, hunt delta changes, and skip re-raising settled `Defer`/`Rejected` entries on untouched lines.
+
+## Cleanroom Checkouts and Deterministic Staging
+
+Before launching reviewers, `bmad-code-review` runs its offline stdlib helper `scripts/stage_review.py` to separate `{project-root}` (your workspace holding `_bmad/`, `tickets.py`, receipts, and `deferred-work.md`) from `{review_root}` (the source tree reviewers inspect):
+
+- **Automatic cleanroom `git worktree`:** When reviewing a PR, another branch, or a historical commit that differs from your active working tree, `stage_review.py` creates a temporary detached worktree with hooks disabled (`-c core.hooksPath=/dev/null`) so subagents read exact post-change files, callers, and tests without switching your branch or running untrusted repo hooks. Temporary cleanrooms are cleaned up automatically on exit unless you choose to keep one to apply fixes.
+- **Head-line-numbered diffs:** Diffs are numbered in PR-Agent format (left column = head-file line number; `-` lines removed) so `file:line` citations and inline PR comments stay aligned.
+- **Hosted pre-staged pass-through:** Cloud PR review workers (such as BMad Enterprise's review bot) can mount a read-only PR head checkout directly and supply a staged diff without spawning a nested worktree.
+- **Untrusted-fork safety:** External fork PRs set `fork_untrusted = true`; `bmad-code-review` never auto-executes builds, tests, or repo hooks locally on untrusted forks, defaulting to a Markdown handoff brief instead.
 
 ## What a Run Does
 
-All active **lenses** review the same diff independently and in parallel. Once every lens reports back, triage inspects each finding on its own merits:
+Reviewers stay read-only, use zero finding quotas (an adequate change returns zero findings), and separate cold code reading from framing:
 
-- Verify the claimed failure at the exact location, reading surrounding code outside the diff hunk to confirm the bug actually happens.
-- Assign severity (`low`, `medium`, or `high`) based on the verified impact.
-- Dismiss noise, false positives, and unsupported claims with an explicit recorded reason rather than silently dropping them.
-- Route confirmed findings to `patch`, `defer`, or `decision needed`.
+- **3-direction `N+2` dependency DAG traversal:** Cold passes read full enclosing functions, check git blame/history on removed guards and tricky modified lines, and trace contracts across upstream callers (`+1`) and outer route/UI/event/queue/DB consumers (`+2`), downstream callees (`+1`) and backing implementations/locks/errors (`+2`), and lateral sibling implementations.
+- **Base-pinned hierarchical rules and 1-hop pointer following:** `stage_review.py` walks from the repo root into touched directories for `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` (`Always check` / `Skip` / path rules), `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `GLOSSARY.md`, `.github/copilot-instructions.md`, `.github/agents/`, `.github/instructions/`, `.cursor/rules/`, `docs/adr/`, `.coderabbit.yaml`, and `greptile.json`. It then follows **1-hop relative links and backticked file pointers** inside `AGENTS.md`, `CLAUDE.md`, and `REVIEW.md` (skipping Tier 3 noise such as `README.md` and `CODEOWNERS`). Modified or deleted rule and linked files are materialized from `base_revision`, and newly added rule files in the diff are excluded as untrusted so a PR cannot weaken its own review rules.
+- **Adversarial 3-state verification and completeness gate:** Before triage begins, `Checked:` footers are matched against every assigned cluster or manifest unit so skipped files are re-dispatched or surfaced as incomplete. Triage verifies every candidate — including test-gap proofs against live tests — as `CONFIRMED`, `PLAUSIBLE` (realistic runtime risk with its settling check), or `REFUTED` (quoting the disproving `file:line`), spawning deep-dive probes when deeper DAG tracing can settle high-impact risks.
+- **Tautological test and spec-conflict checks:** Test-gap review rejects source-text, no-throw, snapshot-only, mock-only, formula-mirroring, schema-drifting mock, and non-discriminating inputs. Verified defects, security flaws, or ADR conflicts prescribed by the spec or ticket route to `decision-needed` labeled `[Spec conflict]` instead of being rejected.
+- **Root-cause deduplication and routing:** Confirmed in-scope findings route to `patch` (one unambiguous fix), `decision-needed` (ambiguous intent or `[Spec conflict]`), or `defer` (out-of-scope pre-existing bugs or medium/high `PLAUSIBLE` risks).
 
-A **patch** finding has one clear fix. A **defer** finding is a real pre-existing bug that was already in the codebase before this change; bugs introduced by the current change are never deferred. A **decision needed** finding has multiple reasonable fixes depending on your intent, so triage lays out the options and recommends one for your call.
+Every run prints `> **Code review complete.**` followed by counts and the triaged summary in chat. On tracked result/plan runs, dated findings append under `## Code Review` (distinct from `bmad-agent-dev`'s `## Review` section). Every `defer` finding appends to `deferred-work.md` in your active initiative folder (or output folder when unset). `bmad-code-review` never changes a ticket's `status`.
 
-By default, `bmad-code-review` runs interactively so you can answer decision questions and choose how to apply patches. When nobody is present (such as in CI or a PR bot), tell it not to ask questions when invoking it, or use `bmad-customize` to make it non-interactive permanently; it then applies clear patches automatically and puts open decisions at the top of the report.
+## Effort Floors and Target Scale
 
-Every run presents a triaged summary in chat. When reviewing with a result file or legacy build plan, `bmad-code-review` appends dated findings under a `## Code Review` block (distinct from `bmad-agent-dev`'s built-in `## Review` section). In both tracked and no-plan runs, every `defer` finding is appended to `deferred-work.md` in your active initiative folder (or output folder if no initiative is active) so pre-existing bugs never vanish. `bmad-code-review` never changes a ticket's status; marking a story done remains your decision.
+Standalone `bmad-code-review` defines `low`, `medium` (default), and `high` (plus legacy `quick` → `medium` and `thorough` → `high` aliases) as **minimum isolation and rigor floors, not ceilings**: capable models and harnesses are explicitly authorized to shard clusters, add cross-cluster seam reviewers, and spawn domain specialists as target size and risk grow.
 
-## Choose the Depth
-
-Standalone `bmad-code-review` supports two review depths: `quick` and `thorough`.
-
-| Depth | What `bmad-code-review` runs |
+| Depth | Minimum isolation and rigor floor |
 | --- | --- |
-| `quick` | Runs a single context-free subagent reviewer against the plan, project rules, and diff; faster and significantly cheaper |
-| `thorough` (default) | Runs four independent lenses in parallel (Blind Hunter, Edge Case Hunter, Verification Gap Reviewer, and Intent Alignment Auditor); slower and uses more tokens, tuned to catch subtle bugs and missing coverage |
+| `low` | Inline two-pass review (zero subagents, `+1` DAG neighbors) |
+| `medium` (default) | Fresh-context two-pass reviewer subagent(s) scaled across clusters with full `N+2` DAG tracing and a cross-cluster seam check on large/audit targets |
+| `high` | Parallel focused reviewers (`[[workflow.high_lenses]]`) — `enclosing-flow` (cold), `cross-file-history` (cold + late claims), adaptive `verification-gap`, isolated `intent-alignment`, `standards-and-context`, and adaptive `security-concurrency` (cold) plus cluster/seam scaling — recall-first 3-state verification, deep-dive probes on high-impact risks, and 1 bounded gap sweep |
 
-By contrast, `bmad-agent-dev`'s built-in review keeps all active `[[workflow.review_levels]]` selectable per run or mid-session (`workflow.review` sets the default: `medium`), alongside an optional global `workflow.review_model` or per-level `model` target (empty default uses default host subagents on the session model; enter any model name, alias, family, or runtime/CLI dispatch target). `low` runs a fast inline two-pass review with zero subagents (delegated to 1 lightweight read-only subagent during `ORCHESTRATE`); `medium` scales fresh-context reviewer subagent(s) to change size, risk, and distinct subsystems (cold diff Pass 1 before spec/standards Pass 2); `high` runs 4 parallel focused reviewers (2 cold + 2 contract/verification), recall-first 3-state verification, one verified fix pass ensuring checks pass, and 1 post-fix fresh gap sweep over the final diff. Non-cold reviewers inspect `AGENTS.md`, `REVIEW.md`, `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md`, `GLOSSARY.md`, and `docs/adr/` (reading modified rule files at `baseline_revision`). Teams can customize built-in levels by `code` or add new levels (such as `xhigh`) through `bmad-customize`. A practical team workflow uses `bmad-agent-dev`'s built-in review during local iteration and runs standalone `bmad-code-review` before merging high-risk PRs or in a pull request review bot.
+Execution topology adapts automatically to target scale:
 
-Say `thorough` or `quick` in your prompt to override `bmad-code-review` depth for one run (or name any active level such as `review=none|low|medium|high` and optional `review_model=<target>` on `bmad-agent-dev`). To change the default permanently for either skill, invoke `bmad-customize` and tell it what default you want.
+| Scale Tier | Trigger | Topology |
+| --- | --- | --- |
+| **Focused change** | `<= 6` files and `<= 400` changed lines | Perspectives run over the full diff + `N+2` DAG |
+| **Sharded change** | `> 6` files or `> 400` changed lines | Parallel cluster reviewers + cross-cluster seam check + unified triage |
+| **Slice audit** | Existing code (`<= 40` files and `<= 8,000` LOC) | Every file in `manifest.md` audited and checked off before synthesis |
+| **Repo campaign** | Whole-repo / large audit (`> 40` files or `> 8,000` LOC) | Ranked waves (`90-day churn × LOC`) persisted to `campaign-manifest.md` for resumable sweeps (pair with `/goal` unattended) |
 
-## Customize the Lenses
+Both `bmad-agent-dev` and `bmad-code-review` share `[[workflow.review_levels]]`, `workflow.review_model`, and `workflow.extra_review_lenses`. Say `low`, `medium`, or `high` (or legacy `quick`/`thorough`) and optional `review_model=<target>` per run, or invoke `bmad-customize` to persist defaults.
 
-You can tailor the review lenses themselves: add team-specific reviewers (such as security or accessibility lenses), replace or disable default lenses, or route specific lenses to a different model. Invoke `bmad-customize` and ask what lens customizations are available.
+## Customize Levels, Lenses, and Extra Checks
 
-## Automatic Reviews
+Customize `bmad-code-review` via `bmad-customize` (`_bmad/custom/bmad-code-review.toml`):
 
-To wire `bmad-code-review` into an automated pipeline (such as reviewing every pull request), configure two behaviors:
+- Override built-in tiers in `[[workflow.review_levels]]` by `code`, disable with `prompt = ""`, or append custom levels (such as `xhigh`).
+- Override, disable (`instruction = ""`), or append individual lenses in `[[workflow.medium_lenses]]` and `[[workflow.high_lenses]]` by `id` — including optional `when` gates and external CLI/bash reviewers (such as Semgrep or Codex CLI).
+- Add team-specific rules or `file:` paths/globs to `workflow.extra_review_lenses` (applied to non-cold passes and the `high` gap sweep while keeping cold roles and descriptive `intent-alignment` clean).
+- Pin explicit post-patch check commands in `workflow.verify_commands` (empty discovers repo checks automatically). Applied review patches stay uncommitted unless you or `on_complete` ask to commit.
+- Set standing facts in `workflow.persistent_facts` and default model routing in `workflow.review_model`.
 
-1. Set non-interactive mode by telling the skill not to ask questions in the prompt, or by using `bmad-customize` to make it non-interactive permanently in that environment.
-2. Choose between patching and handoff. By default, the review builds, runs tests, and applies clear fixes; if your review bot should stay read-only and never edit code, include `no-code` in the invocation (or configure handoff mode via `bmad-customize`) so it outputs a clean Markdown handoff block that a coding agent or developer can fix from directly.
+## Automatic Reviews and Patch Handling
 
-You can also ask `bmad-customize` to change what goes into the handoff block, how it is formatted, and where it gets delivered (for example, posting directly as a PR comment).
+Configure unattended pipelines (CI or PR review bots) via two settings:
+
+1. Tell the skill not to ask questions (`non-interactive`, `auto`, `unattended`, `headless`, `-H`, `--headless`), or set `interactive = false` via `bmad-customize`.
+2. Choose `fixes = "apply"` (default on active trees) or `fixes = "handoff"` (aliases: `no-code`, `read-only`, `report`, `report-only`, `just review`, `don't fix`, `don't edit`, `post to PR`). Ad-hoc inline `headless`/`-H`/`report` and PR runs default to `handoff` unless you explicitly ask to fix code or configure an auto-fixing pipeline.
+
+On interactive PR reviews, `bmad-code-review` can also preview and post concise summary + head-line-numbered inline review comments via `gh pr review` / `gh api` (waiting for explicit approval before posting). On cross-branch cleanroom reviews and untrusted fork PRs, unattended runs emit a handoff brief rather than mutating the wrong branch or running untrusted code.
+
+Customize `workflow.handoff_format` (for example structured JSON findings blocks), `workflow.handoff_delivery` (for example posting as a PR comment), and `workflow.on_complete` via `bmad-customize`.
 
 ## Why Does Review Take a Long Time?
 
-Three common causes explain slow review runs:
-
-- [Exhaustive on purpose](#exhaustive-on-purpose)
-- [Too many rules, or huge files](#too-many-rules-or-huge-files)
-- [Your platform](#your-platform)
-
-### Exhaustive on purpose
-
-Thorough review is designed around the assumption that a production bug costs far more than extra model compute. You can lower the depth (see [Choose the Depth](#choose-the-depth)), skip review on throwaway work, or run thorough reviews asynchronously on PRs. Letting teammates review unvetted AI-generated code, or shipping it straight to production, burns far more time than letting the lenses run.
-
-Try it on a few real diffs yourself: run thorough review, inspect the top one or two findings, and decide whether the token spend beat shipping those defects.
-
-### Too many rules, or huge files
-
-Bloated instruction files (`AGENTS.md` and similar repo rules loaded on every run) or massive source files eat context fast, forcing reviewers to spend extra turns reading around them. Keep `AGENTS.md` lean with `bmad-project-context` and keep large planning specs sharded with `bmad-shard-pro`.
-
-### Your platform
-
-Some coding tools cannot run subagents in parallel, or runtime updates temporarily change how subagents behave. When lenses fall back to running sequentially or inside the main chat session, reviews get both slower and weaker. If a review that normally takes a few minutes suddenly drags or misses obvious bugs, inspect the session to confirm subagents are still launching cleanly.
+- **Exhaustive on purpose:** `high` review treats a production defect as far costlier than extra model compute. Lower depth to `medium` or `low`, or run `high` asynchronously on PRs.
+- **Bloated rules or huge files:** Oversized `AGENTS.md` / `REVIEW.md` files and giant modules burn reviewer context. Keep `AGENTS.md` lean with `bmad-project-context` and shard large specs with `bmad-shard-pro`.
+- **Platform subagent limits:** When a host serializes or lacks subagents, parallel reviews slow down and lose isolation.
 
 ## Why Use This Alongside Built-In `/code-review` Commands?
 
-Many built-in review commands run a single generic pass with no triage, producing long lists of noisy suggestions that still force you to spend attention sorting signal from noise. Few verify claimed bugs against surrounding code or fix verified issues automatically.
-
-If your platform's built-in review command already catches valuable issues on your codebase, test both on a few real diffs. If the built-in command finds bugs BMad's default lenses miss without adding noise, use `bmad-customize` to add it as an extra lens alongside the rest.
+Generic single-pass commands skip triage, cleanroom isolation, base-pinned rule checking, `N+2` DAG tracing, and live-test verification. If a platform command catches valuable extra issues on your repo, plug it into `[[workflow.medium_lenses]]` or `[[workflow.high_lenses]]`, `workflow.extra_review_lenses`, or a custom `[[workflow.review_levels]]` tier via `bmad-customize`.

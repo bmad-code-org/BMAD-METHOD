@@ -121,7 +121,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` uses its own configurable review levels (`none`, `low` inline two-pass, `medium` scaled fresh two-pass subagents, `high` 4 parallel focused reviewers + 3-state verification + post-fix gap sweep) and `bmad-code-review` uses dedicated review lenses; see [Review a Change](../build/review-a-change.md).
+`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` uses its own configurable review levels (`none`, `low`, `medium`, `high`), and `bmad-code-review` uses matching standalone levels (`low`, `medium`, `high`, plus legacy `quick`/`thorough` aliases) with hierarchical baseline rules, VCS history checks, adaptive security/concurrency review, and 3-state verification; see [Review a Change](../build/review-a-change.md).
 :::
 
 ### bmad-customize
@@ -185,7 +185,7 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
-| `bmad-code-review` | Review code changes in `quick` or `thorough` mode and triage findings | [Review a Change](../build/review-a-change.md) |
+| `bmad-code-review` | Review code changes at `low`, `medium`, or `high` depth with live-code verification and triaged fixes or handoff | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
 | `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
 | `bmad-build` | Deprecated interactive build compatibility alias for explicit by-name or wrapper invocation (use `bmad-agent-dev` for new sessions) | [Build a Change](../build/build-a-change.md) |

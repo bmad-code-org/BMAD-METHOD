@@ -136,7 +136,7 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 | --- | --- | --- |
 | `bmad-agent-dev` (`BUILD` / `ORCHESTRATE`) | Draft a quick spec when needed, build directly or orchestrate a large story or epic, triage PR comments, verify, and review interactively or in `auto` mode | `spec-<slug>.md` (when drafted), code, tests, `<slug>-result.md` / `epic-<slug>-result.md`, local commit |
 | `bmad-agent-dev` (`DEBUG` / `REFACTOR` / `SIMPLIFY` / `TEST`) | Repro-first root-cause debugging (`DEBUG`), green-baseline refactoring (`REFACTOR`), post-build diff cleanup (`SIMPLIFY`), and black-box E2E/API test authoring (`TEST`) | Verified fixes, clean diffs, black-box E2E tests |
-| `bmad-code-review` | Review any diff, PR, or branch with `quick` or `thorough` review ([Review a Change](./review-a-change.md)) | Triaged findings, `## Code Review` record, optional fixes |
+| `bmad-code-review` | Review any PR, branch, commit, diff, files, or ticket at `low`, `medium`, or `high` depth ([Review a Change](./review-a-change.md)) | Triaged findings, `## Code Review` record, optional fixes or handoff |
 | `bmad-walkthrough` | Walk through a commit, PR, file, or directory step by step ([Walk Through a Change](./walk-through-a-change.md)) | Guided walkthrough and optional notes |
 | `bmad-agent-po` | Replan after a mid-flight scope change ([Learn and Adjust](../learn/learn-and-adjust.md#a-change-mid-flight)) | Updated requirements and stories |
 | `bmad-retrospective` | Improve automated checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, and lean `AGENTS.md` from any session, branch, or epic ([Finish an Epic](../learn/finish-an-epic.md)) | Approved check/doc diffs; compact epic retro & verdict |
