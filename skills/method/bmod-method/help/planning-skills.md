@@ -1,7 +1,7 @@
 ---
 title: "Planning Skills in Detail"
-when: "Sofia, John, Sally, Winston roles, Capabilities Matrix, EARS, spec_lint"
-tags: [planning, sofia, john, sally, winston, prd, ux, architecture, slicing, epic-inception, capabilities-matrix, ears, asd-ste100, spec-lint, trace]
+when: "Sofia, John, Sally, Winston roles, Capabilities Matrix, EARS, trace"
+tags: [planning, sofia, john, sally, winston, prd, ux, architecture, slicing, epic-inception, capabilities-matrix, ears, asd-ste100, trace]
 related: [method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-inception, bmad-agent-ux-designer/ux-designer, bmad-agent-architect/architect, bmad-agent-pm/pm]
 ---
 
@@ -30,4 +30,4 @@ Winston owns ticket-tree technical spines/epics (`arch-enterprise`, `arch-spine`
 ## Slicing & Epic Inception rules
 
 - Slicing an initiative adopts the PRD Epic Map verbatim (or cohesive capabilities — never rollout phases) into thin epics (`refined: false`).
-- At **Epic Inception**, Sofia checks open product questions (fresh-chat John `prd-epic` if open, else fills epic SOT directly), offers fresh-chat Sally (`ux-epic`) for UI epics at real stakes and Winston (`arch-epic`) for shared contracts/migrations, then slices chunky journey stories into `tickets.toml` + `story-<slug>.md` (skipping standalone setup/go-live stories unless requested).
+- At **Epic Inception**, Sofia checks open product questions (fresh-chat John `prd-epic` if open, else fills epic SOT directly), reads live code alongside `GLOSSARY.md` and `docs/adr/` when present, offers fresh-chat Sally (`ux-epic`) for UI epics at real stakes and Winston (`arch-epic`) for shared contracts/migrations, then slices chunky journey stories (using expand–contract slices for wide migrations) into `tickets.toml` + `story-<slug>.md` (skipping standalone setup/go-live stories unless requested). For bug tickets, Sofia validates the defect reproduces on `HEAD` before filing.

@@ -69,7 +69,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-agent-dev 1.2
    ```
 
-   Build, verify, and mark each remaining story done the same way, then close the epic in step 7. Repeat steps 5 through 7 for the second epic.
+   Build, verify, and mark each remaining story done the same way (or run `/bmad-agent-dev orchestrate` across settled multi-story epics), then close the epic in step 7. Repeat steps 5 through 7 for the second epic.
 
 7. Run the retrospective, then close the epic. The retrospective evaluates the finished epic as a whole against its original goals, and once you accept its verdict, Sofia validates the epic against its requirements and completion criteria, asks you to confirm, and closes it. See [Finish an Epic](../learn/finish-an-epic.md).
 
@@ -83,7 +83,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
 
 ## What You Have at the End
 
-You finish with the cited call note, the initiative and epic specifications, a refined story file (`story-<slug>.md`) with acceptance criteria for each story, tested code, a local result receipt recording each run, and a retrospective for each epic. No PRD, UX document, or shared architecture file was created because nobody needed one.
+You finish with the cited call note, the initiative and epic specifications, a refined story file (`story-<slug>.md`) with acceptance criteria for each story, tested code, a local result file recording each run, and a retrospective for each epic. No PRD, UX document, or shared architecture file was created because nobody needed one.
 
 ## Shorter and Longer Routes
 

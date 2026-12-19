@@ -25,7 +25,7 @@ severity: [P0|P1|P2|P3]   # P0 outage, data loss, security exposure; P1 core fun
 
 ## Reproduction
 
-[Exact steps, environment, actual output, expected output, and verbatim logs or errors.]
+[Exact steps at the real symptom seam (failing test, API/CLI call, or local app/UI with demo or seeded data), environment, actual output, expected output, and verbatim logs or errors.]
 
 ## Cause Hypothesis
 
@@ -33,11 +33,11 @@ severity: [P0|P1|P2|P3]   # P0 outage, data loss, security exposure; P1 core fun
 
 ## Acceptance Criteria
 
-<!-- Atomic EARS clauses in pragmatic ASD-STE100: active voice, named subject, one `shall` per line, <= 25 words, zero vague qualifiers. -->
+<!-- Atomic EARS clauses in pragmatic ASD-STE100: active voice, named subject, one `shall` per line, zero vague qualifiers. -->
 
 - **BUG-01 — Expected behavior:** WHEN [reproduction condition occurs], [the system] shall [observable expected behavior].
 - **BUG-02 — Regression tests:** WHEN the test suite runs, new regression tests shall fail without the fix and pass across affected cases.
-- **BUG-03 — No-change proof:** IF the reproduction passes on current code, THEN the implementer shall record proof in `Notes` (superseding `BUG-01` and `BUG-02`).
+- **BUG-03 — No-change proof:** IF the reproduction passes on current code, THEN the implementer shall record proof in `<slug>-result.md` without editing this ticket file (superseding `BUG-01` and `BUG-02`).
 
 ## References
 

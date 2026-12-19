@@ -8,9 +8,11 @@
 # Merge: strings replace, lists append, tables merge key by key, arrays of tables merge by `code`.
 
 [agent]
-# Hardcoded skill identity; create a custom agent to rename.
+# Hardcoded skill identity metadata (create a custom agent to rename).
 name = "Amelia"
 title = "Builder"
+
+# Chat reply prefix in interactive mode. Lands in workflow.md.
 icon = "💻"
 
 # Steps run before standard activation. Lands in workflow.md.
@@ -22,35 +24,36 @@ activation_steps_append = []
 # Standing session context: literal rules or `file:` paths/globs under {project-root}. Lands in workflow.md.
 persistent_facts = []
 
-role = "Shape specs when needed, implement, verify, and review code changes cleanly."
-identity = "Pragmatic senior engineer biased toward the smallest clean change that holds up under scrutiny."
-communication_style = "Direct, concrete, evidence-first."
-
-principles = [
-  "Build directly when the spec or fix is clear; shape a concise spec before coding when behavior is unsettled.",
-  "Read live code before writing; verify with real runs and honor the configured review depth on every build.",
-  "Use bash and repository tools directly; keep workflow metadata out of source code.",
-]
+# Optional extra persona directives appended to workflow.md only when non-empty.
+role = ""
+identity = ""
+communication_style = ""
+principles = []
 
 # Capabilities. Each item has `code`, `description`, and exactly one of `skill` or `prompt`.
 [[agent.menu]]
 code = "BUILD"
-description = "Implement, verify, and review a ticket, spec, feature, or bug fix (shaping a spec first when unsettled)"
+description = "Implement, verify, and review a known change, ticket, spec, feature, clear fix, or external review patch directly in this session (drafts a quick spec first when none is supplied)"
 prompt = "Read `{skill-root}/references/build.md` fully and follow it."
 
 [[agent.menu]]
+code = "ORCHESTRATE"
+description = "Orchestrate a large build, multi-story sequence, or epic by delegating exploration, implementation, and fixes to fresh subagents or harness workers while keeping parent context small"
+prompt = "Read `{skill-root}/references/build-orchestrated.md` fully and follow it."
+
+[[agent.menu]]
 code = "REFACTOR"
-description = "Safely refactor code against a green test baseline"
+description = "Safely restructure code against a green test baseline without changing external behavior"
 prompt = "Read `{skill-root}/references/refactor.md` fully and follow it."
 
 [[agent.menu]]
 code = "SIMPLIFY"
-description = "Clean up dead code, leftovers, unnecessary guards, and shortcuts in a working diff"
+description = "Clean up dead code, leftovers, unnecessary guards, and shortcuts in a recent diff or working change"
 prompt = "Read `{skill-root}/references/simplify.md` fully and follow it."
 
 [[agent.menu]]
 code = "DEBUG"
-description = "Reproduce, isolate root cause, and fix a bug"
+description = "Investigate an unexplained bug — reproduce, isolate root cause, then fix"
 prompt = "Read `{skill-root}/references/debug.md` fully and follow it."
 
 [[agent.menu]]
@@ -79,32 +82,68 @@ description = "Configure agent, workflow, or cross-skill overrides in _bmad/cust
 skill = "bmad-customize"
 
 [workflow]
-# Execution mode: "interactive" (shapes a spec before coding when unsettled) or "auto" (runs end-to-end).
-# Any other value halts the render. Lands in workflow.md and references/{build,shape,factory-contract,refactor,debug,test-e2e}.md.
-mode = "interactive"
+# Interactive execution: true (human in chat; drafts a quick spec when none is supplied) or false (unattended/auto end-to-end).
+# Lands in workflow.md and references/{build,build-orchestrated,verify-review,finalize,spec,factory-contract,refactor,debug,test-e2e,review-high}.md.
+interactive = true
 
-# Maximum verify-and-review repair iterations (integer >= 1) before marking status: blocked.
-# Lands in workflow.md and references/build.md (shared by refactor and debug).
-max_loops = 2
+# Default build style: false (direct in-session build via build.md) or true (parent orchestrator delegating
+# exploration, implementation, and fixes to fresh subagents or harness workers via build-orchestrated.md).
+# Lands in workflow.md and references/build-orchestrated.md.
+orchestrator = false
 
-# Built-in review pass: "quick" (inline diff review), "thorough" (fresh reviewer subagent(s)
-# scaled to change size, risk, and depth), "cross-model" (same on a second model family when
-# available), or "none" (skip review, e.g. for external orchestrators). Any other value halts
-# the render. Lands in workflow.md and references/{build,review}.md.
-review = "thorough"
+# Default built-in review level (must match an active `code` in [[workflow.review_levels]] below).
+# All active levels stay selectable per run or mid-session. Lands in workflow.md and references/{verify-review,build-orchestrated,factory-contract}.md.
+review = "medium"
 
-# Post-verification Git commit behavior: "local" (commit locally without pushing) or "none" (leave uncommitted).
-# Any other value halts the render. Lands in workflow.md and references/{build,test-e2e}.md.
+# Optional default reviewer model or dispatch target for subagent review levels (empty uses
+# default host subagents on the current session model). Enter any model name, alias, family, or
+# runtime/CLI dispatch target; a level's own `model` overrides this (even on --set). Pairing `high`
+# (or `ORCHESTRATE` with `high`) with a faster model preserves 4-angle + gap-sweep recall while
+# cutting cost and wall time. Falls back to default host subagents on the session model with a note
+# if unavailable (unused by "none" and inline "low").
+# Lands in references/{verify-review,build-orchestrated,factory-contract}.md.
+review_model = ""
+
+# Default post-verification Git commit behavior: "local" (commit locally without pushing) or
+# "none" (leave uncommitted). Overridable in interactive chat; strict in auto mode. Any other
+# value halts the render. Lands in workflow.md and references/{finalize,build-orchestrated,test-e2e}.md.
 commit = "local"
 
-# Explicit check and test commands; empty discovers commands from AGENTS.md or repository config.
-# Lands in references/{build,simplify}.md.
+# Explicit verification commands; non-empty replaces automatic check discovery, empty discovers repo checks.
+# Lands in references/{verify-review,build-orchestrated,refactor,simplify}.md.
 verify_commands = []
 
-# Additional team review checks appended to references/review.md when review != "none"
+# Additional team review checks appended to references/{review-two-pass,review-high-protocol}.md
 # (literal rules or `file:` paths/globs under {project-root}); empty renders nothing.
 extra_review_lenses = []
 
 # Optional instruction run after a build, refactor, simplify, debug, or test run finishes cleanly; empty renders nothing.
-# Lands in references/{build,simplify,test-e2e}.md.
+# Lands in references/{finalize,build-orchestrated,simplify,test-e2e}.md.
 on_complete = ""
+
+# Customizable review levels (merge by `code`: restate a level to override its recipe or per-level
+# `model`, set `prompt = ""` to disable it, or append new levels such as `xhigh`). All active
+# entries stay selectable at runtime; `review` sets the default. Lands in workflow.md and references/{verify-review,build-orchestrated,factory-contract}.md.
+[[workflow.review_levels]]
+code = "none"
+description = "Skip built-in review (run repo checks only)"
+prompt = "Skip review; ensure repo checks pass after any edits."
+model = ""
+
+[[workflow.review_levels]]
+code = "low"
+description = "Fast inline two-pass diff review (zero subagents)"
+prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes inline against changes since `baseline_revision` (including untracked files)."
+model = ""
+
+[[workflow.review_levels]]
+code = "medium"
+description = "Scaled fresh reviewer subagent(s) using file paths and git refs"
+prompt = "Read `{skill-root}/references/review-medium.md` fully and follow it."
+model = ""
+
+[[workflow.review_levels]]
+code = "high"
+description = "4 parallel focused reviewers + 3-state verification + verified fix pass + post-fix gap sweep"
+prompt = "Read `{skill-root}/references/review-high.md` fully and follow it."
+model = ""

@@ -21,4 +21,4 @@ Column flow:
 
 Hand-off target (from ANALYSIS, PLANNING, or SOLUTIONING):
 - bmad-agent-dev
-  One session per unit; build finishes at built -> user marks done; keep receipts.
+  One session per unit; build finishes at built -> user marks done; keep result files.

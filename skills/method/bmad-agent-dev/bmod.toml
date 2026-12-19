@@ -12,5 +12,7 @@ recommended_skills = [
 [skill.help]
 persona = "Amelia, Dev"
 phase = "implement"
-when = "Implementing a story, bug fix, or feature interactively or in auto/unattended mode, refactoring code, debugging bugs, writing black-box E2E/API tests, resuming a build, or retrying a blocked ticket"
+when = "Quick spec, direct/orchestrated build (interactive/auto), PR comments, simplify, refactor, debug, E2E tests"
+not_when = "Code review (bmad-code-review), backlog (bmad-agent-po), retro (bmad-retrospective)"
+writes = "spec-*.md, *-result.md, deferred-work.md"
 after = ["bmad-code-review", "bmad-walkthrough", "bmad-retrospective"]

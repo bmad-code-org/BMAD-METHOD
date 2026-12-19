@@ -12,7 +12,7 @@ BMad keeps your settings and customizations separate from installed skill files 
 The easiest way to configure or customize anything in BMad is to describe what you want in chat. You can talk directly to `bmad-customize`, or ask the BMad Agent (`bmad`), which knows how to route your request to `bmad setup` or `bmad-customize` and apply the change for you.
 
 ```text
-Hey BMad, customize the build skill to always check our API compatibility rules when modifying endpoints, and ensure we are always in thorough review mode.
+Hey BMad, customize the dev agent to always check our API compatibility rules when modifying endpoints, and default to high review.
 ```
 
 ```text
@@ -202,7 +202,7 @@ Two boundaries apply to every override:
 
 Across all named agents, overrides under `[agent]` let you adjust focus, communication style, standing principles, persistent facts or reference files loaded on every session, startup steps before or after greeting, and optional custom shortcuts. Across workflow skills, overrides under `[workflow]` let you attach standing context, startup steps, and completion hooks alongside whatever options that individual skill exposes.
 
-Rather than maintaining a static catalog of every skill's options here, every skill defines its own customizable settings right beside its prompt. For example, you might ask the BMad Agent to switch `bmad-agent-dev` to `quick` or `cross-model` review mode, tell Sofia (`bmad-agent-po`) to publish stories to Jira only when work starts, configure `bmad-facilitate` to save documents in your team's preferred mode and style, or save a custom focus group in `bmad-party-mode`. Whenever you reference a local file inside a custom instruction, write the path from `{project-root}` so it works from any subdirectory.
+Rather than maintaining a static catalog of every skill's options here, every skill defines its own customizable settings right beside its prompt. For example, you might ask the BMad Agent to switch `bmad-agent-dev` to the `high` review level or point `review_model` at a specific reviewer target, tell Sofia (`bmad-agent-po`) to publish stories to Jira only when work starts, configure `bmad-facilitate` to save documents in your team's preferred mode and style, or save a custom focus group in `bmad-party-mode`. Whenever you reference a local file inside a custom instruction, write the path from `{project-root}` so it works from any subdirectory.
 
 ## Inspecting or Automating Further
 
