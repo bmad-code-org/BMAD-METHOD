@@ -26,7 +26,7 @@ Keep root `AGENTS.md` lean (~60–120 lines) as a trigger-gated table of content
   - `REVIEW.md` (or `CODE_REVIEW_GUIDELINES.md`) — review focus and judgment rules (`Always check` / `Skip`), read at `baseline_revision` by `bmad-agent-dev` reviewers (preventing working-diff tampering), humans, and review bots.
   - `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `SECURITY.md` — module boundaries and invariants; UI tokens and Do's/Don'ts; domain vocabulary; auth, tenant, and redaction invariants.
   - Single-command verify runners (`Makefile`, `justfile`, `.pre-commit-config.yaml`) — deterministic local gates matching CI.
-- **Tier 2 (Brownfield safety):** `docs/adr/` (settled trade-offs, read by `bmad-agent-dev` and Sofia), `.github/PULL_REQUEST_TEMPLATE.md` (PR proof), API schemas (`openapi.yaml`), `.editorconfig` / commit-convention configs, `.env.example`, and optional `CODEOWNERS` (human ownership routing, read only when trigger-linked via `AGENTS.md`).
+- **Tier 2 (Brownfield safety):** `docs/adr/` (settled trade-offs, read by `bmad-agent-dev` and Sofia), `.github/PULL_REQUEST_TEMPLATE.md` (PR proof), API schemas (`openapi.yaml`), `.editorconfig` / commit-convention configs, `.env.example`, and optional `CODEOWNERS` (human PR ownership escalation only; not auto-linked into coding turns).
 - **Tier 3 (Human-facing — keep lean, skip auto-loading into coding turns):** `README.md` (human repo overview), `CHANGELOG.md` (product release narrative, not git-log noise), and `llms.txt` (external consumer docs index).
 
 ## Remediation
