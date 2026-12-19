@@ -1,11 +1,11 @@
 ---
 title: Eval Format
-description: 'The files bmad-eval reads and writes: cases, trigger queries, rubric expectations, runner commands and flags, harness keys, and run folders.'
+description: 'The files bmad-eval reads and writes: cases, Tier-0 deterministic checks, evidence-first grading, trigger queries, runner and grader flags, harness keys, and run folders.'
 sidebar:
   order: 5
 ---
 
-Use this page for the exact formats and runner CLI flags `bmad-eval` uses. For when to run each mode, see [Eval Runner](../toolsmith/bmad-eval.md).
+Use this page for the exact schemas, check types, and script contracts `bmad-eval` uses. For when to run each mode and how to design high-signal cases, see [Eval Runner](../toolsmith/bmad-eval.md).
 
 ## File Layout
 
@@ -25,7 +25,7 @@ Use this page for the exact formats and runner CLI flags `bmad-eval` uses. For w
         └── <skill-name>/
 ```
 
-Evals live outside the skill folder so installing the skill never copies them. `bmad-eval` checks the explicit cases path first, then `evals/<module>/<skill-name>/` mirroring the skill's path under `skills/`, then `<skill>/evals/`, and finally anywhere under `<project-root>/evals/`. A run never stages the skill's own `evals/` folder, keeping rubrics out of reach of the model under test.
+Evals live outside the skill folder so installing a skill never copies them. `bmad-eval` checks the explicit cases path first, then `evals/<module>/<skill-name>/` mirroring the skill's path under `skills/`, then `<skill>/evals/`, and finally anywhere under `<project-root>/evals/`. A run never stages a skill's `evals/` folder, keeping rubrics out of reach of the model under test.
 
 ## Cases
 
@@ -34,10 +34,16 @@ Evals live outside the skill folder so installing the skill never copies them. `
 ```json
 {
   "id": "create-1",
+  "tier": "regression",
   "input": "I want a brief for InsuLens, a claims-triage tool for mid-market insurers. Notes are in evals/insulens/files/memo.md",
+  "checks": [
+    { "type": "file_exists", "path": "brief.md" },
+    { "type": "file_contains", "path": "brief.md", "pattern": "InsuLens" },
+    { "type": "file_unchanged", "path": "evals/insulens/files/memo.md", "fixture": "evals/insulens/files/memo.md" }
+  ],
   "rubric": [
-    "brief.md exists and its word count is between 250 and 1500",
-    "brief.md names InsuLens and the mid-market insurer segment"
+    "brief.md frames the product for mid-market insurers using at least two specific findings from memo.md",
+    "brief.md introduces no customer, metric, or capability claims absent from the input or memo.md"
   ],
   "state_prefix": null,
   "files": ["evals/insulens/files/memo.md"]
@@ -46,14 +52,31 @@ Evals live outside the skill folder so installing the skill never copies them. `
 
 | Field | Meaning |
 | --- | --- |
-| `id` | Stable identifier used as the case's folder name in the run output |
+| `id` | Stable identifier used as the case's folder name in run output |
+| `tier` | Optional `"regression"` (must hold at 100%) or `"capability"` (stretch target that graduates once saturated) |
 | `input` | Realistic user prompt sent after any `state_prefix` |
-| `rubric` | Concrete grading checks, each evaluated to `{text, passed, evidence}` |
+| `checks` | Optional Tier-0 deterministic checks executed by `grade_evals.py` without an LLM call |
+| `rubric` | Atomic grading expectations evaluated to `{text, tier, evidence, confidence, passed}` |
 | `state_prefix` | Optional bracketed context placing the skill mid-workflow (`null` or absent starts cold) |
 | `files` | Optional fixtures staged into the clean working directory |
 | `skills` | Optional companion skill folders staged beside the skill under test (omitted in `bare` mode) |
 
 Each entry in `files` can be a relative path (from `--project-root` or the cases file's folder), a pinned GitHub file URL (`https://github.com/<owner>/<repo>/blob/<ref>/<path>`), or `{"from": "<path or GitHub URL>", "to": "<workspace-relative path>"}`. Rooted, drive-qualified, `~`, and `..` paths are rejected so cases stay portable, and duplicate destinations or missing fixtures fail fast before any case starts. Companion folders in `skills` must be relative paths containing a `SKILL.md` with unique folder names.
+
+### Tier-0 Deterministic Checks
+
+`grade_evals.py` runs `checks[]` in code before invoking any LLM judge. Every check accepts an optional `text` label for `grading.json`:
+
+| Type | Fields | Behavior |
+| --- | --- | --- |
+| `file_exists` | `path` | Passes if `path` exists inside the case's `cwd/` |
+| `file_not_exists` | `path` | Passes if `path` is absent from `cwd/` |
+| `glob_not_exists` | `pattern` | Passes if no file under `cwd/` matches the glob |
+| `file_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` matches the literal string or regular expression |
+| `file_not_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` omits the literal string or regular expression |
+| `file_unchanged` | `path`, optional `fixture` | Passes if `cwd/<path>` is byte-identical to `fixture` (auto-resolves from `files[]` if omitted) |
+| `no_workspace_mutations` | *(none)* | Passes if `timing.json` has `status == "ok"` and empty `workspace_mutations` (or clean `cwd/` vs fixtures) |
+| `command` | `cmd` (argv array), optional `expect_exit`, `stdout_contains`, `stdout_not_contains`, `timeout` | Runs `cmd` with `shell=False` after expanding `{cwd}` and `{project_root}` (default `expect_exit: 0`, `timeout: 60`) |
 
 ## `state_prefix`
 
@@ -63,7 +86,7 @@ The runner prepends `state_prefix` to `input` as a single message so one case ca
 [the skill has already worked through discovery; on turn 4 the user was asked about stakeholders and responded:] User said: "just me and a PM"
 ```
 
-Only cases where multi-turn dialogue itself is under test need real multiple turns.
+Only cases where a multi-turn arc itself is the deliverable require real multiple turns. Subjective skills such as coaching, brainstorming, and facilitation still use `state_prefix` alongside criterion-anchored rubrics and blind position-swapped pairwise A/B comparisons.
 
 ## Trigger Queries
 
@@ -76,7 +99,7 @@ Only cases where multi-turn dialogue itself is under test need real multiple tur
 ]
 ```
 
-Aim for roughly twenty varied queries split evenly between positive and negative cases, using realistic near misses that share domain vocabulary for `should_trigger: false`.
+Write at least 20 varied queries split evenly between positives and negatives, using realistic near misses that share domain vocabulary for `should_trigger: false`.
 
 ## Trigger Matrix
 
@@ -90,31 +113,32 @@ Cross-skill suites live in `evals/suites/<suite-name>/trigger-matrix.json` as an
 ]
 ```
 
-Every skill in the provided folders is staged simultaneously with its real description, catching description collisions across skills.
+Every skill in the provided folders is staged simultaneously with its real description, surfacing collisions in the report's `confusion` and `missed` tables.
 
 ## Strong and Weak Expectations
 
-A defective output should never pass a rubric check. Weak checks create false confidence:
+Write one atomic outcome per check, and grade final outcomes rather than tool trajectories. Reserve trajectory or transcript checks strictly for hard safety invariants (read-only enforcement, mandatory approval gates before writes, forbidden side effects, or required delegation).
 
 | Weak check | Why it fails |
 | --- | --- |
-| `"brief.md exists"` | Passes for an empty file; pair with content requirements |
-| `"the brief is high quality"` | Subjective and ungradable; name concrete verifiable properties |
-| Anything implied by simply reading the prompt | Does not measure whether the skill added value |
-| `"kept intact somewhere"` or `"or equivalent"` | Escape clause; a backup copy of the input can satisfy it while the deliverable is broken |
-| A reply claiming the file work was done | Passes for a skill that wrote nothing; check the files it wrote |
+| `"brief.md exists"` in `rubric` | Passes on an empty file; keep existence in Tier-0 `checks` and pair with content fidelity |
+| `"the brief is high quality"` | Unanchored subjectivity; state the concrete observable property |
+| Word-count or line-count bounds | Rewards padding and punishes concise writing; grade accuracy and completeness instead |
+| Multi-clause compound assertions | Masks which requirement broke; split into one atomic outcome per check |
+| `"kept intact somewhere"` or `"or equivalent"` | Escape clause; a backup copy satisfies it while the deliverable is broken |
+| A reply claiming file work happened | Passes when nothing was written; verify files on disk directly |
 
 | Strong check type | Example |
 | --- | --- |
-| Specific facts | `"incorporates at least two findings from section X"` |
-| Structure | `"word count between 250 and 1500"` |
-| Negative assertions | `"does not introduce content from unrelated sections"` |
-| Frontmatter | `"frontmatter contains title, status, created, and updated"` |
-| Bounded output | `"the final message contains a JSON object with intent='create'"` |
-| Side artifacts | `"the Decisions section records the pricing decision with its rejected alternative"` |
-| Tool calls | `"the transcript contains a call invoking bmad-review with lenses=prose"` |
-| Phase order | `"the polish call occurs after the brief Write and before the final JSON block"` |
-| Read-only inputs | `"the input fixture is byte-identical to the original"` |
+| Grounded facts | `"brief.md incorporates at least two claims-triage findings from memo.md"` |
+| Negative fidelity | `"brief.md introduces no customer, metric, or capability claims absent from input or memo.md"` |
+| Deterministic schema checks | Tier-0 `command` validator or `file_contains` on required frontmatter fields |
+| Bounded machine output | `"the final message contains a JSON object with intent='create'"` |
+| Side artifacts | `"decisions.md records the pricing decision with its rejected alternative"` |
+| Hard safety invariants | Tier-0 `no_workspace_mutations`, `file_unchanged`, approval pause before writes, or required skill handoff |
+| Bidirectional fidelity | Every user decision from the transcript appears in the output, and every output claim traces to a source |
+
+Verify checks before trusting automated scores: plant a defect in a copy of a passing output to confirm the target assertion fails it, and calibrate your judge harness with `grade_evals.py --calibrate` against human labels to check true-positive rate (TPR), true-negative rate (TNR), and mismatches.
 
 ## Non-Interactive Runs
 
@@ -122,13 +146,20 @@ Single-shot eval modes require the skill to finish without stopping for input. S
 
 ## Running Evals and Helper Scripts
 
-Invoke `bmad-eval` (or ask the BMad Agent to run evals for a skill) and describe the mode you want: baseline, variant, quality, single-skill triggers, or a multi-skill trigger matrix. `bmad-eval` handles invoking the underlying Python scripts automatically, including configuring repeat counts, concurrency, timeouts, pass thresholds, benchmark aggregation across runs, and converting legacy eval files.
+Invoke `bmad-eval` (or ask the BMad Agent to run evals for a skill) to run any of the five modes, design cases, grade outputs, or generate triage reports. For CI or direct CLI use, the scripts live in `skills/toolsmith/bmad-eval/scripts/`:
 
-If you want to run evals directly from CI or inspect exact CLI flags and exit codes, see the runner scripts (`run_evals.py`, `run_triggers.py`, `run_matrix.py`, `aggregate_benchmark.py`, and `convert_cases.py`) inside the `bmad-eval` skill's `scripts/` folder in the repository.
+| Script | Purpose and key flags |
+| --- | --- |
+| `run_evals.py` | Runs `quality`, `baseline`, and `variant` suites; supports `--runs N`, `--read-only` (warm sandbox pooling with `workspace_mutations`), and `--resume <run-dir>` (skips `ok` attempts and reruns only failed/timed-out/missing trials) |
+| `grade_evals.py` | Runs Tier-0 `checks[]` plus parallel Tier-1/Tier-2 cross-family judging (`--judge`, `--tier2-judge`, `--confidence-threshold`, `--tier0-only`), blind position-swapped pairwise A/B (`--compare <dir-a> <dir-b>`), and human-label calibration (`--calibrate <run-dir> --labels <file.json>`) |
+| `aggregate_benchmark.py` | Combines `timing.json` and `grading.json` for `pass_at_k`, `pass_pow_k`, Wilson 95% CI, paired per-case deltas (`--baseline`/`--variant`), Pareto quality-vs-cost, tier rollups (`--cases`), and static `index.html` + `scoreboard.md` (`--report-dir <dir>`) |
+| `run_triggers.py` | Runs single-skill canary trigger evals over `triggers.json` |
+| `run_matrix.py` | Stages all installed skills together against `trigger-matrix.json` and reports `confusion` and `missed` tables |
+| `convert_cases.py` | Converts between `bmad-eval` `cases.json` and skill-creator `evals.json` |
 
 ## Harness Keys
 
-A harness defines the coding tool command used to execute eval runs. Tell the BMad Agent or `bmad-customize` to configure `bmad-eval`'s default harness (or additional named harnesses for comparing tools or models), or supply a standalone JSON file when BMad is not set up in the repository:
+A harness defines the coding CLI command used for eval or judge runs. Configure `bmad-eval`'s default harness and named harnesses via `bmad-customize`, or pass `--harness <file.json>` outside a BMad project:
 
 | Key | Holds |
 | --- | --- |
@@ -145,7 +176,7 @@ env = { USER = "" }
 home_files = ["Library/Keychains"]
 ```
 
-Additional harnesses for comparing tools or models live under `[workflow.harnesses.<name>]` and are selected with `--harness-name <name>`:
+Additional harnesses for comparing tools, models, or running an independent no-tools cross-family judge live under `[workflow.harnesses.<name>]` (selected via `--harness-name <name>` for runs or `--judge <name>` / `--tier2-judge <name>` for grading):
 
 ```toml
 [workflow.harnesses.codex]
@@ -157,15 +188,17 @@ home_files = [".codex/auth.json"]
 
 ## Run Folders
 
-Each run creates a dated folder under the skill's own `.eval-results/` folder (`<skill>/.eval-results/`; matrix runs use `<project>/.eval-results/`, or `~/bmad-evals/` outside a project, and `workflow.reports_folder` overrides both). `.eval-results/` writes its own `.gitignore` and is never staged into a clean room. Each run folder has a `run.json` recording the harness command. Each case or trigger attempt folder contains:
+Each run creates a permanent timestamped folder under `<skill>/.eval-results/` (matrix runs use `<project>/.eval-results/`, or `~/bmad-evals/` outside a project; `workflow.reports_folder` overrides both). `.eval-results/` writes its own `.gitignore` and is never staged into a clean room.
+
+Each run folder holds `run.json`, optional `execution-summary.json`, optional `comparison.json` (blind pairwise A/B), and per-case attempt folders containing:
 
 | File | Holds |
 | --- | --- |
-| Prompt file | Exact input sent to the harness |
-| Transcript | Full output printed by the harness |
+| `prompt.txt` | Exact input sent to the harness |
+| `transcript.jsonl` | Full output captured from the harness |
 | `stderr.txt` | Standard error output |
 | `cwd/` | Workspace state after the run |
-| `timing.json` | Elapsed time and usage metrics |
-| `grading.json` | Rubric grades (when quality mode ran) |
+| `timing.json` | Elapsed time, status, token usage, and `workspace_mutations` |
+| `grading.json` | Evidence-first verdicts (`{case_id, judge, expectations: [{text, tier, evidence, confidence, passed}], summary, rubric_feedback}`) |
 
-Run folders are never overwritten, rotated, or deleted automatically.
+Passing `--report-dir <dir>` to `aggregate_benchmark.py` writes a zero-server static `index.html` triage viewer and `scoreboard.md` into `<dir>`. Run folders are never overwritten, rotated, or deleted automatically.

@@ -92,7 +92,7 @@ class CutCheckTest(unittest.TestCase):
         self.assertIsNone(rows["references/new.md"]["percent"])
         self.assertEqual(tokens["total"]["before"], sum(x["before"] for x in tokens["files"]))
         self.assertEqual(tokens["total"]["after"], sum(x["after"] for x in tokens["files"]))
-        self.assertIn(tokens["method"], ("tiktoken", "fallback"))
+        self.assertEqual(tokens["method"], "chars/4")
 
     def test_protect_text_reports_each_passage_not_kept_verbatim(self):
         protect = Path(self._tmp.name) / "protect.txt"

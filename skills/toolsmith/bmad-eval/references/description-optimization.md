@@ -4,9 +4,11 @@ A skill's description is its only trigger. The router reads it, decides whether 
 
 The whole loop runs through the harness recorded in this skill's customization, so "did the skill fire" means the staged skill's canary token appeared in the output (`references/harness.md`).
 
-## Step 1: generate the query set
+## Step 1: ground the query set
 
-Generate about twenty near-miss queries, roughly half that should trigger the skill and half that should not. The signal lives in the near misses, so make the should-not queries share keywords, domain, and phrasing with the should queries. A should-not query that obviously belongs to another skill teaches the description nothing, because any wording already handles it. The pairs that matter are the ones a careless reader would lump together: a request to build a workflow versus a request to debug an existing one, a request to write a brief versus a request to critique a brief someone already wrote.
+When `triggers.json` does not exist yet, read the full skill folder and run the short alignment conversation in `references/case-design.md` before drafting queries. Grounding positive user phrasings and adjacent near-miss boundaries with the user prevents an invented query set from repeating the current description's blind spots. Confirm the planned positive and negative themes before writing `triggers.json`.
+
+Build about twenty near-miss queries, roughly half that should trigger the skill and half that should not. The signal lives in the near misses, so make the should-not queries share keywords, domain, and phrasing with the should queries. A should-not query that obviously belongs to another skill teaches the description nothing, because any wording already handles it. The pairs that matter are the ones a careless reader would lump together: a request to build a workflow versus a request to debug an existing one, a request to write a brief versus a request to critique a brief someone already wrote.
 
 Each query is a `{query, should_trigger}` record:
 

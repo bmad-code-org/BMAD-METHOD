@@ -25,6 +25,7 @@ from eval_common import (  # noqa: E402
     account_transcript,
     build_argv,
     build_case_env,
+    extract_transcript_text,
     run_each_harness,
     run_in_clean_room,
     validate_harness,
@@ -208,6 +209,45 @@ class AccountTranscriptTest(unittest.TestCase):
         self.assertEqual(a["total_steps"], 2)
         self.assertEqual(a["tool_calls"], {"run_command": 1})
         self.assertEqual(a["total_tool_calls"], 1)
+
+    def test_extract_transcript_text_supports_stream_json_step_update_codex_and_plain(self):
+        stream = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "message": {
+                            "content": [
+                                {"type": "tool_use", "id": "t1", "name": "Read", "input": {"path": "a.md"}},
+                                {"type": "text", "text": "Final answer"},
+                            ]
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "user",
+                        "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "file body"}]},
+                    }
+                ),
+            ]
+        )
+        res = extract_transcript_text(stream)
+        self.assertEqual(res["final_response"], "Final answer")
+        self.assertEqual(len(res["tool_calls"]), 1)
+        self.assertEqual(res["tool_calls"][0]["output_preview"], "file body")
+
+        codex = "\n".join(
+            [
+                json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Codex reply"}}),
+                json.dumps({"type": "turn.completed", "usage": {"input_tokens": 40, "output_tokens": 10}}),
+            ]
+        )
+        cx = extract_transcript_text(codex)
+        self.assertEqual(cx["final_response"], "Codex reply")
+        self.assertEqual(cx["usage"]["total_tokens"], 50)
+
+        self.assertEqual(extract_transcript_text("plain text")["final_response"], "plain text")
 
 
 class CleanRoomPoolIsolationTest(unittest.TestCase):

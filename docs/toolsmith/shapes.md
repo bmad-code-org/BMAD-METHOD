@@ -1,6 +1,6 @@
 ---
 title: 'Shapes of a Skill'
-description: 'The shapes Smithy builds: a plain skill, an agent with capabilities, a memory agent, a script-backed utility, a document template, and advanced rendered skills.'
+description: 'The shapes Smithy builds: a plain skill, an agent with capabilities, a memory agent, a document template, and advanced rendered skills or agents.'
 sidebar:
   order: 4
 ---
@@ -9,10 +9,9 @@ A shape is how a skill is structured on disk. Smithy chooses the shape during di
 
 | Shape | What you get | Your need lands here when |
 | --- | --- | --- |
-| Plain skill | A `SKILL.md` with optional reference files loaded only when needed | You want an agent to do one job well on request |
+| Plain skill | A `SKILL.md` with optional references, inline shell commands, or earned scripts | You want an agent to do one repeatable job well on request |
 | Agent with capabilities | A named persona with a greeting and menu of internal or external capabilities | You want a partner across multiple turns who owns several related jobs |
 | Memory agent | An agent with a persistent memory folder that carries context across sessions | The agent needs accumulated history over weeks, shaped per owner |
-| Script-backed utility | A thin `SKILL.md` wrapping tested Python scripts | Most of the work has one deterministic right answer |
 | Document template | A template run by `bmad-facilitate`, standalone or carried by an agent | A person talks through a topic and produces a structured document |
 | Rendered skill or agent *(advanced)* | Template-compiled workflow files rendered from team config before each run | A maintainer explicitly needs render-time block replacement inside steps |
 
@@ -26,12 +25,12 @@ Most needs land here, including multi-step workflows. A plain skill can hold:
 | --- | --- |
 | `SKILL.md` | Frontmatter with `name` and `description`, followed by instructions |
 | `references/<topic>.md` | Branch-specific instructions loaded only when that path runs |
-| `scripts/<name>.py` | Deterministic work with one right answer per input, paired with tests |
+| `scripts/<name>.py` | Bundled Python scripts only where exact machine contracts, scale, or repeated non-trivial code beat direct reads and shell tools, paired with tests |
 | `assets/` | Starter templates and static files the skill emits |
 | `customize.toml` | Settings teams can override without forking, added only when shared |
 | `bmod.toml` | Module registration metadata for BMad |
 
-Only `SKILL.md` is required. A small job stays one file, and a complex workflow stays a plain skill as long as each branch sits in its own reference file so a single run loads only what it needs.
+Only `SKILL.md` is required. A small job stays one file, and a complex workflow stays a plain skill as long as each branch sits in its own reference file so a single run loads only what it needs. Start with goal-only prose, add an inline one-line shell command when exact flags prevent drift, and bundle a tested Python script under `scripts/` only when exact machine transforms, strict contracts, scale, or repeated non-trivial code beat direct reads and shell tools. See [Choose Between Prose, Shell Commands, and Scripts](write-a-good-skill.md#choose-between-prose-shell-commands-and-scripts).
 
 ## Agent with Capabilities
 
@@ -54,10 +53,6 @@ Most agents mix both. When a capability grows large enough to stand on its own, 
 ## Memory Agent
 
 A memory agent stores its persona and topical memory files in a project folder and reloads them selectively each session. Build one only when the agent must accumulate knowledge across weeks of use (the test: would session thirty behave meaningfully differently from session one?). See [Agents with Memory](agents-with-memory.md).
-
-## Script-Backed Utility
-
-A thin `SKILL.md` states the outcome and when to run each script, while tested scripts handle the deterministic work: transforming files, counting, checking structure, or generating outputs from fixed rules. Prose stays focused on judgment and what to do with the script's results. See [Use Scripts for Work with One Right Answer](write-a-good-skill.md#use-scripts-for-work-with-one-right-answer).
 
 ## Document Template
 

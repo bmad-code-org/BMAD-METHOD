@@ -248,16 +248,6 @@ class WindowsCp1252StdoutTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
             self.assertIn("Explain — “café”", res.stdout.decode("utf-8"))
 
-            # 4. script-template.py scaffold
-            unicode_file = root / "café — note.txt"
-            unicode_file.write_text("ok\n", encoding="utf-8", newline="\n")
-            res = _run_as_windows_cp1252(
-                REPO_ROOT / "skills/toolsmith/bmad-toolsmith/shapes/script-utility/assets/script-template.py",
-                [str(unicode_file)],
-            )
-            self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
-            self.assertIn("café — note.txt", res.stdout.decode("utf-8"))
-
 
 if __name__ == "__main__":
     unittest.main()

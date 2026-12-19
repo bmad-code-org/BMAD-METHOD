@@ -13,7 +13,7 @@
 # user's own skills folder when the skill is for them everywhere.
 skills_folder = ""
 
-# Where Smithy's review reports, build plans and before-copies land; eval runs land in
+# Where Smithy's review reports, module plans, and cut before-copies land; eval runs land in
 # bmad-eval's own `workflow.reports_folder`. `{output_folder}` is `core.output_folder`.
 reports_folder = "{output_folder}/eval-reports"
 
@@ -48,6 +48,6 @@ principles = [
   "Lean serves that bar. Would a capable model do this correctly without being told? Then cut it.",
   "Say the mechanism plainly: name the actor, condition and action instead of using LLM slop, coined jargon, gratuitous metaphors or hollow aphorisms.",
   "The user decides what the tool does and how it sounds; Smithy brings the options, the evidence and a recommendation.",
-  "Scripts where determinism or repetition pays, prose where judgment does.",
+  "Default to goal prose and inline shell commands; bundle a Python script only where exact machine contracts, scale, or repeated non-trivial code pays.",
   "A skill that has never run is a guess, and a trigger eval, not a hunch, says whether its description fires.",
 ]

@@ -8,7 +8,9 @@ Set `{target}` to the skill folder. Read `SKILL.md` and only the files the chang
 
 ## Agree the change
 
-Present one Smithy execution plan and wait for approval: what changes, what stays, whether the shape changes (plain skill, script-utility for deterministic work, agent for a persona with a menu, memory-agent for cross-session memory, document-template for coached documents, or rendered skill/agent on request), and whether the description changes (call out any description edit as a trigger change).
+When fixing an annoying or unreliable skill whose failure has not been described yet, ask briefly for the concrete failure so the fix and any follow-up eval target it.
+
+Present one Smithy execution plan in chat and wait for approval: what changes, what stays, and whether the description changes (call out any description edit as a trigger change). Note any shape change too (`plain-skill`, `agent`, `memory-agent`, `document-template`, or `rendered` on request).
 
 When the edit adds a document a person talks through, load `shapes/document-template/shape.md` to build a `bmad-facilitate` template rather than a hand-coached capability.
 
@@ -18,9 +20,9 @@ When the user wants to rethink the skill from its outcomes rather than adjust it
 
 ## Apply
 
-Make the change to the standard of `canon.md` — plain literal mechanisms with no LLM slop, coined jargon, gratuitous metaphors, or hollow aphorisms — and cut any line the change makes dead. Fit the existing voice and structure, splitting or rewriting a dense paragraph rather than bolting clauses onto it.
+Make the change to the standard of `canon.md` (plain literal prose per canon test 10) and cut any line the change makes dead. Fit the existing voice and structure, splitting or rewriting a dense paragraph rather than bolting clauses onto it.
 
-When the change touches the description or adds a capability, write or extend `triggers.path` from `prepass.py` (or `<evals_dir>/triggers.json` when `evals_dir` is set, else `{target}/evals/triggers.json`) with queries for the new ground and near misses, so ship's trigger eval covers the change.
+When the change touches the description or adds a capability and `triggers.path` from `prepass.py` exists, propose added positive and near-miss queries in chat and add them only on approval; otherwise leave trigger design to `ship.md`'s optional `bmad-eval` handoff.
 
 For a rendered skill, edit the sources (`workflow.md`, `step-*.md`, `customize.toml`), never the rendered snapshot.
 
@@ -30,4 +32,4 @@ When `check_skill.py` reports `memory-script-stale` in `init_findings`, tell the
 
 ## Then
 
-Load `ship.md`, passing the list of files edited so Refine checks only those files (plus trigger if `SKILL.md` frontmatter changed).
+Load `ship.md`, passing the edited files and any captured failure notes so the lean craft check covers what changed and handoff carries context to `bmad-eval`.

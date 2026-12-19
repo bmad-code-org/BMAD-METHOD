@@ -78,10 +78,10 @@ Every new skill follows the same five-stage path on both the coached path and th
 Smithy coaches by default: he helps you sharpen the goal, pushes back when an idea is vague, and makes sure the output works for whoever will use it. If you tell him you are in a hurry or ask him to work on his own, he switches to the fast path, confirming one plan up front and listing his judgment calls at the end.
 
 1. During discovery, Smithy reads what you already shared and asks only for what is missing, one or two questions at a time.
-2. In the execution plan, Smithy shows the skill name, purpose, trigger description, shape, registration, approach, and files; nothing is written until you approve, and he saves the approved plan to his reports folder so a later session can pick up cleanly.
-3. During the build stage, Smithy writes the skill and tries it on a real example when you have one.
-4. During review, Smithy runs automated checks and focused review lenses over what he wrote, fixes clear defects, and asks before applying any change that alters behavior or tone.
-5. At hand-off, Smithy validates the finished skill, offers a trigger test to confirm it loads on the right prompts, and tells you where the files live and what to try first.
+2. In the execution plan, Smithy confirms the skill name, purpose, trigger description, shape, registration, approach, and files in chat before writing anything (saving a plan file to his reports folder only for multi-skill module plans so later sessions can resume).
+3. During the build stage, Smithy writes the skill directly and tries it on a real example when you have one.
+4. During verification, Smithy runs deterministic validators and a lean craft check over what he wrote, fixes clear defects, and asks before applying any change that alters behavior or tone.
+5. At hand-off, Smithy validates the finished skill, offers a two-lens review or a `bmad-eval` conversation, and tells you where the files live and what to try first.
 
 ## Tailoring Smithy
 
@@ -93,7 +93,7 @@ To change where Smithy writes new skills, where review reports and build plans l
 | --- | --- |
 | [Build Your First Skill](build-your-first-skill.md) | Walk through building one skill and growing it into a module |
 | [Ways to Build a Skill](approaches.md) | Choose between lean builds, scaffolding, eval-driven loops, or mining session logs |
-| [Shapes of a Skill](shapes.md) | See the kinds of skills, agents, utilities, and templates Smithy can build |
+| [Shapes of a Skill](shapes.md) | See the kinds of skills, agents, document templates, and rendered workflows Smithy can build |
 | [Work on an Existing Skill](modes.md) | Edit, convert, review, cut, package, or validate a skill |
 | [Write a Good Skill](write-a-good-skill.md) | Learn the authoring standard Smithy writes to and reviews against |
 | [Subagent Patterns](subagent-patterns.md) | Spread heavy skill work across parallel subagents |

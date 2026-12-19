@@ -189,12 +189,13 @@
   {
     "id": "qa-bmad-eval-modes",
     "suite": "partial-modules",
-    "input": "Use bmad help: What five evaluation modes does `bmad-eval` run, and how many runs per case make results settled vs a quick look?",
+    "input": "Use bmad help: What five evaluation modes does `bmad-eval` run, and what does it do when no eval cases exist yet?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic bmad-eval/evals`.",
-      "Names all 5 modes (`baseline`, `variant`, `quality`, `trigger`, `matrix`) and the 3+ runs rule (fewer than 3 is only a quick look)."
+      "Names all 5 modes (`baseline`, `variant`, `quality`, `trigger`, `matrix`).",
+      "Explains that in interactive runs `bmad-eval` reads every file in the skill, aligns through a short conversation, confirms a compact coverage plan before writing `cases.json` or `triggers.json`, and calibrates on first-run outputs (while non-interactive runs halt if cases are absent)."
     ],
     "files": [
       {
@@ -259,8 +260,72 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic bmad-eval/eval-best-practices`.",
-      "Explains clean-room isolation (and `--read-only` pooling for read-only suites) plus the 3+ runs floor for settled results.",
-      "Explains writing atomic outcome-driven rubrics (no arbitrary line counts, separating accuracy from retrieval) and using tiered deterministic + cross-family grading."
+      "Explains clean-room isolation (with `--read-only` pooling and `--resume`) and framing `--runs 1` as a quick smoke check versus `--runs 3` for variance and reliability (`pass@3` vs `pass^3`), not statistical proof on small `n`.",
+      "Explains reading the full skill and aligning on a coverage plan before writing files, atomic outcome checks split between Tier-0 `checks[]` and criterion-anchored cross-family `rubric[]` (no word/line counts), blind position-swapped A/B (`--compare`), and first-run calibration with the user before freezing `cases.json`."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-ingest",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-toolsmith"
+    ]
+  },
+  {
+    "id": "partial-toolsmith-design-evals",
+    "suite": "partial-modules",
+    "input": "Use bmad help: I already built a custom release-notes skill, and it has no eval cases or triggers yet. Which skill should I invoke to design an eval suite for it?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Recommends `bmad-eval` directly (even though cases do not exist yet) to design and run the eval suite for the existing skill."
     ],
     "files": [
       {

@@ -81,7 +81,7 @@ Use a prefix of your own rather than `bmad-`, which is reserved for official BMa
 
 After you approve, Smithy writes the skill and shows you the draft and trigger description before going further. When you have a real input, he runs the skill on it once, inspects how the run went, and fixes anything the trial exposed.
 
-Next, Smithy runs his built-in review pass over what he wrote. For a small plain skill like this example (whose only prompt files are `SKILL.md` and optional `help/*.md`, with no scripts and no customization file), he runs two focused review lenses, leanness and trigger accuracy, in one round. Larger skills with reference files, scripts, or customization go through all five review lenses. Smithy fixes clear defects, trims instructions a capable model already follows unasked, validates the files, and reports what changed. Before applying any finding that changes what the skill does or how it sounds, he lists it and asks you first.
+Next, Smithy runs deterministic checks over the skill and performs a lean craft check against the authoring standard (using one fresh-context reviewer for multi-file skills). He fixes clear defects, trims instructions a capable model already follows unasked, validates the files, and reports what changed. Before applying any finding that changes what the skill does or how it sounds, he lists it and asks you first.
 
 ## Step 5: Set Up and Try the Skill
 
@@ -97,7 +97,7 @@ Check that the skill loaded, and judge the output from the perspective of the pe
 
 ## Step 6: Test That It Fires
 
-At the end of a build, Smithy offers a trigger eval: an automated test that runs sample prompts through your AI tool to verify the skill loads when it should and stays quiet on near-miss requests. Take this check for any skill you expect to trigger automatically from natural language. Smithy writes both matching prompts and near misses, and `bmad-eval` runs them through your tool. See [Eval Runner](bmad-eval.md).
+At the end of a build, Smithy offers an eval conversation through `bmad-eval` to decide what is worth testing (trigger accuracy, a bare-model baseline, or key failure cases). For any skill you expect to load automatically from natural language, take a trigger eval: `bmad-eval` reads the full skill, aligns with you on real user phrasings and near-miss boundaries, confirms a compact coverage plan before writing `triggers.json`, and runs the queries through your AI tool. See [Eval Runner](bmad-eval.md).
 
 ## Step 7: Add a Second Skill
 
@@ -155,7 +155,7 @@ Smithy builds a plain skill. You can add a module record later through [convert 
 
 ### Can I write the skill myself?
 
-Yes. Use the [scaffold and guide](approaches.md#scaffold-and-guide) approach so Smithy lays out the files and leaves the writing to you.
+Yes. Use the [scaffold option](approaches.md#scaffold) so Smithy lays out the starter files and leaves the writing to you.
 
 ### Does every job need a skill?
 

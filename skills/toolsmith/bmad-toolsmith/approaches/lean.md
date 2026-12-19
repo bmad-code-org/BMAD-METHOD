@@ -1,35 +1,33 @@
 # Lean
 
-The outcome: the smallest skill that does the job for its consumer, tried once on the user's real input before it is polished, at `{target}`. Bare paths resolve from `{skill-root}`.
+Outcome: the smallest skill at `{target}` that serves its consumer, tried once on real input before shipping (or valid starter files with `[TODO:` markers when running in scaffold mode). Bare paths resolve from `{skill-root}`.
 
-## Scaffold
+## Write starter files from shape
 
-`uv run "{skill-root}/scripts/init_skill.py" --name <name> --dest <parent folder> --shape <shape> --description "<approved description>"`, with `--dirs` for only the folders the execution plan listed and `--bmod <record> --source <update_source>` when the execution plan registers it as a member.
+Load `shapes/<shape>/shape.md` and, when the execution plan registers the skill in BMad, `shapes/module/shape.md`. Create `{target}` with only the folders the plan named, and write the shape's starter files directly (copy memory-agent `.py` scripts byte for byte per `shapes/memory-agent/shape.md`).
 
-Load `shapes/<shape>/shape.md`, then the module shape the registration line names, if any.
+### Scaffold mode
 
-## Write the smallest version
+When the approved approach is `scaffold` (the user will write the prose themselves), keep starter placeholders and `[TODO:` markers visible — including in `description` when no description was approved yet. Give a five-line orientation in chat: `description` is the whole trigger, where domain know-how goes, what each created folder holds, that references stand alone one level deep, and the core test in `canon.md`. Then skip to `ship.md`.
 
-Write `SKILL.md` to `canon.md`. Show the draft and the description in chat before writing any further file, because a user who moves the bar now saves every file written after it.
+## Draft the smallest `SKILL.md`
 
-## Try it
+Write `{target}/SKILL.md` to `canon.md`, following its prose-to-script ladder (start without scripts unless the approved plan requires one). Show the `SKILL.md` draft and `description` in chat before writing extra reference or asset files, so scope adjustments happen before secondary files exist.
 
-When the user has a real input, run the skill on it once through a subagent that sees only `{target}` and the input, and read the trace, not just the output.
+## Try it once
 
-What the trace means:
+When the user has a real input, run the skill once through a fresh subagent that sees only `{target}` and that input, and read the execution trace alongside the output:
 
-- Several approaches tried before one worked: the instruction is too vague; say what to do.
-- Stalling between alternatives: no default named; name one.
-- An instruction followed where it does not apply: narrow its condition.
-- The same helper rewritten each run: bundle it as a script.
+- Multiple retries before succeeding: the rule is too vague; state what to do.
+- Stalling between options: name a default.
+- A rule firing outside its case: narrow the condition.
+- The same non-trivial multi-line helper rewritten across turns: bundle a script.
 - A line the run never needed: cut it.
 
-Fix what the trace shows, once, and add each fix as a line under `## Changes` in `{reports_folder}/<name>-build/plan.md` (if `{reports_folder}` left context, recover it via `SKILL.md` activation steps 1 and 5: `resolve_customization.py --key workflow` and `resolve_config.py --key core.output_folder`; without `_bmad/` keep it in the conversation).
+Compare against the bare run if discovery ran one, dropping lines that changed nothing; otherwise judge the trace against the approved outcome and consumer bar. Apply the trace fixes once.
 
-Where discovery ran the trigger phrase bare, compare against it: a line that changed nothing goes. Otherwise judge the trace against the execution plan's outcome and bar.
-
-Without a real input, ask for one; if none exists, apply the canon's tests line by line and tell the user the skill has not run.
+If no real input exists, ask for one; when none is available, check `canon.md`'s tests line by line and tell the user the skill has not run yet.
 
 ## Then
 
-Load `ship.md`, which runs the lenses and offers evals; run neither here.
+Load `ship.md`.

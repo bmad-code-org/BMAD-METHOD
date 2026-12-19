@@ -1,35 +1,41 @@
-# Self-improvement: the bounded auto-iterate loop
+# Self-improvement: the bounded ratchet loop
 
-This is the loop that reviews a skill, evaluates it, proposes a fix, applies it, and re-evaluates, repeating until the skill passes or a round bound is hit. It is the most autonomous mode the runner offers, so it carries the most guardrails: it is opt-in, calibrated to what is at stake, fully logged, and bounded.
+This opt-in loop reviews a skill, evaluates it, proposes one focused edit, applies it, and keeps or reverts the edit based on measured lift, repeating until the pass bar or round bound is reached.
 
-The benchmark is a guardrail, never the judge. The human stays the judge. A green run means the change cleared the bar the loop was given, not that the change is correct, and the loop's job is to do the mechanical iteration a human would otherwise do by hand and then hand back a fix plus the evidence for it.
+The benchmark is a guardrail, never the judge; the human stays the judge. A green run proves an edit cleared the bar you set, not that the edit is wise.
 
 ## When to run it, and how hard
 
-The loop is opt-in. It never starts on its own, because applying changes to a skill in a loop is a stronger action than reporting findings, and the user decides when that is warranted.
+The loop never starts unasked. Applying edits automatically is a higher-stakes action than reporting findings, so confirm the round bound and pass condition with the user before round 1 and record both in the run report.
 
-Calibrate the aggressiveness to the stakes. A throwaway skill the user is still shaping can take a longer loop and a looser bar, because a wrong iteration costs little and is easy to throw away. A skill that other skills already depend on, or one that is shipped and in use, takes a short loop, a strict pass bar, and a close human read of every applied change, because a regression there propagates. Agree the round bound and the pass condition with the user before the first round, and write both into the run report so the run is auditable against the terms it was given.
+Match loop depth to blast radius. An early draft can tolerate more rounds, while a shipped skill that other skills depend on calls for a short bound, a strict pass bar, and human review of every diff.
+
+## Safe hill-climbing guardrails
+
+Every mutate → measure → keep/revert cycle obeys four non-negotiable guardrails:
+
+1. **Immutable rubric lock:** Complete the first-output calibration pass (`references/case-design.md`) before freezing `cases.json`, `checks[]`, and `rubric[]` for round 1 so the loop does not optimize against an uncalibrated or tautological rubric. Once frozen, keep assertions unchanged across rounds; if a broken assertion surfaces mid-loop, halt, fix the suite in a separate step, and start a fresh baseline.
+2. **Fixed train/holdout split:** Partition cases into a fixed train set and a held-out validation set before round 1 (mirroring `references/description-optimization.md`). Diagnose failures from train only, keep a candidate only when it holds or improves the held-out set, and do not reshuffle the split between rounds.
+3. **Pareto quality-vs-cost gate:** Inspect `aggregate_benchmark.py`'s paired delta and `pareto` output on every round. Reject candidates flagged `dominated` — edits that add prompt lines, tool steps, tokens, or latency without held-out pass-rate or `pass^k` lift — to stop Goodhart's Law gaming and cumulative prompt bloat.
+4. **No unsupervised loops on small or subjective suites:** Do not run unsupervised multi-round or overnight optimization loops on suites with fewer than 15 cases (`n < 15`) or on subjective craft suites. Small-sample noise and metric gaming overpower signal there; run human error analysis on real failure traces (`references/case-design.md`) and confirm each change interactively instead.
 
 ## The loop
 
 Each round runs four beats:
 
-1. Review. Invoke the `bmad-toolsmith` skill to review the skill and collect its findings. On rounds after the first, review again rather than trusting the prior findings, because the last fix may have moved something.
+1. **Review:** Invoke the `bmad-toolsmith` skill to inspect the current skill and gather findings. Re-run review on subsequent rounds because prior edits shift behavior.
+2. **Eval:** Execute `run_evals.py`, `grade_evals.py`, and `aggregate_benchmark.py` across the applicable modes (quality on train and holdout, variant for proposed cuts, baseline against the bare model, and `--compare` when craft quality matters). Treat unconfirmed review findings as notes for a human rather than auto-edits.
+3. **Propose one edit:** Pick one confirmed train failure category and propose a single focused change targeting the underlying cause (see generalizing below). Bundling unrelated edits prevents attributing the score delta.
+4. **Apply, re-eval, and ratchet:** Apply the edit, re-run beat 2, and check both the held-out split and the Pareto quality-vs-cost gate. Keep the edit only when it improves or preserves held-out quality without regressing any `regression` tier case or inflating cost without lift; otherwise revert it before the next round and log why.
 
-2. Eval. Run the modes that apply to this skill: quality against its rubric where one exists, variant to settle a finding that a section does no work, baseline to confirm the skill still beats the bare model. The review says what looks wrong; the eval says whether it measurably is. A finding the eval cannot confirm is a candidate to note for a human, not to auto-fix.
-
-3. Propose a fix. From the confirmed findings, propose one concrete change. Address the cause the finding names rather than the single case that exposed it (see generalizing, below). Keep the change small enough that the next eval can attribute the delta to it; a round that rewrites five things at once cannot tell you which one moved the score.
-
-4. Apply and re-eval. Apply the proposed change, then re-run the eval from beat 2 and compare. A round that improves the score and breaks nothing else is kept; a round that regresses any mode is reverted before the next round, because an applied change that made things worse is not a base to build on.
-
-Stop when the pass condition is met or the round bound is reached, whichever comes first. The bound is a hard stop: hitting it without passing ends the loop and reports the best state reached, it does not earn extra rounds.
+Stop as soon as the pass condition holds or the round bound expires. Hitting the bound ends the loop and reports the best kept state rather than granting extra rounds.
 
 ## The trail is the run folder
 
-Each round's proposed fix, scores and transcripts are already on disk in the run folder, so a reviewer reads the rounds back in order and sees what was tried, what each attempt did to the numbers, and why the loop stopped; note a reverted round and its reason in the round's report.
+Each round's diff, scores, transcripts, and keep/revert decision live in the run folder so a reviewer can audit what was tried, what moved the metrics, and why the loop stopped.
 
 ## Generalize to intent, do not overfit to the case
 
-The failure that ends most auto-iterate loops is fixing the example instead of the cause. A case fails because the skill mishandled a class of input; patching the skill to special-case that one input passes the case and leaves the class broken, and often the patch is a hardcoded branch that makes the skill worse. Read each finding as a representative of an intent category and fix the category. A case where the skill invented a fact absent from the source is not "handle this memo," it is "the skill does not ground its output in the provided source," and the fix belongs at that level.
+Most optimization loops fail by special-casing the failing fixture instead of fixing the class of problem. Read each train failure as one instance of a broader category: if a skill invented a metric absent from source notes, fix source-grounding rules rather than naming that memo.
 
-When a proposed fix reaches for ALL-CAPS ALWAYS or NEVER or a stack of MUSTs, treat that as a warning sign. Shouting at the model is usually a sign the fix is patching a symptom; a sharper outcome statement or a small worked example generalizes where a louder rule does not. Prefer the version that explains the reasoning over the version that issues the command.
+Treat ALL-CAPS `ALWAYS`/`NEVER`/`MUST` stacks as a smell of symptom-patching. Prefer a sharper outcome statement, the explicit *why* behind a rule, or a minimal format line over louder commands.

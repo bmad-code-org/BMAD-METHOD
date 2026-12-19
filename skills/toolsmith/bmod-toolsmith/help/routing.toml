@@ -3,7 +3,7 @@ role = "Authoring, reviewing, cutting, packaging, migrating, and evaluating skil
 not_for = "App code implementation (bmad-agent-dev) or non-repeating one-off asks."
 rules = [
   "Route skill/agent/module create, edit, cut, review, convert, package, validate, or migrate to bmad-toolsmith.",
-  "Recommend bmad-eval directly only when a skill and cases already exist.",
+  "Recommend bmad-eval directly when a skill exists and the user wants to design or run evals.",
   "Route standalone templates to bmad-facilitate and overrides to bmad-customize.",
 ]
 
@@ -11,13 +11,13 @@ rules = [
 kind = "intent"
 when = "Build, edit, cut, review, convert, package, validate, or migrate a skill/agent/v6 module"
 recommend = "bmad-toolsmith"
-alt = ["bmad-eval (trigger eval)", "bmad setup <code> (post-package/migrate)"]
+alt = ["bmad-eval (eval design or benchmarks)", "bmad setup <code> (post-package/migrate)"]
 why = "Runs discovery/modes, quality lenses, and manifest validators."
 topic = "toolsmith/shapes"
 
 [[routes]]
 kind = "intent"
-when = "Run baseline, variant, quality, trigger, or matrix evals"
+when = "Design evals or run baseline, variant, quality, trigger, or matrix evals"
 recommend = "bmad-eval"
-why = "Clean-room CLI harness benchmarks."
+why = "Conversational case design and clean-room CLI harness benchmarks."
 topic = "bmad-eval/evals"

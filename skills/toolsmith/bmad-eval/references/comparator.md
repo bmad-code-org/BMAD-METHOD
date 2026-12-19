@@ -1,0 +1,42 @@
+# Comparator: blind position-swapped pairwise A/B
+
+Use pairwise comparison for `baseline` (skill vs bare), `variant` (full vs stripped or prior version), and subjective craft quality (facilitation, coaching, prose, design judgment) where direct side-by-side preference captures quality differences that binary checks miss.
+
+## Running blind comparison
+
+Execute pairwise judging through a cross-family judge harness recorded under `[workflow.harnesses.<judge>]`:
+
+```text
+uv run "{skill-root}/scripts/grade_evals.py" \
+  --compare <config-a-dir> <config-b-dir> --cases <cases-file> \
+  --judge <harness-name> [--workers N] [--output <path>]
+```
+
+`grade_evals.py` compares every case shared by `<config-a-dir>` and `<config-b-dir>`, writes `comparison.json`, and prints aggregate win, tie, and consistency counts on stdout.
+
+## Blind dual-permutation protocol
+
+LLM judges exhibit position bias, often preferring whichever candidate appears first. Every case runs twice in swapped order to cancel that bias:
+
+1. **Anonymize both arms:** Strip config names (`skill`, `bare`, `variant`), file paths revealing origin, and skill-run metadata. Present only the case `input`, any shared `rubric` criteria as evaluation dimensions, and the two anonymized deliverables (`Output A` and `Output B`).
+2. **Swap positions:** Run Pass 1 presenting `(A, B)` and Pass 2 presenting `(B, A)` with identical instructions and zero shared state between passes.
+3. **Cite evidence before picking a winner:** On each pass, write concrete comparative `evidence` referencing both outputs before setting `winner` (`"A"`, `"B"`, or `"tie"`). Ignore length, formatting flourish, or verbosity when substance ties.
+4. **Reconcile both passes:**
+   - Both passes select the same underlying deliverable → `a` or `b`
+   - Both passes select `tie` → `tie`
+   - Passes disagree (for example, both pick whichever output came first) → `inconsistent`
+
+High `inconsistent` rates signal either a genuine near-tie or a judge sensitive to presentation order. Inspect inconsistent cases directly or re-run `--compare` with a stronger cross-family judge harness rather than forcing a tiebreak.
+
+## Post-hoc unblinded analyzer
+
+Run this diagnostic beat only **after** blind verdicts are locked in `comparison.json`. Never adjust blind scores retroactively.
+
+Reveal which arm was `baseline`/`bare` versus `skill`/`variant`, then inspect transcripts, workspace artifacts, and `timing.json` for wins, losses, and `inconsistent` cases across four lenses:
+
+- **Workflow integrity:** Did the winning arm honor source grounding, non-inferable rules, and hard invariants without skipping steps or inventing facts?
+- **Clarity and usability:** Can the downstream consumer act on the winning output directly without follow-up clarification or decoding filler?
+- **Failure awareness:** Which arm handled messy inputs, missing prerequisites, or conflicting fixture details more honestly?
+- **Token and step cost:** Did the winning arm's quality edge justify any extra tokens, tool calls, or elapsed time, or did the cheaper arm tie it?
+
+Distill patterns that repeat across multiple cases into generalizable skill improvements (`references/self-improvement.md`). Ignore one-off stylistic differences so edits do not overfit to single prompts.

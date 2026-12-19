@@ -1,0 +1,4 @@
+[workflow]
+interactive = true
+orchestrator = false
+enable_magic = true

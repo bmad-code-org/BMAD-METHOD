@@ -19,27 +19,27 @@ Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts 
 
 To start something new instead of modifying an existing skill, Smithy also supports `BUILD` (for a new skill, agent, module, or document template), `SCAFFOLD` (for boilerplate files you write yourself), and `LOGS` (to propose skills from past chat logs); see [Ways to Build a Skill](approaches.md). To measure a skill with baseline, variant, quality, trigger, or multi-skill `matrix` benchmarks, use `EVAL`; see [Eval Runner](bmad-eval.md).
 
-Edit, convert, package, and migrate end with Smithy's ship checks: validation, an offered trigger eval, and hand-off guidance. Convert runs the full review lenses over what Smithy wrote, edit runs a targeted leanness pass on the files it touched (plus trigger when frontmatter changes), and package and migrate offer a review. Review and validate are read-only, and cut runs validators before leaving the final commit to you.
+Edit, convert, package, and migrate end with Smithy's ship checks: deterministic validation, hand-off guidance, and a one-time offer for a two-lens review or a tailored `bmad-eval` conversation (variant comparison or targeted failure checks for edits and conversions). Routine edits run an inline craft check on touched files, conversions run a lean craft check (using at most one fresh-context reviewer for multi-file conversions), and package and migrate skip the craft check. Review and validate are read-only, and cut runs its token-and-rule verification before offering a `bmad-eval` variant comparison and leaving the final commit to you.
 
 ## Edit
 
-Edit makes the change you ask for and leaves the rest of the skill untouched. Smithy tells you what changes, what stays, and whether the trigger description changes (since that affects when the skill loads), then waits for your approval.
+Edit makes the change you ask for and leaves the rest of the skill untouched. When you are fixing an unreliable or annoying skill, Smithy captures the concrete failure first so the edit and any follow-up eval target it. He tells you what changes, what stays, and whether the trigger description changes (since that affects when the skill loads), then waits for your approval.
 
 ```text
 Add a step to my release-notes skill that links each entry to its pull request.
 ```
 
-To rethink a skill from scratch rather than adjust it, ask for a new build using the old skill as input.
+When an edit touches the description or adds a capability and `triggers.json` already exists, Smithy proposes added positive and near-miss queries in chat and adds them only on approval. At hand-off, he offers a one-time `bmad-eval` variant comparison or targeted check on the motivating failure. To rethink a skill from scratch rather than adjust it, ask for a new build using the old skill as input.
 
 ## Convert
 
-Convert turns a skill, Cursor rule, custom GPT, slash command, or prompt you keep pasting into a BMad skill. It preserves your domain know-how and strips tool-specific mechanics such as `globs` or `$ARGUMENTS`. Point Smithy at the file, folder, or pasted text.
+Convert turns a skill, Cursor rule, custom GPT, slash command, or prompt you keep pasting into a BMad skill. Smithy reads every file in the source skill (entry file, references, assets, scripts, and config), asks briefly what broke or disappointed you when converting an underperforming skill, preserves your domain know-how, and strips tool-specific mechanics such as `globs` or `$ARGUMENTS`. Point Smithy at the file, folder, or pasted text.
 
 ```text
 Convert my Cursor rule at .cursor/rules/review.mdc.
 ```
 
-By default you get a new skill beside the source (leaving the original untouched) plus a list of anything that did not carry over. Say `"make this skill work with bmad"` to convert in place instead; Smithy lists every planned change first. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
+By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. Say `"make this skill work with bmad"` to convert in place instead; Smithy lists every planned change first. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
 
 ## Review
 
@@ -49,17 +49,14 @@ Review reads a skill and reports what to fix without changing any files. Use it 
 Review skills/acme-release-notes.
 ```
 
-A script measures the skill first, and then five review lenses read every file independently:
+A pre-pass script measures the skill first, and then two focused review lenses read every file independently:
 
 | Lens | Looks for |
 | --- | --- |
-| Architecture | Files, paths, shape, and registration |
-| Determinism | What should be a script versus what belongs in prose |
-| Leanness | Instructions a capable model already follows unasked, duplication, LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms |
-| Customization | Settings that reach nothing, and overrides that cannot land |
-| Trigger | Description phrases that miss real prompts or fire on near misses |
+| Craft | Prose leanness, canon compliance (cutting what models already know, LLM slop, coined jargon, and metaphors), prose-vs-shell-vs-script discipline, and trigger description accuracy |
+| Structure | Progressive disclosure, document-template delegation to `bmad-facilitate`, BMad manifest, help, and customization wiring, and memory-agent invariants |
 
-Findings appear both in chat and in a saved report inside Smithy's reports folder, ordered by severity with each file and proposed fix. Use edit mode to apply individual fixes, or cut mode when leanness findings span the whole skill.
+Findings appear both in chat and in a saved report inside Smithy's reports folder, ordered by severity with each file and proposed fix. Smithy can hand proposed cuts to a `bmad-eval` variant eval (or cut mode to apply them), open a `bmad-eval` conversation when findings surface behavioral or trigger risks, or apply individual fixes in edit mode.
 
 ## Cut
 
@@ -69,7 +66,7 @@ Cut tightens a skill's prose into fewer plain words — stripping LLM slop, coin
 Cut this skill down. Keep the safety section word for word.
 ```
 
-The trigger description, an agent's persona, and any passage you mark as protected stay verbatim. A checker compares each shortened file against the original, and Smithy restores anything whose removal would change what the model does. Nothing is committed automatically: you receive a table of tokens saved per file, inspect the diff, and commit what you accept.
+The trigger description, an agent's persona, and any passage you mark as protected stay verbatim. When a skill has been underperforming in real runs, Smithy also asks briefly what broke so the rewrite preserves the rules that address it. A checker compares each shortened file against the original, and Smithy restores anything whose removal would change what the model does. Nothing is committed automatically: you receive a table of tokens saved per file, inspect the diff, optionally run a `bmad-eval` variant comparison of the `<before>` copy against the rewritten skill, and commit what you accept.
 
 ## Package
 

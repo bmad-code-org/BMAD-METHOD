@@ -8,7 +8,7 @@ A path to a skill, a module folder holding a record and its members, or a reposi
 
 ## Checks
 
-Run `uv run "{skill-root}/scripts/check_skill.py" "<target>" --project-root "{project-root}" --run-tests` — pass the target repo as `--project-root` when validating a repository outside `{project-root}`, add `--outside-bmad` outside BMAD-METHOD (rejects `bmad-` names and enforces module-code prefixes on members), and `--allow <rule>` only for skills that intentionally document a suppressed rule (such as `old-module-format`).
+Run `uv run "{skill-root}/scripts/check_skill.py" "<target>" --project-root "{project-root}" --run-tests` — pass the target repo as `--project-root` when validating a repository outside `{project-root}`, add `--outside-bmad` for non-`bmad-` skills outside BMAD-METHOD (rejects `bmad-` names and enforces module-code prefixes on members), and `--allow <rule>` only for skills that intentionally document a suppressed rule (such as `old-module-format`).
 
 When `legacy_module` is true, report the returned `message` in one line and stop. Otherwise judge the two non-deterministic rules:
 

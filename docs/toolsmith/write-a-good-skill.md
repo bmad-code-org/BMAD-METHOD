@@ -60,7 +60,7 @@ Give exact steps only where a wrong move costs something:
 
 ## Make the Description the Trigger
 
-The description is all the model sees when deciding whether to load a skill, and every installed description is paid for on every session. Write two parts: a five-to-eight-word summary in the third person, then `Use when the user says` with the quoted phrases people type.
+The description is all the model sees when deciding whether to load a skill, and every installed description is paid for on every session. Write two parts: one concise third-person sentence summarizing what the skill does, then `Use when the user says` with the quoted phrases people type.
 
 ```yaml
 description: 'Writes customer release notes from merged pull requests. Use when the user says ''write the release notes'' or ''what shipped since the last tag''.'
@@ -86,11 +86,17 @@ When a description fails, adjust its situations and boundaries rather than pasti
 - Make each file stand alone, because the entry prompt can scroll out of context in long chats.
 - Hold every file a model reads to the same leanness standard, templates included.
 
-## Use Scripts for Work with One Right Answer
+## Choose Between Prose, Shell Commands, and Scripts
 
-A script handles work with one right answer per input: parsing, counting, resolving paths, validating structure, and rendering templates. Prose handles work that turns on meaning: judgment, tone, and deciding what to do with a result. Counting in prose wastes tokens and drifts between runs, whereas a script trying to judge phrasing breaks as soon as wording shifts.
+Climb three rungs only as high as the job requires. Capable models read files directly and drive standard shell tools fluently, so unnecessary custom scripts add maintenance overhead and brittle regexes over semi-structured Markdown or prose break on normal variations.
 
-A BMad script follows these rules:
+| Rung | Use it when | Write |
+| --- | --- | --- |
+| 1. Goal-only prose | Routine file reads, code searches, or running repo tests where the host's native tools or shell work out of the box | State the goal and consumer; do not dictate which tool to call |
+| 2. Inline shell command | Exact flags or output shape prevent drift or wasted turns (`git diff --stat`, `gh pr view --json`, `rg`, `jq`) | Put the exact one-line shell command directly in prose, with zero script maintenance |
+| 3. Bundled Python script | Exact machine transforms (TOML, YAML, JSON, Jinja), strict cross-machine or CI contracts, large-scale fan-out, or repeated non-trivial helper code | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
+
+Never bundle thin wrappers around standard CLIs or mechanical regex parsers for work that needs judgment. When a script earns its place, keep judgment in `SKILL.md` and follow these rules:
 
 - Python with a PEP 723 header, so `uv run` provides dependencies and the user installs nothing manually.
 - Invoked as `uv run "{skill-root}/scripts/<name>.py"`, never `python`, `pip`, or a bare `scripts/x.py`.

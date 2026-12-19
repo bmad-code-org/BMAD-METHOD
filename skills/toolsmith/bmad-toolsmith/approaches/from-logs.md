@@ -1,6 +1,6 @@
 # From logs
 
-The one approach that starts before `discover.md`. Its outcome: skill candidates mined from what the user did, one chosen and handed to discovery. Bare paths resolve from `{skill-root}`. If `{reports_folder}` left context, recover it via `SKILL.md` activation steps 1 and 5 (`resolve_customization.py --key workflow` and `resolve_config.py --key core.output_folder`).
+The one approach that starts before `discover.md`. Its outcome: skill candidates mined from what the user did, one chosen and handed to discovery. Bare paths resolve from `{skill-root}` (re-run activation config steps if `{reports_folder}` left context).
 
 ## Which logs
 

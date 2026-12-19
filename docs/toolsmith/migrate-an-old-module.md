@@ -24,7 +24,7 @@ Use Smithy's migrate mode to convert an older `module.yaml` module into the curr
 
 ### 1. Start the Migration
 
-Ask Smithy to migrate the module and point him at the folder holding its skills and setup skill (or, for a one-skill module, the skill's own folder). Smithy scans the module and asks only for its `update_source`.
+Ask Smithy to migrate the module and point him at the folder holding its skills and setup skill (or, for a one-skill module, the skill's own folder). Smithy reads the module's legacy files and asks only for its `update_source`.
 
 ### 2. Read the Execution Plan
 

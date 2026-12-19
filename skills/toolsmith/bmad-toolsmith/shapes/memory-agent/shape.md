@@ -6,9 +6,9 @@ Every capability is a file `wake.py` lists, the sanctum holds the persona, and t
 
 ## What discovery's answers set
 
-Material to keep brings the intake capability; new capabilities, `--true evolvable`; scheduled work with nobody present, Pulse and `--true pulse`.
+Material to keep brings the intake capability; learning new capabilities includes the `{if-evolvable}` blocks; scheduled work with nobody present adds `PULSE.md` and includes the `{if-pulse}` blocks.
 
-Owning or tending work beyond its memory (a vault agent's workspace, a coach's client log; a pure companion owns nothing) sets `--true dominion`, which brings in the dominion text and First Breath's question about areas.
+Owning or tending work beyond its memory (a vault agent's workspace, a coach's client log; a pure companion owns nothing) includes the `{if-dominion}` blocks and First Breath's workspace questions.
 
 - An area whose path is the same in every install ships in `customize.toml`, as an `[[agent.dominion]]` entry in place of `dominion = []`, kept last in the file.
 - An area whose path is the owner's to choose is asked at First Breath, not now. The agent writes it to its own `_bmad/custom/<skill>.toml` or `.user.toml`, the one override a skill writes itself.
@@ -22,13 +22,13 @@ A memory agent serves one owner. First Breath asks whether the repository is pri
 | `{target}/SKILL.md` | `shapes/memory-agent/assets/SKILL-template-bootloader.md` | identity seed, mission, Authority and Sanctum, Continuity, Stay in Character, Persistent Memory, activation via `wake.py` |
 | `{target}/customize.toml` | `shapes/memory-agent/assets/customize-template.toml` | `[agent]` without persona fields or menu: the sanctum is both; `dominion` with the areas every install has, else empty |
 | `{target}/references/first-breath.md` | `shapes/memory-agent/assets/first-breath-template.md` | the birth conversation, with the questions for this domain in `{discovery-questions}` |
-| `{target}/references/<capability>.md` | `shapes/agent/assets/capability-template.md` with frontmatter `name`, `description`, `code`; `shapes/memory-agent/assets/intake-capability-template.md` when the agent takes in material | built-in capabilities, listed by `wake.py` from their frontmatter |
+| `{target}/references/<capability>.md` | authored directly (see `shapes/agent/assets/sample-capability.md`) with frontmatter `name`, `description`, `code`; `shapes/memory-agent/assets/intake-capability-template.md` when the agent takes in material | built-in capabilities, listed by `wake.py` from their frontmatter |
 | `{target}/assets/*-template.md` | `shapes/memory-agent/assets/PERSONA-template.md` and its CREED, BOND, HOW-I-REMEMBER, CAPABILITIES and PULSE (Pulse only) siblings | sanctum seeds; HOW-I-REMEMBER is the short guide to the memory layout, printed at every waking |
 | `{target}/scripts/wake.py`, `{target}/scripts/init-sanctum.py`, `{target}/scripts/frontmatter.py` | `shapes/memory-agent/assets/wake-template.py`, `shapes/memory-agent/assets/init-sanctum-template.py`, `shapes/memory-agent/assets/frontmatter-template.py` | copied byte for byte; wake and init-sanctum read the skill name from their folder |
 
 ## Rules
 
-- Emit each markdown template with `uv run "{skill-root}/scripts/process_template.py" "{skill-root}/shapes/<shape>/assets/<template>" -o "{target}/<file>" --var <token>=<value> ... --true <condition> ...`, with `--true` for each of `pulse`, `evolvable` and `dominion` the agent has. Tokens left unfilled (`{birth_date}`, `{agent_name}`) pass through for init-sanctum at First Breath, and `{project-root}` for the agent to resolve. Copy `wake-template.py`, `init-sanctum-template.py`, and `frontmatter-template.py` byte for byte; never process them, since their f-strings look like tokens.
+- Read each starter template and write the filled file directly into `{target}`, keeping `{if-pulse}`, `{if-evolvable}`, and `{if-dominion}` blocks only when that layer applies and stripping the `{if-...}` / `{/if-...}` markers. Leave `{birth_date}` and `{agent_name}` unfilled for `init-sanctum.py` at First Breath, and leave `{project-root}` and `{skill-root}` for runtime. Copy `shapes/memory-agent/assets/wake-template.py`, `shapes/memory-agent/assets/init-sanctum-template.py`, and `shapes/memory-agent/assets/frontmatter-template.py` **byte for byte** (for example with `cp`) into `{target}/scripts/wake.py`, `{target}/scripts/init-sanctum.py`, and `{target}/scripts/frontmatter.py`; never edit or rewrite them.
 - Write `description` to the canon's agent rule (`"<Name> the <Title> <short summary>. Use when the user asks to talk to <Name> or says <phrases of each internal capability>."`); a shipped name goes into `PERSONA.md` when the sanctum is built.
 - For an agent that names itself, ship `name = ""` and omit the name from `description`. First Breath sets the name and writes it into `SKILL.md`'s description when installed inside `{project-root}` (the one edit an agent makes to its own `SKILL.md`; `wake.py` prompts again if an update overwrites it).
 - Write each built-in capability file to `canon.md` (outcome, consumer, bar, non-inferables); invoke installed skills by name instead of copying their rules, and wire a one-line `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent <self>` lookup for cross-module knowledge.

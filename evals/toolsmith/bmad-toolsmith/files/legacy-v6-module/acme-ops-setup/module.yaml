@@ -1,0 +1,21 @@
+code: acme-ops
+name: Acme Ops Module
+version: 6.4.0
+module_greeting: Acme Ops ready for incident and runbook workflows.
+
+output_folder:
+  prompt: Where should generated reports be saved?
+  default: '{project-root}/_bmad-output'
+
+alert_channel:
+  prompt: Target Slack channel for incident updates
+  default: '#ops-alerts'
+
+deploy_tier:
+  prompt: Default deployment environment tier
+  default: staging
+  single-select:
+    - value: staging
+      label: Staging
+    - value: production
+      label: Production

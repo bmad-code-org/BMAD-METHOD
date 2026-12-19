@@ -879,6 +879,157 @@ def account_transcript(transcript_text: str) -> dict:
     }
 
 
+def extract_transcript_text(raw_text: str, max_tool_output_chars: int = 20000) -> dict[str, object]:
+    """Distill raw transcript text (step_update JSONL, stream-json, Codex JSONL, or plain text)."""
+    parsed_events: list[dict] = []
+    for line in raw_text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            evt = json.loads(s)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(evt, dict):
+            parsed_events.append(evt)
+
+    if not parsed_events:
+        return {
+            "final_response": raw_text.strip(),
+            "tool_calls": [],
+            "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+        }
+
+    tool_calls: list[dict[str, object]] = []
+    text_deltas: list[str] = []
+    claude_texts: list[str] = []
+    codex_texts: list[str] = []
+    result_response = ""
+    input_tokens = 0
+    output_tokens = 0
+    tool_results: dict[str, str] = {}
+
+    for evt in parsed_events:
+        if evt.get("type") == "user":
+            msg = evt.get("message") if isinstance(evt.get("message"), dict) else {}
+            for item in msg.get("content", []) if isinstance(msg.get("content"), list) else []:
+                if isinstance(item, dict) and item.get("type") == "tool_result":
+                    tid = str(item.get("tool_use_id") or "")
+                    content = item.get("content")
+                    if isinstance(content, list):
+                        joined = "\n".join(str(c.get("text", "")) for c in content if isinstance(c, dict))
+                    else:
+                        joined = str(content or "")
+                    if tid:
+                        tool_results[tid] = joined
+
+    def _preview(text: str) -> str:
+        if len(text) <= max_tool_output_chars:
+            return text
+        return text[:max_tool_output_chars] + "\n... [truncated]"
+
+    for evt in parsed_events:
+        if evt.get("event") == "step_update" and isinstance(evt.get("step_update"), dict):
+            su = evt["step_update"]
+            step_type, state = su.get("step_type"), su.get("state")
+            if step_type == "agent_response":
+                if isinstance(su.get("text_delta"), str):
+                    text_deltas.append(su["text_delta"])
+                if state == "DONE" and isinstance(su.get("usage"), dict):
+                    input_tokens += int(su["usage"].get("input_tokens", 0) or 0)
+                    output_tokens += int(su["usage"].get("output_tokens", 0) or 0)
+            elif step_type == "tool" and state == "DONE":
+                info = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
+                name = str(su.get("tool_name") or info.get("name") or "?")
+                params = info.get("parameters") if isinstance(info.get("parameters"), dict) else {}
+                output = str(info.get("output") or "")
+                tool_calls.append(
+                    {
+                        "index": len(tool_calls) + 1,
+                        "name": name,
+                        "parameters": params,
+                        "output_preview": _preview(output),
+                    }
+                )
+        elif evt.get("event") == "result" and isinstance(evt.get("result"), dict):
+            resp = evt["result"].get("response")
+            if isinstance(resp, str) and resp.strip():
+                result_response = resp
+        elif evt.get("type") == "assistant" and isinstance(evt.get("message"), dict):
+            msg = evt["message"]
+            usage = msg.get("usage")
+            if isinstance(usage, dict):
+                input_tokens += int(usage.get("input_tokens", 0) or 0)
+                output_tokens += int(usage.get("output_tokens", 0) or 0)
+            for item in msg.get("content", []) if isinstance(msg.get("content"), list) else []:
+                if not isinstance(item, dict):
+                    continue
+                if item.get("type") == "text" and isinstance(item.get("text"), str):
+                    claude_texts.append(item["text"])
+                elif item.get("type") == "tool_use":
+                    tid = str(item.get("id") or "")
+                    output = tool_results.get(tid, "")
+                    tool_calls.append(
+                        {
+                            "index": len(tool_calls) + 1,
+                            "name": str(item.get("name") or "?"),
+                            "parameters": item.get("input") if isinstance(item.get("input"), dict) else {},
+                            "output_preview": _preview(output),
+                        }
+                    )
+        elif evt.get("type") == "result" and isinstance(evt.get("result"), str):
+            if evt["result"].strip():
+                result_response = evt["result"]
+            if isinstance(evt.get("usage"), dict):
+                u = evt["usage"]
+                input_tokens = int(u.get("input_tokens", input_tokens) or input_tokens)
+                output_tokens = int(u.get("output_tokens", output_tokens) or output_tokens)
+        elif evt.get("type") == "item.completed" and isinstance(evt.get("item"), dict):
+            item = evt["item"]
+            if item.get("type") == "agent_message" and isinstance(item.get("text"), str):
+                codex_texts.append(item["text"])
+            elif item.get("type") == "command_execution":
+                tool_calls.append(
+                    {
+                        "index": len(tool_calls) + 1,
+                        "name": "command_execution",
+                        "parameters": {"command": str(item.get("command") or "")},
+                        "output_preview": _preview(str(item.get("aggregated_output") or "")),
+                    }
+                )
+        elif evt.get("type") == "turn.completed" and isinstance(evt.get("usage"), dict):
+            u = evt["usage"]
+            input_tokens = int(u.get("input_tokens", input_tokens) or input_tokens)
+            output_tokens = int(u.get("output_tokens", output_tokens) or output_tokens)
+
+    final_response = (
+        result_response or "".join(text_deltas) or "\n\n".join(claude_texts) or "\n\n".join(codex_texts)
+    ).strip()
+    if not final_response and not tool_calls:
+        final_response = raw_text.strip()
+    return {
+        "final_response": final_response,
+        "tool_calls": tool_calls,
+        "usage": {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": input_tokens + output_tokens,
+        },
+    }
+
+
+def extract_transcript_summary(transcript_path: Path, max_tool_output_chars: int = 20000) -> dict[str, object]:
+    """Read and distill a `transcript.jsonl` file."""
+    if not transcript_path.is_file():
+        return {
+            "final_response": "",
+            "tool_calls": [],
+            "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+        }
+    raw_text = transcript_path.read_text(encoding="utf-8-sig", errors="replace")
+    return extract_transcript_text(raw_text, max_tool_output_chars=max_tool_output_chars)
+
+
 # --- containment and run folders ----------------------------------------------
 
 

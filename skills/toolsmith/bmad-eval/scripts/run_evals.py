@@ -35,7 +35,7 @@ Usage:
   uv run run_evals.py --cases CASES.json --skill-path SKILL_DIR [--output-dir DIR]
     [--mode quality|baseline|variant] [--variant-path SKILL_DIR] [--project-root DIR]
     [--harness HARNESS.json | --harness-name NAME ...] [--case-ids A1,B3] [--runs N] [--timeout SECS]
-    [--workers N] [--label NAME] [--quiet]
+    [--workers N] [--read-only] [--label NAME] [--resume RUN_DIR] [--quiet]
 
 CASES.json is a list of cases or {"cases": [...]}. Each case:
   {"id": "...", "input": "...", "rubric": [...], "state_prefix": "..."?, "files": ["..." | {"from", "to"}]?,
@@ -354,14 +354,28 @@ def load_cases(cases_file: Path) -> list[dict]:
     return cases
 
 
+def load_ok_timing(case_dir: Path) -> dict | None:
+    """Return parsed timing.json when an existing attempt completed with status == 'ok', else None."""
+    timing_path = case_dir / "timing.json"
+    if not timing_path.is_file():
+        return None
+    try:
+        data = read_json(timing_path)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if isinstance(data, dict) and data.get("status") == "ok":
+        return data
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
     )
-    p.add_argument("--cases", required=True, type=Path)
-    p.add_argument("--skill-path", required=True, type=Path, help="the skill under test (holds SKILL.md)")
+    p.add_argument("--cases", type=Path, default=None)
+    p.add_argument("--skill-path", type=Path, default=None, help="the skill under test (holds SKILL.md)")
     p.add_argument("--output-dir", type=Path, default=None, help="default: <skill-path>/.eval-results")
-    p.add_argument("--mode", choices=("quality", "baseline", "variant"), default="quality")
+    p.add_argument("--mode", choices=("quality", "baseline", "variant"), default=None)
     p.add_argument("--variant-path", type=Path, default=None, help="variant mode: the stripped or prior skill")
     p.add_argument(
         "--project-root",
@@ -371,13 +385,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     add_harness_args(p)
     p.add_argument("--case-ids", default=None, help="comma-separated subset of case ids to run")
-    p.add_argument("--runs", type=int, default=1, help="repeats per case per config for the variance benchmark")
+    p.add_argument("--runs", type=int, default=None, help="repeats per case per config for the variance benchmark")
     p.add_argument("--timeout", type=int, default=600)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--read-only", action="store_true", help="pool warm clean rooms and cached read-only sandboxes")
     p.add_argument("--label", default="evals", help="label for the run id")
+    p.add_argument(
+        "--resume",
+        type=Path,
+        default=None,
+        help="existing run folder to resume: skip attempts whose timing.json has status=='ok' and rerun the rest",
+    )
     p.add_argument("--quiet", action="store_true")
     args = p.parse_args(argv)
+    if args.resume is not None and len(args.harness_name) > 1:
+        print("--resume accepts at most one --harness-name", file=sys.stderr)
+        return 2
     if len(args.harness_name) > 1:
         return run_each_harness(main, list(sys.argv[1:] if argv is None else argv), args.harness_name)
     if args.harness and args.harness_name:
@@ -385,21 +408,54 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     harness_name = args.harness_name[0] if args.harness_name else None
 
-    cases_file = args.cases.resolve()
+    resume_dir: Path | None = None
+    run_meta: dict = {}
+    if args.resume is not None:
+        resume_dir = args.resume.resolve()
+        if not resume_dir.is_dir():
+            print(f"resume directory not found: {resume_dir}", file=sys.stderr)
+            return 2
+        run_json_path = resume_dir / "run.json"
+        if run_json_path.is_file():
+            try:
+                loaded_meta = read_json(run_json_path)
+            except (OSError, json.JSONDecodeError) as e:
+                print(f"invalid run.json in {resume_dir}: {e}", file=sys.stderr)
+                return 2
+            if not isinstance(loaded_meta, dict):
+                print(f"invalid run.json in {resume_dir}: expected JSON object", file=sys.stderr)
+                return 2
+            run_meta = loaded_meta
+
+    cases_arg = args.cases or (Path(run_meta["cases_file"]) if run_meta.get("cases_file") else None)
+    skill_arg = args.skill_path or (Path(run_meta["skill_path"]) if run_meta.get("skill_path") else None)
+    mode = args.mode or str(run_meta.get("mode") or "quality")
+    if mode not in ("quality", "baseline", "variant"):
+        print(f"invalid mode in run.json: {mode}", file=sys.stderr)
+        return 2
+    variant_arg = args.variant_path or (Path(run_meta["variant_path"]) if run_meta.get("variant_path") else None)
+    runs_per_case = args.runs if args.runs is not None else int(run_meta.get("runs_per_case") or 1)
+    read_only = bool(args.read_only or run_meta.get("read_only", False))
+
+    if cases_arg is None or skill_arg is None:
+        print("--cases and --skill-path are required (or must be recorded in <resume-dir>/run.json)", file=sys.stderr)
+        return 2
+
+    cases_file = cases_arg.resolve()
     if not cases_file.is_file():
         print(f"cases file not found: {cases_file}", file=sys.stderr)
         return 2
 
-    skill_path = args.skill_path.resolve()
+    skill_path = skill_arg.resolve()
     if not (skill_path / "SKILL.md").is_file():
         print(f"skill path has no SKILL.md: {skill_path}", file=sys.stderr)
         return 2
 
-    if args.mode == "variant":
-        if args.variant_path is None:
+    if mode == "variant":
+        if variant_arg is None:
             print("--mode variant requires --variant-path", file=sys.stderr)
             return 2
-        variant_path = args.variant_path.resolve()
+        variant_path = variant_arg.resolve()
         if not (variant_path / "SKILL.md").is_file():
             print(f"variant path has no SKILL.md: {variant_path}", file=sys.stderr)
             return 2
@@ -409,9 +465,9 @@ def main(argv: list[str] | None = None) -> int:
     project_root = args.project_root.resolve() if args.project_root else find_project_root(skill_path)
     fixture_root = project_root or cases_file.parent
 
-    if args.mode == "baseline":
+    if mode == "baseline":
         configs: list[tuple[str, Path | None]] = [("skill", skill_path), ("bare", None)]
-    elif args.mode == "variant":
+    elif mode == "variant":
         configs = [("skill", skill_path), ("variant", variant_path)]
     else:
         configs = [("skill", skill_path)]
@@ -442,27 +498,34 @@ def main(argv: list[str] | None = None) -> int:
         print("fixtures cannot be staged:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
 
-    run_id, run_dir = make_run_dir(
-        args.output_dir or results_dir_for(skill_path),
-        safe_name(args.label + (f"-{harness_name}" if harness_name else "")),
-    )
-    write_json(
-        run_dir / "run.json",
-        {
-            "run_id": run_id,
-            "cases_file": str(cases_file),
-            "skill_path": str(skill_path),
-            "variant_path": str(variant_path) if variant_path else None,
-            "mode": args.mode,
-            "configs": [name for name, _ in configs],
-            "runs_per_case": args.runs,
-            "read_only": args.read_only,
-            "harness": harness_note,
-            "command": (harness or {}).get("command"),
-            "started_at": utc_now_iso(),
-            "case_count": len(cases),
-        },
-    )
+    if resume_dir is not None:
+        run_dir = resume_dir
+        run_id = str(run_meta.get("run_id") or resume_dir.name)
+        started_at = str(run_meta.get("started_at") or utc_now_iso())
+    else:
+        run_id, run_dir = make_run_dir(
+            args.output_dir or results_dir_for(skill_path),
+            safe_name(args.label + (f"-{harness_name}" if harness_name else "")),
+        )
+        started_at = utc_now_iso()
+
+    run_record: dict[str, object] = {
+        "run_id": run_id,
+        "cases_file": str(cases_file),
+        "skill_path": str(skill_path),
+        "variant_path": str(variant_path) if variant_path else None,
+        "mode": mode,
+        "configs": [name for name, _ in configs],
+        "runs_per_case": runs_per_case,
+        "read_only": read_only,
+        "harness": harness_note,
+        "command": (harness or {}).get("command"),
+        "started_at": started_at,
+        "case_count": len(cases),
+    }
+    if resume_dir is not None:
+        run_record["resumed_at"] = utc_now_iso()
+    write_json(run_dir / "run.json", run_record)
 
     if not args.quiet:
         if harness is None:
@@ -470,8 +533,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"[run_evals] harness: {' '.join(harness['command'])}", file=sys.stderr)
         print(
-            f"[run_evals] {len(cases)} cases x {len(configs)} configs x {args.runs} runs, "
-            f"mode={args.mode}, run_dir={run_dir}",
+            f"[run_evals] {len(cases)} cases x {len(configs)} configs x {runs_per_case} runs, "
+            f"mode={mode}, run_dir={run_dir}" + (" (resuming)" if resume_dir is not None else ""),
             file=sys.stderr,
         )
 
@@ -490,56 +553,92 @@ def main(argv: list[str] | None = None) -> int:
     for config_name, config_skill in configs:
         for c in cases:
             base = run_dir / config_name / safe_name(c.get("id", "unnamed"))
-            for i in range(max(1, args.runs)):
-                case_dir = base / f"run-{i + 1}" if args.runs > 1 else base
+            for i in range(max(1, runs_per_case)):
+                case_dir = base / f"run-{i + 1}" if runs_per_case > 1 else base
                 jobs.append((config_name, c, case_dir, config_skill))
 
-    results: list[dict] = []
-    with contextlib.ExitStack() as stack:
-        pool = (
-            stack.enter_context(CleanRoomPool(harness, args.workers))
-            if (args.read_only and harness is not None)
-            else None
-        )
-        executor = stack.enter_context(ThreadPoolExecutor(max_workers=max(1, args.workers)))
-        fut_to_case = {
-            executor.submit(
-                run_case,
-                c,
-                case_dir,
-                run_dir,
-                harness,
-                int(c.get("timeout", args.timeout)),
-                config_name,
-                config_skill,
-                fixtures[id(c)],
-                companions[id(c)][0],
-                pool=pool,
-                fingerprint=sandbox_fingerprint(config_name, config_skill, companions[id(c)][0], fixtures[id(c)])
-                if pool is not None
-                else "",
-            ): c
-            for config_name, c, case_dir, config_skill in jobs
-        }
-        for fut in as_completed(fut_to_case):
-            c = fut_to_case[fut]
-            try:
-                res = fut.result()
-            except Exception as e:
-                res = {"case_id": str(c.get("id")), "status": "exception", "reason": str(e)}
-            results.append(res)
-            if not args.quiet:
-                print(
-                    f"  [{res.get('status')}] {res.get('config', '?')}/{res.get('case_id')} "
-                    f"({res.get('elapsed_s', 0)}s)",
-                    file=sys.stderr,
+    preserved_results: list[dict] = []
+    pending_jobs: list[tuple[str, dict, Path, Path | None]] = []
+    if resume_dir is not None:
+        for config_name, c, case_dir, config_skill in jobs:
+            existing = load_ok_timing(case_dir)
+            if existing is not None:
+                preserved_results.append(
+                    {
+                        "case_id": str(existing.get("case_id") or c.get("id", "unnamed")),
+                        "config": str(existing.get("config") or config_name),
+                        "status": "ok",
+                        "case_dir": str(case_dir.relative_to(run_dir)),
+                        "elapsed_s": existing.get("elapsed_s", 0),
+                        "return_code": existing.get("return_code", 0),
+                        "tokens": existing.get("total_tokens", 0),
+                        "resumed_skip": True,
+                    }
                 )
+                if not args.quiet:
+                    print(
+                        f"  [preserved] {config_name}/{c.get('id')} ({case_dir.relative_to(run_dir)})", file=sys.stderr
+                    )
+                continue
+            # Clear stale artifacts from an earlier failed/incomplete attempt before rerunning.
+            stale_cwd = case_dir / "cwd"
+            if stale_cwd.exists():
+                shutil.rmtree(stale_cwd, ignore_errors=True)
+            stale_grading = case_dir / "grading.json"
+            if stale_grading.is_file():
+                stale_grading.unlink()
+            pending_jobs.append((config_name, c, case_dir, config_skill))
+    else:
+        pending_jobs = jobs
 
+    rerun_results: list[dict] = []
+    if pending_jobs:
+        with contextlib.ExitStack() as stack:
+            pool = (
+                stack.enter_context(CleanRoomPool(harness, args.workers))
+                if (read_only and harness is not None)
+                else None
+            )
+            executor = stack.enter_context(ThreadPoolExecutor(max_workers=max(1, args.workers)))
+            fut_to_case = {
+                executor.submit(
+                    run_case,
+                    c,
+                    case_dir,
+                    run_dir,
+                    harness,
+                    int(c.get("timeout", args.timeout)),
+                    config_name,
+                    config_skill,
+                    fixtures[id(c)],
+                    companions[id(c)][0],
+                    pool=pool,
+                    fingerprint=sandbox_fingerprint(config_name, config_skill, companions[id(c)][0], fixtures[id(c)])
+                    if pool is not None
+                    else "",
+                ): c
+                for config_name, c, case_dir, config_skill in pending_jobs
+            }
+            for fut in as_completed(fut_to_case):
+                c = fut_to_case[fut]
+                try:
+                    res = fut.result()
+                except Exception as e:
+                    res = {"case_id": str(c.get("id")), "status": "exception", "reason": str(e)}
+                rerun_results.append(res)
+                if not args.quiet:
+                    print(
+                        f"  [{res.get('status')}] {res.get('config', '?')}/{res.get('case_id')} "
+                        f"({res.get('elapsed_s', 0)}s)",
+                        file=sys.stderr,
+                    )
+
+    results = [*preserved_results, *rerun_results]
     failures = sum(1 for r in results if r.get("status") in FAILURE_STATUSES)
-    summary = {
+    summary: dict[str, object] = {
         "run_id": run_id,
         "completed_at": utc_now_iso(),
-        "mode": args.mode,
+        "mode": mode,
         "harness": harness_note,
         "total": len(jobs),
         "executed": sum(1 for r in results if r.get("status") == "ok"),
@@ -548,9 +647,13 @@ def main(argv: list[str] | None = None) -> int:
         "run_dir": str(run_dir),
         "results": results,
     }
+    if resume_dir is not None:
+        summary["resumed"] = True
+        summary["preserved"] = len(preserved_results)
+        summary["rerun"] = len(pending_jobs)
     write_json(run_dir / "execution-summary.json", summary)
     print(json.dumps(summary, indent=2))
-    if harness is None:
+    if harness is None and (pending_jobs or resume_dir is None):
         return 3
     return 1 if failures else 0
 
