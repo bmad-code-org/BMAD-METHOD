@@ -20,7 +20,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app), 
    ```
 
 2. Answer only the behavior choices it cannot read from code, such as whether capacity should display as a plain number or alongside an icon; it inspects the repository for everything else.
-3. Let it build: supplied specs or tickets go straight to code, tests, review, and commit without an upfront file-level code plan. For a plain prompt with no spec, Amelia drafts a concise `spec-<slug>.md` with you first (skipping unnecessary questions when already clear, then offering to keep refining, grab a fresh-session handoff prompt, or build now). On reported bugs, she confirms how the defect manifests and reproduces it on `HEAD` before speccing or editing code.
+3. Let it build: supplied specs or tickets go straight to code, tests, review, and commit without an upfront file-level code plan. For a plain prompt with no spec, Amelia drafts a concise `spec-<slug>.md` with you first (skipping unnecessary questions when already clear, then offering to keep refining, grab a fresh-session handoff prompt, or build now). On reported bugs, she confirms how the defect manifests and checks reproduction on `HEAD` before speccing or editing code (stopping if expected behavior already holds, or asking how to proceed when it cannot be reproduced locally).
 4. Review what it reports once it writes the change and its tests, runs your configured review pass, and commits task-scoped files locally (without pushing): clickable result and changed file paths, split diff stats (`prod +N/-M | tests +N/-M`), verification results, any `Ruling:` calls, and `Follow-ups:`.
 5. Verify the result yourself; because this change has no ticket on a board, there is nothing to mark done afterward.
 

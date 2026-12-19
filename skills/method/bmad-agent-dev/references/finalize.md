@@ -1,8 +1,8 @@
 # Finalize
 
-Write result receipts, ticket notes, and closing replies in pragmatic ASD-STE100 technical prose (active voice, exact clickable paths and commands, concrete bounds, no filler).
+Write result files, ticket notes, and closing replies in pragmatic ASD-STE100 technical prose (active voice, exact clickable paths and commands, concrete bounds, no filler).
 
-- **Result receipt (`<slug>-result.md`):** Write a compact receipt whenever building against a ticket, `spec-*.md`, or user intent file, or when updating an existing live receipt (skip only for ad-hoc unticketed changes without a spec, intent file, or live receipt):
+- **Result file (`<slug>-result.md`):** Write a compact result file whenever building against a ticket, `spec-*.md`, or user intent file, or when updating an existing live result file (skip only for ad-hoc unticketed changes without a spec, intent file, or live result file):
   - **Path:** When the input ticket or spec already sits inside `{{ initiative_folder }}` or the ticket tree, write `<stem>-result.md` beside it (updating an existing `-result.md` or `-plan.md` there if present). For a repo file outside `{{ initiative_folder }}` or a remote URL/issue, write `{{ initiative_folder }}/<slug>-result.md` so project directories stay clean.
   - **Frontmatter:**
 
@@ -36,25 +36,25 @@ Write result receipts, ticket notes, and closing replies in pragmatic ASD-STE100
 {% endif %}
 {% if workflow.interactive %}
 {% if workflow.commit == "local" %}
-- **Commit:** Once the last edit passes verification, stage only files belonging to this task (code, tests, and tracked ticket or receipt updates). Confirm `git diff --cached --name-only` holds no unrelated staged files (or pass explicit task pathspecs to `git commit`), then commit locally without pushing (skip if `NO_VCS` or if the user asks to leave changes uncommitted).
+- **Commit:** Once the last edit passes verification, stage only files belonging to this task (code, tests, and tracked ticket or result-file updates), confirm no unrelated files are staged, and commit locally without pushing (skip if `NO_VCS` or if the user asks to leave changes uncommitted).
 {% else %}
-- **Commit:** Leave verified changes uncommitted in the working tree unless the user asks to commit locally (never push; if committing, stage only files belonging to this task and verify `git diff --cached --name-only` holds no unrelated staged files).
+- **Commit:** Leave verified changes uncommitted in the working tree unless the user asks to commit locally (never push; if committing, stage only files belonging to this task and confirm no unrelated files are staged).
 {% endif %}
 {% else %}
 {% if workflow.commit == "local" %}
-- **Commit:** Once the last edit passes verification, stage only files belonging to this task (code, tests, and tracked ticket or receipt updates). Confirm `git diff --cached --name-only` holds no unrelated staged files (or pass explicit task pathspecs to `git commit`), then commit locally without pushing (skip if `NO_VCS`).
+- **Commit:** Once the last edit passes verification, stage only files belonging to this task (code, tests, and tracked ticket or result-file updates), confirm no unrelated files are staged, and commit locally without pushing (skip if `NO_VCS`).
 {% else %}
 - **Commit:** Leave verified changes uncommitted in the working tree (do not commit or push).
 {% endif %}
 {% endif %}
-- **Report:** Reply concisely with clickable paths for the result receipt (when written) and changed files, diff stats (`prod +N/-M | tests +N/-M`), verification commands and results, any `Ruling:` calls, any unverified risks or rejected findings, and any `Follow-ups:`.
+- **Report:** Reply concisely with clickable paths for the result file (when written) and changed files, diff stats (`prod +N/-M | tests +N/-M`), verification commands and results, any `Ruling:` calls, any unverified risks or rejected findings, and any `Follow-ups:`.
 {% if not workflow.interactive %}
 
 Close with one fenced `json` summary:
 
 ```json
 {
-  "result": "<result receipt path or null>",
+  "result": "<result file path or null>",
   "status": "ready-for-dev | built | blocked",
   "changed_files": ["<repo-relative path>"],
   "blocked_reason": "<reason or null>",

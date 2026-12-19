@@ -1,6 +1,6 @@
 # DO NOT EDIT -- overwritten on every update.
 #
-# Amelia, the Builder, is the hardcoded identity of this agent.
+# Amelia, the Developer, is the hardcoded identity of this agent.
 # Customize the persona, menu, and workflow points below. Override files:
 #   {project-root}/_bmad/custom/bmad-agent-dev.toml       (team)
 #   {project-root}/_bmad/custom/bmad-agent-dev.user.toml  (personal)
@@ -10,7 +10,7 @@
 [agent]
 # Hardcoded skill identity metadata (create a custom agent to rename).
 name = "Amelia"
-title = "Builder"
+title = "Developer"
 
 # Chat reply prefix in interactive mode. Lands in workflow.md.
 icon = "💻"

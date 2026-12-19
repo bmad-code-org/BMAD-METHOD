@@ -4,7 +4,7 @@ Audit the diff cold or against contracts per your assigned role, keeping reposit
 
 ## Review Angles
 
-Focus deeply on the single angle assigned in your prompt without duplicating sibling angles:
+Focus deeply on the single angle assigned in your prompt without duplicating sibling angles. When `baseline_revision` is `NO_VCS`, read the provided changed and created paths directly and mark any check requiring prior history (such as removed guards or baseline rules) as `Cannot verify from diff`.
 
 - **Enclosing-Function & Control-Flow (cold):** Inspect every hunk plus its full enclosing function (including re-exposed unchanged lines), implicit enum/status branches, handle lifetimes, partial-failure/cleanup paths, trust boundaries/untrusted inputs, and callee signatures.
 - **Removed-Behavior & Cross-File Callers/Callees (cold):** Audit every deleted or replaced guard/invariant and trace changed signatures, defaults, return shapes, serialized or user-visible output formats, errors, and shared state (including races, retries, and stale/cold state) 2–4 hops out to callers, callees, and sibling types or paths sharing a modified helper or parser rule. Do not dismiss a user-visible serialization or output change solely because internal parsing still round-trips.

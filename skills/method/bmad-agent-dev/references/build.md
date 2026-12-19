@@ -17,12 +17,12 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 2. Trace the relevant code, callers, and types before editing — trust the code over doc citations.
 {% if workflow.interactive %}
 3. Check status and spec readiness:
-   - If an existing ticket or receipt is already `status: done`, verify in code if unsure whether it is actually complete, then stop and ask before reopening or editing.
+   - If an existing ticket or result file is already `status: done`, verify in code if unsure whether it is actually complete, then stop and ask before reopening or editing.
    - If a ticket, story, `spec-*.md`, or intent file was supplied, check it against the code; pause and clarify first if the code contradicts it or leaves material requirements open, otherwise proceed to Section 2.
    - If no ticket, spec, or intent file was supplied, stop here — read `{{ rendered("references/spec.md") }}` fully and follow it to draft a concise `spec-<slug>.md` before asking questions or writing code.
 {% else %}
 3. Check status and spec readiness:
-   - If an existing ticket or receipt is already `status: done` (unless explicitly reopening or running a follow-up review pass), leave code, receipt, and status untouched, report `status: blocked` (`blocked_reason`: ticket is already `done`), and emit the closing `json` summary from `factory-contract.md`.
+   - If an existing ticket or result file is already `status: done` (unless explicitly reopening or running a follow-up review pass), leave code, result file, and status untouched, report `status: blocked` (`blocked_reason`: ticket is already `done`), and emit the closing `json` summary from `factory-contract.md`.
    - If a ticket, spec, or clear unambiguous request was supplied, proceed directly to Section 2 (unless a spec checkpoint applies per `{{ rendered("references/factory-contract.md") }}`).
    - If the request is ambiguous or ungrounded with no ticket or spec, leave code untouched, report `status: blocked` with `blocked_reason`, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}
@@ -31,9 +31,9 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 
 - Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`), preserving any existing value on resume.
 {% if workflow.interactive %}
-- Check `git status` and current branch (`git branch --show-current`) before editing: if unexpected uncommitted changes touch target files, or if the current branch is `main` or `master` (even before an initial commit), ask once how to proceed (or whether to cut a feature branch) before modifying files.
+- Check working-tree status and current branch (even before an initial commit) before editing: if unexpected uncommitted changes touch target files, or if the current branch is `main` or `master`, ask once how to proceed (or whether to cut a feature branch) before modifying files.
 {% else %}
-- Check `git status` and current branch (`git branch --show-current`) before editing: if unexpected uncommitted changes touch target files, or if the current branch is `main` or `master` (even before an initial commit) without explicit caller consent, stop, report `status: blocked` with `blocked_reason`, and emit the closing `json` summary from `factory-contract.md`.
+- Check working-tree status and current branch (even before an initial commit) before editing: if unexpected uncommitted changes touch target files, or if the current branch is `main` or `master` without explicit caller consent, stop, report `status: blocked` with `blocked_reason`, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}
 - For a BMad ticket, mark it `in-progress` with `--baseline <sha>` before editing.
 - Follow existing codebase patterns and interfaces, leave unrelated code untouched, and keep workflow notes or ticket metadata out of source code.

@@ -11,7 +11,7 @@ A line that stops the same rediscovery every session earns its place, derivable 
 ## Admit
 
 - **Policy the code cannot express** — branch rules, frozen and protected paths, generated files, secrets, security and compliance. Stated by a human or read off an enforcing config, never inferred.
-- **Trigger-gated pointers to Tier 1 & Tier 2 repo-native standards** — 1-line pointers under `## Where things are` naming an observable trigger (path, file type, or task) for existing `CONTRIBUTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`, `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, and `.env.example`. Point to them; do not copy their contents into `AGENTS.md`.
+- **Trigger-gated pointers to Tier 1 & Tier 2 repo-native standards** — 1-line pointers under `## Where things are` naming an observable trigger (path, file type, or task) for existing `CONTRIBUTING.md`, `CODING_STANDARDS.md`, `TESTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `SECURITY.md`, `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, and `.env.example`. Keep mandatory always-on build rules in `AGENTS.md` (or `agent.persistent_facts`), point `REVIEW.md` and `CODING_STANDARDS.md` at review passes, and point `TESTING.md` at test and live-app verification; do not copy their contents into `AGENTS.md`, and leave `CODEOWNERS` unlinked for coding runs (optional for human PR ownership escalation only).
 - **What a config file cannot say about running the project** — single-command verify entry points (`Makefile`, `justfile`, `.pre-commit-config.yaml`) and caveats manifests do not state (the root test script does nothing in this workspace, integration tests need a service up first, the suite is slow so iterate on single files, CI runs a typecheck the test script omits). Obvious invocations already clear from `package.json`, `Makefile`, `pyproject.toml`, or CI stay out — the correction, caveat, and exact working command earn a line.
 - **Conventions that differ from ecosystem defaults** — agents follow norms unless told otherwise, so only divergences earn a line. Command invocations count when the obvious command is wrong here (a required wrapper or prefix) even without an observed mistake.
 - **Pitfalls with observed evidence** — a recorded lesson, maintainer recollection, a mistake fixed repeatedly in history, or one this session made and caught. Surprising scan findings are questions to ask, not lines to write.
@@ -27,8 +27,8 @@ Prefer prohibitions to advice, and name the permitted alternative in the same li
 | | Why |
 |---|---|
 | Repo overviews, directory trees, stack lists | Derived fresh, more accurately; stored copies rot |
-| Copied prose from `CONTRIBUTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md` | Emit a 1-line trigger-gated pointer instead; copies drift and bloat every session |
-| Tier 3 human-facing files (`README.md`, `CHANGELOG.md`, `llms.txt`) | Human or external-consumer prose that dilutes agent attention; do not auto-link |
+| Copied prose from `CONTRIBUTING.md`, `CODING_STANDARDS.md`, `TESTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `SECURITY.md` | Emit a 1-line trigger-gated pointer instead; copies drift and bloat every session |
+| `CODEOWNERS` and Tier 3 human-facing files (`README.md`, `CHANGELOG.md`, `llms.txt`) | Human ownership or external-consumer prose that dilutes coding attention; do not auto-link into coding turns |
 | Anything included for being interesting | Interest is not need |
 | Style rules an agent self-enforces | Belongs in a formatter, linter, `.pre-commit-config.yaml`, hook, or CI check — propose the check instead |
 | Platitudes | Already the default |

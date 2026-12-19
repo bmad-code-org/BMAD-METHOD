@@ -69,7 +69,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-agent-dev 1.2
    ```
 
-   Build, verify, and mark each remaining story done the same way (or run `/bmad-agent-dev orchestrate` across settled multi-story epics), then close the epic in step 7. Repeat steps 5 through 7 for the second epic.
+   Build, verify, and mark each remaining story done the same way (or run `/bmad-agent-dev orchestrate` across settled multi-story epics — orchestration stops at `built`, so verify the integrated result and ask Sofia to mark stories `done`), then close the epic in step 7. Repeat steps 5 through 7 for the second epic.
 
 7. Run the retrospective, then close the epic. The retrospective evaluates the finished epic as a whole against its original goals, and once you accept its verdict, Sofia validates the epic against its requirements and completion criteria, asks you to confirm, and closes it. See [Finish an Epic](../learn/finish-an-epic.md).
 

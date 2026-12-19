@@ -36,7 +36,7 @@ Add these files in established repositories to bound blast radius, prevent agent
 | API schemas (`openapi.yaml`, GraphQL, Protobuf) | Machine-readable service and payload contracts | Prevents silent contract drift better than prose endpoint descriptions. |
 | `.editorconfig` and commit-convention configs | Formatting and commit-message rules | Moves mechanical style rules out of prompt text and into tooling. |
 | `.env.example` | Safe environment variable names and defaults | Documents required config without exposing real credentials. |
-| `CODEOWNERS` *(optional)* | Path ownership and required human reviewers | Signals human ownership escalation when trigger-linked via `AGENTS.md` (not auto-loaded by `bmad-agent-dev`). |
+| `CODEOWNERS` *(optional)* | Path ownership and required human reviewers | For human PR ownership escalation only — not auto-loaded by `bmad-agent-dev` and not auto-linked by `bmad-project-context`. |
 
 ## Tier 3: Human-Facing Docs
 
