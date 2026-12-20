@@ -5,6 +5,6 @@ recommended_skills = ["bmad-forge-idea"]
 
 [skill.help]
 phase = "anytime"
-when = "Condense one or more transcripts, threads, memos, or documents into notes"
-not_when = "Verbatim splits (bmad-shard-pro) or research synthesis (bmad-deep-recon)"
+when = "Condense transcripts, threads, memos or documents into notes"
+not_when = "Verbatim splits (bmad-shard-pro) or targeted questions (bmad-deep-recon)"
 writes = "{output_folder}/distill-sources/ and notes/"

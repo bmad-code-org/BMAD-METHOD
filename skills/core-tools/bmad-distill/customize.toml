@@ -34,9 +34,20 @@ size_threshold_kb = 200
 # "direct" to combine originals, or "multi" to distill each source first.
 mode = "auto"
 
-# "auto" infers the purpose from the sources. Use "coordination" to put decisions
+# "auto" infers the purpose separately for each note. Use "coordination" to put decisions
 # and action items first, or "understanding" to explain the main ideas and what supports them.
 purpose = "auto"
+
+# Cap concurrent workers across writing and review. Use none (inline), low (2),
+# normal (3), or high (6), subject to available capacity.
+subagents = "normal"
+
+# Filter directory inputs by basename or root-relative path. Exclusions win.
+include = []
+exclude = []
+
+# Supply extra frontmatter defaults as "key=value" strings for local note conventions.
+note_fields = []
 
 # Where external sources are saved so notes can link them by relative path.
 # Empty defaults to <output_folder>/distill-sources.
@@ -53,11 +64,11 @@ notes_folder = ""
 # Each source note, including a review the parent takes over.
 source_review_handoff = """
 Spawn a review subagent with fresh context (no inherited conversation history) and give it {prompt}.
-If the main session has no subagents, run {prompt} yourself as a separate review pass.
+If you cannot spawn a reviewer, return an unreviewed note to the parent. Only the main session may substitute a separate self-review when no independent reviewer is available.
 """
 
 # The final combined note, whether written from originals or per-source notes.
 combined_review_handoff = """
-Give {prompt} to a review subagent with fresh context (no inherited conversation history). For large sets, split the review across parallel subagents.
+Give {prompt} to a review subagent with fresh context (no inherited conversation history). For large sets, assign each reviewer a distinct slice and reconcile findings across slices.
 If no subagents are available, run {prompt} yourself as a separate review pass.
 """

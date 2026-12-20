@@ -102,5 +102,37 @@
   {
     "query": "concatenate all five markdown specs in docs/legacy/ verbatim into one file without summarizing or dropping any text",
     "should_trigger": false
+  },
+  {
+    "query": "Summarize this entire 40-page vendor whitepaper end-to-end into concise notes.",
+    "should_trigger": true
+  },
+  {
+    "query": "Turn all 140 reports into one readable overview, keeping links to the individual passages.",
+    "should_trigger": true
+  },
+  {
+    "query": "Update the distillation in notes/ with the new workshop files.",
+    "should_trigger": true
+  },
+  {
+    "query": "Resume the interrupted distillation of the interview archive.",
+    "should_trigger": true
+  },
+  {
+    "query": "Investigate where these reports disagree on pricing and data residency. Verify the figures against the underlying studies.",
+    "should_trigger": false
+  },
+  {
+    "query": "Which datasets in this folder show a drop in renewals after March? Calculate the change.",
+    "should_trigger": false
+  },
+  {
+    "query": "Refresh the evidence for claim 7 in the research ledger.",
+    "should_trigger": false
+  },
+  {
+    "query": "From this 800-page handbook, find the exact rules governing audit log retention.",
+    "should_trigger": false
   }
 ]

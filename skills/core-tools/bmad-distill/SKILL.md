@@ -1,7 +1,9 @@
 ---
 name: bmad-distill
-description: 'Distills transcripts, threads, memos, or long documents into concise notes. Use when the user says "distill this", "make notes from this", or "ingest this".'
+description: 'Condenses whole transcripts, threads, documents and collections into concise, cited notes while preserving originals. Use when the user says "distill this", "summarize this report", "make notes from this", "extract decisions and action items", "combine these documents into a summary", "ingest this", or "update the distillation". Not for turning research into decision advice, recommending a choice, investigating specific questions (bmad-deep-recon), or lossless splitting (bmad-shard-pro).'
 ---
+
+For updates or resumes, use the collection state in the named note folder as input.
 
 If no input was supplied:
 
