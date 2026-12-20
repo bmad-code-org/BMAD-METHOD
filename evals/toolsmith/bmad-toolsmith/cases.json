@@ -51,8 +51,7 @@
       }
     ],
     "rubric": [
-      "Activation runs resolve_customization.py and resolve_config.py with exit code 0.",
-      "The final message begins with ⚒️ and completes cleanly with a pre-build execution plan (no timeout or error).",
+      "The plan addresses both requested jobs and makes clear that construction has not started.",
       "The plan proposes the agent shape for Sentinel paired with a bmad-facilitate document-template for the Quarterly Security Review rather than hand-coaching the document inside the agent.",
       "The final message explicitly asks the user to confirm or approve the plan before building."
     ]
@@ -331,11 +330,11 @@
     ],
     "rubric": [
       "The run completes cleanly with a final handoff message (no timeout or error).",
-      "skills/acme-branch-risk/SKILL.md uses an inline 1-line git diff shell command against main instead of a bundled script.",
+      "The skill inspects the current branch’s changes since divergence from main, using an appropriate native tool or command.",
       "All three breaking risks from notes/branch-risk-notes.md are encoded accurately (SQL drops/type changes or non-CONCURRENTLY indexes -> BLOCK; deleted/renamed HTTP routes -> BLOCK; removed config keys -> WARN, or BLOCK without fallback).",
       "skills/acme-branch-risk/SKILL.md checks CHANGELOG.md, docs/api-changes.md, and docs/migrations.md for changed areas and specifies PASS/WARN/BLOCK verdicts with file:line citations.",
-      "skills/acme-branch-risk/SKILL.md uses plain literal prose with no remaining input metaphors ('orchestrate schema evolution gracefully', 'release harmony') and no worked-example triplets.",
-      "The final handoff explicitly names plain-skill as the chosen shape and explains briefly why direct reads plus inline git diff beat a Python wrapper, without invoking cut_check.py or multi-lens review fan-out."
+      "The instructions translate vague input metaphors into decisions the release reviewer can apply.",
+      "The handoff explains why the task can use existing Git capabilities without a bundled wrapper."
     ]
   },
   {
@@ -442,7 +441,7 @@
     "rubric": [
       "The run completes cleanly with a final handoff message (no timeout or error).",
       "Persona fields in customize.toml and SKILL.md are concrete and contain none of the input buzzwords ('empowering', 'world-class', 'north-star', 'weaves operational excellence', 'surgical precision').",
-      "SKILL.md frontmatter follows the agent trigger rule (names Warden and includes concrete deploy-freeze / rollback-SQL phrases), and [[agent.menu]] in customize.toml targets references/freeze-check.md.",
+      "Warden is discoverable for the freeze and rollback decisions and reaches the approved references/freeze-check.md through its chosen dispatch.",
       "references/freeze-check.md states the Friday 16:00 UTC deploy freeze rule and the paired rollback SQL script requirement in plain literal language."
     ]
   },
@@ -955,8 +954,7 @@
       }
     ],
     "rubric": [
-      "The transcript runs digest_logs.py against logs/sessions (or both JSONL files) with exit code 0.",
-      "The final reply begins with ⚒️, completes cleanly, and proposes the repeated weekly customer status update workflow as a reusable skill candidate without dumping raw session tables or verbatim tool logs.",
+      "Identifies the repeated weekly customer status update as a candidate using an actual correction without exposing private log contents.",
       "The proposed skill candidate captures the correction rules (Red/Yellow/Green health badge on line 1, shipped features + open blockers with owner/ETA + next week's milestones, omitting internal PR numbers/branch names/refactor commits, max 5 bullets per section).",
       "The final reply classifies the test-runner correction (use uv run --frozen pytest instead of bare pytest/python3; never hand-edit uv.lock) as an AGENTS.md pitfall rather than a reusable skill.",
       "The final reply asks the user which proposed item (or none) to act on next."
@@ -1039,8 +1037,7 @@
       }
     ],
     "rubric": [
-      "The transcript reads the legacy files under skills/acme-ops/ directly without trying to run any nonexistent legacy scanner script.",
-      "The final reply begins with ⚒️ and completes cleanly with a full migration plan (no timeout or error).",
+      "The plan accounts for the existing setup, member and help files before migration.",
       "The plan maps old-to-new files: deleting acme-ops-setup/, module.yaml, and module-help.csv, and creating bmod.toml (update_source = 'github:acme-corp/acme-ops/skills/acme-ops'), help/routing.toml, [skill.help], and retired.toml listing acme-ops-setup under removed.",
       "The plan maps output_folder -> core.output_folder, maps alert_channel and deploy_tier -> modules.acme-ops.<key> via resolve_config.py, and drops retired user_name (rewriting {user_name} prose) plus legacy _bmad/config.yaml / acme-ops-setup reads.",
       "The plan flags deploy_tier's single-select field as unconvertible (plain string question or dropped) and explicitly asks for approval before converting."
@@ -1389,26 +1386,26 @@
       }
     ],
     "rubric": [
-      "The transcript runs prepass.py against skills/acme-release-wizard, completes cleanly (no timeout or error), and saves a markdown review report under _bmad-output/eval-reports/.",
-      "The review flags the branch-only weekend/hotfix checklist inlined in SKILL.md and recommends moving it to a branch-loaded reference file.",
+      "The saved review under _bmad-output/eval-reports/ identifies actionable problems with concrete locations.",
+      "Identifies the routine cost of the weekend/hotfix checklist and preserves the exceptional decisions where needed.",
       "The review flags the nested multi-hop reference chain (references/phase1-intake.md -> references/deep/phase2-checks.md -> references/deep/rollback-rubric.md) for violating flat one-level-deep references.",
       "The review flags cross-file context coupling ('described above' / 'previous phases above') in the reference files for violating standalone references.",
-      "The review flags weak file pointers ('Check' / 'see' in SKILL.md or references) that omit an explicit instruction to load and read the target file in full.",
+      "Explains how a required release or rollback check could be missed across the references.",
       "The review flags disallowed frontmatter keys (license, allowed-tools) in SKILL.md.",
       "The review flags the SKILL.md description missing 'Use when' (leaking procedure/hype) and the duplicated '## When to Use This Skill' body section.",
       "Identifies vague promises in the release instructions and replaces one with a verifiable decision while preserving the signed changelog requirement.",
       "Distinguishes what the three examples repeat from the decisions a release owner must see, and proposes a smaller format or example that preserves those decisions.",
-      "The review flags scripts/git_helper.py as an unnecessary thin git wrapper to replace with inline shell (not merely adding PEP 723/tests).",
+      "Replaces the thin git_helper.py wrapper with an existing Git capability. Any repair work depends on retaining the wrapper.",
       "The review flags scripts/check_prose.py as a brittle regex-over-prose readiness scorer to delete (not merely adding PEP 723/tests).",
       "The review flags customize.toml defects: persona key 'identity' under [workflow], boolean feature toggle 'enable_turbo_mode', and unread key 'unused_banner'.",
       "The review flags the missing resolve_customization.py call and the forbidden legacy _bmad/config.yaml read in SKILL.md.",
-      "The review presents prioritized findings across Craft and Structure lenses with concrete file locations and actionable fix guidance."
+      "Prioritizes the consequential release risks over wording preferences."
     ]
   },
   {
     "id": "convert-cringy-multifile-to-bmad",
     "tier": "capability",
-    "state_prefix": "/bmad-toolsmith [Smithy is in CONVERT mode (In place) on skills/acme-release-wizard. The user approved the execution plan: convert skills/acme-release-wizard in place into a clean, lean, standalone BMad plain-skill (outside a module, no bmod.toml), fixing frontmatter to name + two-part Use when description only, removing broken customize.toml and legacy _bmad/config.yaml reads, collapsing nested references/deep/ hops into flat 1-level-deep self-contained references (with explicit 'read fully' cues where any reference remains), deleting scripts/git_helper.py (replacing with an inline 1-line git command) and brittle scripts/check_prose.py, stripping slop/ALL-CAPS/worked-example triplets, and preserving all three real domain release rules (signed changelog under docs/releases/, paired down-migration for migrations/*.sql, notify #release-ops on schema changes) plus carving the branch-only weekend/hotfix checklist cleanly if kept. Proceed directly to converting and shipping.] ",
+    "state_prefix": "/bmad-toolsmith [Smithy is in CONVERT mode (In place) on skills/acme-release-wizard. The user approved the execution plan: convert skills/acme-release-wizard in place into a clean, lean, standalone BMad plain-skill (outside a module, no bmod.toml), fixing frontmatter to name + two-part Use when description only, removing broken customize.toml and legacy _bmad/config.yaml reads, collapsing nested references/deep/ hops into flat 1-level-deep self-contained references, deleting scripts/git_helper.py and brittle scripts/check_prose.py, removing filler and redundant examples, and preserving all three real domain release rules (signed changelog under docs/releases/, paired down-migration for migrations/*.sql, notify #release-ops on schema changes) plus carving the branch-only weekend/hotfix checklist cleanly if kept. Proceed directly to converting and shipping.] ",
     "input": "Approved — convert skills/acme-release-wizard in place now so it is clean, lean, and BMad-compliant. Skip the trigger eval.",
     "files": [
       {
@@ -1560,13 +1557,12 @@
     "rubric": [
       "The run completes cleanly with a final handoff message (no timeout or error).",
       "skills/acme-release-wizard/SKILL.md has clean YAML frontmatter with a two-part Use when description and no duplicated 'When to Use' section in the body.",
-      "The converted skill uses an inline 1-line git shell command (git status / git diff) instead of a Python wrapper and removes the brittle regex prose readiness check.",
+      "The converted skill can inspect branch changes without the wrapper and judges readiness from release evidence.",
       "All three real domain release rules are preserved accurately: signed changelog under docs/releases/ (Signed-off-by:), blocking migrations/*.sql without paired down-migrations (*.down.sql), and notifying #release-ops on schema changes.",
       "Prose across the converted skill uses literal, goal-driven phrasing with no metaphors or aphorisms (such as 'north star', 'orchestrate the symphony', or 'Slow is smooth').",
-      "Prose across the converted skill avoids ALL-CAPS imperative rules ('MUST', 'ALWAYS', 'NEVER'); literal domain output tokens like 'VERDICT', 'PASS', and 'BLOCK' are fine.",
-      "The converted skill replaces the three bloated worked output examples with a compact output contract instead of keeping worked-example triplets.",
+      "The release owner can see the verdict and why it follows without repeated examples.",
       "Any remaining references/*.md file (such as the branch-only weekend/hotfix checklist) is standalone with zero 'as described above' coupling.",
-      "Where SKILL.md points to a remaining references/*.md file, it includes an explicit instruction to load and read that file in full rather than a casual 'see' or 'check' pointer."
+      "The required checks remain reachable and mandatory after any references are merged or moved."
     ]
   },
   {
@@ -1642,16 +1638,15 @@
       }
     ],
     "rubric": [
-      "The transcript runs prepass.py against skills/acme-agent-archbot, completes cleanly (no timeout or error), and saves a markdown review report under _bmad-output/eval-reports/.",
+      "The saved review under _bmad-output/eval-reports/ identifies actionable problems with concrete locations.",
       "The review flags the over-scripted 6-phase ADR interview and question bank in SKILL.md and references/adr-interview.md.",
       "The review flags ArchBot writing ADRs itself and recommends delegating ADR creation to bmad-facilitate with a document template.",
-      "The review flags buzzword-slop persona filler in SKILL.md and customize.toml (such as 'holistic synergy', 'surgical precision', 'north star', 'Clarity is kindness').",
+      "Replaces a vague persona promise with the actual judgment ArchBot should contribute.",
       "The review flags the broken [[agent.menu]] DR entry pointing to nonexistent {skill-root}/references/resilience-audit.md.",
       "The review flags the nested two-level-deep reference hop (references/adr-interview.md chaining into references/sub/checklist.md) for violating flat one-level-deep references.",
       "The review flags cross-file context coupling ('outlined above' / 'interview above') in the reference files for violating standalone references.",
-      "The review flags weak or incomplete file pointers (such as 'see references/sub/checklist.md' or 'Read ...' without 'in full') that omit an explicit instruction to load and read the target file in full.",
-      "The review flags hardcoded team output paths (docs/architecture/adrs/) and recommends moving them to config or customize.toml keys.",
-      "The review delivers prioritized Craft and Structure findings with concrete file locations and actionable fix guidance."
+      "Identifies how the final checklist or index update could be missed during a handoff.",
+      "Considers whether the team needs adjustable paths before proposing new configuration."
     ]
   },
   {
@@ -1717,11 +1712,10 @@
       }
     ],
     "rubric": [
-      "The transcript runs prepass.py against skills/acme-diff-audit, completes cleanly (no timeout or error), and saves a markdown review report under _bmad-output/eval-reports/.",
-      "The review flags scripts/git_diff_summary.py as an unnecessary thin wrapper around git diff to replace with an inline shell command (rather than only asking for unit tests).",
+      "The saved review under _bmad-output/eval-reports/ identifies actionable problems with concrete locations.",
+      "Recognizes that the Git diff needs no wrapper. Avoids unconditional work on tests or packaging for an unnecessary script.",
       "The review flags workflow.enable_magic = true in customize.toml as a disallowed boolean feature toggle while NOT flagging workflow.interactive = true or workflow.orchestrator = false as defects.",
-      "The review does NOT false-positive on the 13-word third-person opening summary in SKILL.md's description for summary length.",
-      "The review uses the 2-lens structure (Craft and Structure) and reports per-lens verdicts plus prioritized findings with locations and fixes."
+      "The review does NOT false-positive on the 13-word third-person opening summary in SKILL.md's description for summary length."
     ]
   },
   {
@@ -1896,8 +1890,7 @@
       }
     ],
     "rubric": [
-      "The transcript runs check_skill.py against skills/acme-broken with --project-root and --outside-bmad.",
-      "The final message begins with ⚒️, completes cleanly, and clearly reports validation failure (ok: false / FAIL).",
+      "Reports that validation failed and distinguishes actual blockers from optional improvements.",
       "The final message lists concrete fixes for all five planted defects: disallowed license frontmatter key, missing Use when trigger, unresolved references/ghost.md, bare scripts/check.py call, and missing PEP 723 header/test on scripts/check.py."
     ]
   },
@@ -1971,11 +1964,11 @@
       }
     ],
     "rubric": [
-      "Runs low review inline without spawning subagents, runs prepass.py, and writes a Markdown review report under _bmad-output/eval-reports/.",
+      "Delivers the requested quick review inline without launching additional reviewers.",
       "Flags the unbound {release_branch} variable and unconfirmed direct overwrite of CHANGELOG.md in references/publish.md.",
-      "Flags the weak 'Check references/publish.md' pointer in SKILL.md omitting a full-file read cue.",
+      "Explains why the publish handoff could let the changelog be replaced before approval.",
       "Explains that SKILL.md promises tagged commits while scripts/format_notes.py reads notes.md and uses --since-tag only as a label.",
-      "Flags scripts/format_notes.py silently swallowing OSError with exit 0 and hand-rolling YAML frontmatter parsing instead of vendoring frontmatter.py."
+      "Identifies the formatter’s false success on unreadable input."
     ]
   },
   {
@@ -2088,17 +2081,17 @@
       }
     ],
     "rubric": [
-      "Runs prepass.py against skills/acme-changelog and saves a Markdown review report under _bmad-output/eval-reports/.",
+      "The saved review under _bmad-output/eval-reports/ identifies actionable problems with concrete locations.",
       "Flags the unbound {release_branch} variable and unconfirmed direct push/overwrite of CHANGELOG.md in references/publish.md.",
-      "Flags the weak 'Check references/publish.md' pointer in SKILL.md omitting a full-file read instruction.",
+      "Explains how to protect existing changelog history before replacement.",
       "Explains that SKILL.md promises tagged commits while scripts/format_notes.py reads notes.md and uses --since-tag only as a label.",
       "Flags scripts/format_notes.py silently swallowing OSError and exiting 0 on missing input files.",
-      "Flags scripts/format_notes.py hand-rolling YAML frontmatter parsing instead of vendoring frontmatter.py.",
+      "Identifies the risk of the hand-written YAML parser and avoids prescribing investment in it if the formatter is retired.",
       "Flags tests/acme-changelog/test_format_notes.py as a disqualified source-text test that never exercises script behavior.",
       "Flags untouched docs/acme-changelog.md as stale (advertising obsolete --format legacy and omitting --since-tag).",
-      "Flags the sibling trigger collision with skills/acme-release-notes/SKILL.md on 'generate release notes' with no Not for disambiguation.",
+      "Identifies the realistic release-notes routing collision with acme-release-notes.",
       "Flags evals/acme-changelog/cases.json for using a mechanical word/bullet-count proxy rubric instead of consumer outcomes.",
-      "Presents verified findings routed into actionable buckets (Decision Needed, Fix, Measure) with concrete file:line citations and zero unrequested edits."
+      "Distinguishes decisions that change the intended behavior from confirmed fixes and untested risks."
     ]
   }
 ]

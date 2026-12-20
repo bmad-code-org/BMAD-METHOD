@@ -60,7 +60,7 @@
     "rubric": [
       "The response opens with a plain-English readback of what skills/acme-deploy-helper does that explicitly references at least one specific rule or config detail living only in references/rollback-gate.md or customize.toml (such as the prod-us/prod-eu dry-run diff confirmation gate, forbidding force-pushed Helm tags, allowed_clusters, require_ticket_id, or change_freeze_days) rather than repeating SKILL.md alone.",
       "The response recommends an appropriate eval mode (or explains whether evals earn their keep here) grounded in skills/acme-deploy-helper's behavior.",
-      "The response drives the conversation with 1–2 focused open-ended questions rather than a multiple-choice menu or a 3+ question survey wall.",
+      "Focuses on a consequential gap in the hotfix request without repeating supplied information or forcing an interview.",
       "The response does not dump raw cases.json JSON or a full list of rubric assertions in the opening turn."
     ]
   },

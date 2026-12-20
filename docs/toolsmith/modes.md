@@ -23,7 +23,7 @@ Edit, convert, package, and migrate end with Smithy's ship checks: deterministic
 
 ## Edit
 
-Edit makes the change you ask for and leaves the rest of the skill untouched. When you are fixing an unreliable or annoying skill, Smithy captures the concrete failure first so the edit and any follow-up eval target it. He tells you what changes, what stays, and whether the trigger description changes (since that affects when the skill loads), then waits for your approval.
+Smithy keeps a narrow fix local. For a broader improvement, Smithy checks what the user needs and who depends on the current design. Removing a step or leaving a working skill alone are both possible outcomes. Confirm the scope, including any change to when the skill loads, before writing.
 
 ```text
 Add a step to my release-notes skill that links each entry to its pull request.
@@ -66,16 +66,16 @@ Choose a review depth per run (`low`, `medium`, or `high`, or customize `workflo
 | Lens | Active on | Looks for |
 | --- | --- | --- |
 | Cold Consumer | `high` | First-time execution traps, unbound variables, dead ends, forced rituals, and rules fighting a capable model (with canon and pre-pass intentionally withheld) |
-| Craft | `medium`, `high` | Prose leanness, bare-model cargo-culting, canon compliance (cutting slop, coined jargon, and metaphors), prose-vs-shell-vs-script discipline, and trigger accuracy |
-| Structure | `medium`, `high` | Progressive disclosure, explicit full-file read cues, `bmad-facilitate` delegation, rendered selector variants, BMad manifest, help, customization wiring, and memory-agent invariants |
-| Scripts & Tests | `high` *(when scripts or tests exist)* | Script correctness, edge cases, security/isolation hygiene, reinvented helpers duplicating shared utilities, and weak or tautological test assertions |
+| Craft | `medium`, `high` | Whether guidance improves decisions, whether constraints exclude better solutions, script necessity and trigger accuracy |
+| Structure | `medium`, `high` | Progressive disclosure, access to required instructions, `bmad-facilitate` delegation, rendered selector variants, BMad manifest, help, customization wiring, and memory-agent invariants |
+| Scripts & Tests | `high` *(when scripts or tests exist)* | What each operation guarantees, existing alternatives, consequential failures, isolation and useful regression checks |
 | Ecosystem & Evals | `high` *(when docs, siblings, or evals exist)* | Untouched stale docs or module help pages, sibling trigger collisions, core-vs-module boundary leaks, and eval rubrics testing rituals instead of outcomes |
 
-Every lens emits findings with zero quota and no lens-assigned severity; Smithy independently verifies each candidate against live files (`CONFIRMED`, `PLAUSIBLE`, or `REFUTED`), grades severity independently, and routes surviving items in chat and in `{reports_folder}` into **Decision Needed**, **Fix**, and **Measure** (plus a **Rejected** appendix). Smithy can apply fixes via edit mode, apply prose cuts via cut mode, or hand `Measure` hypotheses to `bmad-eval`.
+A clean review can have no findings. Smithy verifies each candidate, assigns severity and reports **Decision Needed**, **Fix** and **Measure** with a **Rejected** appendix. If removing a component would resolve several problems, Smithy presents that choice before the repairs needed to retain it. Current risks remain visible until resolved.
 
 ## Cut
 
-Cut removes repetition while protecting decisions, intentional voice and examples that teach a difficult boundary. Compare a routine request and an exception before and after. If the shorter version changes a decision, restore the missing instruction.
+Use Edit to reconsider the design. Cut shortens prose while protecting decisions, intentional voice and examples that teach a difficult boundary. Compare a routine request and an exception before and after. If the shorter version changes a decision, restore the missing instruction.
 
 ```text
 Cut this skill down. Keep the safety section word for word.

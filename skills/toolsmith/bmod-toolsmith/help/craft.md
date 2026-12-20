@@ -9,9 +9,10 @@ related: [toolsmith/shapes, toolsmith/modes-and-approaches, bmad-eval/evals]
 
 ## Progressive disclosure & prose
 
-- Budget what **one run loads**, not total repo bytes. Keep `SKILL.md` focused on what every run needs; move branch-only procedures into flat `references/` loaded on demand (`one level deep` — a reference never loads another).
+- Ask what you would build today. Keep what helps a real consumer and give the model room to adapt. Check dependencies before removing existing steps, scripts or settings.
+- Budget what one run loads. Keep shared instructions in `SKILL.md` and load branch guidance on demand.
 - Preserve required sources, output shape, consent, recovery and stop conditions. Measure uncertain improvements on a real decision and a boundary case. Treat sentence count and voice as editorial choices.
-- Apply pragmatic ASD-STE100 clarity inside prompts (active voice naming the actor, direct verbs over nominalizations, concrete bounds over `gracefully`/`as needed`, explicit nouns over ambiguous `it`/`this`) and observable EARS-style triggers (`When`/`While`/`If`) on hard failure rules without forcing `shall` across whole skills. Recommend full EARS + pragmatic ASD-STE100 as the output contract for skills that emit specs, requirements, or policies — never for narrative or creative outputs.
+- Explain surprising constraints. Order dependent actions. Use the user’s domain language and examples that teach a meaningful distinction.
 
 ## Descriptions & triggers
 
@@ -21,11 +22,7 @@ related: [toolsmith/shapes, toolsmith/modes-and-approaches, bmad-eval/evals]
 
 ## Scripts vs. prose
 
-Climb three rungs only as high as the job requires:
-
-1. **Goal-only prose:** For routine file reads, code searches, or repo test runs, state the goal and let the model pick native tools or shell.
-2. **Inline 1-line shell command:** When exact flags or output shape prevent drift or wasted turns (`git diff --stat`, `gh pr view --json`, `rg`, `jq`), put the exact one-line command directly in prose with zero script maintenance.
-3. **Bundled PEP 723 Python script (`scripts/*.py`):** Bundle a Python 3.11+ script (`--help`, JSON stdout, non-zero exit with reason, `unittest` under `tests/`, zero hardcoded model IDs) only when exact machine transforms, strict cross-machine/CI contracts, large-scale fan-out, or repeated non-trivial helper code beat prose and shell. Never wrap simple CLIs or regex-parse semi-structured prose.
+Let the model choose native tools for routine work. Supply an inline command when exact flags matter. Check existing tools before bundling code for reliable state changes, exact transforms or recurring work at scale. A useful one-off helper can stay temporary.
 
 When a skill script reads or writes YAML frontmatter, copy Toolsmith's `frontmatter-template.py` into `scripts/frontmatter.py` unchanged and import sibling `frontmatter`. Run skill scripts via `uv run "{skill-root}/scripts/<name>.py"` and runtime scripts via `uv run "{project-root}/_bmad/scripts/<name>.py"`; never bare `scripts/` or `python3`.
 

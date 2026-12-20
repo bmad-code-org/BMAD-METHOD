@@ -12,9 +12,9 @@ Run `check_skill.py`:
 uv run "{skill-root}/scripts/check_skill.py" "{target}" --project-root "{project-root}" --run-tests
 ```
 
-Add `--outside-bmad` for third-party source, even when its name starts with `bmad-`. Fix errors until clean, stopping after three failed attempts on one finding to ask the user. For scaffolds use `--draft` instead of `--run-tests`, keep `[TODO:` markers visible, label the result unfinished and stop before installation. A source check alone establishes neither runtime discovery nor activation.
+Add `--outside-bmad` for third-party source, even when its name starts with `bmad-`. Before repairing a flagged component, check whether the approved design needs it. Resolve errors, stopping after three failed attempts on one finding to ask the user. For scaffolds use `--draft` instead of `--run-tests`, keep `[TODO:` markers visible, label the result unfinished and stop before installation. A source check alone establishes neither runtime discovery nor activation.
 
-From its JSON, verify `bmod_kind` matches the approved registration (`skill`, `record`, `record+skill`, or `none`); on a mismatch, load and read `shapes/module/shape.md` in full to fix it. Fix clear advisories (`customize_findings`, `help_findings`, `long_paragraphs`, `repeated_passages`, `toml_errors`) and note `skill_md_tokens` and `description_chars`.
+From its JSON, verify `bmod_kind` matches the approved registration (`skill`, `record`, `record+skill`, or `none`); on a mismatch, load and read `shapes/module/shape.md` in full to fix it. Inspect advisories for actual reader cost or broken behavior. Length and repetition alone do not require edits.
 
 When `init_findings` includes `memory-script-stale`, diff the local helper against the template. Preserve intentional changes and get approval before replacing it.
 
@@ -25,7 +25,7 @@ Skip only for scaffolds with `[TODO:` markers, package, or migrate. Run this che
 - **Single-file skill, routine edit, or small skill (1–3 small files):** load and read `canon.md` and `lenses/standards.md` in full, then review written or edited files inline against them (for edits, touch only files changed by `modes/edit.md`).
 - **Larger multi-file build or conversion:** run at most one fresh reviewer subagent with `canon.md`, `lenses/standards.md`, the `check_skill.py` JSON, and `{target}` to flag high-signal craft, structure, script-ladder, or trigger defects (run inline if subagents are unavailable).
 
-Apply behavior-preserving fixes directly (repetition, unclear instructions, broken disclosure). Confirm behavior, persona or plan changes first. Treat changes to public settings and scripts as compatibility decisions.
+Apply clear behavior-preserving fixes directly. Leave a sound draft alone. Confirm behavior, persona or plan changes first. Treat changes to public settings and scripts as compatibility decisions.
 
 Do not create a `<before>` copy, run `cut_check.py`, launch per-file Checkers, or fan out review lenses here — those belong to `modes/cut.md` and `modes/review.md`.
 

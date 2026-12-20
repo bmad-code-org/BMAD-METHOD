@@ -9,9 +9,9 @@ related: [bmad-eval/evals, toolsmith/craft]
 
 ## Case design and tiers
 
-- **Read the full skill and align first:** Inspect every skill file (`SKILL.md`, references, modes, shapes, assets, config, linked module templates/help, script `--help`, and existing `evals/`), hold a short open-ended conversation to pick the right mode and real failure modes, and confirm a compact coverage plan before writing `cases.json` or `triggers.json`.
-- **Error analysis and messy fixtures:** Start from real failing traces using open coding then axial coding so cases target observed defects; use messy, realistic, and adversarial fixtures rather than tidy synthetic prompts.
-- **Capability and regression tiers:** Tag stretch targets as `capability` and settled invariants as `regression`, graduating saturated capability cases (`pass^k == 1.0`) into regression gates so suites keep measuring headroom.
+- Map the whole skill for a new suite. For a focused change trace the affected paths and consumers. Agree on coverage before writing cases or triggers.
+- Start with actual failures and one healthy control. Check that the rubric accepts an unexpected solution that meets the user’s requirements.
+- Use `capability` to explore and `regression` to protect important obligations. When a case always passes, keep what matters, combine duplicates or retire obsolete checks.
 - **One atomic outcome per check:** Split multi-part assertions so partial regressions stay visible; grade final outcomes rather than tool trajectories, reserving trajectory checks strictly for hard safety invariants like read-only rules or approval gates.
 
 ## Isolation, execution, and reliability
@@ -28,6 +28,6 @@ related: [bmad-eval/evals, toolsmith/craft]
 
 ## Safe hill-climbing
 
-- **Lock calibrated rubrics, split train/holdout, and gate on Pareto cost:** Freeze assertions only after first-run calibration, keep edits only on held-out quality lift without dominated cost inflation (`aggregate_benchmark.py`), and skip unsupervised multi-round loops on small (`n < 15`) or subjective suites.
+- Freeze calibrated criteria and reserve fresh examples. Test one change, including removal. Compare user effort and maintenance alongside measured quality, time and tokens. Keep the original when the evidence is weak. Avoid unattended optimization on subjective or small suites (fewer than 15 cases).
 
 Use scripted follow-ups for corrections and `fresh` sessions for installed behavior. Check the final replies in `turns.json` against the raw transcript if a harness mixes progress with answers. Keep warm pooling for independent single-turn questions. Report verified passes over planned attempts. Leave truncated evidence unresolved. A single repeat is a smoke check. Keep final transfer cases separate from candidate selection.

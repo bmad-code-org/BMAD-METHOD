@@ -28,9 +28,9 @@ A manual judge follows the same evidence contract. Return the verdict for import
 
 1. **Read the transcript.** Use available tool events or workspace artifacts to verify explicit invariants. When the evidence cannot establish an outcome, return `"passed": null` and `"insufficient_evidence": true` with the gap. Plain text alone cannot prove which tools ran.
 2. Inspect the supplied artifact contents and turn evidence. If the runner omitted the needed portion, identify the gap. A filename alone does not demonstrate content.
-3. **Evaluate each expectation independently.** Focus on final outcomes and content fidelity. Only check tool trajectories when the rubric explicitly guards a hard safety invariant (read-only enforcement, approval gate before mutation, forbidden side effect, or required skill handoff).
+3. **Evaluate each expectation independently.** Accept any approach that satisfies the criterion, including a better solution the author missed. Enforce explicit methods, handoffs, formats and safety boundaries where required.
 4. **Record evidence and confidence before deciding pass or fail.** Quote specific lines, file paths, or event indices and assign a calibrated `confidence` score (`0.0` to `1.0`) first, then set `passed`. Producing concrete evidence before the boolean prevents post-hoc rationalization.
-5. **Critique the rubric.** Flag `weak` assertions that a clearly wrong output would pass, and list material `uncovered` wins or defects that no check tested.
+5. **Critique the rubric.** In `weak` flag both bad outputs that pass and valid alternatives a criterion excludes. Record material `uncovered` wins or defects. Keep the current verdict faithful to the frozen criteria.
 6. Return the requested JSON for the runner to save. Leave the attempt untouched.
 
 ## Output schema

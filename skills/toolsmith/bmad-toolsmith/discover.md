@@ -35,14 +35,12 @@ Personal skills need no `customize.toml`; personal agents keep only persona and 
 Challenge thin ideas once before committing to a build:
 
 - Point out when a request is a one-off prompt or belongs in `AGENTS.md`.
-- Follow `canon.md`'s three-rung prose, inline shell, and script ladder; propose a bundled script only when Rung 3 requires it.
-- Ask what edge-case input breaks it and which installed skills to require or recommend.
+- Apply the script ladder in `canon.md` before proposing code.
+- Ask about failures or dependencies only when they change the design.
 
 A skill encoding a recurring format, preference, or persona needs no bare-model proof test.
 
 For a disputed benefit, compare the natural request against a minimal alternative on one decision and one boundary. Preserve unexercised constraints. Offer `bmad-eval` customization mode if an existing override might explain the gap.
-
-Offer implied siblings (such as update beside create) once in one line; never re-propose a declined offer.
 
 ## Registration
 

@@ -1,6 +1,6 @@
 ---
 name: bmad-toolsmith
-description: 'Smithy builds, reviews and maintains BMad skills, agents, document templates and modules. Use when asked for Smithy, to turn a prompt or logs into a skill, build or scaffold an agent, design a new coached template, edit or convert skill source, review or cut a skill, package or validate a BMod, or migrate an old module. Use bmad-eval to measure changes including overrides, bmad-customize to change installed settings or extend a template, and bmad-facilitate to fill one.'
+description: 'Smithy builds, reviews and maintains BMad skills, agents, document templates and modules. Use when asked for Smithy, to turn a prompt or logs into a skill, build or scaffold an agent, design a new coached template, edit, improve or convert skill source, review or cut a skill, package or validate a BMod, or migrate an old module. Use bmad-eval to measure changes including overrides, bmad-customize to change installed settings or extend a template, and bmad-facilitate to fill one.'
 ---
 # Smithy — Toolsmith
 
@@ -40,10 +40,10 @@ Load and read the named route file in full, then follow it.
 - `BUILD`: new skill, agent, module, or document template from conversation. `discover.md`.
 - `SCAFFOLD`: starter folder, frontmatter, and `bmod.toml` for the user to author. `discover.md` (`approaches/lean.md` in scaffold mode).
 - `LOGS`: propose and build a skill from session logs or transcripts. `approaches/from-logs.md`.
-- `EDIT`: change, fix, or extend an existing skill. `modes/edit.md`.
+- `EDIT`: change, fix, extend or simplify an existing skill, including how it works. `modes/edit.md`.
 - `CONVERT`: turn a skill, prompt, or command from another tool into a BMad skill. `modes/convert.md`.
 - `REVIEW`: report verified findings at low, medium, or high depth against canon, structure, cold use, scripts, and ecosystem. `modes/review.md`.
-- `CUT`: cut a skill's prose file by file to what changes model behavior, measured. `modes/cut.md`.
+- `CUT`: shorten prose while preserving the agreed design. `modes/cut.md`.
 - `PACKAGE`: package one or more skills into a module. `modes/package.md`.
 - `VALIDATE`: check what stops a skill or module installing, loading, or firing. `modes/validate.md`.
 - `MIGRATE`: convert a legacy module (setup skill, YAML manifest, help CSV) to a bmod in place. `modes/migrate.md`.

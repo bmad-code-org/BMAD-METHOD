@@ -25,9 +25,9 @@ Treat every lens candidate as an unverified claim. Keep `{target}` and `{project
 Assign severity independently to each surviving (`CONFIRMED` or `PLAUSIBLE`) finding by single-occurrence impact, ignoring any ranking implied by a lens:
 
 - **`critical`:** Blocks installing, loading, or running; corrupts state or memory; leaks secrets; or misleads into destructive action.
-- **`high`:** Broken path or render error, script bug or security flaw, unpinned test regression, multi-hop disclosure break, contradictory rule or execution dead end, broken customization wiring, or missing `Use when` / severe trigger collision.
+- **`high`:** Broken path or render error, script bug or security flaw, unprotected consequential regression, multi-hop disclosure break, contradictory rule or execution dead end, broken customization wiring, or missing `Use when` / severe trigger collision.
 - **`medium`** — evidence that a reader can miss a required action, rely on stale help, lose coverage or duplicate a maintained implementation.
-- **`low`:** Localized clarity, wording polish, or minor advisory improvement backed by a specific rule or reader cost.
+- **`low`:** A small, concrete reader or maintenance cost.
 
 ## 3. Clean-Slate Gap Sweep (`high` only)
 
@@ -37,11 +37,11 @@ Its sole job: hunt for material cross-cutting interactions missed across files, 
 
 ## 4. Deduplicate and Route
 
-Group surviving findings only when the exact same root cause produced them (joining originating lens IDs with `+`), ordered by severity (`critical` → `low`, `CONFIRMED` before `PLAUSIBLE`). Route each root-cause finding into one bucket:
+Group by root cause and retain contributing lens IDs. If removal would resolve several findings, lead with that decision and keep repairs conditional. Report any current harm until resolved. Order by severity, confirmed first. Route each finding once.
 
 - **`decision-needed`:** `CONFIRMED` finding whose fix changes behavior, persona, public surface, or design intent; include one-line options plus a recommended option and reason.
-- **`fix`:** `CONFIRMED` unambiguous defect (broken path, script bug, test gap, stale doc/help, unused config key, read-cue, slop, or structural defect).
-- **`measure`:** `PLAUSIBLE` behavioral, trigger, bare-model-lift, or prose-cut hypothesis (preserving `proposed_smallest` and `predicted_delta` on cut proposals) paired with its settling `bmad-eval` check.
+- **`fix`:** `CONFIRMED` defect with a clear remedy within the existing design.
+- **`measure`:** `PLAUSIBLE` behavioral, trigger, simplification or bare-model-lift hypothesis (preserving `proposed_smallest` and `predicted_delta` on cut proposals) paired with its settling `bmad-eval` check.
 
 Keep every `REFUTED` item in a compact `Rejected` appendix quoting its disproving `file:line` or reason.
 

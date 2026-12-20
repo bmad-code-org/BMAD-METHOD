@@ -16,8 +16,8 @@ Loop with the `bmad-eval` skill on `{target}`:
 
 1. Review first outputs with the user. Retain important easy checks as regressions. Calibrate `judge.md` to failures and acceptable differences before freezing the rubric.
 2. Run `--runs 3` (or higher) and judge progress by paired per-case deltas, `pass@k` versus `pass^k`, and quality-versus-cost Pareto position rather than raw averages.
-3. Inspect transcripts for retries, stalling, misapplied conditions, or repeated helpers; change one rule at a time with its reason, verify lift in `variant` mode on held-out cases, and drop edits that add tokens without quality lift.
-4. Compare a minimal variant on both easy and consequential cases. Reserve unseen examples for one final check of the chosen version.
+3. Test one change at a time in `variant` mode, including removal of steps that constrain a successful approach. Check easy and consequential cases. Prefer the simpler option when it preserves outcomes, user effort and integrations.
+4. Check the chosen version once on unseen examples.
 
 Stop at the agreed bound, when the user accepts the result, when the bar holds across repeats or after two stalled rounds. Reassess weak checks and workflow benefits before advising simplification. Report uncovered gaps and the run folder.
 

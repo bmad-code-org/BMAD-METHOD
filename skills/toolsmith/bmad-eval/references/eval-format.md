@@ -28,7 +28,7 @@ A case is the unit of evaluation: `input` plus deterministic `checks[]`, criteri
 Field semantics:
 
 - `id`: stable identifier used as the case's folder name in the run output.
-- `tier`: optional `"regression"` (must hold at 100%) or `"capability"` (stretch target that graduates to `regression` once saturated at `pass^k == 1.0`).
+- `tier` optionally marks a protected obligation (`regression`) or a behavior under investigation (`capability`). Saturation reports repeated success. It never changes a tier automatically.
 - `input`: realistic, messy user request sent verbatim after any `state_prefix`.
 - `checks`: optional list of Tier-0 deterministic checks executed by `grade_evals.py` without an LLM call.
 - `rubric`: list of atomic expectations, each graded by an independent judge into `{text, tier, evidence, confidence, passed}` (`references/grader.md`).
@@ -191,11 +191,11 @@ uv run "{skill-root}/scripts/aggregate_benchmark.py" \
   [--cases <cases-file>] [--report-dir <dir>]
 ```
 
-`aggregate_benchmark.py` computes timing stats plus `grading` metrics (`assertion_pass_rate`, `case_pass_rate`, `pass_at_k`, `pass_pow_k`, Wilson 95% CI, and `per_case`). Passing `--cases` adds tier rollups (`regression_failures` and `saturated_capabilities`). Comparing `--baseline` and `--variant` adds `paired_delta` (`improved`, `regressed`, `tied`, mean paired delta) and a `pareto` quality-vs-cost summary flagging `"dominated"` edits that increase cost without lifting quality. Passing `--report-dir <dir>` writes a zero-server static `index.html` triage viewer (failures and disagreements sorted first) and `scoreboard.md`.
+`aggregate_benchmark.py` computes timing stats plus `grading` metrics (`assertion_pass_rate`, `case_pass_rate`, `pass_at_k`, `pass_pow_k`, Wilson 95% CI, and `per_case`). Passing `--cases` adds tier rollups (`regression_failures` and `saturated_capabilities`). Comparing `--baseline` and `--variant` adds `paired_delta` (`improved`, `regressed`, `tied`, mean paired delta) and a `pareto` summary comparing case pass rate and `pass_pow_k` with total tokens and elapsed time. Passing `--report-dir <dir>` writes a zero-server static `index.html` triage viewer (failures and disagreements sorted first) and `scoreboard.md`.
 
 ## Getting a skill to behave non-interactively
 
-Single-shot modes require the skill to complete without pausing for input. Start `input` with `Run headless.`, use the skill's own headless keyword, or supply answers in `state_prefix`. If a skill has no headless path and the prompt cannot answer its questions, either add a headless path to the skill or evaluate that interaction with a human in the loop.
+Single-shot modes require the skill to complete without pausing for input. Start `input` with `Run headless.`, use the skill's own headless keyword, or supply answers in `state_prefix`. If a skill has no headless path and the prompt cannot answer its questions, use a scripted conversation or evaluate with a human in the loop.
 
 ## Read the denominator
 

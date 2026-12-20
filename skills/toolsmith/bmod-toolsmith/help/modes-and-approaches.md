@@ -23,9 +23,9 @@ To design a new quarterly review template, start with Smithy. To add an owner se
 
 | Mode | Trigger phrases | What it does |
 |---|---|---|
-| **Edit** | "change", "fix", "extend" | Confirm source scope and preserve local behavior. Diff divergent helpers before replacing. For an installed override use `bmad-customize`, for a comparison use `bmad-eval`. |
+| **Edit** | "change", "fix", "extend", "improve" | Keep narrow fixes local. For optimization, reconsider the design and check consumers before proposing removal. Use `bmad-customize` for installed settings. |
 | **Convert** | "convert my Cursor rule / GPT / slash command / prompt" | Build beside the source by default. Before in-place replacement, validate a copy, replay a success and failure, show the results and get approval. Preserve the original if replay is blocked or behavior regresses. |
-| **Review** | "review this skill", "is this any good", "how could it be leaner" | Review a skill, module or diff at `low` (inline), `medium` (two lenses) or `high` (up to five lenses and a gap sweep). For modules check each member and the record separately. Only the report is written. Run trusted target code in a disposable copy. |
+| **Review** | "review this skill", "is this any good", "how could it be leaner" | Review a skill, module or diff at `low` (inline), `medium` (two lenses) or `high` (up to five lenses and a gap sweep). If removal is viable, distinguish that choice from repairs needed only if retained. Write only the report. Test trusted code in a disposable copy. |
 | **Cut** | "cut this skill down", "tighten this skill" | Protect rules, voice and examples that teach decisions. Check the diff with `cut_check.py` and replay a typical case and a boundary. |
 | **Package** | "package these", "make this a module" | Wraps one skill as a single-skill module or groups related skills under a module record with help and roster metadata. |
 | **Validate** | "validate", "check my skill" | Distinguish draft, source validity and installed discovery. Run trusted tests only on a disposable copy. |

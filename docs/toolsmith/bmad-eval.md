@@ -42,18 +42,18 @@ Because evals run unattended with nobody at the keyboard, the recorded CLI comma
 
 Drafting eval cases cold from `SKILL.md` tends to produce easy happy paths mirrored from headings, mechanical format checks, and criteria that share the skill author's blind spots while missing issues that only show up in real outputs. `bmad-eval` builds suites through a short conversation grounded in the full skill and calibrates them against actual runs before you trust scores.
 
-### Whole-skill alignment and coverage plan
+### Agree on coverage
 
-1. **Read the entire skill first:** `bmad-eval` inventories and reads `SKILL.md`, all `references/`, `modes/`, `shapes/`, `assets/`, `customize.toml`, `bmod.toml`, linked module templates and help files, script `--help` interfaces, and any existing `evals/` or failing transcripts. When failing traces exist, it starts with open coding and axial coding to group real failure categories.
-2. **Hold a short natural conversation:** It opens with a concise plain-English readback of what the skill does and where careless models fail, plus an honest recommendation on whether evals earn their keep and which mode fits (`variant`, `baseline`, `quality`, `trigger`, or `matrix`). Over 2–3 short open-ended turns (without multiple-choice forms or questionnaire walls), it draws out real annoyances, messy inputs, what distinguishes a genuinely useful output from a polished bad one, and which nearby requests should stay quiet.
-3. **Confirm a compact coverage plan:** Before writing `cases.json`, `triggers.json`, or fixtures, `bmad-eval` presents a scannable plain-English plan listing the chosen mode(s), 3–6 focused scenarios (one line each on the messy input and what truly matters to grade), near-miss trigger themes if relevant, and what it deliberately left out so you can pull anything back in.
+For a broad evaluation, `bmad-eval` reads the whole skill. For a focused change, it follows the affected paths and shared contracts. It checks existing cases and traces for failures and for good answers that an old rubric might reject.
+
+Tell it the decision you need to make. It recommends whether testing will help and asks about gaps that could change coverage. Before writing files, it confirms the proposed scenarios, what matters to the consumer, any routing boundaries and what it plans to leave out.
 
 ### Fixtures, tiers, and checks
 
 Each test case in `cases.json` holds an input prompt, optional `tier`, optional deterministic `checks`, criterion-anchored `rubric` items, an optional `state_prefix` to enter mid-conversation, and optional staged fixtures. See [Eval Format](../reference/eval-format.md) for the complete schema.
 
 - Include messy, realistic, and adversarial fixtures (typos, noisy files, conflicting constraints, buried rules that must survive edits) so cases test real judgment.
-- Tag stretch cases as `capability` and settled invariants as `regression`; when a capability case passes every repeat reliably (`pass^k == 1.0`), graduate it to `regression` and add harder cases.
+- Use `capability` for an open question and `regression` for an important obligation. If a case always passes, decide whether to keep it, combine it with another or retire it. A harder case needs a real user need.
 - Put machine-verifiable invariants in Tier-0 `checks` (file existence, content patterns, unchanged fixtures, workspace mutation checks, validation commands) and put craft, grounding, and judgment in atomic `rubric` assertions without word-count or line-count proxies.
 - Grade final outcomes rather than tool trajectories; reserve transcript checks strictly for hard safety invariants such as read-only protection, approval gates before writes, or required delegation.
 
@@ -81,13 +81,15 @@ Running `--runs 3` (or more) measures variance and reliability — distinguishin
 - **Blind position-swapped pairwise A/B:** For `baseline`, `variant`, and subjective craft quality, `--compare` anonymizes both arms, auto-loads `judge.md` when present, and judges every case twice in swapped order (`A/B` and `B/A`). Swapped disagreements are marked `inconsistent` to cancel position bias, followed by an unblinded post-hoc diagnosis of why the winner won (workflow integrity, clarity, failure awareness, and token/step cost).
 - **First-run calibration and mutation testing:** Walk representative first-run graded outputs and judge `rubric_feedback` with a human to cut weak checks before freezing `cases.json`, plant defects in passing outputs to confirm checks catch real bugs, and run `--calibrate` against human labels to verify judge TPR, TNR, and mismatches.
 
-When iterating on a skill from eval findings, `bmad-eval` enforces safe hill-climbing guardrails: calibrate the rubric on first-run outputs before freezing it for round 1, hold out a fixed validation split, reject edits flagged as Pareto-dominated (higher cost without held-out quality lift), and avoid unsupervised multi-round loops on small (`n < 15`) or subjective suites.
+A case passes only when all its criteria pass. Separate the answer a person needs from any handoff an integration requires. If a verified fix fails a quota for three suggestions, keep the frozen score and correct the rubric in a new comparison. Reward good alternatives that meet the requirements.
+
+Try one change at a time, including removing a constraint. Reserve unseen examples. The Pareto summary compares case pass rate and `pass^k` with tokens and elapsed time. Check timing noise, tool calls, user effort and maintenance separately. Keep the original if evidence is weak. Avoid unattended iteration on subjective suites or fewer than 15 cases.
 
 ## Trigger Evals
 
 Because `description` is the only text the model reads before loading a skill, a trigger eval sends labeled queries (`should_trigger: true` or `false`) through your real tool and records whether the skill loaded.
 
-The most valuable negative queries are near misses: prompts sharing domain vocabulary with your skill that belong elsewhere (such as debugging a workflow when the skill builds one). When `triggers.json` does not exist yet, `bmad-eval` grounds positive phrasings and near-miss boundaries through its alignment conversation before seeding 20 or more varied queries split evenly between positives and negatives.
+Balance realistic requests with near misses that share vocabulary but belong elsewhere. Check missing inputs and the transcript before blaming a description for a missed activation.
 
 When queries fail, sharpen the decision boundary and try new phrasings. Keep related requests together in the split. Reserve a final set that did not influence candidate selection. A synthetic canary tests visible routing behavior. Verify actual dispatch with a real task.
 

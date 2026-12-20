@@ -4,11 +4,11 @@ description: '{description}'
 ---
 # {title}
 
-{purpose: one paragraph covering stance, outcome, consumer, and bar. Said once.}
+{What result does the consumer need? Supply only the knowledge and limits that change the work.}
 
 ## On activation
 
-{Keep only needed steps; omit this section for a skill outside BMad.}
+{Omit this entire section unless the job uses these paths or settings. Keep only the calls it needs.}
 
 - `{project-root}` is the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare paths (`references/<topic>.md`) resolve from `{skill-root}`.
 - If a `_bmad/scripts/` script is missing, offer the `bmad` skill's setup (installing `bmad` first if needed{, the way `{skill-root}/bmod.toml` says this skill was installed: keep only with `bmod.toml`}), then retry.

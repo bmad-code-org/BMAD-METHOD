@@ -7,21 +7,21 @@ Use an agent for recurring judgment or a recognizable voice. Keep the role and l
 | File | From | Holds |
 |---|---|---|
 | `{target}/SKILL.md` | `shapes/agent/assets/SKILL-template.md` | description, persona paragraph, conventions, activation, standing rules |
-| `{target}/customize.toml` | `shapes/agent/assets/customize-template.toml` | `[agent]`: identity, activation hooks, persistent facts, persona fields, `[[agent.menu]]` |
+| `{target}/customize.toml` | `shapes/agent/assets/customize-template.toml` | `[agent]`: identity, activation hooks, persistent facts, persona fields, optional `[[agent.menu]]` |
 | `{target}/references/<capability>.md` | authored directly (load and read `shapes/agent/assets/sample-capability.md` in full) | one internal capability each, only where there is know-how to hold |
 
-Load and read the starter templates in full. Fill stable fields, leave runtime paths and resolved values intact. Adapt dispatch to the chosen interface. Test one safe case, one pressured exception and a structured response.
+Load and read the starter templates in full. Fill stable fields, leave runtime paths and resolved values intact. Keep only the chosen dispatch. Try a routine request and a meaningful exception.
 
 ## Capabilities
 
-A menu item is exactly one of `skill = "<installed skill>"` or `prompt = "..."`. The prompt is the whole instruction in a sentence or two, or `Read `{skill-root}/references/<capability>.md` fully and follow it.` when a file has to hold the know-how.
+For menus, use exactly one `skill` or `prompt` per item. A prompt can contain the whole instruction or direct a full read of a capability file.
 
 What is installed: read `skills` from `uv run "{skill-root}/scripts/registry.py" --project-root "{project-root}"` and agents from `uv run "{project-root}/_bmad/scripts/roster.py" --skill "{skill-root}" --project-root "{project-root}"`.
 
 For each thing the agent does:
 
 - An installed skill when one does the job; ship records it.
-- Inline when the persona plus a sentence of intent is all it takes. The user lists it to show what is on offer, not to teach the model, so a capability file would be padding.
+- Inline when the persona plus a sentence of intent is all it takes.
 - A capability file otherwise, to the canon: outcome, consumer, bar, non-inferables, nothing more; the persona supplies voice and route.
 - Promote to an independent skill when another caller, owner or test suite needs the behavior. Register a required delegate as a dependency.
 

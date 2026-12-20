@@ -1,27 +1,18 @@
 # Designing eval cases
 
-Outcome: a lean, human-grounded eval suite (`cases.json`, fixtures, and any `triggers.json`) whose checks catch real failures instead of passing broken outputs, calibrated against actual skill outputs before you trust automated scores.
+Start with the decision the user wants to make. A case copied from a skill heading can pass while the real task fails. Check the rubric against real outputs before trusting the scores.
 
-Drafting cases cold from `SKILL.md` fails in four predictable ways: prompts mirror headings into easy happy paths, checks fall back on mechanical format or length proxies, the model inherits the skill author's blind spots, and critical evaluation criteria stay invisible until a human inspects real outputs. Designing evals through a short whole-skill conversation avoids all four.
+## 1. Understand the behavior under test
 
-## 1. Read the entire skill first
+For a whole-skill evaluation, read the entry and all behavior-bearing prompts, settings, assets and linked module material. For a specific change, follow the affected paths and shared contracts. Check script interfaces, existing cases and relevant traces. State any coverage gap.
 
-Inventory and read every file that shapes the skill's behavior before speaking with the user. Reading `SKILL.md` alone misses branching rules, output contracts, and failure modes tucked inside supporting files:
-
-- Entry and prompt files: `SKILL.md` plus every sibling prompt file and every file in `references/`, `modes/`, `shapes/`, `assets/`, or other route folders.
-- Wiring and module context: `customize.toml`, `bmod.toml`, and any linked module `doc-templates/` or `help/` files.
-- Scripts and existing artifacts: each bundled script's CLI interface via `--help`, plus any existing `evals/` files, failing transcripts, or user notes.
-
-When real failing transcripts, user complaints, or underwhelming runs already exist, analyze those traces before proposing scenarios:
-
-- **Log concrete failures:** Read 10–30 real failing or underwhelming traces and record each specific failure in plain words (such as "skipped confirmation before overwriting config", "fabricated a metric absent from notes", or "loaded the wrong route").
-- **Group recurring defects:** Cluster those failure notes into recurring failure categories so each eval case targets an observed defect rather than a guessed one.
+Group failures by what went wrong for the user. Include successful alternatives that a narrow rubric could reject.
 
 ## 2. Align through a short natural conversation
 
-Open with a concise plain-English readback of what the skill does across all its files, its key features and branches, and where a careless model is most likely to fail. Follow with an honest recommendation on whether evals earn their keep here and which mode fits: `variant` when revising, cutting, or converting an existing skill, `baseline` against the bare model, `quality` for clear pass/fail criteria, `trigger` for description accuracy, or `matrix` for multi-skill routing collisions.
+Briefly explain the behavior and what could go wrong. Recommend whether evaluation would help and which mode answers the question.
 
-Drive 2–3 brief turns in natural prose, asking 1–2 pointed open-ended questions per turn that follow the user's thread. Avoid multiple-choice forms and questionnaire walls, which force shallow picks and hide real frustrations. Focus the conversation on five areas:
+Ask only about gaps that could change coverage. Consider the following when relevant.
 
 - Concrete annoyances, broken runs, or regressions the user has already seen or fears most.
 - How messy inputs actually arrive (incomplete notes, conflicting files, casual prompts, mid-workflow handoffs).
@@ -38,11 +29,9 @@ Share a compact, scannable plain-English summary of what you propose to cover an
 Include four elements in the coverage plan:
 
 - **Chosen mode(s) and goal:** Which mode runs and the specific decision it answers.
-- **Proposed scenarios (typically 3–6 focused cases to start):** One line per case naming the messy or realistic situation and what matters most to grade, separating hard deterministic invariants from the real judgment call.
+- **Proposed scenarios.** One line per case naming the messy or realistic situation and what matters most to grade, separating hard deterministic invariants from the real judgment call.
 - **Near-miss trigger themes (when trigger testing applies):** A short summary of the positive request shapes and adjacent negative boundaries to separate.
 - **Deliberately omitted coverage:** One line naming what you left out and why so the user can pull anything back in.
-
-Materialize `cases.json`, `triggers.json`, and fixtures on disk only after the user approves or edits this plan.
 
 ## 4. Author discriminating fixtures, tiers, and checks
 
@@ -62,19 +51,16 @@ Polished synthetic prompts that mirror skill headings test easy happy paths and 
 
 ### Capability and regression tiers
 
-Tag every case in `cases.json` with `"tier": "capability"` or `"tier": "regression"`:
+Use `regression` for consequential obligations that must keep passing and `capability` for open questions. Investigate any regression failure.
 
-- **`regression`:** Settled behaviors, core invariants, and previously fixed bugs that must pass at 100% on every edit. Any failure below 1.0 signals a regression.
-- **`capability`:** Hard stretch cases targeting edges where the skill still struggles. Capability cases guide improvement and reveal lift across edits.
-
-When a `capability` case reaches `pass^k == 1.0` across repeated runs (`saturated_capabilities` in `aggregate_benchmark.py --cases`), graduate it to `regression` and add a harder capability case so the suite keeps measuring headroom instead of saturating.
+When `saturated_capabilities` shows a case passed every repeat, ask what it still protects. Retain an important guarantee, merge duplicates or retire an obsolete check. Try omitting the supporting instruction if the model may handle it unaided. Add difficulty only for a real unmet need.
 
 ### Atomic outcome checks across Tier 0 and rubric
 
 Apply three rules to every check you write:
 
 - **One atomic outcome per check:** Test one concrete claim per item. Compound checklists with three or four clauses mask which part failed and obscure trends across runs.
-- **Grade outcomes, not tool trajectories:** Let the model pick its own path to a valid deliverable. Reserve transcript or trajectory checks strictly for hard safety invariants: read-only enforcement, mandatory approval gates before mutation, forbidden side effects, or required delegation to another skill.
+- **Allow better solutions.** Grade what the user can do with the result. Require a method or artifact only for an explicit obligation such as consent, a read-only boundary or a consuming system. Score task success separately from workflow compliance.
 - **Match the check to the right tier:**
   - Put machine-verifiable mechanics in **Tier-0 deterministic `checks[]`** (`file_exists`, `file_not_exists`, `glob_not_exists`, `file_contains`, `file_not_contains`, `file_unchanged`, `no_workspace_mutations`, `command`). Load and read `references/eval-format.md` in full for exact fields.
   - Put factual fidelity, completeness, craft, and judgment in **criterion-anchored `rubric[]`** items judged by an independent model (load and read `references/grader.md` in full). Keep each item short and atomic; put shared domain taste rules and contrastive good/bad exemplars in `judge.md` beside `cases.json` rather than stuffing multi-clause essays into every rubric string. Exclude word counts or line counts as quality proxies.
@@ -83,7 +69,7 @@ Apply three rules to every check you write:
 
 When trigger accuracy is in scope, place trigger tests in `triggers.json` beside `cases.json` as `{query, should_trigger}` objects anchored in the agreed boundaries:
 
-- Write at least 20 queries split roughly evenly between positive and negative cases.
+- Balance positives and near misses. Cover the disputed boundaries.
 - Vary surface form across casual asks, pasted snippets, terse commands, and multi-sentence context.
 - Ground negative queries in vocabulary-sharing near misses from adjacent jobs (such as debugging a workflow when the skill builds one). Unrelated topics pass trivially and reveal nothing about description boundaries.
 
@@ -95,7 +81,7 @@ Treat the first run of a new or substantially revised suite as calibrating the e
 2. **Walk through representative outputs with the user:** Review 2–3 graded outputs together alongside judge `evidence` and `rubric_feedback` (`weak` assertions and `uncovered` wins or defects). Ask what passed that should fail, what failed that should pass, and which checks the bare model already passes cleanly without the skill.
 3. **Teach the judge what good and bad feel like (`judge.md`):** For subjective, coaching, creative, or craft skills, mechanical checklists miss quality and cold judges default toward polite, slightly polished answers. Present contrasting anonymized outputs across fresh inputs (such as bare vs. skill or multiple models) and ask the user to label each `PASS`, `MID`, or `FAIL` with a one-line reason.
    Distill those labels into `judge.md` beside `cases.json` with short contrastive excerpts showing polished mediocrity (`FAIL`/`MID`), ungrounded hype (`FAIL`), and genuine quality (`PASS`). `grade_evals.py` loads `judge.md` automatically for both rubric grading and `--compare`.
-4. Remove tautologies. Keep consequential checks as regressions even if both arms pass. Add a case that changes the decision and one irrelevant variation that should preserve it.
+4. Drop tautologies and criteria that exclude equally valid solutions. Vary a deciding fact and an irrelevant detail to check discrimination.
 5. **Verify judge alignment before freezing:** Copy a passing output, plant the exact defect a check guards, and confirm the check fails the broken copy while citing the defect. Match each human label to a single attempt and expectation, e.g. `[{"case_id":"brief","config":"skill","run":"run-1","text":"Cites the memo","passed":true}]`. Include `config` and `run` for comparisons and repeats. Check agreement with the judge using this command.
 
 ```text

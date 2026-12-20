@@ -40,7 +40,7 @@ The persona guides how the agent responds in open conversation when no specific 
 
 ### Internal and External Capabilities
 
-An agent's capabilities can live inside the agent folder or call separate installed skills. Only the active capability loads on a given turn, so one agent can cover a wide role cleanly.
+A sentence can be the whole capability. For example, a release reviewer can explain which missing evidence would change a hold, using the same policy it already reads. A menu or separate file is optional.
 
 | | Internal capability | External skill |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ An agent's capabilities can live inside the agent folder or call separate instal
 | Used by | This agent only | Any agent or skill that invokes it |
 | Fits when | The job is tied closely to this agent's persona | The job stands alone, users run it directly, or several agents share it |
 
-Most agents mix both. When a capability grows large enough to stand on its own, promote it into a separate skill. If you are unsure whether you need an agent at all, build a plain skill first; you can wrap it behind an agent later without rewriting the skill.
+Keep distinct instructions in a reference when only this agent uses them. Promote a capability to a skill when another caller or owner needs it.
 
 ## Memory Agent
 

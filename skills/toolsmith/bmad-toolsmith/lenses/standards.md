@@ -29,7 +29,7 @@ Documents land at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{activ
 ## customize.toml
 
 - Skills use `[workflow]`: `activation_steps_prepend`, `activation_steps_append`, `persistent_facts`, `on_complete`, `<purpose>_output_path`, `run_folder_pattern`, and skill scalars, each commented with when to override it.
-- Agents use `[agent]`: `name`, `title`, `icon`, `role`, `identity`, `communication_style`, `principles`, both step arrays, `persistent_facts`, and `[[agent.menu]]` (`code`, `description`, and exactly one of `skill` or `prompt`), plus a sibling `[workflow]` table for scalars resolved in the same call. Fixed-route agents list routes in `SKILL.md` with no `[[agent.menu]]` (like `bmad-toolsmith`).
+- Agents use `[agent]`: `name`, `title`, `icon`, `role`, `identity`, `communication_style`, `principles`, both step arrays, `persistent_facts`, and optional `[[agent.menu]]` (`code`, `description`, and exactly one of `skill` or `prompt`), plus a sibling `[workflow]` table for scalars resolved in the same call. Conversational and fixed-route agents can omit menus.
 - Memory agents keep `name`, `title`, `icon`, both step arrays, `persistent_facts`, and `[[agent.dominion]]` under `[agent]`; persona and capabilities live in the sanctum.
 
 Read every declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.

@@ -56,7 +56,7 @@ Evals live outside the skill folder so installing a skill never copies them. `bm
 | Field | Meaning |
 | --- | --- |
 | `id` | Stable identifier used as the case's folder name in run output |
-| `tier` | Optional `"regression"` (must hold at 100%) or `"capability"` (stretch target that graduates once saturated) |
+| `tier` | Optional `"regression"` for a protected obligation or `"capability"` for an open question. Repeated success prompts review of the case’s value. |
 | `input` | Realistic user prompt sent after any `state_prefix` |
 | `checks` | Optional Tier-0 deterministic checks executed by `grade_evals.py` without an LLM call |
 | `rubric` | Atomic grading expectations evaluated to `{text, tier, evidence, confidence, passed}` |

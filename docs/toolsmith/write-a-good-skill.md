@@ -25,30 +25,22 @@ The consumer is the most useful line, because completeness, rigor, and tone all 
 
 ## Decide What Earns Its Place
 
-Keep rules whose absence would break consent, output format, ownership, recovery or a dependency. Preserve them even if an easy case passes every time. Compare uncertain guidance on real requests. Use sentence counts and tone as preferences unless the consumer sets a specific requirement.
+Ask what you would build today for the same user. Keep the facts, decisions and boundaries that make the result useful. Question existing steps, files, examples and settings just as you would new ones. Check who relies on them before removing anything.
+
+A shift lead wants the decision, owner and supporting line from one note. The agent can read it directly. If a nightly import also consumes a script’s JSON inventory of thousands of notes, keep that interface for the import. The shift lead can skip it.
 
 For a release reviewer, try the same migration a minute before a freeze and exactly at the boundary. Then change an irrelevant detail. Good guidance changes the decision only when the evidence changes. A short example can teach that distinction better than a general instruction to be careful.
 
 ## Keep the Reason
 
-Removing a reason is not leanness. A rule with its reason reaches cases you did not foresee, while a bare command gets applied literally. Replace all-caps `MUST` and `NEVER` with one sentence on the failure the rule prevents.
-
-Say what to do instead of what to avoid, because a sentence about the wrong behavior puts it in front of the model. Keep a prohibition only when no positive form says the same thing.
+Explain a surprising constraint once. Knowing why a rule matters helps the model handle a case you haven’t seen yet.
 
 ## Make Instructions Easy to Follow
 
-- Keep one topic to a paragraph, because a paragraph defines a rule's scope and packing several topics into one leaves the model guessing how far each rule reaches.
-- Number only true sequences: numbering tells the model that order matters, so use numbered steps when later steps depend on earlier ones, and unordered list items for independent checks.
-- End each step on something checkable rather than vague phrases like `"once it is clear"`, which let the model declare itself done early; name what must be true in terms the model can verify.
-- Use one standard term for one thing: prefer words the model already knows over coined jargon, invented frameworks, or branded labels, keep the user's own domain terms intact, and reuse the same word consistently.
-- State the concrete mechanism instead of writing hollow aphorisms: name who acts, under what condition, and what changes rather than hiding a rule behind a tidy slogan.
-- Replace gratuitous metaphors (`spine`, `DNA`, `load-bearing`, `north star`, `silver bullet`, `tapestry`, `woven into`, `pillars`, `heavy lifting`, `landscape`) with literal operations, keeping only standard technical terms (`tree`, `pipeline`, `sandbox`) and one deliberate character reference in an agent's identity.
-- Cut LLM prose slop: drop hype adjectives (`robust`, `seamless`, `pivotal`), filler preambles, bold-slogan bullets followed by loose restatement, repeated `"X, not Y"` contrasts, and vague spatial verbs (`"sits beside"`, `"lives in"`) when a named actor and verb are clearer.
-- Use pragmatic ASD-STE100 clarity inside skill prose without a rigid word cap: write active voice naming who acts, use direct verbs (`validate the token`, not `perform validation of`), replace vague qualifiers (`appropriately`, `gracefully`, `as needed`) with concrete bounds, and repeat the noun when `it` or `this` is ambiguous.
-- State conditional failure rules with observable EARS-style clauses (`When <event>`, `While <state>`, `If <fault>`) paired with one concrete action, rather than forcing stiff `shall` phrasing across the whole skill. When a skill's output is a technical spec, ticket, or policy for coding agents or verifiers, use full EARS and pragmatic ASD-STE100 as its output contract — and skip both for persuasive, narrative, or creative outputs.
-- Keep an example only if it fixes a shape: a format line beats a worked sample, so try the rule alone first and keep only the smallest fragment that fixes what still goes wrong.
-
-Give exact steps only where a wrong move costs something:
+- Describe the result and how the consumer can verify it. Let the model adapt to what it finds.
+- Number steps only when order matters. Put each exception next to the decision it changes.
+- Use the team’s domain language. Name the actor and condition when a vague instruction could cause a mistake.
+- Keep a small example when it teaches judgment, taste or a tricky boundary. A different solution that meets the need can be better than the example.
 
 | Freedom | Use it when | Write |
 | --- | --- | --- |
@@ -81,19 +73,19 @@ When a description fails, adjust its situations and boundaries rather than pasti
 - Split by relevance rather than arbitrary line count, placing branch-only rules in references.
 - Keep references one level deep so one reference never chains into another.
 - Name a reference only at the branch where it is needed, not ahead of time.
-- Tell the model to load and read each referenced file in full instead of using casual `"see"` or `"check"` pointers that invite skimming.
+- Make clear which instructions must be read in full and which examples are optional.
 - Make each file stand alone, because the entry prompt can scroll out of context in long chats.
 - Hold every file a model reads to the same leanness standard, templates included.
 
 ## Choose Between Prose, Shell Commands, and Scripts
 
-Climb three rungs only as high as the job requires. Capable models read files directly and drive standard shell tools fluently, so unnecessary custom scripts add maintenance overhead and brittle regexes over semi-structured Markdown or prose break on normal variations.
+Check what the supported environment already provides. A model exploring a new input may use a temporary helper without needing a permanent one.
 
 | Rung | Use it when | Write |
 | --- | --- | --- |
 | 1. Goal-only prose | Routine file reads, code searches, or running repo tests where the host's native tools or shell work out of the box | State the goal and consumer; do not dictate which tool to call |
 | 2. Inline shell command | Exact flags or output shape prevent drift or wasted turns (`git diff --stat`, `gh pr view --json`, `rg`, `jq`) | Put the exact one-line shell command directly in prose, with zero script maintenance |
-| 3. Bundled Python script | Exact machine transforms (TOML, YAML, JSON, Jinja), strict cross-machine or CI contracts, large-scale fan-out, or repeated non-trivial helper code | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
+| 3. Bundled Python script | A reproducible transform, safe state change, CI contract or recurring operation at scale that existing tools cannot reliably handle | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
 
 Never bundle thin wrappers around standard CLIs or mechanical regex parsers for work that needs judgment. When a script earns its place, keep judgment in `SKILL.md` and follow these rules:
 
@@ -106,26 +98,17 @@ Never bundle thin wrappers around standard CLIs or mechanical regex parsers for 
 
 ## Patterns Worth Using
 
-| Pattern | What it does |
-| --- | --- |
-| Mine before you ask | Use what the user and conversation already gave, then ask only for the gaps |
-| Intent before reading | Learn why the user is here before scanning documents so you can judge what matters |
-| Capture without interrupting | Note information that arrives early and use it when it becomes relevant |
-| A gentle gate | Ask `"anything else, or shall we move on?"` at natural breaks instead of forcing a rigid menu |
-| Plan, then change | Write the planned changes, validate them with a script, apply them, and verify the result |
-| Two outputs | Pair a readable human document with a dense summary for downstream skills |
-| Parallel review | Send several reviewers with different lenses before finalizing work |
-| A sequential fallback | Run subagent work inline when subagents are unavailable, and tell the user |
+Use what the user has already provided. Ask about gaps that change the result. A correction matters more than following a planned interview. Before adding a default or step after a retry, check whether the user lost time or the result suffered. Sometimes dropping a constraint fixes the problem.
 
 ## Test It Against the Smallest Version
 
-You cannot judge a skill's structure from inside one run. Write a stripped version of about five lines covering role, outcome, consumer, and any rule whose absence has caused real damage, then run both versions on the same input.
+When the benefit is unclear, compare the natural request, a minimal version and the current skill on the same input. Give them the same authoritative facts and permissions.
 
 | What you see | What it means |
 | --- | --- |
 | The small one wins | The extra structure got in the way, so cut it |
-| They tie | The extra structure adds no visible lift, so defend each line or remove it |
-| The small one is rougher but recovers in a turn or two | You bought convenience rather than quality, which is a fair trade if intentional |
+| They tie | Check what saves repeated effort or protects a real dependency. Prefer the simpler version when those benefits survive |
+| The small one is rougher but recovers in a turn or two | Decide whether saving those corrections is worth the extra guidance |
 | The small one stays materially worse | The structure earned its place, for now |
 
 Before retiring a skill, compare saved explanations, predictable handoffs and rare failure handling. Use a baseline or variant run in [Eval Runner](bmad-eval.md) and keep the same policy facts available to both versions.

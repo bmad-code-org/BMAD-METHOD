@@ -20,7 +20,9 @@ Use a disposable project with only shipped defaults for rendering. Point `--proj
 
 ## Review Levels
 
-Honor the requested depth (`quick` means `low` and `thorough` means `high`), else use `{workflow.review}`, default `medium`. Keep the stated coverage and report gaps. Every depth traces a representative claim from input through the actual data source, decision and output, including missing input and write effects. Check a healthy path for false positives. At high depth verify interactions across installation, override and upgrade boundaries when relevant.
+Honor the requested depth (`quick` means `low` and `thorough` means `high`), else use `{workflow.review}`, default `medium`. Keep the stated coverage and report gaps. At high depth verify relevant install, override and upgrade interactions.
+
+Trace a representative claim from input through the source, decision and output. Include missing input and side effects. Check a healthy path for false positives. Consider simpler ways to meet each consumer’s obligations. A necessary step on one path may be needless on another. Make repairs conditional on retention.
 
 When a prompt names a reviewer model or `{workflow.review_model}` is non-empty, route subagent lenses through that target if the host supports it, falling back to session-model host subagents with a note when unavailable. Pass absolute file paths and pre-pass JSON to subagents; never paste raw target files inline.
 
@@ -35,7 +37,7 @@ When a prompt names a reviewer model or `{workflow.review_model}` is non-empty, 
     1. **`cold-consumer`:** pass the member skill paths, the return contract, and the absolute path to `lenses/lens-cold-consumer.md`. **Withhold** `canon.md`, `lenses/standards.md`, and pre-pass JSON so execution reading stays unbiased.
     2. **`craft`:** pass `{target}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-craft.md`, `canon.md`, and `lenses/standards.md`.
     3. **`structure`:** pass `{target}`, pre-pass JSON, any `render_skill.py` selector check output, the return contract, and absolute paths to `lenses/lens-structure.md`, `canon.md`, and `lenses/standards.md`.
-    4. **`scripts-and-tests`** *(Run only when `has_scripts` is true or `tests_dir` contains test files)*: pass `{target}`, `{project-root}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-scripts-tests.md` and `lenses/standards.md`.
+    4. **`scripts-and-tests`** *(Run only when `has_scripts` is true or `tests_dir` contains test files)*: pass `{target}`, `{project-root}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-scripts-tests.md`, `canon.md` and `lenses/standards.md`.
     5. **`ecosystem-and-evals`** *(Run only when `{project-root}` contains `docs/`, `README*`, sibling skills, a module record, or `evals_dir` files)*: pass `{target}`, `{project-root}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-ecosystem-evals.md`, `canon.md`, and `lenses/standards.md`.
   - When subagents are unavailable, run `cold-consumer` inline first (before running `prepass.py`, evaluating adaptive conditions, or reading `canon.md` or `lenses/standards.md`), then run `prepass.py`, evaluate adaptive lenses, run remaining active lenses inline, and note the fallback.
 

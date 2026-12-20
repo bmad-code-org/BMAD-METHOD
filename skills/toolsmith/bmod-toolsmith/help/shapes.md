@@ -12,7 +12,7 @@ Smithy picks the shape from discovery (purpose, consumer, output) and names it i
 | Shape | When Smithy chooses it | Core files |
 |---|---|---|
 | **Plain skill** | Default for one repeatable job with no persona or cross-session memory. Uses goal prose, inline shell commands, or earned PEP 723 `scripts/*.py` + `tests/` when deterministic or scale requirements beat shell tools. | `SKILL.md`, optional `references/`, `scripts/`, `assets/`, `customize.toml`, `bmod.toml` |
-| **Agent with capabilities** | A recurring stance or voice improves decisions or makes the interaction useful. Delegated work follows the called skill’s contract. | `SKILL.md` and `customize.toml` with optional routes and references |
+| **Agent with capabilities** | Use a recurring stance or voice when it helps. A sentence can add a capability to an ordinary conversation. Offer a menu only when useful. | `SKILL.md` and `customize.toml` with optional routes and references |
 | **Memory agent** | One owner wants history that changes future decisions. Use a shared source for team policy. | Bootloader, identity templates, wake and setup scripts |
 | **Rendered skill / agent** | Explicitly requested for compile-time Jinja rendering via `render_skill.py` (`bmad-agent-dev` is one). Never used for memory agents. | `workflow.md`, step or capability templates, and `customize.toml` rendered at activation |
 | **Document template** | User talks through a structured document (`bmad-facilitate` authors it; Smithy decides fit and wires agents). | `template-<id>.md` in `doc-templates/` or `assets/` |

@@ -64,7 +64,7 @@ uv run "{skill-root}/scripts/run_matrix.py" \
   [--runs-per-query N]
 ```
 
-Report each failing query with the skills that loaded and their rates, then the `confusion` table: a recurring pair means two descriptions claim the same request, while a skill under-firing appears under `missed`. Fix collisions in the descriptions and re-run matrix mode.
+Report each failing query with the skills that loaded and their rates, then the `confusion` table: a recurring pair means two descriptions claim the same request, while a skill under-firing appears under `missed`. Check the transcript for missing fixtures or an unreported load before proposing a description change and retesting.
 
 Exit 0 means a complete run; 1 means a case errored, timed out, or missed its command; 3 means no harness is recorded. A trigger or matrix query failing its threshold is a scored result, not an error.
 
@@ -80,4 +80,4 @@ Treat run folders as private. Agree on retention before capturing personal setti
 - Failures cite concrete evidence recorded before the verdict; trivial passes are flagged.
 - Calibrate a new or heavily revised rubric on real first-run outputs with the user before freezing `cases.json` and treating scores as settled (load and read `references/case-design.md` in full for the calibration pass).
 - Report `--runs 1` as a quick smoke check only. Frame `--runs 3` as measuring variance and reliability (`pass@3` versus `pass^3`), not statistical proof on small `n`, and report paired per-case outcomes.
-- Before simplifying on a tie, account for repeated user effort, important exceptions and downstream integrations.
+- Separate task success from integration benefits. On a tie check user effort, exceptions and downstream consumers before recommending the simpler option.

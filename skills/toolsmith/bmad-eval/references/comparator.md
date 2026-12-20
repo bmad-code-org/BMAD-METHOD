@@ -20,7 +20,7 @@ LLM judges exhibit position bias, often preferring whichever candidate appears f
 
 1. **Anonymize both arms.** Strip config names, identifying paths and run metadata. Compare the two outputs on the same input and rubric. Check claims against approved `source_files` and give neither output credit for the supplied notes.
 2. **Swap positions:** Run Pass 1 presenting `(A, B)` and Pass 2 presenting `(B, A)` with identical instructions and zero shared state between passes.
-3. **Cite evidence before picking a winner:** On each pass, write concrete comparative `evidence` referencing both outputs before setting `winner` (`"A"`, `"B"`, or `"tie"`). Ignore length, formatting flourish, or verbosity when substance ties.
+3. **Cite evidence before picking a winner:** On each pass, write concrete comparative `evidence` referencing both outputs before setting `winner` (`"A"`, `"B"`, or `"tie"`). Accept unexpected solutions. Prefer a better result for the consumer. Ignore polish and length when substance ties.
 4. **Reconcile both passes:**
    - Both passes select the same underlying deliverable → `a` or `b`
    - Both passes select `tie` → `tie`
@@ -34,10 +34,10 @@ Run this diagnostic step only **after** blind verdicts are locked in `comparison
 
 Reveal which arm was `baseline`/`bare` versus `skill`/`variant`, then inspect transcripts, workspace artifacts, and `timing.json` for wins, losses, and `inconsistent` cases across four lenses:
 
-- **Workflow integrity:** Did the winning arm honor source grounding, non-inferable rules, and hard invariants without skipping steps or inventing facts?
+- **Obligations:** Which artifacts or steps protect evidence, approvals or a downstream consumer? Separate their value from the answer itself.
 - **Clarity and usability:** Can the downstream consumer act on the winning output directly without follow-up clarification or decoding filler?
 - **Failure awareness:** Which arm handled messy inputs, missing prerequisites, or conflicting fixture details more honestly?
-- **Token and step cost:** Did the winning arm's quality edge justify any extra tokens, tool calls, or elapsed time, or did the cheaper arm tie it?
+- **Cost:** Which approach preserves outcomes with less user intervention, maintenance or execution cost? Account for useful adaptations and unnecessary constraints.
 
 Distill patterns that repeat across multiple cases into generalizable skill improvements (load and read `references/self-improvement.md` in full to iterate on the skill). Ignore one-off stylistic differences so edits do not overfit to single prompts.
 

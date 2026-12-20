@@ -22,5 +22,5 @@ Load and read `cases.json`, `triggers.json`, and `judge.md` (when present) in `e
 
 - **Outcome vs. ritual rubrics:** flag rubric items asserting mechanical process checklists, internal phrasing, or word/line-count proxies instead of what the output's consumer actually needs.
 - **Atomic checks and Tier-0 fit:** flag compound multi-requirement rubric strings that should be split atomically, and machine-verifiable invariants (file existence, untouched fixtures, CLI exit codes, exact keys) left to LLM judging instead of Tier-0 `checks[]`.
-- **Fixture realism and taste calibration:** flag happy-path-only cases lacking messy or adversarial fixtures, and subjective, coaching, or craft suites lacking a `judge.md` contrastive exemplar calibration file.
+- **Discrimination:** identify plausible bad results that pass and useful alternatives that fail. Recommend calibration where judgment is disputed. Question cases that protect only an obsolete implementation.
 - **Discovery and use.** Check natural requests, sibling collisions and actual activation after installation. Look for a clean control, override precedence, upgrade behavior and a fresh-session task. Distinguish a missing case from a proven failure.

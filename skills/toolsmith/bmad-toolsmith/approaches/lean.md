@@ -20,15 +20,9 @@ Draft `{target}/SKILL.md` and the approved supporting files together. Follow the
 
 Exercise a memory agent only in a disposable private project with synthetic history. Check consent, denial, correction, erasure and a fresh wake. Report any untested states.
 
-Otherwise, when the user has a real input, run the skill once through a fresh subagent that sees only `{target}` and that input — using a temporary copy or isolated directory for any skill that writes or modifies files — and read the execution trace alongside the output:
+With real input, try the draft in a fresh context with only `{target}` and the request. Isolate writes in a disposable project. Check whether the consumer can act on the result. Try a relevant boundary or correction.
 
-- Multiple retries before succeeding: the rule is too vague; state what to do.
-- Stalling between options: name a default.
-- A rule firing outside its case: narrow the condition.
-- The same non-trivial multi-line helper rewritten across turns: bundle a script.
-- An unexercised rule needs its own case if the consequence matters.
-
-Compare the trace against the approved outcome, including failure recovery and the consumer’s next action. Try a boundary or correction and fix the clearest issue. Keep required behavior even when the bare model succeeds.
+Trace a missed outcome or unnecessary user intervention to its cause. An instruction may be getting in the way. Remove or relax it if that solves the problem. Supply missing knowledge where needed. Leave successful adaptations alone.
 
 If no real input exists, ask for one; when none is available, check `canon.md`'s tests line by line and tell the user the skill has not run yet.
 
