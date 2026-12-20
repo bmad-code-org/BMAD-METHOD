@@ -150,7 +150,7 @@ Run this subsection only when applying patches locally (active tree or promoted 
 
 ### Bounded Gap Sweep (`high` only)
 
-When running `high` and `gap_sweep_ran` is still `false`, run the single fresh gap sweep from `{{ rendered("references/review-high.md") }}` over the current diff since baseline (post-fix when patches were applied, or clean-slate when interactive choices finished without editing code) with the resolved and `PLAUSIBLE` list, then set `gap_sweep_ran = true`. Verify, grade and route new candidates through triage without repeating the sweep.
+When running `high` and `gap_sweep_ran` is still `false`, run the single fresh gap sweep from `{{ rendered("references/review-high.md") }}` with the review input specified there and the resolved and `PLAUSIBLE` list, then set `gap_sweep_ran = true`. Verify, grade and route new candidates through triage without repeating the sweep.
 
 - When patches were applied, run the Verified Patch Pass for new `patch` items only.
 - Record any new unapplied `patch`, `decision-needed`, `defer`, or `Rejected` items in the report and applicable Section 2 records.

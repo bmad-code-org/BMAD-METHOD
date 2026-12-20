@@ -26,7 +26,9 @@ Run parallel focused lenses as a minimum adversarial floor over `{review_root}`,
 
 Run this sweep at most once per `high` review — during triage when no code edits will occur (or `fixes = "handoff"`), or in `present-act.md` once interactive choices settle and any applied patches pass checks.
 
-- Spawn one fresh subagent passing `{{ rendered("references/review-high-protocol.md") }}` (role `gap-sweep`), `{project-root}`, `{review_root}`, the current diff since baseline (initial or post-fix, or `{manifest_file}` in audit mode), `base_revision`, `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{focus_directive}` (if non-empty), `{prior_review_file}` (if non-empty), trusted `rule_files` (`read_path`s), and brief titles plus locations of already-verified, resolved, or `PLAUSIBLE` findings (or `None`).
+- Spawn one fresh subagent passing `{{ rendered("references/review-high-protocol.md") }}` (role `gap-sweep`), `{project-root}`, `{review_root}`, one review input (see below), `base_revision`, `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{focus_directive}` (if non-empty), `{prior_review_file}` (if non-empty), trusted `rule_files` (`read_path`s), and brief titles plus locations of already-verified, resolved, or `PLAUSIBLE` findings (or `None`).
+  - For audits or empty-diff rechecks, pass only `{manifest_file}` as the review input. It lists the active audit wave or the prior patch locations and their callers.
+  - Otherwise pass the current `{diff_file}` since baseline, refreshed after any fixes.
 - Hunt solely for missed material cross-cutting interactions, multi-hop regressions, omitted failure paths, or fix-introduced defects and weak assertions. Expect `No additional findings.` plus `Checked:` when clean.
 - Append failures to `failed_layers` under `gap-sweep`; treat `No additional findings.` as a healthy pass.
 {% if workflow.extra_review_lenses %}

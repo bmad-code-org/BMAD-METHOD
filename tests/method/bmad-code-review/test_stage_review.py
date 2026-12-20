@@ -538,7 +538,7 @@ class StageReviewTests(unittest.TestCase):
         failed = _run_script("cleanup", "--staging-dir", data["staging_dir"], "--project-root", str(self.root))
         self.assertNotEqual(failed.returncode, 0)
         self.assertTrue(Path(data["review_root"]).exists())
-        self.assertIn(data["staging_dir"], failed.stderr)
+        self.assertIn(str(Path(data["staging_dir"])), failed.stderr)
         done = _run_script("cleanup", "--staging-dir", data["staging_dir"], "--project-root", str(repo))
         self.assertEqual(done.returncode, 0)
 

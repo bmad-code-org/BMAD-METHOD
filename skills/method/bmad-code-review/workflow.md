@@ -91,7 +91,7 @@ Read only the one playbook below matching the resolved target, then proceed to S
 - **Existing Code Audit** (files, directory, service slice, or whole-repo codebase review without a diff) — read `{{ rendered("references/mode-audit.md") }}` fully.
 - **Code Change** (ticket, `*-result.md`/`*-plan.md`, branch, commit/range, staged/uncommitted changes, diff file, or unnamed target) — read `{{ rendered("references/mode-change.md") }}` fully.
 
-For PRs and code changes with `diff_empty = true`, stop and report unless prior patches remain open. For open patches, skip diff reviewers and verify each item against `{review_root}` in Step 3. Use the prior locations and their callers as the manifest for the high sweep.
+For PRs and code changes with `diff_empty = true`, stop and report unless prior patches remain open. For open patches, skip diff reviewers and verify each item against `{review_root}` in Step 3. For `high`, write the prior locations and their callers to `{manifest_file}` in staging for the gap sweep. Flag unavailable locations in `failed_layers`.
 
 When `snapshot` or `diff_only` is true, hand off patches without applying them. For a supplied diff, check that local source matches the hunks. Report unavailable live checks in `failed_layers`.
 
