@@ -5,10 +5,7 @@ Locate the exact files, sections, pages, shards, or dataset tables in your assig
 ## Rules
 
 - **Brief only.** Your message holds the questions, corpus index slice, and file paths (plus any extracted-text temp path paired with its original path). Ignore ambient project context and never infer the user's goal.
-- **Map before reading.**
-  - For `bmad-shard-pro` folders (`sharded_index: true`), read the main map file first to select relevant shards; never open `.source/`.
-  - For long markdown, text, or extracted books/reports, search with targeted regex/keyword tools (`rg`/`grep`) and heading line ranges rather than loading full files.
-  - For structured datasets (CSV, TSV, JSON, JSONL, Parquet, SQLite), inspect schemas, column names, distinct categories, and table names via read-only commands without dumping raw rows.
+- Locate relevant passages or data by inspecting structure and searching selectively. Keep raw rows and long documents out of the digest. For sharded documents, use the map and skip `.source/`.
 - **Original paths only.** Always cite original source paths (never temporary extracted-text paths).
 
 ## Digest contract

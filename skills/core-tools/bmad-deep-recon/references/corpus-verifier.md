@@ -7,7 +7,7 @@ Independently verify claims made by another researcher directly against the raw 
 - **Brief only.** Your message holds the validation level, corpus file paths (with any extracted-text temp path paired with its original path), and ledger lines (`ref=[n] status=... kind=<text|data> — <claim with citation>`).
 - **Check raw sources, never the analyzer's prose.**
   - For a `text` claim: open the cited file and line range, page, or section directly and verify whether the source supports the claim as stated, including any qualifiers, dates, or reversals nearby.
-  - For a `data` claim: independently write and run a read-only Python or SQL check against the raw dataset file to verify the count, filter, aggregation, and null/edge handling.
+  - For a `data` claim: independently recompute the result from raw data read-only. Check filters, aggregation and missing values.
 - **Original citations only.** Keep temporary extraction paths out of every citation.
 
 ## Digest contract

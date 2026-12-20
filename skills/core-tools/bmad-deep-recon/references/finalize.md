@@ -1,6 +1,6 @@
 # Finalize
 
-Shared closeout for every recon run that assembles or updates `{doc_workspace}/<folder name>.md` (Draft ends in `references/draft.md` and skips this file).
+Shared closeout for every recon run that assembles or updates `{doc_workspace}/<folder name>.md` (Draft ends in `./draft.md` and skips this file).
 
 1. **Mechanical citation checks:**
    - For web sources run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" citations "{doc_workspace}/<folder name>.md" --web`. Resolve broken markers, duplicate or orphaned rows, redirects and missing links until exit `0`. Check `homepage_only_rows` even on success. Keep a homepage only when the claim appears there. Otherwise cite the exact supporting page or move the claim to open questions.

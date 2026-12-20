@@ -28,39 +28,21 @@ Apply to every assistant and the lead:
 - Treat answer engines (Perplexity, Grok, and similar) as leads only — open and cite their underlying sources, never the engine.
 - Resolve conflicting figures by recency, corroboration, and publisher authority; when credible sources still disagree, report both cited and never average.
 
-## Topology and fan-out
+## Research
 
-Pick one topology at the plan gate (verify available surfaces first: harness web search, installed search MCP tools, and `{workflow.external_sources}`):
+Choose how to divide the work based on the questions, available search tools and budget. Use harness workflows when available and approved per `{workflow.use_workflows}`. Keep the same isolation and source limits.
 
-- **Breadth-first:** independent questions split across parallel assistants.
-- **Depth-first:** one complex question split by distinct angle or source class.
-- **Straightforward:** one focused question answered by a single assistant with a small budget (no fan-out).
+Give each researcher its questions, the source and freshness rules and its share of both caps (at most 20 calls per worker). Prefer relevant `{workflow.external_sources}`, specialized search tools and `{workflow.preferred_sources}`. Exclude `{workflow.banned_sources}` from citations.
 
-Include claim-class rules and source policies in the web slice of the shared brief. Spawn each assistant in a **fresh context window (never a forked parent conversation)** with one message containing:
+Cover requested criteria before background. Count distinct pages across research and verification. Return each claim with exact URL, publisher, publication and access dates, confidence and class. Capture dated release evidence for versions. Follow publisher navigation when search masks the URL.
 
-- Its assigned question(s) and neutral topic — never `{doc_workspace}`, project files, or sibling digests.
-- Search surfaces (specialized MCPs and matching `{workflow.external_sources}` first, then general web search), `{workflow.preferred_sources}` first, and `{workflow.banned_sources}` never cited.
-- The claim-class table, source-quality rules, and epistemics rules verbatim.
-- Its share of both caps (at most 20 search or fetch calls per worker). Cover the requested criteria before background detail. Prefer primary pages that settle several related facts.
-- Count each page against the assigned source allowance. Save the exact URL of each page you open, including dated release records for versions. Follow the publisher’s navigation when search masks the URL. Leave inaccessible evidence as a gap.
-- Return claims as `{claim, source_url, publisher, pub_date, accessed, confidence, class}`, open leads, and what was searched for and not found.
-
-Write each returned digest immediately to `{doc_workspace}/digests/web-q<n>-r<round>-<idx>.md`. When harness workflow orchestration is available and approved per `{workflow.use_workflows}`, run the web fan-out through it while keeping the same firewall, budgets, digest files, and lead-only report writes.
-
-## Rounds, early stop, and section assembly
-
-After each round, harvest leads (prioritizing contradictions and newly uncovered entities) for the next round. Stop a question before `max_depth` when either holds and note which stopped it:
-
-- **Coverage:** the question is answered with key claims checked per `{workflow.validation}`.
-- **Novelty exhaustion:** a full round produced no new key claim or lead.
-
-**Early stop:** if search tools hit sustained rate limits or errors, or the session approaches its context or call limit before all questions finish, stop spawning, assemble from digests on disk, and record remaining questions in `## Open questions`.
+Save digests by question, round and researcher. Pursue promising leads and contradictions within budget. Stop when the answer is supported, a round yields no new evidence or leads, or access or budget runs out. Record unresolved gaps under `## Open questions`.
 
 As each question finishes:
 
 1. Persist sources and initial claims via `recon_kit.py log` with `--stdin`, using `--type source` and `--type claim` respectively. Use `ref=[n] status=unverified class=<class> pub=<YYYY-MM> — <claim>`. Omit `pub` when the publication date is unknown.
-2. Verify the logged claims per `references/verification.md` and append verdicts to the same refs.
+2. Verify the logged claims per `./verification.md` and append verdicts to the same refs.
 3. Append `## <n>. <question>` to `{doc_workspace}/<folder name>.md` from the verified digests. Cite each claim inline `[n]`, flag confidence below high and give each cited page its own row in `## Source appendix` (`| [n] | supports | publisher (markdown link) | pub date | accessed | confidence |`).
-4. Print a one-to-two-line checkpoint in chat (findings, surprises, unresolved items) and keep moving unless the user redirects. Skip checkpoints in headless mode.
+4. In interactive runs, briefly share findings and gaps.
 
-After the web questions finish, apply the red-team rules in `references/verification.md` and generate `## Staleness map` from `recon_kit.py staleness "{doc_workspace}/claims.md"`.
+After the web questions finish, apply the red-team rules in `./verification.md` and generate `## Staleness map` from `recon_kit.py staleness "{doc_workspace}/claims.md"`.

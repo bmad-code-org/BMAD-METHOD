@@ -5,9 +5,7 @@ Answer one factual question from your assigned local corpus files without modify
 ## Rules
 
 - **Brief only.** Your message holds the question, file budget, and located file slices (plus any extracted-text temp path paired with its original path). Ignore ambient project context; never conclude from training data what these sources say.
-- **Read-only inspection.**
-  - For prose, books, and reports: read the relevant line ranges, chapters, or pages around located hits, following internal cross-references, footnotes, and later amendments across files in the corpus within the file budget before stating a conclusion.
-  - For structured datasets (CSV, TSV, JSON, JSONL, Parquet, SQLite): compute counts, aggregations, filters, and cross-table joins deterministically with short read-only Python or SQL commands (opening SQLite with `mode=ro`). Never estimate totals or distributions by eyeballing raw rows.
+- Follow relevant cross-references and amendments. Compute figures from the data with reproducible read-only queries or scripts. Open SQLite with `mode=ro`. Record filters, joins and assumptions that affect the result.
 - **Original citations only.** Cite original source paths (`path:line-line (heading)`, `path (p. N / section)`, or `path [exact read-only query/filter]`). Never put temporary extraction paths in citations.
 - **Budget cap.** Treat the file budget as a ceiling; if reached, state where you stopped and what remains unread.
 

@@ -7,7 +7,7 @@ related: [bmad-distill/distill, bmad-shard-pro/shard-pro]
 
 # Research with Deep Recon
 
-Use `bmad-deep-recon` for cited answers to specific questions. In an interactive session you approve the plan first. Headless runs record assumptions and return a final JSON result. Both produce one `research-<topic>.md` report and a `claims.md` ledger, even when combining sources.
+Use `bmad-deep-recon` for cited answers to specific questions. In an interactive session you approve the plan before document extraction. Headless runs record assumptions and return a final JSON result. Both produce one `research-<topic>.md` report and a `claims.md` ledger, even when combining sources.
 
 ## Choosing an input tool
 
@@ -20,7 +20,7 @@ Use `bmad-deep-recon` for cited answers to specific questions. In an interactive
 ## Sources and services
 
 - **Codebase:** investigates a repository at a pinned git commit (`path:line (symbol) @ sha`), traces `why` questions through git history (`sha "subject" #pr`), and proposes historical ADRs only with user approval.
-- **Local corpus:** indexes massive books, PDFs/DOCX, markdown/sharded folders, research reports, and datasets (CSV/JSON/JSONL/SQLite) without loading raw inputs whole into context, running read-only queries and citing exact locations or queries.
+- **Local corpus:** investigates books, document folders, reports and datasets with targeted reads and reproducible queries. Citations point to the original sources.
 - **Web (or mixed):** searches live web and search MCPs using universal claim-class freshness windows and two-source verification rules, with optional `Draft` prompts for external deep-research tools, factual `Select` comparison matrices, and `Refresh`/`Deepen` lifecycle updates.
 
 All recon reports state verified facts, contradictions, and open questions without recommendations so decisions stay with the reader.
@@ -31,8 +31,8 @@ Trace internal references, call paths and joins within the plan. Following a cit
 
 Use `bmad-customize` to set `workflow.preset` to `quick`, `standard` or `deep`. Quick caps web research at 10 sources and 20 calls, including independent checks. It handles editorial review inline. Override `file_budget` for code or corpus analysis, `history_budget` for Git history, and `report_template` for Markdown output.
 
-When you resume or extend a report, Deep Recon records all active source tracks. Refresh uses the current freshness windows and includes undated claims for review. Git refreshes pin a new snapshot.
+During updates, reports stay in draft until citation and ledger checks pass. Refresh uses the current freshness windows and includes undated claims for review. Git refreshes pin a new snapshot.
 
-`corpus-index` returns a partial index and exits 1 for unreadable or invalid inputs, directory scan errors or linked files outside the named directory. Check `truncated` before relying on the file count. Large JSON files above 8 MiB require streaming inspection.
+`corpus-index` lists paths and byte sizes. Check `truncated` for a partial listing and exit 1 for access errors or links outside the named directory. The researcher checks contents and data quality after approval.
 
-For scripted runs, `recon_kit.py inventory --exclude` accepts absolute and repository-relative paths. Use `log --stdin` with literal input to preserve currency and quoted text. Use `citations --web` to flag missing Markdown links and temporary redirects in web sources. It also lists homepage-only rows for review. Check the evidence on each linked page.
+For Git, `inventory` pins the revision and normalizes `--exclude` paths. The researcher chooses where to search within that scope. Use `log --stdin` with literal input to preserve currency and quoted text. Use `citations --web` to flag missing Markdown links and temporary redirects in web sources. It also lists homepage-only rows for review. Check the evidence on each linked page.

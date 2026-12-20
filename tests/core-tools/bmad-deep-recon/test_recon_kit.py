@@ -8,7 +8,6 @@ import io
 import json
 import os
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -556,6 +555,17 @@ class UnterminatedFrontmatterTest(unittest.TestCase):
 
 
 class StalenessLedgerTest(unittest.TestCase):
+    def test_claim_text_cannot_change_the_ledger_metadata(self):
+        ledger = (
+            "- (claim) ref=[1] status=verified class=pricing pub=2026-04 — The sample says kind=code\n"
+            "- (claim) status=disputed — Old ref=[1] is wrong\n"
+        )
+        _, tally = run_text(["tally"], ledger)
+        self.assertEqual(tally["claims"], {"verified": 1, "disputed": 1})
+        _, freshness = run_text(["staleness", "--today", "2026-05-01"], ledger)
+        self.assertEqual(freshness["claims"][0]["ref"], 1)
+        self.assertEqual(freshness["undated"][0]["status"], "disputed")
+
     def test_short_verdict_preserves_evidence_and_undated_claims(self):
         ledger = (
             "- (claim) ref=[1] status=unverified class=versions pub=2026-03 — Release date\n"
@@ -650,12 +660,12 @@ class FrontmatterCmdTest(unittest.TestCase):
             self.assertEqual(result["fields"]["status"], "complete")
             self.assertEqual(result["fields"]["sources"], ["codebase", "web"])
             self.assertNotIn("drop_me", result["fields"])
-            self.assertEqual(result["fields"]["claims"], {"disputed": "1", "verified": "1"})
+            self.assertEqual(result["fields"]["claims"], {"disputed": 1, "verified": 1})
             self.assertIn("# Body\n", report.read_text(encoding="utf-8"))
 
 
 class InventoryTest(unittest.TestCase):
-    def test_lists_runs_and_repo_areas_and_adrs(self):
+    def test_lists_runs_and_pins_repository_without_reading_the_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             out_dir = root / "out"
@@ -674,11 +684,6 @@ class InventoryTest(unittest.TestCase):
             git(repo, "config", "user.name", "Test")
             (repo / "src").mkdir()
             (repo / "src" / "app.py").write_text("print(1)\n", encoding="utf-8")
-            (repo / "docs" / "adr").mkdir(parents=True)
-            (repo / "docs" / "adr" / "0001-queue.md").write_text("# Use Redis Queue\n\nDetails.\n", encoding="utf-8")
-            (repo / "_bmad").mkdir()
-            (repo / "_bmad" / "adr-ignored.md").write_text("# Ignored\n", encoding="utf-8")
-            (repo / "README.md").write_text("# Repo\n", encoding="utf-8")
             git(repo, "add", ".")
             git(repo, "commit", "-m", "initial")
 
@@ -688,10 +693,11 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(result["runs"][0]["folder"], "research-auth")
             self.assertEqual(result["runs"][0]["status"], "complete")
             self.assertTrue(result["runs"][0]["has_report"])
-            self.assertIn("src/", result["areas"])
-            self.assertIn("(top-level files)", result["areas"])
-            self.assertNotIn("_bmad/", result["areas"])
-            self.assertEqual(result["adrs"], [{"path": "docs/adr/0001-queue.md", "title": "Use Redis Queue"}])
+            self.assertEqual(result["repo"]["commit"], git(repo, "rev-parse", "HEAD"))
+            self.assertEqual(result["repo"]["short_commit"], git(repo, "rev-parse", "--short", "HEAD"))
+            self.assertEqual(result["repo"]["branch"], git(repo, "rev-parse", "--abbrev-ref", "HEAD"))
+            self.assertNotIn("areas", result)
+            self.assertNotIn("adrs", result)
 
             for docs in ["docs/", str(repo / "docs")]:
                 code, result = run(
@@ -710,22 +716,33 @@ class InventoryTest(unittest.TestCase):
                 )
                 self.assertEqual(code, 0)
                 self.assertEqual(result["excludes"], ["docs", "_bmad"])
-                self.assertEqual(result["adrs"], [])
-                self.assertEqual(result["areas"], ["src/", "(top-level files)"])
 
 
 class CorpusIndexTest(unittest.TestCase):
+    def test_index_returns_only_file_metadata_and_skips_shard_originals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".source").mkdir()
+            (root / ".source" / "original.md").write_text("# Original", encoding="utf-8")
+            files = ["book.md", "data.csv", "events.jsonl", "report.pdf", "store.sqlite"]
+            for name in files:
+                (root / name).write_bytes(b"private")
+            code, result = run(["corpus-index", tmp])
+            self.assertEqual(code, 0)
+            self.assertEqual(result["files"], [{"path": name, "size_bytes": 7} for name in files])
+            self.assertEqual(result["total_bytes"], 35)
+
     def test_partial_index_signals_errors_and_preserves_readable_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "a.md").write_text("intro", encoding="utf-8")
-            (root / "b.json").write_text("{", encoding="utf-8")
-            (root / "c.sqlite").write_bytes(b"invalid database")
-            code, result = run(["corpus-index", str(root)])
+            file = root / "a.md"
+            file.write_text("intro", encoding="utf-8")
+            code, result = run(["corpus-index", str(file), str(root / "missing.csv")])
             self.assertEqual(code, 1)
-            self.assertEqual(result["files"][0]["lines"], 1)
-            self.assertEqual([f["path"] for f in result["files"] if "error" in f], ["b.json", "c.sqlite"])
-            code, result = run(["corpus-index", str(root), "--max-files", "1"])
+            self.assertEqual(result["files"][0]["size_bytes"], 5)
+            self.assertIn("error", result["files"][1])
+            (root / "b.md").touch()
+            code, result = run(["corpus-index", tmp, "--max-files", "1"])
             self.assertEqual((code, result["total_files"], result["truncated"]), (0, 1, True))
 
     def test_directory_scan_error_is_visible(self):
@@ -753,62 +770,6 @@ class CorpusIndexTest(unittest.TestCase):
             code, result = run(["corpus-index", str(root)])
             self.assertEqual((code, result["files"]), (1, []))
             self.assertTrue(result["errors"])
-
-    def test_streamed_text_and_deferred_json(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "a.md").write_text("x" * 150000 + "\n# Last heading\n" + "z" * 80000, encoding="utf-8")
-            (root / "b.json").write_text('["large"]', encoding="utf-8")
-            with mock.patch.object(recon_kit, "JSON_INDEX_BYTES", 4):
-                code, result = run(["corpus-index", str(root)])
-            self.assertEqual(code, 0)
-            text, data = result["files"]
-            self.assertEqual((text["lines"], text["headings"][0]["line"]), (3, 2))
-            self.assertTrue(data["needs_extraction"])
-            self.assertNotIn("items", data)
-
-    def test_sqlite_quoted_table_and_uri_path(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "sales#1.sqlite"
-            db = sqlite3.connect(path)
-            db.execute('CREATE TABLE "order""history" (id INTEGER)')
-            db.close()
-            code, result = run(["corpus-index", str(path)])
-            self.assertEqual(code, 0)
-            self.assertEqual(result["files"][0]["tables"], [{"name": 'order"history', "columns": ["id"], "rows": 0}])
-
-    def test_indexes_markdown_csv_jsonl_sqlite_pdf_and_skips_shard_source(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "book.md").write_text("# Part One\n\nText\n\n## Chapter 1\n\nMore\n", encoding="utf-8")
-            (root / "metrics.csv").write_text("id,amount\n1,10\n2,25\n", encoding="utf-8")
-            (root / "events.jsonl").write_text('{"id":1,"kind":"a"}\n{"id":2,"extra":true}\n', encoding="utf-8")
-            (root / "report.pdf").write_bytes(b"%PDF-1.4\n")
-            shard_dir = root / "sharded"
-            (shard_dir / ".source").mkdir(parents=True)
-            (shard_dir / ".source" / "orig.md").write_text("# Should skip\n", encoding="utf-8")
-            (shard_dir / "sharded.md").write_text("<!-- shard-pro:map -->\n# Map\n", encoding="utf-8")
-            db = root / "store.sqlite"
-            conn = sqlite3.connect(db)
-            conn.execute("CREATE TABLE items (id INTEGER, name TEXT)")
-            conn.execute("INSERT INTO items VALUES (1, 'a'), (2, 'b')")
-            conn.commit()
-            conn.close()
-
-            code, result = run(["corpus-index", str(root)])
-            self.assertEqual(code, 0)
-            by_path = {f["path"]: f for f in result["files"]}
-            self.assertNotIn("sharded/.source/orig.md", by_path)
-            self.assertTrue(by_path["sharded/sharded.md"]["sharded_index"])
-            self.assertEqual(by_path["book.md"]["headings"][1]["text"], "Chapter 1")
-            self.assertEqual(by_path["metrics.csv"]["columns"], ["id", "amount"])
-            self.assertEqual(by_path["metrics.csv"]["rows"], 2)
-            self.assertEqual(by_path["events.jsonl"]["records"], 2)
-            self.assertEqual(by_path["events.jsonl"]["keys"], ["id", "kind", "extra"])
-            self.assertTrue(by_path["report.pdf"]["needs_extraction"])
-            self.assertEqual(
-                by_path["store.sqlite"]["tables"][0], {"name": "items", "columns": ["id", "name"], "rows": 2}
-            )
 
 
 SESSION_OLD = """class SessionStore:
@@ -880,11 +841,15 @@ class AnchorsTest(unittest.TestCase):
             "---\nsources: [corpus, codebase]\ncorpus_paths: [operations.md, docs, src]\n---\n"
             f"README.md:1 (title) @ {self.old[:7]}\n"
             "operations.md:5 (Settlement recovery guide)\ndocs/policy.md:10-12 (Scope)\n"
+            "See (docs/old.md:15). See docs/contact.md:3 (Team @ HQ).\n"
         )
         code, result = self.anchors(doc)
         self.assertEqual((code, result["counts"]["anchored"]), (0, 1))
         for bad in [
             "src/session.py:2 (load)",
+            "src/session.py:2",
+            "outside.md:3",
+            "operations.md:5 @ 1234567",
             "outside.md:3 (title)",
             "docs/../other.py:1 (symbol)",
             "operations.md:5 (guide) @ invalid",
@@ -893,6 +858,12 @@ class AnchorsTest(unittest.TestCase):
             self.assertEqual(code, 1, bad)
             self.assertEqual(len(result["unparsed"]), 1)
         self.assertEqual(self.anchors("operations.md:5 (guide)")[0], 1)
+
+    def test_absolute_corpus_paths_still_require_git_evidence_for_tracked_files(self):
+        repo = self.repo.resolve().as_posix()
+        doc = f'---\nsources: [corpus, codebase]\ncorpus_paths: ["{repo}/src"]\n---\n'
+        self.assertEqual(self.anchors(doc + f"{repo}/src/local.md:2 (Notes)")[0], 0)
+        self.assertEqual(self.anchors(doc + f"{repo}/src/session.py:2 (load)")[0], 1)
 
     def test_an_unchanged_file_is_anchored(self):
         old = self.old[:7]

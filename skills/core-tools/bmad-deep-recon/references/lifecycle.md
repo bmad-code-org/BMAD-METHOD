@@ -1,22 +1,16 @@
 # Refresh and Deepen
 
-Lifecycle operations on an existing recon run folder (`{doc_workspace}`), updating only what aged or what the user wants extended rather than re-running from scratch.
-
 ## Refresh
 
-1. Open the ledger (`uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" ledger "{doc_workspace}"`) and read `<folder name>.md` and `claims.md`.
-2. Build the refresh set mechanically:
-   - For web and corpus claims, run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" staleness "{doc_workspace}/claims.md"`. Include stale and undated claims, plus claims from changed local files. Use the current freshness windows and disclose any change from a saved report’s policy.
-   - For codebase claims, pin the current HEAD once for this refresh. Run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" anchors "{doc_workspace}/<folder name>.md" --repo "<repository>" --at <refresh-commit>` to find moved, missing or changed citations. Give researchers and verifiers that same commit in a dated brief amendment. Preserve the original snapshot with its findings.
-3. Confirm the refresh candidate set with the user in one turn (skip confirmation in headless mode).
-4. Re-check only the candidate claims using the matching source track (`references/web.md`, `references/codebase.md`, or `references/corpus.md`) and `references/verification.md`. Claims outside the refresh set keep their prior status.
-5. Append a dated `## Refresh delta (<date>)` section to `<folder name>.md` listing confirmed, changed, and overturned claims with updated citations and the refresh commit when applicable, log new `claim` verdicts to `claims.md`, and flag any overturned key claim prominently so downstream readers know to re-check artifacts that cited it.
+Use the report, brief and `claims.md` to identify what needs rechecking since the latest verdict for each claim.
 
+- For web and local sources, run `recon_kit.py staleness "{doc_workspace}/claims.md"`. Include stale and undated claims. Include changed local evidence by comparing cited passages or results with the saved findings. Disclose changes in freshness policy.
+- For Git, pin HEAD once. Run `recon_kit.py anchors "{doc_workspace}/<folder name>.md" --repo "<repository>" --at <refresh-commit>` to find changed or missing citations. Give researchers and verifiers the same commit in a dated brief amendment.
+
+Confirm scope in interactive runs before investigating. Recheck only those claims through the relevant tracks and `./verification.md`. Preserve the original snapshot and prior findings. Append a dated `## Refresh delta (<date>)` with verdicts, citations and any new commit. Flag overturned findings prominently and log verdicts against their original refs.
 
 ## Deepen
 
-Extend an existing recon run by adding new factual questions or digging deeper into an existing question without re-running settled sections:
+Agree on the additional questions and sources. Investigate and verify that slice with the relevant tracks, preserving settled sections.
 
-1. Hold a compact plan gate for only the new or expanded questions and their source track(s).
-2. Run acquisition and landing verification for that slice using the matching track (`references/codebase.md`, `references/corpus.md`, `references/web.md`, or `references/draft.md` if exporting a follow-up prompt) plus `references/verification.md`.
-3. Merge the new or updated question section(s) into `<folder name>.md` and update `## Cross-question findings` and `## Open questions` only where the new evidence changes them (if nothing changed, state that explicitly).
+Merge the new or updated question section(s) into `<folder name>.md` and update `## Cross-question findings` and `## Open questions` only where the new evidence changes them (if nothing changed, state that explicitly).

@@ -3,75 +3,19 @@
 # requires-python = ">=3.11"
 # dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
-"""recon_kit — deterministic helpers for bmad-deep-recon.
+"""Deep Recon evidence and workspace tools. Run COMMAND --help for arguments.
 
-The mechanical half of the recon workflow: everything here is exact,
-repeatable work the LLM should never re-derive by hand. All subcommands
-print one JSON object to stdout; diagnostics go to stderr. Exit codes:
-0 = pass, 1 = findings that need attention, 2 = usage/parse error.
-`--project-root DIR`, the project with BMad set up, goes before the subcommand.
-
-Subcommands:
-  citations REPORT_MD [--web]
-      Cross-check inline [n] markers against the source-appendix table:
-      dangling markers (no appendix row), orphaned rows (never cited) and
-      duplicate rows (two rows with one id). A [n] inside code never counts.
-      With --web each source row needs a publisher link. Homepage-only
-      rows are flagged for review.
-  ledger FOLDER [--field KEY=VALUE ...]
-      The run's ledger, FOLDER/claims.md: where it is, whether it exists,
-      its frontmatter fields and entry count. With --field and no ledger
-      yet, create it with those fields; an existing ledger is never
-      rewritten. A ledger an earlier version kept as `.memlog.md` is
-      renamed to claims.md first.
-  log FOLDER --type TYPE (--stdin | --text TEXT [--text TEXT ...]) [--by WHO]
-      Add entries at the end of the ledger, one `- (TYPE) TEXT` line per
-      --text or nonblank UTF-8 input line with --stdin. TYPE is decision, source, claim, assumption, question or
-      event. Entries are only ever added, so a status change is a new
-      claim line. A claim must carry `status=<word>`, and a ref on it is
-      written `ref=[<number>]`. Parallel calls all land.
-  tally CLAIMS_MD
-      Count ledger entries by type, and claim entries by status.
-      Claim lines carry `status=<word>` and optionally `ref=[n]`; for a
-      given ref the LAST status wins, so status changes are appends.
-  staleness CLAIMS_FILE [--windows JSON] [--today YYYY-MM-DD]
-      Given claims.md directly OR claims JSON [{claim, class, pub_date}]
-      and an optional months-per-class map (defaulting to the built-in
-      claim-class windows), compute each claim's re-check date, flag stale
-      ones, and list undated claims separately for review.
-  slug TOPIC [--type TYPE] [--pattern P] [--date YYYY-MM-DD]
-      Expand the run-folder pattern deterministically so the same topic
-      always lands in the same folder across runs.
-  frontmatter REPORT_MD [--set KEY=VALUE ...] [--remove KEY ...] [--claims-from CLAIMS_MD]
-      Initialize or update YAML frontmatter on a report deterministically
-      using frontmatter.py, optionally populating `claims` from tally.
-  inventory OUTPUT_PATH [--repo PATH] [--exclude PATH ...]
-      List existing recon run folders by frontmatter metadata without
-      reading bodies; when --repo is given, also return commit/branch,
-      tracked ADRs by title, and top-level git areas with exclusions cut.
-  corpus-index PATH [PATH ...] [--max-files N]
-      Index local files and folders (markdown headings, CSV/TSV columns
-      and row counts, JSON/JSONL keys, SQLite tables, sharded-doc maps,
-      and extraction flags). Partial failures return the index and exit 1.
-  anchors REPORT_MD --repo PATH [--at REV]
-      Re-find each `path:line (symbol) @ sha` and `sha "subject" #pr`
-      citation in git. A code claim is anchored, moved, incomplete,
-      missing or unknown-commit; a history claim is anchored,
-      subject-mismatch, pr-mismatch or unknown-commit.
-      moved means the file changed between the cited commit and --at (default HEAD), not that the line shifted; head_line says where the cited text now sits, or null when it is gone.
-      incomplete means the symbol is empty; pr-mismatch means the subject ends in (#n) and the citation names no PR or another one; unparsed lists citation-shaped text no claim matched. All three fail the run. symbol_found says whether the symbol's last identifier is in the cited lines or the 80 lines above them; it never fails the run.
+Results are JSON. Exit 0 means success, 1 signals findings and 2 signals a command error.
 """
 
 from __future__ import annotations
 
 import argparse
 import calendar
-import csv
 import json
 import os
 import posixpath
 import re
-import sqlite3
 import subprocess
 import sys
 import unicodedata
@@ -108,24 +52,23 @@ def read_text(path_arg: str) -> str:
     return Path(path_arg).read_text(encoding="utf-8")
 
 
-def strip_fences(text: str) -> str:
-    """Blank out fenced code blocks so their contents never count as markers or rows.
+def fence_after(line: str, opener: str) -> str:
+    """A closing fence must match the opener's character and be at least as long."""
+    match = FENCE_RE.match(line)
+    if not match:
+        return opener
+    marker = match[1]
+    if not opener:
+        return marker
+    return "" if marker.startswith(opener) and line.strip() == marker else opener
 
-    Fences pair CommonMark-style: a block closes only on a line of the opener's
-    character, at least as long, with nothing after it.
-    """
-    lines, open_fence = [], None  # (char, length) while inside a fenced block
-    for ln in text.splitlines():
-        fence = FENCE_RE.match(ln)
-        if open_fence is None:
-            if fence:
-                open_fence = (fence.group(1)[0], len(fence.group(1)))
-            lines.append("" if fence else ln)
-            continue
-        marker = fence.group(1) if fence else ""
-        if marker[:1] == open_fence[0] and len(marker) >= open_fence[1] and ln.strip() == marker:
-            open_fence = None
-        lines.append("")
+
+def strip_fences(text: str) -> str:
+    """Blank fenced code while preserving line numbers."""
+    lines, opener = [], ""
+    for line in text.splitlines():
+        previous, opener = opener, fence_after(line, opener)
+        lines.append("" if previous or opener else line)
     return "\n".join(lines)
 
 
@@ -181,24 +124,21 @@ def paragraphs(lines: list[str]) -> list[str]:
     return blocks
 
 
-def table_cells(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+def split_appendix(text: str) -> tuple[list[str], list[tuple[int, list[str]]]]:
+    """Separate source rows so a row cannot count as its own citation."""
+    lines = text.splitlines()
+    rows = []
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("|"):
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if len(cells) >= 2 and (match := ROW_ID_RE.fullmatch(cells[0])):
+                rows.append((int(match[1]), cells))
+                lines[i] = ""
+    return lines, rows
 
 
 def appendix_rows(text: str) -> list[tuple[int, list[str]]]:
-    """Source-appendix rows in document order: markdown table rows whose first cell is [n]."""
-    rows: list[tuple[int, list[str]]] = []
-    for ln in text.splitlines():
-        stripped = ln.strip()
-        if not stripped.startswith("|"):
-            continue
-        cells = table_cells(stripped)
-        if not cells or len(cells) < 2:
-            continue
-        m = ROW_ID_RE.fullmatch(cells[0])
-        if m:
-            rows.append((int(m.group(1)), cells))
-    return rows
+    return split_appendix(text)[1]
 
 
 def duplicate_ids(rows: list[tuple[int, list[str]]]) -> list[int]:
@@ -226,18 +166,10 @@ def web_link_kind(cells: list[str]) -> str:
 
 def cmd_citations(args) -> int:
     text = strip_fences(read_text(args.file))
-    rows = appendix_rows(text)
+    lines, rows = split_appendix(text)
     ids = {n for n, _ in rows}
     duplicates = duplicate_ids(rows)
     markers: set[int] = set()
-    lines = []
-    for ln in text.splitlines():
-        stripped = ln.strip()
-        if stripped.startswith("|"):
-            cells = table_cells(stripped)
-            if cells and ROW_ID_RE.fullmatch(cells[0]):
-                ln = ""  # an appendix row is not a citation of itself
-        lines.append(ln)
     for block in paragraphs(lines):
         markers.update(int(n) for n in MARKER_RE.findall(strip_code_spans(block)))
     dangling = sorted(markers - ids)
@@ -372,14 +304,17 @@ def append_line(path: Path, text: str) -> None:
         k32.CloseHandle(handle)
 
 
+def field_pairs(pairs, option):
+    for pair in pairs or []:
+        key, sep, value = pair.partition("=")
+        if not sep or not FIELD_KEY_RE.fullmatch(key.strip()):
+            raise LedgerError(f"{option} expects key=value with a plain key, got {pair!r}")
+        yield key.strip(), value
+
+
 def cmd_ledger(args) -> int:
     folder = Path(args.folder)
-    fields: dict[str, str] = {}
-    for pair in args.field or []:
-        key, sep, value = pair.partition("=")
-        if not sep or not FIELD_KEY_RE.match(key.strip()):
-            raise LedgerError(f"--field expects key=value with a plain key, got {pair!r}")
-        fields[key.strip()] = " ".join(value.split())
+    fields = {key: " ".join(value.split()) for key, value in field_pairs(args.field, "--field")}
     path, renamed = ledger_path(folder)
     extra = {"renamed_from": OLD_LEDGER} if renamed else {}
     if path.exists() or not fields:
@@ -403,24 +338,24 @@ def cmd_log(args) -> int:
     path, _ = ledger_path(Path(args.folder))
     if not path.is_file():
         raise LedgerError(f"no {LEDGER} in {args.folder}; create it with: ledger FOLDER --field topic=...")
-    entries = read_text("-").splitlines() if args.stdin else args.text
-    texts = [" ".join(text.split()) for text in entries if text.strip()]
+    inputs = read_text("-").splitlines() if args.stdin else args.text
+    texts = [" ".join(text.split()) for text in inputs if text.strip()]
     if not texts:
         raise LedgerError("log requires at least one nonblank entry")
     for text in texts if args.type == "claim" else []:
-        # tally reads exactly these two shapes; anything else would be counted wrong.
-        if not re.search(r"(?<![\w-])status=[\w-]+", text) or re.search(r"(?<![\w-])ref=(?!\[\d+\])", text):
+        metadata = text.partition("—")[0]
+        if not re.search(r"(?<![\w-])status=[\w-]+", metadata) or re.search(r"(?<![\w-])ref=(?!\[\d+\])", metadata):
             raise LedgerError(f"a claim carries status=<word> and, when it has a ref, ref=[<number>]: {text[:60]!r}")
     tag = f"{args.type} by {args.by}" if args.by else args.type
     try:
         existing = path.read_text(encoding="utf-8")
-        ledger_parts(path, existing)
-        cut_off = not existing.endswith("\n")
-        append_line(path, (chr(10) if cut_off else "") + "".join(f"- ({tag}) {text}\n" for text in texts))
+        _, body = ledger_parts(path, existing)
+        entries = sum(line.startswith("- ") for line in body.splitlines())
+        prefix = "" if existing.endswith("\n") else "\n"
+        append_line(path, prefix + "".join(f"- ({tag}) {text}\n" for text in texts))
     except (OSError, UnicodeDecodeError) as e:
         raise LedgerError(f"cannot update {path}: {e}") from e
-    state = ledger_state(path)
-    return out({"path": state["path"], "entries": state["entries"]}, 0)
+    return out({"path": path.as_posix(), "entries": entries + len(texts)}, 0)
 
 
 # --- tally -------------------------------------------------------------------
@@ -428,35 +363,44 @@ def cmd_log(args) -> int:
 ENTRY_RE = re.compile(r"^- (?:\(([\w-]+)(?: by [^)]*)?\)\s*)?(.*)$")
 
 
-def tally_text(label: str, text: str) -> dict:
+def read_claims(label: str, text: str) -> tuple[Counter, list[dict]]:
+    """Fold verdicts into their claims once for both tally and freshness checks."""
     _, body = split_optional_frontmatter(label, text)
-    by_type: dict[str, int] = {}
-    by_ref: dict[int, str] = {}
-    unref_status: dict[str, int] = {}
-    entries = 0
-    for ln in body.splitlines():
-        m = ENTRY_RE.match(ln)
-        if not m or not ln.startswith("- "):
+    types = Counter()
+    by_ref: dict[int, dict] = {}
+    unnumbered = []
+    for line in body.splitlines():
+        match = ENTRY_RE.match(line)
+        if not match:
             continue
-        entries += 1
-        etype = m.group(1) or "note"
-        by_type[etype] = by_type.get(etype, 0) + 1
-        if etype == "claim":
-            status_m = re.search(r"(?<![\w-])status=([\w-]+)", m.group(2))
-            status = status_m.group(1) if status_m else "unknown"
-            ref_m = re.search(r"(?<![\w-])ref=\[?(\d+)\]?", m.group(2))
-            if ref_m:
-                by_ref[int(ref_m.group(1))] = status  # last status wins per ref
-            else:
-                unref_status[status] = unref_status.get(status, 0) + 1
-    claims: dict[str, int] = dict(unref_status)
-    for status in by_ref.values():
-        claims[status] = claims.get(status, 0) + 1
+        types[match[1] or "note"] += 1
+        if match[1] != "claim":
+            continue
+        metadata, sep, sentence = match[2].partition("—")
+        ref = re.search(r"(?<![\w-])ref=\[?(\d+)\]?", metadata)
+        if ref:
+            number = int(ref[1])
+            claim = by_ref.setdefault(number, {"ref": number})
+        else:
+            claim = {}
+            unnumbered.append(claim)
+        for key, value in re.findall(r"(?<![\w-])(status|kind|class|pub)=([^\s]+)", metadata):
+            claim["pub_date" if key == "pub" else key] = value
+        if not sep:
+            sentence = re.sub(r"(?:^|\s)[\w-]+=\S+", "", metadata)
+        if sentence.strip():
+            claim["claim"] = sentence.strip()
+    return types, [*by_ref.values(), *unnumbered]
+
+
+def tally_text(label: str, text: str) -> dict:
+    types, claims = read_claims(label, text)
+    statuses = Counter(c.get("status", "unknown") for c in claims)
     return {
-        "entries": entries,
-        "by_type": dict(sorted(by_type.items())),
-        "claims": dict(sorted(claims.items())),
-        "claims_total": sum(claims.values()),
+        "entries": types.total(),
+        "by_type": dict(sorted(types.items())),
+        "claims": dict(sorted(statuses.items())),
+        "claims_total": len(claims),
     }
 
 
@@ -478,9 +422,6 @@ DEFAULT_STALENESS_WINDOWS: dict[str, int] = {
     "structural": 36,
 }
 
-CLASS_RE = re.compile(r"(?<![\w-])class=([^\s—]+)")
-PUB_RE = re.compile(r"(?<![\w-])pub=([0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?)")
-
 
 def parse_date(raw: str) -> date:
     raw = raw.strip()
@@ -496,48 +437,6 @@ def add_months(d: date, months: int) -> date:
     total = d.month - 1 + months
     year, month = d.year + total // 12, total % 12 + 1
     return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
-
-
-def claims_from_ledger(label: str, text: str) -> list[dict]:
-    """Merge verdicts by ref without replacing evidence with status metadata."""
-    _, body = split_optional_frontmatter(label, text)
-    by_ref: dict[int, dict] = {}
-    ordered_refs: list[int] = []
-    unref: list[dict] = []
-    for ln in body.splitlines():
-        m = ENTRY_RE.match(ln)
-        if not m or not ln.startswith("- ") or m.group(1) != "claim":
-            continue
-        rest = m.group(2)
-        status_m = re.search(r"(?<![\w-])status=([\w-]+)", rest)
-        ref_m = re.search(r"(?<![\w-])ref=\[?(\d+)\]?", rest)
-        class_m = CLASS_RE.search(rest)
-        pub_m = PUB_RE.search(rest)
-        kind_m = re.search(r"(?<![\w-])kind=([\w-]+)", rest)
-        metadata, separator, sentence = rest.partition("—")
-        body_text = sentence.strip() if separator else re.sub(r"(?:^|\s)[\w-]+=\S+", "", metadata).strip()
-        entry: dict[str, object] = {}
-        if kind_m:
-            entry["kind"] = kind_m.group(1)
-        if status_m:
-            entry["status"] = status_m.group(1)
-        if class_m:
-            entry["class"] = class_m.group(1)
-        if pub_m:
-            entry["pub_date"] = pub_m.group(1)
-        if body_text:
-            entry["claim"] = body_text
-        if ref_m:
-            ref_id = int(ref_m.group(1))
-            if ref_id not in by_ref:
-                ordered_refs.append(ref_id)
-                by_ref[ref_id] = {"ref": ref_id, **entry}
-            else:
-                by_ref[ref_id].update(entry)
-        else:
-            unref.append(entry)
-    resolved = [by_ref[r] for r in ordered_refs] + unref
-    return [c for c in resolved if c.get("status") != "overturned" and c.get("kind") not in ("code", "history")]
 
 
 def cmd_staleness(args) -> int:
@@ -566,7 +465,8 @@ def cmd_staleness(args) -> int:
             print('error: claims must be a JSON array of objects, or {"claims": [...]}', file=sys.stderr)
             return 2
     else:
-        claims = claims_from_ledger(args.file, raw)
+        _, claims = read_claims(args.file, raw)
+        claims = [c for c in claims if c.get("status") != "overturned" and c.get("kind") not in ("code", "history")]
     results, no_window, stale_count = [], set(), 0
     earliest: date | None = None
     undated = []
@@ -645,12 +545,7 @@ def cmd_frontmatter(args) -> int:
         raise FileNotFoundError(f"report not found: {path}")
     text = path.read_text(encoding="utf-8")
     front, body = split_optional_frontmatter(str(path), text)
-    updates: dict[str, object] = {}
-    for pair in args.set or []:
-        key, sep, value = pair.partition("=")
-        if not sep or not FIELD_KEY_RE.match(key.strip()):
-            raise LedgerError(f"--set expects key=value with a plain key, got {pair!r}")
-        updates[key.strip()] = parse_field_value(value)
+    updates = {key: parse_field_value(value) for key, value in field_pairs(args.set, "--set")}
     if args.claims_from:
         claims_path = Path(args.claims_from)
         tallied = tally_text(str(claims_path), claims_path.read_text(encoding="utf-8"))
@@ -676,7 +571,7 @@ def cmd_frontmatter(args) -> int:
         except ValueError:
             new_text = frontmatter.dump(merged, flow_lists=True) + body
     final_front, _ = split_optional_frontmatter(str(path), new_text)
-    loaded = frontmatter.load(final_front) if final_front is not None else {}
+    loaded = frontmatter.load(final_front, typed=True) if final_front is not None else {}
     if "sources" in updates or loaded.get("status") == "complete":
         sources = loaded.get("sources")
         if not isinstance(sources, list) or not sources or any(s not in ("corpus", "codebase", "web") for s in sources):
@@ -688,8 +583,6 @@ def cmd_frontmatter(args) -> int:
 
 
 # --- inventory ---------------------------------------------------------------
-
-ADR_PATH_RE = re.compile(r"(?:^|/)(?:adr-[^/]+\.md|(?:docs/)?(?:adr|decisions)/[^/]+\.md)$", re.I)
 
 
 def read_title_and_fields(path: Path) -> tuple[str | None, dict]:
@@ -733,10 +626,6 @@ def repo_exclusions(repo: Path, paths: list[str]) -> list[str]:
     return excludes
 
 
-def is_excluded(rel_path: str, excludes: list[str]) -> bool:
-    return any(ex == "." or rel_path == ex or rel_path.startswith(ex + "/") for ex in excludes)
-
-
 def cmd_inventory(args) -> int:
     output_dir = Path(args.output_path)
     runs: list[dict] = []
@@ -771,224 +660,23 @@ def cmd_inventory(args) -> int:
         if repo is None:
             print(f"error: --repo {args.repo} is not inside a git working tree", file=sys.stderr)
             return 2
-        commit = git(repo, "rev-parse", "HEAD").stdout.strip()
-        short_commit = git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
-        branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-        excludes = repo_exclusions(repo, args.exclude or [])
-        # Top-level areas at HEAD
-        ls_top = git(repo, "ls-tree", "-z", commit)
-        if ls_top.returncode:
-            raise GitError(ls_top)
-        areas: list[str] = []
-        has_root_files = False
-        for item in ls_top.stdout.split("\0"):
-            if not item or "\t" not in item:
-                continue
-            meta, name = item.split("\t", 1)
-            obj_type = meta.split()[1] if len(meta.split()) >= 2 else ""
-            if is_excluded(name, excludes):
-                continue
-            if obj_type == "tree":
-                areas.append(name + "/")
-            else:
-                has_root_files = True
-        if has_root_files:
-            areas.append("(top-level files)")
-        # Tracked ADRs at HEAD (title only, never bodies)
-        ls_all = git(repo, "ls-tree", "-r", "--name-only", "-z", commit)
-        if ls_all.returncode:
-            raise GitError(ls_all)
-        adrs: list[dict] = []
-        for rel in sorted(p for p in ls_all.stdout.split("\0") if p):
-            if is_excluded(rel, excludes) or not ADR_PATH_RE.search(rel):
-                continue
-            lines = blob_lines(repo, commit, rel)
-            if lines is None:
-                continue
-            head_text = "\n".join(lines[:40])
-            title = None
-            try:
-                front, body = frontmatter.split(head_text)
-                title = frontmatter.load(front).get("title")
-            except ValueError:
-                body = head_text
-            if not title:
-                for ln in body.splitlines():
-                    m = HEADING_RE.match(ln)
-                    if m:
-                        title = m.group(2).strip()
-                        break
-            adrs.append({"path": rel, "title": title})
+        revision = git(repo, "log", "-1", "--no-show-signature", "--format=%H %h", "HEAD", "--")
+        if revision.returncode:
+            raise GitError(revision)
+        commit, short_commit = revision.stdout.split()
         payload["repo"] = {
             "root": repo.as_posix(),
             "commit": commit,
             "short_commit": short_commit,
-            "branch": branch,
+            "branch": git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip(),
         }
-        payload["excludes"] = excludes
-        payload["areas"] = areas
-        payload["adrs"] = adrs
+        payload["excludes"] = repo_exclusions(repo, args.exclude or [])
     return out(payload, 0)
 
 
 # --- corpus-index ------------------------------------------------------------
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
-BINARY_EXTRACT_EXTS = {
-    ".pdf": "pdf",
-    ".docx": "docx",
-    ".epub": "epub",
-    ".html": "html",
-    ".htm": "html",
-    ".parquet": "parquet",
-}
-TEXT_EXTS = {".md": "markdown", ".mdx": "markdown", ".rst": "markdown", ".txt": "text", ".log": "text"}
-
-
-def classify_file(path: Path) -> str:
-    ext = path.suffix.lower()
-    if ext in TEXT_EXTS:
-        return TEXT_EXTS[ext]
-    if ext == ".csv":
-        return "csv"
-    if ext == ".tsv":
-        return "tsv"
-    if ext == ".json":
-        return "json"
-    if ext in (".jsonl", ".ndjson"):
-        return "jsonl"
-    if ext in (".sqlite", ".sqlite3", ".db"):
-        return "sqlite"
-    if ext in BINARY_EXTRACT_EXTS:
-        return BINARY_EXTRACT_EXTS[ext]
-    return "other"
-
-
-def clip(val: object, limit: int = 120) -> str:
-    s = str(val)
-    return s if len(s) <= limit else s[: limit - 1] + "…"
-
-
-JSON_INDEX_BYTES = 8 * 1024 * 1024
-
-
-def index_text(path: Path, info: dict) -> None:
-    """Keep only a prefix per line, even for an unbroken log."""
-    markdown = info["kind"] == "markdown"
-    headings = []
-    in_fence = False
-    count = 0
-    with path.open(encoding="utf-8", errors="replace") as stream:
-        while line := stream.readline(65536):
-            count += 1
-            chunk = line
-            while chunk and not chunk.endswith("\n"):
-                chunk = stream.readline(65536)
-            if count <= 25 and "<!-- shard-pro:" in line:
-                info["sharded_index"] = True
-            if markdown and len(headings) < 40:
-                if FENCE_RE.match(line):
-                    in_fence = not in_fence
-                elif not in_fence and (m := HEADING_RE.match(line)) and len(m[1]) <= 3:
-                    headings.append({"line": count, "level": len(m[1]), "text": clip(m[2], 100)})
-    info["lines"] = count
-    if (path.parent / ".source").is_dir():
-        info["sharded_index"] = True
-    if markdown:
-        info["headings"] = headings
-
-
-def inspect_corpus_file(path: Path, display: str) -> dict:
-    kind = classify_file(path)
-    info: dict[str, object] = {"path": display, "kind": kind, "size_bytes": path.stat().st_size}
-    if kind in ("pdf", "docx", "epub", "html", "parquet"):
-        info["needs_extraction"] = True
-        return info
-    if kind in ("markdown", "text"):
-        index_text(path, info)
-        return info
-    if kind in ("csv", "tsv"):
-        delim = "\t" if kind == "tsv" else ","
-        try:
-            with open(path, encoding="utf-8", errors="replace", newline="") as fh:
-                reader = csv.reader(fh, delimiter=delim)
-                header = next(reader, None)
-                sample = []
-                row_count = 0
-                for row in reader:
-                    row_count += 1
-                    if len(sample) < 2:
-                        sample.append([clip(c) for c in row[:20]])
-            info["columns"] = [clip(c) for c in (header or [])[:50]]
-            info["rows"] = row_count
-            info["sample"] = sample
-        except (OSError, csv.Error) as e:
-            info["error"] = str(e)
-        return info
-    if kind == "json":
-        try:
-            if info["size_bytes"] > JSON_INDEX_BYTES:
-                info["needs_extraction"] = True
-                return info
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
-            if isinstance(data, dict):
-                info["json_type"] = "object"
-                info["keys"] = list(data.keys())[:30]
-            elif isinstance(data, list):
-                info["json_type"] = "array"
-                info["items"] = len(data)
-                if data and isinstance(data[0], dict):
-                    info["item_keys"] = list(data[0].keys())[:30]
-            else:
-                info["json_type"] = type(data).__name__
-        except (OSError, ValueError, RecursionError) as e:
-            info["error"] = str(e)
-        return info
-    if kind == "jsonl":
-        try:
-            records = 0
-            keys: list[str] = []
-            seen: set[str] = set()
-            with open(path, encoding="utf-8", errors="replace") as fh:
-                for ln in fh:
-                    if not ln.strip():
-                        continue
-                    records += 1
-                    if records <= 5:
-                        try:
-                            obj = json.loads(ln)
-                            if isinstance(obj, dict):
-                                for k in obj:
-                                    if k not in seen and len(keys) < 30:
-                                        seen.add(k)
-                                        keys.append(k)
-                        except ValueError:
-                            pass
-            info["records"] = records
-            info["keys"] = keys
-        except OSError as e:
-            info["error"] = str(e)
-        return info
-    if kind == "sqlite":
-        try:
-            conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
-            try:
-                cur = conn.cursor()
-                tables = []
-                for (name,) in cur.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-                ).fetchall():
-                    identifier = name.replace('"', '""')
-                    cols = [r[1] for r in cur.execute(f'PRAGMA table_info("{identifier}")').fetchall()]
-                    count = cur.execute(f'SELECT COUNT(*) FROM "{identifier}"').fetchone()[0]
-                    tables.append({"name": name, "columns": cols[:40], "rows": count})
-                info["tables"] = tables
-            finally:
-                conn.close()
-        except (OSError, sqlite3.Error) as e:
-            info["error"] = str(e)
-        return info
-    return info
 
 
 def corpus_files(roots: list[Path], errors: list[dict]):
@@ -1028,7 +716,9 @@ def cmd_corpus_index(args) -> int:
         try:
             if not path.is_file():
                 raise OSError("not a readable regular file")
-            entry = inspect_corpus_file(path, display)
+            # Planning needs the scope and scale, never the contents of a dataset.
+            with path.open("rb") as handle:
+                entry = {"path": display, "size_bytes": os.fstat(handle.fileno()).st_size}
         except OSError as exc:
             entry = {"path": display, "error": str(exc)}
         files.append(entry)
@@ -1049,7 +739,7 @@ def cmd_corpus_index(args) -> int:
 
 # A path starts a token, so a URL is never read as one, and may hold a balanced (group) as Next.js routes do.
 PATH_CHAR = r"(?:[^\s:`'\"()<>|*]|\([^\s:`'\"()<>|*/]*\))"
-CITED_PATH = rf"(?<![\w./:\\)-])({PATH_CHAR}+)"
+CITED_PATH = rf"(?<![\w./:\\)-])((?:[A-Za-z]:[\\/])?{PATH_CHAR}+)"
 # A path may hold spaces, so this takes up to five words before it; spaced_path keeps those the commit's tree has.
 CODE_CLAIM_RE = re.compile(
     rf"(?<![\w./:\\)-])({PATH_CHAR}+(?: {PATH_CHAR}+){{0,5}})"
@@ -1062,7 +752,7 @@ PR_SUFFIX_RE = re.compile(r"\s*\(#(\d+)\)$")
 SUBJECT_END_RE = re.compile(r"\"(?:[ \t]+#(\d+))?")
 # Citation-shaped text: what no claim consumed is reported as unparsed.
 LOOSE_CODE_RE = re.compile(
-    CITED_PATH + r":\d+(?:[-:]\d+)*\b(?:[ \t]*\((?:[^()\n]|\([^()\n]*\))*\))?(?:[ \t]*@[ \t]*[0-9a-fA-F]{7,40}\b)?"
+    CITED_PATH + r":\d+(?:[-:]\d+)*\b(?:[ \t]*\((?:[^()\n]|\([^()\n]*\))*\))?(?:[ \t]*@[ \t]*([0-9a-fA-F]{7,40})\b)?"
 )
 FILE_EXT_RE = re.compile(r"\.\w*[A-Za-z]\w*$")
 SHA_TAIL_RE = re.compile(r"(?<![\w.@/-])@[ \t]*[0-9a-fA-F]{7,40}\b")  # not user@host or action@sha
@@ -1146,22 +836,27 @@ def spaced_path(repo: Path, m: re.Match, cache: dict[str, set[str]]) -> tuple[st
     return " ".join(words[i:]), m.start(1) + len(" ".join(words[:i])) + (1 if i else 0)
 
 
-def history_claim(repo: Path, m: re.Match) -> tuple[str, str, int | None, tuple[int, int]]:
-    """sha, subject, pr and span of a history match, its subject run on to the last quote on the line that keeps it a prefix of git's own."""
-    sha, subject, pr, span = m[1], m[2], int(m[3]) if m[3] else None, m.span()
-    text = m.string
-    quotes = [m.end(2) + 1 + i for i, c in enumerate(text[m.end(2) + 1 :].split("\n", 1)[0]) if c == '"']
-    if quotes and is_commit(repo, sha):
-        log = git(repo, "log", "-1", "--no-show-signature", "--format=%s", sha, "--")
-        if log.returncode:
-            raise GitError(log)
-        actual = norm_subject(log.stdout)
-        for q in reversed(quotes):
-            if actual.startswith(norm_subject(text[m.start(2) : q])):
-                end = SUBJECT_END_RE.match(text, q)
-                subject, pr, span = text[m.start(2) : q], int(end[1]) if end[1] else None, (m.start(), end.end())
+def commit_subject(repo: Path, sha: str) -> str | None:
+    if not is_commit(repo, sha):
+        return None
+    log = git(repo, "log", "-1", "--no-show-signature", "--format=%s", sha, "--")
+    if log.returncode:
+        raise GitError(log)
+    return log.stdout.strip()
+
+
+def history_claim(m: re.Match, actual: str | None) -> tuple[str, str, int | None, tuple[int, int]]:
+    """Resolve quotes inside a cited subject against the actual Git subject."""
+    end = m.end(2)
+    if actual:
+        prefix = norm_subject(actual)
+        line = m.string[m.start(2) :].partition("\n")[0]
+        for quote in reversed(list(re.finditer('"', line))):
+            if prefix.startswith(norm_subject(line[: quote.start()])):
+                end = m.start(2) + quote.start()
                 break
-    return sha, subject, pr, span
+    suffix = SUBJECT_END_RE.match(m.string, end)
+    return m[1], m.string[m.start(2) : end], int(suffix[1]) if suffix[1] else None, (m.start(), suffix.end())
 
 
 def find_block(lines: list[str], block: list[str]) -> int | None:
@@ -1212,13 +907,9 @@ def norm_subject(subject: str) -> str:
     return PR_SUFFIX_RE.sub("", " ".join(subject.translate(CURLY_ANY).split())).casefold()
 
 
-def check_history(repo: Path, sha: str, subject: str, pr: int | None) -> dict:
-    if not is_commit(repo, sha):
+def check_history(actual: str | None, subject: str, pr: int | None) -> dict:
+    if actual is None:
         return {"status": "unknown-commit", "actual_subject": None, "actual_pr": None}
-    log = git(repo, "log", "-1", "--no-show-signature", "--format=%s", sha, "--")
-    if log.returncode:
-        raise GitError(log)
-    actual = log.stdout.strip()
     actual_pr = subject_pr(actual)
     named = {n for n in (pr, subject_pr(subject)) if n is not None}
     if not norm_subject(actual).startswith(norm_subject(subject)):
@@ -1275,9 +966,15 @@ def corpus_spans(text: str, norm: str, repo: Path, at: str, trees: dict) -> list
     spans = []
     for match in LOOSE_CODE_RE.finditer(norm):
         path = Path(match[1])
-        if ".." in path.parts or not match[0].endswith(")") or re.match(r"[ \t]*@", norm[match.end() :]):
+        if ".." in path.parts or not any(path.is_relative_to(root) for root in roots):
             continue
-        if any(path.is_relative_to(root) for root in roots) and path.as_posix() not in tree_paths(repo, at, trees):
+        if match[2] or re.match(r"[ \t]*@", norm[match.end() :]):
+            continue
+        if path.is_absolute() and not path.is_relative_to(repo):
+            path = path.resolve()
+        if path.is_relative_to(repo):
+            path = path.relative_to(repo)
+        if path.as_posix() not in tree_paths(repo, at, trees):
             spans.append(match.span())
     return spans
 
@@ -1299,9 +996,12 @@ def cmd_anchors(args) -> int:
         (path, int(m[2]), int(m[3]) if m[3] else None, m[4].strip(), m[5]) for m, path, _ in code_matches
     )
     history_matches: list[tuple[str, str, int | None, tuple[int, int]]] = []
+    subjects: dict[str, str | None] = {}
     for m in HISTORY_CLAIM_RE.finditer(norm):
         if not history_matches or m.start() >= history_matches[-1][3][1]:  # not inside a subject run on past its quote
-            history_matches.append(history_claim(repo, m))
+            if m[1] not in subjects:
+                subjects[m[1]] = commit_subject(repo, m[1])
+            history_matches.append(history_claim(m, subjects[m[1]]))
     history_claims = Counter((sha, subject, pr) for sha, subject, pr, _ in history_matches)
     code = [
         {
@@ -1316,7 +1016,7 @@ def cmd_anchors(args) -> int:
         for (path, line, end_line, symbol, sha), n in code_claims.items()
     ]
     history = [
-        {"commit": sha, "subject": subject, "pr": pr, **check_history(repo, sha, subject, pr), "occurrences": n}
+        {"commit": sha, "subject": subject, "pr": pr, **check_history(subjects[sha], subject, pr), "occurrences": n}
         for (sha, subject, pr), n in history_claims.items()
     ]
     consumed = [(start, m.end()) for m, _, start in code_matches] + [span for *_, span in history_matches]
@@ -1347,9 +1047,9 @@ def cmd_anchors(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--project-root", type=Path, default=None, help="optional project folder; kept for compatibility")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND", required=True)
 
     pc = sub.add_parser("citations", help="cross-check [n] markers vs the source appendix")
     pc.add_argument("file", help="path to the research report (or - for stdin)")
@@ -1361,7 +1061,12 @@ def main(argv: list[str] | None = None) -> int:
     pl.add_argument("--field", action="append", metavar="KEY=VALUE", help="frontmatter for a new ledger (repeatable)")
     pl.set_defaults(func=cmd_ledger)
 
-    pw = sub.add_parser("log", help="add one entry at the end of the ledger")
+    pw = sub.add_parser(
+        "log",
+        help="append ledger entries",
+        description="Append one entry per line. A claim uses ref=[n] status=unverified — finding. "
+        "Reuse the ref for later verdicts. Only the latest status counts.",
+    )
     pw.add_argument("folder", help="the run folder")
     pw.add_argument("--type", required=True, choices=LOG_TYPES)
     inputs = pw.add_mutually_exclusive_group(required=True)
@@ -1370,11 +1075,11 @@ def main(argv: list[str] | None = None) -> int:
     pw.add_argument("--by", help="who the entry came from")
     pw.set_defaults(func=cmd_log)
 
-    pt = sub.add_parser("tally", help="count ledger entries by type and claims by status")
+    pt = sub.add_parser("tally", help="count entries and claims (last status per ref wins)")
     pt.add_argument("file", help="path to claims.md (or - for stdin)")
     pt.set_defaults(func=cmd_tally)
 
-    ps = sub.add_parser("staleness", help="compute re-check dates from freshness windows")
+    ps = sub.add_parser("staleness", help="list stale and undated claims for review")
     ps.add_argument("file", help="claims.md ledger OR claims JSON [{claim, class, pub_date}] (or - for stdin)")
     ps.add_argument("--windows", help="optional JSON months-per-class map overriding built-in defaults")
     ps.add_argument("--today", help="override today's date (YYYY-MM-DD)")
@@ -1395,10 +1100,10 @@ def main(argv: list[str] | None = None) -> int:
     pf.add_argument("file", help="path to the markdown report")
     pf.add_argument("--set", action="append", metavar="KEY=VALUE", help="set a frontmatter field (repeatable)")
     pf.add_argument("--remove", action="append", metavar="KEY", help="remove a frontmatter key (repeatable)")
-    pf.add_argument("--claims-from", metavar="CLAIMS_MD", help="populate `claims` counts from a claims.md ledger")
+    pf.add_argument("--claims-from", metavar="CLAIMS_MD", help="set and return numeric fields.claims from the ledger")
     pf.set_defaults(func=cmd_frontmatter)
 
-    pi = sub.add_parser("inventory", help="list existing recon runs, plus repo ADRs and areas when --repo is set")
+    pi = sub.add_parser("inventory", help="list saved reports and optionally pin a Git snapshot")
     pi.add_argument("output_path", help="research output directory to scan for run folders")
     pi.add_argument("--repo", help="optional git repository path to inspect commit, areas, and ADRs")
     pi.add_argument(
@@ -1406,9 +1111,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     pi.set_defaults(func=cmd_inventory)
 
-    px = sub.add_parser("corpus-index", help="index local corpus files and schemas without dumping raw contents")
+    px = sub.add_parser("corpus-index", help="list paths and sizes only, without parsing files")
     px.add_argument("paths", nargs="+", help="one or more local files or directories to index")
-    px.add_argument("--max-files", type=int, default=200, help="maximum files to index (default: 200)")
+    px.add_argument(
+        "--max-files", type=int, default=200, help="limit listings (default 200). Check truncated and errors"
+    )
     px.set_defaults(func=cmd_corpus_index)
 
     pa = sub.add_parser(

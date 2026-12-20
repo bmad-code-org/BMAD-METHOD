@@ -18,7 +18,7 @@ updated: ''
 
 {one `## <n>. <question>` section per question, in order: concise cited findings answering the question, contradictions with both sides cited, and what was searched for and not found}
 
-{optional `## Comparison matrix` when comparing candidates, per `references/selection.md`}
+{optional `## Comparison matrix` when comparing candidates, per `../references/selection.md`}
 
 {optional `## Where the answers meet` on codebase runs when two answers pass through the same method}
 

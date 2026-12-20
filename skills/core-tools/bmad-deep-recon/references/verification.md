@@ -7,7 +7,7 @@ Verify claims per question as digests land using fresh-context verifier subagent
 Apply the resolved `{workflow.validation}` level (user request > config > default `normal`):
 
 - **`normal`:** verify **key claims** only (claims an answer directly depends on) — one independent check each at landing. Other claims ship with their single source cited and confidence marked.
-- **`high`:** on codebase and corpus runs, verify every claim in the section; on web runs, cross-check every claim in the two-source classes of `references/web.md` and run the red-team pass on major conclusions regardless of `{workflow.red_team}`.
+- **`high`:** on codebase and corpus runs, verify every claim in the section; on web runs, cross-check every claim in the two-source classes of `./web.md` and run the red-team pass on major conclusions regardless of `{workflow.red_team}`.
 - **`max`:** verify every ledger claim, require primary sources whenever one exists (secondary reporting alone does not verify), run the red-team pass at full breadth on web/mixed runs, and follow one extra call edge on codebase runs.
 
 ## Independence and verdicts
@@ -19,7 +19,7 @@ Check the persisted ledger against the evidence, including literal amounts. Reco
 - **`verified`:** independent source, raw file, or re-run query confirms the claim (for figures, match the value, units, denominator and scope).
 - **`disputed`:** credible sources materially disagree; report both values cited and never average.
 - **`unverified`:** no independent check settled the claim within budget; keep the claim flagged inline.
-- **`overturned`:** evidence contradicts the claim; correct the report text to the verified finding and note the prior statement without its old citation.
+- **`overturned`:** evidence contradicts the claim. Correct the report, retain the old verdict history and log the new finding under its own ref for future refreshes.
 
 Verification adjusts status, flags, and contradicted facts — never rewrite unrelated prose.
 
