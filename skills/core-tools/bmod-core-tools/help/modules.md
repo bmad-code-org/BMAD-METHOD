@@ -9,6 +9,8 @@ related: [bmad-party-mode/party-mode, core-tools/team-adoption]
 
 A BMad module bundles related skills with a module record so `bmad` discovers, configures, validates, and updates them automatically with zero central registry or build step.
 
+For a skill recommendation, the BMad Agent checks startup status and reads the installed routing digest together. A clear match in the digest is enough to answer. Detailed topic guides cover follow-up questions.
+
 ## Module record contents (`bmod-<code>/`)
 
 | Piece | Role |

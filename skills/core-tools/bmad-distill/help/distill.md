@@ -1,6 +1,6 @@
 ---
 title: "Distilling Source Material"
-when: "Notes from transcripts, threads, memos or documents"
+when: "Condense transcripts, threads and reports"
 tags: [distill, ingest, transcripts, threads, voice-memos, documents, multi-source, combine]
 related: [bmad-deep-recon/research, bmad-shard-pro/shard-pro, core-tools/team-adoption]
 ---

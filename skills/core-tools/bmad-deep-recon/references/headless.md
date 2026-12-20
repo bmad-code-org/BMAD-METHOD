@@ -39,4 +39,4 @@ End with one JSON object:
 - Copy `claims` verbatim from `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" tally "{doc_workspace}/claims.md"` — never hand-count.
 - Omit keys for artifacts not produced (`report` omitted for `draft`, which adds `"brief"`).
 - `refresh` adds `"deltas"` for the refreshed set alongside the full ledger tally.
-- Put proposed unapproved ADRs and bounded follow-up asks from `## Open questions` into `open_questions`.
+- Copy unanswered questions into `open_questions`. Put any ADR proposals only in this JSON field, marked unapproved.

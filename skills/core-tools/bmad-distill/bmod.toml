@@ -5,6 +5,6 @@ recommended_skills = ["bmad-forge-idea"]
 
 [skill.help]
 phase = "anytime"
-when = "Summarize whole sources into notes"
+when = "Whole-source notes with decisions and actions"
 not_when = "Splits (bmad-shard-pro), research (bmad-deep-recon)"
 writes = "{output_folder}/distill-sources/ and notes/"

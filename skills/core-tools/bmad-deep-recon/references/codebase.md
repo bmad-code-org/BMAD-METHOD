@@ -32,7 +32,7 @@ The command returns the pinned `commit`, `short_commit`, `branch`, top-level `ar
    - Its assignment: one area from `inventory`, or specific paths, symbols, and ledger lines copied from digests.
    - Omit `{doc_workspace}` from every prompt so subagents cannot infer the initiative from parent paths or read sibling digests and `claims.md`.
 4. When `{workflow.subagent_models}` is set, assign analyzers and historians its first available entry and locators and verifiers its last at the lowest reasoning effort the harness offers.
-5. Write every returned digest immediately to `{doc_workspace}/digests/<role>-<question-or-area>[-<n>].md`. Never send a second turn; record unresolved gaps in `## Open questions` as a bounded next ask.
+5. Write every returned digest immediately to `{doc_workspace}/digests/<role>-<question-or-area>[-<n>].md`. Never send a second turn; list unresolved questions in `## Open questions`.
 
 ## Per-question assembly and verification
 

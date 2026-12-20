@@ -114,7 +114,7 @@ def check_output(check):
     elif check == "citations":
         require("## Source appendix" in body and "## Staleness map" in body, "missing web sections")
         require(recon_kit.appendix_rows(body), "no web sources")
-        require(recon_kit.main(["citations", str(report)]) == 0, "broken citations")
+        require(recon_kit.main(["citations", str(report), "--web"]) == 0, "broken citations")
     elif check in ("anchors", "repository"):
         check_repository(check, report)
     else:

@@ -66,6 +66,10 @@ When you already have a specific idea and want to test whether it holds up, run 
 
 Ask Mary to research a decision, or give `bmad-deep-recon` a question and the sources it can use. For example, ask “Which key custody rules changed between these two vendor reports, and where do the reports disagree?” For a summary of both reports, use `bmad-distill`.
 
+When you need a saved report and an approval step, name the skill and the point where it should pause.
+
+> Use `bmad-deep-recon` to compare refund rates by customer segment across the orders CSV and the billing database. Show me the plan and wait for my approval.
+
 Deep Recon inspects the available sources and asks you to approve a plan before it investigates. It can follow a chain of function calls, trace Git history, join tables, or check a footnote against a later amendment. By default it stays within the sources you named. You can allow one step outside them to check a cited primary source.
 
 You get a cited Markdown report and a `claims.md` ledger that records what was verified, disputed, or left open. When comparing options, the report includes a matrix so you can weigh the trade-offs. You can also ask for a research prompt to use elsewhere and bring the results back for follow-up questions.

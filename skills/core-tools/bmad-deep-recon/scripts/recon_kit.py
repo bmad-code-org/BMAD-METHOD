@@ -12,10 +12,11 @@ print one JSON object to stdout; diagnostics go to stderr. Exit codes:
 `--project-root DIR`, the project with BMad set up, goes before the subcommand.
 
 Subcommands:
-  citations REPORT_MD
+  citations REPORT_MD [--web]
       Cross-check inline [n] markers against the source-appendix table:
       dangling markers (no appendix row), orphaned rows (never cited) and
       duplicate rows (two rows with one id). A [n] inside code never counts.
+      With --web each source row also needs a publisher link.
   ledger FOLDER [--field KEY=VALUE ...]
       The run's ledger, FOLDER/claims.md: where it is, whether it exists,
       its frontmatter fields and entry count. With --field and no ledger
@@ -76,6 +77,7 @@ import unicodedata
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -205,6 +207,18 @@ def duplicate_ids(rows: list[tuple[int, list[str]]]) -> list[int]:
 # --- citations ---------------------------------------------------------------
 
 
+def has_web_link(cells: list[str]) -> bool:
+    """Check clickable publisher links without fetching external content."""
+    for cell in cells[1:]:
+        for match in re.finditer(r"\[[^\]]+\]\((https?://[^\s)]+)\)", strip_code_spans(cell), re.IGNORECASE):
+            try:
+                if urlsplit(match[1]).hostname:
+                    return True
+            except ValueError:
+                continue
+    return False
+
+
 def cmd_citations(args) -> int:
     text = strip_fences(read_text(args.file))
     rows = appendix_rows(text)
@@ -224,7 +238,8 @@ def cmd_citations(args) -> int:
     dangling = sorted(markers - ids)
     orphaned = sorted(ids - markers)
     redirects = sorted(n for n, cells in rows if any("/grounding-api-redirect/" in cell for cell in cells))
-    ok = not (dangling or orphaned or duplicates or redirects)
+    unlinked = sorted(n for n, cells in rows if args.web and not has_web_link(cells))
+    ok = not (dangling or orphaned or duplicates or redirects or unlinked)
     return out(
         {
             "markers": sorted(markers),
@@ -233,6 +248,7 @@ def cmd_citations(args) -> int:
             "orphaned_rows": orphaned,
             "duplicate_rows": duplicates,
             "temporary_redirect_rows": redirects,
+            "unlinked_web_rows": unlinked,
             "ok": ok,
         },
         0 if ok else 1,
@@ -1275,6 +1291,7 @@ def main(argv: list[str] | None = None) -> int:
 
     pc = sub.add_parser("citations", help="cross-check [n] markers vs the source appendix")
     pc.add_argument("file", help="path to the research report (or - for stdin)")
+    pc.add_argument("--web", action="store_true", help="require a Markdown HTTP(S) link in every source row")
     pc.set_defaults(func=cmd_citations)
 
     pl = sub.add_parser("ledger", help="the run's claims.md: its state, or create it with --field")

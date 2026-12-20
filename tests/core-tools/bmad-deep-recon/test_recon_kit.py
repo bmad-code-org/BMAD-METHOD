@@ -94,6 +94,20 @@ def run_text(argv, text, name="report.md"):
 
 
 class CitationsEdgeTest(unittest.TestCase):
+    def test_web_sources_require_clickable_links(self):
+        report = (
+            "Findings [1] [2] [3] [4] [5].\n\n"
+            "| [n] | Supports | Publisher |\n| --- | --- | --- |\n"
+            "| [1] | release | [Release notes](https://example.org/releases) |\n"
+            "| [2] | price | example.org |\n"
+            "| [3] | limits | `[manual](https://example.org/manual)` |\n"
+            "| [4] | policy | [source](https:///policy) |\n"
+            "| [5] | quota | [manual](https://[invalid) |\n"
+        )
+        self.assertEqual(run_text(["citations"], report)[0], 0)
+        code, result = run_text(["citations", "--web"], report)
+        self.assertEqual((code, result["unlinked_web_rows"]), (1, [2, 3, 4, 5]))
+
     def test_temporary_web_redirect_fails_until_replaced(self):
         text = "Price [1].\n\n| [n] | Source |\n| --- | --- |\n| [1] | [Docs](https://example.org/grounding-api-redirect/abc) |"
         code, result = run_text(["citations"], text)

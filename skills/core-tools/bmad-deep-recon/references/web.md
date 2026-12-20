@@ -2,7 +2,7 @@
 
 Investigate approved factual questions across live web search and search-shaped MCP tools behind the research firewall, writing digests to disk per round and citing every claim to its primary source.
 
-Use the resolved plan budgets. For quick runs, pool related criteria and cap all web work at 10 distinct sources and 20 calls total, including verification. With `{workflow.subagent_models}`, assign researchers at most one tier below the lead and keep synthesis and verification off the smallest tier.
+Use the resolved plan budgets. For quick runs, pool related criteria within 10 distinct sources and 20 calls total. Reserve at least two source slots and four calls for independent verification. Give verifiers the key claims and the original publishers so they can find independent evidence within that share. With `{workflow.subagent_models}`, assign researchers at most one tier below the lead and keep synthesis and verification off the smallest tier.
 
 ## Universal claim-class table
 
@@ -41,8 +41,9 @@ Include claim-class rules and source policies in the web slice of the shared bri
 - Its assigned question(s) and neutral topic — never `{doc_workspace}`, project files, or sibling digests.
 - Search surfaces (specialized MCPs and matching `{workflow.external_sources}` first, then general web search), `{workflow.preferred_sources}` first, and `{workflow.banned_sources}` never cited.
 - The claim-class table, source-quality rules, and epistemics rules verbatim.
-- Its share of the source cap and up to 20 search/fetch calls. Start broad in Round 1 and narrow on leads; synthesize once either cap is reached.
-- Resolve search redirects to the publisher’s canonical URL. Omit inaccessible links and flag the gap. Return claims as `{claim, source_url, publisher, pub_date, accessed, confidence, class}`, open leads, and what was searched for and not found.
+- Its share of both caps (at most 20 search or fetch calls per worker). Cover the requested criteria before background detail. Prefer primary pages that settle several related facts.
+- Open publisher pages directly, including dated release records for versions. When search masks the URL, follow the publisher’s own navigation. Cite only pages inspected. Record inaccessible pages as gaps.
+- Return claims as `{claim, source_url, publisher, pub_date, accessed, confidence, class}`, open leads, and what was searched for and not found.
 
 Write each returned digest immediately to `{doc_workspace}/digests/web-q<n>-r<round>-<idx>.md`. When harness workflow orchestration is available and approved per `{workflow.use_workflows}`, run the web fan-out through it while keeping the same firewall, budgets, digest files, and lead-only report writes.
 
@@ -53,12 +54,12 @@ After each round, harvest leads (prioritizing contradictions and newly uncovered
 - **Coverage:** the question is answered with key claims checked per `{workflow.validation}`.
 - **Novelty exhaustion:** a full round produced no new key claim or lead.
 
-**Early stop:** if search tools hit sustained rate limits or errors, or the session approaches its context or call limit before all questions finish, stop spawning, assemble from digests on disk, and record remaining questions in `## Open questions` with a `Deepen` or `Draft` follow-up.
+**Early stop:** if search tools hit sustained rate limits or errors, or the session approaches its context or call limit before all questions finish, stop spawning, assemble from digests on disk, and record remaining questions in `## Open questions`.
 
 As each question finishes:
 
 1. Verify at landing per `references/verification.md`.
-2. Append `## <n>. <question>` to `{doc_workspace}/<folder name>.md` synthesized in prose from digests alone, citing every claim inline `[n]`, flagging confidence below high, and adding source rows to `## Source appendix` (`| [n] | supports | publisher (markdown link) | pub date | accessed | confidence |`).
+2. Append `## <n>. <question>` to `{doc_workspace}/<folder name>.md` synthesized in prose from digests alone, citing every claim inline `[n]`, flagging confidence below high, and linking each inspected page in `## Source appendix` (`| [n] | supports | publisher (markdown link) | pub date | accessed | confidence |`).
 3. Log source batches (`--type source`) and tracked claims (`--type claim`, text `ref=[n] status=<verified|unverified|disputed|overturned> class=<class> pub=<YYYY-MM> — <claim>`) via `recon_kit.py log` with `--stdin`.
 4. Print a one-to-two-line checkpoint in chat (findings, surprises, unresolved items) and keep moving unless the user redirects. Skip checkpoints in headless mode.
 

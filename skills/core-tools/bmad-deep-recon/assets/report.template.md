@@ -26,10 +26,10 @@ updated: ''
 
 {optional `## Disconfirming evidence` when the red-team pass ran on web/mixed conclusions}
 
-{optional `## Open questions` when a budget ran out, evidence was absent, or an answer opened a bounded next ask}
+{optional `## Open questions` listing unanswered factual questions, one per line ending in a question mark}
 
 {optional `## Source appendix` numbered table `[n] | supports | publisher | pub date | accessed | confidence` for web claims, plus `## Staleness map` from `recon_kit.py staleness`}
 
 {optional `## Prior documents` listing prior recon reports and ADRs in reach by title}
 
-{optional `## Decisions found` on codebase runs for historical commit/PR decisions proposed as ADRs}
+{optional `## Decisions found` on codebase runs for historical decisions with their commit or PR citations}

@@ -1,6 +1,6 @@
 ---
 title: "Research with Deep Recon"
-when: "Cited repo, corpus, or web recon; comparisons; prompts"
+when: "Cited research, comparisons and prompts"
 tags: [deep-recon, research, corpus, dataset, codebase, citations]
 related: [bmad-distill/distill, bmad-shard-pro/shard-pro]
 ---
@@ -29,6 +29,6 @@ All recon reports state verified facts, contradictions, and open questions witho
 
 Trace internal references, call paths and joins within the plan. Following a cited external source requires explicit permission and stops after one hop. Resume reuses the existing brief, ledger and completed sections.
 
-Use `bmad-customize` to set `workflow.preset` to `quick`, `standard` or `deep`. Quick limits web research to 10 distinct sources and 20 calls overall and handles the default editorial review inline. Override `file_budget` for code or corpus analysis, `history_budget` for Git history, and `report_template` for Markdown output.
+Use `bmad-customize` to set `workflow.preset` to `quick`, `standard` or `deep`. Quick caps web research at 10 sources and 20 calls, including independent checks. It handles editorial review inline. Override `file_budget` for code or corpus analysis, `history_budget` for Git history, and `report_template` for Markdown output.
 
-For scripted runs, `recon_kit.py inventory --exclude` accepts absolute and repository-relative paths. Use `log --stdin` with literal input to preserve currency and quoted text. The `citations` command flags temporary grounding redirects so readers can follow links to the publisher.
+For scripted runs, `recon_kit.py inventory --exclude` accepts absolute and repository-relative paths. Use `log --stdin` with literal input to preserve currency and quoted text. Use `citations --web` to flag missing Markdown links and temporary redirects in web sources. Check the evidence on each linked page separately.

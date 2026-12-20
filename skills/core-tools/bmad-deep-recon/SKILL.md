@@ -5,7 +5,7 @@ description: 'Investigates factual questions and cites the evidence. Use when th
 
 # BMad Deep Recon
 
-Investigate bounded factual questions for a reader checking the evidence and a downstream agent working without this conversation. Produce one cited Markdown report and an append-only `claims.md` ledger. Report contradictions and gaps. Leave decisions and recommendations to the reader.
+Investigate bounded factual questions for a reader checking the evidence and a downstream agent working without this conversation. Produce one cited Markdown report and an append-only `claims.md` ledger. Report contradictions and frame gaps as unanswered factual questions. Keep advice and next steps out of every report section.
 
 ## Evidence and isolation
 
