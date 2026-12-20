@@ -1,6 +1,6 @@
 # Cut
 
-Rewrite a skill's prose into the fewest plain words that steer the model as far — removing bloat and canon test 10 slop — for a skill built elsewhere or one the user wants tightened. The bar is `canon.md` and `lenses/lens-craft.md`. Bare paths resolve from `{skill-root}`.
+Remove words that do no work. Keep every decision, boundary and intentional voice. Apply `canon.md` and `lenses/lens-craft.md`. Bare paths resolve from `{skill-root}`.
 
 The outcome: every prompt file of `{target}` rewritten or left as already lean, with every rule, convention, reference, protected passage and decision intact.
 
@@ -20,11 +20,11 @@ Compute token counts read-only first via `uv run "{skill-root}/scripts/cut_check
 
 Show the execution plan in chat: each file with its tokens, the files not cut, the protected passages, and the decisions. Wait for the user's approval before copying or writing any file.
 
-On approval, copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-before/` (the baseline copy every later step reads) and write any user-named protected passages, blank-line separated, to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-protected.txt` to pass as `--protect-text <file>`.
+On approval, copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-before/<skill>/` (the baseline copy every later step reads) and write any user-named protected passages, blank-line separated, to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-protected.txt` to pass as `--protect-text <file>`.
 
 ## Examples
 
-Before the cutters run, take each worked example (a sample artifact, a filled-in template, a transcript) through test 8 in `canon.md` with the user, settling a doubtful one with a fresh subagent given the rule alone. Make the agreed edit yourself; cutters left to it keep examples in.
+Keep examples that distinguish two plausible actions. Before cutting, list decisions, exceptions, order, stop points, recovery, consumer format and negative cases. Afterward replay a representative case and a boundary case against both copies. Restore lost behavior even when the token and reference checks pass.
 
 ## Rewrite and check
 

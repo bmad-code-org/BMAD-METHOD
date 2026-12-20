@@ -12,11 +12,11 @@ Run `check_skill.py`:
 uv run "{skill-root}/scripts/check_skill.py" "{target}" --project-root "{project-root}" --run-tests
 ```
 
-Add `--outside-bmad` for non-`bmad-` skills outside BMAD-METHOD. Fix errors until clean, stopping after three failed attempts on one finding to ask the user. Leave `[TODO:` markers after a scaffold.
+Add `--outside-bmad` for non-`bmad-` skills outside BMAD-METHOD. Fix errors until clean, stopping after three failed attempts on one finding to ask the user. For scaffolds use `--draft` instead of `--run-tests`, keep `[TODO:` markers visible, label the result unfinished and stop before installation. A source check alone establishes neither runtime discovery nor activation.
 
 From its JSON, verify `bmod_kind` matches the approved registration (`skill`, `record`, `record+skill`, or `none`); on a mismatch, load and read `shapes/module/shape.md` in full to fix it. Fix clear advisories (`customize_findings`, `help_findings`, `long_paragraphs`, `repeated_passages`, `toml_errors`) and note `skill_md_tokens` and `description_chars`.
 
-When `init_findings` includes `memory-script-stale`, inform the owner that the memory agent's script is older than Smithy's current template before applying the finding's fix.
+When `init_findings` includes `memory-script-stale`, diff the local helper against the template. Preserve intentional changes and get approval before replacing it.
 
 ## 2. Lean craft check
 
@@ -25,7 +25,7 @@ Skip only for scaffolds with `[TODO:` markers, package, or migrate. Run this che
 - **Single-file skill, routine edit, or small skill (1–3 small files):** load and read `canon.md` and `lenses/standards.md` in full, then review written or edited files inline against them (for edits, touch only files changed by `modes/edit.md`).
 - **Larger multi-file build or conversion:** run at most one fresh reviewer subagent with `canon.md`, `lenses/standards.md`, the `check_skill.py` JSON, and `{target}` to flag high-signal craft, structure, script-ladder, or trigger defects (run inline if subagents are unavailable).
 
-Apply behavior-preserving fixes directly (bloat, canon test 10 slop, unnecessary CLI wrappers, brittle regex parsers, unused `customize.toml` keys, broken disclosure). Confirm behavior, persona, or plan changes with the user first (or list them in the summary when moving fast).
+Apply behavior-preserving fixes directly (repetition, unclear instructions, broken disclosure). Confirm behavior, persona or plan changes first. Treat changes to public settings and scripts as compatibility decisions.
 
 Do not create a `<before>` copy, run `cut_check.py`, launch per-file Checkers, or fan out review lenses here — those belong to `modes/cut.md` and `modes/review.md`.
 
@@ -43,7 +43,11 @@ Record `required_skills` (invoked) and `recommended_skills` (helpful siblings) i
 
 When replacing an older skill, record `renamed = [{ from, to }]` or `removed` in the record's `retired.toml`. Smithy does not publish; fetch registry docs only when the user names one.
 
-## 4. Handoff
+## 4. Try the installation
+
+For a registered build, stage a flat catalog with the packaged folders and required dependencies in a disposable project. Run `check_skill.py <flat-root> --installed`. Verify the computed update location, setup, resolved defaults and one representative override, help routing, roster and invocation from a fresh session as applicable. Check template discovery and a real `list_templates.py --template <id> --merge <output>` in scratch, including standalone templates. On upgrades verify a prior answer and override still work. Report missing dependencies or skipped checks separately from source validity.
+
+## 5. Handoff
 
 Report concisely in chat:
 

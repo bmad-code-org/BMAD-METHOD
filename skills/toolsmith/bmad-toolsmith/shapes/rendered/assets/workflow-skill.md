@@ -1,4 +1,6 @@
-{% if workflow.{selector} not in ({allowed_values}) %}{{ halt('workflow.{selector} must be one of {allowed_values}, not ' ~ workflow.{selector}) }}{% endif %}
+{% if workflow.{selector} not in ({allowed_values}) %}
+{{ halt('workflow.{selector} has unsupported value ' ~ workflow.{selector}) }}
+{% endif %}
 # {title}
 
 {purpose: one paragraph. What the workflow produces, for whom, and what must be true of it for them to act. Said once.}

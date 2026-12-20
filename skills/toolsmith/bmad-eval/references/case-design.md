@@ -95,7 +95,7 @@ Treat the first run of a new or substantially revised suite as calibrating the e
 2. **Walk through representative outputs with the user:** Review 2–3 graded outputs together alongside judge `evidence` and `rubric_feedback` (`weak` assertions and `uncovered` wins or defects). Ask what passed that should fail, what failed that should pass, and which checks the bare model already passes cleanly without the skill.
 3. **Teach the judge what good and bad feel like (`judge.md`):** For subjective, coaching, creative, or craft skills, mechanical checklists miss quality and cold judges default toward polite, slightly polished answers. Present contrasting anonymized outputs across fresh inputs (such as bare vs. skill or multiple models) and ask the user to label each `PASS`, `MID`, or `FAIL` with a one-line reason.
    Distill those labels into `judge.md` beside `cases.json` with short contrastive excerpts showing polished mediocrity (`FAIL`/`MID`), ungrounded hype (`FAIL`), and genuine quality (`PASS`). `grade_evals.py` loads `judge.md` automatically for both rubric grading and `--compare`.
-4. **Tighten the rubric and drop tautologies:** Cut checks that pass equally in both arms or grade ritual wording over substance, keep every `rubric[]` item atomic, and add newly surfaced failure modes.
+4. Remove tautologies. Keep consequential checks as regressions even if both arms pass. Add a case that changes the decision and one irrelevant variation that should preserve it.
 5. **Verify judge alignment before freezing:** Copy a passing output, plant the exact defect a check guards, and confirm the check fails the broken copy while citing the defect. To verify judge agreement against human labels (`[{"case_id": "...", "text": "...", "passed": true}]`), run:
 
 ```text
@@ -103,3 +103,5 @@ uv run "{skill-root}/scripts/grade_evals.py" --calibrate <run-dir> --labels <lab
 ```
 
 Inspect `tpr`, `tnr`, and `mismatches`, refining `judge.md` exemplars, ambiguous assertions, or the cross-family judge harness until verdicts agree with human labels. Freeze `cases.json` and `judge.md`, and treat scores as settled only after calibration closes.
+
+For conversational skills use actual follow-ups and `session: fresh` after installation. Include stopping, correction and reuse of approved state. For agent comparisons keep policy evidence equal and vary role, voice, standing facts and synthetic history separately. For overrides include a clean sibling and a higher-priority exception.

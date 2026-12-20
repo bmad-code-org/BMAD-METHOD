@@ -95,6 +95,11 @@ class MatrixTest(unittest.TestCase):
         self.assertNotIn("Real body.", body)
         self.assertEqual(json.loads((attempt / "timing.json").read_text())["loaded"], ["alpha"])
 
+    def test_empty_matrix_and_blank_query_are_usage_errors(self):
+        for queries in ([], [{"query": "  ", "expect": None}]):
+            with self.subTest(queries=queries):
+                self.assertEqual(self.run_matrix(queries)[0], 2)
+
     def test_a_query_naming_a_skill_that_is_not_staged_is_a_usage_error(self):
         code, _, err = self.run_matrix([{"query": "x", "expect": "delta"}])
         self.assertEqual(code, 2)

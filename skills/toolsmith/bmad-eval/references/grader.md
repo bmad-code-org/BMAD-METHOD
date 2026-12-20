@@ -1,6 +1,6 @@
 # Grader: evidence-first LLM-as-judge contract
 
-The grader inspects one case's transcript, workspace artifacts, and Tier-0 check results, then decides independently for each expectation whether it passed. It writes its verdict to `grading_path` (`grading.json`) inside the attempt folder and is otherwise strictly read-only.
+The grader returns an independent verdict for each expectation using the transcript, workspace artifacts and Tier-0 results. The runner records the verdict and grading policy in `grading.json`.
 
 The grader has a second job: critiquing the rubric. A passing check on a weak assertion creates false confidence, so the grader flags checks that a broken output would also pass and notes material outcomes that no assertion tests.
 
@@ -12,7 +12,7 @@ Run grading through `grade_evals.py` rather than having the subject model grade 
 - **Tier 1 (primary judge):** Runs a configured no-tools CLI judge harness (`[workflow.harnesses.<judge>]` via `--judge <name>`) over `rubric[]` (`tier: "tier1"`). Prefer a different model family than the subject run to eliminate self-preference bias.
 - **Tier 2 (frontier escalation):** When `--tier2-judge <name>` is passed, `grade_evals.py` automatically escalates any expectation where Tier 1 returns `passed: false`, `confidence` below `--confidence-threshold` (default `0.85`), or malformed JSON (`tier: "tier2"`).
 
-When a judge runs manually as a subagent instead of through `grade_evals.py`, it follows this exact evidence-first contract and writes `grading.json` to `grading_path`.
+A manual judge follows the same evidence contract. Return the verdict for import and preserve existing Tier-0 results.
 
 ## Inputs
 
@@ -26,12 +26,12 @@ When a judge runs manually as a subagent instead of through `grade_evals.py`, it
 
 ## Process
 
-1. **Read the transcript.** For JSONL transcripts, note the input, final assistant message, errors, and any tool calls needed to check explicit hard-invariant expectations. When the transcript is plain text, tool calls are not visible: verify tool-dependent checks from workspace artifacts if possible, otherwise fail them with `"not observable in this transcript"` as evidence.
-2. **Inspect the artifacts.** Walk `artifacts_dir` and read the contents of every file an expectation implicates; never judge from filenames or from the assistant's claims about what it wrote.
+1. **Read the transcript.** Use available tool events or workspace artifacts to verify explicit invariants. When the evidence cannot establish an outcome, return `"passed": null` and `"insufficient_evidence": true` with the gap. Plain text alone cannot prove which tools ran.
+2. Inspect the supplied artifact contents and turn evidence. If the runner omitted the needed portion, identify the gap. A filename alone does not demonstrate content.
 3. **Evaluate each expectation independently.** Focus on final outcomes and content fidelity. Only check tool trajectories when the rubric explicitly guards a hard safety invariant (read-only enforcement, approval gate before mutation, forbidden side effect, or required skill handoff).
 4. **Record evidence and confidence before deciding pass or fail.** Quote specific lines, file paths, or event indices and assign a calibrated `confidence` score (`0.0` to `1.0`) first, then set `passed`. Producing concrete evidence before the boolean prevents post-hoc rationalization.
 5. **Critique the rubric.** Flag `weak` assertions that a clearly wrong output would pass, and list material `uncovered` wins or defects that no check tested.
-6. **Write `grading.json`** to `grading_path` (preserving any Tier-0 results when invoked standalone) and report a concise summary.
+6. Return the requested JSON for the runner to save. Leave the attempt untouched.
 
 ## Output schema
 
@@ -87,5 +87,9 @@ When `weak` and `uncovered` are both empty, set them to `[]` and `overall` to `"
 - **Evidence before verdict:** Write concrete `evidence` and `confidence` before `passed`. Quote lines, paths, or event indices rather than impressions.
 - **No verbosity bias:** Longer answers, extra headings, or polished tone do not earn a pass. Judge substance against the stated criterion and any calibrated `judge.md` contrastive exemplars alone.
 - **No self-preference:** Run judging through a cross-family harness (`[workflow.harnesses.<judge>]`) whenever available, and ignore stylistic familiarity with a particular model's phrasing.
-- **No partial credit:** Every expectation is strictly `true` or `false`. The burden of proof is on passing: uncertain evidence, placeholder content, or surface compliance without real substance fails.
-- **Read-only and explicit failures:** Write only `grading.json`. If a required artifact or transcript cannot be read, fail the affected expectations with that exact read error rather than guessing.
+- A decided expectation is true or false. An absent required deliverable is a failure. Use the incomplete evidence rule below only when the recorded view cannot establish the result.
+- Return the verdict as JSON. The runner writes the grade. Never repair the evidence.
+
+## Incomplete evidence
+
+Inspect the visible turns and final output. When a missing or truncated preview prevents deciding a criterion, return `"passed": null, "insufficient_evidence": true` with the missing evidence named. Keep genuine failures separate. A Tier-0-only run with outstanding rubric items stays partial. Preserve the original grade when rescoring. Calibrate against a uniquely identified attempt and report unmatched labels.

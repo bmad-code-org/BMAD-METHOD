@@ -89,6 +89,23 @@ class ConvertCasesTest(unittest.TestCase):
         self.assertEqual(back["evals"][0]["id"], "create-1")
         self.assertEqual(back["evals"][0]["expected_output"], "")
 
+    def test_loss_report_preserved_ids_and_collisions(self):
+        cases = self.tmp / "cases.json"
+        write = [
+            {"id": "01", "input": "a", "tier": "regression", "checks": [{"type": "no_workspace_mutations"}]},
+            {"id": "1", "input": "b"},
+        ]
+        cases.write_text(json.dumps(write))
+        args = (str(cases), "--to", "skill-creator")
+        refusal = run(*args)
+        self.assertEqual(refusal.returncode, 2)
+        self.assertIn("checks, tier", refusal.stderr)
+        result = run(*args, "--allow-lossy")
+        self.assertEqual([row["id"] for row in json.loads(result.stdout)["evals"]], ["01", 1])
+        write[0]["id"] = 1
+        cases.write_text(json.dumps(write))
+        self.assertEqual(run(*args, "--allow-lossy").returncode, 2)
+
     def test_rejects_runner_input_toward_runner(self):
         bad = self.tmp / "cases.json"
         bad.write_text("[]", encoding="utf-8")

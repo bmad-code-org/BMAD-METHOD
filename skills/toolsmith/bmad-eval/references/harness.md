@@ -1,6 +1,6 @@
 # The harness
 
-The harness is the agent CLI the evals run through: yours, the one you are running in. The runner starts it once per case from an empty workspace in a fresh HOME, with the skill under test copied where the CLI reads skills, stdin closed and output captured. It needs four facts, recorded once per project in this skill's customization under `[workflow.harness]` through the `bmad-customize` skill:
+The harness is the agent CLI the evals run through: yours, the one you are running in. The runner starts it once per turn in the case workspace, with a new HOME at session boundaries, with the skill under test copied where the CLI reads skills, stdin closed and output captured. It needs four facts, recorded once per project in this skill's customization under `[workflow.harness]` through the `bmad-customize` skill:
 
 | Key | What to work out |
 |---|---|
@@ -37,3 +37,5 @@ Generic stability practices for recorded harnesses:
 - Keep `workers` modest (3–4) for CLIs backed by an OS keychain to avoid concurrent keychain read contention, and record a separate no-tools judge harness (`[workflow.harnesses.<judge>]`) with tool execution disabled when the CLI supports it.
 
 Trigger mode detects a load with a canary: the staged skill's body asks for a token at the start of the reply, and the token in the output is the load, on any CLI. Token counts are read when the output is line-delimited JSON with usage blocks; otherwise elapsed time is the measure.
+
+Inspect the actual command, forwarded environment and home files before launch. Clean rooms isolate ordinary workspace state. They do not confine a CLI's filesystem, services or network access. Warm pooled runs share home state. Use separate fresh homes for customization and conversation comparisons. Pin versions, effort, limits and inputs for each comparison.

@@ -1,4 +1,4 @@
-# Eval format and the five modes
+# Eval format and the six modes
 
 A case is the unit of evaluation: `input` plus deterministic `checks[]`, criterion-anchored `rubric[]`, optional `tier`, and optional `state_prefix`, `files`, and `skills`. The same case shape feeds baseline, variant, and quality runs; trigger and matrix modes use lightweight query arrays.
 
@@ -34,7 +34,7 @@ Field semantics:
 - `files`: optional fixtures staged into the clean workspace before the run. Entries can be paths relative to `--project-root` or the cases file's folder, pinned GitHub file URLs (`https://github.com/<owner>/<repo>/blob/<ref>/<path>`), or `{"from": <path or URL>, "to": <workspace path>}` to rename on staging. Absolute, `~`, and `..` paths are rejected and missing fixtures halt before any case starts.
 - `skills`: optional companion skill folders staged beside the skill under test (for example, an agent invoking `bmad-facilitate`). Bare runs stage none of them.
 
-A skill-creator `evals.json` converts with `uv run "{skill-root}/scripts/convert_cases.py" <evals.json> --output <cases.json>`; `--to skill-creator` reverses it.
+A skill-creator `evals.json` converts with `uv run "{skill-root}/scripts/convert_cases.py" <evals.json> --output <cases.json>`; `--to skill-creator` reports omitted runner fields and requires `--allow-lossy` to drop them. Leading zeros survive and duplicate IDs stop conversion.
 
 ## Tier-0 deterministic checks
 
@@ -48,8 +48,21 @@ Put machine-verifiable invariants in `checks[]` so `grade_evals.py` grades them 
 | `file_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes when `path` matches the literal string or regular expression |
 | `file_not_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes when `path` omits the literal string or regular expression |
 | `file_unchanged` | `path`, optional `fixture` | Passes when `cwd/<path>` is byte-identical to `fixture` (or matching `files[]` entry when omitted) |
-| `no_workspace_mutations` | *(none)* | Passes when `timing.json` reports `status == "ok"` and empty `workspace_mutations` (or clean `cwd/` vs fixtures) |
+| `no_workspace_mutations` | Optional `allow_outputs` array | Requires a successful run and a clean mutation receipt or unchanged workspace. In a fresh workspace with a before snapshot, allow only new files matching declared paths such as `reports/*.md`. Overwrites and deletions fail. |
 | `command` | `cmd` (argv array), optional `expect_exit`, `stdout_contains`, `stdout_not_contains`, `timeout` | Runs `cmd` with `shell=False` after substituting `{cwd}` and `{project_root}` (default `expect_exit: 0`, `timeout: 60`) |
+
+## Conversations and a second session
+
+Use optional `turns` after the initial `input`. Each object has `input` and an optional `session`. The default `continue` starts a CLI call with visible user and assistant messages replayed. A `fresh` turn retains the workspace, starts a new home and omits prior dialogue. This is scripted replay. Native conversation IDs, hidden state and adaptive user replies are outside this protocol.
+
+```json
+"turns": [
+  {"input": "Use aisle totals. Approved, build it."},
+  {"session": "fresh", "install": ["skills/acme-aisles"], "input": "Which counts differ?"}
+]
+```
+
+Optional `install` copies generated folders into the harness skill directory before a fresh call. It fails on collisions. Test setup and updates separately. One timeout covers the sequence. Read `turns.json` for responses, files changed per turn and handoffs. Earlier steps remain evidence even if a later turn fixes a mistake. Use fresh workspaces without `--read-only`.
 
 ## state_prefix: turn simulation in one shot
 
@@ -99,11 +112,11 @@ Naming the exact deliverable without an escape clause caught the deletion:
 
 Before trusting automated judge scores across a suite, hand-label a sample of outputs (`[{"case_id", "text", "passed"}]`) and run `uv run "{skill-root}/scripts/grade_evals.py" --calibrate <run-dir> --labels <human-labels.json>` to inspect `tpr`, `tnr`, `accuracy`, and concrete mismatches.
 
-## The five modes in detail
+## The six modes in detail
 
 ### Baseline: skill versus bare model
 
-Runs each case under `skill` and `bare` (nothing staged) on the same input. Because base models improve continuously, the bare arm is the floor: when the skill stops beating bare, retire the skill instead of adding rules.
+Compares `skill` with `bare` on the same user input and fixtures. The bare arm omits the skill and companions. Check whether dependencies or missing context explain the difference.
 
 ### Variant: full versus stripped or prior version
 
@@ -111,7 +124,11 @@ Runs `--skill-path` against `--variant-path` (a stripped minimal version or prio
 
 ### Quality: output versus checks and rubric
 
-Runs one config (`skill`) and grades every case against Tier-0 `checks[]` and `rubric[]` with `grade_evals.py`. Verdicts are binary with evidence before pass/fail and zero partial credit.
+Grade the `skill` attempts against deterministic checks and rubrics. A verdict needs evidence. A partial grade or missing evidence remains unresolved.
+
+### Customization
+
+Load and read `references/customization.md` in full. Inspect the resolved layers before pairing `control` and `candidate` on identical shipped skill bytes.
 
 ### Trigger: single-skill description accuracy
 
@@ -136,7 +153,7 @@ Key flags:
 
 - `--runs N`: defaults to 1 (quick smoke check only). Use `--runs 3` or higher to measure variance and reliability (`pass@k` vs `pass^k`), not statistical proof on small `n`.
 - `--read-only`: pools warm `HOME` directories and cached sandboxes for non-mutating Q&A suites, recording any unexpected file writes in `timing.json`'s `workspace_mutations`.
-- `--resume <existing-run-dir>`: skips attempts whose `timing.json` already has `status == "ok"`, reruns only failed, timed-out, or missing trials into the same run directory, and rewrites `execution-summary.json`.
+- `--resume <existing-run-dir>` checks the recorded plan and input fingerprints. Successful attempts remain in place. Replaced attempts move to `.history/`. Use a new run for changed inputs or older runs without manifests.
 
 Grade a run directory (Tier-0 checks plus cross-family Tier-1/Tier-2 CLI judge harnesses recorded under `[workflow.harnesses.<judge>]`; automatically loads `judge.md` beside `--cases` when present, or an explicit `--judge-guidance <file>`):
 
@@ -173,3 +190,7 @@ uv run "{skill-root}/scripts/aggregate_benchmark.py" \
 ## Getting a skill to behave non-interactively
 
 Single-shot modes require the skill to complete without pausing for input. Start `input` with `Run headless.`, use the skill's own headless keyword, or supply answers in `state_prefix`. If a skill has no headless path and the prompt cannot answer its questions, either add a headless path to the skill or evaluate that interaction with a human in the loop.
+
+## Read the denominator
+
+Report verified passes over planned attempts alongside successful executions, complete grades and unknowns. Missing or stale evidence and partial grades cannot certify a result. Tier-0 command checks run on separate workspace copies. A rubric or judge change produces a new grade. Older judgments stay in `grades/`. Aggregate comparable repetitions only. With missing pairs, unknown or cached usage, withhold cost dominance. A canary measures the observed response to a synthetic skill. Confirm real dispatch and downstream behavior separately.

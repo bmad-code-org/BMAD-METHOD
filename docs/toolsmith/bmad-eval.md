@@ -9,17 +9,18 @@ sidebar:
 
 Smithy offers a `bmad-eval` conversation at the end of builds, edits, reviews, cuts, and conversions — and runs `bmad-eval` through his `EVAL` mode — so you will often reach it through him. Invoke `bmad-eval` directly whenever you want to design evals, run benchmarks, grade transcripts, or compare skill versions.
 
-## The Five Modes
+## The Six Modes
 
 | Mode | Question it answers | Use it when |
 | --- | --- | --- |
 | Baseline | Does the skill beat the bare model on the same input? | You want to know whether a skill earns its keep, or before a release |
 | Variant | Does an edit or cut hold quality while lowering token or step cost? | You revised or trimmed a skill and want measured proof it helped |
+| Customization | Does an override improve the same skill? | Inspect a masked rule, compare your settings with the team, or test one edit before applying it |
 | Quality | Does the output pass Tier-0 checks and each case's rubric? | You have clear success criteria and want repeatable automated grading |
 | Trigger | Does the description fire when it should and stay quiet otherwise? | A skill is newly built, misses requests, or fires on near misses |
 | Matrix | With every skill of an install staged together, does each prompt load the right skill? | Before a release, after editing descriptions, or when skills overlap |
 
-If the bare model matches your skill on real inputs, retire the skill rather than patching it. Re-running baseline evals periodically keeps your catalog lean as base models improve.
+A baseline tie calls for a closer look at saved user effort, rare failure modes and integrations. Keep easy, important regression checks.
 
 ## Run an Eval
 
@@ -56,11 +57,11 @@ Each test case in `cases.json` holds an input prompt, optional `tier`, optional 
 - Put machine-verifiable invariants in Tier-0 `checks` (file existence, content patterns, unchanged fixtures, workspace mutation checks, validation commands) and put craft, grounding, and judgment in atomic `rubric` assertions without word-count or line-count proxies.
 - Grade final outcomes rather than tool trajectories; reserve transcript checks strictly for hard safety invariants such as read-only protection, approval gates before writes, or required delegation.
 
-Subjective skills such as coaching, facilitation, and prose craft are evaluated rather than skipped: pair `state_prefix` mid-flow snapshots with criterion-anchored LLM-as-judge rubrics and blind position-swapped pairwise A/B comparisons.
+For coaching, test a full brief, a correction and a user who stops. Use `turns` for actual follow-ups, `session: fresh` to test recall and `state_prefix` only to simulate a starting point. Review the interaction as well as the final artifact.
 
 ### First-run calibration
 
-Treat the first run of a new or substantially revised suite as calibrating the eval rather than scoring the skill. `bmad-eval` grades the initial outputs with an independent cross-family judge (or blind `--compare`), walks through 2–3 representative outputs alongside judge `evidence` and `rubric_feedback` (`weak` checks and `uncovered` defects), drops checks the bare model already passes cleanly, and asks what passed that should fail, what failed that should pass, and what newly noticed criteria belong in the rubric.
+Use the first outputs to calibrate criteria. Inspect a pass, a failure and a borderline result alongside the judge’s evidence. Keep easily passed requirements as regressions when the consequences matter. Add a material variation to distinguish the candidates.
 
 For subjective, coaching, creative, or craft skills, mechanical checklists miss true quality and cold judges inherit a bias toward safe, slightly polished defaults. Have the user label contrasting anonymized outputs (`PASS`, `MID`, or `FAIL` with a one-line reason) and distill those examples into a skill-local `judge.md` beside `cases.json`. `grade_evals.py` loads `judge.md` automatically (or an explicit `--judge-guidance <file>`) for both rubric grading and blind `--compare`, keeping `rubric[]` short and atomic while calibrating judge taste.
 
@@ -88,13 +89,21 @@ Because `description` is the only text the model reads before loading a skill, a
 
 The most valuable negative queries are near misses: prompts sharing domain vocabulary with your skill that belong elsewhere (such as debugging a workflow when the skill builds one). When `triggers.json` does not exist yet, `bmad-eval` grounds positive phrasings and near-miss boundaries through its alignment conversation before seeding 20 or more varied queries split evenly between positives and negatives.
 
-When queries fail, revise the description's situations and boundaries rather than pasting failed wording verbatim. `bmad-eval` also provides a blinded optimization loop that scores candidates on a fixed held-out split so rewrites generalize.
+When queries fail, sharpen the decision boundary and try new phrasings. Keep related requests together in the split. Reserve a final set that did not influence candidate selection. A synthetic canary tests visible routing behavior. Verify actual dispatch with a real task.
 
 Because single-skill trigger evals stage only one skill, run **matrix** mode to stage every skill in an install together; its report flags failing queries, `missed` skills, and a `confusion` table showing which skills steal each other's requests.
 
+## Test a Customization
+
+Ask “My reviews got shorter. Is my personal override masking the team rule? Test the smallest fix without editing the skill.”
+
+Start with an inspection. A team rule setting `workflow.review` to `high` can lose to a personal `low`. A repeated instruction in `persistent_facts` can appear twice because ordinary lists append. Neither result shows whether your reviews are better.
+
+Compare the effective settings with one source entry removed in a private copy. Use the same skill and examples on each side. Try a real defect, a clean example and an explicit request for a quick review. Compare missed defects, false alarms, time and unintended writes. If no decision improves, keeping the settings is a valid result. If an edit helps, ask `bmad-customize` to apply it and repeat the check after updating the module. See the [plan and commands](../reference/eval-format.md#customization-plans).
+
 ## What Keeps a Run Clean
 
-Every mutating trial runs inside a fresh temporary workspace with a fresh home directory and a clean staged copy of the skill, preventing host settings, memory files, project instructions, and local installs from leaking into results unless explicitly forwarded through `workflow.harness` (`env` and `home_files`; see [Eval Format](../reference/eval-format.md)). For non-mutating Q&A or routing suites, passing `--read-only` reuses pooled warm clean rooms and flags any unexpected writes in `workspace_mutations`.
+A fresh workspace and home reduce carryover. The CLI can still reach files, services and forwarded settings available to its account. Use synthetic memory, approved fixtures and a suitable sandbox. For independent single-turn questions, `--read-only` can reuse warm workspaces and home directories. It checks for writes after execution. Use fresh runs for comparing overrides and multi-turn sessions.
 
 ## Which Tool Runs It
 
@@ -108,9 +117,9 @@ Clean-room runners and `grade_evals.py` automatically inject `BROWSER="/usr/bin/
 
 ## Read the Results
 
-Every run writes to a permanent timestamped folder under `<skill>/.eval-results/<run>/` (matrix runs use `<project>/.eval-results/`), with one subfolder per case holding the prompt, transcript, workspace snapshot, `timing.json`, and `grading.json`. `.eval-results/` creates its own `.gitignore` so runs never dirty `git status`, and prior runs are never staged into subsequent clean rooms. Override `workflow.reports_folder` with `bmad-customize` to store runs elsewhere.
+Each run has a timestamped folder. Matrix and customization runs default to `<project>/.eval-results/`, other skill runs to `<skill>/.eval-results/`. Keep transcripts and copied workspaces private. Agree on retention before using personal settings. The default results directory ignores itself in Git.
 
-`aggregate_benchmark.py` combines `timing.json` and `grading.json` across trials to report `pass_at_k`, `pass_pow_k`, Wilson 95% confidence intervals, paired per-case deltas, optional `regression`/`capability` tier rollups (`--cases`), and a Pareto quality-vs-cost summary flagging edits that increase tokens or latency without lifting quality. Pass `--report-dir <dir>` to generate a self-contained static `index.html` triage viewer (sorting failures and disagreements first) alongside `scoreboard.md`.
+Read the verified count alongside planned, executed and fully graded counts. For example, two passing trials and a missing third trial give two verified passes out of three planned, with reliability unresolved. A Tier-0-only pass leaves rubric criteria open. For comparisons, review matched pairs and unexpected writes before costs. Generate a local viewer and Markdown scoreboard with `--report-dir <dir>`.
 
 Token averages exclude trials where `tokens_reported` is `false`, so a token mean may rest on fewer trials than elapsed time. Inspect transcripts alongside aggregate numbers:
 

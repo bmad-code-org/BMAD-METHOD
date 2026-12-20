@@ -28,6 +28,8 @@ Toolsmith builds four kinds of tools, from personal assistants to team-wide modu
 
 ## Capture Work You Already Do
 
+For an existing installation, ask [Eval Runner](bmad-eval.md) whether an override is working before changing skill source. Ask `bmad-customize` to apply a chosen setting.
+
 Any job you do with an AI tool more than once can become a skill, without needing to study skill file formats first. Describe what you want in plain English and Smithy asks only for what is missing.
 
 If you are not sure how to describe the job, Smithy can also read your recent session logs, spot the requests you keep making and the corrections you keep giving, and propose a skill that already bakes those lessons in. See [From Session Logs](approaches.md#from-session-logs).

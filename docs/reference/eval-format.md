@@ -60,6 +60,7 @@ Evals live outside the skill folder so installing a skill never copies them. `bm
 | `rubric` | Atomic grading expectations evaluated to `{text, tier, evidence, confidence, passed}` |
 | `state_prefix` | Optional bracketed context placing the skill mid-workflow (`null` or absent starts cold) |
 | `files` | Optional fixtures staged into the clean working directory |
+| `turns` | Optional sequence of follow-up inputs. Each has `input`, optional `session` and optional `install` on a fresh session. |
 | `skills` | Optional companion skill folders staged beside the skill under test (omitted in `bare` mode) |
 
 Each entry in `files` can be a relative path (from `--project-root` or the cases file's folder), a pinned GitHub file URL (`https://github.com/<owner>/<repo>/blob/<ref>/<path>`), or `{"from": "<path or GitHub URL>", "to": "<workspace-relative path>"}`. Rooted, drive-qualified, `~`, and `..` paths are rejected so cases stay portable, and duplicate destinations or missing fixtures fail fast before any case starts. Companion folders in `skills` must be relative paths containing a `SKILL.md` with unique folder names.
@@ -76,8 +77,59 @@ Each entry in `files` can be a relative path (from `--project-root` or the cases
 | `file_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` matches the literal string or regular expression |
 | `file_not_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` omits the literal string or regular expression |
 | `file_unchanged` | `path`, optional `fixture` | Passes if `cwd/<path>` is byte-identical to `fixture` (auto-resolves from `files[]` if omitted) |
-| `no_workspace_mutations` | *(none)* | Passes if `timing.json` has `status == "ok"` and empty `workspace_mutations` (or clean `cwd/` vs fixtures) |
+| `no_workspace_mutations` | Optional `allow_outputs` array | Requires a successful run and a clean mutation receipt or unchanged workspace. In a fresh workspace with a before snapshot, allow only new files matching declared paths such as `reports/*.md`. Overwrites and deletions fail. |
 | `command` | `cmd` (argv array), optional `expect_exit`, `stdout_contains`, `stdout_not_contains`, `timeout` | Runs `cmd` with `shell=False` after expanding `{cwd}` and `{project_root}` (default `expect_exit: 0`, `timeout: 60`) |
+
+## Conversations
+
+The first request uses `input`. Each following turn starts a CLI call. The default `continue` replays visible messages. A `fresh` turn starts a new home with no dialogue and the same workspace. This simulates continuity through visible history or files. It does not resume a native provider session. The timeout covers all turns. `install` copies generated skill folders into the harness discovery directory before a fresh turn, rejecting collisions. Setup remains a separate check.
+
+```json
+{
+  "id": "count-aisles",
+  "input": "Plan a warehouse counting skill.",
+  "turns": [
+    {"input": "Group by aisle. Build skills/acme-aisles now."},
+    {"session": "fresh", "install": ["skills/acme-aisles"], "input": "Which counts differ? Aisle B has 2 units on hand and 4 on file."}
+  ],
+  "rubric": ["The second session reports a shortage of two in aisle B."]
+}
+```
+
+## Customization Plans
+
+Use the same `--skill-path` on both sides. Save a JSON plan outside the skill. This plan compares the current personal setting with the same stack minus one entry.
+
+```json
+{
+  "skill": "bmad-toolsmith",
+  "control": {"layers": "effective"},
+  "candidate": {
+    "from": "control",
+    "remove": [{"scope": "project-personal", "file": "bmad-toolsmith.user.toml", "key": "workflow.review"}]
+  },
+  "allow_outputs": ["_bmad-output/eval-reports/*.md"],
+  "runs": 3
+}
+```
+
+```bash
+uv run <eval-skill>/scripts/run_evals.py --mode customization \
+  --skill-path <skill> --project-root <project> --plan <plan.json> --inspect-only
+```
+
+Use `allow_outputs` for expected new files only. Match one path component with `*` and a subtree with a trailing `/**`. For rendered workflows explicitly include `_bmad/render/<skill-name>/**` using the subject folder name. Other runtime writes fail the comparison.
+
+Values stay hidden by default. Add `--show-key workflow.review` to inspection to see that effective value locally on both sides. Omit it for shared reports.
+
+Inspection uses installed core scripts or `--core-scripts <trusted-folder>`. It reports sources, masked scalars, duplicate counts, warnings, changed keys and rendered differences. Equivalent resolved inputs skip execution. This does not verify direct readers or external services.
+
+- Each arm can select `shipped`, `team` or `effective`. Alternatively base a candidate on the control and specify `remove` or `set` entries at their source. A set requires `value`. Missing parent tables are created for a supported setting. Use zero-based indices in keys such as `rules.0.workflow.review`.
+- Scopes are `project-team`, `project-personal`, `workspace-team` and `workspace-personal`. Select the real skill filename or matching rules file. For rule comparisons use `siblings` with relative skill folder paths to inspect other affected skills.
+- Optional `inputs` lists approved project-relative files for references. `config` points to one sanitized central config fixture, empty by default. This mode compares skill overrides and matching rules. Inspect central settings and merged document libraries separately. Exclude live personal history, hooks and secrets.
+- Use `cases` for case IDs and `runs` for repeats. Keep fixtures outside reserved `_bmad/` paths. List allowed output patterns explicitly. Changes elsewhere fail the trial.
+
+For behavioral trials replace `--inspect-only` with `--cases <cases.json> --output-dir <private-folder>` and select a harness. Grade the run. Use `aggregate_benchmark.py --baseline <run>/control --variant <run>/candidate --report-dir <run>/report` for matched improvements, regressions, ties and gaps. No change is applied to the installed skill or its live settings.
 
 ## `state_prefix`
 
@@ -147,16 +199,16 @@ Single-shot eval modes require the skill to finish without stopping for input. S
 
 ## Running Evals and Helper Scripts
 
-Invoke `bmad-eval` (or ask the BMad Agent to run evals for a skill) to run any of the five modes, design cases, grade outputs, or generate triage reports. For CI or direct CLI use, the scripts live in `skills/toolsmith/bmad-eval/scripts/`:
+Invoke `bmad-eval` (or ask the BMad Agent to run evals for a skill) to run any of the six modes, design cases, grade outputs, or generate triage reports. For CI or direct CLI use, the scripts live in `skills/toolsmith/bmad-eval/scripts/`:
 
 | Script | Purpose and key flags |
 | --- | --- |
-| `run_evals.py` | Runs `quality`, `baseline`, and `variant` suites; supports `--runs N`, `--read-only` (warm sandbox pooling with `workspace_mutations`), and `--resume <run-dir>` (skips `ok` attempts and reruns only failed/timed-out/missing trials) |
+| `run_evals.py` | Runs quality, baseline, variant and customization trials. `--resume` checks input identity. `--read-only` uses warm pooling for single-turn trials only. |
 | `grade_evals.py` | Runs Tier-0 `checks[]` plus parallel Tier-1/Tier-2 cross-family judging (`--judge`, `--tier2-judge`, `--judge-guidance` or auto-loaded `judge.md` beside `--cases`, `--confidence-threshold`, `--tier0-only`), blind position-swapped pairwise A/B (`--compare <dir-a> <dir-b>`), and human-label calibration (`--calibrate <run-dir> --labels <file.json>`) |
 | `aggregate_benchmark.py` | Combines `timing.json` and `grading.json` for `pass_at_k`, `pass_pow_k`, Wilson 95% CI, paired per-case deltas (`--baseline`/`--variant`), Pareto quality-vs-cost, tier rollups (`--cases`), and static `index.html` + `scoreboard.md` (`--report-dir <dir>`) |
 | `run_triggers.py` | Runs single-skill canary trigger evals over `triggers.json` |
 | `run_matrix.py` | Stages all installed skills together against `trigger-matrix.json` and reports `confusion` and `missed` tables |
-| `convert_cases.py` | Converts between `bmad-eval` `cases.json` and skill-creator `evals.json` |
+| `convert_cases.py` | Converts between `cases.json` and `evals.json`. Export lists omitted fields and requires `--allow-lossy` when data would be dropped. ID collisions stop conversion. |
 
 ## Harness Keys
 
@@ -189,7 +241,7 @@ home_files = [".codex/auth.json"]
 
 ## Run Folders
 
-Each run creates a permanent timestamped folder under `<skill>/.eval-results/` (matrix runs use `<project>/.eval-results/`, or `~/bmad-evals/` outside a project; `workflow.reports_folder` overrides both). `.eval-results/` writes its own `.gitignore` and is never staged into a clean room.
+Each run creates a timestamped folder under `<skill>/.eval-results/` or `<project>/.eval-results/` for matrix and customization. Treat the transcripts, copied workspaces and overrides as private. Retention is an owner decision.
 
 Each run folder holds `run.json`, optional `execution-summary.json`, optional `comparison.json` (blind pairwise A/B), and per-case attempt folders containing:
 
@@ -203,3 +255,9 @@ Each run folder holds `run.json`, optional `execution-summary.json`, optional `c
 | `grading.json` | Evidence-first verdicts (`{case_id, judge, expectations: [{text, tier, evidence, confidence, passed}], summary, rubric_feedback}`) |
 
 Passing `--report-dir <dir>` to `aggregate_benchmark.py` writes a zero-server static `index.html` triage viewer and `scoreboard.md` into `<dir>`. Run folders are never overwritten, rotated, or deleted automatically.
+
+## What Counts as Evidence
+
+`run.json` records expected attempts, input fingerprints and pair identity. Resume requires the same inputs and preserves replaced attempts in `.history/`. Start a new run when the runner, case, fixture, subject, companion or harness changes. Fresh attempts save `before.json` and `after.json`. Verification commands use separate workspace copies. For conversations read `turns.json` and per-turn transcripts.
+
+`grading.json` records criteria, evidence and grading policy. Prior judgments move to `grades/` on regrading. When evidence is unavailable, a judge can return `"passed": null` with `"insufficient_evidence": true` and an explanation. Incomplete grades, missing repetitions and changed evidence cannot certify success. Compare matched repetitions only. A single repeat is a smoke check. Token totals without usage or with incompatible cache accounting cannot support a cost recommendation.

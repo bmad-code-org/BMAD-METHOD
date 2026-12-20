@@ -12,8 +12,8 @@ A memory agent stores its persona, user context, and accumulated notes in a pers
 Between chats, an AI model's live context window resets. A memory agent solves that with three practical rules built into its `SKILL.md` bootloader:
 
 - The agent treats its memory folder (`_bmad/memory/<skill>/`, named the `sanctum` in the skill templates) as its persistent state on disk and reloads its identity files and a directory map at the start of every session.
-- Because any chat can end abruptly, the agent writes important decisions, preferences, and new facts to disk as soon as they come up rather than waiting until the end of the session.
-- The agent never pretends to remember something that is not in its memory files, stays in persona rather than narrating internal script calls, and respects owner boundaries (never harming the owner, following the owner's instructions, and protecting its memory files unless told otherwise).
+- Save only approved decisions, preferences and sources. Ask for a session-only answer when an input should stay temporary.
+- Ask what the agent remembers and which file supports a claim. Correct or forget a fact across raw material, summaries, pending items and session notes. Check again after tending and a new session. External copies and version history may remain.
 
 ![A memory agent's life](/diagrams/toolsmith-memory-agent.svg)
 
@@ -70,35 +70,27 @@ Workspace folders that are identical across every install are declared as `[[age
 
 ## Startup Cost and Selective Loading
 
-On every startup, `scripts/wake.py` loads only the agent's small identity files (`PERSONA.md`, `CREED.md`, `BOND.md`, `HOW-I-REMEMBER.md`, `CAPABILITIES.md`), its capability list, and a generated directory map of its memory and workspace files. Individual subject notes are read on demand only when the conversation reaches them, so startup token cost stays flat even after months of accumulated notes.
+After onboarding, `wake.py` prints identity and capabilities with a directory summary. Individual notes load on demand. It shows up to 20 uncited raw files per page (`--raw-offset 20` for the next page) and the first 2,000 characters of pending items. Inventory cost can still grow with your collection.
 
 ## Memory Organization and Consolidation
 
-Instead of appending forever to one giant log, a memory agent keeps small topical files (one subject per file) describing what is currently true, backed by a write-once `raw/` layer for original transcripts and documents.
+The agent keeps small topic files describing what is currently true. Approved raw material can support those notes until corrected or erased.
 
 To prevent memory drift, the agent periodically runs a consolidation pass (called tending). Whenever the directory map shows new session notes since the last consolidation, the agent distills unprocessed `raw/` files into topical notes, merges duplicate files, updates standing facts contradicted by recent sessions, surfaces open items in `pending.md`, and logs the consolidation date. Nothing is deleted simply for being old.
 
 ## First-Run Onboarding (First Breath)
 
-The first time you activate a new memory agent, `wake.py` sees no memory folder yet and runs its onboarding flow (`references/first-breath.md`, called First Breath in the template) before taking on regular tasks.
+The agent first explains the location and asks whether to remember anything. You can decline and still get one-off help. On approval it initializes the memory folder and asks about your goals. Stop whenever you want. You can resume an unfinished setup or ask to remove partial answers.
 
-Rather than dumping a static form, the agent initializes its memory folder through a short conversation: asking what to call you (setting your name and language directly from your reply rather than from config), asking domain-specific discovery questions Smithy wrote during the build, confirming which workspace folders it should tend, and asking whether the repository is private to you or shared with a team so it knows what to keep out of Git. If you stop halfway through onboarding, the next session picks up the remaining questions cleanly.
-
-| Agent | Example domain onboarding questions |
-| --- | --- |
-| Creative muse | What you are making, what energizes your work, and what shuts you down |
-| Dream journal | How vividly you recall dreams, any lucid dreaming goals, and journaling habits |
-| Fitness coach | Your training history, targets, injuries, and weekly schedule |
-| Writing partner | Your current project, key characters and setting rules, and desired voice |
-| Code coach | Your primary languages and codebase, strengths, and recurring friction points |
+Use one private location per owner. New memory folders contain a local `.gitignore`. This reduces accidental commits but cannot restrict access or make tracked files private. Check existing copies before resuming. Loading the agent at startup and scheduling background work require separate approval.
 
 ## Naming the Agent
 
-A memory agent can ship with a fixed name or let you name it during onboarding. For a project-local install, once a name is chosen the agent writes that name into its `SKILL.md` description so you can invoke it by name in future sessions (if a skill update later replaces `SKILL.md`, `wake.py` prompts to restore the name). Global installs shared across multiple projects keep their generic skill name.
+A shipped name can help discovery. A name chosen at onboarding stays in `PERSONA.md`. Use `/<skill-folder>` for a reliable invocation after updates. Review local capability overrides when their shipped counterparts change.
 
 ## Scheduled Check-Ins (Pulse)
 
-Pulse is an optional layer for agents that should do background maintenance on a schedule when nobody is at the keyboard. On each scheduled run, the agent consolidates its memory first and then executes the checklist in `PULSE.md`. You choose during onboarding whether to enable Pulse and how often it runs.
+Pulse is optional. A scheduled invocation waits for completed setup and a nonempty `PULSE.md` with `enabled: true` in its frontmatter. Missing, disabled or incomplete instructions leave it idle. Optional `quiet_start` and `quiet_end` use quoted UTC times such as `"22:00"` and `"06:00"`. Agree on the tasks and schedule separately. Set `enabled: false` and remove the scheduler entry to stop. Older memory agents need a reviewed helper update and explicit settings to gain these checks.
 
 | Agent | Example scheduled check-in tasks |
 | --- | --- |
@@ -112,7 +104,7 @@ Pulse is an optional layer for agents that should do background maintenance on a
 
 Ask Smithy to build an agent that remembers you across sessions, and follow [Build Your First Skill](build-your-first-skill.md). Smithy first checks whether persistent memory is warranted and suggests a stateless agent if not. His execution plan shows the agent name, mission, optional layers, and onboarding questions; onboarding runs automatically the first time you start the finished agent.
 
-When Toolsmith's built-in memory scripts receive updates in a newer release, [validate mode](modes.md#validate) flags agents running older copies, and [edit mode](modes.md#edit) updates the scripts without touching the agent's memory folder.
+[Validate mode](modes.md#validate) flags helpers that differ from the current templates. Ask [Edit mode](modes.md#edit) to compare the two versions and preserve your local changes before approving an update.
 
 :::tip[Memory agents serve one owner]
 A memory agent is designed for one person. In a repository shared with teammates, tell the agent it is a shared repo during onboarding so it keeps `_bmad/memory/<skill>/` and your personal workspace list out of Git. Files inside workspace folders follow your repository's normal Git rules, so keep personal folders outside the repo or add them to `.gitignore`.

@@ -1,0 +1,156 @@
+"""Pair the real core resolver and renderer with a local deterministic harness."""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from test_aggregate_benchmark import run_agg
+from test_grade_evals import run_grader
+from test_run_evals import RESOLVER, make_project, run, write
+
+PROBE = """import json,sys,subprocess
+from pathlib import Path
+result=subprocess.check_output([sys.executable,'-B','_bmad/scripts/resolve_customization.py','--skill','.agents/skills/greet','--project-root','.'])
+value=json.loads(result)['workflow']['review']
+Path('answer.txt').write_text(value)
+print(value)
+"""
+
+
+class CustomizationTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "project"
+        self.skill, self.cases, self.harness = make_project(self.root, [sys.executable, "-B", "-c", PROBE, "{prompt}"])
+        write(
+            self.cases,
+            json.dumps(
+                [{"id": "decision", "input": "hello", "checks": [{"type": "file_exists", "path": "answer.txt"}]}]
+            ),
+        )
+        write(self.skill / "customize.toml", '[workflow]\nreview="medium"\n[agent]\npersistent_facts=[]\n')
+        self.team = self.root / "_bmad/custom/rules.toml"
+        self.user = self.team.parent / "greet.user.toml"
+        write(
+            self.team,
+            '[[rules]]\nmatch="gr*"\n[rules.workflow]\nreview="high"\n[rules.agent]\npersistent_facts=["private note"]\n',
+        )
+        write(self.user, '[workflow]\nreview="low"\n[agent]\npersistent_facts=["private note"]\n')
+        self.plan = {
+            "control": {"layers": "effective"},
+            "candidate": {
+                "from": "control",
+                "remove": [{"file": "greet.user.toml", "scope": "project-personal", "key": "workflow.review"}],
+            },
+            "allow_outputs": ["answer.txt"],
+        }
+        self.args = [
+            "--mode",
+            "customization",
+            "--skill-path",
+            str(self.skill),
+            "--core-scripts",
+            str(RESOLVER),
+            "--project-root",
+            str(self.root),
+            "--plan",
+            str(self.root / "pair.json"),
+            "--quiet",
+        ]
+
+    def evaluate(self, *args, code=0):
+        write(self.root / "pair.json", json.dumps(self.plan))
+        res = run(*self.args, *args)
+        self.assertEqual(res.returncode, code, res.stderr + res.stdout[:500])
+        return json.loads(res.stdout) if res.stdout else {}
+
+    def test_effective_sources_and_identical_arms(self):
+        view = self.evaluate("--inspect-only")["inspection"]
+        self.assertEqual(view["changed_keys"], ["workflow.review"])
+        self.assertEqual(view["control"]["duplicates"], {"agent.persistent_facts": 1})
+        self.assertEqual(view["candidate"]["sources"]["workflow.review"], ["shipped", "project-team/rules.toml#0"])
+        self.assertNotIn("private note", json.dumps(view))
+        details = self.evaluate("--inspect-only", "--show-key", "workflow.review")["inspection"]
+        self.assertEqual(
+            [details[arm]["values"]["workflow.review"] for arm in ("control", "candidate")], ["low", "high"]
+        )
+        self.plan["candidate"] = {
+            "from": "control",
+            "remove": [{"scope": "project-team", "file": "rules.toml", "key": "rules.0.workflow.review"}],
+        }
+        result = self.evaluate()
+        self.assertTrue(result["inspection"]["equivalent"])
+        self.assertEqual(result["executed"], 0)
+        self.assertFalse((self.root / ".eval-results").exists())
+
+    def test_pair_uses_real_resolver_and_preserves_local_overrides(self):
+        src = self.user.read_bytes()
+        out = self.evaluate("--cases", str(self.cases), "--harness", str(self.harness), "--runs", "2")
+        folder = Path(out["run_dir"])
+        for name, expected in (("control", "low"), ("candidate", "high")):
+            self.assertEqual((folder / name / "decision/run-1/cwd/answer.txt").read_text(), expected)
+        self.assertEqual(self.user.read_bytes(), src)
+        self.assertFalse((self.skill / ".eval-results").exists())
+        self.assertEqual(run("--resume", str(folder)).returncode, 0)
+        grade = run_grader(str(folder), "--tier0-only")
+        self.assertEqual(grade.returncode, 0, grade.stderr)
+        report = run_agg("--baseline", str(folder / "control"), "--variant", str(folder / "candidate"))
+        self.assertEqual(json.loads(report.stdout)["matched_runs"], 2)
+        write(self.user, '[workflow]\nreview="other"\n')
+        self.assertEqual(run("--resume", str(folder)).returncode, 2)
+
+    def test_cross_root_precedence_and_rules_sibling(self):
+        write(self.root.parent / "_bmad/custom/greet.user.toml", '[workflow]\nreview="outer"\n')
+        self.assertIn(
+            "workspace-personal/greet.user.toml",
+            self.evaluate("--inspect-only")["inspection"]["candidate"]["sources"]["workflow.review"],
+        )
+        write(self.root / "skills/grin/customize.toml", "[agent]\npersistent_facts=[]\n")
+        self.plan.update(siblings=["skills/grin"], candidate={"layers": "shipped"})
+        sibling = self.evaluate("--inspect-only")["inspection"]["siblings"]["grin"]
+        self.assertIn("unmatched-rule-key", sibling["control"]["warnings"])
+
+    def test_unexpected_output_and_wrong_edit_fail(self):
+        self.plan["allow_outputs"] = []
+        result = self.evaluate("--cases", str(self.cases), "--harness", str(self.harness), code=1)
+        self.assertEqual(result["failures"], 2)
+        self.plan["candidate"]["remove"][0]["key"] = "workflow.typo"
+        self.evaluate("--inspect-only", code=2)
+
+    def test_only_explicit_subject_render_cache_is_allowed(self):
+        harness = json.loads(self.harness.read_text(encoding="utf-8"))
+        program = (
+            PROBE
+            + """
+cache=Path('_bmad/render/greet/project/generation')
+cache.mkdir(parents=True)
+(cache/'workflow.md').write_text(value)
+"""
+        )
+        harness["command"] = [sys.executable, "-B", "-c", program, "{prompt}"]
+        write(self.harness, json.dumps(harness))
+        args = ("--cases", str(self.cases), "--harness", str(self.harness))
+        self.plan["allow_outputs"] = ["**"]
+        self.evaluate(*args, code=1)
+        self.plan["allow_outputs"] = ["answer.txt", "_bmad/render/greet/**"]
+        self.assertEqual(self.evaluate(*args)["failures"], 0)
+        self.plan["allow_outputs"] = ["_bmad/render/other/**"]
+        self.evaluate(*args, code=2)
+        self.plan["allow_outputs"] = ["_bmad/custom/**"]
+        self.evaluate(*args, code=2)
+
+    def test_selector_halt_beyond_schema_check(self):
+        write(self.skill / "SKILL.md", "render_skill.py")
+        write(
+            self.skill / "workflow.md",
+            "{% if workflow.review == 'bad' %}\n{{ halt('invalid') }}\n{% endif %}\n# {{ workflow.review }}\n",
+        )
+        self.assertTrue(self.evaluate("--inspect-only")["inspection"]["render_changed"])
+        self.plan["candidate"] = {
+            "from": "control",
+            "set": [{"file": "greet.user.toml", "scope": "project-personal", "key": "workflow.review", "value": "bad"}],
+        }
+        self.evaluate("--inspect-only", code=2)

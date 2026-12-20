@@ -6,8 +6,8 @@ Load and read `canon.md`, `lenses/standards.md`, pre-pass JSON, every `files[]` 
 
 ## Leanness and bare-model lift
 
-- **Bare-model cargo-culting:** apply canon test 1 aggressively. Flag rules, checklists, question banks, or hand-holding that a capable bare model already handles without being told, and flag bloated worked examples (canon test 8) that should be replaced by a compact output contract.
-- **Clarity and scope:** audit `long_paragraphs` and dense rule lists closely (splitting paragraphs that blur scope in `proposed_smallest`). Flag stripped why behind non-obvious rules, ALL-CAPS `MUST`/`ALWAYS`/`NEVER` directives without mechanisms, and canon test 10 slop (coined jargon, gratuitous metaphors, hollow aphorisms, ambiguous pronouns, or vague qualifiers).
+- Classify required contracts, behavior hypotheses and editorial defaults. For a proposed cut identify the reader and the case that could regress. Look for correction handling, consequential boundaries and examples teaching judgment.
+- Show how a phrase or dense paragraph could mislead a reader. Preserve non-obvious reasons and intentional voice. Treat length and repetition as inspection cues.
 - **Cuts and duplication:** put the tightest literal rewrite in `proposed_smallest` (one sentence per passage or ~5 lines per section) and state what actions could change in `predicted_delta` (recommending a `bmad-eval` baseline or variant check when uncertain). Cite `repeated_passages` naming the single owning file (distinct readers such as a subagent brief and its caller may repeat what each needs).
 
 ## Prose, shell, and scripts

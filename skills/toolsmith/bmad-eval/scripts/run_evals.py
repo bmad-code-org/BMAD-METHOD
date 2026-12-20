@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["tomlkit>=0.13,<1"]
 # ///
 """Run eval cases through the recorded harness.
 
@@ -19,6 +20,7 @@ Modes (--mode) decide which configs each case runs under:
   quality  : one config, "skill", the skill staged in the workspace.
   baseline : "skill" and "bare" (nothing staged), same input, so the bare-model floor is
              measured under identical conditions.
+  customization: control and candidate from a separate --plan, same installed skill.
   variant  : "skill" (--skill-path) and "variant" (--variant-path).
 
 Run layout: <run-dir>/<config>/<case-id>/ (plus /run-N/ when --runs > 1), each holding
@@ -55,6 +57,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -69,11 +73,15 @@ from eval_common import (  # noqa: E402
     DEFAULT_SKILL_DIR,
     RESULTS_DIR,
     CleanRoomPool,
-    account_transcript,
+    account_turns,
     add_harness_args,
     contained,
+    digest,
+    execution_id,
+    file_digest,
     find_project_root,
     has_parent_escape,
+    inventory,
     is_machine_path,
     make_run_dir,
     read_json,
@@ -83,6 +91,7 @@ from eval_common import (  # noqa: E402
     run_in_clean_room,
     safe_name,
     utc_now_iso,
+    validate_ids,
     write_json,
 )
 
@@ -91,14 +100,14 @@ FAILURE_STATUSES = ("error", "timeout", "exception", "harness-missing")
 # --- staging: skill under test + fixtures ------------------------------------
 
 
-def stage_skill(skill_path: Path, cwd: Path, skills_subdir: str) -> Path:
+def stage_skill(skill_path: Path, cwd: Path, skills_subdir: str, alias: str | None = None) -> Path:
     """Copy the skill where the harness discovers skills inside the workspace.
 
     A copy, not a symlink: a run that edits its staged skill must not touch the source or
     the other cases. A skill's own `evals/` and `.eval-results/` stay behind, so the run never sees its rubric or earlier reports.
     """
     skills_root = contained(cwd, skills_subdir)
-    dest = contained(skills_root, skill_path.name)
+    dest = contained(skills_root, alias or skill_path.name)
     skip = shutil.ignore_patterns("__pycache__", ".git", RESULTS_DIR)
 
     def ignore(folder: str, names: list[str]) -> set[str]:
@@ -303,6 +312,10 @@ def run_case(
     companions: list[Path] = (),
     pool: CleanRoomPool | None = None,
     fingerprint: str = "",
+    subject_name: str | None = None,
+    pair_id: str = "",
+    arm: Path | None = None,
+    allow_outputs: tuple[str, ...] = (),
 ) -> dict:
     case_id = str(case.get("id", "unnamed"))
     case_dir.mkdir(parents=True, exist_ok=True)
@@ -323,11 +336,29 @@ def run_case(
 
     def stage(cwd: Path) -> None:
         stage_fixtures(fixtures, cwd)
+        if arm:
+            import customization
+
+            customization.stage(arm, cwd)
         if skill_path is not None:
             skills_subdir = (harness or {}).get("skill_dir", DEFAULT_SKILL_DIR)
-            stage_skill(skill_path, cwd, skills_subdir)
+            stage_skill(skill_path, cwd, skills_subdir, subject_name)
             for companion in companions:
                 stage_skill(companion, cwd, skills_subdir)
+
+    def install(cwd: Path, turn: dict):
+        subdir = harness.get("skill_dir", DEFAULT_SKILL_DIR)
+        for path in turn["install"]:
+            src = contained(cwd, path)
+            target = contained(contained(cwd, subdir), src.name)
+            if (
+                not (src / "SKILL.md").is_file()
+                or target.is_relative_to(src)
+                or src.is_relative_to(target)
+                or target.exists()
+            ):
+                raise ValueError(f"expected a new, separate installable folder: {path}")
+            stage_skill(src, cwd, subdir)
 
     if harness is None:
         (case_dir / "prompt.txt").write_text(prompt, encoding="utf-8", newline="\n")
@@ -343,13 +374,25 @@ def run_case(
         if pool is not None:
             run = pool.run(fingerprint, case_dir, prompt, timeout, stage)
         else:
-            run = run_in_clean_room(harness, case_dir, prompt, timeout, stage)
+            run = run_in_clean_room(
+                harness, case_dir, prompt, timeout, stage, turns=case.get("turns", []), prepare_turn=install
+            )
     except ValueError as e:
         timing("error", reason=str(e), captured_at=utc_now_iso())
         return result("error", reason=str(e))
 
-    accounting = account_transcript(run["stdout"])
+    accounting = account_turns(run.get("outputs", [run["stdout"]]))
     extra_timing: dict[str, object] = {}
+    if arm:
+        import customization
+
+        unexpected = customization.unexpected_writes(case_dir, allow_outputs)
+        if unexpected or run.get("outer_changed"):
+            run["status"] = "error"
+            if run.get("outer_changed"):
+                unexpected.append("workspace/_bmad/")
+            run["stderr"] += "Unexpected writes: " + ", ".join(unexpected)
+            extra_timing["unexpected_writes"] = unexpected
     if "workspace_mutations" in run:
         extra_timing["workspace_mutations"] = run["workspace_mutations"]
     timing(
@@ -360,6 +403,9 @@ def run_case(
         output_tokens=accounting["output_tokens"],
         total_tokens=accounting["total_tokens"],
         tokens_reported=accounting["tokens_reported"],
+        cache_usage=accounting["cache_usage"],
+        pair_id=pair_id,
+        execution_id=execution_id(case_dir),
         total_steps=accounting["total_steps"],
         total_tool_calls=accounting["total_tool_calls"],
         captured_at=utc_now_iso(),
@@ -388,8 +434,50 @@ def load_cases(cases_file: Path) -> list[dict]:
         raise ValueError("cases file must be a list or {'cases': [...]}")
     if not isinstance(cases, list):
         raise ValueError("'cases' must be a list")
+    if not cases:
+        raise ValueError("at least one case is required")
     if not all(isinstance(c, dict) for c in cases):
         raise ValueError("every case entry must be a JSON object")
+    from grade_evals import validate_cases_checks
+
+    validate_ids(cases)
+    errors, _ = validate_cases_checks(cases)
+    for case in cases:
+        for key in ("skills", "files", "rubric"):
+            if not isinstance(case.get(key, []), list):
+                errors.append(f"{key} must be a list")
+        if not isinstance(case.get("input"), str) or not case["input"].strip():
+            errors.append("each input must be a nonempty string")
+        if isinstance(case.get("rubric"), list) and not all(isinstance(r, str) and r.strip() for r in case["rubric"]):
+            errors.append("invalid rubric")
+        turns = case.get("turns", [])
+        if not isinstance(turns, list):
+            errors.append("turns must be a list")
+            continue
+        for turn in turns:
+            if (
+                not isinstance(turn, dict)
+                or set(turn) - {"input", "session", "install"}
+                or not isinstance(turn.get("input"), str)
+                or not turn["input"].strip()
+                or turn.get("session", "continue") not in ("continue", "fresh")
+            ):
+                errors.append("each turn needs input and session continue or fresh")
+                continue
+            if "install" in turn and (
+                turn.get("session") != "fresh"
+                or not isinstance(turn["install"], list)
+                or not turn["install"]
+                or any(
+                    not isinstance(name, str) or not name or is_machine_path(name) or has_parent_escape(name)
+                    for name in turn["install"]
+                )
+            ):
+                errors.append("install requires workspace skill folders and a fresh session")
+        if "timeout" in case and (type(case["timeout"]) is not int or case["timeout"] <= 0):
+            errors.append("invalid case timeout")
+    if errors:
+        raise ValueError(", ".join(errors))
     return cases
 
 
@@ -402,19 +490,30 @@ def load_ok_timing(case_dir: Path) -> dict | None:
         data = read_json(timing_path)
     except (OSError, json.JSONDecodeError):
         return None
-    if isinstance(data, dict) and data.get("status") == "ok":
+    if isinstance(data, dict) and data.get("status") == "ok" and data.get("execution_id") == execution_id(case_dir):
         return data
     return None
 
 
 def main(argv: list[str] | None = None) -> int:
+    with tempfile.TemporaryDirectory(prefix="bmad-pair-") as scratch:
+        return run_suite(argv, Path(scratch).resolve())
+
+
+def run_suite(argv: list[str] | None, scratch: Path) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
     )
     p.add_argument("--cases", type=Path, default=None)
     p.add_argument("--skill-path", type=Path, default=None, help="the skill under test (holds SKILL.md)")
     p.add_argument("--output-dir", type=Path, default=None, help="default: <skill-path>/.eval-results")
-    p.add_argument("--mode", choices=("quality", "baseline", "variant"), default=None)
+    p.add_argument("--mode", choices=("quality", "baseline", "variant", "customization"), default=None)
+    p.add_argument(
+        "--show-key", action="append", default=[], help="locally display an effective key with --inspect-only"
+    )
+    p.add_argument("--plan", type=Path, help="customization comparison JSON")
+    p.add_argument("--core-scripts", type=Path, help="trusted BMad scripts folder")
+    p.add_argument("--inspect-only", action="store_true", help="inspect effective settings without running a harness")
     p.add_argument("--variant-path", type=Path, default=None, help="variant mode: the stripped or prior skill")
     p.add_argument(
         "--project-root",
@@ -425,7 +524,7 @@ def main(argv: list[str] | None = None) -> int:
     add_harness_args(p)
     p.add_argument("--case-ids", default=None, help="comma-separated subset of case ids to run")
     p.add_argument("--runs", type=int, default=None, help="repeats per case per config for the variance benchmark")
-    p.add_argument("--timeout", type=int, default=600)
+    p.add_argument("--timeout", type=int, default=None)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--read-only", action="store_true", help="pool warm clean rooms and cached read-only sandboxes")
     p.add_argument("--label", default="evals", help="label for the run id")
@@ -466,14 +565,55 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             run_meta = loaded_meta
 
+    args.timeout = args.timeout if args.timeout is not None else run_meta.get("timeout", 600)
+    if args.timeout <= 0:
+        p.error("--timeout must be positive")
+    if args.harness is None and not harness_name and run_meta.get("harness_file"):
+        args.harness = Path(run_meta["harness_file"])
+    if not args.project_root and run_meta.get("project_root"):
+        args.project_root = Path(run_meta["project_root"])
     cases_arg = args.cases or (Path(run_meta["cases_file"]) if run_meta.get("cases_file") else None)
     skill_arg = args.skill_path or (Path(run_meta["skill_path"]) if run_meta.get("skill_path") else None)
     mode = args.mode or str(run_meta.get("mode") or "quality")
-    if mode not in ("quality", "baseline", "variant"):
+    if args.show_key and not args.inspect_only:
+        p.error("--show-key requires --inspect-only")
+    arms = {}
+    inspection = None
+    custom = {}
+    if mode == "customization":
+        if args.read_only or args.variant_path or not skill_arg or not args.project_root:
+            p.error("customization needs --skill-path and --project-root and fresh workspaces")
+        import customization
+
+        plan_path = args.plan or (Path(run_meta["plan_file"]) if run_meta.get("plan_file") else None)
+        if not plan_path:
+            p.error("customization requires --plan")
+        scripts = (
+            args.core_scripts or Path(run_meta.get("core_scripts", args.project_root / "_bmad" / "scripts"))
+        ).resolve()
+        try:
+            custom = read_json(plan_path)
+            inspection, arms = customization.prepare(
+                custom, skill_arg.resolve(), args.project_root.resolve(), scripts, scratch, show_keys=args.show_key
+            )
+        except (ValueError, OSError, TypeError, subprocess.SubprocessError, AttributeError) as exc:
+            p.error(f"cannot prepare customization pair: {exc}")
+        if args.inspect_only or inspection["equivalent"]:
+            if resume_dir and not args.inspect_only:
+                p.error("resolved inputs now equivalent, cannot resume")
+            print(json.dumps({"mode": mode, "inspection": inspection, "executed": 0}, indent=2))
+            return 0
+        if not args.output_dir:
+            args.output_dir = args.project_root / RESULTS_DIR
+        if args.output_dir.resolve().is_relative_to(skill_arg.resolve()):
+            p.error("keep private customization results outside the skill")
+    elif args.plan or args.core_scripts or args.inspect_only:
+        p.error("use --mode customization with --plan, --core-scripts or --inspect-only")
+    if mode not in ("quality", "baseline", "variant", "customization"):
         print(f"invalid mode in run.json: {mode}", file=sys.stderr)
         return 2
     variant_arg = args.variant_path or (Path(run_meta["variant_path"]) if run_meta.get("variant_path") else None)
-    raw_runs = args.runs if args.runs is not None else run_meta.get("runs_per_case", 1)
+    raw_runs = args.runs if args.runs is not None else run_meta.get("runs_per_case", custom.get("runs", 1))
     try:
         runs_per_case = int(raw_runs)
     except (TypeError, ValueError):
@@ -489,7 +629,7 @@ def main(argv: list[str] | None = None) -> int:
         if isinstance(saved_harness_name, str) and saved_harness_name.strip():
             harness_name = saved_harness_name.strip()
 
-    selected_case_ids: list[str] | None = None
+    selected_case_ids: list[str] | None = custom.get("cases")
     if args.case_ids is not None:
         selected_case_ids = list(dict.fromkeys(x.strip() for x in args.case_ids.split(",") if x.strip()))
     elif isinstance(run_meta.get("case_ids"), list):
@@ -525,8 +665,11 @@ def main(argv: list[str] | None = None) -> int:
     project_root = args.project_root.resolve() if args.project_root else find_project_root(skill_path)
     fixture_root = project_root or cases_file.parent
 
-    if mode == "baseline":
-        configs: list[tuple[str, Path | None]] = [("skill", skill_path), ("bare", None)]
+    configs: list[tuple[str, Path | None]]
+    if mode == "customization":
+        configs = [(name, skill_path) for name in arms]
+    elif mode == "baseline":
+        configs = [("skill", skill_path), ("bare", None)]
     elif mode == "variant":
         configs = [("skill", skill_path), ("variant", variant_path)]
     else:
@@ -537,10 +680,14 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, json.JSONDecodeError, ValueError) as e:
         print(f"invalid cases file {cases_file}: {e}", file=sys.stderr)
         return 2
-    if selected_case_ids:
+    if selected_case_ids is not None:
         wanted = set(selected_case_ids)
+        if not wanted or wanted - {str(c["id"]) for c in cases}:
+            p.error("empty or unknown --case-ids selection")
         cases = [c for c in cases if str(c.get("id")) in wanted]
 
+    if read_only and any(c.get("turns") for c in cases):
+        p.error("multi-turn cases need fresh workspaces, omit --read-only")
     try:
         harness, harness_note = resolve_harness(project_root, args.harness, harness_name)
     except (ValueError, json.JSONDecodeError) as e:
@@ -562,6 +709,11 @@ def main(argv: list[str] | None = None) -> int:
         print("fixtures cannot be staged:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
 
+    if args.output_dir:
+        for subject in (skill_path, variant_path, *(p for paths, _ in companions.values() for p in paths)):
+            if subject and args.output_dir.resolve().is_relative_to(subject):
+                if RESULTS_DIR not in args.output_dir.resolve().relative_to(subject).parts:
+                    p.error("choose an output directory outside staged skills or under .eval-results")
     if resume_dir is not None:
         run_dir = resume_dir
         run_id = str(run_meta.get("run_id") or resume_dir.name)
@@ -593,13 +745,14 @@ def main(argv: list[str] | None = None) -> int:
         "started_at": started_at,
         "case_count": len(cases),
     }
+    if inspection:
+        run_record.update(inspection=inspection, plan_file=str(plan_path.resolve()), core_scripts=str(scripts))
     if harness_name:
         run_record["harness_name"] = harness_name
     if selected_case_ids:
         run_record["case_ids"] = selected_case_ids
     if resume_dir is not None:
         run_record["resumed_at"] = utc_now_iso()
-    write_json(run_dir / "run.json", run_record)
 
     if not args.quiet:
         if harness is None:
@@ -631,12 +784,75 @@ def main(argv: list[str] | None = None) -> int:
                 case_dir = base / f"run-{i + 1}" if runs_per_case > 1 else base
                 jobs.append((config_name, c, case_dir, config_skill))
 
+    if arms:
+        # Alternate the first arm across consecutive case/replicate pairs.
+        half = len(jobs) // 2
+        jobs = [
+            job
+            for i, pair in enumerate(zip(jobs[:half], jobs[half:], strict=True))
+            for job in (pair[::-1] if i % 2 else pair)
+        ]
+    subjects = {
+        str(path): digest(inventory(path, skill=True))
+        for path in {skill_path, variant_path, *(f for paths, _ in companions.values() for f in paths)}
+        if path
+    }
+    pairs = {
+        id(c): digest(
+            [
+                c,
+                inspection,
+                [(dst, file_digest(src)) for src, dst in fixtures[id(c)]],
+                [(f.name, subjects[str(f)]) for f in companions[id(c)][0]],
+                harness,
+                c.get("timeout", args.timeout),
+                read_only,
+            ]
+        )
+        for c in cases
+    }
+    plan = [
+        {
+            "path": folder.relative_to(run_dir).as_posix(),
+            "config": name,
+            "case_id": str(c["id"]),
+            "pair_id": pairs[id(c)],
+        }
+        for name, c, folder, _ in jobs
+    ]
+    run_record.update(
+        attempts=plan,
+        project_root=str(project_root) if project_root else None,
+        harness_file=str(args.harness.resolve()) if args.harness else None,
+        timeout=args.timeout,
+        subjects=subjects,
+        runner=digest(
+            [
+                file_digest(Path(__file__)),
+                file_digest(SCRIPT_DIR / "eval_common.py"),
+                file_digest(SCRIPT_DIR / "customization.py") if arms else None,
+            ]
+        ),
+    )
+    if resume_dir:
+        changed = [
+            key
+            for key in ("attempts", "mode", "project_root", "subjects", "runner", "cases_file", "runs_per_case")
+            if run_meta.get(key) != run_record.get(key)
+        ]
+        if changed:
+            p.error("resume inputs differ or were never recorded (" + ", ".join(changed) + "). Start a new run.")
+    write_json(run_dir / "run.json", run_record)
     preserved_results: list[dict] = []
     pending_jobs: list[tuple[str, dict, Path, Path | None]] = []
     if resume_dir is not None:
         for config_name, c, case_dir, config_skill in jobs:
             existing = load_ok_timing(case_dir)
-            if existing is not None:
+            if (
+                existing is not None
+                and existing.get("pair_id") == pairs[id(c)]
+                and existing.get("config") == config_name
+            ):
                 preserved_results.append(
                     {
                         "case_id": str(existing.get("case_id") or c.get("id", "unnamed")),
@@ -654,13 +870,10 @@ def main(argv: list[str] | None = None) -> int:
                         f"  [preserved] {config_name}/{c.get('id')} ({case_dir.relative_to(run_dir)})", file=sys.stderr
                     )
                 continue
-            # Clear stale artifacts from an earlier failed/incomplete attempt before rerunning.
-            stale_cwd = case_dir / "cwd"
-            if stale_cwd.exists():
-                shutil.rmtree(stale_cwd, ignore_errors=True)
-            stale_grading = case_dir / "grading.json"
-            if stale_grading.is_file():
-                stale_grading.unlink()
+            if case_dir.exists():
+                archive = run_dir / ".history" / uuid.uuid4().hex / case_dir.relative_to(run_dir)
+                archive.parent.mkdir(parents=True, exist_ok=True)
+                case_dir.rename(archive)
             pending_jobs.append((config_name, c, case_dir, config_skill))
     else:
         pending_jobs = jobs
@@ -687,6 +900,10 @@ def main(argv: list[str] | None = None) -> int:
                     fixtures[id(c)],
                     companions[id(c)][0],
                     pool=pool,
+                    arm=arms.get(config_name),
+                    allow_outputs=tuple(custom.get("allow_outputs", [])),
+                    subject_name=skill_path.name,
+                    pair_id=pairs[id(c)],
                     fingerprint=sandbox_fingerprint(config_name, config_skill, companions[id(c)][0], fixtures[id(c)])
                     if pool is not None
                     else "",
@@ -721,6 +938,8 @@ def main(argv: list[str] | None = None) -> int:
         "run_dir": str(run_dir),
         "results": results,
     }
+    if inspection:
+        summary["inspection"] = inspection
     if resume_dir is not None:
         summary["resumed"] = True
         summary["preserved"] = len(preserved_results)

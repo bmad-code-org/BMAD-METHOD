@@ -1,5 +1,7 @@
 # Convert
 
+Inventory source behavior, attribution and license obligations, invocation, permissions, outputs and failure recovery. Preserve upstream files and the original invocation unless a change was authorized. Work on a copy and replay the same success and failure before switching over.
+
 A skill or prompt from another tool becomes the smallest BMad skill holding the same know-how in the shape it needs. Bare paths resolve from `{skill-root}`.
 
 A skill folder the user wants brought to BMad where it sits follows In place. Anything else follows Rebuild.

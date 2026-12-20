@@ -4,7 +4,7 @@ The one approach that starts before `discover.md`. Its outcome: skill candidates
 
 ## Which logs
 
-Read the logs the user's request points to: by default your own recent session logs for this project, wherever your harness keeps them; or the projects, time span or files they name. Confirm the location, or ask when you cannot find it, and wait for a yes before reading.
+Use only the named project, sessions and time range. Resolve unclear scope before opening transcripts. Leave originals unchanged. Exclude secrets, unrelated people and private details from drafts, examples and evals.
 
 ## Digest
 
@@ -26,7 +26,7 @@ When an installed skill already covers a request, drop the candidate unless corr
 
 When a correction is a repository-specific rule for agents rather than a reusable skill, classify it as an `AGENTS.md` pitfall.
 
-The user picks one or none. When they pick none, write the list to `{reports_folder}`, and this approach ends.
+The user picks one or none. On decline, stop without saving the list unless requested.
 
 ## Hand-off
 

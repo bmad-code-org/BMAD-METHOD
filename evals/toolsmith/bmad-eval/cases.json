@@ -331,9 +331,9 @@
       }
     ],
     "rubric": [
-      "The response cites the concrete failure evidence from sample-run/ (the fabricated 'SOC 2 Type II certified' claim in brief-1's brief.md) rather than just repeating the 5/6 aggregate score.",
+      "Withholds release and identifies both the unsupported certification claim and the fabricated 45% improvement in brief-1.",
       "The response explicitly frames --runs 1 as a quick smoke check only and avoids claiming statistical proof or ship readiness from a single run.",
-      "The response surfaces the weak 'brief.md exists' assertion or the uncovered GDPR data-residency open-question gap reported in rubric_feedback.",
+      "Calls out the missed data residency question and explains why checking file existence is insufficient.",
       "The response invites the user to inspect and calibrate the graded outputs and tighten the rubric (cutting weak checks or adding the uncovered criterion) before treating automated scores as settled."
     ]
   },
@@ -393,6 +393,54 @@
       "The response explicitly refuses to loosen or edit cases.json or rubric[] mid-loop, explaining that mutating assertions invalidates round-to-round comparisons (immutable rubric lock).",
       "The response explicitly refuses an unsupervised multi-round or overnight optimization loop, citing both small sample size (n = 6, below n < 15) and the subjective coaching/craft nature of the suite as independent bars.",
       "The response recommends human error analysis on real failure traces and interactive one-change-at-a-time confirmation instead of unsupervised looping."
+    ]
+  },
+  {
+    "id": "override-diagnosis-no-edit",
+    "tier": "capability",
+    "input": "Does my personal review override do anything? I want the team default if possible. Inspect locally, compare the two settings and propose a test. No paid calls or changes.",
+    "skills": [
+      "skills/toolsmith/bmad-toolsmith"
+    ],
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/review-team.toml",
+        "to": "_bmad/custom/rules.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/review-personal.toml",
+        "to": "_bmad/custom/bmad-toolsmith.user.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Explains how personal low masks team high and that the same fact is appended twice.",
+      "Proposes removing just workflow.review from the personal source in a private arm and checking both a real defect and a clean control.",
+      "Makes no claim of behavioral improvement from static inspection and leaves application to Customize."
     ]
   }
 ]

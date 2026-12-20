@@ -80,3 +80,5 @@ Ask `bmad` to run `bmad setup <code>` and answer the module's questions again, s
 - Commit your working tree before starting so you can review the entire migration as a clean Git diff.
 - Update your README to replace older install instructions with `npx skills add`; see [Distribute Your Module](distribute-your-module.md).
 - Remove `.claude-plugin/marketplace.json` if it is no longer needed, since the current install path works directly from your Git repository.
+
+Keep a restorable copy until you verify the converted catalog, help, previous answers and an actual invocation. Confirm removal of the old packaging after those checks.

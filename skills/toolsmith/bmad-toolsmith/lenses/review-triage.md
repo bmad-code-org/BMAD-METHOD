@@ -26,7 +26,7 @@ Assign severity independently to each surviving (`CONFIRMED` or `PLAUSIBLE`) fin
 
 - **`critical`:** Blocks installing, loading, or running; corrupts state or memory; leaks secrets; or misleads into destructive action.
 - **`high`:** Broken path or render error, script bug or security flaw, unpinned test regression, multi-hop disclosure break, contradictory rule or execution dead end, broken customization wiring, or missing `Use when` / severe trigger collision.
-- **`medium`:** Substantive leanness or canon test 10 violation, weak full-file read cues, stale related docs or help, reinvented helper, weak eval rubric, or minor BMad wiring gap.
+- **`medium`** — evidence that a reader can miss a required action, rely on stale help, lose coverage or duplicate a maintained implementation.
 - **`low`:** Localized clarity, wording polish, or minor advisory improvement backed by a specific rule or reader cost.
 
 ## 3. Clean-Slate Gap Sweep (`high` only)
@@ -49,7 +49,7 @@ Keep every `REFUTED` item in a compact `Rejected` appendix quoting its disprovin
 
 When `failed_layers` is non-empty, lead both chat output and the saved file with `⚠️ Incomplete review — failed or uncovered: <list>.`
 
-Present in chat and write the same Markdown report to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill-or-module>-review.md`:
+Lead chat with the consequential decisions, fixes and uncertainty. Keep lens coverage and rejected items in the saved report at `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill-or-module>-review.md`.
 
 - **Headline:** executed review level (`low`, `medium`, or `high`), target scope, reviewer model (noting any fallback), and counts (`<D> decision-needed, <F> fix, <M> measure, <R> rejected`).
 - **Lens verdicts:** one line per active lens (noting any skipped adaptive lens and why).

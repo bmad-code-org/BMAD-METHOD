@@ -207,3 +207,7 @@ Rather than maintaining a static catalog of every skill's options here, every sk
 ## Inspecting or Automating Further
 
 `bmad-customize` automatically validates merged overrides whenever it writes a file, and you can always ask the BMad Agent what configuration is currently active in your project. If you are building CI automation or want to inspect the underlying resolution and rendering scripts directly, see the scripts under `_bmad/scripts/` in your project or in the BMAD-METHOD repository.
+
+## Verify a Skill Override
+
+Use [customization inspection](eval-format.md#customization-plans) for effective scalar sources, duplicate list items and workflow rendering. A schema check alone cannot tell you whether the selected branch runs or improves the result.

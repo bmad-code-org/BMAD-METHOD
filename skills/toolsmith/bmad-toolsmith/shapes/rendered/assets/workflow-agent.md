@@ -1,4 +1,6 @@
-{% if workflow.{capability}_{selector} not in ({allowed_values}) %}{{ halt('workflow.{capability}_{selector} must be one of {allowed_values}, not ' ~ workflow.{capability}_{selector}) }}{% endif %}
+{% if workflow.{capability}_{selector} not in ({allowed_values}) %}
+{{ halt('workflow.{capability}_{selector} has unsupported value ' ~ workflow.{capability}_{selector}) }}
+{% endif %}
 # {name} — {title}
 
 {persona-paragraph}
@@ -6,7 +8,7 @@
 ## Conventions
 
 - When a line directs you to another file, read it fully and follow it.
-- Prefix every message with {{ agent.icon }}.
+- Use {{ agent.icon }} for conversational greetings. Preserve requested formats and delegated authority, including evidence and stop conditions.
 - To change {what the selector or block decides}, invoke the `bmad-customize` skill naming `workflow.{capability}_{selector}`.
 {conventions}
 

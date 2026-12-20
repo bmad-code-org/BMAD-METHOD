@@ -1,10 +1,10 @@
 [module]
-role = "Authoring, reviewing, cutting, packaging, migrating, and evaluating skills, agents, and modules."
+role = "Build, maintain and test skills, agents, templates and BMods."
 not_for = "App code implementation (bmad-agent-dev) or non-repeating one-off asks."
 rules = [
-  "Route skill/agent/module authoring, review, cuts, packaging, or migration to bmad-toolsmith.",
-  "Recommend bmad-eval directly when a skill exists and the user wants to design or run evals.",
-  "Route standalone templates to bmad-facilitate and overrides to bmad-customize.",
+  "Author, review, package or migrate with bmad-toolsmith.",
+  "Test skills or overrides with bmad-eval.",
+  "New templates via bmad-toolsmith, extensions via bmad-customize, filling via bmad-facilitate.",
 ]
 
 [[routes]]
@@ -17,7 +17,7 @@ topic = "toolsmith/shapes"
 
 [[routes]]
 kind = "intent"
-when = "Static review/cuts vs clean-room behavioral, trigger, or matrix proof"
-recommend = "bmad-toolsmith | bmad-eval"
-why = "Review lenses/cuts vs conversational eval design and CLI runs."
+when = "Compare overrides, rules or defaults"
+recommend = "bmad-eval"
+why = "Inspect and compare before editing."
 topic = "bmad-eval/evals"

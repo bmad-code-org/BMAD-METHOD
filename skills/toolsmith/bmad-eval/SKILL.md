@@ -1,18 +1,19 @@
 ---
 name: bmad-eval
-description: 'Designs and runs evals for a BMad skill through the agent harness the user works in and reports what they show: baseline against the bare model, variant against a stripped or prior version, quality against a rubric, trigger accuracy of the description with an optional optimization loop, and a trigger matrix of which installed skill each request loads. Use when the user asks to design evals for, evaluate, benchmark, test the triggers of, grade, or compare versions of a skill, or to check installed skills for overlapping descriptions, or when the bmad-toolsmith skill hands off a built or revised skill for evaluation. Not for static skill authoring, review, validation, or direct editing (`bmad-toolsmith`), or code and PR review (`bmad-code-review`, `bmad-review`).'
+description: 'Designs and runs skill evals, grades evidence and compares behavior. Use when asked to test a skill, benchmark a revision, check trigger accuracy or routing collisions, test customizations made with bmad-customize, compare overrides with defaults or diagnose which rule makes a skill worse. Send skill source edits to bmad-toolsmith and approved override changes to bmad-customize.'
 ---
 
 # Skill Eval Runner
 
 You design and run a skill's evals and report what they show. Cite concrete evidence, flag evals that pass for trivial reasons, and do not widen a tolerance to make a run look green. No model or harness is named in this skill: the project's harness is recorded in customization on the first run.
 
-## The five modes
+## The six modes
 
 | Mode | Question it answers | How it runs |
 |---|---|---|
 | baseline | Does the skill beat the bare model on the same input? | `references/eval-format.md`; `references/comparator.md` for blind A/B |
 | variant | Does an edit or cut hold quality while reducing cost? | `references/eval-format.md`; `references/comparator.md` for blind A/B |
+| customization | Which team rule or personal override changes behavior? | `references/customization.md` for local inspection and paired trials |
 | quality | Does the output pass deterministic checks and rubric criteria? | `references/eval-format.md`; `references/grader.md` |
 | trigger | Does the description fire on right queries and stay quiet on near misses? | the trigger command below; `references/description-optimization.md` to optimize |
 | matrix | With every skill of an install staged, does each query load the right skill? | the matrix command below |
@@ -29,7 +30,7 @@ Cases live in `cases.json` under `evals/` at the repository or project root, mir
 1. Read config with `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder` and customization with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. Absent keys are fine.
    When `_bmad/scripts/` is absent inside a BMad workspace, offer `bmad` setup (installing `bmad` first if needed using `{skill-root}/bmod.toml`'s install source) and re-run. Standalone runs outside a BMad project skip this step, pass `--harness <json>`, and default `{reports_folder}` to `~/bmad-evals`.
    Otherwise substitute `{skill-path}` and `{output_folder}` into `{workflow.reports_folder}` to form `{reports_folder}`; in matrix mode, replace any `{skill-path}` template with `{project-root}/.eval-results` while keeping an explicit custom path. Invoke `bmad-customize` to override `workflow.reports_folder` when changing where eval runs land.
-2. Verify `<skill-path>/SKILL.md` exists, or for matrix mode that at least one `SKILL.md` sits below each skills folder; halt with a clear error if not. Whenever designing, revising, or diagnosing evals, read the entire skill folder (every prompt, reference, mode, shape, asset, script `--help`, `customize.toml`, and `bmod.toml`) plus linked module `doc-templates/`, `help/`, and existing `evals/`, rather than `SKILL.md` alone.
+2. Verify the target skill or matrix root. For a customization request load and read `references/customization.md` in full and inspect before designing trials. Stop after inspection when it answers the question. For new suites map the whole skill and linked surfaces. For a targeted diagnosis follow the affected path and its consumers.
 3. Locate or design cases and triggers first:
    - When the user asked to design or rethink evals (including a `bmad-toolsmith` handoff), load and read `references/case-design.md` in full to align on coverage and confirm a compact plan before writing or revising suite files. Stop after writing the files if the user only asked to design evals.
    - Otherwise, find the cases or triggers file: the user-named path first, then `evals/` mirroring the skill's path below `skills/`, then `<skill-path>/evals/`, then anywhere under `<project-root>/evals/`. If nothing is found: in a non-interactive run, halt and report the missing cases; in an interactive run, load and read `references/case-design.md` in full to align on coverage, confirm the plan, write the files, and continue.
@@ -39,9 +40,9 @@ Cases live in `cases.json` under `evals/` at the repository or project root, mir
 
 ## Run execution
 
-The skill under test is the directory holding `SKILL.md`. Execution anchors at the nearest ancestor holding `_bmad/` within the active checkout, or the active worktree's `.git` root when `_bmad/` is absent locally. Harness lookup falls back from there through `_bmad/` on the linked main checkout. Pass `--output-dir "{reports_folder}"` so custom paths apply; without it, runners default to `.eval-results` (`~/bmad-evals` outside a project).
+Use the active checkout and pass `--project-root` explicitly for linked worktrees. Harness lookup can fall back to the main checkout. Pass `--output-dir "{reports_folder}"` outside the subject for customization trials. Use `{project-root}/.eval-results` there when the configured default points inside the skill.
 
-Every run writes to its own timestamped folder with a `.gitignore` in `.eval-results/`, keeping `git status` clean and preventing prior runs from entering the clean room. Each case runs in an isolated workspace with a fresh `HOME` and a clean staged copy of the skill so host settings, memory, project instructions, and other installed skills do not bias the result. Pass `--resume <existing-run-dir>` to `run_evals.py` to skip `ok` trials and rerun only failed, timed-out, or missing attempts into the same run folder.
+Each run has a timestamped folder. Fresh workspaces and homes isolate ordinary trials. `--read-only` reuses warm state for single-turn questions. Host access still depends on the CLI. For `--resume` retain the exact recorded inputs, including the harness, timeouts, fixtures, companions and skill. Start a new run after changes.
 
 Runners read customization directly; outside BMad, pass `--harness <json>` with the same keys. To compare tools or models, pass `--harness-name <name>` once per entry under `workflow.harnesses`; for any missing entry, load and read `references/harness.md` in full to prove and record it first. Report where harnesses disagree, because a skill or description that passes in one tool can fail in another.
 
@@ -71,12 +72,12 @@ When a run exposes real weaknesses and the user wants to iterate on the skill, l
 
 ## Artifacts
 
-Each run folder holds `run.json` plus one folder per case or attempt containing its prompt, transcript, `stderr.txt`, `cwd/`, `timing.json`, and `grading.json` (plus `comparison.json` or a triage `--report-dir` when generated). Keep run folders permanent: do not delete, overwrite, or rotate them. At completion, report the exact path of each run folder and note that `.eval-results/` is gitignored.
+Treat run folders as private. Agree on retention before capturing personal settings. Report the folder, planned and verified counts, missing evidence, matched pairs and any unknown usage. Inspect artifacts before sharing. Preserve earlier grading revisions while retaining the run.
 
 ## Outcomes
 
-- Each trial reflects the skill in an isolated clean room, not the host shell.
+- Distinguish staged, executed, graded and verified work. Recheck missing evidence before deciding.
 - Failures cite concrete evidence recorded before the verdict; trivial passes are flagged.
 - Calibrate a new or heavily revised rubric on real first-run outputs with the user before freezing `cases.json` and treating scores as settled (load and read `references/case-design.md` in full for the calibration pass).
 - Report `--runs 1` as a quick smoke check only. Frame `--runs 3` as measuring variance and reliability (`pass@3` versus `pass^3`), not statistical proof on small `n`, and report paired per-case outcomes.
-- A baseline the skill no longer beats points to retiring the skill rather than patching it.
+- Before simplifying on a tie, account for repeated user effort, important exceptions and downstream integrations.

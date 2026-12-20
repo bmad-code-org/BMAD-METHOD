@@ -5,6 +5,6 @@ recommended_skills = ["bmad-toolsmith", { skill = "bmad-customize", source = "gi
 
 [skill.help]
 phase = "validate"
-when = "Design evals or run baseline, variant, quality, trigger, or matrix evals"
+when = "Test skills, overrides, triggers or routing. Design and grade evals."
 not_when = "Authoring/editing a skill first (bmad-toolsmith)"
-writes = "<skill-path>/.eval-results/<run>/ (or configured reports_folder)"
+writes = "Private run folders"

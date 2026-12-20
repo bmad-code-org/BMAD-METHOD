@@ -7,24 +7,26 @@ related: [toolsmith/shapes, toolsmith/craft, bmad-eval/evals]
 
 # Toolsmith Modes and Build Approaches
 
-Smithy coaches by default and waits for execution-plan approval before writing. Asking for speed ("in a hurry" / fast path) skips extended discovery and jumps to confirmation + execution plan.
+Smithy works from the brief and confirms a plan before writing. For an urgent request, go straight to the decision.
+
+To design a new quarterly review template, start with Smithy. To add an owner section to an existing review, use `bmad-customize`. To walk through this quarter’s review, use `bmad-facilitate`. To measure whether the change helped, use `bmad-eval`.
 
 ## Build approaches (new skills)
 
 | Approach | How it runs | Use when |
 |---|---|---|
-| **Lean (default)** | Discovery (asking for 1–3 example inputs + what good looks like, plus a bare-model gap check on net-new capability skills) → one chat execution plan → write minimal skill directly → test on 1 real input vs. bare → deterministic + lean craft checks + optional review (`low`/`medium`/`high`) or `bmad-eval` conversation. Includes `SCAFFOLD` for starter `[TODO:]` files. | User wants a working skill judged by real use, or starter files to author themselves. |
-| **Eval loop** | Opt-in `bmad-eval` cycle: whole-skill alignment conversation + confirmed coverage list → first-run cross-family calibration (including `judge.md` taste exemplars for subjective skills and dropping checks bare already passes) → repeated baseline runs vs. bare model → one change per round + stripped-minimal ablation when skills grow past ~2k tokens + optional held-out trigger optimization. | Measured proof against the bare model, regression protection, or trigger tuning (objective checks and rubric/A/B craft). |
+| **Lean** | Start with what is known, agree scope once and test a realistic task and boundary. Scaffolds use a separate draft check. | Build a working skill or a starter. |
+| **Eval loop** | Calibrate on examples, freeze criteria, compare one change at a time and validate on unseen work. Keep easy regression checks. | Measure quality or tune triggers. |
 | **From session logs** | Mines recent CLI session logs for repeated asks/corrections; proposes new skills, `bmad-customize` overrides, or `bmad-project-context` pitfalls. | Turning real session history into skills or fixes. |
 
 ## Modes for existing skills & modules
 
 | Mode | Trigger phrases | What it does |
 |---|---|---|
-| **Edit** | "change", "fix", "extend", "add a step" | Plans and edits an existing skill (capturing concrete failures on fixes; updates stale memory scripts without touching memory), runs deterministic + touched-file craft checks, and offers a `bmad-eval` variant or targeted check. |
+| **Edit** | "change", "fix", "extend" | Confirm source scope and preserve local behavior. Diff divergent helpers before replacing. For an installed override use `bmad-customize`, for a comparison use `bmad-eval`. |
 | **Convert** | "convert my Cursor rule / GPT / slash command / prompt" | Reads every file of an external rule or prompt and rebuilds it into a BMad skill (dropping host-only syntax) beside source or in place, with an optional `bmad-eval` variant check at handoff. |
 | **Review** | "review this skill", "is this any good", "how could it be leaner" | Supports single skills, whole modules, or skill diffs at `low` (inline two-pass), `medium` (2 fresh lenses + 3-state verification), or `high` (up to 5 adaptive fresh lenses: Cold Consumer, Craft, Structure, Scripts & Tests, Ecosystem & Evals + 3-state verification + gap sweep) with optional `review_model`; routes verified findings into `decision-needed`, `fix`, and `measure` without editing files. |
-| **Cut** | "cut this skill down", "make it smaller", "tighten this skill" | Rewrites every prompt file into minimal plain prose (stripping bloat, slop, jargon, and metaphors) with `cut_check.py` and a blind checker verifying no rule was lost, plus an optional `bmad-eval` variant comparison on `<before>` vs after. |
+| **Cut** | "cut this skill down", "tighten this skill" | Protect rules, voice and examples that teach decisions. Check the diff with `cut_check.py` and replay a typical case and a boundary. |
 | **Package** | "package these", "make this a module" | Wraps one skill as a single-skill module or groups related skills under a module record with help and roster metadata. |
-| **Validate** | "validate", "check my skill", "is this a valid bmod" | Runs manifest, file-ref, frontmatter, and customization gates; flags legacy v6 module formats. |
-| **Migrate** | "migrate my v6 module", "old YAML module", "move to new format" | Reads legacy v6 module files directly and converts them in place to modular records, help routing, agent rosters, retired lists, and current config reads; prompt to run `bmad setup` afterwards. |
+| **Validate** | "validate", "check my skill" | Distinguish draft, source validity and installed discovery. Run trusted tests only on a disposable copy. |
+| **Migrate** | "migrate my v6 module", "old YAML module" | Stage the conversion with a recovery copy. Verify setup and retained assets before applying the approved changes. |

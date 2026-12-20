@@ -10,13 +10,13 @@ related: [toolsmith/shapes, toolsmith/modes-and-approaches, bmad-eval/evals]
 ## Progressive disclosure & prose
 
 - Budget what **one run loads**, not total repo bytes. Keep `SKILL.md` focused on what every run needs; move branch-only procedures into flat `references/` loaded on demand (`one level deep` — a reference never loads another).
-- Never repeat "when to use" inside the body; cut anything a capable model does unasked; keep one topic per paragraph and one-sentence leads. State concrete actors, conditions, and actions plainly — no LLM slop, coined jargon, gratuitous metaphors, or hollow aphorisms. Every prompt file (`SKILL.md`, `references/`, model-read templates, and agent `customize.toml` persona fields) faces the same bar.
+- Preserve required sources, output shape, consent, recovery and stop conditions. Measure uncertain improvements on a real decision and a boundary case. Treat sentence count and voice as editorial choices.
 - Apply pragmatic ASD-STE100 clarity inside prompts (active voice naming the actor, direct verbs over nominalizations, concrete bounds over `gracefully`/`as needed`, explicit nouns over ambiguous `it`/`this`) and observable EARS-style triggers (`When`/`While`/`If`) on hard failure rules without forcing `shall` across whole skills. Recommend full EARS + pragmatic ASD-STE100 as the output contract for skills that emit specs, requirements, or policies — never for narrative or creative outputs.
 
 ## Descriptions & triggers
 
 - Format: one concise third-person summary sentence + `Use when the user says '...'` with concrete user phrases (or observable context if unprompted); max 1024 chars. Add `Not for <sibling>` only when a sibling collision exists.
-- **Agents:** Keep summary short; list phrases for every *internal* capability in `Use when` (skills invoked via menu trigger themselves). Slash-only utilities can set `disable-model-invocation: true`.
+- Name the agent and its distinctive capabilities. Try natural requests and nearby requests that should reach other skills.
 - Fix trigger failures by sharpening situations and boundaries, never by pasting failed test queries verbatim.
 
 ## Scripts vs. prose

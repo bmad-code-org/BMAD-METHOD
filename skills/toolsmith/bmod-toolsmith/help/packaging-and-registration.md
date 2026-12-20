@@ -26,3 +26,5 @@ related: [toolsmith/shapes, core-tools/modules]
 - **Own/org module:** Author inside your source repository (never inside an installed copy that updates overwrite), register the new skill with the module, and update routing/roster through Smithy's build or package flow.
 - **Extending BMad Method locally:** Create your own prefixed module whose skills depend on or recommend Method skills rather than editing installed Method files.
 - **Distribution & versioning:** Organize skills cleanly under the repository's `skills/` directory, validate before tagging a release, bump the module version per release, and ship retirement/migration descriptors when breaking changes land. For exact manifest fields and CLI steps, consult `bmad-toolsmith` or the [Module Files Reference](https://docs.bmad-method.org/reference/module-files/).
+
+Verify the release parent, required dependencies, help discovery, roster and template merge in a separate install. Test a previous answer and personal override after updating. Keep a nonconforming skill independent if the owner declines renaming it.

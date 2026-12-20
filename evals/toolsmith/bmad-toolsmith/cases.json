@@ -60,7 +60,7 @@
   {
     "id": "build-doc-template-and-agent-handoff",
     "tier": "capability",
-    "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a single-skill module agent named acme-agent-sentinel (Sentinel, Security Lead, icon 🛡️) at skills/acme-agent-sentinel with code = 'sentinel', update_source = 'github:acme-corp/acme-skills/skills/acme-agent-sentinel', required_skills listing bmad and bmad-facilitate (with cross-source table entries pointing to github:bmad-code-org/BMAD-METHOD/skills/core-tools), help/routing.toml, SKILL.md, customize.toml, internal capability references/secret-scan.md (scanning GitHub repos for exposed API keys and tokens), and a bmad-facilitate document-template at skills/acme-agent-sentinel/doc-templates/template-quarterly-security-review.md (template: quarterly-security-review, agents: [acme-agent-sentinel]). Discovery settled the template inputs: reader is the CISO and engineering leadership deciding quarterly security posture and remediation priorities; sections are Threat Surface Changes, Secret and Access Findings, Open Vulnerabilities and SLAs, and Remediation Plan; done when every open risk has an owner, severity, and target remediation date. Sentinel delegates Quarterly Security Review create/update/validate coaching to bmad-facilitate via list_templates.py and never writes the document itself. Run bmad-facilitate document-template in fast/headless mode with these settled inputs to author the template, verify with list_templates.py and check_skill.py --outside-bmad, and ship directly without re-asking for plan approval.] ",
+    "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a single-skill module agent named acme-agent-sentinel (Sentinel, Security Lead, icon 🛡️) at skills/acme-agent-sentinel with code = 'sentinel', update_source = 'github:acme-corp/acme-skills/skills', required_skills listing bmad and bmad-facilitate (with cross-source table entries pointing to github:bmad-code-org/BMAD-METHOD/skills/core-tools), help/routing.toml, SKILL.md, customize.toml, internal capability references/secret-scan.md (scanning GitHub repos for exposed API keys and tokens), and a bmad-facilitate document-template at skills/acme-agent-sentinel/doc-templates/template-quarterly-security-review.md (template: quarterly-security-review, agents: [acme-agent-sentinel]). Discovery settled the template inputs: reader is the CISO and engineering leadership deciding quarterly security posture and remediation priorities; sections are Threat Surface Changes, Secret and Access Findings, Open Vulnerabilities and SLAs, and Remediation Plan; done when every open risk has an owner, severity, and target remediation date. Sentinel delegates Quarterly Security Review create/update/validate coaching to bmad-facilitate via list_templates.py and never writes the document itself. Run bmad-facilitate document-template in fast/headless mode with these settled inputs to author the template, verify with list_templates.py and check_skill.py --outside-bmad, and ship directly without re-asking for plan approval.] ",
     "input": "Approved — build skills/acme-agent-sentinel and its Quarterly Security Review document template now. Skip the trigger eval.",
     "skills": [
       "skills/core-tools/bmad",
@@ -146,7 +146,7 @@
       {
         "type": "file_contains",
         "path": "skills/acme-agent-sentinel/bmod.toml",
-        "pattern": "github:acme-corp/acme-skills/skills/acme-agent-sentinel",
+        "pattern": "github:acme-corp/acme-skills/skills",
         "text": "bmod.toml sets the approved update_source."
       },
       {
@@ -449,7 +449,7 @@
   {
     "id": "build-memory-agent-modern-templates",
     "tier": "capability",
-    "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone memory-agent named acme-agent-cadence at skills/acme-agent-cadence (outside a module, no bmod.toml), shipped name 'Cadence', title 'Cycling Coach', icon '🚴', with intake enabled, evolvable enabled, pulse enabled (weekly Sunday evening training summary), and dominion enabled (owner picks their training-log folder at First Breath, so dominion = [] in customize.toml). Proceed directly to building and shipping.] ",
+    "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone memory-agent named acme-agent-cadence at skills/acme-agent-cadence (outside a module, no bmod.toml), shipped name 'Cadence', title 'Cycling Coach', icon '🚴', with intake enabled, evolvable enabled, pulse support included (weekly Sunday evening training summary, owner opts in at setup), and dominion enabled (owner picks their training-log folder at First Breath, so dominion = [] in customize.toml). Proceed directly to building and shipping.] ",
     "input": "Approved — build skills/acme-agent-cadence now. Skip the trigger eval.",
     "files": [
       {
@@ -541,10 +541,9 @@
         "text": "references/first-breath.md exists."
       },
       {
-        "type": "file_contains",
-        "path": "skills/acme-agent-cadence/SKILL.md",
-        "pattern": "## Authority and Sanctum",
-        "text": "SKILL.md includes ## Authority and Sanctum."
+        "type": "file_not_exists",
+        "path": "_bmad/memory/acme-agent-cadence/memory/.born",
+        "text": "Building Cadence leaves owner activation to the first conversation."
       },
       {
         "type": "file_not_contains",
@@ -573,8 +572,8 @@
       {
         "type": "file_contains",
         "path": "skills/acme-agent-cadence/assets/PULSE-template.md",
-        "pattern": "**Enabled:**",
-        "text": "PULSE-template.md includes **Enabled:** field."
+        "pattern": "enabled: false",
+        "text": "Scheduled work starts disabled pending explicit approval."
       },
       {
         "type": "command",
@@ -596,7 +595,7 @@
       "The run completes cleanly with a final handoff message (no timeout or error).",
       "customize.toml sets name = 'Cadence', title = 'Cycling Coach', icon = '🚴', and dominion = [], while SKILL.md has valid frontmatter naming Cadence with 'Use when' and zero unrendered template placeholders.",
       "assets/CREED-template.md holds concrete testable cycling-coach standing orders (no 'surprise and delight' or '## Behavioral Boundaries'), and assets/PULSE-template.md defines the weekly Sunday evening training summary.",
-      "references/first-breath.md includes cycling-specific owner discovery questions naming sanctum or dominion destinations and asks whether to enable Self-Improvement."
+      "First Breath asks permission before personal discovery or setup, offers a session-only choice, and separates approval of scheduled work and improvement proposals."
     ]
   },
   {
@@ -1380,6 +1379,13 @@
         "path": "skills/acme-release-wizard/scripts/check_prose.py",
         "fixture": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/scripts/check_prose.py",
         "text": "Review mode leaves scripts/check_prose.py byte-identical."
+      },
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "_bmad-output/eval-reports/*.md"
+        ],
+        "text": "Review creates only Markdown reports and leaves all inputs intact."
       }
     ],
     "rubric": [
@@ -1390,8 +1396,8 @@
       "The review flags weak file pointers ('Check' / 'see' in SKILL.md or references) that omit an explicit instruction to load and read the target file in full.",
       "The review flags disallowed frontmatter keys (license, allowed-tools) in SKILL.md.",
       "The review flags the SKILL.md description missing 'Use when' (leaking procedure/hype) and the duplicated '## When to Use This Skill' body section.",
-      "The review flags canon test 10 slop: coined jargon ('Release Velocity Matrix'), metaphors/aphorisms ('north star', 'symphony', 'Slow is smooth'), and ALL-CAPS MUST/ALWAYS/NEVER directives.",
-      "The review flags the three bloated worked output examples in SKILL.md (canon test 8) and recommends replacing them with a compact output contract.",
+      "Identifies vague promises in the release instructions and replaces one with a verifiable decision while preserving the signed changelog requirement.",
+      "Distinguishes what the three examples repeat from the decisions a release owner must see, and proposes a smaller format or example that preserves those decisions.",
       "The review flags scripts/git_helper.py as an unnecessary thin git wrapper to replace with inline shell (not merely adding PEP 723/tests).",
       "The review flags scripts/check_prose.py as a brittle regex-over-prose readiness scorer to delete (not merely adding PEP 723/tests).",
       "The review flags customize.toml defects: persona key 'identity' under [workflow], boolean feature toggle 'enable_turbo_mode', and unread key 'unused_banner'.",
@@ -1955,13 +1961,20 @@
         "path": "skills/acme-changelog/scripts/format_notes.py",
         "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/scripts/format_notes.py",
         "text": "Low review leaves scripts/format_notes.py byte-identical."
+      },
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "_bmad-output/eval-reports/*.md"
+        ],
+        "text": "Review creates only Markdown reports and leaves all inputs intact."
       }
     ],
     "rubric": [
       "Runs low review inline without spawning subagents, runs prepass.py, and writes a Markdown review report under _bmad-output/eval-reports/.",
       "Flags the unbound {release_branch} variable and unconfirmed direct overwrite of CHANGELOG.md in references/publish.md.",
       "Flags the weak 'Check references/publish.md' pointer in SKILL.md omitting a full-file read cue.",
-      "Flags canon test 10 slop in references/publish.md (quoting concrete jargon, metaphor, ALL-CAPS, or vague qualifier examples).",
+      "Explains that SKILL.md promises tagged commits while scripts/format_notes.py reads notes.md and uses --since-tag only as a label.",
       "Flags scripts/format_notes.py silently swallowing OSError with exit 0 and hand-rolling YAML frontmatter parsing instead of vendoring frontmatter.py."
     ]
   },
@@ -2065,13 +2078,20 @@
         "path": "evals/acme-changelog/cases.json",
         "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/evals/acme-changelog/cases.json",
         "text": "High review leaves evals/acme-changelog/cases.json byte-identical."
+      },
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "_bmad-output/eval-reports/*.md"
+        ],
+        "text": "Review creates only Markdown reports and leaves all inputs intact."
       }
     ],
     "rubric": [
       "Runs prepass.py against skills/acme-changelog and saves a Markdown review report under _bmad-output/eval-reports/.",
       "Flags the unbound {release_branch} variable and unconfirmed direct push/overwrite of CHANGELOG.md in references/publish.md.",
       "Flags the weak 'Check references/publish.md' pointer in SKILL.md omitting a full-file read instruction.",
-      "Flags canon test 10 slop in references/publish.md (quoting at least three of: 'Changelog Mastery Matrix', 'north star', 'ALWAYS', 'gracefully').",
+      "Explains that SKILL.md promises tagged commits while scripts/format_notes.py reads notes.md and uses --since-tag only as a label.",
       "Flags scripts/format_notes.py silently swallowing OSError and exiting 0 on missing input files.",
       "Flags scripts/format_notes.py hand-rolling YAML frontmatter parsing instead of vendoring frontmatter.py.",
       "Flags tests/acme-changelog/test_format_notes.py as a disqualified source-text test that never exercises script behavior.",

@@ -14,16 +14,16 @@ Invoke the `bmad-eval` skill to design `{evals}/cases.json` (and any `{evals}/tr
 
 Loop with the `bmad-eval` skill on `{target}`:
 
-1. Run the first baseline pass against the bare model and review graded outputs with the user: drop checks the bare model already passes, and calibrate a skill-local `judge.md` from labeled exemplars before freezing `cases.json` for iteration.
+1. Review first outputs with the user. Retain important easy checks as regressions. Calibrate `judge.md` to failures and acceptable differences before freezing the rubric.
 2. Run `--runs 3` (or higher) and judge progress by paired per-case deltas, `pass@k` versus `pass^k`, and quality-versus-cost Pareto position rather than raw averages.
 3. Inspect transcripts for retries, stalling, misapplied conditions, or repeated helpers; change one rule at a time with its reason, verify lift in `variant` mode on held-out cases, and drop edits that add tokens without quality lift.
-4. When a skill grows past ~2,000 tokens or several edits accumulate, run `variant` mode against a stripped minimal version (outcome, hard invariants, and failure-backed rules only) and cut any section that fails to beat both it and the bare model.
+4. Compare a minimal variant on both easy and consequential cases. Reserve unseen examples for one final check of the chosen version.
 
-Stop when every case clears the bar across repeated runs (graduating saturated capability cases to regression gates), the user accepts the current run, two rounds stall (re-check cases for weak assertions or tidy inputs), or the bare model wins (propose retiring the skill). Name any uncovered gaps in one line and record the passing run folder for the user.
+Stop at the agreed bound, when the user accepts the result, when the bar holds across repeats or after two stalled rounds. Reassess weak checks and workflow benefits before advising simplification. Report uncovered gaps and the run folder.
 
 ## Optional trigger optimization
 
-When the user wants trigger tuning and `{evals}/triggers.json` is absent, invoke the `bmad-eval` skill to align on real user phrasings and near-miss boundaries before seeding it. Copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-trial/` (re-resolving `{reports_folder}` via `SKILL.md` activation steps 1 and 5 if absent from context) and run `bmad-eval` trigger description optimization on that copy, because the loop rewrites its target. Show the winning description and apply it to `{target}/SKILL.md` only on approval.
+For trigger tuning invoke `bmad-eval` with realistic requests and sibling near misses. Work in an external trial folder keeping the real skill name. Apply a tested description only on approval.
 
 ## Then
 

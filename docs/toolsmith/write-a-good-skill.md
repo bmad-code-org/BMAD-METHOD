@@ -23,13 +23,11 @@ State where the work must end, and let the model find the way. An outcome-led sk
 
 The consumer is the most useful line, because completeness, rigor, and tone all follow from it. A PRD that a team must act on without having heard the conversation has to state its scope and name its open questions; you do not need a step that says so.
 
-## Cut What the Model Already Knows
+## Decide What Earns Its Place
 
-Ask of every line whether a capable model would do this correctly without being told. If yes, cut it. A line stays only if you can name the different action the model takes without it.
+Keep rules whose absence would break consent, output format, ownership, recovery or a dependency. Preserve them even if an easy case passes every time. Compare uncertain guidance on real requests. Use sentence counts and tone as preferences unless the consumer sets a specific requirement.
 
-Start each passage from one sentence that steers the model, then add a clause only when you can name the wrong action it prevents. A list of things the model could produce itself is explanation, not a rule.
-
-Keep what the model cannot find by looking: the convention nobody wrote down, the reason behind a choice, the trap a config file does not reveal. Leave out what it can look up, such as a file's contents or a command's flags.
+For a release reviewer, try the same migration a minute before a freeze and exactly at the boundary. Then change an irrelevant detail. Good guidance changes the decision only when the evidence changes. A short example can teach that distinction better than a general instruction to be careful.
 
 ## Keep the Reason
 
@@ -130,4 +128,4 @@ You cannot judge a skill's structure from inside one run. Write a stripped versi
 | The small one is rougher but recovers in a turn or two | You bought convenience rather than quality, which is a fair trade if intentional |
 | The small one stays materially worse | The structure earned its place, for now |
 
-The bare model is the floor, and it rises with every release. When a skill stops beating it, retire the skill. A variant or baseline run in [`bmad-eval`](bmad-eval.md) runs this comparison for you.
+Before retiring a skill, compare saved explanations, predictable handoffs and rare failure handling. Use a baseline or variant run in [Eval Runner](bmad-eval.md) and keep the same policy facts available to both versions.

@@ -744,8 +744,9 @@ class CalibrateModeTest(unittest.TestCase):
                 ),
             )
             res = run_grader("--calibrate", str(run_dir), "--labels", str(labels))
-            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.returncode, 1, res.stderr)
             out = json.loads(res.stdout)
+            self.assertFalse(out["coverage_complete"])
             self.assertEqual((out["tp"], out["fp"], out["tn"], out["fn"]), (1, 1, 1, 1))
             self.assertEqual(out["tpr"], 0.5)
             self.assertEqual(out["tnr"], 0.5)
@@ -1016,12 +1017,13 @@ class WorkspaceArtifactPreviewTest(unittest.TestCase):
                     "print(json.dumps({'expectations': [{'text': 'Respects guidance', 'evidence': 'ok', 'confidence': 0.95, 'passed': True}]}))\n"
                 ),
             )
-            # Omit --cases: must derive cases_dir, judge.md, fixtures, and custom skill_dir from run.json!
+            # A corrupt execution record cannot certify a grade. Continue with the valid sibling.
             res = run_grader(str(run_dir), "--judge-harness", str(judge), "--quiet")
-            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.returncode, 1, res.stderr)
+            self.assertFalse((run_dir / "skill/c2/grading.json").exists())
             summary = json.loads(res.stdout)
             self.assertEqual(summary["judge_guidance"], str(judge_md.resolve()))
-            self.assertEqual(summary["graded"], 2)
+            self.assertEqual(summary["graded"], 1)
             g1 = json.loads((run_dir / "skill" / "c1" / "grading.json").read_text(encoding="utf-8"))
             self.assertEqual(g1["summary"]["passed"], 3)
             self.assertEqual(g1["summary"]["failed"], 0)
@@ -1031,6 +1033,9 @@ class WorkspaceArtifactPreviewTest(unittest.TestCase):
                 run_dir / "bare" / "c1",
                 case_id="c1",
                 response_text="bare reply",
+                files=[{"from": "fixtures/orig.txt", "to": "orig.txt"}],
+                checks=[{"type": "file_unchanged", "path": "orig.txt"}, {"type": "no_workspace_mutations"}],
+                rubric=["Respects guidance"],
                 cwd_files={".custom-cli/skills/demo/SKILL.md": "staged custom skill"},
             )
             cmp_judge = make_judge_harness(

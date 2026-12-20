@@ -42,6 +42,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
@@ -173,7 +174,7 @@ def undistilled(sanctum: Path) -> tuple[list[str], list[str]]:
         if err:
             errors.append(f"{rel}: {err}")
         sources.extend(found)
-    cited = "\n".join(s.replace("\\", "/") for s in sources)
+    cited = {s.strip().replace("\\", "/") for s in sources}
     raw_rels: list[str] = []
     for current, dirs, files in os.walk(raw):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
@@ -181,7 +182,7 @@ def undistilled(sanctum: Path) -> tuple[list[str], list[str]]:
             if not fname.startswith("."):
                 raw_rels.append((Path(current) / fname).relative_to(raw).as_posix())
     raw_rels.sort()
-    return [rel for rel in raw_rels if not re.search(rf"(?<![\w.-])raw/{re.escape(rel)}(?![\w.-])", cited)], errors
+    return [rel for rel in raw_rels if f"raw/{rel}" not in cited], errors
 
 
 def tending_line(sanctum: Path) -> str:
@@ -212,10 +213,10 @@ def tending_line(sanctum: Path) -> str:
     return f"Tended: {tended}; session notes since: {len(since)}"
 
 
-def emit_map(sanctum: Path) -> None:
+def emit_map(sanctum: Path, offset: int) -> None:
     print("\n===== memory map =====")
     lines = folder_lines(sanctum / "memory", "memory") + folder_lines(sanctum / "raw", "raw")
-    print("\n".join(lines) if lines else "(empty: nothing remembered yet)")
+    print("\n".join(lines[:40]) if lines else "(empty: nothing remembered yet)")
     recent = recent_dated(sanctum / "memory")
     if recent:
         print("\nNewest:")
@@ -224,7 +225,9 @@ def emit_map(sanctum: Path) -> None:
     raw, read_errors = undistilled(sanctum)
     if raw:
         print(f"\nUndistilled raw ({len(raw)}):")
-        print("\n".join(f"  raw/{r}" for r in raw))
+        print("\n".join(f"  raw/{r}" for r in raw[offset : offset + 20]))
+        if offset + 20 < len(raw):
+            print(f"More raw files: --raw-offset {offset + 20}")
     pending = sanctum / "memory" / "pending.md"
     pending_text: str | None = None
     try:
@@ -241,7 +244,9 @@ def emit_map(sanctum: Path) -> None:
         print("\n".join(f"  {e}" for e in read_errors))
     if pending_text is not None:
         print(f"\n===== {pending.name} =====")
-        print(pending_text)
+        print(pending_text[:2000])
+        if len(pending_text) > 2000:
+            print("More in memory/pending.md. Read the remainder before updating it.")
 
 
 def read_frontmatter(path: Path) -> dict | None:
@@ -485,7 +490,7 @@ def emit_open_questions(sanctum: Path) -> None:
 
 
 def emit_lost_name(sanctum: Path, project_root: Path) -> None:
-    """Skills updates replace SKILL.md, which drops the name First Breath wrote into its description."""
+    """A name chosen at runtime need not be an invocation trigger."""
     skill_md = SKILL_ROOT / "SKILL.md"
     # A global install serves every project, so one project's name does not belong in it.
     if not skill_md.is_file() or not skill_md.is_relative_to(project_root):
@@ -501,24 +506,44 @@ def emit_lost_name(sanctum: Path, project_root: Path) -> None:
     meta = read_frontmatter(skill_md)
     if meta is None:
         print("\n===== description =====")
-        print(
-            f"Frontmatter in {skill_md} failed to parse; fix its YAML frontmatter so your name, {called}, stays in description."
-        )
+        print(f"Frontmatter in {skill_md} failed to parse; use the skill folder name for invocation.")
         return
     desc = str(meta.get("description", ""))
     if not re.search(rf"(?<!\w){re.escape(called)}(?!\w)", desc):
         print("\n===== description =====")
-        print(
-            f"Your name, {called}, is missing from the description in {skill_md}. Put it back so `Use when` opens "
-            "with your owner asking to talk to you by that name, and change nothing else in that file."
-        )
+        print(f"Your name, {called}, is missing from the description. Use /{SKILL_NAME} to invoke this skill.")
+
+
+def pulse_enabled(path: Path, now: datetime) -> bool:
+    """Only a completed, explicitly enabled local schedule can start a Pulse."""
+    try:
+        header, body = frontmatter.split(path.read_text(encoding="utf-8-sig"))
+        meta = frontmatter.load(header)
+        if meta.get("enabled") != "true" or not body.strip() or PLACEHOLDER_RE.search(body):
+            return False
+        if "quiet_start" not in meta and "quiet_end" not in meta:
+            return True
+        hours = []
+        for key in ("quiet_start", "quiet_end"):
+            value = meta.get(key)
+            if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+                return False
+            hours.append(value)
+        start, end = hours
+        hour = now.strftime("%H:%M")
+        return not (start <= hour < end if start < end else hour >= start or hour < end)
+    except (OSError, ValueError):
+        return False
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Wake the agent: print its self and maps, or route to First Breath.")
     parser.add_argument("project_root", type=Path, help="the folder holding _bmad/")
     parser.add_argument("--pulse", action="store_true", help="woken on a schedule with no one at the keyboard")
+    parser.add_argument("--raw-offset", type=int, default=0)
     args = parser.parse_args()
+    if args.raw_offset < 0:
+        parser.error("--raw-offset cannot be negative")
     pulse = args.pulse
     project_root = args.project_root.expanduser().resolve()
     if not project_root.is_dir():
@@ -530,6 +555,9 @@ def main() -> int:
     if not born and pulse:
         print("MODE: UNBORN")
         print("First Breath is not finished, and it needs your owner. A Pulse does nothing until then: exit.")
+        return 0
+    if pulse and not pulse_enabled(sanctum / "PULSE.md", datetime.now(UTC)):
+        print("MODE: DISABLED")
         return 0
     if not born:
         unfinished_texts: list[tuple[str, str]] = []
@@ -558,7 +586,6 @@ def main() -> int:
                 emit(sanctum / "PULSE.md")
             emit_open_questions(sanctum)
         emit_capabilities(sanctum)
-        emit_dominion(project_root)
         return 0
 
     try:
@@ -577,7 +604,7 @@ def main() -> int:
     emit_capabilities(sanctum)
     if pulse and (sanctum / "PULSE.md").is_file():
         emit(sanctum / "PULSE.md")
-    emit_map(sanctum)
+    emit_map(sanctum, args.raw_offset)
     emit_dominion(project_root)
     emit_lost_name(sanctum, project_root)
     return 0

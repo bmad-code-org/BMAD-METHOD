@@ -15,7 +15,7 @@ An approach is the path Smithy takes from an idea to a finished skill. Every app
 
 ## Lean
 
-Smithy writes the smallest skill that gets the job done and shows you the draft and trigger description while changes are cheap. When you supply a real input, he runs the skill on it once and fixes anything the trial reveals. Because lean is the default, describe what you want in plain English:
+Smithy agrees scope once, writes the files and tries a real request plus a boundary case when available. Ask to see drafts along the way if you want coaching.
 
 ```text
 Build me a skill that writes release notes from the pull requests merged since the last tag.
@@ -25,7 +25,7 @@ You get a working, validated skill checked against the authoring standard, with 
 
 ### Scaffold
 
-When you want to author the instructions yourself, ask Smithy to `"scaffold a skill"` (or use code `SCAFFOLD`). Under the lean flow, he writes the folder, frontmatter, `bmod.toml`, and starter files with clearly marked `[TODO:]` placeholders showing where your domain instructions belong. Validation reports any remaining placeholder markers until you replace them with your own prose.
+Ask Smithy to scaffold a skill outside active installs. `check_skill.py --draft` accepts marked `[TODO:]` prose and reports `ready: false`. Fill the gaps and run the normal checks before installing.
 
 ## The Eval Loop
 
@@ -37,7 +37,7 @@ Build it with an eval loop. Here are three real requests it should handle.
 
 Smithy delegates case design to `bmad-eval`: it reads every file of the skill (or starts from your approved plan and real traces when working cases-first), aligns with you on what actually matters, and confirms a compact coverage list before writing `cases.json`.
 
-The first baseline pass against the bare model calibrates the suite. You review representative outputs graded by an independent cross-family judge to catch newly surfaced criteria, drop or replace checks the bare model already passes cleanly, and — for subjective, craft, or coaching skills — distill human-labeled `PASS` / `MID` / `FAIL` contrastive exemplars into `judge.md` beside `cases.json` before freezing the suite for iteration rounds. From there, Smithy runs repeated trials, inspects transcripts, changes one rule at a time, runs a stripped-minimal variant ablation if a skill grows past ~2,000 tokens so cargo-culted prose gets cut, and stops once every check passes across three runs, you accept the result, or the bare model catches up (in which case Smithy recommends retiring the skill rather than adding more prose).
+Calibrate on the first outputs. Keep easy tests for important obligations. Agree on the decision, compare one change at a time on matched cases and reserve fresh examples for the final check. When the bare model catches up, reassess what the skill saves its users.
 
 Once output quality passes, Smithy can align with you on real user phrasings and near-miss boundaries through `bmad-eval`, seed `triggers.json`, and optimize the trigger description on a held-out split so it fires reliably without overfitting. You review and approve the winning description before he applies it. You get the skill, its test cases saved under `evals/` at the repository root, and the benchmark report.
 

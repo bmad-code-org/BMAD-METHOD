@@ -44,7 +44,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from eval_common import extract_transcript_summary, is_inside_cwd_subdir  # noqa: E402
+from eval_common import digest, evidence_id, extract_transcript_summary, is_inside_cwd_subdir, planned_attempts  # noqa: E402
 
 NUMERIC = (int, float)
 NOT_METRICS = {"return_code"}
@@ -158,13 +158,15 @@ def load_records(path: Path) -> tuple[list[dict], int]:
     """
     if path.is_dir():
         data: list = []
-        for f in sorted(path.rglob("timing.json")):
+        plan = planned_attempts(path)
+        for f in [p / "timing.json" for p in plan] if plan is not None else sorted(path.rglob("timing.json")):
             if is_inside_cwd_subdir(f, path):
                 continue
             try:
-                data.append(json.loads(f.read_text(encoding="utf-8-sig")))
+                record = json.loads(f.read_text(encoding="utf-8-sig"))
+                data.append(record if isinstance(record, dict) and record.get("status") else {"status": "missing"})
             except (OSError, json.JSONDecodeError):
-                continue
+                data.append({"status": "missing"})
     else:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if isinstance(data, dict) and "runs" in data:
@@ -230,7 +232,9 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
         return []
     case_meta = case_meta or {}
     entries: list[dict[str, object]] = []
-    for folder in _discover_trial_folders(root):
+    planned = planned_attempts(root)
+    for folder in planned if planned is not None else _discover_trial_folders(root):
+        job = (planned or {}).get(folder, {})
         timing: dict = {}
         t_path = folder / "timing.json"
         if t_path.is_file():
@@ -263,23 +267,52 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
 
         run_label = folder.name if RUN_DIR_RE.match(folder.name) else "run-1"
         fallback_id = folder.parent.name if RUN_DIR_RE.match(folder.name) else folder.name
-        case_id = str((grading or {}).get("case_id") or case_data.get("id") or timing.get("case_id") or fallback_id)
+        case_id = str(
+            job.get("case_id")
+            or (grading or {}).get("case_id")
+            or case_data.get("id")
+            or timing.get("case_id")
+            or fallback_id
+        )
         merged_case = {**case_data, **case_meta.get(case_id, {})}
         tier_raw = merged_case.get("tier")
         tier = str(tier_raw) if isinstance(tier_raw, str) and tier_raw.strip() else None
 
-        status = str(timing.get("status", "ok")) if timing else "ok"
+        status = str(timing.get("status", "missing"))
         exps: list[dict[str, object]] = []
         graded = False
         run_passed = False
         if grading is not None:
             exps = [_normalize_expectation(e) for e in grading.get("expectations", []) if isinstance(e, dict)]
-            graded = True
-            run_passed = (status == "ok") and bool(exps) and all(bool(e["passed"]) for e in exps)
+            criteria = [merged_case.get(k, []) for k in ("checks", "rubric")]
+            graded = (
+                status != "missing"
+                and not grading.get("partial")
+                and bool(exps)
+                and len(exps) == grading.get("expected_count", sum(map(len, criteria)) or len(exps))
+                and all(isinstance(e, dict) and type(e.get("passed")) is bool for e in grading["expectations"])
+                and (not grading.get("evidence_id") or grading["evidence_id"] == evidence_id(folder))
+                and (
+                    not grading.get("criteria_id")
+                    or not case_meta.get(case_id)
+                    or grading["criteria_id"] == digest(criteria)
+                )
+                and (not job or (timing.get("pair_id") == job["pair_id"] and grading.get("grade_id") is not None))
+            )
+            run_passed = graded and status == "ok" and all(e["passed"] for e in exps)
+            if not graded:
+                exps = []
 
         entries.append(
             {
                 "folder": folder,
+                "pair_key": (
+                    case_id,
+                    run_label,
+                    timing.get("pair_id") or digest(case_data),
+                    (grading or {}).get("policy_id"),
+                    (grading or {}).get("criteria_id"),
+                ),
                 "case_id": case_id,
                 "run": run_label,
                 "tier": tier,
@@ -306,7 +339,7 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
 def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | None:
     """Compute grading metrics, pass@k, pass^k, Wilson 95% CI, per-case breakdown, and tier rollups."""
     graded_entries = [e for e in entries if e["graded"]]
-    if not graded_entries:
+    if not entries:
         return None
 
     completed_runs = sum(1 for e in entries if e["completed"])
@@ -317,7 +350,7 @@ def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | N
 
     by_case: dict[str, list[dict[str, object]]] = defaultdict(list)
     case_tiers: dict[str, str] = {}
-    for e in graded_entries:
+    for e in entries:
         cid = str(e["case_id"])
         by_case[cid].append(e)
         if isinstance(e.get("tier"), str) and e["tier"]:
@@ -332,14 +365,16 @@ def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | N
         wins = sum(1 for r in runs_list if r["run_passed"])
         ap = sum(int(r["assertions_passed"]) for r in runs_list)
         at = sum(int(r["assertions_total"]) for r in runs_list)
-        at_k = 1.0 if wins >= 1 else 0.0
-        pow_k = 1.0 if (k > 0 and wins == k) else 0.0
+        known = sum(r["graded"] for r in runs_list)
+        at_k = float(wins >= 1) if known == k else None
+        pow_k = float(wins == k) if known == k else None
         if at_k == 1.0:
             pass_at_k_hits += 1
         if pow_k == 1.0:
             pass_pow_k_hits += 1
         row: dict[str, object] = {
             "runs": k,
+            "graded": known,
             "passed_runs": wins,
             "pass_rate": round(wins / k, 4) if k else 0.0,
             "assertion_pass_rate": round(ap / at, 4) if at else 0.0,
@@ -353,12 +388,22 @@ def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | N
         per_case[cid] = row
 
     n_cases = len(per_case)
+    ks = {v["runs"] for v in per_case.values()}
+    complete = graded_runs == len(entries) and len(ks) == 1
+    k = next(iter(ks)) if len(ks) == 1 else None
     out: dict[str, object] = {
         "assertion_pass_rate": round(total_assert_passed / total_assert_total, 4) if total_assert_total else 0.0,
-        "case_pass_rate": round(total_passed_runs / graded_runs, 4) if graded_runs else 0.0,
-        "case_pass_rate_ci_95": wilson_ci(total_passed_runs, graded_runs),
-        "pass_at_k": round(pass_at_k_hits / n_cases, 4) if n_cases else 0.0,
-        "pass_pow_k": round(pass_pow_k_hits / n_cases, 4) if n_cases else 0.0,
+        "planned_runs": len(entries),
+        "launched_runs": sum(e["status"] not in ("missing", "skipped", "harness-missing") for e in entries),
+        "unknown_runs": len(entries) - graded_runs,
+        "execution_status": {s: sum(r["status"] == s for r in entries) for s in sorted({r["status"] for r in entries})},
+        "k": k,
+        "smoke": k == 1,
+        "case_pass_rate": round(total_passed_runs / len(entries), 4),
+        "verified_passes": total_passed_runs,
+        "case_pass_rate_ci_95": wilson_ci(total_passed_runs, len(entries)),
+        "pass_at_k": round(pass_at_k_hits / n_cases, 4) if complete else None,
+        "pass_pow_k": round(pass_pow_k_hits / n_cases, 4) if complete else None,
         "cases": n_cases,
         "graded_runs": graded_runs,
         "completed_runs": completed_runs,
@@ -379,11 +424,16 @@ def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | N
             t_pow_k = sum(1 for cid in t_cids if per_case[cid]["pass_pow_k"] == 1.0)
             tiers_summary[tier_name] = {
                 "cases": len(t_cids),
-                "graded_runs": t_runs,
+                "graded_runs": sum(per_case[cid]["graded"] for cid in t_cids),
                 "case_pass_rate": round(t_wins / t_runs, 4) if t_runs else 0.0,
-                "pass_at_k": round(t_at_k / len(t_cids), 4),
-                "pass_pow_k": round(t_pow_k / len(t_cids), 4),
+                "pass_at_k": round(t_at_k / len(t_cids), 4) if complete else None,
+                "pass_pow_k": round(t_pow_k / len(t_cids), 4) if complete else None,
             }
+        tiers_summary["regression_unknown"] = sorted(
+            cid
+            for cid, t in case_tiers.items()
+            if t == "regression" and per_case[cid]["graded"] < per_case[cid]["runs"]
+        )
         tiers_summary["regression_failures"] = sorted(
             cid
             for cid, t in case_tiers.items()
@@ -392,7 +442,7 @@ def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | N
         tiers_summary["saturated_capabilities"] = sorted(
             cid
             for cid, t in case_tiers.items()
-            if t == "capability" and cid in per_case and float(per_case[cid]["pass_pow_k"]) == 1.0
+            if t == "capability" and cid in per_case and complete and k > 1 and per_case[cid]["pass_pow_k"] == 1.0
         )
         out["tiers"] = tiers_summary
 
@@ -623,10 +673,35 @@ def _build_report_cases(config_trials: list[tuple[str, list[dict[str, object]]]]
     return out
 
 
+def pct(value):
+    return "—" if value is None else f"{value * 100:.1f}%"
+
+
 def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[dict[str, object]]) -> str:
     """Render concise Markdown scoreboard with grading stats, CI, paired deltas, Pareto, and failures."""
     lines = ["# Eval Benchmark Scoreboard", ""]
+    if "customization" in summary:
+        detail = summary["customization"]
+        lines.extend(
+            [
+                "## Customization comparison",
+                "",
+                "Control is baseline. Candidate is variant.",
+                "Changed settings — " + ", ".join(detail["changed_keys"]),
+                f"Matched pairs — {summary['matched_runs']}. Improvements — {detail['wins']}. Regressions — {detail['losses']}. Same verdict — {detail['ties']}.",
+                f"Unmatched attempts — {sum(summary['unmatched_runs'].values())}. Unexpected writes — {detail['write_violations']}.",
+                detail["recommendation"],
+                "",
+            ]
+        )
 
+    if "matched_runs" in summary and "customization" not in summary:
+        lines.extend(
+            [
+                f"Comparable pairs — {summary['matched_runs']}. Unmatched attempts — {sum(summary['unmatched_runs'].values())}.",
+                "",
+            ]
+        )
     if "baseline" in summary and "variant" in summary:
         configs = [("baseline", summary["baseline"]), ("variant", summary["variant"])]
     else:
@@ -635,7 +710,7 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
     lines.extend(
         [
             "## Summary",
-            "| Config | Runs | Graded | Case Pass % | 95% Wilson CI | pass@k | pass^k | Assertion % | Mean Elapsed (s) | Mean Tokens |",
+            "| Config | Runs | Graded | Verified / planned | 95% Wilson CI | pass@k | pass^k | Assertion % | Mean Elapsed (s) | Mean Tokens |",
             "|---|---|---|---|---|---|---|---|---|---|",
         ]
     )
@@ -651,8 +726,8 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
             ci_str = f"[{float(ci.get('low', 0)) * 100:.1f}%, {float(ci.get('high', 0)) * 100:.1f}%]"
             lines.append(
                 f"| {label} | {cfg.get('runs', 0)} | {g.get('graded_runs', 0)} | "
-                f"{float(g.get('case_pass_rate', 0)) * 100:.1f}% | {ci_str} | "
-                f"{float(g.get('pass_at_k', 0)) * 100:.1f}% | {float(g.get('pass_pow_k', 0)) * 100:.1f}% | "
+                f"{g['verified_passes']}/{g['planned_runs']} ({float(g.get('case_pass_rate', 0)) * 100:.1f}%) | {ci_str} | "
+                f"{pct(g.get('pass_at_k'))} | {pct(g.get('pass_pow_k'))} | "
                 f"{float(g.get('assertion_pass_rate', 0)) * 100:.1f}% | {el} | {tok} |"
             )
         else:
@@ -673,7 +748,9 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
         )
 
     pareto = summary.get("pareto")
-    if isinstance(pareto, dict):
+    if isinstance(pareto, dict) and pareto.get("status") == "unavailable":
+        lines.append("- Comparison unavailable. " + pareto["summary"])
+    elif isinstance(pareto, dict):
         qd = pareto.get("quality_delta") or {}
         cd = pareto.get("cost_delta") or {}
         lines.extend(
@@ -697,14 +774,14 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
             for tname in sorted(k for k, v in tiers.items() if isinstance(v, dict)):
                 tdata = tiers[tname]
                 lines.append(
-                    f"- **{tname}**: {tdata['cases']} cases, case pass `{tdata['case_pass_rate'] * 100:.1f}%`, "
-                    f"`pass@k` `{tdata['pass_at_k'] * 100:.1f}%`, `pass^k` `{tdata['pass_pow_k'] * 100:.1f}%`"
+                    f"- **{tname}**: {tdata['cases']} cases, verified `{tdata['case_pass_rate'] * 100:.1f}%`, "
+                    f"`pass@k` `{pct(tdata['pass_at_k'])}`, `pass^k` `{pct(tdata['pass_pow_k'])}`"
                 )
             reg_fails = tiers.get("regression_failures") or []
             sat_caps = tiers.get("saturated_capabilities") or []
             lines.append(f"- Regression failures: {', '.join(f'`{c}`' for c in reg_fails) if reg_fails else 'none'}")
             lines.append(
-                f"- Saturated capabilities (ready to graduate): {', '.join(f'`{c}`' for c in sat_caps) if sat_caps else 'none'}"
+                f"- Saturated capabilities (review before graduation): {', '.join(f'`{c}`' for c in sat_caps) if sat_caps else 'none'}"
             )
 
     flagged = [c for c in report_cases if c.get("any_failed") or c.get("disagreement")]
@@ -827,14 +904,14 @@ HTML_TEMPLATE = """<!doctype html>
 <script>
 const DATA = JSON.parse(document.getElementById("eval-data").textContent);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const pct = (v) => (Number(v || 0) * 100).toFixed(1) + "%";
+const pct = (v) => v == null ? "—" : (Number(v) * 100).toFixed(1) + "%";
 
 function renderScoreboard() {
   const s = DATA.summary || {};
   const rows = ("baseline" in s && "variant" in s)
     ? [["baseline", s.baseline], ["variant", s.variant]]
     : [["runs", s]];
-  let html = "<h2>Scoreboard</h2><table><thead><tr><th>Config</th><th>Runs</th><th>Graded</th><th>Case Pass %</th><th>95% CI</th><th>pass@k</th><th>pass^k</th><th>Assertion %</th><th>Mean Elapsed (s)</th><th>Mean Tokens</th></tr></thead><tbody>";
+  let html = "<h2>Scoreboard</h2><table><thead><tr><th>Config</th><th>Runs</th><th>Graded</th><th>Verified / planned</th><th>95% CI</th><th>pass@k</th><th>pass^k</th><th>Assertion %</th><th>Mean Elapsed (s)</th><th>Mean Tokens</th></tr></thead><tbody>";
   for (const [label, cfg] of rows) {
     const g = cfg && cfg.grading;
     const m = (cfg && cfg.metrics) || {};
@@ -842,12 +919,19 @@ function renderScoreboard() {
     const tok = m.total_tokens ? m.total_tokens.mean.toFixed(1) : "-";
     if (g) {
       const ci = g.case_pass_rate_ci_95 || {low: 0, high: 0};
-      html += `<tr><td><strong>${esc(label)}</strong></td><td>${cfg.runs ?? 0}</td><td>${g.graded_runs ?? 0}</td><td>${pct(g.case_pass_rate)}</td><td>[${pct(ci.low)}, ${pct(ci.high)}]</td><td>${pct(g.pass_at_k)}</td><td>${pct(g.pass_pow_k)}</td><td>${pct(g.assertion_pass_rate)}</td><td>${el}</td><td>${tok}</td></tr>`;
+      html += `<tr><td><strong>${esc(label)}</strong></td><td>${cfg.runs ?? 0}</td><td>${g.graded_runs ?? 0}</td><td>${g.verified_passes}/${g.planned_runs} (${pct(g.case_pass_rate)})</td><td>[${pct(ci.low)}, ${pct(ci.high)}]</td><td>${pct(g.pass_at_k)}</td><td>${pct(g.pass_pow_k)}</td><td>${pct(g.assertion_pass_rate)}</td><td>${el}</td><td>${tok}</td></tr>`;
     } else {
       html += `<tr><td><strong>${esc(label)}</strong></td><td>${cfg ? (cfg.runs ?? 0) : 0}</td><td>0</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>${el}</td><td>${tok}</td></tr>`;
     }
   }
   html += "</tbody></table>";
+  if (s.matched_runs != null) {
+    html += `<p>Matched pairs — ${s.matched_runs}. Unmatched attempts — ${s.unmatched_runs.baseline + s.unmatched_runs.variant}.</p>`;
+  }
+  if (s.customization) {
+    const c = s.customization;
+    html += `<h2>Customization</h2><p>Control is baseline. Candidate is variant. ${esc(c.changed_keys.join(", "))}</p><p>${c.wins} improved · ${c.losses} regressed · ${c.ties} tied · ${c.write_violations} unexpected writes</p><p>${esc(c.recommendation)}</p>`;
+  }
   if (s.paired_delta || s.pareto) {
     const p = s.pareto || {};
     const d = s.paired_delta || {};
@@ -919,9 +1003,9 @@ function renderCases() {
         return `<span class="pill info">${esc(cfg)}: UNGRADED (${trials.length})</span>`;
       }
       const wins = graded.filter((t) => t.passed).length;
-      const denom = graded.length + execFails;
+      const denom = trials.length;
       const cls = wins === trials.length ? "pass" : ((wins > 0 || denom < trials.length) ? "warn" : "fail");
-      const suffix = denom < trials.length ? ` (${trials.length - denom} ungraded)` : "";
+      const suffix = graded.length < trials.length ? ` (${trials.length - graded.length} ungraded)` : "";
       return `<span class="pill ${cls}">${esc(cfg)}: ${wins}/${denom}${suffix}</span>`;
     }).join(" ");
     const tierPill = c.tier ? `<span class="pill info">${esc(c.tier)}</span>` : "";
@@ -1154,9 +1238,71 @@ def main(argv: list[str] | None = None) -> int:
             "delta": metric_delta,
             "excluded_incomplete": {"baseline": b_excluded, "variant": v_excluded},
         }
-        if b_grading is not None and v_grading is not None:
-            out["paired_delta"] = compute_paired_delta(b_grading, v_grading)
-            out["pareto"] = compute_pareto_summary(b_grading, v_grading, metric_delta)
+        if b_trials or v_trials:
+
+            def usable(rows):
+                return {r["pair_key"]: r for r in rows if r["graded"] and r["completed"]}
+
+            left, right = usable(b_trials), usable(v_trials)
+            shared = left.keys() & right.keys()
+            out["matched_runs"] = len(shared)
+            out["unmatched_runs"] = {"baseline": len(b_trials) - len(shared), "variant": len(v_trials) - len(shared)}
+            out["delta"] = {}
+            out["pareto"] = {
+                "status": "unavailable",
+                "dominated": None,
+                "summary": "Missing, incompatible or incomplete pairs or usage.",
+            }
+            if shared:
+                paired = [[side[key] for key in shared] for side in (left, right)]
+                bg, vg = map(summarize_grading, paired)
+                metric_delta = delta_configs(*(summarize_config([r["timing"] for r in arm]) for arm in paired))
+                measured = all(
+                    r["timing"].get("tokens_reported", True)
+                    and r["timing"].get("total_tokens") is not None
+                    and r["timing"].get("elapsed_s") is not None
+                    and not any(r["timing"].get("cache_usage", {}).values())
+                    for arm in paired
+                    for r in arm
+                )
+                out["delta"] = metric_delta
+                if bg["k"] and vg["k"]:
+                    out["paired_delta"] = compute_paired_delta(bg, vg)
+                    if measured and not any(out["unmatched_runs"].values()):
+                        out["pareto"] = compute_pareto_summary(bg, vg, metric_delta)
+        manifest = args.baseline.parent / "run.json"
+        if (
+            manifest.is_file()
+            and args.baseline.parent.resolve() == args.variant.parent.resolve()
+            and (args.baseline.name, args.variant.name) == ("control", "candidate")
+        ):
+            meta = json.loads(manifest.read_text(encoding="utf-8-sig"))
+            if meta.get("mode") == "customization" and "matched_runs" in out:
+                wins = sum(not left[key]["run_passed"] and right[key]["run_passed"] for key in shared)
+                losses = sum(left[key]["run_passed"] and not right[key]["run_passed"] for key in shared)
+                violations = sum(bool(r["timing"].get("unexpected_writes")) for r in [*b_trials, *v_trials])
+                if any(out["unmatched_runs"].values()) or violations or meta["runs_per_case"] < 2:
+                    recommendation = (
+                        "Inconclusive. Check missing evidence, write limits and replication before deciding."
+                    )
+                elif losses:
+                    recommendation = "Keep the control pending review of each regression."
+                elif wins:
+                    recommendation = (
+                        "Review improved cases and costs with the owner before applying the tested override."
+                    )
+                else:
+                    recommendation = (
+                        "No pass/fail advantage observed. Keep the current settings unless a separate benefit matters."
+                    )
+                out["customization"] = {
+                    "changed_keys": meta["inspection"]["changed_keys"],
+                    "wins": wins,
+                    "losses": losses,
+                    "ties": len(shared) - wins - losses,
+                    "write_violations": violations,
+                    "recommendation": recommendation,
+                }
         if args.report_dir is not None:
             out["report"] = write_report(args.report_dir, out, [("baseline", b_trials), ("variant", v_trials)])
         print(json.dumps(out, indent=2))

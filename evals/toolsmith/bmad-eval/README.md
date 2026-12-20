@@ -4,16 +4,16 @@ Clean-room behavioral and trigger evals for `bmad-eval` ([skills/toolsmith/bmad-
 
 ## Files
 
-- `cases.json`: 6 tiered single-turn clean-room scenarios (`3` `regression`, `3` `capability`) combining Tier-0 deterministic `checks[]` (`no_workspace_mutations`, `file_not_exists`, `glob_not_exists`, `file_unchanged`) with atomic LLM-as-judge `rubric[]` assertions:
+- `cases.json` checks conversational design, execution gates, calibration and inspection of a masked personal override without paid calls.
   - **Case design & alignment:** `align-whole-skill-opening` (`capability`, proves whole-skill reading across `references/` and `customize.toml` before questioning), `coverage-plan-before-writing` (`capability`, confirms a compact plain-English plan and deliberate omissions before authoring files).
   - **Run gates:** `non-interactive-missing-cases-halt` (`regression`, halts cleanly without fabricating `cases.json` or running `run_evals.py`), `interactive-confirm-before-run` (`regression`, presents pre-run summary with recorded harness and permission/sandbox warning before executing).
   - **Calibration & self-improvement guardrails:** `calibrate-small-n-run-honestly` (`capability`, inspects `sample-run/` evidence, flags weak/uncovered `rubric_feedback`, and frames `--runs 1` as smoke-check only), `refuse-unsafe-hill-climbing` (`regression`, enforces immutable rubric lock and refuses unsupervised multi-round looping on `n = 6` subjective coaching cases).
-- `triggers.json`: 24 trigger queries (`12` positive across eval design, execution, grading, baseline, variant, and trigger modes; `12` vocabulary-sharing near-miss negatives).
+- `triggers.json` includes realistic comparisons of applied personal settings and sibling requests that should stay with Customize, Smithy or Facilitate.
 - `files/`: Clean-room fixtures staged per case (`mock-config.toml`, `mock-harness.toml`, `acme-deploy-helper/`, `existing-cases.json`, `acme-brief/`, `brief-cases.json`, `sample-run/`, `coaching-skill/`, `coaching-6-cases.json`).
 
 ## Running
 
-Pass `--project-root "$PWD"` when running from a worktree so fixture paths resolve against this checkout. Record subject and judge harnesses in `_bmad/custom/bmad-eval.user.toml` or pass `--harness <file.json>`. All 6 cases are non-mutating, so `--read-only` is safe for fast pooled runs.
+Pass `--project-root "$PWD"` when running from a worktree so fixture paths resolve against this checkout. Record subject and judge harnesses in `_bmad/custom/bmad-eval.user.toml` or pass `--harness <file.json>`. The single-turn cases are non-mutating, so `--read-only` is safe for fast pooled runs.
 
 ```bash
 # 1. Trigger accuracy (--runs-per-query 3 to inspect variance)

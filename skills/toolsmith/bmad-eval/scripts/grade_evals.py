@@ -41,10 +41,12 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
@@ -60,20 +62,28 @@ from eval_common import (  # noqa: E402
     build_argv,
     build_case_env,
     contained,
+    digest,
+    evidence_id,
+    execution_id,
     extract_transcript_summary,
     extract_transcript_text,
+    file_digest,
     find_project_root,
     git_clean_env,
     has_parent_escape,
     install_browser_blocker_shims,
+    inventory,
     is_inside_cwd_subdir,
     is_machine_path,
     make_home,
+    planned_attempts,
     read_json,
     resolve_harness,
     safe_name,
+    unexpected_changes,
     utc_now_iso,
     validate_harness,
+    validate_ids,
     write_json,
 )
 
@@ -318,7 +328,7 @@ def _check_label(check: dict) -> str:
     if ctype == "file_unchanged":
         return f"File unchanged from fixture: {check.get('path')}"
     if ctype == "no_workspace_mutations":
-        return "No workspace mutations occurred"
+        return "Only declared outputs were added" if check.get("allow_outputs") else "No workspace mutations occurred"
     if ctype == "command":
         cmd = check.get("cmd") if isinstance(check.get("cmd"), list) else []
         expect_exit = check.get("expect_exit", 0)
@@ -378,7 +388,12 @@ def validate_check_spec(check: object, *, case_id: str = "", index: int = 0) -> 
             elif is_machine_path(fix) or has_parent_escape(fix):
                 errors.append(f"{prefix} ({ctype}): 'fixture' must be a relative path without '..': {fix!r}")
     elif ctype == "no_workspace_mutations":
-        pass
+        outputs = check.get("allow_outputs", [])
+        if not isinstance(outputs, list) or any(
+            not isinstance(v, str) or not v.strip() or is_machine_path(v) or has_parent_escape(v) or "\\" in v
+            for v in outputs
+        ):
+            errors.append(f"{prefix} ({ctype}): allow_outputs must be a list of relative output patterns")
     elif ctype == "command":
         cmd = check.get("cmd")
         if not isinstance(cmd, list) or not cmd or not all(isinstance(tok, str) and tok for tok in cmd):
@@ -516,6 +531,7 @@ def run_tier0_check(
     cases_dir: Path | None,
     default_timeout: int = 60,
     extra_ignore_prefixes: tuple[str, ...] = (),
+    verification_copy: bool = False,
 ) -> dict[str, object]:
     """Execute one validated Tier-0 deterministic check and return an evidence-first expectation."""
     label = _check_label(check)
@@ -523,6 +539,12 @@ def run_tier0_check(
     cwd_dir = case_dir / "cwd"
     harness_prefixes = (*WORKSPACE_HARNESS_PREFIXES, *extra_ignore_prefixes)
 
+    if (
+        ctype in ("file_not_exists", "glob_not_exists")
+        and not cwd_dir.is_dir()
+        and timing.get("workspace_mutations") != []
+    ):
+        return _tier0_result(label, "Missing workspace or mutation receipt", False)
     if ctype == "file_exists":
         rel = str(check["path"])
         try:
@@ -687,7 +709,12 @@ def run_tier0_check(
             return _tier0_result(label, f"timing.json recorded workspace_mutations: {muts}", False)
         # Non---read-only run: verify cwd/ matches staged fixtures outside harness skill folders.
         if not cwd_dir.is_dir():
-            return _tier0_result(label, "timing.json status=ok and no cwd/ directory exists", True)
+            return _tier0_result(label, "Missing workspace and mutation receipt", False)
+        if (case_dir / "before.json").exists():
+            before = read_json(case_dir / "before.json")
+            after = inventory(cwd_dir)
+            changes = unexpected_changes(before, after, check.get("allow_outputs", []))
+            return _tier0_result(label, f"Unexpected paths: {changes[:10]}", not changes)
         expected = _staged_fixture_destinations(case_data)
         actual_files: set[str] = set()
         for path in sorted(cwd_dir.rglob("*")):
@@ -707,9 +734,9 @@ def run_tier0_check(
                 continue
             fix_src = expected[rel_posix]
             if fix_src.startswith("https://"):
-                continue
+                return _tier0_result(label, "Missing original fixture snapshot", False)
             fix_path = _resolve_fixture_path(fix_src, project_root=project_root, cases_dir=cases_dir)
-            if fix_path is not None and actual_path.read_bytes() != fix_path.read_bytes():
+            if fix_path is None or actual_path.read_bytes() != fix_path.read_bytes():
                 modified.append(rel_posix)
         issues: list[str] = []
         if extra:
@@ -729,6 +756,31 @@ def run_tier0_check(
     if ctype == "command":
         if not cwd_dir.is_dir():
             return _tier0_result(label, "cwd/ directory not found for command check", False)
+        if not verification_copy:
+            with tempfile.TemporaryDirectory(prefix="bmad-check-") as tmp:
+                copy = Path(tmp)
+                shutil.copytree(cwd_dir, copy / "cwd", symlinks=True)
+                for name in (
+                    "transcript.jsonl",
+                    "timing.json",
+                    "prompt.txt",
+                    "case.json",
+                    "turns.json",
+                    "before.json",
+                    "after.json",
+                ):
+                    if (case_dir / name).is_file():
+                        shutil.copy2(case_dir / name, copy / name)
+                return run_tier0_check(
+                    check,
+                    case_dir=copy,
+                    case_data=case_data,
+                    timing=timing,
+                    project_root=project_root,
+                    cases_dir=cases_dir,
+                    default_timeout=default_timeout,
+                    verification_copy=True,
+                )
         raw_cmd = [str(tok) for tok in check["cmd"]]
         expect_exit = int(check.get("expect_exit", 0))
         cmd_timeout = float(check.get("timeout", default_timeout))
@@ -895,6 +947,7 @@ def collect_workspace_artifacts(
         return []
 
     ignore_prefixes = (*IGNORE_PREFIXES, *extra_ignore_prefixes)
+    before = _safe_read_json_dict(case_dir / "before.json")
     candidates: list[tuple[int, str, Path, int, bool]] = []
     for path in cwd_dir.rglob("*"):
         if path.is_symlink():
@@ -911,6 +964,8 @@ def collect_workspace_artifacts(
         try:
             size = resolved_path.stat().st_size
         except OSError:
+            continue
+        if before.get(rel) == file_digest(resolved_path):
             continue
         in_noise_dir = any(part in NOISE_DIR_PARTS for part in Path(rel).parts[:-1])
         is_binary = resolved_path.suffix.lower() in BINARY_ARTIFACT_EXTS or (
@@ -1137,6 +1192,7 @@ def build_judge_prompt(
         "rubric": rubric,
         "tool_calls": summary.get("tool_calls", []),
         "workspace_files": artifacts,
+        "turns": summary.get("turns", []),
         "final_response": summary.get("final_response", ""),
     }
     schema_hint = json.dumps(
@@ -1164,6 +1220,7 @@ def build_judge_prompt(
         "Return ONLY raw JSON (no markdown fences, no prose outside the JSON object).\n"
         "Preserve each rubric expectation string verbatim and in exact order. "
         "Cite concrete `evidence` and `confidence` (float 0.0..1.0) BEFORE deciding boolean `passed`.\n"
+        "If truncation or unavailable evidence prevents a verdict, set passed to null, insufficient_evidence to true and identify the missing evidence.\n"
         f"{retry_note}\n"
         "## Required Output Schema (evidence-first)\n"
         f"{schema_hint}\n\n"
@@ -1203,7 +1260,9 @@ def parse_judge_json(
         evidence = str(item.get("evidence") or "").strip()
         if not evidence:
             raise ValueError(f"expectation {idx} missing non-empty 'evidence'")
-        if not isinstance(item.get("passed"), bool):
+        if not isinstance(item.get("passed"), bool) and not (
+            "passed" in item and item["passed"] is None and item.get("insufficient_evidence") is True
+        ):
             raise ValueError(f"expectation {idx} missing boolean 'passed'")
         if "confidence" not in item:
             if require_confidence:
@@ -1287,6 +1346,7 @@ def _build_grading_payload(
 ) -> dict[str, object]:
     passed_count = sum(1 for e in expectations if e.get("passed"))
     total_count = len(expectations)
+    unknown = sum(e.get("passed") is None for e in expectations)
     fb = rubric_feedback or {
         "weak": [],
         "uncovered": [],
@@ -1298,7 +1358,8 @@ def _build_grading_payload(
         "expectations": expectations,
         "summary": {
             "passed": passed_count,
-            "failed": total_count - passed_count,
+            "failed": total_count - passed_count - unknown,
+            **({"unknown": unknown} if unknown else {}),
             "total": total_count,
             "pass_rate": round(passed_count / total_count, 4) if total_count else 0.0,
         },
@@ -1315,6 +1376,9 @@ def _build_grading_payload(
 
 def discover_attempt_dirs(run_dir: Path) -> list[Path]:
     """Find every unique attempt folder under `run_dir`, never descending into a run's `cwd/`."""
+    planned = planned_attempts(run_dir)
+    if planned is not None:
+        return list(planned)
     found: list[Path] = []
     seen: set[Path] = set()
     markers = ("timing.json", "case.json", "transcript.jsonl")
@@ -1372,24 +1436,47 @@ def grade_attempt_dir(
     matched_case = cases_by_id.get(case_id) or cases_by_safe.get(safe_name(case_id)) or {}
     merged_case = {**local_case, **matched_case}
 
-    if grading_path.is_file() and not force:
-        try:
-            existing = read_json(grading_path)
-            if isinstance(existing, dict) and isinstance(existing.get("expectations"), list):
-                return {
-                    "case_id": case_id,
-                    "run": run_label,
-                    "case_dir": rel_dir,
-                    "status": "skipped",
-                    "pass_rate": existing.get("summary", {}).get("pass_rate"),
-                    "escalated": bool(existing.get("escalated", False)),
-                }
-        except (OSError, json.JSONDecodeError):
-            pass
-
-    checks = merged_case.get("checks") if isinstance(merged_case.get("checks"), list) else []
+    checks = merged_case.get("checks") or []
     rubric = [str(r) for r in (merged_case.get("rubric") or [])]
-
+    if not timing.get("status"):
+        raise ValueError("missing execution record")
+    if timing.get("execution_id") and timing["execution_id"] != execution_id(attempt_dir):
+        raise ValueError("captured evidence changed. Resume to replace this attempt.")
+    if timing.get("pair_id") and any(
+        local_case.get(key) != merged_case.get(key) for key in ("input", "files", "skills", "state_prefix", "turns")
+    ):
+        raise ValueError("execution inputs changed. Start a new run.")
+    evidence = evidence_id(attempt_dir)
+    policy = digest(
+        [
+            grader_contract,
+            judge_guidance,
+            tier1_backend,
+            tier2_backend,
+            confidence_threshold,
+            timeout,
+            file_digest(Path(__file__)),
+            file_digest(SCRIPT_DIR / "eval_common.py"),
+        ]
+    )
+    partial = bool(tier0_only and rubric)
+    expected = [_check_label(chk) for chk in checks] + ([] if partial else rubric)
+    key = digest([merged_case, evidence, policy, partial, project_root, cases_dir])
+    existing = _safe_read_json_dict(grading_path)
+    if (
+        not force
+        and not existing.get("summary", {}).get("unknown")
+        and existing.get("grade_id") == key
+        and [item.get("text") for item in existing.get("expectations", [])] == expected
+    ):
+        return {
+            "case_id": case_id,
+            "run": run_label,
+            "case_dir": rel_dir,
+            "status": "skipped",
+            "pass_rate": existing["summary"]["pass_rate"],
+            "escalated": existing.get("escalated", False),
+        }
     if tier0_only and not checks:
         return {
             "case_id": case_id,
@@ -1419,6 +1506,7 @@ def grade_attempt_dir(
     judge_label = "tier0"
     escalated = False
     escalation_reason: str | None = None
+    primary = None
 
     if rubric and not tier0_only:
         if tier1_backend is None:
@@ -1479,6 +1567,7 @@ def grade_attempt_dir(
                     if (not exp["passed"]) or (float(exp["confidence"]) < confidence_threshold)
                 ]
                 if esc_indices:
+                    primary = {"expectations": list(llm_exps), "feedback": rubric_feedback}
                     escalated = True
                     reasons: list[str] = []
                     if any(not llm_exps[i]["passed"] for i in esc_indices):
@@ -1518,6 +1607,20 @@ def grade_attempt_dir(
         escalation_reason=escalation_reason,
         judge_guidance=(str(judge_guidance_path) if (judge_guidance and judge_guidance_path and llm_exps) else None),
     )
+    verdict.update(
+        grade_id=key,
+        evidence_id=evidence,
+        policy_id=policy,
+        criteria_id=digest([checks, rubric]),
+        partial=partial or any(i["passed"] is None for i in all_exps),
+        expected_count=len(checks) + len(rubric),
+        primary=primary,
+        rescore=any(local_case.get(k, []) != merged_case.get(k, []) for k in ("checks", "rubric")),
+    )
+    if grading_path.exists():
+        archive = attempt_dir / "grades"
+        archive.mkdir(exist_ok=True)
+        shutil.copy2(grading_path, archive / (uuid.uuid4().hex + ".json"))
     tmp_path = attempt_dir / "grading.json.tmp"
     write_json(tmp_path, verdict)
     tmp_path.replace(grading_path)
@@ -1598,8 +1701,8 @@ def _parse_compare_json(raw_output: str) -> dict[str, str]:
     evidence_a = str(data.get("evidence_a") or "").strip()
     evidence_b = str(data.get("evidence_b") or "").strip()
     reasoning = str(data.get("reasoning") or "").strip()
-    if not (evidence_a or evidence_b or reasoning):
-        raise ValueError("comparator output must include non-empty evidence/reasoning")
+    if not (evidence_a and evidence_b):
+        raise ValueError("comparator must cite evidence for both outputs")
     return {
         "raw_winner": "tie" if raw_winner == "TIE" else raw_winner,
         "evidence_a": evidence_a,
@@ -1666,9 +1769,22 @@ def _index_config_attempts(config_dir: Path) -> dict[tuple[str, str], Path]:
 
 def _anonymized_output(attempt_dir: Path, *, extra_ignore_prefixes: tuple[str, ...] = ()) -> dict[str, object]:
     tx = extract_transcript_summary(attempt_dir / "transcript.jsonl")
+
+    def scrub(value):
+        return value.replace(str(attempt_dir.resolve()), "<attempt>")
+
+    files = collect_workspace_artifacts(
+        attempt_dir, extra_ignore_prefixes=(*extra_ignore_prefixes, "_bmad/custom/", "_bmad/memory/", "_bmad/render/")
+    )
+    staged = _staged_fixture_destinations(_safe_read_json_dict(attempt_dir / "case.json"))
     return {
-        "final_response": tx.get("final_response", ""),
-        "workspace_files": collect_workspace_artifacts(attempt_dir, extra_ignore_prefixes=extra_ignore_prefixes),
+        "final_response": scrub(tx.get("final_response", "")),
+        "turns": [{"user": t["user"], "assistant": scrub(t["assistant"])} for t in tx.get("turns", [])],
+        "workspace_files": [
+            {**f, "preview": scrub(f["preview"])}
+            for f in files
+            if (attempt_dir / "before.json").exists() or f["path"] not in staged
+        ],
     }
 
 
@@ -1726,7 +1842,29 @@ def run_compare_mode(
                 "error": "aborted after judge backend failure",
             }
         dir_a, dir_b = idx_a[pair], idx_b[pair]
+        ta, tb = (_safe_read_json_dict(d / "timing.json") for d in (dir_a, dir_b))
+        prompts = [(d / "prompt.txt").read_bytes() if (d / "prompt.txt").is_file() else None for d in (dir_a, dir_b)]
         local_case = _safe_read_json_dict(dir_a / "case.json")
+        other = _safe_read_json_dict(dir_b / "case.json")
+        if (
+            ta.get("status") != "ok"
+            or tb.get("status") != "ok"
+            or prompts[0] is None
+            or prompts[0] != prompts[1]
+            or ta.get("pair_id") != tb.get("pair_id")
+            or any(
+                t.get("execution_id") and t["execution_id"] != execution_id(d) for t, d in ((ta, dir_a), (tb, dir_b))
+            )
+            or any(local_case.get(k) != other.get(k) for k in ("files", "rubric", "checks", "skills", "turns"))
+        ):
+            return {
+                "case_id": case_id,
+                "run": run_label,
+                "verdict": "error",
+                "consistent": False,
+                "error": "Unmatched inputs or incomplete execution",
+            }
+
         matched = cases_by_id.get(case_id) or cases_by_safe.get(safe_name(case_id)) or {}
         merged = {**local_case, **matched}
         prompt_input = (
@@ -1854,6 +1992,7 @@ def run_compare_mode(
         "config_b_dir": str(config_b_dir.resolve()),
         "judge": str(judge_backend["label"]),
         "compared_at": utc_now_iso(),
+        "unmatched": sorted(set(idx_a) ^ set(idx_b)),
         "output_path": str(dest),
         "summary": {
             "total": len(case_results),
@@ -1872,6 +2011,8 @@ def run_compare_mode(
         report["abort_reason"] = abort_reason[0]
     if judge_guidance and judge_guidance_path:
         report["judge_guidance"] = str(judge_guidance_path)
+    if dest.exists():
+        shutil.copy2(dest, dest.with_name(f"{dest.stem}-{uuid.uuid4().hex}.json"))
     write_json(dest, report)
     if abort_reason:
         return report, 3
@@ -1906,7 +2047,10 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
     run_dir_resolved = run_dir.resolve()
     entries_by_case: dict[str, list[dict[str, object]]] = {}
     indexed_count = 0
+    plan = planned_attempts(run_dir_resolved)
     for gpath in sorted(run_dir_resolved.rglob("grading.json")):
+        if plan is not None and gpath.parent not in plan:
+            continue
         if is_inside_cwd_subdir(gpath, run_dir_resolved):
             continue
         try:
@@ -1916,6 +2060,8 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         if not isinstance(gdata, dict) or not isinstance(gdata.get("expectations"), list):
             continue
         parent = gpath.parent
+        if gdata.get("partial") or (gdata.get("evidence_id") and gdata["evidence_id"] != evidence_id(parent)):
+            continue
         is_multi = bool(RUN_DIR_RE.match(parent.name))
         run_label = parent.name if is_multi else "run-1"
         case_folder = parent.parent if is_multi else parent
@@ -1976,12 +2122,12 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
             continue
 
         distinct_configs = sorted({str(e["config"] or e["timing_config"] or "<root>") for e in candidates})
-        if len(distinct_configs) > 1 or (want_run is not None and len(candidates) > 1):
+        if len(candidates) > 1:
             run_part = f" run {want_run!r}" if want_run else ""
             print(
                 f"ambiguous label at index {idx} for case_id {cid!r}{run_part}: "
                 f"matches multiple configs ({', '.join(distinct_configs)}); "
-                "add a 'config' field to the label or point --calibrate at a single config directory",
+                "specify both config and run on the label",
                 file=sys.stderr,
             )
             return {}, 2
@@ -2066,6 +2212,8 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         "run_dir": str(run_dir.resolve()),
         "labels_file": str(labels_path.resolve()),
         "total_labels": len(labels),
+        "coverage_complete": not unmatched,
+        "both_classes": bool(tp + fn and tn + fp),
         "matched": matched_total,
         "unmatched": unmatched,
         "tp": tp,
@@ -2077,7 +2225,7 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         "accuracy": accuracy,
         "mismatches": mismatches,
     }
-    return report, (0 if matched_total > 0 else 1)
+    return report, (0 if matched_total > 0 and not unmatched else 1)
 
 
 # --- CLI backend resolution & main ------------------------------------------
@@ -2171,6 +2319,7 @@ def main(argv: list[str] | None = None) -> int:
         cases_dir = cases_path.parent
         try:
             cases_list = load_cases_file(cases_path)
+            validate_ids(cases_list)
         except (OSError, json.JSONDecodeError, ValueError) as err:
             print(f"invalid cases file {cases_path}: {err}", file=sys.stderr)
             return 2
@@ -2375,32 +2524,19 @@ def main(argv: list[str] | None = None) -> int:
                 )
         return res
 
-    # Identify first attempt that will invoke an LLM judge for a serial 1-call preflight before fan-out.
-    preflight_idx: int | None = None
-    if needs_judge and tier1_backend is not None and not args.tier0_only:
-        for idx, ad in enumerate(attempt_dirs):
-            gpath = ad / "grading.json"
-            if gpath.is_file() and not args.force:
-                try:
-                    existing = read_json(gpath)
-                    if isinstance(existing, dict) and isinstance(existing.get("expectations"), list):
-                        continue
-                except (OSError, json.JSONDecodeError):
-                    pass
-            lc = _safe_read_json_dict(ad / "case.json")
-            lt = _safe_read_json_dict(ad / "timing.json")
-            cid, _ = _attempt_identity(ad, run_dir, lc, lt)
-            matched = cases_by_id.get(cid) or cases_by_safe.get(safe_name(cid)) or {}
-            merged = {**lc, **matched}
-            if merged.get("rubric"):
-                preflight_idx = idx
-                break
-
+    # Verify the first uncached judge call serially, including after a partial grade.
     results: list[dict[str, object]] = []
     remaining_dirs = list(attempt_dirs)
-    if preflight_idx is not None:
-        preflight_dir = remaining_dirs.pop(preflight_idx)
-        results.append(_run_one_attempt(preflight_dir))
+    if needs_judge:
+        for ad in attempt_dirs:
+            case = _safe_read_json_dict(ad / "case.json")
+            cid, _ = _attempt_identity(ad, run_dir, case, _safe_read_json_dict(ad / "timing.json"))
+            if cid in needs_judge:
+                remaining_dirs.remove(ad)
+                result = _run_one_attempt(ad)
+                results.append(result)
+                if result["status"] != "skipped":
+                    break
 
     if abort_event.is_set():
         for ad in remaining_dirs:

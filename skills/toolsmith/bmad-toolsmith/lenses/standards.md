@@ -19,7 +19,7 @@ The technical contract a BMad skill meets; `canon.md` covers prompt quality.
 - `{project-root}` is the nearest folder containing `_bmad/` (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`); `{skill-root}` is the skill's folder.
 - Run skill scripts as `uv run "{skill-root}/scripts/<name>.py"`, core scripts as `uv run "{project-root}/_bmad/scripts/<name>.py"`, and module scripts as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py"`. Never use bare `scripts/` paths or `python`/`python3`/`pip`; `uv run` resolves PEP 723 dependencies.
 - Every backticked path must resolve to a real file. Never link into another skill's folder; write "invoke the `<name>` skill".
-- Never reference `module.yaml`, `module-help.csv`, or `_bmad/config.yaml`.
+- Use current manifests and configuration. Mark an intentional migration example with `<!-- legacy migration input -->` at the end of that line.
 - Read config with `resolve_config.py --key core.<key>` or `--key modules.<code>.<key>`, and customization with `resolve_customization.py --key workflow` or `--key agent`. Config paths already include `{project-root}`; never prefix them.
 
 ## Output
@@ -34,7 +34,7 @@ Documents land at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{activ
 
 Read every declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.
 
-Merge rules: scalars override, arrays append, arrays of tables merge by `code` or `id`. Avoid boolean feature flags (`enable_x = true`); reserve `[workflow]` booleans for genuine binary execution modes (`interactive`, `orchestrator`) and array-of-tables data attributes (`private = true`).
+Scalars override, ordinary arrays append and matching `code` or `id` entries replace the whole item. Reserve booleans for genuine binary choices such as `dry_run` or `private`. Test that each override reaches its reader.
 
 `resolve_customization.py` reads overrides and `bmad-customize` writes `_bmad/custom/`. Skills never write `_bmad/custom/`, merge TOML, or carry a fallback path when `_bmad/` is absent (offer `bmad` setup instead). Sole exception: a memory agent writes restated `[[agent.dominion]]` entries to its own `_bmad/custom/<skill>.toml` or `.user.toml` during First Breath.
 
@@ -71,5 +71,5 @@ Apply the three-rung prose, inline shell, and script ladder in `canon.md` before
 ## Memory agents
 
 - The sanctum at `{project-root}/_bmad/memory/{name}/` holds only learned state; built-in capabilities and scripts stay in the skill, and work facts stay in `[[agent.dominion]]` areas.
-- Waking loads PERSONA, CREED, BOND, HOW-I-REMEMBER, CAPABILITIES, and a generated map; small `memory/<kind>/` files and write-once `raw/` load on demand.
+- Get storage consent before personal questions. On decline work session-only. Gate scheduled work before facts and hooks. In an agreed session load identity and a bounded map. Check correction and erasure through raw, distilled, pending and session files.
 - Owner name and language enter `BOND.md` from First Breath, never from config.

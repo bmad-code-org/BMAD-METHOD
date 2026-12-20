@@ -40,3 +40,5 @@ Reveal which arm was `baseline`/`bare` versus `skill`/`variant`, then inspect tr
 - **Token and step cost:** Did the winning arm's quality edge justify any extra tokens, tool calls, or elapsed time, or did the cheaper arm tie it?
 
 Distill patterns that repeat across multiple cases into generalizable skill improvements (load and read `references/self-improvement.md` in full to iterate on the skill). Ignore one-off stylistic differences so edits do not overfit to single prompts.
+
+Compare only completed attempts on the same input, fixtures, criteria and repetition. Supply evidence about both A and B. Check for identifying text in deliverables before calling a comparison blind. Leave disagreement unresolved. Exclude incomplete pairs and report the count.

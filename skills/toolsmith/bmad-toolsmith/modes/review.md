@@ -16,11 +16,11 @@ On `medium` and subagent `high` reviews, run `uv run "{skill-root}/scripts/prepa
 
 On `low` reviews and inline `high` fallback (when subagents are unavailable), complete the inline cold pass first, then run `prepass.py` (and evaluate adaptive `high` conditions) immediately afterward so cold reading stays unbiased.
 
-On `high` reviews, whenever a target `SKILL.md` invokes `render_skill.py` and `{project-root}/_bmad/scripts/render_skill.py` exists, run `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "<skill-folder>" --require-version 2` once as shipped and once per allowed value of each selector via `--set workflow.<key>=<value>`, passing any errors or rendered branch diffs to `lenses/lens-structure.md`.
+Use a disposable project with only shipped defaults for rendering. Point `--project-root` at that copy. Test permitted local overrides separately and label them. On `high` reviews, whenever a target `SKILL.md` invokes `render_skill.py` and `{project-root}/_bmad/scripts/render_skill.py` exists, run `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "<scratch-project>" --skill "<skill-folder>" --require-version 2` once as shipped and once per allowed value of each selector via `--set workflow.<key>=<value>`, passing any errors or rendered branch diffs to `lenses/lens-structure.md`.
 
 ## Review Levels
 
-Use the depth named in the prompt (`low`, `medium`, or `high`; map `quick` to `low` and `thorough` to `high`), else `{workflow.review}` (`medium` by default). Levels set a minimum isolation and rigor floor; shard large multi-file skills or modules whenever size justifies it.
+Honor the requested depth (`quick` means `low` and `thorough` means `high`), else use `{workflow.review}`, default `medium`. Keep the stated coverage and report gaps. Every depth traces a representative claim from input through the actual data source, decision and output, including missing input and write effects. Check a healthy path for false positives. At high depth verify interactions across installation, override and upgrade boundaries when relevant.
 
 When a prompt names a reviewer model or `{workflow.review_model}` is non-empty, route subagent lenses through that target if the host supports it, falling back to session-model host subagents with a note when unavailable. Pass absolute file paths and pre-pass JSON to subagents; never paste raw target files inline.
 

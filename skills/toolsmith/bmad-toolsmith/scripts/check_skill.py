@@ -368,7 +368,7 @@ def check_memory_scripts(skill_dir: Path, findings: list[dict]) -> None:
                     1,
                     "memory-script-stale",
                     f"differs from shapes/memory-agent/assets/{template}",
-                    f"copy shapes/memory-agent/assets/{template} over it unchanged",
+                    f"compare with shapes/memory-agent/assets/{template} and review local changes before replacing",
                 )
             )
 
@@ -1201,7 +1201,12 @@ def scan_paths(skill_root: Path, allow: tuple[str, ...] = ()) -> dict:
         except OSError as err:
             findings.append(finding(rel.as_posix(), 1, "file-unreadable", str(err), "make the file readable"))
             continue
-        findings.extend(_scan_text(content, rel, skill_root, retired))
+        for issue in _scan_text(content, rel, skill_root, retired):
+            if issue["rule"] == "old-module-format" and content.splitlines()[issue["line"] - 1].endswith(
+                "<!-- legacy migration input -->"
+            ):
+                continue
+            findings.append(issue)
     customize = skill_root / "customize.toml"
     if customize.is_file():
         count += 1
@@ -1471,7 +1476,13 @@ def scan_scripts(skill_root: Path) -> dict:
         copies = shape_scripts()
         for path in sorted((p for p in scripts_dir.glob("*.py") if p.is_file()), key=lambda p: p.as_posix()):
             info, found = scan_script(
-                path, scripts_dir, copies, tests_dir, tests_rel, skill_root.name not in CUSTOMIZATION_OWNERS
+                path,
+                scripts_dir,
+                copies,
+                tests_dir,
+                tests_rel,
+                skill_root.name not in CUSTOMIZATION_OWNERS
+                and not (skill_root.name == "bmad-eval" and path.name in ("customization.py", "grade_evals.py")),
             )
             scripts.append(info)
             findings.extend(found)
@@ -1706,7 +1717,7 @@ JINJA_FOR_RE = re.compile(r"^\{%-?\s*for\s+([\w\s,()]+?)\s+in\s+(.*?)\s*-?%\}$",
 JINJA_ENDFOR_RE = re.compile(r"^\{%-?\s*endfor\b")
 JINJA_SET_RE = re.compile(r"^\{%-?\s*set\s+(\w+)\s*(?:=(.*?))?\s*-?%\}$", re.DOTALL)
 PERSONA_KEYS = {"identity", "communication_style", "principles"}
-ALLOWED_WORKFLOW_BOOLEANS = {"interactive", "orchestrator"}
+ALLOWED_WORKFLOW_BOOLEANS = {"interactive", "orchestrator", "dry_run"}
 ALLOWED_AGENT_KEYS = {
     "name",
     "title",
@@ -2240,7 +2251,7 @@ def customize_findings(
         for key in workflow:
             if key in PERSONA_KEYS:
                 add("persona-in-workflow", key_line(raw, "workflow", key), f"workflow.{key} belongs in [agent]")
-            if not re.search(rf"(?<![\w-]){re.escape(key)}(?![\w-])", others):
+            if not re.search(rf"""(?:\bworkflow\.|["']){re.escape(key)}(?![\w-])""", others):
                 add("unread-key", key_line(raw, "workflow", key), f"workflow.{key} is read nowhere")
 
     def walk(node: dict, dotted: str) -> None:
@@ -2603,7 +2614,19 @@ def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
         env=env,
     )
     output = (res.stdout + res.stderr).strip()
-    return {"skill": skill_dir.name, "dir": test_root.as_posix(), "ok": res.returncode == 0, "output": output}
+    count = re.search(r"^Ran (\d+) tests? in ", output, re.MULTILINE)
+    count_all = int(count[1]) if count else 0
+    skipped_match = re.search(r"^OK \(.*?skipped=(\d+)", output, re.MULTILINE)
+    skipped = int(skipped_match[1]) if skipped_match else 0
+    executed = count_all - skipped
+    return {
+        "skill": skill_dir.name,
+        "dir": test_root.as_posix(),
+        "ok": res.returncode == 0 and executed > 0,
+        "executed": executed,
+        "skipped": skipped,
+        "output": output,
+    }
 
 
 def run_checks(
@@ -2615,6 +2638,8 @@ def run_checks(
     outside_bmad: bool = False,
     allow: tuple[str, ...] = (),
     run_tests: bool = False,
+    draft: bool = False,
+    installed: bool = False,
 ) -> dict:
     if is_legacy_module(target):
         return {
@@ -2645,12 +2670,14 @@ def run_checks(
     skill_reports: list[dict] = []
     test_reports: list[dict] = []
     ok = True
-    init_count = path_count = script_count = toml_count = 0
+    init_count = path_count = script_count = toml_count = customize_count = 0
 
     for skill_dir in skills:
-        init_res = check_init(skill_dir, any_name, outside_bmad=outside_bmad)
-        path_res = scan_paths(skill_dir, allow=allow)
-        script_res = scan_scripts(skill_dir)
+        # Runtime installation can mix first-party dependencies and third-party skills.
+        # Repository-only policies and mirrored tests apply to source, not shipped folders.
+        init_res = check_init(skill_dir, any_name or installed, outside_bmad=outside_bmad and not installed)
+        path_res = {"findings": []} if installed else scan_paths(skill_dir, allow=allow)
+        script_res = {"findings": []} if installed else scan_scripts(skill_dir)
         pre_res = scan_prepass(
             skill_dir,
             mirror={
@@ -2659,6 +2686,20 @@ def run_checks(
                 "skill_path": init_res["skill_path"],
             },
         )
+        if draft:
+            init_res["findings"] = [
+                i
+                for i in init_res["findings"]
+                if i["rule"] != "todo-left" and not (i["rule"] == "description-trigger" and "[TODO:" in str(i))
+            ]
+        invalid = [
+            i
+            for i in pre_res["customize_findings"]
+            if i["rule"] in ("unknown-token", "menu-item-target", "mixed-id-keys")
+        ]
+        if invalid:
+            customize_count += len(invalid)
+            ok = False
         init_count += len(init_res["findings"])
         path_count += len(path_res["findings"])
         script_count += len(script_res["findings"])
@@ -2729,17 +2770,52 @@ def run_checks(
     bmod_validation = None
     bmod_failed = 0
     bmod_roots = _find_bmod_skills_roots(target, skills, project_root)
+    registered = any(_read_bmod_dict(folder) is not None for folder in skills)
+    if installed:
+        bmod_roots = [target.parent if (target / "SKILL.md").is_file() else target]
     if bmod_roots:
         # Never forward default project roots as trusted validator sources (guards against untrusted repos).
         trusted_roots = roots or []
-        bmod_validation = validate_bmod_roots(bmod_roots, trusted_roots)
+        validator = find_validator(trusted_roots) if installed else None
+        if installed and not validator:
+            bmod_validation = {
+                "ok": False,
+                "roots": [str(bmod_roots[0])],
+                "output": "Installed discovery needs a trusted BMad validator.",
+            }
+        elif installed:
+            proc = subprocess.run(
+                [sys.executable, "-B", str(validator), "--installed", str(bmod_roots[0])],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            bmod_validation = {
+                "ok": proc.returncode == 0,
+                "roots": [str(bmod_roots[0])],
+                "output": (proc.stdout + proc.stderr).strip(),
+            }
+        else:
+            bmod_validation = validate_bmod_roots(bmod_roots, trusted_roots)
         if not bmod_validation["ok"]:
             ok = False
             bmod_failed = 1
 
+    elif registered:
+        bmod_validation = {
+            "ok": False,
+            "roots": [],
+            "output": "Module record unavailable. Check the member alongside its record.",
+        }
+        ok = False
+        bmod_failed = 1
     tests_failed = sum(1 for t in test_reports if not t["ok"])
     return {
         "ok": ok,
+        "scope": "draft" if draft else "installed" if installed else "source",
+        "ready": ok and not draft,
+        "unchecked": (["source policies", "mirrored tests"] if installed else ["installed discovery"])
+        + ["activation", "behavior"],
         "target": target.as_posix(),
         "legacy_module": False,
         "message": None,
@@ -2755,7 +2831,15 @@ def run_checks(
             "config_reads": cfg_count,
             "bmod": bmod_failed,
             "tests_failed": tests_failed,
-            "total": init_count + path_count + script_count + toml_count + cfg_count + bmod_failed + tests_failed,
+            "invalid_customization": customize_count,
+            "total": customize_count
+            + init_count
+            + path_count
+            + script_count
+            + toml_count
+            + cfg_count
+            + bmod_failed
+            + tests_failed,
         },
     }
 
@@ -2780,6 +2864,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--allow", action="append", default=[], metavar="RULE", help="suppress a path-check rule (repeatable)"
     )
+    scope = p.add_mutually_exclusive_group()
+    scope.add_argument("--draft", action="store_true", help="permit unfinished TODOs, never report ready")
+    scope.add_argument("--installed", action="store_true", help="validate a flat install with the core runtime")
     p.add_argument("--run-tests", action="store_true", help="discover and run each skill's unittest suite")
     args = p.parse_args(argv)
     if not args.target.is_dir():
@@ -2798,6 +2885,8 @@ def main(argv: list[str] | None = None) -> int:
             outside_bmad=args.outside_bmad,
             allow=tuple(args.allow),
             run_tests=args.run_tests,
+            draft=args.draft,
+            installed=args.installed,
         )
     except ValueError as exc:
         print(f"check_skill: {exc}", file=sys.stderr)

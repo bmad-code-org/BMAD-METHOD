@@ -1,14 +1,14 @@
 # Migrate
 
-Convert an old-format module into a bmod in place, updating its packaging and config reads. The old format is a `<code>-setup` skill — or `assets/module-setup.md` in a single-skill module — carrying `module.yaml`, `module-help.csv`, and merge scripts that wrote `_bmad/config.yaml` and `_bmad/module-help.csv`. Bare paths resolve from `{skill-root}`.
+Convert an old-format module into a bmod in place, updating its packaging and config reads. The old format is a `<code>-setup` skill — or `assets/module-setup.md` in a single-skill module — carrying `module.yaml`, `module-help.csv`, and merge scripts that wrote `_bmad/config.yaml` and `_bmad/module-help.csv`. Bare paths resolve from `{skill-root}`. <!-- legacy migration input -->
 
 ## Read the legacy module
 
 `{target}` is the folder holding the member skills and setup skill, or a one-skill module's own folder. Inspect `{target}` directly:
 
-- Read `module.yaml` (code, version, greeting, optional `agents` roster, config keys with `prompt`, `default`, `user_setting`, and any `single-select`, `multi-select`, `confirm`, or validation fields) and `module-help.csv` if present.
-- Identify legacy packaging files to remove: the `<code>-setup` skill folder (or `assets/module-setup.md`), `module.yaml`, `module-help.csv`, `bmad-manifest.json`, and merge scripts (`merge-config.py`, `merge-help-csv.py`, `cleanup-legacy.py`).
-- Search remaining member skills (`.md`, `.toml`, `.yaml`, `.yml`, `.json`, `.py`) for legacy config reads (`_bmad/config.yaml`, `_bmad/<code>/config.yaml`, `config.user.yaml`, `module.yaml`, `module-help.csv`, `module-setup.md`, or setup-skill invocations) and removed v6 placeholders (`{user_name}`, `{communication_language}`, `{document_output_language}`, `{user_skill_level}`, `{planning_artifacts}`, `{implementation_artifacts}`, `{project_knowledge}`).
+- Read `module.yaml` (code, version, greeting, optional `agents` roster, config keys with `prompt`, `default`, `user_setting`, and any `single-select`, `multi-select`, `confirm`, or validation fields) and `module-help.csv` if present. <!-- legacy migration input -->
+- Identify legacy packaging files to remove: the `<code>-setup` skill folder (or `assets/module-setup.md`), `module.yaml`, `module-help.csv`, `bmad-manifest.json`, and merge scripts (`merge-config.py`, `merge-help-csv.py`, `cleanup-legacy.py`). <!-- legacy migration input -->
+- Search remaining member skills (`.md`, `.toml`, `.yaml`, `.yml`, `.json`, `.py`) for legacy config reads (`_bmad/config.yaml`, `_bmad/<code>/config.yaml`, `config.user.yaml`, `module.yaml`, `module-help.csv`, `module-setup.md`, or setup-skill invocations) and removed v6 placeholders (`{user_name}`, `{communication_language}`, `{document_output_language}`, `{user_skill_level}`, `{planning_artifacts}`, `{implementation_artifacts}`, `{project_knowledge}`). <!-- legacy migration input -->
 
 Ask the user only for `update_source` (`github:<owner>/<repo>` or `github:<owner>/<repo>/<path>`).
 
@@ -19,9 +19,9 @@ Show the full migration plan as tables in chat and wait for approval:
 Files, old to new:
 
 - Legacy packaging files: deleted. `retired.toml` lists the old setup skill under `removed` when one existed.
-- `module.yaml` to the record's `bmod.toml` (`bmod-<code>/`, or the skill's own folder for one skill): `code`, `version`, `skills`, `update_source`, and `post_install_message` (from `module_greeting`). Put defaults most teams leave unchanged under `[bmod.config_defaults]`, keeping `[[bmod.config_questions]]` only for choices users must answer (`scope = "user"` where `user_setting` was true).
-- `agents` in `module.yaml` to `roster.toml`: `code`, `skill`, `name`, `icon`, `title`, and `description` as `persona`.
-- `module-help.csv` rows to `help/routing.toml` (module rules and routes), `[skill.help]` in each member's `bmod.toml`, and optional frontmatter-indexed `help/<topic>.md` files (`title`, `when`, `tags`, `related`) when a domain needs depth.
+- `module.yaml` to the record's `bmod.toml` (`bmod-<code>/`, or the skill's own folder for one skill): `code`, `version`, `skills`, `update_source`, and `post_install_message` (from `module_greeting`). Put defaults most teams leave unchanged under `[bmod.config_defaults]`, keeping `[[bmod.config_questions]]` only for choices users must answer (`scope = "user"` where `user_setting` was true). <!-- legacy migration input -->
+- `agents` in `module.yaml` to `roster.toml`: `code`, `skill`, `name`, `icon`, `title`, and `description` as `persona`. <!-- legacy migration input -->
+- `module-help.csv` rows to `help/routing.toml` (module rules and routes), `[skill.help]` in each member's `bmod.toml`, and optional frontmatter-indexed `help/<topic>.md` files (`title`, `when`, `tags`, `related`) when a domain needs depth. <!-- legacy migration input -->
 - Each member skill: `bmod.toml` with `[skill]` (`bmod`, `source`, and `scripts` when it ships any).
 
 Config reads and placeholders, old to new (one row per match). Each skill reads every key it uses in one `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key ...` call at activation; placeholders for active keys (`{output_folder}`) stay intact:
@@ -42,10 +42,10 @@ Unconvertible features and their impact:
 
 ## Convert
 
-On approval, apply in order:
+After approval, stage the module in a temporary project with a recovery copy. Keep prior answers available for re-entry and preserve user assets in any retiring folder.
 
-1. Load `shapes/module/shape.md` and write the new manifest, roster, and help files directly.
-2. Update every member skill: rewrite legacy config reads and placeholders as planned, update any changed output paths, add cross-module invoked skills to `[skill]` as `{ skill, source }`, and remove steps that invoked the setup skill or loaded `module-setup.md`.
-3. Write `retired.toml`, then delete the planned legacy files and nothing else.
+Load and read `shapes/module/shape.md` in full. Write the record, member manifests, roster, help and retirements. Apply the planned config changes and remove only the listed legacy files in staging.
 
-Then load `ship.md`.
+Validate the replacement, setup answers, dependencies, routes and retained assets there. On failure leave the original intact. On success apply only the approved diff to the unchanged source, preserving the recovery copy through verification.
+
+Then load and read `ship.md` in full.

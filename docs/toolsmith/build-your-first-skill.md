@@ -58,7 +58,7 @@ Smithy asks only for what your request left out, offering his best guess alongsi
 - Whether the output can be verified automatically
 - Whether this skill stands alone or more skills are planned alongside it
 
-For net-new capability, coaching, or technique skills where you provide a real input, Smithy runs a quick bare-model gap check before drafting so the skill targets only what the base model actually misses instead of repeating behavior it already handles unasked.
+If the benefit is uncertain, Smithy can compare your request with and without the proposed skill. An existing setting or template might already cover your needs.
 
 That last question matters because when more skills are planned, Smithy settles a shared module code and prefix right away so nothing needs renaming later. If you describe several skills at once, he plans the whole module first. See [Modules and Registration](modules.md#three-ways-to-register).
 
@@ -82,7 +82,7 @@ Use a prefix of your own rather than `bmad-`, which is reserved for official BMa
 
 ## Step 4: Let Smithy Build It
 
-After you approve, Smithy writes the skill and shows you the draft and trigger description before going further. When you have a real input, he runs the skill on it once, inspects how the run went, and fixes anything the trial exposed.
+After approval Smithy builds the agreed files without a second routine confirmation. Try a normal input and an exception. Ask for a draft first if you prefer more guidance.
 
 Next, Smithy runs deterministic checks over the skill and performs a lean craft check against the authoring standard (using one fresh-context reviewer for multi-file skills). He fixes clear defects, trims instructions a capable model already follows unasked, validates the files, and reports what changed. Before applying any finding that changes what the skill does or how it sounds, he lists it and asks you first.
 

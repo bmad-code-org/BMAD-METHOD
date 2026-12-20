@@ -133,6 +133,9 @@ def main() -> int:
     try:
         for rel in MEMORY_DIRS:
             (sanctum_path / rel).mkdir(parents=True, exist_ok=True)
+        if not existed:
+            with (sanctum_path / ".gitignore").open("x", encoding="utf-8", newline="\n") as ignore:
+                ignore.write("*\n")
         for output_name, template_path in sorted(templates.items()):
             target = sanctum_path / output_name
             if target.exists():

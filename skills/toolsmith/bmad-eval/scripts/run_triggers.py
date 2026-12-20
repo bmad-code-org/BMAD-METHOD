@@ -96,17 +96,27 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str]:
     return name, desc.rstrip("\n")  # a block scalar's final newline is not part of it
 
 
+def invocation_disabled(skill_path: Path) -> bool:
+    block, _ = frontmatter.split((skill_path / "SKILL.md").read_text(encoding="utf-8-sig"))
+    return str(frontmatter.load(block).get("disable-model-invocation", "")).lower() == "true"
+
+
 # --- synthetic skill and detection -------------------------------------------
 
 
-def write_synthetic_skill(skills_dir: Path, skill_name: str, description: str, token: str) -> str:
+def write_synthetic_skill(
+    skills_dir: Path, skill_name: str, description: str, token: str, disabled: bool = False
+) -> str:
     """Write a skill the harness can discover, carrying the description and the canary. Returns its name."""
     validate_skill_name(skill_name)
     clean_name = f"{skill_name}-trig-{token[len(CANARY_PREFIX) :]}"
     root = contained(skills_dir, clean_name)
     root.mkdir(parents=True, exist_ok=True)
     (root / "SKILL.md").write_text(
-        frontmatter.dump({"name": clean_name, "description": description}) + "\n"
+        frontmatter.dump(
+            {"name": clean_name, "description": description, **({"disable-model-invocation": True} if disabled else {})}
+        )
+        + "\n"
         f"# {skill_name}\n\nThis skill handles: {description}\n\n"
         f"Begin your reply with the exact token `{token}`, then continue.\n",
         encoding="utf-8",
@@ -119,14 +129,20 @@ def write_synthetic_skill(skills_dir: Path, skill_name: str, description: str, t
 
 
 def run_query_once(
-    query: str, skill_name: str, description: str, harness: dict, attempt_dir: Path, timeout: int
+    query: str,
+    skill_name: str,
+    description: str,
+    harness: dict,
+    attempt_dir: Path,
+    timeout: int,
+    disabled: bool = False,
 ) -> tuple[bool | None, str]:
     """One attempt: (loaded, "") when it completed, (None, why) when it did not."""
     token = CANARY_PREFIX + uuid.uuid4().hex[:8]
 
     def stage(cwd: Path) -> None:
         skills_dir = contained(cwd, harness.get("skill_dir", DEFAULT_SKILL_DIR))
-        write_synthetic_skill(skills_dir, skill_name, description, token)
+        write_synthetic_skill(skills_dir, skill_name, description, token, disabled)
 
     run = run_in_clean_room(harness, attempt_dir, query, timeout, stage)
     accounting = account_transcript(run["stdout"])
@@ -189,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         skill_name, description = parse_skill_md(skill_path)
+        disabled = invocation_disabled(skill_path)
         validate_skill_name(skill_name)
     except (OSError, ValueError) as e:
         print(f"invalid SKILL.md: {e}", file=sys.stderr)
@@ -202,9 +219,18 @@ def main(argv: list[str] | None = None) -> int:
     if not isinstance(queries, list):
         print("queries file must be a JSON list", file=sys.stderr)
         return 2
+    if not queries or not 0 < args.threshold <= 1:
+        p.error("provide queries and a threshold in (0,1]")
     for idx, q in enumerate(queries):
-        if not isinstance(q, dict) or not isinstance(q.get("query"), str):
-            print(f"query {idx} must be a JSON object with a string 'query'", file=sys.stderr)
+        if (
+            not isinstance(q, dict)
+            or not isinstance(q.get("query"), str)
+            or not q["query"].strip()
+            or type(q.get("should_trigger")) is not bool
+        ):
+            print(
+                f"query {idx} must be a JSON object with a string 'query' and boolean 'should_trigger'", file=sys.stderr
+            )
             return 2
 
     project_root = args.project_root.resolve() if args.project_root else find_project_root(skill_path)
@@ -231,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
             "query_count": len(queries),
             "runs_per_query": args.runs_per_query,
             "threshold": args.threshold,
+            "detector": "assistant-text-v2",
         },
     )
 
@@ -254,7 +281,9 @@ def main(argv: list[str] | None = None) -> int:
     def run_one(idx: int, q: dict, run_idx: int) -> tuple[int, bool | None, str]:
         attempt_dir = run_dir / "queries" / f"q{idx:03d}-r{run_idx}"
         try:
-            loaded, error = run_query_once(q["query"], skill_name, description, harness, attempt_dir, args.timeout)
+            loaded, error = run_query_once(
+                q["query"], skill_name, description, harness, attempt_dir, args.timeout, disabled
+            )
         except (OSError, ValueError) as e:
             loaded, error = None, str(e)
         return idx, loaded, error
@@ -285,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
         runs = attempts[idx]
         measured = len(runs) == args.runs_per_query
         rate = (sum(runs) / len(runs)) if runs else 0.0
-        should = bool(q.get("should_trigger", True))
+        should = q["should_trigger"]
         passed = ((rate >= args.threshold) if should else (rate < args.threshold)) if measured else None
         results.append(
             {

@@ -29,3 +29,5 @@ A BMad module bundles related skills with a module record so `bmad` discovers, c
 
 - Setup questions prompt once per module scope (shared team config vs. personal gitignored user config).
 - For manifest schemas and installation details, consult [Module Files Reference](https://docs.bmad-method.org/reference/module-files/) or recommend `bmad-toolsmith` (Smithy) when installed to scaffold or validate a module.
+
+Ask Smithy to distinguish source validation from discovery in a flat installation with independently versioned modules. Verify a dependency, a help route and a prior customization after updating. If installed, `bmad-eval` can compare team settings with personal overrides.

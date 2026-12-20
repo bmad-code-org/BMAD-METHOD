@@ -51,6 +51,38 @@ def write_files(root: Path, files: dict[str, str]) -> None:
 
 
 class CheckSkillTest(unittest.TestCase):
+    def test_draft_is_not_ready_and_orphan_cannot_ship(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td) / "bmad-demo"
+            write_files(
+                folder,
+                {"SKILL.md": "---\nname: bmad-demo\ndescription: '[TODO: add trigger]'\n---\n# TODO\n[TODO: finish]\n"},
+            )
+            rc, data, _ = run(folder, "--draft")
+            self.assertEqual(rc, 0, data)
+            self.assertFalse(data["ready"])
+            self.assertEqual(run(folder)[0], 1)
+            write_files(
+                folder,
+                {
+                    "SKILL.md": "---\nname: bmad-demo\ndescription: 'Useful. Use when asked to bmad-demo.'\n---\n# Demo\n",
+                    "bmod.toml": '[skill]\nbmod = "bmod-missing"\nsource = "github:abc/def"\n',
+                },
+            )
+            self.assertEqual(run(folder)[0], 1)
+
+    def test_no_discovered_or_only_skipped_tests_cannot_clear_the_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td) / "bmad-demo"
+            for content in (
+                "def test_only_function():\n    assert False\n",
+                "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('no dependency')\n    def test_skip(self): pass\n",
+            ):
+                write_files(folder, {"scripts/tests/test_demo.py": content})
+                test = MOD.run_skill_tests(folder, None)
+                self.assertFalse(test["ok"])
+                self.assertEqual(test["executed"], 0)
+
     def test_clean_and_failing_skills_and_module_config_reads(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -240,6 +272,24 @@ class CheckSkillTest(unittest.TestCase):
             code, data, err = run(agents, "--project-root", project, "--outside-bmad")
             self.assertEqual(code, 0, err)
             self.assertTrue(data["bmod_validation"]["ok"])
+            rc, check, _ = run(agents, "--project-root", project, "--outside-bmad", "--installed")
+            self.assertEqual(rc, 0, check)
+            self.assertEqual(check["scope"], "installed")
+            write_files(
+                agents / "bmad-helper",
+                {
+                    "SKILL.md": "---\nname: bmad-helper\ndescription: 'Helper. Use when testing.'\n---\nTest the fixture.\n",
+                    "scripts/helper.py": "print(1)",
+                },
+            )
+            rc, check, _ = run(agents, "--outside-bmad", "--installed")
+            self.assertEqual(rc, 0, check)
+            self.assertIn("source policies", check["unchecked"])
+            with (member / "bmod.toml").open("a") as stream:
+                stream.write('required_skills = ["acme-absent"]\n')
+            rc, check, _ = run(agents, "--installed")
+            self.assertEqual(rc, 1, check)
+            self.assertIn("acme-absent", check["bmod_validation"]["output"])
             self.assertEqual(data["counts"]["bmod"], 0)
 
     def test_run_tests_writes_no_pycache_and_ignores_planted_project_validator(self):
@@ -469,6 +519,7 @@ class CheckSkillTest(unittest.TestCase):
                     "config_reads": 0,
                     "bmod": 0,
                     "tests_failed": 0,
+                    "invalid_customization": 0,
                     "total": 1,
                 },
             )
@@ -495,6 +546,7 @@ class CheckSkillTest(unittest.TestCase):
                     "config_reads": 0,
                     "bmod": 0,
                     "tests_failed": 0,
+                    "invalid_customization": 0,
                     "total": 1,
                 },
             )
@@ -522,6 +574,7 @@ class CheckSkillTest(unittest.TestCase):
                     "config_reads": 0,
                     "bmod": 0,
                     "tests_failed": 0,
+                    "invalid_customization": 0,
                     "total": 1,
                 },
             )
@@ -575,7 +628,7 @@ class CheckSkillTest(unittest.TestCase):
             )
             write_files(repo / "tests" / "acme-masked", {"test_dep.py": "import unittest\n"})
             code, data, err = run(skill, "--outside-bmad")
-            self.assertEqual(code, 0, f"{err} {data}")
+            self.assertEqual(code, 1, f"{err} {data}")
             unknown = [f for f in data["skills"][0]["customize_findings"] if f["rule"] == "unknown-token"]
             self.assertEqual(
                 [(f["location"], f["detail"]) for f in unknown],

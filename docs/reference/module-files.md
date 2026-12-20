@@ -222,3 +222,7 @@ Help has two structured pieces read by the `bmad` skill via `knowledge.py`:
 ## Validate
 
 Ask Smithy (`bmad-toolsmith`) to validate your module before releasing it. Manifest validation supports both flat repositories (`skills/<skill>/bmod.toml`) and multi-module grouped repositories (`skills/<module>/<skill>/bmod.toml`, where each module's skills sit one level down under `skills/` and install flat under their skill names), checking manifest schemas, module membership, SemVer rules (rejecting `-dev` prereleases and `+build` metadata), retired names, help topics, and `roster.toml`. If you are wiring validation into CI, inspect `skills/core-tools/bmad/scripts/validate_manifests.py` in the repository for its CLI arguments.
+
+## Check an Installed Catalog
+
+Run `uv run skills/core-tools/bmad/scripts/validate_manifests.py --installed <flat-skills-root>` to check core discovery and required dependencies across independently versioned modules. A repeated folder in a computed update path produces a warning. Verify the actual published layout. The source check retains repository release rules. For `github:owner/repo/skills`, setup appends `<folder>/bmod.toml`. For a bare `github:owner/repo` it reads the root manifest. Check help, templates, roster and real activation separately.

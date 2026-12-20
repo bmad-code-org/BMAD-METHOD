@@ -13,11 +13,11 @@ The runner's cases.json:
 
 Toward the runner, `expected_output` lands at the end of the rubric as
 "output matches: <text>". Toward skill-creator, that rubric line becomes
-`expected_output` again and a numeric id becomes an int.
+`expected_output` again and a canonical decimal id becomes an int. Leading zeros survive.
 
 Usage:
   uv run convert_cases.py EVALS.json [--to runner|skill-creator] [--output OUT.json]
-         [--skill-name NAME]
+         [--skill-name NAME] [--allow-lossy]
 
 Without --output the result goes to stdout.
 """
@@ -90,7 +90,7 @@ def to_skill_creator(cases: list[dict], skill_name: str) -> dict:
                 expectations.append(text)
         evals.append(
             {
-                "id": int(raw_id) if raw_id.isdigit() else raw_id,
+                "id": int(raw_id) if raw_id.isascii() and raw_id.isdigit() and str(int(raw_id)) == raw_id else raw_id,
                 "prompt": case.get("input", ""),
                 "expected_output": expected_output,
                 "files": list(files),
@@ -120,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--to", choices=("runner", "skill-creator"), default="runner")
     p.add_argument("--output", type=Path, default=None, help="write here instead of stdout")
     p.add_argument("--skill-name", default=None, help="skill_name for --to skill-creator")
+    p.add_argument("--allow-lossy", action="store_true", help="acknowledge fields missing in the destination format")
     args = p.parse_args(argv)
 
     try:
@@ -134,7 +135,26 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             result: object = to_runner(data)
         else:
-            result = to_skill_creator(load_cases(data), args.skill_name or default_skill_name(args.input))
+            cases = load_cases(data)
+            result = to_skill_creator(cases, args.skill_name or default_skill_name(args.input))
+            losses = []
+            for case in cases:
+                omitted = sorted(
+                    k for k, v in case.items() if k not in {"id", "input", "rubric", "files"} and v is not None
+                )
+                if omitted:
+                    losses.append(f"{case['id']}: {', '.join(omitted)}")
+            if losses:
+                print("Fields omitted on export: " + " | ".join(losses), file=sys.stderr)
+                if not args.allow_lossy:
+                    raise ValueError("use --allow-lossy to confirm export")
+        rows = result["evals"] if isinstance(result, dict) else result
+        seen = set()
+        for row in rows:
+            key = str(row["id"])
+            if key in seen:
+                raise ValueError(f"duplicate id after conversion: {key}")
+            seen.add(key)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

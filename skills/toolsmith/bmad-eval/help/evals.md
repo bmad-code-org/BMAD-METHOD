@@ -1,20 +1,21 @@
 ---
 title: "Evaluating Skills with bmad-eval"
-when: "Designing evals, 5 eval modes (baseline/variant/quality/trigger/matrix), grading, reports"
-tags: [evals, bmad-eval, trigger, matrix, baseline, variant, quality, grading, harness, cases]
+when: "Design cases, compare customizations and team defaults, benchmark or test routing"
+tags: [customization, overrides, rules, evals, bmad-eval, trigger, matrix, baseline, variant, quality, grading, harness, cases]
 related: [bmad-eval/eval-best-practices, toolsmith/modes-and-approaches, toolsmith/craft]
 ---
 
 # Evaluating Skills with `bmad-eval`
 
-`bmad-eval` designs human-grounded eval suites, runs skills in isolated clean rooms through your configured CLI harnesses (`claude`, `codex`, `opencode`, `gemini`, and others), grades outputs with deterministic checks and cross-family judges, and generates triage reports.
+Use `bmad-eval` to design tests, compare skill behavior or grade results. Inspect an override locally before running a comparison.
 
-## The five modes
+## The six modes
 
 | Mode | Question answered | Use when |
 |---|---|---|
-| **Baseline** | Does the skill beat the bare model on identical inputs? | Checking whether a skill earns its keep; retire skills that tie or lose. |
+| **Baseline** | Does the skill beat the bare model on identical inputs? | Check value, including power to preserve a policy or save repeated user effort. |
 | **Variant** | Does an edit or cut hold quality while lowering token or step cost? | Comparing a stripped skill or PR change against `--variant-path`. |
+| **Customization** | What changes when one override is removed or revised? | Inspect masking and duplication without a harness, then compare control and candidate. |
 | **Quality** | Does the output pass Tier-0 `checks[]` and criterion-anchored `rubric[]`? | Verifying deterministic invariants and evidence-first judge verdicts. |
 | **Trigger** | Does `SKILL.md` `description` fire on right prompts and skip near misses? | Testing or optimizing descriptions across bounded blinded rounds. |
 | **Matrix** | Across all installed skills, does each request load the intended skill? | Catching description collisions via `evals/suites/<name>/trigger-matrix.json`. |
@@ -25,4 +26,10 @@ related: [bmad-eval/eval-best-practices, toolsmith/modes-and-approaches, toolsmi
 - **Harnesses:** Default CLI config lives under `[workflow.harness]` via `bmad-customize`; add named `[workflow.harnesses.<name>]` entries to compare tools/models or define dedicated no-tools cross-family judge harnesses.
 - **Execution and grading:** `run_evals.py` supports `--read-only` warm pooling and `--resume <run-dir>` for failed trials. `grade_evals.py` runs Tier-0 deterministic `checks[]`, parallel Tier-1/Tier-2 cross-family judging (auto-loading optional skill-local `judge.md` taste exemplars beside `cases.json`, or `--judge-guidance`), `--compare` blind position-swapped A/B, and `--calibrate` human-label TPR/TNR checks.
 - **Aggregation and triage:** `aggregate_benchmark.py` combines `timing.json` and `grading.json` into `pass@k`, `pass^k`, Wilson 95% CI, paired per-case deltas, Pareto quality-vs-cost, optional capability/regression tier rollups (`--cases`), and static zero-server `index.html` + `scoreboard.md` (`--report-dir`).
-- **Permanent run folders:** Cases live outside skills under `evals/<mirror-of-skills-path>/` (convertible via `convert_cases.py`). Runs land in timestamped folders under `<skill-path>/.eval-results/<run>/` (gitignored) and are never overwritten.
+- Keep private run folders outside the target for customization comparisons. Agree on retention. Resume unchanged inputs only. Earlier grades stay available when criteria or evidence change.
+
+## Did my customization improve our reviews?
+
+Use `bmad-customize` to add an owner section to an existing template and check the merged template. To assess the change, compare the same reviews with and without the new section. Did reviewers assign a real follow-up to the right owner, leave unknowns open and respect a request to stop?
+
+For skill overrides, inspect the team and personal layers, including matching rules. Stop on equivalent effective inputs. Compare both settings on the same skill and cases, including a healthy control. Show regressions and unmatched trials. Route approved changes to `bmad-customize`. Test template merges separately from skill overrides.

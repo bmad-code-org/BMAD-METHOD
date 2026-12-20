@@ -10,7 +10,7 @@ A shape is how a skill is structured on disk. Smithy chooses the shape during di
 | Shape | What you get | Your need lands here when |
 | --- | --- | --- |
 | Plain skill | A `SKILL.md` with optional references, inline shell commands, or earned scripts | You want an agent to do one repeatable job well on request |
-| Agent with capabilities | A named persona with a greeting and menu of internal or external capabilities | You want a partner across multiple turns who owns several related jobs |
+| Agent with capabilities | A named stance with conversation, routes or a menu | You want consistent judgment or voice. The delegated skill controls its own evidence, approvals and output. |
 | Memory agent | An agent with a persistent memory folder that carries context across sessions | The agent needs accumulated history over weeks, shaped per owner |
 | Document template | A template run by `bmad-facilitate`, standalone or carried by an agent | A person talks through a topic and produces a structured document |
 | Rendered skill or agent *(advanced)* | Template-compiled workflow files rendered from team config before each run | A maintainer explicitly needs render-time block replacement inside steps |

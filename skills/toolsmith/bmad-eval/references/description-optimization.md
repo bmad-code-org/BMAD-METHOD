@@ -19,7 +19,7 @@ Each query is a `{query, should_trigger}` record:
 
 ## Step 2: stratified 60/40 split
 
-Split the queries into 60 percent train and 40 percent test, stratified so both halves preserve the positive/negative ratio. Stratifying prevents one half from missing false-positive near misses.
+Reserve unseen situations for a final comparison. Split remaining queries into 60 percent train and 40 percent validation (called test below). Group paraphrases and balance positives and near misses.
 
 Fix the split once before Round 1 and never reshuffle between rounds, so a failing test query cannot migrate into train later. The improver sees only the train set; test queries, labels, and scores stay withheld.
 
@@ -37,12 +37,12 @@ Keep every candidate within the host ceiling: at most 1024 characters, formatted
 
 ## Step 5: isolate trials, re-measure, and iterate
 
-Before Round 1, create a dedicated optimization folder under `{reports_folder}` (for example `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-desc-opt/`) and copy `<skill-path>` into a trial subdirectory inside it. Store the fixed train/test split and the round-by-round trail in this folder.
+Before Round 1 create a private optimization folder outside the live skill. Keep a same-name trial copy under `trial/<skill-name>/`, excluding prior outputs.
 
 On every round, edit only the trial copy's `SKILL.md` — never live `<skill-path>/SKILL.md` — re-measure train and test with `run_triggers.py` against the trial copy, and record the candidate description alongside both scores in the optimization folder. Continue for up to five rounds, stopping early if train reaches clean separation (all `should_trigger: true` queries fire and all `should_trigger: false` queries stay quiet) and the test score agrees, since further rounds invite overfitting.
 
-## Step 6: pick the winner by test score
+## Step 6. Select on validation and check transfer
 
-After the rounds finish, select the candidate with the best test score, not the best train score, because test measures generalization to unseen queries. Break ties on test by train score, then by the shorter, sharper description.
+Select on validation quality, inspect false positives and false negatives, then run once on the untouched situations alongside installed siblings. Label repeated validation scores as selection evidence.
 
 Report the optimization folder path, the winning description, its test score, and the full round-by-round trail (each candidate description, train score, and test score) so the choice is auditable and a human can override it. Apply the winning description back to `<skill-path>/SKILL.md` only after explicit user approval.

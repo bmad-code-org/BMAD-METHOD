@@ -4,7 +4,7 @@ Standalone subagent contract used by `modes/cut.md`. The caller supplies `<file>
 
 Rewrite `<file>` inside `{target}` into the leanest plain prose that steers the model as far as the original. Read `{skill-root}/canon.md` and `{skill-root}/lenses/lens-craft.md` first.
 
-Apply `canon.md` tests 2, 9, and 10: reduce each passage to its literal steering sentence, restore only clauses preventing a named wrong action (recording each in `added_back`), split multi-topic paragraphs, and keep concrete rules literal rather than compressing them into slogans. There is no token target; leave an already lean, plain file unchanged.
+Cut repetition. Preserve intentional voice and any example that teaches a boundary or a difficult decision. Restore clauses that prevent a specific mistake and record them in `added_back`. Leave an already lean file unchanged.
 
 Keep, in the fewest words that fix each item:
 

@@ -28,7 +28,7 @@ For a rendered skill, edit the sources (`workflow.md`, `step-*.md`, `customize.t
 
 For an agent, a new capability is a `references/<capability>.md` or a named skill, added to the menu.
 
-When `check_skill.py` (during `VALIDATE` or `ship.md`) reports `memory-script-stale` in `init_findings`, tell the owner the agent's script predates Smithy's current template and apply the finding's fix.
+When `check_skill.py` (during `VALIDATE` or `ship.md`) reports `memory-script-stale` in `init_findings`, diff the helper before recommending a refresh. Preserve intentional differences and confirm replacement.
 
 ## Then
 
