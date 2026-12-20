@@ -1,11 +1,22 @@
 # Refresh and Deepen
 
-Lifecycle intents on an existing run folder.
+Lifecycle operations on an existing recon run folder (`{doc_workspace}`), updating only what aged or what the user wants extended rather than re-running from scratch.
 
 ## Refresh
 
-Open the ledger (`uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" ledger "{doc_workspace}"`), then read `<folder name>.md` and `claims.md` — never re-research from scratch. Build the refresh set mechanically: assemble the claims (`claim`, `class`, `pub_date`) from the ledger, map the pack's freshness bars to a months-per-class JSON, and run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" staleness <claims.json> --windows '<map>'` — the stale flags are the candidate set. Confirm it in one exchange, re-verify just those claims, and deliver a **delta report** (confirmed / changed / overturned, new sources) appended to `<folder name>.md` with the frontmatter `updated` bumped. Claims outside the set keep their status. An overturned load-bearing claim triggers an explicit warning naming the downstream artifacts that consumed it.
+1. Open the ledger (`uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" ledger "{doc_workspace}"`) and read `<folder name>.md` and `claims.md`.
+2. Build the refresh set mechanically:
+   - For web or dated corpus claims: run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" staleness "{doc_workspace}/claims.md"` to flag stale claims directly from the ledger.
+   - For codebase claims: run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" anchors "{doc_workspace}/<folder name>.md" --repo <repository>` (against `HEAD`) to find `moved`, `missing`, or changed citations.
+3. Confirm the refresh candidate set with the user in one turn (skip confirmation in headless mode).
+4. Re-check only the candidate claims using the matching source track (`references/web.md`, `references/codebase.md`, or `references/corpus.md`) and `references/verification.md`. Claims outside the refresh set keep their prior status.
+5. Append a dated `## Refresh delta (<date>)` section to `<folder name>.md` listing confirmed, changed, and overturned claims with updated citations, log new `claim` verdicts to `claims.md`, and flag any overturned key claim prominently so downstream readers know to re-check artifacts that cited it.
+
 
 ## Deepen
 
-Drill into one dimension or add a new one without touching the rest: mini plan gate, acquire → verify for that slice only (or a drafted follow-up prompt when the user's tool is better placed), merge into `<folder name>.md`, update only the synthesis sections the new material affects — a deepening that changes no conclusion says so.
+Extend an existing recon run by adding new factual questions or digging deeper into an existing question without re-running settled sections:
+
+1. Hold a compact plan gate for only the new or expanded questions and their source track(s).
+2. Run acquisition and landing verification for that slice using the matching track (`references/codebase.md`, `references/corpus.md`, `references/web.md`, or `references/draft.md` if exporting a follow-up prompt) plus `references/verification.md`.
+3. Merge the new or updated question section(s) into `<folder name>.md` and update `## Cross-question findings` and `## Open questions` only where the new evidence changes them (if nothing changed, state that explicitly).

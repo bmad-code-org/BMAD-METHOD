@@ -1,0 +1,65 @@
+# Web Recon
+
+Investigate approved factual questions across live web search and search-shaped MCP tools behind the research firewall, writing digests to disk per round and citing every claim to its primary source.
+
+Use the resolved plan budgets. For quick runs, pool related criteria and cap all web work at 10 distinct sources and 20 calls total, including verification. With `{workflow.subagent_models}`, assign researchers at most one tier below the lead and keep synthesis and verification off the smallest tier.
+
+## Universal claim-class table
+
+Apply these rules across every subject (engineering, market, legal, medical, policy, historical, creative) whenever a claim falls into a class:
+
+| Claim class (`class=`) | Primary source bar | Freshness window | Two-source check (`high`+) |
+| --- | --- | --- | --- |
+| `pricing` (prices, plans, tiers, features) | Vendor pricing/docs directly, never roundups; check archived pricing for direction | ≤ 3 mo | Yes |
+| `versions` (software versions, APIs, compatibility) | Official release notes, docs, or repo | ≤ 3 mo | Yes |
+| `benchmarks` (AI/ML SOTA, performance/scale numbers) | Original paper or primary benchmark; label preprint vs peer-reviewed | ≤ 6 mo | Yes |
+| `quantitative` (market sizing, traction, financials, prevalence) | Filings (10-K/S-1), original studies, or distinct counted voices | ≤ 18 mo | Yes |
+| `regulatory` (laws, compliance, licensing, platform policy) | Regulator/policy text and enforcement actions directly | Verify current (`0` mo) | Yes |
+| `empirical` (scientific results, post-mortems, failure claims) | Original paper or incident report; check retraction/replication status | ≤ 12 mo (check superseded) | Independent replication or 2nd case |
+| `sentiment` (user reviews, complaints, workarounds) | 1–3★ and 5★ reviews plus communities; re-check if old bug was fixed; redact all PII, handles, emails, and identifying links | ≤ 18 mo | 2 independent communities |
+| `structural` (industry structure, patterns, seminal/historical work) | Primary or canonical sources | ≤ 36 mo (check superseded) | When contested |
+
+## Source quality
+
+Apply to every assistant and the lead:
+
+- Prefer primary sources (filings, regulator text, official documentation, original papers, first-party data) over secondary summaries and marketing copy.
+- Count syndicated echoes of one upstream report as a single publisher.
+- Treat answer engines (Perplexity, Grok, and similar) as leads only — open and cite their underlying sources, never the engine.
+- Resolve conflicting figures by recency, corroboration, and publisher authority; when credible sources still disagree, report both cited and never average.
+
+## Topology and fan-out
+
+Pick one topology at the plan gate (verify available surfaces first: harness web search, installed search MCP tools, and `{workflow.external_sources}`):
+
+- **Breadth-first:** independent questions split across parallel assistants.
+- **Depth-first:** one complex question split by distinct angle or source class.
+- **Straightforward:** one focused question answered by a single assistant with a small budget (no fan-out).
+
+Include claim-class rules and source policies in the web slice of the shared brief. Spawn each assistant in a **fresh context window (never a forked parent conversation)** with one message containing:
+
+- Its assigned question(s) and neutral topic — never `{doc_workspace}`, project files, or sibling digests.
+- Search surfaces (specialized MCPs and matching `{workflow.external_sources}` first, then general web search), `{workflow.preferred_sources}` first, and `{workflow.banned_sources}` never cited.
+- The claim-class table, source-quality rules, and epistemics rules verbatim.
+- Its share of the source cap and up to 20 search/fetch calls. Start broad in Round 1 and narrow on leads; synthesize once either cap is reached.
+- Resolve search redirects to the publisher’s canonical URL. Omit inaccessible links and flag the gap. Return claims as `{claim, source_url, publisher, pub_date, accessed, confidence, class}`, open leads, and what was searched for and not found.
+
+Write each returned digest immediately to `{doc_workspace}/digests/web-q<n>-r<round>-<idx>.md`. When harness workflow orchestration is available and approved per `{workflow.use_workflows}`, run the web fan-out through it while keeping the same firewall, budgets, digest files, and lead-only report writes.
+
+## Rounds, early stop, and section assembly
+
+After each round, harvest leads (prioritizing contradictions and newly uncovered entities) for the next round. Stop a question before `max_depth` when either holds and note which stopped it:
+
+- **Coverage:** the question is answered with key claims checked per `{workflow.validation}`.
+- **Novelty exhaustion:** a full round produced no new key claim or lead.
+
+**Early stop:** if search tools hit sustained rate limits or errors, or the session approaches its context or call limit before all questions finish, stop spawning, assemble from digests on disk, and record remaining questions in `## Open questions` with a `Deepen` or `Draft` follow-up.
+
+As each question finishes:
+
+1. Verify at landing per `references/verification.md`.
+2. Append `## <n>. <question>` to `{doc_workspace}/<folder name>.md` synthesized in prose from digests alone, citing every claim inline `[n]`, flagging confidence below high, and adding source rows to `## Source appendix` (`| [n] | supports | publisher (markdown link) | pub date | accessed | confidence |`).
+3. Log source batches (`--type source`) and tracked claims (`--type claim`, text `ref=[n] status=<verified|unverified|disputed|overturned> class=<class> pub=<YYYY-MM> — <claim>`) via `recon_kit.py log` with `--stdin`.
+4. Print a one-to-two-line checkpoint in chat (findings, surprises, unresolved items) and keep moving unless the user redirects. Skip checkpoints in headless mode.
+
+After the web questions finish, apply the red-team rules in `references/verification.md` and generate `## Staleness map` from `recon_kit.py staleness "{doc_workspace}/claims.md"`.

@@ -5,14 +5,14 @@
 # ///
 """recon_kit — deterministic helpers for bmad-deep-recon.
 
-The mechanical half of the research workflow: everything here is exact,
+The mechanical half of the recon workflow: everything here is exact,
 repeatable work the LLM should never re-derive by hand. All subcommands
 print one JSON object to stdout; diagnostics go to stderr. Exit codes:
 0 = pass, 1 = findings that need attention, 2 = usage/parse error.
 `--project-root DIR`, the project with BMad set up, goes before the subcommand.
 
 Subcommands:
-  citations RESEARCH_MD
+  citations REPORT_MD
       Cross-check inline [n] markers against the source-appendix table:
       dangling markers (no appendix row), orphaned rows (never cited) and
       duplicate rows (two rows with one id). A [n] inside code never counts.
@@ -22,9 +22,9 @@ Subcommands:
       yet, create it with those fields; an existing ledger is never
       rewritten. A ledger an earlier version kept as `.memlog.md` is
       renamed to claims.md first.
-  log FOLDER --type TYPE --text TEXT [--text TEXT ...] [--by WHO]
+  log FOLDER --type TYPE (--stdin | --text TEXT [--text TEXT ...]) [--by WHO]
       Add entries at the end of the ledger, one `- (TYPE) TEXT` line per
-      --text. TYPE is decision, source, claim, assumption, question or
+      --text or nonblank UTF-8 input line with --stdin. TYPE is decision, source, claim, assumption, question or
       event. Entries are only ever added, so a status change is a new
       claim line. A claim must carry `status=<word>`, and a ref on it is
       written `ref=[<number>]`. Parallel calls all land.
@@ -32,18 +32,26 @@ Subcommands:
       Count ledger entries by type, and claim entries by status.
       Claim lines carry `status=<word>` and optionally `ref=[n]`; for a
       given ref the LAST status wins, so status changes are appends.
-  staleness CLAIMS_JSON --windows JSON [--today YYYY-MM-DD]
-      Given claims [{claim, class, pub_date}] and a months-per-class map
-      (e.g. '{"size/growth": 18, "pricing": 3}'), compute each claim's
-      re-check date, flag stale ones, and report the earliest re-check.
-  slug TOPIC --type TYPE [--pattern P] [--date YYYY-MM-DD]
+  staleness CLAIMS_FILE [--windows JSON] [--today YYYY-MM-DD]
+      Given claims.md directly OR claims JSON [{claim, class, pub_date}]
+      and an optional months-per-class map (defaulting to the built-in
+      claim-class windows), compute each claim's re-check date, flag stale
+      ones, and report the earliest re-check.
+  slug TOPIC [--type TYPE] [--pattern P] [--date YYYY-MM-DD]
       Expand the run-folder pattern deterministically so the same topic
-      always lands in the same folder across draft -> process -> refresh.
-  escape-sources RESEARCH_MD
-      Emit the source-appendix table as HTML with every cell escaped and
-      only validated http(s) URLs turned into links, for the briefing.
-      Every row is kept; a repeated id is listed in duplicate_rows.
-  anchors RESEARCH_MD --repo PATH [--at REV]
+      always lands in the same folder across runs.
+  frontmatter REPORT_MD [--set KEY=VALUE ...] [--remove KEY ...] [--claims-from CLAIMS_MD]
+      Initialize or update YAML frontmatter on a report deterministically
+      using frontmatter.py, optionally populating `claims` from tally.
+  inventory OUTPUT_PATH [--repo PATH] [--exclude PATH ...]
+      List existing recon run folders by frontmatter metadata without
+      reading bodies; when --repo is given, also return commit/branch,
+      tracked ADRs by title, and top-level git areas with exclusions cut.
+  corpus-index PATH [PATH ...] [--max-files N]
+      Index local files and folders (markdown headings, CSV/TSV columns
+      and row counts, JSON/JSONL keys, SQLite tables, sharded-doc maps,
+      and non-plain-text extraction flags) without dumping raw contents.
+  anchors REPORT_MD --repo PATH [--at REV]
       Re-find each `path:line (symbol) @ sha` and `sha "subject" #pr`
       citation in git. A code claim is anchored, moved, incomplete,
       missing or unknown-commit; a history claim is anchored,
@@ -56,18 +64,18 @@ from __future__ import annotations
 
 import argparse
 import calendar
-import html
+import csv
 import json
 import os
 import posixpath
 import re
+import sqlite3
 import subprocess
 import sys
 import unicodedata
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import urlparse
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -75,15 +83,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import frontmatter  # noqa: E402
 
 MARKER_RE = re.compile(r"\[(\d+)\](?!\()")  # [3] but not a [3](url) link
-# URLs may hold one level of balanced parentheses, as Wikipedia's often do.
-MD_LINK_RE = re.compile(r"\[([^\]]*)\]\(((?:[^\s()]|\([^\s()]*\))+)\)")
-BARE_URL_RE = re.compile(r"https?://(?:[^\s()|\]]|\([^\s()]*\))+")
 ROW_ID_RE = re.compile(r"\[(\d+)\]")  # appendix row id: [n], never a bare number
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")  # any indent: fences nest in list items
 BACKTICKS_RE = re.compile(r"`+")
 # A line that opens a new block, so an inline code span never continues across it.
 BLOCK_START_RE = re.compile(r"\s*(?:#{1,6}(?:\s|$)|>|\||(?:[-*+]|\d{1,9}[.)])(?:\s|$))")
 SINGLE_LINE_BLOCK_RE = re.compile(r"\s*(?:#{1,6}(?:\s|$)|\|)")  # a heading or a table row
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 
 
 def out(payload: dict, exit_code: int) -> int:
@@ -217,7 +223,8 @@ def cmd_citations(args) -> int:
         markers.update(int(n) for n in MARKER_RE.findall(strip_code_spans(block)))
     dangling = sorted(markers - ids)
     orphaned = sorted(ids - markers)
-    ok = not dangling and not orphaned and not duplicates
+    redirects = sorted(n for n, cells in rows if any("/grounding-api-redirect/" in cell for cell in cells))
+    ok = not (dangling or orphaned or duplicates or redirects)
     return out(
         {
             "markers": sorted(markers),
@@ -225,6 +232,7 @@ def cmd_citations(args) -> int:
             "dangling_markers": dangling,
             "orphaned_rows": orphaned,
             "duplicate_rows": duplicates,
+            "temporary_redirect_rows": redirects,
             "ok": ok,
         },
         0 if ok else 1,
@@ -243,6 +251,16 @@ class LedgerError(Exception):
     pass
 
 
+def split_optional_frontmatter(label: str, text: str) -> tuple[str | None, str]:
+    """Return (frontmatter_text, body); treat a missing opening fence as plain body, fail on unterminated."""
+    try:
+        return frontmatter.split(text)
+    except ValueError as exc:
+        if "no frontmatter" in str(exc):
+            return None, text
+        raise LedgerError(f"{label}: {exc}") from None
+
+
 def ledger_path(folder: Path) -> tuple[Path, bool]:
     """FOLDER/claims.md and whether it was just taken over from a `.memlog.md` of an earlier version."""
     path, old = folder / LEDGER, folder / OLD_LEDGER
@@ -259,10 +277,9 @@ def ledger_path(folder: Path) -> tuple[Path, bool]:
 
 def ledger_parts(path: Path, text: str) -> tuple[dict[str, str], str]:
     """The ledger's fields and its body; a ledger without frontmatter is all body."""
-    try:
-        front, body = frontmatter.split(text)
-    except ValueError:
-        return {}, text
+    front, body = split_optional_frontmatter(str(path), text)
+    if front is None:
+        return {}, body
     try:
         return frontmatter.load(front), body
     except ValueError:
@@ -362,7 +379,10 @@ def cmd_log(args) -> int:
     path, _ = ledger_path(Path(args.folder))
     if not path.is_file():
         raise LedgerError(f"no {LEDGER} in {args.folder}; create it with: ledger FOLDER --field topic=...")
-    texts = [" ".join(text.split()) for text in args.text]
+    entries = read_text("-").splitlines() if args.stdin else args.text
+    texts = [" ".join(text.split()) for text in entries if text.strip()]
+    if not texts:
+        raise LedgerError("log requires at least one nonblank entry")
     for text in texts if args.type == "claim" else []:
         # tally reads exactly these two shapes; anything else would be counted wrong.
         if not re.search(r"(?<![\w-])status=[\w-]+", text) or re.search(r"(?<![\w-])ref=(?!\[\d+\])", text):
@@ -382,12 +402,8 @@ def cmd_log(args) -> int:
 ENTRY_RE = re.compile(r"^- (?:\(([\w-]+)(?: by [^)]*)?\)\s*)?(.*)$")
 
 
-def cmd_tally(args) -> int:
-    text = read_text(args.file)
-    try:
-        _, body = frontmatter.split(text)
-    except ValueError:
-        body = text
+def tally_text(label: str, text: str) -> dict:
+    _, body = split_optional_frontmatter(label, text)
     by_type: dict[str, int] = {}
     by_ref: dict[int, str] = {}
     unref_status: dict[str, int] = {}
@@ -410,18 +426,34 @@ def cmd_tally(args) -> int:
     claims: dict[str, int] = dict(unref_status)
     for status in by_ref.values():
         claims[status] = claims.get(status, 0) + 1
-    return out(
-        {
-            "entries": entries,
-            "by_type": dict(sorted(by_type.items())),
-            "claims": dict(sorted(claims.items())),
-            "claims_total": sum(claims.values()),
-        },
-        0,
-    )
+    return {
+        "entries": entries,
+        "by_type": dict(sorted(by_type.items())),
+        "claims": dict(sorted(claims.items())),
+        "claims_total": sum(claims.values()),
+    }
+
+
+def cmd_tally(args) -> int:
+    return out(tally_text(args.file, read_text(args.file)), 0)
 
 
 # --- staleness ---------------------------------------------------------------
+
+DEFAULT_STALENESS_WINDOWS: dict[str, int] = {
+    "pricing": 3,
+    "versions": 3,
+    "benchmarks": 6,
+    "quantitative": 18,
+    "market": 18,
+    "regulatory": 0,
+    "empirical": 12,
+    "sentiment": 18,
+    "structural": 36,
+}
+
+CLASS_RE = re.compile(r"(?<![\w-])class=([^\s—]+)")
+PUB_RE = re.compile(r"(?<![\w-])pub=([0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?)")
 
 
 def parse_date(raw: str) -> date:
@@ -440,21 +472,71 @@ def add_months(d: date, months: int) -> date:
     return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
 
 
+def claims_from_ledger(label: str, text: str) -> list[dict]:
+    """Extract dated claim entries from claims.md with last-entry-wins per ref=[n]."""
+    _, body = split_optional_frontmatter(label, text)
+    by_ref: dict[int, dict] = {}
+    ordered_refs: list[int] = []
+    unref: list[dict] = []
+    for ln in body.splitlines():
+        m = ENTRY_RE.match(ln)
+        if not m or not ln.startswith("- ") or m.group(1) != "claim":
+            continue
+        rest = m.group(2)
+        status_m = re.search(r"(?<![\w-])status=([\w-]+)", rest)
+        ref_m = re.search(r"(?<![\w-])ref=\[?(\d+)\]?", rest)
+        class_m = CLASS_RE.search(rest)
+        pub_m = PUB_RE.search(rest)
+        body_text = rest.split("—", 1)[1].strip() if "—" in rest else rest.strip()
+        entry: dict[str, object] = {}
+        if status_m:
+            entry["status"] = status_m.group(1)
+        if class_m:
+            entry["class"] = class_m.group(1)
+        if pub_m:
+            entry["pub_date"] = pub_m.group(1)
+        if body_text:
+            entry["claim"] = body_text
+        if ref_m:
+            ref_id = int(ref_m.group(1))
+            if ref_id not in by_ref:
+                ordered_refs.append(ref_id)
+                by_ref[ref_id] = {"ref": ref_id, **entry}
+            else:
+                by_ref[ref_id].update(entry)
+        else:
+            unref.append(entry)
+    resolved = [by_ref[r] for r in ordered_refs] + unref
+    return [c for c in resolved if "pub_date" in c and c.get("status") != "overturned"]
+
+
 def cmd_staleness(args) -> int:
+    raw = read_text(args.file)
     try:
-        payload = json.loads(read_text(args.file))
-        raw_windows = json.loads(args.windows)
-        if not isinstance(raw_windows, dict):
-            raise ValueError("--windows must be a JSON object of class -> months")
-        windows = {k.lower(): int(v) for k, v in raw_windows.items()}
+        if args.windows is not None:
+            raw_windows = json.loads(args.windows)
+            if not isinstance(raw_windows, dict):
+                raise ValueError("--windows must be a JSON object of class -> months")
+            windows = {k.lower(): int(v) for k, v in raw_windows.items()}
+        else:
+            windows = dict(DEFAULT_STALENESS_WINDOWS)
         today = parse_date(args.today) if args.today else date.today()
     except (TypeError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    claims = payload.get("claims") if isinstance(payload, dict) else payload
-    if not isinstance(claims, list) or not all(isinstance(c, dict) for c in claims):
-        print('error: claims must be a JSON array of objects, or {"claims": [...]}', file=sys.stderr)
-        return 2
+    stripped = raw.lstrip()
+    if stripped.startswith(("[", "{")):
+        try:
+            payload = json.loads(raw)
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        claims = payload.get("claims") if isinstance(payload, dict) else payload
+        if not isinstance(claims, list) or not all(isinstance(c, dict) for c in claims):
+            print('error: claims must be a JSON array of objects, or {"claims": [...]}', file=sys.stderr)
+            return 2
+    else:
+        claims = claims_from_ledger(args.file, raw)
     results, no_window, stale_count = [], set(), 0
     earliest: date | None = None
     for c in claims:
@@ -501,7 +583,7 @@ def cmd_slug(args) -> int:
         print("error: topic slugified to an empty string", file=sys.stderr)
         return 2
     values = {
-        "{research_type}": args.type,
+        "{research_type}": args.type or "recon",
         "{topic_slug}": slug,
         "{date}": args.date or date.today().isoformat(),
     }
@@ -509,61 +591,403 @@ def cmd_slug(args) -> int:
     return out({"topic_slug": slug, "folder": folder}, 0)
 
 
-# --- escape-sources ----------------------------------------------------------
+# --- frontmatter -------------------------------------------------------------
 
 
-def safe_url(raw: str) -> str | None:
-    parsed = urlparse(raw)
-    return raw if parsed.scheme in ("http", "https") and parsed.netloc else None
+def parse_field_value(raw: str) -> object:
+    trimmed = raw.strip()
+    if trimmed.startswith(("[", "{")):
+        try:
+            return json.loads(trimmed)
+        except ValueError:
+            pass
+    return raw
 
 
-def cell_html(cell: str, invalid: list[str]) -> str:
-    """Escape a cell; a markdown link or bare URL becomes an <a> only when http(s)."""
-    link = MD_LINK_RE.search(cell)
-    if link:
-        url = safe_url(link.group(2))
-        label = html.escape(link.group(1) or link.group(2))
-        if url:
-            return (
-                html.escape(cell[: link.start()])
-                + f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{label}</a>'
-                + html.escape(cell[link.end() :])
+def cmd_frontmatter(args) -> int:
+    path = Path(args.file)
+    if not path.is_file():
+        raise FileNotFoundError(f"report not found: {path}")
+    text = path.read_text(encoding="utf-8")
+    front, body = split_optional_frontmatter(str(path), text)
+    updates: dict[str, object] = {}
+    for pair in args.set or []:
+        key, sep, value = pair.partition("=")
+        if not sep or not FIELD_KEY_RE.match(key.strip()):
+            raise LedgerError(f"--set expects key=value with a plain key, got {pair!r}")
+        updates[key.strip()] = parse_field_value(value)
+    if args.claims_from:
+        claims_path = Path(args.claims_from)
+        tallied = tally_text(str(claims_path), claims_path.read_text(encoding="utf-8"))
+        updates["claims"] = tallied["claims"]
+    remove = tuple(k.strip() for k in (args.remove or []) if k.strip())
+    if front is None:
+        merged = {k: v for k, v in updates.items() if k not in remove}
+        new_text = frontmatter.dump(merged, flow_lists=True) + "\n" + body.lstrip("\n")
+    else:
+        try:
+            updated_yaml = frontmatter.set_fields(front, updates, remove=remove)
+            new_text = f"---\n{updated_yaml}---\n{body}"
+        except ValueError:
+            existing = frontmatter.load(front)
+            for k in remove:
+                existing.pop(k, None)
+            existing.update(updates)
+            new_text = frontmatter.dump(existing, flow_lists=True) + body
+    final_front, _ = split_optional_frontmatter(str(path), new_text)
+    loaded = frontmatter.load(final_front) if final_front is not None else {}
+    if "sources" in updates or loaded.get("status") == "complete":
+        sources = loaded.get("sources")
+        if not isinstance(sources, list) or not sources or any(s not in ("corpus", "codebase", "web") for s in sources):
+            raise LedgerError(
+                "sources must be a nonempty JSON array of track names, e.g. --set 'sources=[\"corpus\"]'. Put file paths in corpus_paths."
             )
-        invalid.append(link.group(2))
-        return html.escape(cell.replace(link.group(0), link.group(1) or link.group(2)))
-    bare = BARE_URL_RE.search(cell)
-    if bare:
-        url = safe_url(bare.group(0))
-        if url:
-            escaped = html.escape(url, quote=True)
-            return (
-                html.escape(cell[: bare.start()])
-                + f'<a href="{escaped}" target="_blank" rel="noopener">{escaped}</a>'
-                + html.escape(cell[bare.end() :])
+    path.write_text(new_text, encoding="utf-8", newline="\n")
+    return out({"path": path.as_posix(), "fields": loaded, "removed": list(remove)}, 0)
+
+
+# --- inventory ---------------------------------------------------------------
+
+ADR_PATH_RE = re.compile(r"(?:^|/)(?:adr-[^/]+\.md|(?:docs/)?(?:adr|decisions)/[^/]+\.md)$", re.I)
+
+
+def read_title_and_fields(path: Path) -> tuple[str | None, dict]:
+    """Read YAML frontmatter fields and title (or first heading) from the top of a file."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            head = "".join(fh.readline() for _ in range(40))
+    except OSError:
+        return None, {}
+    fields: dict = {}
+    body = head
+    try:
+        front, body = frontmatter.split(head)
+        fields = frontmatter.load(front)
+    except ValueError:
+        pass
+    title = fields.get("title") if isinstance(fields.get("title"), str) else None
+    if not title:
+        for ln in body.splitlines():
+            m = HEADING_RE.match(ln)
+            if m:
+                title = m.group(2).strip()
+                break
+    return title, fields
+
+
+def repo_exclusions(repo: Path, paths: list[str]) -> list[str]:
+    """Git tree names are repo-relative, while resolved output paths can be absolute."""
+    root = repo.resolve()
+    excludes = []
+    for raw in paths:
+        if not raw.strip():
+            continue
+        path = Path(raw.replace("\\", "/"))
+        if path.is_absolute():
+            path = path.resolve()
+            if not path.is_relative_to(root):
+                continue
+            path = path.relative_to(root)
+        excludes.append(posixpath.normpath(path.as_posix()))
+    return excludes
+
+
+def is_excluded(rel_path: str, excludes: list[str]) -> bool:
+    return any(ex == "." or rel_path == ex or rel_path.startswith(ex + "/") for ex in excludes)
+
+
+def cmd_inventory(args) -> int:
+    output_dir = Path(args.output_path)
+    runs: list[dict] = []
+    if output_dir.is_dir():
+        for entry in sorted(output_dir.iterdir(), key=lambda p: p.name):
+            if not entry.is_dir() or entry.name.startswith("."):
+                continue
+            report = entry / f"{entry.name}.md"
+            ledger = entry / LEDGER
+            brief = entry / "brief.md"
+            if not (report.is_file() or ledger.is_file() or brief.is_file()):
+                continue
+            source_file = report if report.is_file() else (ledger if ledger.is_file() else brief)
+            title, fields = read_title_and_fields(source_file)
+            runs.append(
+                {
+                    "folder": entry.name,
+                    "path": entry.as_posix(),
+                    "title": title,
+                    "topic": fields.get("topic") or fields.get("subject"),
+                    "sources": fields.get("sources") or fields.get("type"),
+                    "status": fields.get("status"),
+                    "updated": fields.get("updated") or fields.get("created"),
+                    "has_brief": brief.is_file(),
+                    "has_report": report.is_file(),
+                    "has_ledger": ledger.is_file(),
+                }
             )
-        invalid.append(bare.group(0))
-    return html.escape(cell)
+    payload: dict[str, object] = {"output_path": output_dir.as_posix(), "runs": runs}
+    if args.repo:
+        repo = repo_root(Path(args.repo))
+        if repo is None:
+            print(f"error: --repo {args.repo} is not inside a git working tree", file=sys.stderr)
+            return 2
+        commit = git(repo, "rev-parse", "HEAD").stdout.strip()
+        short_commit = git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
+        branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        excludes = repo_exclusions(repo, args.exclude or [])
+        # Top-level areas at HEAD
+        ls_top = git(repo, "ls-tree", "-z", commit)
+        if ls_top.returncode:
+            raise GitError(ls_top)
+        areas: list[str] = []
+        has_root_files = False
+        for item in ls_top.stdout.split("\0"):
+            if not item or "\t" not in item:
+                continue
+            meta, name = item.split("\t", 1)
+            obj_type = meta.split()[1] if len(meta.split()) >= 2 else ""
+            if is_excluded(name, excludes):
+                continue
+            if obj_type == "tree":
+                areas.append(name + "/")
+            else:
+                has_root_files = True
+        if has_root_files:
+            areas.append("(top-level files)")
+        # Tracked ADRs at HEAD (title only, never bodies)
+        ls_all = git(repo, "ls-tree", "-r", "--name-only", "-z", commit)
+        if ls_all.returncode:
+            raise GitError(ls_all)
+        adrs: list[dict] = []
+        for rel in sorted(p for p in ls_all.stdout.split("\0") if p):
+            if is_excluded(rel, excludes) or not ADR_PATH_RE.search(rel):
+                continue
+            lines = blob_lines(repo, commit, rel)
+            if lines is None:
+                continue
+            head_text = "\n".join(lines[:40])
+            title = None
+            try:
+                front, body = frontmatter.split(head_text)
+                title = frontmatter.load(front).get("title")
+            except ValueError:
+                body = head_text
+            if not title:
+                for ln in body.splitlines():
+                    m = HEADING_RE.match(ln)
+                    if m:
+                        title = m.group(2).strip()
+                        break
+            adrs.append({"path": rel, "title": title})
+        payload["repo"] = {
+            "root": repo.as_posix(),
+            "commit": commit,
+            "short_commit": short_commit,
+            "branch": branch,
+        }
+        payload["excludes"] = excludes
+        payload["areas"] = areas
+        payload["adrs"] = adrs
+    return out(payload, 0)
 
 
-def cmd_escape_sources(args) -> int:
-    text = strip_fences(read_text(args.file))
-    rows = appendix_rows(text)
-    if not rows:
-        print("error: no source-appendix table rows found", file=sys.stderr)
-        return 2
-    invalid: list[str] = []
-    body_rows = []
-    anchored: set[int] = set()
-    for n, cells in sorted(rows, key=lambda row: row[0]):
-        tds = "".join(f"<td>{cell_html(c, invalid)}</td>" for c in cells[1:])
-        anchor = "" if n in anchored else f' id="src-{n}"'  # an id must be unique in the page
-        anchored.add(n)
-        body_rows.append(f"<tr{anchor}><td>[{n}]</td>{tds}</tr>")
-    table = '<table class="sources"><tbody>' + "".join(body_rows) + "</tbody></table>"
-    duplicates = duplicate_ids(rows)
+# --- corpus-index ------------------------------------------------------------
+
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+BINARY_EXTRACT_EXTS = {
+    ".pdf": "pdf",
+    ".docx": "docx",
+    ".epub": "epub",
+    ".html": "html",
+    ".htm": "html",
+    ".parquet": "parquet",
+}
+TEXT_EXTS = {".md": "markdown", ".mdx": "markdown", ".rst": "markdown", ".txt": "text", ".log": "text"}
+
+
+def classify_file(path: Path) -> str:
+    ext = path.suffix.lower()
+    if ext in TEXT_EXTS:
+        return TEXT_EXTS[ext]
+    if ext == ".csv":
+        return "csv"
+    if ext == ".tsv":
+        return "tsv"
+    if ext == ".json":
+        return "json"
+    if ext in (".jsonl", ".ndjson"):
+        return "jsonl"
+    if ext in (".sqlite", ".sqlite3", ".db"):
+        return "sqlite"
+    if ext in BINARY_EXTRACT_EXTS:
+        return BINARY_EXTRACT_EXTS[ext]
+    return "other"
+
+
+def clip(val: object, limit: int = 120) -> str:
+    s = str(val)
+    return s if len(s) <= limit else s[: limit - 1] + "…"
+
+
+def inspect_corpus_file(path: Path, display: str) -> dict:
+    kind = classify_file(path)
+    info: dict[str, object] = {"path": display, "kind": kind, "size_bytes": path.stat().st_size}
+    if kind in ("pdf", "docx", "epub", "html", "parquet"):
+        info["needs_extraction"] = True
+        return info
+    if kind in ("markdown", "text"):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            info["error"] = str(e)
+            return info
+        lines = text.splitlines()
+        info["lines"] = len(lines)
+        head = "\n".join(lines[:25])
+        if "<!-- shard-pro:" in head or (path.parent / ".source").is_dir():
+            info["sharded_index"] = True
+        if kind == "markdown":
+            headings = []
+            in_fence = False
+            for idx, ln in enumerate(lines, 1):
+                if FENCE_RE.match(ln):
+                    in_fence = not in_fence
+                    continue
+                if in_fence:
+                    continue
+                m = HEADING_RE.match(ln)
+                if m and len(m.group(1)) <= 3:
+                    headings.append({"line": idx, "level": len(m.group(1)), "text": clip(m.group(2), 100)})
+                    if len(headings) >= 40:
+                        break
+            info["headings"] = headings
+        return info
+    if kind in ("csv", "tsv"):
+        delim = "\t" if kind == "tsv" else ","
+        try:
+            with open(path, encoding="utf-8", errors="replace", newline="") as fh:
+                reader = csv.reader(fh, delimiter=delim)
+                header = next(reader, None)
+                sample = []
+                row_count = 0
+                for row in reader:
+                    row_count += 1
+                    if len(sample) < 2:
+                        sample.append([clip(c) for c in row[:20]])
+            info["columns"] = [clip(c) for c in (header or [])[:50]]
+            info["rows"] = row_count
+            info["sample"] = sample
+        except (OSError, csv.Error) as e:
+            info["error"] = str(e)
+        return info
+    if kind == "json":
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
+            if isinstance(data, dict):
+                info["json_type"] = "object"
+                info["keys"] = list(data.keys())[:30]
+            elif isinstance(data, list):
+                info["json_type"] = "array"
+                info["items"] = len(data)
+                if data and isinstance(data[0], dict):
+                    info["item_keys"] = list(data[0].keys())[:30]
+            else:
+                info["json_type"] = type(data).__name__
+        except (OSError, ValueError) as e:
+            info["error"] = str(e)
+        return info
+    if kind == "jsonl":
+        try:
+            records = 0
+            keys: list[str] = []
+            seen: set[str] = set()
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                for ln in fh:
+                    if not ln.strip():
+                        continue
+                    records += 1
+                    if records <= 5:
+                        try:
+                            obj = json.loads(ln)
+                            if isinstance(obj, dict):
+                                for k in obj:
+                                    if k not in seen and len(keys) < 30:
+                                        seen.add(k)
+                                        keys.append(k)
+                        except ValueError:
+                            pass
+            info["records"] = records
+            info["keys"] = keys
+        except OSError as e:
+            info["error"] = str(e)
+        return info
+    if kind == "sqlite":
+        try:
+            conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+            try:
+                cur = conn.cursor()
+                tables = []
+                for (name,) in cur.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+                ).fetchall():
+                    identifier = name.replace('"', '""')
+                    cols = [r[1] for r in cur.execute(f'PRAGMA table_info("{identifier}")').fetchall()]
+                    count = cur.execute(f'SELECT COUNT(*) FROM "{identifier}"').fetchone()[0]
+                    tables.append({"name": name, "columns": cols[:40], "rows": count})
+                info["tables"] = tables
+            finally:
+                conn.close()
+        except (OSError, sqlite3.Error) as e:
+            info["error"] = str(e)
+        return info
+    return info
+
+
+def cmd_corpus_index(args) -> int:
+    roots = [Path(p) for p in args.paths]
+    missing = [str(p) for p in roots if not p.exists()]
+    if missing:
+        raise FileNotFoundError(f"corpus path not found: {', '.join(missing)}")
+    files: list[dict] = []
+    total_bytes = 0
+    truncated = False
+    max_files = max(1, args.max_files)
+    for root in roots:
+        if root.is_file():
+            if len(files) >= max_files:
+                truncated = True
+                break
+            entry = inspect_corpus_file(root, root.as_posix())
+            total_bytes += int(entry.get("size_bytes", 0))
+            files.append(entry)
+            continue
+        for dirpath, dirnames, filenames in os.walk(root):
+            cur = Path(dirpath)
+            # Skip internal/VCS dirs and bmad-shard-pro .source/ backups
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and d != ".source")
+            for fname in sorted(filenames):
+                if fname.startswith("."):
+                    continue
+                fpath = cur / fname
+                if not fpath.is_file():
+                    continue
+                if len(files) >= max_files:
+                    truncated = True
+                    break
+                rel = fpath.relative_to(root).as_posix() if len(roots) == 1 else fpath.as_posix()
+                entry = inspect_corpus_file(fpath, rel)
+                total_bytes += int(entry.get("size_bytes", 0))
+                files.append(entry)
+            if truncated:
+                break
     return out(
-        {"rows": len(rows), "invalid_urls": invalid, "duplicate_rows": duplicates, "html": table},
-        1 if invalid or duplicates else 0,
+        {
+            "roots": [r.as_posix() for r in roots],
+            "total_files": len(files),
+            "truncated": truncated,
+            "total_bytes": total_bytes,
+            "files": files,
+        },
+        0,
     )
 
 
@@ -861,7 +1285,9 @@ def main(argv: list[str] | None = None) -> int:
     pw = sub.add_parser("log", help="add one entry at the end of the ledger")
     pw.add_argument("folder", help="the run folder")
     pw.add_argument("--type", required=True, choices=LOG_TYPES)
-    pw.add_argument("--text", required=True, action="append", help="one entry (repeatable)")
+    inputs = pw.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--text", action="append", help="one entry (repeatable)")
+    inputs.add_argument("--stdin", action="store_true", help="one literal UTF-8 entry per nonblank input line")
     pw.add_argument("--by", help="who the entry came from")
     pw.set_defaults(func=cmd_log)
 
@@ -870,14 +1296,14 @@ def main(argv: list[str] | None = None) -> int:
     pt.set_defaults(func=cmd_tally)
 
     ps = sub.add_parser("staleness", help="compute re-check dates from freshness windows")
-    ps.add_argument("file", help="claims JSON: [{claim, class, pub_date}] (or - for stdin)")
-    ps.add_argument("--windows", required=True, help="JSON months-per-class map, e.g. '{\"pricing\": 3}'")
+    ps.add_argument("file", help="claims.md ledger OR claims JSON [{claim, class, pub_date}] (or - for stdin)")
+    ps.add_argument("--windows", help="optional JSON months-per-class map overriding built-in defaults")
     ps.add_argument("--today", help="override today's date (YYYY-MM-DD)")
     ps.set_defaults(func=cmd_staleness)
 
     pg = sub.add_parser("slug", help="expand the run-folder pattern deterministically")
     pg.add_argument("topic", help="research topic text")
-    pg.add_argument("--type", required=True, help="research type code (e.g. market)")
+    pg.add_argument("--type", default="recon", help="optional type token for {research_type} patterns")
     pg.add_argument(
         "--pattern",
         default="research-{topic_slug}",
@@ -886,9 +1312,25 @@ def main(argv: list[str] | None = None) -> int:
     pg.add_argument("--date", help="override date (YYYY-MM-DD; default today)")
     pg.set_defaults(func=cmd_slug)
 
-    pe = sub.add_parser("escape-sources", help="source appendix as escaped HTML with validated links")
-    pe.add_argument("file", help="path to the research report (or - for stdin)")
-    pe.set_defaults(func=cmd_escape_sources)
+    pf = sub.add_parser("frontmatter", help="initialize or update YAML frontmatter on a report")
+    pf.add_argument("file", help="path to the markdown report")
+    pf.add_argument("--set", action="append", metavar="KEY=VALUE", help="set a frontmatter field (repeatable)")
+    pf.add_argument("--remove", action="append", metavar="KEY", help="remove a frontmatter key (repeatable)")
+    pf.add_argument("--claims-from", metavar="CLAIMS_MD", help="populate `claims` counts from a claims.md ledger")
+    pf.set_defaults(func=cmd_frontmatter)
+
+    pi = sub.add_parser("inventory", help="list existing recon runs, plus repo ADRs and areas when --repo is set")
+    pi.add_argument("output_path", help="research output directory to scan for run folders")
+    pi.add_argument("--repo", help="optional git repository path to inspect commit, areas, and ADRs")
+    pi.add_argument(
+        "--exclude", action="append", metavar="PATH", help="absolute or repo-relative path to exclude (repeatable)"
+    )
+    pi.set_defaults(func=cmd_inventory)
+
+    px = sub.add_parser("corpus-index", help="index local corpus files and schemas without dumping raw contents")
+    px.add_argument("paths", nargs="+", help="one or more local files or directories to index")
+    px.add_argument("--max-files", type=int, default=200, help="maximum files to index (default: 200)")
+    px.set_defaults(func=cmd_corpus_index)
 
     pa = sub.add_parser(
         "anchors",

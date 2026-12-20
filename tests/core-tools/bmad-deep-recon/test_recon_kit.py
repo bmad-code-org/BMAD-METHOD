@@ -8,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,12 @@ def run_text(argv, text, name="report.md"):
 
 
 class CitationsEdgeTest(unittest.TestCase):
+    def test_temporary_web_redirect_fails_until_replaced(self):
+        text = "Price [1].\n\n| [n] | Source |\n| --- | --- |\n| [1] | [Docs](https://example.org/grounding-api-redirect/abc) |"
+        code, result = run_text(["citations"], text)
+        self.assertEqual((code, result["temporary_redirect_rows"]), (1, [1]))
+        self.assertEqual(run_text(["citations"], text.replace("grounding-api-redirect/", ""))[0], 0)
+
     def test_a_bare_number_table_is_not_the_source_appendix(self):
         text = (
             "Growth is fast [1].\n\n| Rank | Vendor |\n| --- | --- |\n| 1 | Acme |\n| 2 | Beta |\n| 3 | Gamma |\n\n"
@@ -240,6 +247,19 @@ class LedgerTest(unittest.TestCase):
 
     def entries(self):
         return [ln for ln in self.ledger.read_text(encoding="utf-8").splitlines() if ln.startswith("- ")]
+
+    def test_literal_stdin_preserves_currency_and_validates_the_whole_batch(self):
+        run(["ledger", str(self.folder), "--field", "topic=pricing"])
+        argv = ["log", str(self.folder), "--type", "claim", "--stdin"]
+        first = "ref=[1] status=verified — $1,655/$2,960 from `sales`"
+        second = "ref=[2] status=verified — $50,000 USD"
+        for invalid in ["  ", first + "\nmissing status"]:
+            with mock.patch("sys.stdin", io.StringIO(invalid)):
+                self.assertEqual(run_err(argv)[0], 2)
+            self.assertEqual(self.entries(), [])
+        with mock.patch("sys.stdin", io.StringIO(first + "\n\n" + second)):
+            self.assertEqual(run(argv)[0], 0)
+        self.assertEqual(self.entries(), [f"- (claim) {first}", f"- (claim) {second}"])
 
     def test_a_folder_with_no_ledger_reports_none_and_writes_nothing(self):
         code, result = run(["ledger", str(self.folder)])
@@ -472,7 +492,7 @@ class StalenessTest(unittest.TestCase):
 class SlugTest(unittest.TestCase):
     def test_deterministic_folder(self):
         self.assertEqual(slugify("Créme Brûlée: AI Tools!"), "creme-brulee-ai-tools")
-        code, result = run(["slug", "SMB Accounting SaaS", "--type", "market"])
+        code, result = run(["slug", "SMB Accounting SaaS"])
         self.assertEqual(result["folder"], "research-smb-accounting-saas")
         self.assertEqual(code, 0)
         pattern = "{research_type}-{topic_slug}-{date}"
@@ -483,44 +503,193 @@ class SlugTest(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
-class EscapeSourcesTest(unittest.TestCase):
-    def test_escaping_and_url_validation(self):
+class UnterminatedFrontmatterTest(unittest.TestCase):
+    def test_ledger_and_tally_fail_on_unterminated_frontmatter(self):
+        broken = "---\ntopic: broken\n- (claim) status=verified — should not count\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "claims.md"
+            ledger.write_text(broken, encoding="utf-8")
+            err_l, err_t = io.StringIO(), io.StringIO()
+            with redirect_stderr(err_l):
+                code_l = main(["ledger", tmp])
+            with redirect_stderr(err_t):
+                code_t = main(["tally", str(ledger)])
+        self.assertEqual(code_l, 2)
+        self.assertIn("not terminated", err_l.getvalue())
+        self.assertEqual(code_t, 2)
+        self.assertIn("not terminated", err_t.getvalue())
+
+
+class StalenessLedgerTest(unittest.TestCase):
+    def test_reads_claims_md_directly_with_last_status_wins(self):
+        ledger = (
+            "---\ntopic: pricing\n---\n\n"
+            "- (claim) ref=[1] status=unverified class=pricing pub=2026-01 — Basic tier is $20\n"
+            "- (claim by verifier) ref=[1] status=verified — Basic tier is $20\n"
+            "- (claim) ref=[2] status=unverified class=pricing pub=2025-10 — Old tier was $10\n"
+            "- (claim by verifier) ref=[2] status=overturned — Replaced\n"
+            "- (claim) ref=[3] status=verified class=structural pub=2026-01 — Uses PostgreSQL\n"
+        )
+        code, result = run_text(["staleness", "--today", "2026-06-01"], ledger)
+        self.assertEqual(code, 1)
+        self.assertEqual(result["stale_count"], 1)
+        self.assertEqual([c["ref"] for c in result["claims"]], [1, 3])
+        self.assertEqual(result["claims"][0]["status"], "verified")
+        self.assertTrue(result["claims"][0]["stale"])
+        self.assertFalse(result["claims"][1]["stale"])
+
+
+class FrontmatterCmdTest(unittest.TestCase):
+    def test_source_paths_cannot_be_mistaken_for_tracks_or_marked_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
-            report.write_text(REPORT, encoding="utf-8")
-            code, result = run(["escape-sources", str(report)])
-        self.assertEqual(result["rows"], 3)
-        self.assertTrue(any(u.startswith("javascript:") for u in result["invalid_urls"]))
-        self.assertNotIn("javascript:", result["html"])  # never linked
-        self.assertIn('href="https://example.com/g"', result["html"])
-        self.assertIn('id="src-1"', result["html"])
-        self.assertEqual(code, 1)
+            original = "---\nstatus: draft\nsources: [orders.csv]\n---\n# Report\n"
+            report.write_text(original, encoding="utf-8")
+            for field in ["status=complete", 'sources=["orders.csv"]', "sources=[]", "sources=corpus"]:
+                code, err = run_err(["frontmatter", str(report), "--set", field])
+                self.assertEqual(code, 2)
+                self.assertIn("corpus_paths", err)
+                self.assertEqual(report.read_text(encoding="utf-8"), original)
+            code, _ = run(["frontmatter", str(report), "--set", 'sources=["corpus"]', "--set", "status=complete"])
+            self.assertEqual(code, 0)
 
-    def test_urls_keep_balanced_parentheses(self):
-        text = (
-            "| [n] | Supports | Publisher |\n| --- | --- | --- |\n"
-            "| [1] | a | [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)) |\n"
-            "| [2] | b | https://en.wikipedia.org/wiki/Go_(programming_language) |\n"
-        )
-        code, result = run_text(["escape-sources"], text)
-        self.assertIn('href="https://en.wikipedia.org/wiki/Rust_(programming_language)"', result["html"])
-        self.assertIn('href="https://en.wikipedia.org/wiki/Go_(programming_language)"', result["html"])
-        self.assertEqual(result["invalid_urls"], [])
-        self.assertEqual(code, 0)
+    def test_updates_fields_removes_keys_and_imports_claims_from_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "research-demo.md"
+            report.write_text("---\ntitle: 'old'\nstatus: draft\ndrop_me: x\n---\n\n# Body\n", encoding="utf-8")
+            ledger = Path(tmp) / "claims.md"
+            ledger.write_text(
+                "---\ntopic: demo\n---\n\n"
+                "- (claim) ref=[1] status=unverified — A\n"
+                "- (claim) ref=[1] status=verified — A\n"
+                "- (claim) ref=[2] status=disputed — B\n",
+                encoding="utf-8",
+            )
+            code, result = run(
+                [
+                    "frontmatter",
+                    str(report),
+                    "--set",
+                    "status=complete",
+                    "--set",
+                    'sources=["codebase","web"]',
+                    "--remove",
+                    "drop_me",
+                    "--claims-from",
+                    str(ledger),
+                ]
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(result["fields"]["status"], "complete")
+            self.assertEqual(result["fields"]["sources"], ["codebase", "web"])
+            self.assertNotIn("drop_me", result["fields"])
+            self.assertEqual(result["fields"]["claims"], {"disputed": "1", "verified": "1"})
+            self.assertIn("# Body\n", report.read_text(encoding="utf-8"))
 
-    def test_a_repeated_id_keeps_both_rows_and_one_anchor(self):
-        text = (
-            "Fact [1].\n\n| # | Source |\n|---|---|\n"
-            "| [1] | first https://example.com/a |\n| [1] | second https://example.com/b |\n"
-        )
-        code, result = run_text(["escape-sources"], text)
-        self.assertEqual(result["rows"], 2)
-        self.assertEqual(result["duplicate_rows"], [1])
-        self.assertIn('href="https://example.com/a"', result["html"])
-        self.assertIn('href="https://example.com/b"', result["html"])
-        self.assertLess(result["html"].index("example.com/a"), result["html"].index("example.com/b"))
-        self.assertEqual(result["html"].count('id="src-1"'), 1)
-        self.assertEqual(code, 1)
+
+class InventoryTest(unittest.TestCase):
+    def test_lists_runs_and_repo_areas_and_adrs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_dir = root / "out"
+            run_a = out_dir / "research-auth"
+            run_a.mkdir(parents=True)
+            (run_a / "research-auth.md").write_text(
+                "---\ntitle: 'Recon: auth'\ntopic: auth\nsources: [codebase]\nstatus: complete\n---\n\n# Body\n",
+                encoding="utf-8",
+            )
+            (run_a / "claims.md").write_text("---\ntopic: auth\n---\n", encoding="utf-8")
+
+            repo = root / "repo"
+            repo.mkdir()
+            git(repo, "init")
+            git(repo, "config", "user.email", "test@example.com")
+            git(repo, "config", "user.name", "Test")
+            (repo / "src").mkdir()
+            (repo / "src" / "app.py").write_text("print(1)\n", encoding="utf-8")
+            (repo / "docs" / "adr").mkdir(parents=True)
+            (repo / "docs" / "adr" / "0001-queue.md").write_text("# Use Redis Queue\n\nDetails.\n", encoding="utf-8")
+            (repo / "_bmad").mkdir()
+            (repo / "_bmad" / "adr-ignored.md").write_text("# Ignored\n", encoding="utf-8")
+            (repo / "README.md").write_text("# Repo\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "commit", "-m", "initial")
+
+            code, result = run(["inventory", str(out_dir), "--repo", str(repo), "--exclude", "_bmad"])
+            self.assertEqual(code, 0)
+            self.assertEqual(len(result["runs"]), 1)
+            self.assertEqual(result["runs"][0]["folder"], "research-auth")
+            self.assertEqual(result["runs"][0]["status"], "complete")
+            self.assertTrue(result["runs"][0]["has_report"])
+            self.assertIn("src/", result["areas"])
+            self.assertIn("(top-level files)", result["areas"])
+            self.assertNotIn("_bmad/", result["areas"])
+            self.assertEqual(result["adrs"], [{"path": "docs/adr/0001-queue.md", "title": "Use Redis Queue"}])
+
+            for docs in ["docs/", str(repo / "docs")]:
+                code, result = run(
+                    [
+                        "inventory",
+                        str(out_dir),
+                        "--repo",
+                        str(repo),
+                        "--exclude",
+                        docs,
+                        "--exclude",
+                        "_bmad",
+                        "--exclude",
+                        str(out_dir),
+                    ]
+                )
+                self.assertEqual(code, 0)
+                self.assertEqual(result["excludes"], ["docs", "_bmad"])
+                self.assertEqual(result["adrs"], [])
+                self.assertEqual(result["areas"], ["src/", "(top-level files)"])
+
+
+class CorpusIndexTest(unittest.TestCase):
+    def test_sqlite_quoted_table_and_uri_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sales#1.sqlite"
+            db = sqlite3.connect(path)
+            db.execute('CREATE TABLE "order""history" (id INTEGER)')
+            db.close()
+            code, result = run(["corpus-index", str(path)])
+            self.assertEqual(code, 0)
+            self.assertEqual(result["files"][0]["tables"], [{"name": 'order"history', "columns": ["id"], "rows": 0}])
+
+    def test_indexes_markdown_csv_jsonl_sqlite_pdf_and_skips_shard_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "book.md").write_text("# Part One\n\nText\n\n## Chapter 1\n\nMore\n", encoding="utf-8")
+            (root / "metrics.csv").write_text("id,amount\n1,10\n2,25\n", encoding="utf-8")
+            (root / "events.jsonl").write_text('{"id":1,"kind":"a"}\n{"id":2,"extra":true}\n', encoding="utf-8")
+            (root / "report.pdf").write_bytes(b"%PDF-1.4\n")
+            shard_dir = root / "sharded"
+            (shard_dir / ".source").mkdir(parents=True)
+            (shard_dir / ".source" / "orig.md").write_text("# Should skip\n", encoding="utf-8")
+            (shard_dir / "sharded.md").write_text("<!-- shard-pro:map -->\n# Map\n", encoding="utf-8")
+            db = root / "store.sqlite"
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE items (id INTEGER, name TEXT)")
+            conn.execute("INSERT INTO items VALUES (1, 'a'), (2, 'b')")
+            conn.commit()
+            conn.close()
+
+            code, result = run(["corpus-index", str(root)])
+            self.assertEqual(code, 0)
+            by_path = {f["path"]: f for f in result["files"]}
+            self.assertNotIn("sharded/.source/orig.md", by_path)
+            self.assertTrue(by_path["sharded/sharded.md"]["sharded_index"])
+            self.assertEqual(by_path["book.md"]["headings"][1]["text"], "Chapter 1")
+            self.assertEqual(by_path["metrics.csv"]["columns"], ["id", "amount"])
+            self.assertEqual(by_path["metrics.csv"]["rows"], 2)
+            self.assertEqual(by_path["events.jsonl"]["records"], 2)
+            self.assertEqual(by_path["events.jsonl"]["keys"], ["id", "kind", "extra"])
+            self.assertTrue(by_path["report.pdf"]["needs_extraction"])
+            self.assertEqual(
+                by_path["store.sqlite"]["tables"][0], {"name": "items", "columns": ["id", "name"], "rows": 2}
+            )
 
 
 SESSION_OLD = """class SessionStore:

@@ -1,6 +1,6 @@
 ---
 name: bmad-distill
-description: 'Distills transcripts, threads, memos, or long documents into concise notes. Use when the user says "distill this", "make notes from this", or "ingest this".'
+description: 'Condenses whole documents, transcripts, threads, or memos into notes. Use when the user says "distill this", "make notes from this", "summarize this document end-to-end", or "ingest this". Not for investigating specific questions across reports or datasets (bmad-deep-recon).'
 ---
 
 If no input was supplied:

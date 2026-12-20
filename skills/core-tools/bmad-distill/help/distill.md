@@ -1,15 +1,15 @@
 ---
 title: "Distilling Source Material"
-when: "Transcripts, threads, memos, long documents, brainstorms, multiple sources"
+when: "Notes from transcripts, threads, memos or documents"
 tags: [distill, ingest, transcripts, threads, voice-memos, documents, multi-source, combine]
-related: [bmad-shard-pro/shard-pro, core-tools/team-adoption]
+related: [bmad-deep-recon/research, bmad-shard-pro/shard-pro, core-tools/team-adoption]
 ---
 
 # Distilling Source Material
 
 Use `bmad-distill` to pull out the main conclusions or see what was decided and who will do what next. Each numbered point links to the original passage so the reader can check it.
 
-Give it several sources to see where they agree, what changed, and which questions remain open.
+Give it several sources for one combined summary. Use `bmad-deep-recon` to investigate specific questions across those sources.
 
 Use `bmad-shard-pro` when the reader needs to navigate a long document and keep every word.
 

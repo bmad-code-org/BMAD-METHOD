@@ -1,26 +1,34 @@
 ---
 title: "Research with Deep Recon"
-when: "Draft vs Process vs Run, bake-offs, repo research"
-tags: [deep-recon, research, bake-off, codebase-research, adr, citations, git-history]
-related: [bmad-distill/distill]
+when: "Cited repo, corpus, or web recon; comparisons; prompts"
+tags: [deep-recon, research, corpus, dataset, codebase, citations]
+related: [bmad-distill/distill, bmad-shard-pro/shard-pro]
 ---
 
 # Research with Deep Recon
 
-`bmad-deep-recon` runs cited research serving a concrete decision or factual codebase inquiry, reporting only what retrieved sources or git history show.
+Use `bmad-deep-recon` for cited answers to specific questions. In an interactive session you approve the plan first. Headless runs record assumptions and return a final JSON result. Both produce one `research-<topic>.md` report and a `claims.md` ledger, even when combining sources.
 
-## External research services
+## Choosing an input tool
 
-| Service | Use when |
-|---|---|
-| **Draft** | Generating an optimized prompt for the user's own deep-research tool (ChatGPT, Gemini, Perplexity). |
-| **Process** | Distilling an existing research report into a cited `research-<topic>.md` summary. |
-| **Run** | Running parallel web searches directly in this session when web access is available. |
+| Skill | Job |
+| --- | --- |
+| `bmad-shard-pro` | Losslessly split or TOC-index a huge document so agents navigate it without losing text. |
+| `bmad-distill` | Summarize a whole source (transcript, thread, memo, report) end-to-end into numbered, clickable-cited notes. |
+| `bmad-deep-recon` | Investigate specific questions across sources and verify the findings. |
 
-- Supports quick or deep passes, `"help me choose between A and B"` bake-offs (with weighted criteria, runner-up, and strongest counter-argument), and refreshing/deepening prior runs.
-- Keep loose ideas in `bmad-forge-idea` first before spending research turns.
+## Sources and services
 
-## Codebase & git-history research
+- **Codebase:** investigates a repository at a pinned git commit (`path:line (symbol) @ sha`), traces `why` questions through git history (`sha "subject" #pr`), and proposes historical ADRs only with user approval.
+- **Local corpus:** indexes massive books, PDFs/DOCX, markdown/sharded folders, research reports, and datasets (CSV/JSON/JSONL/SQLite) without loading raw inputs whole into context, running read-only queries and citing exact locations or queries.
+- **Web (or mixed):** searches live web and search MCPs using universal claim-class freshness windows and two-source verification rules, with optional `Draft` prompts for external deep-research tools, factual `Select` comparison matrices, and `Refresh`/`Deepen` lifecycle updates.
 
-- When the target is a repository, researchers receive only factual questions (never the feature goal) so they report how code actually works at the current commit, cited to files, lines, and commits without prescribing changes.
-- Surprising, hard-to-reverse decisions uncovered in history are offered as ADRs (`adr-<slug>.md`) written only on user approval.
+All recon reports state verified facts, contradictions, and open questions without recommendations so decisions stay with the reader.
+
+## Scope and effort
+
+Trace internal references, call paths and joins within the plan. Following a cited external source requires explicit permission and stops after one hop. Resume reuses the existing brief, ledger and completed sections.
+
+Use `bmad-customize` to set `workflow.preset` to `quick`, `standard` or `deep`. Quick limits web research to 10 distinct sources and 20 calls overall and handles the default editorial review inline. Override `file_budget` for code or corpus analysis, `history_budget` for Git history, and `report_template` for Markdown output.
+
+For scripted runs, `recon_kit.py inventory --exclude` accepts absolute and repository-relative paths. Use `log --stdin` with literal input to preserve currency and quoted text. The `citations` command flags temporary grounding redirects so readers can follow links to the publisher.
