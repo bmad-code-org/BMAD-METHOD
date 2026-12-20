@@ -7,7 +7,7 @@ related: [bmad-shard-pro/shard-pro, bmad-deep-recon/research]
 
 # Distilling Source Material
 
-Give `bmad-distill` one or more sources for a concise account of the entire selection. Each numbered point links to an original passage. A reviewer checks fidelity, including qualifications, corrections and conditional offers. Automated checks catch broken paths and invalid line ranges.
+Give `bmad-distill` one or more sources for a concise account of the entire selection. Each numbered point links to an original passage. Distill numbers text originals and shows reviewers the exact lines cited for each point. Reviewers check whether those passages support the claim, including qualifications, corrections and conditional offers. Automated checks catch broken paths, invalid ranges and citations to blank lines or Markdown headings alone.
 
 Use `bmad-deep-recon` to investigate specific factual questions. Use `bmad-shard-pro` to preserve every word and make a long document navigable.
 

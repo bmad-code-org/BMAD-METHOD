@@ -35,4 +35,9 @@ Organize the note by the pyramid principle so a reader can take it in top-down a
 - **Unsettled points:** Mark a disagreement, ambiguity or open question inline (`Unsettled: ...`) when resolving it could change a conclusion, obligation, deadline or next action. Preserve lesser qualifications in the source note. Reassess materiality at each synthesis level.
 - **Quotes:** Quote verbatim where exact wording carries weight (commitments, customer language).
 - **Fetched sources:** Record the original URL in frontmatter. Use the saved local copy for citations and review.
-- **Clickable citations:** In every point, link a short, descriptive phrase to the supporting passage in the original file, even in a synthesis. Use a Markdown link relative to the note (`[phrase](<path#L23>)`, `[phrase](<path#L23-L29>)` or `[phrase](<path>) 00:12:40`). For extracted text, cite the original page, section, or timestamp. Use `#L` only for line numbers in the original.
+
+## Cite original passages
+
+Read text originals with `uv run "{skill-root}/scripts/verify_notes.py" --numbered "<source>"`. For chunks add `--lines FIRST LAST` (inclusive). Copy the returned line labels, which count blank lines and frontmatter.
+
+In every numbered point, link descriptive phrases to the smallest passages supporting the entire claim, including conditions and exceptions. Cite each contributing original even in a synthesis. Use paths relative to the note, e.g. `[phrase](<path#L23>)` or `[phrase](<path#L23-L29>)`. For extracted material link the original with its page, section or timestamp, e.g. `[phrase](<path>) 00:12:40`. Never cite extraction line numbers.

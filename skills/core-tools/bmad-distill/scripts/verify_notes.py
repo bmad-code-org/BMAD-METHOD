@@ -9,6 +9,8 @@ import argparse
 import json
 import re
 import sys
+from functools import lru_cache
+from itertools import islice
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -44,16 +46,25 @@ def originals(note, seen, forbidden):
                 yield permanent((note.parent / source).resolve(), forbidden)
 
 
-def check_target(note, href, counts, forbidden):
+def source_lines(path, start=1, end=None):
+    with path.open(encoding="utf-8-sig") as stream:
+        return [line.rstrip("\n") for line in islice(stream, start - 1, end)]
+
+
+LAYOUT = re.compile(r"#{1,6}(?:\s.*)?|[-=*_`~]{3,}|\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?")
+
+
+def check_target(note, href, read_lines, forbidden):
     url = urlsplit(href)
     if url.scheme in ("http", "https", "mailto"):
-        return None
+        return None, None
     path = Path(unquote(url.path))
     if url.scheme or url.netloc or path.is_absolute():
         raise ValueError("non_relative_path")
     if not url.path:
-        return None
+        return None, None
     target = permanent((note.parent / path).resolve(strict=True), forbidden)
+    passage = None
     if url.fragment.startswith("L") and re.match(r"L(?:\d|$|[-+])", url.fragment):
         match = LINES.fullmatch(url.fragment)
         if not match:
@@ -63,19 +74,25 @@ def check_target(note, href, counts, forbidden):
             raise ValueError("invalid_line_range")
         if target.suffix.lower() in EXTRACT | MEDIA:
             raise ValueError("non_text_line_anchor")
-        if target not in counts:
-            with target.open(encoding="utf-8-sig") as file:
-                counts[target] = sum(1 for _ in file)
-        if end > counts[target]:
-            raise ValueError(f"line_out_of_range (available {counts[target]})")
-    return target if target.is_file() else None
+        lines = read_lines(target)
+        if end > len(lines):
+            raise ValueError(f"line_out_of_range (available {len(lines)})")
+        passage = lines[start - 1 : end]
+        if not any(line.strip() for line in passage):
+            raise ValueError("empty_passage")
+        if target.suffix.lower() in {".md", ".mdx", ".markdown"} and all(
+            LAYOUT.fullmatch(line.strip()) for line in passage if line.strip()
+        ):
+            raise ValueError("layout_only")
+    return (target if target.is_file() else None), passage
 
 
-def verify(note: Path, forbidden=(), seen=None, counts=None, selected=None):
+def verify(note: Path, forbidden=(), seen=None, selected=None, evidence=False):
     errors = []
     result = {"note": str(note), "citations": 0, "points": 0, "unsettled": 0, "errors": errors}
-    if counts is None:
-        counts = {}
+    read_lines = lru_cache(maxsize=4)(source_lines)
+    if evidence:
+        result["evidence"] = []
     try:
         if seen is None:
             seen = {}
@@ -103,7 +120,7 @@ def verify(note: Path, forbidden=(), seen=None, counts=None, selected=None):
                     errors.append({"line": line, "code": "unclosed_fence"})
             if token.type != "inline":
                 continue
-            cited = False
+            citations = []
             visible = ""
             for child in token.children or []:
                 if child.type in ("text", "html_inline"):
@@ -112,7 +129,7 @@ def verify(note: Path, forbidden=(), seen=None, counts=None, selected=None):
                     continue
                 href = child.attrs["href" if child.type == "link_open" else "src"]
                 try:
-                    target = check_target(note, href, counts, forbidden)
+                    target, passage = check_target(note, href, read_lines, forbidden)
                     if not target or child.type != "link_open":
                         continue
                     if selected is not None:
@@ -121,7 +138,7 @@ def verify(note: Path, forbidden=(), seen=None, counts=None, selected=None):
                         supported = remote or target in sources or any(target.is_relative_to(p) for p in folders)
                     if supported:
                         result["citations"] += 1
-                        cited = True
+                        citations.append({"target": href, "passage": passage})
                 except (OSError, ValueError, RuntimeError) as exc:
                     errors.append(
                         {
@@ -135,7 +152,9 @@ def verify(note: Path, forbidden=(), seen=None, counts=None, selected=None):
                 errors.append({"line": line, "code": "malformed_citation"})
             if POINT.match(token.content):
                 result["points"] += 1
-                if not cited:
+                if evidence:
+                    result["evidence"].append({"line": line, "point": token.content, "citations": citations})
+                if not citations:
                     errors.append({"line": line, "code": "uncited_point"})
         if not result["points"]:
             errors.append({"code": "no_numbered_points"})
@@ -150,12 +169,28 @@ def main():
     parser.add_argument(
         "--temporary", type=Path, action="append", default=[], help="forbidden extraction path or folder"
     )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--numbered", action="store_true", help="show original line numbers for a text file")
+    mode.add_argument("--evidence", action="store_true", help="show each point with its cited source lines")
+    parser.add_argument("--lines", type=int, nargs=2, metavar=("FIRST", "LAST"), help="inclusive slice for --numbered")
     args = parser.parse_args()
+    if args.numbered:
+        start, end = args.lines or (1, None)
+        if len(args.notes) != 1 or start < 1 or (end is not None and end < start):
+            parser.error("expected one source and a valid line range")
+        try:
+            lines = source_lines(args.notes[0], start, end)
+        except (OSError, ValueError, OverflowError) as exc:
+            parser.error(str(exc))
+        print(json.dumps({f"L{i}": line for i, line in enumerate(lines, start)}, ensure_ascii=False))
+        return 0
+    if args.lines:
+        parser.error("--lines requires --numbered")
     paths = dict.fromkeys(p for item in args.notes for p in (sorted(item.rglob("*.md")) if item.is_dir() else [item]))
     if not paths:
         parser.error("no notes found")
-    seen, counts = {}, {}
-    results = [verify(p, args.temporary, seen, counts) for p in paths]
+    seen = {}
+    results = [verify(p, args.temporary, seen, evidence=args.evidence) for p in paths]
     ok = all(not r["errors"] for r in results)
     totals = {k: sum(r.get(k, 0) for r in results) for k in ("body_bytes", "points", "citations", "unsettled")}
     print(json.dumps({"ok": ok, **totals, "notes": results}))

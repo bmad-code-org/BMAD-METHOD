@@ -19,10 +19,10 @@ class VerifyTests(unittest.TestCase):
         self.note = self.root / "note.md"
         self.header = "---\ntitle: Summary\ndescription: Short\ndistilled: 2026-01-02\nsource: raw notes.md\n---\n"
 
-    def check(self, body, ok=False):
+    def check(self, body, ok=False, *flags):
         self.note.write_bytes((self.header + body).encode())
         proc = subprocess.run(
-            [sys.executable, SCRIPT, self.note, "--temporary", self.root / "scratch"], capture_output=True
+            [sys.executable, SCRIPT, self.note, *flags, "--temporary", self.root / "scratch"], capture_output=True
         )
         self.assertEqual(proc.returncode, 0 if ok else 1, proc.stderr or proc.stdout)
         return json.loads(proc.stdout)
@@ -75,3 +75,40 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(sum(e["code"] == "uncited_point" for e in errors), 2)
         self.header = self.header.replace("raw notes.md", "scratch/page.txt")
         self.assertIn("temporary_path", self.check(body)["notes"][0]["errors"][0]["detail"])
+
+    def test_numbered_chunk_keeps_original_labels(self):
+        raw = self.root / "raw notes.md"
+        raw.write_bytes("---\r\ntitle: café\r\n---\r\n\r\nα\r\nβ\r\n".encode("utf-8-sig"))
+        proc = subprocess.run(
+            [sys.executable, SCRIPT, "--numbered", raw, "--lines", "4", "7"], capture_output=True, check=True
+        )
+        self.assertEqual(json.loads(proc.stdout), {"L4": "", "L5": "α", "L6": "β"})
+
+    def test_empty_and_layout_only_passages_even_beside_a_valid_link(self):
+        (self.root / "raw notes.md").write_bytes(b"# Decision\n \t\n| :--- | ---: |\n---\nApproved\n")
+        result = self.check(
+            "- **1.1** [fact](<raw notes.md#L4-L5>) [blank](<raw notes.md#L2>) [header](<raw notes.md#L1-L4>)"
+        )
+        self.assertEqual(result["citations"], 1)
+        self.assertEqual([e["code"] for e in result["notes"][0]["errors"]], ["empty_passage", "layout_only"])
+
+    def test_evidence_exposes_exact_targets_even_for_a_misplaced_link(self):
+        (self.root / "raw notes.md").write_bytes("Monday\r\n\r\nTuesday\r\n  if approved".encode("utf-8-sig"))
+        point = "**1.1** [Tuesday](<raw notes.md#L1>) [condition](<raw notes.md#L3-L4>)"
+        body = "- " + point
+        self.assertNotIn("evidence", self.check(body, True)["notes"][0])
+        evidence = self.check(body, True, "--evidence")["notes"][0]["evidence"]
+        self.assertEqual(len(evidence), 1)
+        self.assertEqual((evidence[0]["line"], evidence[0]["point"]), (7, point))
+        self.assertEqual(
+            evidence[0]["citations"],
+            [
+                {"target": "raw%20notes.md#L1", "passage": ["Monday"]},
+                {"target": "raw%20notes.md#L3-L4", "passage": ["Tuesday", "  if approved"]},
+            ],
+        )
+
+    def test_hash_line_in_plain_text_is_not_markdown(self):
+        (self.root / "log.txt").write_bytes(b"# 84 approved")
+        self.header = self.header.replace("raw notes.md", "log.txt")
+        self.check("- **1.1** [approved](log.txt#L1)", True)

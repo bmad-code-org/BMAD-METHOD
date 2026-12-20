@@ -1,9 +1,10 @@
-Run `uv run "{skill-root}/scripts/verify_notes.py" "<note>"` before review and after edits. Add `--temporary "<extraction folder>"` when applicable. Fix errors until exit 0 and use the final `unsettled` count at Finish.
+Run `uv run "{skill-root}/scripts/verify_notes.py" --evidence "<note>"` before review and after edits. Add `--temporary "<extraction folder>"` when applicable. Compare each point with the returned passages. If a detail is supported only elsewhere, correct the range, add a link or narrow the claim. Repeat until the passages support every point and the command exits 0. Use the final `unsettled` count at Finish.
 
 Replace `{prompt}` with the following brief. Use absolute paths and omit absent fields.
 
 > Read `{{ rendered("references/review.md") }}` in full and follow it.
 >
+> - `verifier` = `{skill-root}/scripts/verify_notes.py`
 > - `note` = `<note path>`
 > - `sources` = `<selected local files>`
 {% if workflow.purpose == "auto" %}

@@ -2,7 +2,9 @@
 
 Before opening `sources` or `source_notes`, read the note at `note` and flag any gaps that make it hard to follow on its own.
 
-If given `source_notes`, compare your assigned notes with the synthesis and spot-check original passages, especially effective dates, conditions and cross-group reversals. Otherwise, read every source file in full — in sequential chunks if a file exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes) — and check the note against it. Use `extracted_text` where supplied.
+Run `uv run "<verifier>" --evidence "<note>"`. For each assigned point, check that its exact passages support every detail, especially effective dates, conditions and reversals. Flag misplaced links even if the claim is true elsewhere. Check page, section and timestamp citations against the supplied material.
+
+If given `source_notes`, compare your assigned notes with the synthesis. Otherwise, read every source file in full — in sequential chunks if a file exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes) — and check the note against it. Use `extracted_text` where supplied.
 
 Leave files untouched. Ignore cosmetic preferences and equivalent wording. Return only concrete findings with exact locations in the note and, for fidelity issues, in the source. If none, return `No issues found.`
 {% if workflow.persistent_facts %}

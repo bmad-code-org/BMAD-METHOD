@@ -68,7 +68,7 @@ def plan(args, state):
     removed = sorted(old.keys() - sources.keys())
     changed = set()
     blocked = []
-    seen, counts = {}, {}
+    seen = {}
     for path, entry in nodes.items():
         source = entry.get("source")
         if Path(path).exists() and digest(Path(path)) != entry["digest"]:
@@ -76,7 +76,7 @@ def plan(args, state):
         if (
             path in blocked
             or not Path(path).exists()
-            or verify(Path(path), seen=seen, counts=counts)["errors"]
+            or verify(Path(path), seen=seen)["errors"]
             or state.get("budget") != args.threshold * 1000
             or state.get("settings") != settings
             or origins.get(source) != inv["origins"].get(source)
