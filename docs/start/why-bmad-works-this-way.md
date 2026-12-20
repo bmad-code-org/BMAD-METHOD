@@ -37,7 +37,9 @@ Automated builds always stop at `built` and never mark a ticket `done`. Only you
 
 ## Review Depth Follows the Stakes
 
-By default, `bmad-agent-dev` runs a `medium` two-pass fresh-context review scaled to change size, risk, and distinct subsystems (with `none` for throwaway work or external review loops, `low` for fast inline iteration, `high` for 4 parallel focused reviewers + 3-state verification + fresh gap sweep, customizable `[[workflow.review_levels]]`, and optional `review_model` / per-level `model` targets when supported). You can also run an independent `bmad-code-review` pass (`quick` or `thorough`) or your pull request review process on high-risk changes and large diffs. After a session, branch, or finished epic, `bmad-retrospective` turns real friction into better automated checks, cleaner `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, and `GLOSSARY.md` rules, and a leaner `AGENTS.md` (and records an epic verdict when wrapping up an epic).
+Both [Amelia's build review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) default to `medium`. Fresh reviewers read the code before seeing the author's intent so they can spot assumptions the author missed. Choose `low` for a small edit or `high` when a change crosses several systems and merits parallel checks from different perspectives.
+
+If your team runs an independent review on every PR, you can set Amelia's built-in review to `none` and keep her verification checks. You can also run `bmad-code-review` without a build to audit existing code.
 
 ## Research Reports What the Code Does
 

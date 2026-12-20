@@ -19,10 +19,10 @@ why = "Skip skill overhead."
 
 [[routes]]
 kind = "entry"
-when = "1 story, bugfix, feature, refactor/debug/test, or auto/orchestrate"
+when = "Story, feature, bugfix, refactor, debug, test or address PR comments"
 recommend = "bmad-agent-dev"
 alt = ["bmad-agent-po (backlog/)"]
-why = "Quick spec, direct/orchestrated build, verify, review (interactive/auto)."
+why = "Quick spec, build, verify, review (auto/orchestrate)."
 topic = "method/implementation-skills"
 
 [[routes]]
@@ -83,7 +83,7 @@ topic = "method/ticketing-and-epics"
 kind = "state"
 when = "Refined/ready stories exist"
 recommend = "bmad-agent-dev"
-why = "Fresh chat per story or ORCHESTRATE epic (interactive/auto)."
+why = "Fresh chat per story or ORCHESTRATE epic."
 topic = "method/implementation-skills"
 
 [[routes]]
@@ -97,8 +97,15 @@ topic = "method/working-in-an-organization"
 kind = "state"
 when = "All epic stories built, done, or dropped"
 recommend = "bmad-retrospective"
-why = "Tighten checks/rules/context from lessons, record epic verdict, then Sofia closes the epic."
+why = "Improve checks and rules, record a verdict, then Sofia closes the epic."
 topic = "method/validation-skills"
+
+[[routes]]
+kind = "intent"
+when = "Review PRs or changes, audit existing code"
+recommend = "bmad-code-review"
+why = "Verify issues and offer fixes."
+topic = "method/review-choices"
 
 [[routes]]
 kind = "intent"

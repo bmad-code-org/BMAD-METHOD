@@ -25,7 +25,7 @@ Start a fresh chat with [Amelia, Developer](../agents/amelia-dev.md) (`bmad-agen
 | Orchestrate a large story, multi-story sequence, or epic via fresh workers/worktrees | `bmad-agent-dev` (`ORCHESTRATE`) | [Build a Change](./build-a-change.md) |
 | Run ready stories unattended (`auto` mode) | `bmad-agent-dev` (`auto`) | [Autonomous Development Loops](./autonomous-development-loops.md) |
 | Repro-first debugging, safe refactoring, or post-build diff cleanup | `bmad-agent-dev` (`DEBUG` / `REFACTOR` / `SIMPLIFY`) | [Amelia, Developer](../agents/amelia-dev.md) |
-| Run a standalone code review of a story, PR, or branch | `bmad-code-review` | [Review a Change](./review-a-change.md) |
+| Review a PR or built story, recheck fixes, or audit existing code | `bmad-code-review` | [Review a Change](./review-a-change.md) |
 | Understand a change or unfamiliar code block by block | `bmad-walkthrough` | [Walk Through a Change](./walk-through-a-change.md) |
 | Add black-box E2E, API, or browser test coverage | `bmad-agent-dev` (`TEST`) or TEA | [Test Completed Work](./test-completed-work.md) |
 

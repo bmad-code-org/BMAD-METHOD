@@ -165,6 +165,8 @@ If you update manually with `npx bmad-method update` or `npx skills update`, run
 
 For plugin-managed installs from `bmad-plugins`, update through your coding tool's plugin manager and then run `bmad setup` (or `/bmad-core-tools:bmad setup` in Claude Code) to refresh `_bmad/`. `bmad setup` defers plugin updates to the marketplace and does not overwrite plugin-managed copies.
 
+If you customized standalone code review in 7.2, [check your review overrides](../build/review-a-change.md#update-review-settings-from-72) before the first run. Older lens tables can prevent the skill from starting.
+
 :::caution[Upgrading from BMad v6?]
 For what changed and how to migrate, see [Upgrade from BMad v6](./upgrade-from-v6.md). Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. To stay on or update an existing v6.12 install without upgrading, run `npx bmad-method@6 install`. Once you install the v7 skills and run `/bmad setup`, the `bmad` agent automatically detects legacy v6 leftovers, stale configuration, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before removing old traces or migrating your planning artifacts into the v7 ticket tree. Documentation for the legacy v6 line stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12).
 :::
