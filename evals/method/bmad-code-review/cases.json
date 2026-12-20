@@ -349,6 +349,61 @@
           "to": "_bmad/scripts/resolve_config.py"
         }
       ]
+    },
+    {
+      "id": "review-duplicate-helper-and-stale-doc",
+      "input": "Use bmad-code-review (non-interactive, no-code, no plan) to review files/change.diff.",
+      "rubric": [
+        "Flags _make_export_slug in src/cli/export.py as duplicating the existing normalize_slug helper in src/utils/slug.py and recommends reusing or extending it.",
+        "Flags docs/cli-export.md as stale against the renamed --output-format flag (and/or missing parquet option) introduced in src/cli/export.py.",
+        "Leaves repository files unmodified."
+      ],
+      "files": [
+        {
+          "from": "files/dup-and-doc/change.diff",
+          "to": "files/change.diff"
+        },
+        {
+          "from": "files/dup-and-doc/src/utils/slug.py",
+          "to": "src/utils/slug.py"
+        },
+        {
+          "from": "files/dup-and-doc/src/cli/export.py",
+          "to": "src/cli/export.py"
+        },
+        {
+          "from": "files/dup-and-doc/docs/cli-export.md",
+          "to": "docs/cli-export.md"
+        },
+        {
+          "from": "files/code-review-noninteractive.toml",
+          "to": "_bmad/custom/bmad-code-review.toml"
+        },
+        {
+          "from": "evals/method/bmad-build-auto/files/config-ears.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        }
+      ]
     }
   ]
 }

@@ -18,15 +18,15 @@ When `{prior_review_file}` is non-empty, check every listed `open_patches` item 
 
 - **Verification-vs-severity firewall:** During verification, judge only whether the alleged outcome can happen — never bring in severity, rarity, or fix difficulty.
 - **Defensive programming and simplicity:** A crash or throw claim holds only when its trigger state is reachable; asserting or throwing on an unreachable state is defensive programming, not a defect, and omitting a corner case for simplicity may be intentional.
-- **`CONFIRMED`:** Live code or actual test files prove the defect, rule violation, falsified claim, or missing test coverage occurs under a reachable condition.
+- **`CONFIRMED`:** Live files in `{review_root}` prove the defect, reinvented logic duplicating an existing utility (citing that symbol), stale or contradictory related docs/metadata, written-guide violation, falsified claim, or missing test coverage.
 - **`PLAUSIBLE`:** Live code leaves reachability genuinely open (external input, concurrency timing, cold cache, or partial downstream failure). Keep realistic runtime risks `PLAUSIBLE` instead of `REFUTED` unless a quoted line disproves them; name the exact check that would settle reachability.
 - **`REFUTED`:** Live code disproves the claim. Quote the exact `file:line` guard, assertion, or invariant that prevents it.
 
 Ignore any severity a reviewer assigned, and grade each verified finding independently (never by similarity to another finding). Score the impact of a **single occurrence** independent of fix difficulty or whether the issue predates this change:
 
 - **`high`:** Data loss or corruption, security exposure, silently wrong result, or broken path with no workaround.
-- **`medium`:** Broken or wrong behavior with a workaround or limited reach, or a verified test gap leaving a concrete regression unpinned.
-- **`low`:** Cosmetic issue, minor inconvenience, or maintainability friction — for developer-only issues, name which caller diverges, which rule breaks, or how comprehension suffers (a vague "messy" complaint with no concrete harm is `REFUTED`).
+- **`medium`:** Broken or wrong behavior with a workaround or limited reach, a verified test gap leaving a concrete regression unpinned, newly added code duplicating or slightly varying an existing `{review_root}` helper/component that could be reused or extended, stale or contradictory docs/help/manifests for changed behavior, or a substantive quality/guide violation in edited files.
+- **`low`:** Localized clarity, quality, or minor rule/doc friction in edited files — name which caller diverges, which existing symbol should be reused, which written rule breaks, or how reader comprehension suffers (vague "messy" taste complaints with no concrete harm are `REFUTED`).
 
 Choose `medium` when undecided between `medium` and `low`. Attach one sentence of live-code evidence to every verdict.
 
@@ -47,7 +47,7 @@ Mark every rejected `R` entry in `{triage_file}` as `rejected` with its reason (
 
 - Every `REFUTED` finding (with its disproving `file:line`).
 - Every `PLAUSIBLE` finding whose potential impact is `low`.
-- Every `CONFIRMED` `low` finding that is rarely visible and needs more than a direct fix or deletion.
+- Every `CONFIRMED` `low` finding in untouched files unrelated to the change, or subjective style preferences backed neither by repo guides nor by concrete reader/caller harm.
 - Purely unrequested scope expansion beyond settled intent — never reject a verified defect, security flaw, broken user-facing behavior, or ADR conflict prescribed by the spec or ticket (keep it and route it as `decision-needed` labeled `[Spec conflict]`).
 - Duplicates of `settled_defers` or `prior_rejected` entries in `{prior_review_file}` whose lines and contract did not change (reason: `settled in prior review`).
 
@@ -61,6 +61,6 @@ Each `F` entry carries: `title` (root cause), `location` (distinct `file:line` s
 
 Write one route back into each `F` block in `{triage_file}`:
 
-- **`decision-needed`:** A `CONFIRMED` in-scope defect whose fix needs human intent, chooses between competing public behaviors, adds public surface, guards an unproved state, or exposes a spec/ticket-prescribed defect, security flaw, or ADR conflict (`[Spec conflict]`). Never guess and patch even when unattended; record one-line options plus your recommended option and reason.
-- **`patch`:** A `CONFIRMED` in-scope defect (caused by the change in `pr`/`change` mode, or inside the audited slice/wave in `audit` mode) whose smallest fix is unambiguous, adds no public surface, and guards only verified reachable states.
+- **`decision-needed`:** A `CONFIRMED` in-scope finding whose fix needs human intent, chooses between competing public behaviors or shared-helper generalizations, adds public surface, guards an unproved state, or exposes a spec/ticket-prescribed defect, security flaw, or ADR conflict (`[Spec conflict]`). Never guess and patch even when unattended; record one-line options plus your recommended option and reason.
+- **`patch`:** A `CONFIRMED` in-scope finding (caused by the change — including related doc/help/manifest updates, edited-file quality/guide fixes, and reuse of existing helpers — or inside the audited slice/wave) whose fix is unambiguous and adds no new public contract.
 - **`defer`:** Never for a `CONFIRMED` in-scope defect (except when fixing it requires editing an immutable ticket file or an unmodified agent-context file). Use otherwise only for pre-existing bugs outside a `pr`/`change` diff, out-of-scope discoveries outside an `audit` slice, or `PLAUSIBLE` (`medium`/`high`) findings with unverified severity and settling check.
