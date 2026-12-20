@@ -170,6 +170,9 @@ class IntegrityTests(unittest.TestCase):
             "if sys.argv[1] == 'log': Path('log.txt').write_text('ok')\n"
             "if sys.argv[1] == 'edit': p.write_text('edited')\n"
             "if sys.argv[1] == 'delete': p.unlink()\n"
+            "if sys.argv[1] == 'move':\n"
+            "    import subprocess\n"
+            "    subprocess.run(['git', 'mv', 'notes.md', 'moved.md'], check=True)\n"
         )
         write(self.harness, json.dumps({"command": [sys.executable, "-c", script, "{prompt}"]}))
         files = [{"from": "fixtures/notes.md", "to": "notes.md"}]
@@ -185,9 +188,18 @@ class IntegrityTests(unittest.TestCase):
             "log": [True, False, True, False, False],
             "edit": [False, False, True, False, False],
             "delete": [False, False, False, True, True],
+            "move": [False, False, False, True, False, True, True],
         }
-        write(self.cases, json.dumps([dict(id=k, input=k, files=files, checks=checks) for k in expected]))
+        move_checks = [{"type": "glob_not_exists", "pattern": "notes.*"}, {"type": "file_exists", "path": "moved.md"}]
+        trials = [
+            dict(id=k, input=k, files=files, checks=checks + (move_checks if k == "move" else [])) for k in expected
+        ]
+        write(self.cases, json.dumps(trials))
         root = self.start("--read-only", "--workers", "1")
+        timing = json.loads((root / "skill/move/timing.json").read_text(encoding="utf-8"))
+        self.assertEqual(timing["status"], "ok")
+        self.assertCountEqual(timing["workspace_mutations"], ["notes.md", "moved.md"])
+        self.assertEqual(timing["workspace_deletions"], ["notes.md"])
         # Neither the edited file nor the unrelated log should be judged against a later fixture revision.
         write(self.root / "fixtures/notes.md", "edited")
         self.assertEqual(run_grader(str(root), "--tier0-only", "--project-root", str(self.root)).returncode, 0)

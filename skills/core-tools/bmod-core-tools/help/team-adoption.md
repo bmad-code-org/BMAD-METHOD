@@ -41,5 +41,3 @@ Choose how `_bmad/` maps to your repositories; installed skills can live in any 
 - **Out-of-tree worktrees:** Linked git worktrees automatically resolve their main checkout's `_bmad/` via git `commondir` (and fall back read-only to main-checkout `*.user.toml` files).
 - **Standalone opt-out:** Set `core.standalone = true` in a repo's `_bmad/config.toml`, `_bmad/custom/config.toml`, or `config.user.toml` (or pass `--no-workspace`) to block outer workspace inheritance cleanly.
 - **Harness skill placement:** Harnesses that stop skill discovery at `.git` (such as Antigravity) will not load skills placed only above sibling repos; install skills user-globally or inside each repo instead, separate from `_bmad/`.
-
-To check whether an override matters, use `bmad-eval` when installed. Compare the same task with and without that setting, check a sibling that should be unaffected, then apply approved edits through `bmad-customize`.

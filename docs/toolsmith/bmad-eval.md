@@ -103,7 +103,7 @@ Compare the effective settings with one source entry removed in a private copy. 
 
 ## What Keeps a Run Clean
 
-A fresh workspace and home reduce carryover. The CLI can still reach files, services and forwarded settings available to its account. Use synthetic memory, approved fixtures and a suitable sandbox. For independent single-turn questions, `--read-only` can reuse warm workspaces and home directories. It checks for writes after execution. An unrelated write can fail `no_workspace_mutations` while an untouched input still passes `file_unchanged`. Use fresh runs for comparing overrides and multi-turn sessions.
+A fresh workspace and home reduce carryover. The CLI can still reach files, services and forwarded settings available to its account. Use synthetic memory, approved fixtures and a suitable sandbox. For independent single-turn questions, `--read-only` can reuse warm workspaces and home directories. It checks for writes after execution. An unrelated write can fail `no_workspace_mutations` while an untouched input still passes `file_unchanged`. A rename counts as removing the original path and creating the new one. Use fresh runs for comparing overrides and multi-turn sessions.
 
 ## Which Tool Runs It
 

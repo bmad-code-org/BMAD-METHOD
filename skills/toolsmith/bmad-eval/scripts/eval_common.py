@@ -864,22 +864,17 @@ def _run_git(args: list[str], *, env: dict[str, str]) -> subprocess.CompletedPro
     return proc
 
 
+# Track each affected path. A rename must report both the old path and the new file.
+_STATUS_ARGS = ("status", "--porcelain=v1", "-uall", "-z", "--ignored", "--no-renames")
+
+
 def _parse_git_status_z(raw: bytes) -> list[tuple[str, str]]:
-    """Parse `git status --porcelain -z` into `(xy, path)` entries."""
-    chunks = raw.split(b"\0")
-    entries: list[tuple[str, str]] = []
-    idx = 0
-    while idx < len(chunks):
-        chunk = chunks[idx]
-        idx += 1
-        if len(chunk) < 4:
-            continue
-        xy = chunk[:2].decode("ascii", errors="replace")
-        path_str = chunk[3:].decode("utf-8", errors="replace")
-        if "R" in xy or "C" in xy:
-            idx += 1
-        entries.append((xy, path_str))
-    return entries
+    """Each NUL-delimited record from _STATUS_ARGS contains one status and one path."""
+    return [
+        (chunk[:2].decode("ascii", errors="replace"), chunk[3:].decode("utf-8", errors="replace"))
+        for chunk in raw.split(b"\0")
+        if len(chunk) >= 4
+    ]
 
 
 class CleanRoomPool:
@@ -933,7 +928,7 @@ class CleanRoomPool:
             _run_git(_git_cmd(cwd, "add", "-A"), env=g_env)
             _run_git(_git_cmd(cwd, "commit", "-qm", "baseline", "--allow-empty"), env=g_env)
             sha = _run_git(_git_cmd(cwd, "rev-parse", "HEAD"), env=g_env).stdout.decode("utf-8").strip()
-            st = _run_git(_git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"), env=g_env)
+            st = _run_git(_git_cmd(cwd, *_STATUS_ARGS), env=g_env)
             ignored = frozenset(p for xy, p in _parse_git_status_z(st.stdout) if xy == "!!")
         except Exception:
             shutil.rmtree(cwd, ignore_errors=True)
@@ -980,7 +975,7 @@ class CleanRoomPool:
 
             g_env = git_clean_env()
             st = subprocess.run(
-                _git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"),
+                _git_cmd(cwd, *_STATUS_ARGS),
                 capture_output=True,
                 env=g_env,
             )
