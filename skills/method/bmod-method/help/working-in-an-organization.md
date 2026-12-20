@@ -31,7 +31,9 @@ Each artifact has one owning agent so downstream specs never conflict silently (
 
 ## Enforcing coding standards & `DESIGN.md`
 
-- **Coding standards & gates:** Keep `AGENTS.md` short for mandatory always-on build rules (`bmad-project-context`), keep build-time guides in `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, and `docs/adr/` and review-time standards in `REVIEW.md`, `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md`, and `CONTRIBUTING.md` (loaded during review, not when `review=none`; put mandatory build-time rules in `AGENTS.md` or `agent.persistent_facts`). Wire extra team review checks into `workflow.extra_review_lenses` (and standing context into `agent.persistent_facts`) in `_bmad/custom/bmad-agent-dev.toml`, and `workflow.quick_lenses` / `workflow.thorough_lenses` (and `workflow.persistent_facts`) in `_bmad/custom/bmad-code-review.toml` (`core-tools/team-adoption`), and enforce lint, test, and suppression checks via `.pre-commit-config.yaml`/CI.
+- Keep mandatory build rules in a short `AGENTS.md`. Link build guides such as `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md` and `docs/adr/`. Enforce automated checks in pre-commit or CI.
+- Put review priorities in `REVIEW.md` and conventions in `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md` or `CONTRIBUTING.md`. With a Git baseline, reviewers use the earlier version of rules changed in the diff.
+- Customize `bmad-agent-dev` and `bmad-code-review` separately. Both accept `workflow.extra_review_lenses` and `workflow.review_levels`. Use `agent.persistent_facts` for Amelia and `workflow.persistent_facts` for standalone review.
 - **Faithful `DESIGN.md` builds:** Attach `DESIGN.md`, `EXPERIENCE.md`, and mockups as `companions:` on the initiative/epic via Sofia's reconcile pass, and let Sofia cite the relevant paths in each UI story's `context:` when slicing. `bmad-agent-dev` reads the story's `context:` contracts directly alongside repo-native `DESIGN.md` on UI edits.
 
 ## Multi-team, multi-app & sign-off gates

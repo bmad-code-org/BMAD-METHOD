@@ -340,7 +340,7 @@
   },
   {
     "query": "process this meeting transcript into notes",
-    "expect": "bmad-ingest"
+    "expect": "bmad-distill"
   },
   {
     "query": "this design doc is 4000 lines, make it easier for agents to navigate",

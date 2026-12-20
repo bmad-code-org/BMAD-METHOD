@@ -51,6 +51,20 @@ def write_files(root: Path, files: dict[str, str]) -> None:
 
 
 class CheckSkillTest(unittest.TestCase):
+    def test_older_validator_cannot_certify_an_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "catalog" / "acme-one"
+            write_files(skill, {"SKILL.md": "---\nname: acme-one\ndescription: 'One. Use when testing.'\n---\nBody.\n"})
+            write_files(
+                root,
+                {"bmad/scripts/validate_manifests.py": "import argparse\nargparse.ArgumentParser().parse_args()\n"},
+            )
+            code, report, _ = run(skill, "--installed", "--root", root)
+            self.assertEqual(code, 1)
+            self.assertFalse(report["ready"])
+            self.assertIn("update BMad core", report["bmod_validation"]["output"])
+
     def test_draft_is_not_ready_and_orphan_cannot_ship(self):
         with tempfile.TemporaryDirectory() as td:
             folder = Path(td) / "bmad-demo"

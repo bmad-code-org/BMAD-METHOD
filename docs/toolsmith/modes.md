@@ -101,4 +101,4 @@ Validate reports anything that would stop a skill or module from installing, loa
 Validate skills/acme-release-notes.
 ```
 
-Smithy reports what was checked and what remains untested. Draft validation permits marked placeholders. Source validation checks structure, references, manifests and customization. For an installed catalog use `check_skill.py <flat-root> --installed`. Run trusted tests in a disposable copy. Verify setup and actual invocation separately. An old-format module points to [migrate](migrate-an-old-module.md).
+Smithy reports what was checked and what remains untested. Draft validation permits marked placeholders. Source validation checks structure, references, manifests and customization. For an installed catalog use `check_skill.py <flat-root> --installed`. If the validator rejects `--installed`, update BMad core alongside Toolsmith and retry. Run trusted tests in a disposable copy. Verify setup and actual invocation separately. An old-format module points to [migrate](migrate-an-old-module.md).

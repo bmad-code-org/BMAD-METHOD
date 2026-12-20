@@ -8,9 +8,9 @@ skills = [
   "bmad-brainstorming",
   "bmad-customize",
   "bmad-deep-recon",
+  "bmad-distill",
   "bmad-facilitate",
   "bmad-forge-idea",
-  "bmad-ingest",
   "bmad-party-mode",
   "bmad-review",
   "bmad-shard-pro",
@@ -59,7 +59,7 @@ tour_highlights = [
   { skills = ["bmad-advanced-elicitation"], text = "**Deep Critique (Advanced Elicitation)** — push any draft or plan harder with named methods like Pre-Mortem, Red Team, First Principles, or Socratic questioning" },
   { skills = ["bmad-review"], text = "**Multi-Lens Review** — run independent parallel reviewers over any diff, PR, or document to catch blind spots and edge cases" },
   { skills = ["bmad-deep-recon"], text = "**Deep Recon** — cited web, market, competitor, and codebase research grounded in verifiable sources" },
-  { skills = ["bmad-ingest", "bmad-shard-pro"], text = "**Ingest & Shard** — distill messy transcripts and dumps into cited notes, or split oversized docs cleanly for AI agents" },
+  { skills = ["bmad-distill", "bmad-shard-pro"], text = "**Distill & Shard** — distill messy transcripts and dumps into condensed notes, or split oversized docs cleanly for AI agents" },
 ]
 
 # Asked by `bmad setup`. Skills read the answer as modules.core-tools.design_system.

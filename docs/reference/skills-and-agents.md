@@ -121,7 +121,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` uses its own configurable review levels (`none`, `low` inline two-pass, `medium` scaled fresh two-pass subagents, `high` 4 parallel focused reviewers + 3-state verification + post-fix gap sweep) and `bmad-code-review` uses dedicated review lenses; see [Review a Change](../build/review-a-change.md).
+`bmad-facilitate` uses the editorial lenses (`structure` and `prose`) when finalizing thorough document runs. [Amelia's built-in review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) each have their own reviewers and settings.
 :::
 
 ### bmad-customize
@@ -172,17 +172,11 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 **Output:** A main index file, verified shards, and the frozen original in `.source/` (or an updated contents table in place).
 
-### bmad-ingest
+### bmad-distill
 
-Condenses sprawling source material (transcripts, threads, voice memos, or long documents) into concise notes you can pass to the next session without blowing up its context window.
+Condenses whole transcripts, threads, reports and collections into numbered notes linked to the original passages. Mixed collections bring decisions and outstanding actions to the front of the overview. For targeted factual research use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
 
-- Core Tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`.
-- BMad Method adds `standup`, `retrospective`, `sprint-review`, `discovery-workshop`, and `user-interview`.
-- Teams can add, replace, or extend templates under `_bmad/custom/ingest-templates/`, configured template libraries, or module `ingest-templates/` folders.
-
-See [Ingest Templates](./ingest-templates.md) for every shipped template and its output structure.
-
-**Output:** The unchanged source in `{output_folder}/raw/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one united note alongside the per-source notes when ingesting two or more sources.
+Large collections can include intermediate summaries. You can [resume or update the collection](../tips/large-input-ingest-and-single-file-indexing.md#update-a-collection) without rewriting unchanged notes.
 
 ## BMad Method Workflow Skills
 
@@ -191,7 +185,7 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
-| `bmad-code-review` | Review code changes in `quick` or `thorough` mode and triage findings | [Review a Change](../build/review-a-change.md) |
+| `bmad-code-review` | Review a PR or change, verify prior fixes, or audit existing code at `low`, `medium` (default), or `high` depth. Apply verified patches or get a handoff. | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
 | `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
 | `bmad-build` | Deprecated interactive build compatibility alias for explicit by-name or wrapper invocation (use `bmad-agent-dev` for new sessions) | [Build a Change](../build/build-a-change.md) |

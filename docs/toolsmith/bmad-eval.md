@@ -97,7 +97,7 @@ Because single-skill trigger evals stage only one skill, run **matrix** mode to 
 
 Ask “My reviews got shorter. Is my personal override masking the team rule? Test the smallest fix without editing the skill.”
 
-Start with an inspection. A team rule setting `workflow.review` to `high` can lose to a personal `low`. A repeated instruction in `persistent_facts` can appear twice because ordinary lists append. Neither result shows whether your reviews are better.
+Start with an inspection. If the project lacks the required customization helpers, update BMad core and rerun `bmad setup`. A team rule setting `workflow.review` to `high` can lose to a personal `low`. A repeated instruction in `persistent_facts` can appear twice because ordinary lists append. Neither result shows whether your reviews are better.
 
 Compare the effective settings with one source entry removed in a private copy. Use the same skill and examples on each side. Try a real defect, a clean example and an explicit request for a quick review. Compare missed defects, false alarms, time and unintended writes. If no decision improves, keeping the settings is a valid result. If an edit helps, ask `bmad-customize` to apply it and repeat the check after updating the module. See the [plan and commands](../reference/eval-format.md#customization-plans).
 

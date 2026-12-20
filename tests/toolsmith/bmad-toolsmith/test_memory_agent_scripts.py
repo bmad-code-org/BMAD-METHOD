@@ -215,7 +215,9 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         res = run(self.wake, self.project, "--pulse")
         self.assertEqual("MODE: DISABLED", res.stdout.strip())
         self.assertNotIn("===== PULSE.md =====", res.stdout)
-        (self.sanctum / "PULSE.md").write_text("---\nenabled: true\n---\n# Pulse\n\ntend\n", encoding="utf-8")
+        (self.sanctum / "PULSE.md").write_text(
+            "---\nenabled: true\n---\n# Pulse\n\nRead {project-root}/notes.md\n", encoding="utf-8"
+        )
         res = run(self.wake, self.project, "--pulse")
         self.assertIn("===== PULSE.md =====", res.stdout)
 
@@ -229,6 +231,10 @@ class MemoryAgentScriptsTest(unittest.TestCase):
             "---\nenabled: true\nquiet_start: nope\n---\ntend",
             "---\nenabled: true\nquiet_start: '00:00'\nquiet_end: '00:00'\n---\ntend",
             "---\nenabled: true\n---\n{what to do}",
+            "---\nenabled: true\n---\n{task}",
+            "---\nenabled: true\n---\n# Tasks\n{pulse-domain-tasks}",
+            "---\nenabled: true\n---\nRead the queue.\n{pulse-quiet-hours}",
+            "---\nenabled: true\n---\n{if-dominion}Read notes.{/if-dominion}",
         ):
             (self.sanctum / "PULSE.md").write_text(content)
             self.assertEqual(run(self.wake, self.project, "--pulse").stdout.strip(), "MODE: DISABLED", content)

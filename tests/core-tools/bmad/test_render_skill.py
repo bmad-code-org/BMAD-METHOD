@@ -801,13 +801,13 @@ class RenderSkillTests(unittest.TestCase):
             with self.subTest(name):
                 ws = self._workspace()
                 skill = self._skill(ws, name)
-                review = "medium" if name == "bmad-agent-dev" else "thorough"
+                review = "medium" if name == "bmad-agent-dev" else "high"
                 workflow = rs.render(ws.project, skill, assignments=[f"workflow.review={review}"])
                 snap = self._assert_rendered(workflow, ws.project, name)
                 expected = (
                     snap / "references" / "review-two-pass.md"
                     if name == "bmad-agent-dev"
-                    else snap / "review-prompts" / "edge-case-hunter.md"
+                    else snap / "references" / "review-high-protocol.md"
                 )
                 self.assertTrue(expected.is_file())
                 self.assertIn(expected.as_posix(), _markdown(snap))
@@ -1099,7 +1099,21 @@ class RenderSkillTests(unittest.TestCase):
 
     def test_review_layer_override_guard_and_empty_layer_halt(self):
         ws = self._workspace()
-        skill = self._skill(ws, "bmad-code-review")
+        skill = self._fixture_skill(
+            ws,
+            "\n".join(
+                [
+                    "[workflow]",
+                    'review = "thorough"',
+                    "[[workflow.thorough_lenses]]",
+                    'id = "blind-hunter"',
+                    'name = "Blind Hunter"',
+                    'instruction = "Inspect the diff."',
+                    "",
+                ]
+            ),
+            "{{ workflow.thorough_lenses }}\n",
+        )
         (ws.bmad / "custom" / f"{skill.name}.toml").write_text(
             "\n".join(
                 [
@@ -1115,7 +1129,7 @@ class RenderSkillTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        review = (rs.render(ws.project, skill).parent / "step-02-review.md").read_text(encoding="utf-8")
+        review = rs.render(ws.project, skill).read_text(encoding="utf-8")
         self.assertIn("Replacement (`blind-hunter`)", review)
         self.assertIn("Run only when: the replacement condition holds", review)
         self.assertIn("Run replacement review.", review)
@@ -1126,7 +1140,7 @@ class RenderSkillTests(unittest.TestCase):
             for layer in defaults["workflow"]["thorough_lenses"]
         )
         (ws.bmad / "custom" / f"{skill.name}.toml").write_text(disabled, encoding="utf-8")
-        review = (rs.render(ws.project, skill).parent / "step-02-review.md").read_text(encoding="utf-8")
+        review = rs.render(ws.project, skill).read_text(encoding="utf-8")
         self.assertIn("No active review layers. HALT", review)
 
     def test_non_empty_on_complete_override_reaches_both_interactive_and_auto_builds(self):

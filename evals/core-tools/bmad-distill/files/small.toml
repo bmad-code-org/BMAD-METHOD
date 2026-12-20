@@ -1,0 +1,4 @@
+[workflow]
+mode = "multi"
+size_threshold_kb = 1
+subagents = "none"

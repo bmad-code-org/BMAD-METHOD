@@ -90,7 +90,7 @@ A shipped name can help discovery. A name chosen at onboarding stays in `PERSONA
 
 ## Scheduled Check-Ins (Pulse)
 
-Pulse is optional. A scheduled invocation waits for completed setup and a nonempty `PULSE.md` with `enabled: true` in its frontmatter. Missing, disabled or incomplete instructions leave it idle. Optional `quiet_start` and `quiet_end` use quoted UTC times such as `"22:00"` and `"06:00"`. Agree on the tasks and schedule separately. Set `enabled: false` and remove the scheduler entry to stop. Older memory agents need a reviewed helper update and explicit settings to gain these checks.
+Pulse is optional. A scheduled invocation waits for completed setup and a nonempty `PULSE.md` with `enabled: true` in its frontmatter. The helper stays idle if the checklist is missing, disabled, blank or still contains Pulse template fields. Optional `quiet_start` and `quiet_end` use quoted UTC times such as `"22:00"` and `"06:00"`. Agree on the tasks and schedule separately. Set `enabled: false` and remove the scheduler entry to stop. Older memory agents need a reviewed helper update and explicit settings to gain these checks.
 
 | Agent | Example scheduled check-in tasks |
 | --- | --- |

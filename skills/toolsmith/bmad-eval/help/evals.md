@@ -32,4 +32,4 @@ Use `bmad-eval` to design tests, compare skill behavior or grade results. Inspec
 
 Use `bmad-customize` to add an owner section to an existing template and check the merged template. To assess the change, compare the same reviews with and without the new section. Did reviewers assign a real follow-up to the right owner, leave unknowns open and respect a request to stop?
 
-For skill overrides, inspect the team and personal layers, including matching rules. Stop on equivalent effective inputs. Compare both settings on the same skill and cases, including a healthy control. Show regressions and unmatched trials. Route approved changes to `bmad-customize`. Test template merges separately from skill overrides.
+For skill overrides, inspect the team and personal layers, including matching rules. If the resolver is outdated, refresh the project helpers with `bmad setup` after updating core. Stop on equivalent effective inputs. Compare both settings on the same skill and cases, including a healthy control. Show regressions and unmatched trials. Route approved changes to `bmad-customize`. Test template merges separately from skill overrides.

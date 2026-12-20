@@ -67,6 +67,17 @@ class CustomizationTests(unittest.TestCase):
         self.assertEqual(res.returncode, code, res.stderr + res.stdout[:500])
         return json.loads(res.stdout) if res.stdout else {}
 
+    def test_older_resolver_stops_before_running(self):
+        scripts = self.root / "previous"
+        write(scripts / "resolve_customization.py", "")
+        write(scripts / "config_utils.py", "")
+        write(self.root / "pair.json", json.dumps(self.plan))
+        self.args[self.args.index("--core-scripts") + 1] = str(scripts)
+        result = run(*self.args, "--inspect-only")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Update BMad core", result.stderr)
+        self.assertNotIn("AttributeError", result.stderr)
+
     def test_effective_sources_and_identical_arms(self):
         view = self.evaluate("--inspect-only")["inspection"]
         self.assertEqual(view["changed_keys"], ["workflow.review"])

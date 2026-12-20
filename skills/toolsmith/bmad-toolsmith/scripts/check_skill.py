@@ -2790,10 +2790,13 @@ def run_checks(
                 text=True,
                 encoding="utf-8",
             )
+            output = (proc.stdout + proc.stderr).strip()
+            if proc.returncode == 2 and "--installed" in proc.stderr:
+                output += "\nIf the validator lacks --installed, update BMad core alongside Toolsmith and retry."
             bmod_validation = {
                 "ok": proc.returncode == 0,
                 "roots": [str(bmod_roots[0])],
-                "output": (proc.stdout + proc.stderr).strip(),
+                "output": output,
             }
         else:
             bmod_validation = validate_bmod_roots(bmod_roots, trusted_roots)

@@ -67,6 +67,7 @@ IDENTITY_FILES = [
 ]
 
 RECENT_COUNT = 8
+PULSE_FIELD_RE = re.compile(r"\{(?:pulse-[\w-]+|/?if-dominion)\}")
 DATED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 PERSONA_NAME_RE = re.compile(r"^- \*\*Name:\*\*[ \t]+([^{*\s][^{*\r\n]*)$", re.MULTILINE)
 # A template placeholder is prose in braces, such as {learned at First Breath}; a bare token has no spaces.
@@ -519,7 +520,13 @@ def pulse_enabled(path: Path, now: datetime) -> bool:
     try:
         header, body = frontmatter.split(path.read_text(encoding="utf-8-sig"))
         meta = frontmatter.load(header)
-        if meta.get("enabled") != "true" or not body.strip() or PLACEHOLDER_RE.search(body):
+        if (
+            meta.get("enabled") != "true"
+            or not body.strip()
+            or PLACEHOLDER_RE.search(body)
+            or PULSE_FIELD_RE.search(body)
+            or re.fullmatch(r"\{[\w-]+\}", body.strip())
+        ):
             return False
         if "quiet_start" not in meta and "quiet_end" not in meta:
             return True

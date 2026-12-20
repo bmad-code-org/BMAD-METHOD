@@ -2,7 +2,7 @@
 title: "Research with Deep Recon"
 when: "Draft vs Process vs Run, bake-offs, repo research"
 tags: [deep-recon, research, bake-off, codebase-research, adr, citations, git-history]
-related: [bmad-ingest/ingest]
+related: [bmad-distill/distill]
 ---
 
 # Research with Deep Recon

@@ -27,7 +27,7 @@ For well-specified stories, prototypes, or background orchestrators, pass `auto`
 
 ### Review code independently (`REVIEW`)
 
-Point Amelia at any pull request, branch, commit, or finished story to launch `bmad-code-review` (`quick` or `thorough`).
+Ask Amelia to run [`bmad-code-review`](../build/review-a-change.md) on a pull request, local change, or built story, or to audit existing code. Choose `low`, `medium` (default), or `high`. To act on comments someone has already left, give those comments to Amelia with `BUILD`.
 
 ### Simplify diffs, refactor safely, or debug root causes (`SIMPLIFY`, `REFACTOR`, `DEBUG`)
 

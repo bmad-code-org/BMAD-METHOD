@@ -1,31 +1,55 @@
 ---
-title: "Review Depth and Choices"
-when: "Review depths for bmad-agent-dev and bmad-code-review"
-tags: [review, depth, effort, none, low, medium, high, quick, thorough, review-model, lenses, code-review]
-related: [method/validation-skills, method/implementation-skills]
+title: "Choosing a Code Review"
+when: "Review depth, fixes and handoff"
+tags: [review, depth, effort, none, low, medium, high, quick, thorough, review-model, lenses, code-review, audit, pull-request, report-only, handoff, incremental]
+related: [method/validation-skills, method/implementation-skills, method/artifact-lifetime]
 ---
 
-# Review Choices
+# Choosing a Code Review
 
-## Built-in review (`bmad-agent-dev`)
+Amelia (`bmad-agent-dev`) reviews the change she builds and fixes confirmed in-scope defects. Run `bmad-code-review` independently for another opinion, a pull request, a change someone else built or an audit without a diff.
 
-All active levels in `[[workflow.review_levels]]` stay selectable per run or mid-session; `workflow.review` sets the default (`medium`), and teams can override levels by `code`, disable a level (`prompt = ""`), or add new levels (such as `xhigh`):
+## Choose the depth
 
-- **`none`:** Skips built-in review (throwaway prototypes, or external orchestrators that run `bmad-code-review` separately).
-- **`low`:** Fast inline two-pass diff review with zero subagents (light fixes, or hosts without nested subagents; in `ORCHESTRATE`, delegates to one lightweight read-only subagent so diffs stay out of parent context).
-- **`medium` (default):** Scales fresh-context reviewer subagent(s) to diff size and risk — cold code check first, then spec and repo standards, followed by one verified fix pass. Best default for everyday stories and features.
-- **`high`:** 4 parallel focused reviewers (2 cold + 2 contract/verification), 3-state verification (`CONFIRMED`/`PLAUSIBLE`/`REFUTED`), one verified fix pass, and 1 post-fix fresh gap sweep; material unresolved `PLAUSIBLE` risks surface without blocking once checks and confirmed defects are clean. On multi-item `ORCHESTRATE` runs, gates each item before merge plus one whole-branch review. Choose for high-risk, security-sensitive, or multi-domain changes.
-- **Reviewer model or dispatch target (`workflow.review_model` / per-level `model`):** Optional override for subagent review levels (`medium`, `high`, or custom levels; empty uses default host subagents on the session model, and a level's own `model` overrides `review_model` with clean fallback if unavailable). Pairing `high` with a faster model preserves recall while cutting wall time and cost.
+Both skills default to `medium`. Choose depth per run or set `workflow.review` separately for each skill.
 
-## Standalone review (`bmad-code-review`)
+| Level | Built-in review | Standalone code review |
+| --- | --- | --- |
+| `none` | Skip review and keep verification | Unavailable |
+| `low` | Two passes inline, or one delegated reviewer in `ORCHESTRATE` | Two passes inline without subagents |
+| `medium` | Fresh reviewers inspect code before reading the spec and rules | Fresh reviewers also trace callers, dependencies and related implementations. Large changes and audits split by area with a check across areas. |
+| `high` | Four focused reviewers and a fresh gap check. Multi-item orchestration checks each item and the merged branch. | Parallel reviewers check behavior, history and standards, adding test, intent and risk checks where relevant. One fresh pass looks for missed issues. |
 
-- **`thorough` (default):** Multi-lens subagent review (edge cases, verification gaps, and claims/deletion checks) over the diff, plan, and repo standards.
-- **`quick`:** Single-lens context-free subagent review over the diff, ticket/plan, and repo standards.
-- Verified findings can be applied in-session (`fixes = "apply"`) or emitted as a coding-agent handoff (`fixes = "handoff"`). Set `interactive = false` for bots/CI.
+For standalone review, `quick` selects `medium` and `thorough` selects `high`. Without subagents, choose `low`. Interactive `medium` and `high` can prepare prompts for separate sessions. Unattended runs at those levels stop if subagents are unavailable.
 
-## Another pass & when to stop
+## Run a standalone review
 
-- Re-run standalone review on any PR, branch, commit, or `built`/`done` result file (or legacy plan) with `bmad-code-review` (supply the ticket, spec/intent file, or result file so its `quick` and `intent-alignment` lenses check implementation against requirements and acceptance criteria).
-- Stop when findings are minor corner cases. Persistent defects after a verified fix pass point to a weak spec or inconsistent repo rules — fix those upstream instead of looping review.
-- **Human review and retrospectives:** Use `bmad-walkthrough` for guided human comprehension/sign-off; use `bmad-retrospective` after any session, story, branch, or epic to improve automated checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, and `AGENTS.md` (plus record an epic verdict).
-- **Customize:** `bmad-customize` sets defaults per project or user (`review`, `review_model`, `review_levels`, `orchestrator`, and `extra_review_lenses` — applied to non-cold passes while keeping `high`'s two cold angles spec-blind — on `bmad-agent-dev`; `review`, `fixes`, `interactive`, `handoff_format`, `handoff_delivery`, and `quick_lenses`/`thorough_lenses` on `bmad-code-review`).
+- Name a PR, branch, commit range, staged or uncommitted changes, patch, ticket, result file or legacy plan. A linked ticket supplies requirements. A plan is optional.
+- Name files, a directory or the repository to audit existing code. Large audits resume from the first unchecked wave. Staging uses `--campaign-manifest` to carry forward completed waves only when file paths and contents still match.
+- Add `focus on <topic>` for extra scrutiny. For a re-review, provide the previous result or PR and optionally `since <sha>` to check open patches alongside new changes.
+
+A staged review reads a snapshot of the index. Staged snapshots, read-only checkouts and patch files without a verified checkout produce a handoff. A failed worktree setup stops the review.
+
+Explicit ranges and `since <sha>` use the named endpoints (`--exact-base`). Branch reviews use the common ancestor. Open fixes can be verified even with no new changes.
+
+The staging script resolves `--paths` from its `--project-root` and reports repository-relative paths. Git audits cover tracked and nonignored files.
+
+Reviewers inspect source and tests for defects, duplicate helpers, guide violations, stale documentation and gaps in behavior tests. An incomplete review identifies failed checks or uncovered files. A complete review can have zero findings.
+
+## Handle findings
+
+- `patch` means the fix is clear. Interactive `apply` offers a choice before editing. Applied patches get fresh checks and stay uncommitted by default.
+- `decision-needed` means the fix needs a choice. This includes a defect required by the spec (`[Spec conflict]`). Unattended runs leave these open.
+- `defer` includes out-of-scope defects and material but unconfirmed risks. The report names the evidence or the check that would settle the risk.
+
+A linked result or legacy plan gets a dated `## Code Review` section. Amelia's built-in review uses `## Review`. Standalone review leaves ticket status unchanged.
+
+## Run without prompts or patches
+
+`report-only` selects `fixes = "handoff"`. The reviewer provides evidence, expected behavior and verification steps without applying patches or running tests. Linked reviews, deferred findings and campaign progress are still recorded. Add `headless` to skip questions.
+
+PRs and one-off unattended requests default to handoff unless the user requests fixes or a pipeline configures them. Setting `interactive = false` alone leaves the configured fix policy in effect. Unattended runs on untrusted forks or temporary worktrees hand off patches even with `apply`.
+
+## Customize review
+
+Use `bmad-customize` for team or personal defaults. Both skills support `review_levels` by `code`, `extra_review_lenses`, `verify_commands` and `review_model`. A level's `model` takes precedence for subagents. Standalone review also supports `medium_lenses` and `high_lenses` by `id`, plus `handoff_format` and `handoff_delivery`.

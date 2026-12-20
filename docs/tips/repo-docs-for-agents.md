@@ -18,7 +18,7 @@ Wire each existing Tier 1 file under `## Where things are` in `AGENTS.md` with a
 | --- | --- | --- |
 | `CONTRIBUTING.md` & `CODING_STANDARDS.md` | Git, branch, commit, push, PR, release, and team coding conventions | **Start here.** Shared workflow and coding contracts for agents and humans replace brittle custom hooks. |
 | `TESTING.md` | Test-harness conventions, runners, fixtures, and local seeded/demo app startup | Loaded by `bmad-agent-dev` before coding and updated via `bmad-retrospective` so tests and live runtime checks run right the first time. |
-| `REVIEW.md` (or `CODE_REVIEW_GUIDELINES.md`) | Review focus, `Always check`, and `Skip` judgment rules | Shared review contract for humans, external review bots, and applicable `bmad-agent-dev` reviewers (which read modified rule files at `baseline_revision` to prevent working-diff tampering, while keeping `high`'s two cold angles spec-blind). |
+| `REVIEW.md` (or `CODE_REVIEW_GUIDELINES.md`) | Review priorities, `Always check`, and `Skip` rules | With a Git baseline, `bmad-agent-dev` and `bmad-code-review` read the earlier version of rules changed in the diff. Standalone review also follows direct file references in `AGENTS.md`, `CLAUDE.md`, and `REVIEW.md`. |
 | `ARCHITECTURE.md` | Module boundaries, ownership, and system invariants | Prevents cross-layer leaks without pasting stale repo tours into `AGENTS.md`. |
 | `DESIGN.md` | UI tokens, component patterns, and Do's/Don'ts | Keeps UI work consistent with the design system across sessions. |
 | `GLOSSARY.md` | Canonical domain terms and definitions | Prevents naming drift across specs, stories, and code; loaded directly by `bmad-agent-dev` and Sofia (`bmad-agent-po`). |

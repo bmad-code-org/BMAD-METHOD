@@ -27,6 +27,8 @@ def load_core(scripts: Path):
         raise ValueError("Select installed BMad helpers with --core-scripts")
     core = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(core)
+    if not hasattr(core, "find_bmad_roots"):
+        raise ValueError("Customization comparisons need newer helpers. Update BMad core and rerun bmad setup.")
     return core
 
 
