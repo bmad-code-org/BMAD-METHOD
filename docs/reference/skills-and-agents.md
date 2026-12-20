@@ -142,6 +142,10 @@ Investigates specific questions across Git repositories, books, datasets, report
 
 The `quick` preset uses inline editorial review and limits web work to 10 sources and 20 search or fetch calls across the run, reserving at least two sources and four calls for independent checks. The `standard` and `deep` presets allow more follow-up rounds. Each preset supports independent claim verification. For web reports, `recon_kit.py citations <report> --web` checks source numbering, missing Markdown links and temporary redirects. It lists homepage-only rows for review without failing the check. The command runs offline. Open each link to verify the claim.
 
+**Local sources.** `corpus-index` streams text and flags JSON files above 8 MiB for streaming inspection. It skips files linked outside the selected directory. Failed scans and file errors return a partial index with exit code 1. If `truncated` is true, increase `--max-files` (default 200) or narrow the scope.
+
+**Existing reports.** Deep Recon records the source tracks in `sources` before updating an older report. Deepen preserves the previous tracks. Refresh pins a new Git snapshot and uses today’s freshness windows, which can differ from earlier research packs. The `staleness` command lists undated claims separately for review.
+
 **Updating existing overrides.** In `bmad-customize`, move `workflow.research_template` to `workflow.report_template`, `codebase_file_budget` to `file_budget`, and `codebase_history_budget` to `history_budget`. Review the file budget because it also applies to local documents. Remove `output_format`, `html_theme`, `audience`, and `research_types`. Reports use Markdown. Describe subject-specific questions and source preferences directly in the request instead of selecting a research type pack.
 
 ### bmad-forge-idea

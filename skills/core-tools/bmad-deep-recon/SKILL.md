@@ -59,9 +59,9 @@ Draft follows its own route. For a new report, the lead alone:
 
 1. Bind `{doc_workspace}` under `{workflow.research_output_path}` with `recon_kit.py slug "<neutral-subject>" --pattern "{workflow.run_folder_pattern}"`. Use a dated suffix for an unrelated collision.
 2. Open `recon_kit.py ledger "{doc_workspace}" --field topic="<subject>" --field sources="<codebase|corpus|web|mixed>"`. Log the approved questions as a decision and write one neutral `brief.md` with all track requirements.
-3. Seed `<folder name>.md` once from `{skill-root}/{workflow.report_template}`. Use `recon_kit.py frontmatter` to set title, topic, ask, created, updated, validation and `sources` (a JSON array of active track names, e.g. `--set 'sources=["codebase","corpus"]'`). Include `corpus_paths` for local files and `repository`, `branch`, `commit` for Git.
+3. Seed `<folder name>.md` once from `{skill-root}/{workflow.report_template}`. Use `recon_kit.py frontmatter` to set title, topic, ask, created, updated, validation and `sources` (a JSON array of active track names, e.g. `--set 'sources=["codebase","corpus"]'`). Include `corpus_paths` (a JSON array of approved paths) for local files and `repository`, `branch`, `commit` for Git.
 
-For resume or updates, reuse the brief, report, ledger and saved digests. Continue at the first unfinished question, preserving settled sections and appending verdicts to existing claim IDs.
+For resume or updates, reuse the workspace. Before appending, use `recon_kit.py frontmatter` to record the union of existing and approved tracks and their locations. For older reports derive missing `sources` from the brief and evidence. Stop if the tracks are ambiguous. Resume at the first unfinished question and preserve settled sections and claim IDs.
 
 Assign each track only its questions. Write each returned digest under `digests/` with the track, role and question in its name. Merge answers in question order, with one section per question. Allocate unique claim refs across the run, independent of web source numbers. After all tracks finish, reconcile cross-question findings and run `references/finalize.md` once.
 

@@ -14,7 +14,7 @@ Investigate a git repository at one pinned commit and answer each approved factu
 
 ## Pre-gate inventory
 
-For the shared inventory run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" inventory "{workflow.research_output_path}" --repo <repository> --exclude "{output_folder}" --exclude "_bmad" --exclude "{workflow.research_output_path}"` (adding `--exclude` for any other folder of plans, specs, or tickets in the repo, because those files reveal the user's goal).
+For the shared inventory run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" inventory "{workflow.research_output_path}" --repo "<repository>" --exclude "{output_folder}" --exclude "_bmad" --exclude "{workflow.research_output_path}"` (adding `--exclude` for any other folder of plans, specs, or tickets in the repo, because those files reveal the user's goal).
 
 The command returns the pinned `commit`, `short_commit`, `branch`, top-level `areas` (derived from repository layout, never the ask), repo-relative `excludes`, and tracked `adrs` by title. Open a prior recon report or ADR only when the ask names or continues it, because prior documents in context get repeated even when stale.
 
@@ -39,7 +39,7 @@ The command returns the pinned `commit`, `short_commit`, `branch`, top-level `ar
 Write each `## <n>. <question>` section as its digests land, using only digest facts and citations (`path:line (symbol) @ sha`; `sha "subject" #pr`). Keep every cited call site in `what touches X` sections.
 
 1. Log claims in `claims.md` via `recon_kit.py log "{doc_workspace}" --type claim --stdin` using `ref=[n] status=unverified kind=<code|history> — <sentence with citation>` with sequential `n` across the run, selecting claims per `{workflow.validation}` in `references/verification.md` (at `normal`, include all claims from locator-only questions alongside key claims).
-2. Run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" anchors "{doc_workspace}/<folder name>.md" --repo <repository> --at <commit>`. Log any failed citation or `symbol_found: false` entry regardless of validation level.
+2. Run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" anchors "{doc_workspace}/<folder name>.md" --repo "<repository>" --at <commit>`. Log any failed citation or `symbol_found: false` entry regardless of validation level.
 3. Dispatch `codebase-verifier` on the question's ledger lines, append verdicts (`--by verifier`), and apply corrections per `references/verification.md`. A question closes when `anchors` exits `0` and every `ref` has a verifier verdict.
 
 ## Optional codebase sections

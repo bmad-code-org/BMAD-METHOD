@@ -288,6 +288,14 @@ class LedgerTest(unittest.TestCase):
             self.assertEqual(run(argv)[0], 0)
         self.assertEqual(self.entries(), [f"- (claim) {first}", f"- (claim) {second}"])
 
+    def test_log_rejects_malformed_ledger_before_append(self):
+        self.folder.mkdir()
+        for bad in [b"---\ntopic: incomplete\n", b"---\nbad: [\n---\n", b"\xff"]:
+            self.ledger.write_bytes(bad)
+            code, _ = run_err(["log", str(self.folder), "--type", "claim", "--text", "ref=[1] status=verified"])
+            self.assertEqual(code, 2)
+            self.assertEqual(self.ledger.read_bytes(), bad)
+
     def test_a_folder_with_no_ledger_reports_none_and_writes_nothing(self):
         code, result = run(["ledger", str(self.folder)])
         self.assertEqual((code, result), (0, {"path": self.ledger.as_posix(), "exists": False, "created": False}))
@@ -548,6 +556,23 @@ class UnterminatedFrontmatterTest(unittest.TestCase):
 
 
 class StalenessLedgerTest(unittest.TestCase):
+    def test_short_verdict_preserves_evidence_and_undated_claims(self):
+        ledger = (
+            "- (claim) ref=[1] status=unverified class=versions pub=2026-03 — Release date\n"
+            "- (claim by verifier) ref=[1] status=verified\n"
+            "- (claim) ref=[2] status=unverified kind=text — Manual\n"
+            "- (claim by verifier) ref=[2] status=verified\n"
+            "- (claim) ref=[3] status=verified class=pricing — Price list\n"
+            "- (claim) ref=[4] status=verified kind=code — Function\n"
+            "- (claim) ref=[5] status=overturned kind=text — Old manual\n"
+        )
+        code, result = run_text(["staleness", "--today", "2026-05-01"], ledger)
+        self.assertEqual(code, 0)
+        self.assertEqual(result["claims"][0]["claim"], "Release date")
+        self.assertEqual(result["claims"][0]["recheck"], "2026-06-01")
+        self.assertEqual([(c["ref"], c["claim"]) for c in result["undated"]], [(2, "Manual"), (3, "Price list")])
+        self.assertEqual(result["undated"][0]["status"], "verified")
+
     def test_reads_claims_md_directly_with_last_status_wins(self):
         ledger = (
             "---\ntopic: pricing\n---\n\n"
@@ -567,6 +592,21 @@ class StalenessLedgerTest(unittest.TestCase):
 
 
 class FrontmatterCmdTest(unittest.TestCase):
+    def test_flow_header_preserves_unrelated_fields_and_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "research.md"
+            path.write_text(
+                "---\n{title: old, claims: {verified: 1}, sources: [corpus], status: draft}\n---\n# Report\n",
+                encoding="utf-8",
+            )
+            for field in ("title=new", "topic=demo"):
+                self.assertEqual(run(["frontmatter", str(path), "--set", field])[0], 0)
+                front, body = recon_kit.frontmatter.split(path.read_text(encoding="utf-8"))
+                fields = recon_kit.frontmatter.load(front, typed=True)
+                self.assertEqual((fields["title"], fields["sources"], fields["status"]), ("new", ["corpus"], "draft"))
+                self.assertEqual(fields["claims"], {"verified": 1})
+                self.assertEqual(body, "# Report\n")
+
     def test_source_paths_cannot_be_mistaken_for_tracks_or_marked_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
@@ -675,6 +715,58 @@ class InventoryTest(unittest.TestCase):
 
 
 class CorpusIndexTest(unittest.TestCase):
+    def test_partial_index_signals_errors_and_preserves_readable_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.md").write_text("intro", encoding="utf-8")
+            (root / "b.json").write_text("{", encoding="utf-8")
+            (root / "c.sqlite").write_bytes(b"invalid database")
+            code, result = run(["corpus-index", str(root)])
+            self.assertEqual(code, 1)
+            self.assertEqual(result["files"][0]["lines"], 1)
+            self.assertEqual([f["path"] for f in result["files"] if "error" in f], ["b.json", "c.sqlite"])
+            code, result = run(["corpus-index", str(root), "--max-files", "1"])
+            self.assertEqual((code, result["total_files"], result["truncated"]), (0, 1, True))
+
+    def test_directory_scan_error_is_visible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+
+            def denied(root, onerror):
+                onerror(PermissionError(13, "unreadable", str(root)))
+                return iter(())
+
+            with mock.patch.object(os, "walk", denied):
+                code, result = run(["corpus-index", tmp])
+            self.assertEqual(code, 1)
+            self.assertEqual(result["errors"][0]["path"], tmp)
+
+    def test_index_stays_within_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "docs"
+            root.mkdir()
+            outside = Path(tmp) / "other.md"
+            outside.write_text("# Outside", encoding="utf-8")
+            try:
+                (root / "linked.md").symlink_to(outside)
+            except OSError as exc:
+                self.skipTest(str(exc))
+            code, result = run(["corpus-index", str(root)])
+            self.assertEqual((code, result["files"]), (1, []))
+            self.assertTrue(result["errors"])
+
+    def test_streamed_text_and_deferred_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.md").write_text("x" * 150000 + "\n# Last heading\n" + "z" * 80000, encoding="utf-8")
+            (root / "b.json").write_text('["large"]', encoding="utf-8")
+            with mock.patch.object(recon_kit, "JSON_INDEX_BYTES", 4):
+                code, result = run(["corpus-index", str(root)])
+            self.assertEqual(code, 0)
+            text, data = result["files"]
+            self.assertEqual((text["lines"], text["headings"][0]["line"]), (3, 2))
+            self.assertTrue(data["needs_extraction"])
+            self.assertNotIn("items", data)
+
     def test_sqlite_quoted_table_and_uri_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sales#1.sqlite"
@@ -782,6 +874,25 @@ class AnchorsTest(unittest.TestCase):
     def anchors(self, doc, *extra):
         self.report.write_text(doc, encoding="utf-8")
         return run(["anchors", str(self.report), "--repo", str(self.repo), *extra])
+
+    def test_mixed_report_only_exempts_declared_corpus_citations(self):
+        doc = (
+            "---\nsources: [corpus, codebase]\ncorpus_paths: [operations.md, docs, src]\n---\n"
+            f"README.md:1 (title) @ {self.old[:7]}\n"
+            "operations.md:5 (Settlement recovery guide)\ndocs/policy.md:10-12 (Scope)\n"
+        )
+        code, result = self.anchors(doc)
+        self.assertEqual((code, result["counts"]["anchored"]), (0, 1))
+        for bad in [
+            "src/session.py:2 (load)",
+            "outside.md:3 (title)",
+            "docs/../other.py:1 (symbol)",
+            "operations.md:5 (guide) @ invalid",
+        ]:
+            code, result = self.anchors(doc + bad)
+            self.assertEqual(code, 1, bad)
+            self.assertEqual(len(result["unparsed"]), 1)
+        self.assertEqual(self.anchors("operations.md:5 (guide)")[0], 1)
 
     def test_an_unchanged_file_is_anchored(self):
         old = self.old[:7]

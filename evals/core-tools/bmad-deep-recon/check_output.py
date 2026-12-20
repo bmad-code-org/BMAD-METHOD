@@ -29,10 +29,14 @@ def require(ok, message):
 
 def closing_json(transcript):
     response = ""
-    for line in transcript.read_text(encoding="utf-8").splitlines():
+    for line in transcript.read_text(encoding="utf-8").split("\n"):
+        if not line.strip():
+            continue
         event = json.loads(line)
         if event.get("event") == "result":
             response = event["result"]["response"]
+        if event.get("type") == "result" and isinstance(event.get("result"), str):
+            response = event["result"]
         item = event.get("item", {})
         if event.get("type") == "item.completed" and item.get("type") == "agent_message":
             response = item["text"]

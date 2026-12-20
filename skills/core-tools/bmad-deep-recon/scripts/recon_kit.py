@@ -38,7 +38,7 @@ Subcommands:
       Given claims.md directly OR claims JSON [{claim, class, pub_date}]
       and an optional months-per-class map (defaulting to the built-in
       claim-class windows), compute each claim's re-check date, flag stale
-      ones, and report the earliest re-check.
+      ones, and list undated claims separately for review.
   slug TOPIC [--type TYPE] [--pattern P] [--date YYYY-MM-DD]
       Expand the run-folder pattern deterministically so the same topic
       always lands in the same folder across runs.
@@ -52,7 +52,7 @@ Subcommands:
   corpus-index PATH [PATH ...] [--max-files N]
       Index local files and folders (markdown headings, CSV/TSV columns
       and row counts, JSON/JSONL keys, SQLite tables, sharded-doc maps,
-      and non-plain-text extraction flags) without dumping raw contents.
+      and extraction flags). Partial failures return the index and exit 1.
   anchors REPORT_MD --repo PATH [--at REV]
       Re-find each `path:line (symbol) @ sha` and `sha "subject" #pr`
       citation in git. A code claim is anchored, moved, incomplete,
@@ -413,10 +413,12 @@ def cmd_log(args) -> int:
             raise LedgerError(f"a claim carries status=<word> and, when it has a ref, ref=[<number>]: {text[:60]!r}")
     tag = f"{args.type} by {args.by}" if args.by else args.type
     try:
-        cut_off = not path.read_bytes().endswith(b"\n")
+        existing = path.read_text(encoding="utf-8")
+        ledger_parts(path, existing)
+        cut_off = not existing.endswith("\n")
         append_line(path, (chr(10) if cut_off else "") + "".join(f"- ({tag}) {text}\n" for text in texts))
-    except OSError as e:
-        raise LedgerError(f"cannot write {path}: {e.strerror or e}") from e
+    except (OSError, UnicodeDecodeError) as e:
+        raise LedgerError(f"cannot update {path}: {e}") from e
     state = ledger_state(path)
     return out({"path": state["path"], "entries": state["entries"]}, 0)
 
@@ -497,7 +499,7 @@ def add_months(d: date, months: int) -> date:
 
 
 def claims_from_ledger(label: str, text: str) -> list[dict]:
-    """Extract dated claim entries from claims.md with last-entry-wins per ref=[n]."""
+    """Merge verdicts by ref without replacing evidence with status metadata."""
     _, body = split_optional_frontmatter(label, text)
     by_ref: dict[int, dict] = {}
     ordered_refs: list[int] = []
@@ -511,8 +513,12 @@ def claims_from_ledger(label: str, text: str) -> list[dict]:
         ref_m = re.search(r"(?<![\w-])ref=\[?(\d+)\]?", rest)
         class_m = CLASS_RE.search(rest)
         pub_m = PUB_RE.search(rest)
-        body_text = rest.split("—", 1)[1].strip() if "—" in rest else rest.strip()
+        kind_m = re.search(r"(?<![\w-])kind=([\w-]+)", rest)
+        metadata, separator, sentence = rest.partition("—")
+        body_text = sentence.strip() if separator else re.sub(r"(?:^|\s)[\w-]+=\S+", "", metadata).strip()
         entry: dict[str, object] = {}
+        if kind_m:
+            entry["kind"] = kind_m.group(1)
         if status_m:
             entry["status"] = status_m.group(1)
         if class_m:
@@ -531,7 +537,7 @@ def claims_from_ledger(label: str, text: str) -> list[dict]:
         else:
             unref.append(entry)
     resolved = [by_ref[r] for r in ordered_refs] + unref
-    return [c for c in resolved if "pub_date" in c and c.get("status") != "overturned"]
+    return [c for c in resolved if c.get("status") != "overturned" and c.get("kind") not in ("code", "history")]
 
 
 def cmd_staleness(args) -> int:
@@ -563,7 +569,11 @@ def cmd_staleness(args) -> int:
         claims = claims_from_ledger(args.file, raw)
     results, no_window, stale_count = [], set(), 0
     earliest: date | None = None
+    undated = []
     for c in claims:
+        if c.get("pub_date") in (None, "", "undated"):
+            undated.append(c)
+            continue
         cls = str(c.get("class", "")).lower()
         try:
             pub = parse_date(str(c["pub_date"]))
@@ -584,6 +594,7 @@ def cmd_staleness(args) -> int:
         {
             "today": today.isoformat(),
             "claims": results,
+            "undated": undated,
             "stale_count": stale_count,
             "earliest_recheck": earliest.isoformat() if earliest else None,
             "no_window_classes": sorted(no_window),
@@ -650,14 +661,20 @@ def cmd_frontmatter(args) -> int:
         new_text = frontmatter.dump(merged, flow_lists=True) + "\n" + body.lstrip("\n")
     else:
         try:
+            merged = frontmatter.load(front, typed=True)
+        except ValueError as exc:
+            raise LedgerError(f"{path}: invalid report frontmatter: {exc}") from exc
+        merged.update(updates)
+        for key in remove:
+            merged.pop(key, None)
+        try:
             updated_yaml = frontmatter.set_fields(front, updates, remove=remove)
+            # A flow mapping can look like one entry and lose its other fields.
+            if frontmatter.load(updated_yaml, typed=True) != merged:
+                raise ValueError("field edit changed other values")
             new_text = f"---\n{updated_yaml}---\n{body}"
         except ValueError:
-            existing = frontmatter.load(front)
-            for k in remove:
-                existing.pop(k, None)
-            existing.update(updates)
-            new_text = frontmatter.dump(existing, flow_lists=True) + body
+            new_text = frontmatter.dump(merged, flow_lists=True) + body
     final_front, _ = split_optional_frontmatter(str(path), new_text)
     loaded = frontmatter.load(final_front) if final_front is not None else {}
     if "sources" in updates or loaded.get("status") == "complete":
@@ -852,6 +869,35 @@ def clip(val: object, limit: int = 120) -> str:
     return s if len(s) <= limit else s[: limit - 1] + "…"
 
 
+JSON_INDEX_BYTES = 8 * 1024 * 1024
+
+
+def index_text(path: Path, info: dict) -> None:
+    """Keep only a prefix per line, even for an unbroken log."""
+    markdown = info["kind"] == "markdown"
+    headings = []
+    in_fence = False
+    count = 0
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        while line := stream.readline(65536):
+            count += 1
+            chunk = line
+            while chunk and not chunk.endswith("\n"):
+                chunk = stream.readline(65536)
+            if count <= 25 and "<!-- shard-pro:" in line:
+                info["sharded_index"] = True
+            if markdown and len(headings) < 40:
+                if FENCE_RE.match(line):
+                    in_fence = not in_fence
+                elif not in_fence and (m := HEADING_RE.match(line)) and len(m[1]) <= 3:
+                    headings.append({"line": count, "level": len(m[1]), "text": clip(m[2], 100)})
+    info["lines"] = count
+    if (path.parent / ".source").is_dir():
+        info["sharded_index"] = True
+    if markdown:
+        info["headings"] = headings
+
+
 def inspect_corpus_file(path: Path, display: str) -> dict:
     kind = classify_file(path)
     info: dict[str, object] = {"path": display, "kind": kind, "size_bytes": path.stat().st_size}
@@ -859,31 +905,7 @@ def inspect_corpus_file(path: Path, display: str) -> dict:
         info["needs_extraction"] = True
         return info
     if kind in ("markdown", "text"):
-        try:
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError as e:
-            info["error"] = str(e)
-            return info
-        lines = text.splitlines()
-        info["lines"] = len(lines)
-        head = "\n".join(lines[:25])
-        if "<!-- shard-pro:" in head or (path.parent / ".source").is_dir():
-            info["sharded_index"] = True
-        if kind == "markdown":
-            headings = []
-            in_fence = False
-            for idx, ln in enumerate(lines, 1):
-                if FENCE_RE.match(ln):
-                    in_fence = not in_fence
-                    continue
-                if in_fence:
-                    continue
-                m = HEADING_RE.match(ln)
-                if m and len(m.group(1)) <= 3:
-                    headings.append({"line": idx, "level": len(m.group(1)), "text": clip(m.group(2), 100)})
-                    if len(headings) >= 40:
-                        break
-            info["headings"] = headings
+        index_text(path, info)
         return info
     if kind in ("csv", "tsv"):
         delim = "\t" if kind == "tsv" else ","
@@ -905,7 +927,10 @@ def inspect_corpus_file(path: Path, display: str) -> dict:
         return info
     if kind == "json":
         try:
-            data = json.loads(path.read_text(encoding="utf-8-sig", errors="replace"))
+            if info["size_bytes"] > JSON_INDEX_BYTES:
+                info["needs_extraction"] = True
+                return info
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
             if isinstance(data, dict):
                 info["json_type"] = "object"
                 info["keys"] = list(data.keys())[:30]
@@ -916,7 +941,7 @@ def inspect_corpus_file(path: Path, display: str) -> dict:
                     info["item_keys"] = list(data[0].keys())[:30]
             else:
                 info["json_type"] = type(data).__name__
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, RecursionError) as e:
             info["error"] = str(e)
         return info
     if kind == "jsonl":
@@ -966,52 +991,57 @@ def inspect_corpus_file(path: Path, display: str) -> dict:
     return info
 
 
+def corpus_files(roots: list[Path], errors: list[dict]):
+    def scan_error(exc: OSError) -> None:
+        errors.append({"path": str(exc.filename), "error": str(exc)})
+
+    for root in roots:
+        if not root.is_dir():
+            yield root, root.as_posix()
+            continue
+        boundary = root.resolve()
+        for dirpath, dirnames, filenames in os.walk(root, onerror=scan_error):
+            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and d != ".source")
+            for name in sorted(filenames):
+                if name.startswith("."):
+                    continue
+                path = Path(dirpath) / name
+                try:
+                    if not path.resolve(strict=True).is_relative_to(boundary):
+                        errors.append({"path": str(path), "error": "outside named directory"})
+                        continue
+                except (OSError, RuntimeError) as exc:
+                    errors.append({"path": str(path), "error": str(exc)})
+                    continue
+                yield path, (path.relative_to(root) if len(roots) == 1 else path).as_posix()
+
+
 def cmd_corpus_index(args) -> int:
     roots = [Path(p) for p in args.paths]
-    missing = [str(p) for p in roots if not p.exists()]
-    if missing:
-        raise FileNotFoundError(f"corpus path not found: {', '.join(missing)}")
-    files: list[dict] = []
-    total_bytes = 0
+    files = []
+    errors = []
     truncated = False
-    max_files = max(1, args.max_files)
-    for root in roots:
-        if root.is_file():
-            if len(files) >= max_files:
-                truncated = True
-                break
-            entry = inspect_corpus_file(root, root.as_posix())
-            total_bytes += int(entry.get("size_bytes", 0))
-            files.append(entry)
-            continue
-        for dirpath, dirnames, filenames in os.walk(root):
-            cur = Path(dirpath)
-            # Skip internal/VCS dirs and bmad-shard-pro .source/ backups
-            dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and d != ".source")
-            for fname in sorted(filenames):
-                if fname.startswith("."):
-                    continue
-                fpath = cur / fname
-                if not fpath.is_file():
-                    continue
-                if len(files) >= max_files:
-                    truncated = True
-                    break
-                rel = fpath.relative_to(root).as_posix() if len(roots) == 1 else fpath.as_posix()
-                entry = inspect_corpus_file(fpath, rel)
-                total_bytes += int(entry.get("size_bytes", 0))
-                files.append(entry)
-            if truncated:
-                break
+    for path, display in corpus_files(roots, errors):
+        if len(files) >= max(1, args.max_files):
+            truncated = True
+            break
+        try:
+            if not path.is_file():
+                raise OSError("not a readable regular file")
+            entry = inspect_corpus_file(path, display)
+        except OSError as exc:
+            entry = {"path": display, "error": str(exc)}
+        files.append(entry)
     return out(
         {
             "roots": [r.as_posix() for r in roots],
             "total_files": len(files),
             "truncated": truncated,
-            "total_bytes": total_bytes,
+            "total_bytes": sum(f.get("size_bytes", 0) for f in files),
             "files": files,
+            "errors": errors,
         },
-        0,
+        1 if errors or any("error" in f for f in files) else 0,
     )
 
 
@@ -1229,6 +1259,29 @@ def unparsed_spans(text: str, norm: str, consumed: list[tuple[int, int]]) -> lis
     return found
 
 
+def corpus_spans(text: str, norm: str, repo: Path, at: str, trees: dict) -> list[tuple[int, int]]:
+    """Only declared local sources can use line citations without a Git revision."""
+    front, _ = split_optional_frontmatter("report", text)
+    if front is None:
+        return []
+    try:
+        fields = frontmatter.load(front)
+    except ValueError as exc:
+        raise LedgerError(f"invalid report frontmatter: {exc}") from exc
+    paths = fields.get("corpus_paths")
+    if "corpus" not in (fields.get("sources") or []) or not isinstance(paths, list):
+        return []
+    roots = [Path(p) for p in paths if isinstance(p, str) and p.strip()]
+    spans = []
+    for match in LOOSE_CODE_RE.finditer(norm):
+        path = Path(match[1])
+        if ".." in path.parts or not match[0].endswith(")") or re.match(r"[ \t]*@", norm[match.end() :]):
+            continue
+        if any(path.is_relative_to(root) for root in roots) and path.as_posix() not in tree_paths(repo, at, trees):
+            spans.append(match.span())
+    return spans
+
+
 def cmd_anchors(args) -> int:
     text = read_text(args.file)
     repo = repo_root(Path(args.repo))
@@ -1267,6 +1320,7 @@ def cmd_anchors(args) -> int:
         for (sha, subject, pr), n in history_claims.items()
     ]
     consumed = [(start, m.end()) for m, _, start in code_matches] + [span for *_, span in history_matches]
+    consumed.extend(corpus_spans(text, norm, repo, at, trees))
     unparsed = unparsed_spans(text, norm, consumed)
     statuses = Counter(c["status"] for c in code + history)
     failing = ("incomplete", "missing", "unknown-commit", "subject-mismatch", "pr-mismatch")

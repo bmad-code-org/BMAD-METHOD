@@ -6,11 +6,11 @@ Lifecycle operations on an existing recon run folder (`{doc_workspace}`), updati
 
 1. Open the ledger (`uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" ledger "{doc_workspace}"`) and read `<folder name>.md` and `claims.md`.
 2. Build the refresh set mechanically:
-   - For web or dated corpus claims: run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" staleness "{doc_workspace}/claims.md"` to flag stale claims directly from the ledger.
-   - For codebase claims: run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" anchors "{doc_workspace}/<folder name>.md" --repo <repository>` (against `HEAD`) to find `moved`, `missing`, or changed citations.
+   - For web and corpus claims, run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" staleness "{doc_workspace}/claims.md"`. Include stale and undated claims, plus claims from changed local files. Use the current freshness windows and disclose any change from a saved report’s policy.
+   - For codebase claims, pin the current HEAD once for this refresh. Run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" anchors "{doc_workspace}/<folder name>.md" --repo "<repository>" --at <refresh-commit>` to find moved, missing or changed citations. Give researchers and verifiers that same commit in a dated brief amendment. Preserve the original snapshot with its findings.
 3. Confirm the refresh candidate set with the user in one turn (skip confirmation in headless mode).
 4. Re-check only the candidate claims using the matching source track (`references/web.md`, `references/codebase.md`, or `references/corpus.md`) and `references/verification.md`. Claims outside the refresh set keep their prior status.
-5. Append a dated `## Refresh delta (<date>)` section to `<folder name>.md` listing confirmed, changed, and overturned claims with updated citations, log new `claim` verdicts to `claims.md`, and flag any overturned key claim prominently so downstream readers know to re-check artifacts that cited it.
+5. Append a dated `## Refresh delta (<date>)` section to `<folder name>.md` listing confirmed, changed, and overturned claims with updated citations and the refresh commit when applicable, log new `claim` verdicts to `claims.md`, and flag any overturned key claim prominently so downstream readers know to re-check artifacts that cited it.
 
 
 ## Deepen

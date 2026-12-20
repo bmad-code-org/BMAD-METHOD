@@ -42,7 +42,7 @@ Include claim-class rules and source policies in the web slice of the shared bri
 - Search surfaces (specialized MCPs and matching `{workflow.external_sources}` first, then general web search), `{workflow.preferred_sources}` first, and `{workflow.banned_sources}` never cited.
 - The claim-class table, source-quality rules, and epistemics rules verbatim.
 - Its share of both caps (at most 20 search or fetch calls per worker). Cover the requested criteria before background detail. Prefer primary pages that settle several related facts.
-- Count distinct pages, not domains. Save the exact URL of each page you open, including dated release records for versions. Follow the publisher’s navigation when search masks the URL. Leave inaccessible evidence as a gap.
+- Count each page against the assigned source allowance. Save the exact URL of each page you open, including dated release records for versions. Follow the publisher’s navigation when search masks the URL. Leave inaccessible evidence as a gap.
 - Return claims as `{claim, source_url, publisher, pub_date, accessed, confidence, class}`, open leads, and what was searched for and not found.
 
 Write each returned digest immediately to `{doc_workspace}/digests/web-q<n>-r<round>-<idx>.md`. When harness workflow orchestration is available and approved per `{workflow.use_workflows}`, run the web fan-out through it while keeping the same firewall, budgets, digest files, and lead-only report writes.
@@ -58,9 +58,9 @@ After each round, harvest leads (prioritizing contradictions and newly uncovered
 
 As each question finishes:
 
-1. Verify at landing per `references/verification.md`.
-2. Append `## <n>. <question>` to `{doc_workspace}/<folder name>.md` synthesized in prose from digests alone, citing every claim inline `[n]`, flagging confidence below high, and giving each cited page its own row in `## Source appendix` (`| [n] | supports | publisher (markdown link) | pub date | accessed | confidence |`).
-3. Log source batches (`--type source`) and tracked claims (`--type claim`, text `ref=[n] status=<verified|unverified|disputed|overturned> class=<class> pub=<YYYY-MM> — <claim>`) via `recon_kit.py log` with `--stdin`.
+1. Persist sources and initial claims via `recon_kit.py log` with `--stdin`, using `--type source` and `--type claim` respectively. Use `ref=[n] status=unverified class=<class> pub=<YYYY-MM> — <claim>`. Omit `pub` when the publication date is unknown.
+2. Verify the logged claims per `references/verification.md` and append verdicts to the same refs.
+3. Append `## <n>. <question>` to `{doc_workspace}/<folder name>.md` from the verified digests. Cite each claim inline `[n]`, flag confidence below high and give each cited page its own row in `## Source appendix` (`| [n] | supports | publisher (markdown link) | pub date | accessed | confidence |`).
 4. Print a one-to-two-line checkpoint in chat (findings, surprises, unresolved items) and keep moving unless the user redirects. Skip checkpoints in headless mode.
 
 After the web questions finish, apply the red-team rules in `references/verification.md` and generate `## Staleness map` from `recon_kit.py staleness "{doc_workspace}/claims.md"`.

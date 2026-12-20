@@ -30,13 +30,13 @@ End with one JSON object:
   "sources": ["corpus"],
   "report": "{doc_workspace}/<folder name>.md",
   "claims_file": "{doc_workspace}/claims.md",
-  "claims": {"verified": 12, "unverified": 3, "overturned": 0},
+  "claims": {"verified": 12, "unverified": 3},
   "open_questions": [],
   "external_handoffs": []
 }
 ```
 
-- Copy `claims` verbatim from `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" tally "{doc_workspace}/claims.md"` — never hand-count.
+- Copy the `claims` field verbatim from `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" tally "{doc_workspace}/claims.md"` — never hand-count.
 - Omit keys for artifacts not produced (`report` omitted for `draft`, which adds `"brief"`).
 - `refresh` adds `"deltas"` for the refreshed set alongside the full ledger tally.
 - Copy unanswered questions into `open_questions`. Put any ADR proposals only in this JSON field, marked unapproved.
