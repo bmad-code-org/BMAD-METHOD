@@ -9,10 +9,10 @@ Execute pairwise judging through a cross-family judge harness recorded under `[w
 ```text
 uv run "{skill-root}/scripts/grade_evals.py" \
   --compare <config-a-dir> <config-b-dir> --cases <cases-file> \
-  --judge <harness-name> [--workers N] [--output <path>]
+  --judge <harness-name> [--judge-guidance <file>] [--workers N] [--output <path>]
 ```
 
-`grade_evals.py` compares every case shared by `<config-a-dir>` and `<config-b-dir>`, writes `comparison.json`, and prints aggregate win, tie, and consistency counts on stdout.
+`grade_evals.py` compares every case shared by `<config-a-dir>` and `<config-b-dir>`, auto-loading any `judge.md` beside `<cases-file>` (or `--judge-guidance`) so preference reflects calibrated domain taste rather than surface polish, writes `comparison.json`, and prints aggregate win, tie, and consistency counts on stdout.
 
 ## Blind dual-permutation protocol
 

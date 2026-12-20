@@ -13,8 +13,8 @@ Smithy coaches by default and waits for execution-plan approval before writing. 
 
 | Approach | How it runs | Use when |
 |---|---|---|
-| **Lean (default)** | Discovery → one chat execution plan → write minimal skill directly → test on 1 real input → deterministic + lean craft checks + optional two-lens review or `bmad-eval` conversation. Includes `SCAFFOLD` for starter `[TODO:]` files. | User wants a working skill judged by real use, or starter files to author themselves. |
-| **Eval loop** | Opt-in `bmad-eval` cycle: whole-skill alignment conversation + confirmed coverage list → first-run cross-family calibration → repeated baseline runs vs. bare model → one change per round + optional held-out trigger optimization. | Measured proof against the bare model, regression protection, or trigger tuning (objective checks and rubric/A/B craft). |
+| **Lean (default)** | Discovery (asking for 1–3 example inputs + what good looks like, plus a bare-model gap check on net-new capability skills) → one chat execution plan → write minimal skill directly → test on 1 real input vs. bare → deterministic + lean craft checks + optional two-lens review or `bmad-eval` conversation. Includes `SCAFFOLD` for starter `[TODO:]` files. | User wants a working skill judged by real use, or starter files to author themselves. |
+| **Eval loop** | Opt-in `bmad-eval` cycle: whole-skill alignment conversation + confirmed coverage list → first-run cross-family calibration (including `judge.md` taste exemplars for subjective skills and dropping checks bare already passes) → repeated baseline runs vs. bare model → one change per round + stripped-minimal ablation when skills grow past ~2k tokens + optional held-out trigger optimization. | Measured proof against the bare model, regression protection, or trigger tuning (objective checks and rubric/A/B craft). |
 | **From session logs** | Mines recent CLI session logs for repeated asks/corrections; proposes new skills, `bmad-customize` overrides, or `bmad-project-context` pitfalls. | Turning real session history into skills or fixes. |
 
 ## Modes for existing skills & modules

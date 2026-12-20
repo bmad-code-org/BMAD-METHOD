@@ -60,9 +60,11 @@ Subjective skills such as coaching, facilitation, and prose craft are evaluated 
 
 ### First-run calibration
 
-Treat the first run of a new or substantially revised suite as calibrating the eval rather than scoring the skill. `bmad-eval` grades the initial outputs with an independent cross-family judge (or blind `--compare`), walks through 2–3 representative outputs alongside judge `evidence` and `rubric_feedback` (`weak` checks and `uncovered` defects), and asks what passed that should fail, what failed that should pass, and what newly noticed criteria belong in the rubric.
+Treat the first run of a new or substantially revised suite as calibrating the eval rather than scoring the skill. `bmad-eval` grades the initial outputs with an independent cross-family judge (or blind `--compare`), walks through 2–3 representative outputs alongside judge `evidence` and `rubric_feedback` (`weak` checks and `uncovered` defects), drops checks the bare model already passes cleanly, and asks what passed that should fail, what failed that should pass, and what newly noticed criteria belong in the rubric.
 
-After cutting weak checks and adding newly surfaced criteria, you can plant defects in passing outputs or run `--calibrate` against human labels before freezing `cases.json` as your baseline.
+For subjective, coaching, creative, or craft skills, mechanical checklists miss true quality and cold judges inherit a bias toward safe, slightly polished defaults. Have the user label contrasting anonymized outputs (`PASS`, `MID`, or `FAIL` with a one-line reason) and distill those examples into a skill-local `judge.md` beside `cases.json`. `grade_evals.py` loads `judge.md` automatically (or an explicit `--judge-guidance <file>`) for both rubric grading and blind `--compare`, keeping `rubric[]` short and atomic while calibrating judge taste.
+
+After cutting weak checks and adding newly surfaced criteria, plant defects in passing outputs or run `--calibrate` against human labels to verify judge TPR and TNR before freezing `cases.json` and `judge.md` as your baseline.
 
 ## How Many Runs
 
@@ -74,8 +76,8 @@ Running `--runs 3` (or more) measures variance and reliability — distinguishin
 
 `bmad-eval` separates deterministic verification from model-based judging through `grade_evals.py` so grading stays reproducible, calibrated, and resistant to judge bias.
 
-- **Tiered cross-family judging:** Tier-0 runs `checks` in code first; Tier-1 runs a configured no-tools judge harness (ideally from a different model family than the skill run) over `rubric`; Tier-2 escalates any failure, low-confidence verdict, or malformed JSON to a frontier judge. Every judge records concrete `evidence` and `confidence` before setting `passed`, with zero partial credit.
-- **Blind position-swapped pairwise A/B:** For `baseline`, `variant`, and subjective craft quality, `--compare` anonymizes both arms and judges every case twice in swapped order (`A/B` and `B/A`). Swapped disagreements are marked `inconsistent` to cancel position bias, followed by an unblinded post-hoc diagnosis of why the winner won (workflow integrity, clarity, failure awareness, and token/step cost).
+- **Tiered cross-family judging:** Tier-0 runs `checks` in code first; Tier-1 runs a configured no-tools judge harness (ideally from a different model family than the skill run) over `rubric`; Tier-2 escalates any failure, low-confidence verdict, or malformed JSON to a frontier judge. Both tiers automatically load any skill-local `judge.md` beside `--cases` (or `--judge-guidance <file>`) for domain taste and contrastive exemplars. Every judge records concrete `evidence` and `confidence` before setting `passed`, with zero partial credit.
+- **Blind position-swapped pairwise A/B:** For `baseline`, `variant`, and subjective craft quality, `--compare` anonymizes both arms, auto-loads `judge.md` when present, and judges every case twice in swapped order (`A/B` and `B/A`). Swapped disagreements are marked `inconsistent` to cancel position bias, followed by an unblinded post-hoc diagnosis of why the winner won (workflow integrity, clarity, failure awareness, and token/step cost).
 - **First-run calibration and mutation testing:** Walk representative first-run graded outputs and judge `rubric_feedback` with a human to cut weak checks before freezing `cases.json`, plant defects in passing outputs to confirm checks catch real bugs, and run `--calibrate` against human labels to verify judge TPR, TNR, and mismatches.
 
 When iterating on a skill from eval findings, `bmad-eval` enforces safe hill-climbing guardrails: calibrate the rubric on first-run outputs before freezing it for round 1, hold out a fixed validation split, reject edits flagged as Pareto-dominated (higher cost without held-out quality lift), and avoid unsupervised multi-round loops on small (`n < 15`) or subjective suites.
@@ -99,6 +101,10 @@ Every mutating trial runs inside a fresh temporary workspace with a fresh home d
 Evals execute through the coding CLI you already use, such as Claude Code or Codex. On your first run, `bmad-eval` works out the non-interactive command for your CLI, verifies it on one case, and saves it through `bmad-customize` so you can inspect or edit it later.
 
 To compare tools or models side by side — or to register a dedicated no-tools judge harness — add named entries under `[workflow.harnesses.<name>]`. Repeating `--harness-name` runs each configuration into its own folder and highlights where tools disagree.
+
+:::caution[Use non-interactive auth inside isolated clean rooms]
+`BROWSER="/usr/bin/false"` does not stop OS-native browser launchers or interactive keychain dialogs inside fresh temporary `HOME` folders. Prefer CLIs with file- or token-based auth for clean-room runners and judges, and verify login on a single case before fanning out; if no second non-interactive CLI is available for cross-family grading, run grading through fresh-context subagents in your active session instead of wiring up an interactive-OAuth CLI.
+:::
 
 ## Read the Results
 

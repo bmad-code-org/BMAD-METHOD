@@ -19,6 +19,7 @@ When a judge runs manually as a subagent instead of through `grade_evals.py`, it
 - `case_id`: identifier for this case.
 - `input`: full prompt sent to the skill, including any `state_prefix`.
 - `rubric`: list of atomic expectation strings graded independently.
+- `judge_guidance` *(optional)*: skill-specific taste criteria and human-labeled contrastive `PASS` / `MID` / `FAIL` exemplars loaded automatically from `judge.md` beside `--cases` (or passed via `--judge-guidance <file>`). Keeps `rubric[]` short and atomic while calibrating the judge against polished mediocrity and ungrounded hype.
 - `transcript_path`: path to the run transcript (JSONL events when emitted by the harness, plain text otherwise).
 - `artifacts_dir`: path to the case's `cwd/` workspace after the run.
 - `grading_path`: path where `grading.json` is written.
@@ -84,7 +85,7 @@ When `weak` and `uncovered` are both empty, set them to `[]` and `overall` to `"
 ## Anti-bias discipline and rules
 
 - **Evidence before verdict:** Write concrete `evidence` and `confidence` before `passed`. Quote lines, paths, or event indices rather than impressions.
-- **No verbosity bias:** Longer answers, extra headings, or polished tone do not earn a pass. Judge substance against the stated criterion alone.
+- **No verbosity bias:** Longer answers, extra headings, or polished tone do not earn a pass. Judge substance against the stated criterion and any calibrated `judge.md` contrastive exemplars alone.
 - **No self-preference:** Run judging through a cross-family harness (`[workflow.harnesses.<judge>]`) whenever available, and ignore stylistic familiarity with a particular model's phrasing.
 - **No partial credit:** Every expectation is strictly `true` or `false`. The burden of proof is on passing: uncertain evidence, placeholder content, or surface compliance without real substance fails.
 - **Read-only and explicit failures:** Write only `grading.json`. If a required artifact or transcript cannot be read, fail the affected expectations with that exact read error rather than guessing.

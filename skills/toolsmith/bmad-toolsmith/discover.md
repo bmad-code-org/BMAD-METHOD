@@ -6,6 +6,8 @@ Outcome: one compact execution plan confirmed in chat before any file is written
 
 Mine conversation and workspace context before asking. When goal, consumer, and scope are clear — or the user asks to move fast — infer sensible defaults and present the execution plan directly.
 
+If the user has not already shared concrete examples, tell them in the first turn that providing **1–3 real example inputs alongside what a genuinely good output (versus a mediocre default) looks like** is one of the highest-leverage things they can give you — it anchors the skill's delta and seeds any later evals.
+
 Ask only for gaps that change shape, behavior, or location:
 
 - Outcome and target user (two purposes mean two skills).
@@ -36,7 +38,9 @@ Challenge thin ideas once before committing to a build:
 - Follow `canon.md`'s three-rung prose, inline shell, and script ladder; propose a bundled script only when Rung 3 requires it.
 - Ask what edge-case input breaks it and which installed skills to require or recommend.
 
-A skill encoding a recurring format, preference, or persona needs no proof test. Run a quick bare check (one fresh subagent with the trigger phrase and one real input) only when teaching a technique on a known model and the user has not asked to move fast.
+A skill encoding a recurring format, preference, or persona needs no bare-model proof test.
+
+For net-new capability, coaching, or technique skills where a real example input exists (unless the user asked for the fast path), run a quick **bare-model gap check** before drafting. Invoke one fresh subagent with only the raw request and no skill, compare its output against what good looks like, and write rules only for the real delta instead of cargo-culting behavior the model already handles unasked.
 
 Offer implied siblings (such as update beside create) once in one line; never re-propose a declined offer.
 

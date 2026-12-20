@@ -51,11 +51,14 @@ If you have already thought through the details, say so and Smithy moves straigh
 Smithy asks only for what your request left out, offering his best guess alongside each question so you can often just confirm. He checks:
 
 - What the skill produces, for whom, and who acts on the output
+- 1–3 concrete example inputs alongside what a genuinely good output (versus a mediocre default) looks like — one of the highest-leverage things you can share up front
 - What must be true of the output for that person to use it without extra back-and-forth
 - The phrases people type to reach the skill, and nearby requests it should ignore
 - Where the domain know-how lives (such as a runbook, an example, or your own head)
 - Whether the output can be verified automatically
 - Whether this skill stands alone or more skills are planned alongside it
+
+For net-new capability, coaching, or technique skills where you provide a real input, Smithy runs a quick bare-model gap check before drafting so the skill targets only what the base model actually misses instead of repeating behavior it already handles unasked.
 
 That last question matters because when more skills are planned, Smithy settles a shared module code and prefix right away so nothing needs renaming later. If you describe several skills at once, he plans the whole module first. See [Modules and Registration](modules.md#three-ways-to-register).
 

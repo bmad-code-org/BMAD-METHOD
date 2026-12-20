@@ -18,6 +18,7 @@ Use this page for the exact schemas, check types, and script contracts `bmad-eva
 │   └── <module>/
 │       └── <skill-name>/
 │           ├── cases.json      # baseline, variant, and quality cases
+│           ├── judge.md        # optional taste criteria and PASS/MID/FAIL exemplars
 │           ├── triggers.json   # trigger queries
 │           └── files/          # fixtures the cases name
 └── skills/
@@ -151,7 +152,7 @@ Invoke `bmad-eval` (or ask the BMad Agent to run evals for a skill) to run any o
 | Script | Purpose and key flags |
 | --- | --- |
 | `run_evals.py` | Runs `quality`, `baseline`, and `variant` suites; supports `--runs N`, `--read-only` (warm sandbox pooling with `workspace_mutations`), and `--resume <run-dir>` (skips `ok` attempts and reruns only failed/timed-out/missing trials) |
-| `grade_evals.py` | Runs Tier-0 `checks[]` plus parallel Tier-1/Tier-2 cross-family judging (`--judge`, `--tier2-judge`, `--confidence-threshold`, `--tier0-only`), blind position-swapped pairwise A/B (`--compare <dir-a> <dir-b>`), and human-label calibration (`--calibrate <run-dir> --labels <file.json>`) |
+| `grade_evals.py` | Runs Tier-0 `checks[]` plus parallel Tier-1/Tier-2 cross-family judging (`--judge`, `--tier2-judge`, `--judge-guidance` or auto-loaded `judge.md` beside `--cases`, `--confidence-threshold`, `--tier0-only`), blind position-swapped pairwise A/B (`--compare <dir-a> <dir-b>`), and human-label calibration (`--calibrate <run-dir> --labels <file.json>`) |
 | `aggregate_benchmark.py` | Combines `timing.json` and `grading.json` for `pass_at_k`, `pass_pow_k`, Wilson 95% CI, paired per-case deltas (`--baseline`/`--variant`), Pareto quality-vs-cost, tier rollups (`--cases`), and static `index.html` + `scoreboard.md` (`--report-dir <dir>`) |
 | `run_triggers.py` | Runs single-skill canary trigger evals over `triggers.json` |
 | `run_matrix.py` | Stages all installed skills together against `trigger-matrix.json` and reports `confusion` and `missed` tables |

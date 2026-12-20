@@ -24,7 +24,7 @@ related: [bmad-eval/evals, toolsmith/craft]
 
 - **Deterministic Tier-0 + cross-family LLM judges:** Put machine-verifiable invariants in `checks[]` (Tier 0) and criterion-anchored craft checks in `rubric[]` (never word or line counts). Use `grade_evals.py` with evidence-first verdicts (`evidence` and `confidence` before `passed`) and Tier-1 to Tier-2 escalation across a cross-family no-tools judge harness.
 - **Blind position-swapped A/B:** Use `grade_evals.py --compare` for baseline, variant, and subjective craft quality so swapped `A/B` and `B/A` passes cancel position bias and flag disagreements as `inconsistent`.
-- **First-run calibration and judge validation:** Treat the first run of a new or revised suite as calibrating the rubric by walking representative graded outputs, `evidence`, and `rubric_feedback` with the user before freezing `cases.json`; plant defects to verify checks fail broken outputs and run `grade_evals.py --calibrate` against human labels to verify judge TPR and TNR.
+- **First-run calibration and taste exemplars (`judge.md`):** Treat the first run of a new or revised suite as calibrating the eval: review graded outputs, `evidence`, and `rubric_feedback`, drop checks that the bare model already passes cleanly, and for subjective/craft skills distill human-labeled `PASS` / `MID` / `FAIL` contrastive exemplars into `judge.md` beside `cases.json` (auto-loaded by `grade_evals.py` for grading and `--compare`). Plant defects and run `grade_evals.py --calibrate` against human labels to verify judge TPR and TNR before freezing `cases.json` and `judge.md`.
 
 ## Safe hill-climbing
 

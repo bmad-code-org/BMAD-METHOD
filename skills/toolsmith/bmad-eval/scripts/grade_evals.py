@@ -15,7 +15,8 @@ Modes:
     uv run grade_evals.py <run-dir> [--cases CASES.json]
       [--judge NAME | --judge-harness JSON]
       [--tier2-judge NAME | --tier2-judge-harness JSON]
-      [--confidence-threshold 0.85] [--workers N] [--tier0-only] [--force]
+      [--judge-guidance FILE] [--confidence-threshold 0.85]
+      [--workers N] [--tier0-only] [--force]
 
   Validate `checks[]` schema only (no run dir):
     uv run grade_evals.py --cases CASES.json --tier0-only
@@ -23,7 +24,7 @@ Modes:
   Mode B — Blind position-swapped pairwise A/B comparison:
     uv run grade_evals.py --compare <config-a-dir> <config-b-dir>
       [--cases CASES.json] (--judge NAME | --judge-harness JSON)
-      [--output comparison.json] [--workers N]
+      [--judge-guidance FILE] [--output comparison.json] [--workers N]
 
   Mode C — Judge calibration against human-labeled golden verdicts:
     uv run grade_evals.py --calibrate <run-dir> --labels <human-labels.json>
@@ -70,6 +71,8 @@ from eval_common import (  # noqa: E402
 
 GRADER_CONTRACT_PATH = SKILL_ROOT / "references" / "grader.md"
 COMPARATOR_CONTRACT_PATH = SKILL_ROOT / "references" / "comparator.md"
+DEFAULT_JUDGE_GUIDANCE_FILENAME = "judge.md"
+MAX_JUDGE_GUIDANCE_CHARS = 32000
 IGNORE_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/", "_bmad/scripts/")
 WORKSPACE_HARNESS_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/")
 MAX_ARTIFACT_PREVIEW_CHARS = 16000
@@ -856,6 +859,26 @@ def _load_contract(path: Path, fallback: str) -> str:
     return fallback
 
 
+def load_judge_guidance(guidance_path: Path | None, cases_dir: Path | None) -> tuple[str | None, Path | None]:
+    """Load optional skill-specific judge guidance (explicit path or `judge.md` beside `--cases`)."""
+    explicit = guidance_path is not None
+    candidate = guidance_path.resolve() if guidance_path is not None else None
+    if candidate is None and cases_dir is not None:
+        auto = (cases_dir / DEFAULT_JUDGE_GUIDANCE_FILENAME).resolve()
+        if auto.is_file():
+            candidate = auto
+    if candidate is None:
+        return None, None
+    if not candidate.is_file():
+        raise FileNotFoundError(f"judge guidance file not found: {candidate}")
+    text = candidate.read_text(encoding="utf-8-sig", errors="replace").strip()
+    if not text:
+        return None, (candidate if explicit else None)
+    if len(text) > MAX_JUDGE_GUIDANCE_CHARS:
+        text = text[:MAX_JUDGE_GUIDANCE_CHARS].rstrip() + "\n[... truncated judge guidance ...]"
+    return text, candidate
+
+
 def _invoke_judge_harness(prompt: str, *, harness: dict, timeout: int) -> str:
     """Invoke a configured `bmad-eval` CLI harness in a clean temporary workspace."""
     validate_harness(harness)
@@ -934,6 +957,7 @@ def build_judge_prompt(
     summary: dict[str, object],
     artifacts: list[dict[str, object]],
     grader_contract: str,
+    judge_guidance: str | None = None,
     retry_error: str | None = None,
 ) -> str:
     rubric_lines = "\n".join(f"{i}. {item}" for i, item in enumerate(rubric, start=1))
@@ -941,6 +965,9 @@ def build_judge_prompt(
         f"\nPREVIOUS RESPONSE WAS INVALID ({retry_error}). Return ONLY a valid JSON object matching the schema.\n"
         if retry_error
         else ""
+    )
+    guidance_section = (
+        f"## Skill-Specific Judge Guidance & Calibration Exemplars\n{judge_guidance}\n\n" if judge_guidance else ""
     )
     payload = {
         "case_id": case_id,
@@ -971,7 +998,8 @@ def build_judge_prompt(
         indent=2,
     )
     return (
-        "You are an independent strict eval grader. Apply the grader contract below to grade one eval attempt.\n"
+        "You are an independent strict eval grader. Apply the grader contract (and any skill-specific judge guidance "
+        "and calibration exemplars below) to grade one eval attempt.\n"
         "Return ONLY raw JSON (no markdown fences, no prose outside the JSON object).\n"
         "Preserve each rubric expectation string verbatim and in exact order. "
         "Cite concrete `evidence` and `confidence` (float 0.0..1.0) BEFORE deciding boolean `passed`.\n"
@@ -980,6 +1008,7 @@ def build_judge_prompt(
         f"{schema_hint}\n\n"
         "## Grader Contract\n"
         f"{grader_contract}\n\n"
+        f"{guidance_section}"
         "## Rubric Expectations to Grade (in exact order)\n"
         f"{rubric_lines}\n\n"
         "## Case Evidence\n"
@@ -1055,6 +1084,7 @@ def _run_llm_judge(
     summary: dict[str, object],
     artifacts: list[dict[str, object]],
     grader_contract: str,
+    judge_guidance: str | None = None,
     backend: dict[str, object],
     tier: str,
     timeout: int,
@@ -1070,6 +1100,7 @@ def _run_llm_judge(
             summary=summary,
             artifacts=artifacts,
             grader_contract=grader_contract,
+            judge_guidance=judge_guidance,
             retry_error=last_err if attempt > 0 else None,
         )
         raw = _invoke_judge_harness(prompt, harness=backend["harness"], timeout=timeout)  # type: ignore[arg-type]
@@ -1088,6 +1119,7 @@ def _build_grading_payload(
     rubric_feedback: dict[str, object] | None = None,
     escalated: bool = False,
     escalation_reason: str | None = None,
+    judge_guidance: str | None = None,
 ) -> dict[str, object]:
     passed_count = sum(1 for e in expectations if e.get("passed"))
     total_count = len(expectations)
@@ -1108,6 +1140,8 @@ def _build_grading_payload(
         },
         "rubric_feedback": fb,
     }
+    if judge_guidance:
+        payload["judge_guidance"] = judge_guidance
     if escalated:
         payload["escalated"] = True
         if escalation_reason:
@@ -1164,6 +1198,8 @@ def grade_attempt_dir(
     cases_dir: Path | None,
     timeout: int,
     grader_contract: str,
+    judge_guidance: str | None = None,
+    judge_guidance_path: Path | None = None,
 ) -> dict[str, object]:
     """Grade one attempt folder (Tier-0 -> optional Tier-1 -> optional Tier-2 escalation) and write `grading.json`."""
     grading_path = attempt_dir / "grading.json"
@@ -1257,6 +1293,7 @@ def grade_attempt_dir(
                 summary=tx_summary,
                 artifacts=artifacts,
                 grader_contract=grader_contract,
+                judge_guidance=judge_guidance,
                 backend=tier1_backend,
                 tier="tier1",
                 timeout=timeout,
@@ -1276,6 +1313,7 @@ def grade_attempt_dir(
                 summary=tx_summary,
                 artifacts=artifacts,
                 grader_contract=grader_contract,
+                judge_guidance=judge_guidance,
                 backend=tier2_backend,
                 tier="tier2",
                 timeout=timeout,
@@ -1305,6 +1343,7 @@ def grade_attempt_dir(
                         summary=tx_summary,
                         artifacts=artifacts,
                         grader_contract=grader_contract,
+                        judge_guidance=judge_guidance,
                         backend=tier2_backend,
                         tier="tier2",
                         timeout=timeout,
@@ -1324,6 +1363,7 @@ def grade_attempt_dir(
         rubric_feedback=rubric_feedback,
         escalated=escalated,
         escalation_reason=escalation_reason,
+        judge_guidance=(str(judge_guidance_path) if (judge_guidance and judge_guidance_path and llm_exps) else None),
     )
     tmp_path = attempt_dir / "grading.json.tmp"
     write_json(tmp_path, verdict)
@@ -1354,12 +1394,16 @@ def _build_compare_prompt(
     output_a: dict[str, object],
     output_b: dict[str, object],
     comparator_contract: str,
+    judge_guidance: str | None = None,
     retry_error: str | None = None,
 ) -> str:
     retry_note = (
         f"\nPREVIOUS RESPONSE WAS INVALID ({retry_error}). Return ONLY a valid JSON object matching the schema.\n"
         if retry_error
         else ""
+    )
+    guidance_section = (
+        f"## Skill-Specific Judge Guidance & Calibration Exemplars\n{judge_guidance}\n\n" if judge_guidance else ""
     )
     schema_hint = json.dumps(
         {
@@ -1380,12 +1424,14 @@ def _build_compare_prompt(
     return (
         "You are an independent blind A/B evaluator comparing two anonymized outputs (Output A vs Output B).\n"
         "Return ONLY raw JSON (no markdown fences, no commentary). "
-        "Cite concrete evidence for Output A and Output B BEFORE choosing `winner` ('A', 'B', or 'tie').\n"
+        "Apply the comparator contract (and any skill-specific judge guidance and calibration exemplars below), "
+        "and cite concrete evidence for Output A and Output B BEFORE choosing `winner` ('A', 'B', or 'tie').\n"
         f"{retry_note}\n"
         "## Required Output Schema (evidence-first)\n"
         f"{schema_hint}\n\n"
         "## Comparator Contract\n"
         f"{comparator_contract}\n\n"
+        f"{guidance_section}"
         "## Blind Comparison Payload\n"
         f"{json.dumps(payload, indent=2)}\n"
     )
@@ -1417,6 +1463,7 @@ def _run_compare_pass(
     first_out: dict[str, object],
     second_out: dict[str, object],
     comparator_contract: str,
+    judge_guidance: str | None = None,
     backend: dict[str, object],
     timeout: int,
 ) -> dict[str, str]:
@@ -1429,6 +1476,7 @@ def _run_compare_pass(
             output_a=first_out,
             output_b=second_out,
             comparator_contract=comparator_contract,
+            judge_guidance=judge_guidance,
             retry_error=last_err if attempt > 0 else None,
         )
         raw = _invoke_judge_harness(prompt, harness=backend["harness"], timeout=timeout)  # type: ignore[arg-type]
@@ -1486,6 +1534,8 @@ def run_compare_mode(
     workers: int,
     timeout: int,
     quiet: bool,
+    judge_guidance: str | None = None,
+    judge_guidance_path: Path | None = None,
 ) -> tuple[dict[str, object], int]:
     if not config_a_dir.is_dir():
         print(f"comparison dir A not found: {config_a_dir}", file=sys.stderr)
@@ -1529,6 +1579,7 @@ def run_compare_mode(
                 first_out=out_a,
                 second_out=out_b,
                 comparator_contract=contract,
+                judge_guidance=judge_guidance,
                 backend=judge_backend,
                 timeout=timeout,
             )
@@ -1539,6 +1590,7 @@ def run_compare_mode(
                 first_out=out_b,
                 second_out=out_a,
                 comparator_contract=contract,
+                judge_guidance=judge_guidance,
                 backend=judge_backend,
                 timeout=timeout,
             )
@@ -1601,6 +1653,8 @@ def run_compare_mode(
         },
         "cases": case_results,
     }
+    if judge_guidance and judge_guidance_path:
+        report["judge_guidance"] = str(judge_guidance_path)
     write_json(dest, report)
     return report, (1 if errors else 0)
 
@@ -1798,6 +1852,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tier2-judge", default=None, help="Tier-2 escalation judge harness name")
     p.add_argument("--tier2-judge-harness", type=Path, default=None, help="explicit Tier-2 judge harness JSON file")
     p.add_argument(
+        "--judge-guidance",
+        type=Path,
+        default=None,
+        help="optional skill-specific judge guidance / calibration exemplars file (auto-discovers judge.md beside --cases)",
+    )
+    p.add_argument(
         "--confidence-threshold",
         type=float,
         default=0.85,
@@ -1866,25 +1926,29 @@ def main(argv: list[str] | None = None) -> int:
 
     case_ids_filter = {x.strip() for x in args.case_ids.split(",") if x.strip()} if args.case_ids else None
 
+    try:
+        judge_guidance, judge_guidance_path = load_judge_guidance(args.judge_guidance, cases_dir)
+    except (FileNotFoundError, OSError) as err:
+        print(str(err), file=sys.stderr)
+        return 2
+
     anchor = args.project_root or args.cases or (args.compare[0] if args.compare else args.run_dir) or Path.cwd()
     project_root = args.project_root.resolve() if args.project_root else find_project_root(anchor)
 
     # Schema-only validation shortcut: `grade_evals.py --cases CASES.json --tier0-only` without a run_dir
     if args.compare is None and args.run_dir is None:
         if args.tier0_only and args.cases is not None:
-            print(
-                json.dumps(
-                    {
-                        "mode": "validate_checks",
-                        "valid": True,
-                        "cases_file": str(args.cases.resolve()),
-                        "cases_count": len(cases_list),
-                        "checks_count": sum(check_counts.values()),
-                        "check_types": check_counts,
-                    },
-                    indent=2,
-                )
-            )
+            out_obj: dict[str, object] = {
+                "mode": "validate_checks",
+                "valid": True,
+                "cases_file": str(args.cases.resolve()),
+                "cases_count": len(cases_list),
+                "checks_count": sum(check_counts.values()),
+                "check_types": check_counts,
+            }
+            if judge_guidance and judge_guidance_path:
+                out_obj["judge_guidance"] = str(judge_guidance_path)
+            print(json.dumps(out_obj, indent=2))
             return 0
         print("provide <run-dir>, --compare <dir-a> <dir-b>, or --calibrate <run-dir> --labels <file>", file=sys.stderr)
         return 2
@@ -1923,6 +1987,8 @@ def main(argv: list[str] | None = None) -> int:
             workers=args.workers,
             timeout=args.timeout,
             quiet=args.quiet,
+            judge_guidance=judge_guidance,
+            judge_guidance_path=judge_guidance_path,
         )
         if report:
             print(json.dumps(report, indent=2))
@@ -2000,6 +2066,8 @@ def main(argv: list[str] | None = None) -> int:
                 cases_dir=cases_dir,
                 timeout=args.timeout,
                 grader_contract=grader_contract,
+                judge_guidance=judge_guidance,
+                judge_guidance_path=judge_guidance_path,
             ): ad
             for ad in attempt_dirs
         }
@@ -2044,6 +2112,8 @@ def main(argv: list[str] | None = None) -> int:
         "mean_pass_rate": mean_pass_rate,
         "results": results,
     }
+    if judge_guidance and judge_guidance_path:
+        summary["judge_guidance"] = str(judge_guidance_path)
     print(json.dumps(summary, indent=2))
     return 1 if errors else 0
 

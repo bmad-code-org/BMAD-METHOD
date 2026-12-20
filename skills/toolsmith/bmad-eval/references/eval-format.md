@@ -138,20 +138,21 @@ Key flags:
 - `--read-only`: pools warm `HOME` directories and cached sandboxes for non-mutating Q&A suites, recording any unexpected file writes in `timing.json`'s `workspace_mutations`.
 - `--resume <existing-run-dir>`: skips attempts whose `timing.json` already has `status == "ok"`, reruns only failed, timed-out, or missing trials into the same run directory, and rewrites `execution-summary.json`.
 
-Grade a run directory (Tier-0 checks plus cross-family Tier-1/Tier-2 CLI judge harnesses recorded under `[workflow.harnesses.<judge>]`):
+Grade a run directory (Tier-0 checks plus cross-family Tier-1/Tier-2 CLI judge harnesses recorded under `[workflow.harnesses.<judge>]`; automatically loads `judge.md` beside `--cases` when present, or an explicit `--judge-guidance <file>`):
 
 ```text
 uv run "{skill-root}/scripts/grade_evals.py" <run-dir> --cases <cases-file> \
   [--judge <harness-name> | --judge-harness <json>] \
-  [--tier2-judge <harness-name>] [--confidence-threshold 0.85] \
-  [--workers N] [--tier0-only] [--force]
+  [--tier2-judge <harness-name>] [--judge-guidance <file>] \
+  [--confidence-threshold 0.85] [--workers N] [--tier0-only] [--force]
 ```
 
-Run blind position-swapped pairwise A/B (`references/comparator.md`) or human-label calibration:
+Run blind position-swapped pairwise A/B (`references/comparator.md`, also auto-loading `judge.md` beside `--cases`) or human-label calibration:
 
 ```text
 uv run "{skill-root}/scripts/grade_evals.py" --compare <dir-a> <dir-b> \
-  --cases <cases-file> --judge <harness-name> [--workers N] [--output <path>]
+  --cases <cases-file> --judge <harness-name> [--judge-guidance <file>] \
+  [--workers N] [--output <path>]
 
 uv run "{skill-root}/scripts/grade_evals.py" --calibrate <run-dir> --labels <human-labels.json>
 ```

@@ -18,7 +18,7 @@ From its JSON, verify `bmod_kind` matches the approved registration (`skill`, `r
 
 ## 2. Lean craft check
 
-Skip for scaffolds with `[TODO:` markers, package, or migrate.
+Skip only for scaffolds with `[TODO:` markers, package, or migrate. Run this check after `eval-loop` builds too — eval passes measure staged cases, not structural leaks, duplication, or prompt bloat.
 
 - **Single-file skill, routine edit, or small skill (1–3 small files):** review written or edited files inline against `canon.md` and `lenses/standards.md` (for edits, touch only files changed by `modes/edit.md`).
 - **Larger multi-file build or conversion:** run at most one fresh reviewer subagent with `canon.md`, `lenses/standards.md`, the `check_skill.py` JSON, and `{target}` to flag high-signal craft, structure, script-ladder, or trigger defects (run inline if subagents are unavailable).

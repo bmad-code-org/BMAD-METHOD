@@ -14,9 +14,10 @@ Invoke the `bmad-eval` skill to design `{evals}/cases.json` (and any `{evals}/tr
 
 Loop with the `bmad-eval` skill on `{target}`:
 
-1. Run the first baseline pass against the bare model using Tier-0 checks and an independent cross-family judge (or blind position-swapped A/B). Review representative graded outputs with the user to catch newly surfaced criteria and drop weak or tautological checks (including checks passing in both arms), then freeze `cases.json` for iteration rounds so deltas stay valid.
+1. Run the first baseline pass against the bare model using Tier-0 checks and an independent cross-family judge (or blind position-swapped A/B). Review representative graded outputs with the user to catch newly surfaced criteria, drop or replace non-discriminating checks where the bare model already passes cleanly, and — for subjective, craft, or coaching skills — build a skill-local `judge.md` calibration pack from human-labeled `PASS` / `MID` / `FAIL` exemplars before freezing `cases.json` and `judge.md` for iteration rounds.
 2. Run `--runs 3` (or higher) to measure variance and reliability (`pass@3` versus `pass^3`), reading paired per-case deltas and Pareto quality-vs-cost rather than raw with-skill averages alone.
 3. Inspect transcripts for retries (vague rule), stalling (missing default), misapplied conditions, or repeated non-trivial helpers (earned script); change one rule at a time with its reason, verify lift in variant mode on held-out cases, and reject edits that raise prompt cost without quality lift.
+4. Guard against additive cargo-culting: when a skill grows past ~2,000 tokens or accumulates several edits, run `variant` mode against a stripped minimal version (outcome, hard invariants, and failure-backed rules only) and cut any section that adds tokens without lifting held-out quality over both the stripped version and the bare model.
 
 Stop when every case clears the bar across repeated runs (graduating saturated capability cases to regression gates), the user accepts the current run, two rounds stall (re-check cases for weak assertions or tidy inputs), or the bare model wins (propose retiring the skill). Name any uncovered gaps in one line and record the passing run folder for the user.
 

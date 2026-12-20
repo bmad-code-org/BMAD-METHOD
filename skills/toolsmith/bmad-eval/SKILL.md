@@ -19,7 +19,7 @@ You design and run a skill's evals and report what they show. Cite concrete evid
 
 Read the named reference fully when its branch fires. When the user asks to design or rethink evals, when `bmad-toolsmith` hands off a skill to decide what to evaluate, or when cases or triggers are missing in an interactive run, start with `references/case-design.md` to align on coverage before writing files; file schemas and `evals.json` conversion live in `references/eval-format.md`.
 
-Cases live in `cases.json` under `evals/` at the repository or project root, mirroring the skill's path under `skills/`, with trigger queries (`{query, should_trigger}`) in `triggers.json` beside them so evals never ship with the skill. Cross-skill suites live in `evals/suites/<name>/trigger-matrix.json` as `{query, expect, also_ok}`, where `expect` is the expected skill or null and `also_ok` lists acceptable alternatives.
+Cases live in `cases.json` under `evals/` at the repository or project root, mirroring the skill's path under `skills/`, with trigger queries (`{query, should_trigger}`) in `triggers.json` and optional skill-specific taste guidance and contrastive exemplars in `judge.md` beside them so evals never ship with the skill. Cross-skill suites live in `evals/suites/<name>/trigger-matrix.json` as `{query, expect, also_ok}`, where `expect` is the expected skill or null and `also_ok` lists acceptable alternatives.
 
 ## On activation
 
@@ -41,7 +41,7 @@ Every run writes to its own timestamped folder with a `.gitignore` in `.eval-res
 
 Runners read customization directly; outside BMad, pass `--harness <json>` with the same keys. To compare tools or models, pass `--harness-name <name>` once per entry under `workflow.harnesses`, proving and recording any missing entry per `references/harness.md` first. Report where harnesses disagree, because a skill or description that passes in one tool can fail in another.
 
-Grade completed runs with `uv run "{skill-root}/scripts/grade_evals.py"` (Tier-0 deterministic `checks[]`, cross-family Tier-1/Tier-2 judging over `rubric[]`, `--compare` for blind position-swapped pairwise A/B, and `--calibrate` for human-label TPR/TNR) per `references/grader.md` and `references/comparator.md`. Aggregate timing and `grading.json` metrics (`pass_at_k`, `pass_pow_k`, Wilson 95% CI, paired per-case deltas, Pareto quality-vs-cost, and `--report-dir <dir>` for static `index.html` and `scoreboard.md`) with `uv run "{skill-root}/scripts/aggregate_benchmark.py"`.
+Grade completed runs with `uv run "{skill-root}/scripts/grade_evals.py"` (Tier-0 deterministic `checks[]`, cross-family Tier-1/Tier-2 judging over `rubric[]` with auto-loaded `judge.md` or `--judge-guidance`, `--compare` for blind position-swapped pairwise A/B, and `--calibrate` for human-label TPR/TNR) per `references/grader.md` and `references/comparator.md`. Aggregate timing and `grading.json` metrics (`pass_at_k`, `pass_pow_k`, Wilson 95% CI, paired per-case deltas, Pareto quality-vs-cost, and `--report-dir <dir>` for static `index.html` and `scoreboard.md`) with `uv run "{skill-root}/scripts/aggregate_benchmark.py"`.
 
 Trigger:
 

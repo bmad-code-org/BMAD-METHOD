@@ -677,5 +677,143 @@ class WorkspaceArtifactPreviewTest(unittest.TestCase):
             self.assertEqual(json.loads(res_b.stdout)["summary"]["wins_a"], 1)
 
 
+class JudgeGuidanceTests(unittest.TestCase):
+    def test_auto_discovers_judge_md_beside_cases_for_grade_tier2_and_compare(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            eval_dir = root / "evals" / "demo"
+            cases_file = eval_dir / "cases.json"
+            judge_md = eval_dir / "judge.md"
+            write(
+                cases_file,
+                json.dumps([{"id": "c1", "input": "Moonshot this", "rubric": ["Breaks out of the incremental trap"]}]),
+            )
+            write(
+                judge_md,
+                "# Taste Calibration\n- FAIL (ask + 20% polish): SENTINEL_POLISH_BAD\n- PASS (true leap): SENTINEL_LEAP_GOOD\n",
+            )
+            dir_a = root / "run" / "skill"
+            dir_b = root / "run" / "bare"
+            make_attempt(dir_a / "c1", case_id="c1", response_text="Radical leap")
+            make_attempt(dir_b / "c1", case_id="c1", response_text="Small tweak")
+
+            tier1_judge = make_judge_harness(
+                root,
+                "t1_guidance",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "assert '## Skill-Specific Judge Guidance & Calibration Exemplars' in prompt\n"
+                    "assert 'SENTINEL_POLISH_BAD' in prompt and 'SENTINEL_LEAP_GOOD' in prompt\n"
+                    "print(json.dumps({\n"
+                    "  'expectations': [{'text': 'Breaks out of the incremental trap', 'evidence': 'low conf', 'confidence': 0.6, 'passed': True}]\n"
+                    "}))\n"
+                ),
+            )
+            tier2_judge = make_judge_harness(
+                root,
+                "t2_guidance",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "assert 'SENTINEL_LEAP_GOOD' in prompt\n"
+                    "print(json.dumps({\n"
+                    "  'expectations': [{'text': 'Breaks out of the incremental trap', 'evidence': 'verified leap', 'confidence': 0.95, 'passed': True}]\n"
+                    "}))\n"
+                ),
+            )
+            res_grade = run_grader(
+                str(dir_a),
+                "--cases",
+                str(cases_file),
+                "--judge-harness",
+                str(tier1_judge),
+                "--tier2-judge-harness",
+                str(tier2_judge),
+                "--quiet",
+            )
+            self.assertEqual(res_grade.returncode, 0, res_grade.stderr)
+            summary = json.loads(res_grade.stdout)
+            self.assertEqual(summary["judge_guidance"], str(judge_md.resolve()))
+            self.assertEqual(summary["escalated"], 1)
+            grading_json = json.loads((dir_a / "c1" / "grading.json").read_text(encoding="utf-8"))
+            self.assertEqual(grading_json["judge_guidance"], str(judge_md.resolve()))
+            self.assertEqual(grading_json["expectations"][0]["tier"], "tier2")
+
+            cmp_judge = make_judge_harness(
+                root,
+                "cmp_guidance",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "assert '## Skill-Specific Judge Guidance & Calibration Exemplars' in prompt\n"
+                    "assert 'SENTINEL_POLISH_BAD' in prompt and 'SENTINEL_LEAP_GOOD' in prompt\n"
+                    "payload = json.loads(prompt.split('## Blind Comparison Payload\\n', 1)[1])\n"
+                    "winner = 'A' if 'Radical leap' in payload['output_a']['final_response'] else 'B'\n"
+                    "print(json.dumps({'evidence_a': 'a', 'evidence_b': 'b', 'reasoning': 'calibrated', 'winner': winner}))\n"
+                ),
+            )
+            res_cmp = run_grader(
+                "--compare",
+                str(dir_a),
+                str(dir_b),
+                "--cases",
+                str(cases_file),
+                "--judge-harness",
+                str(cmp_judge),
+                "--quiet",
+            )
+            self.assertEqual(res_cmp.returncode, 0, res_cmp.stderr)
+            cmp_data = json.loads(res_cmp.stdout)
+            self.assertEqual(cmp_data["judge_guidance"], str(judge_md.resolve()))
+            self.assertEqual(cmp_data["summary"]["wins_a"], 1)
+
+    def test_explicit_judge_guidance_overrides_auto_and_missing_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            eval_dir = root / "evals" / "demo"
+            cases_file = eval_dir / "cases.json"
+            write(cases_file, json.dumps([{"id": "c1", "input": "Prompt", "rubric": ["Good"]}]))
+            write(eval_dir / "judge.md", "AUTO_GUIDANCE_SHOULD_NOT_LOAD")
+            custom_md = root / "custom-taste.md"
+            write(custom_md, "EXPLICIT_GUIDANCE_OVERRIDE")
+
+            run_dir = root / "run" / "skill"
+            make_attempt(run_dir / "c1", case_id="c1", response_text="Answer")
+            judge = make_judge_harness(
+                root,
+                "check_override",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "assert 'EXPLICIT_GUIDANCE_OVERRIDE' in prompt\n"
+                    "assert 'AUTO_GUIDANCE_SHOULD_NOT_LOAD' not in prompt\n"
+                    "print(json.dumps({'expectations': [{'text': 'Good', 'evidence': 'ok', 'confidence': 0.9, 'passed': True}]}))\n"
+                ),
+            )
+            res = run_grader(
+                str(run_dir),
+                "--cases",
+                str(cases_file),
+                "--judge-harness",
+                str(judge),
+                "--judge-guidance",
+                str(custom_md),
+                "--quiet",
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(json.loads(res.stdout)["judge_guidance"], str(custom_md.resolve()))
+
+            bad = run_grader(
+                "--cases",
+                str(cases_file),
+                "--tier0-only",
+                "--judge-guidance",
+                str(root / "does-not-exist.md"),
+            )
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("judge guidance file not found", bad.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

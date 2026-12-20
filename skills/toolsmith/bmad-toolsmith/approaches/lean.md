@@ -24,7 +24,7 @@ When the user has a real input, run the skill once through a fresh subagent that
 - The same non-trivial multi-line helper rewritten across turns: bundle a script.
 - A line the run never needed: cut it.
 
-Compare against the bare run if discovery ran one, dropping lines that changed nothing; otherwise judge the trace against the approved outcome and consumer bar. Apply the trace fixes once.
+Compare against the bare check from discovery (or run one fresh bare subagent on the same real input when none ran yet for a net-new capability or technique skill) and cut any rule that produced no real improvement over the bare model; otherwise judge the trace against the approved outcome and consumer bar. Apply the trace fixes once.
 
 If no real input exists, ask for one; when none is available, check `canon.md`'s tests line by line and tell the user the skill has not run yet.
 
