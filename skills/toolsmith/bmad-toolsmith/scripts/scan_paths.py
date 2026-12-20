@@ -25,7 +25,8 @@ Rules, each a `rule` value in the findings:
   old-module-format  a `module.yaml` or `module-help.csv` mention; modules are described by bmod.toml now. Pass
                      `--allow old-module-format` for skills that document the old format on purpose
   python-call        `python x.py`, `python3 -m x` or `pip install`; every script runs as `uv run <path>`,
-                     which reads the script's PEP 723 header for its dependencies
+                     which reads the script's PEP 723 header for its dependencies. `uv pip install --python <path>`
+                     is not flagged: it installs into a named environment, such as an external app's own venv
   retired-skill      a skill name an installed module retired, read from the `retired.toml` files beside the target and
                      beside this script (and one level up from a skills/<module>/ folder) (`renamed` gives the successor
                      as the fix). Pass `--allow retired-skill` when a skill names retired skills on purpose
@@ -108,6 +109,9 @@ PLACEHOLDER_CHARS = "<*{["
 PYTHON_CALL_RE = re.compile(
     r"""(?<![\w/.-])(?:python(?:3(?:\.\d+)?)?[ \t]+(?:-(?!m\b)[a-zA-Z]+[ \t]+)*(?:-m[ \t]+\S+|["']?[^\s"'`]+\.py["']?(?![\w.-]))|pip3?[ \t]+install\b)"""
 )
+# `uv pip install --python <interpreter>` installs into a named environment, such as an external app's own venv.
+UV_PIP_PREFIX_RE = re.compile(r"\buv[ \t]+$")
+UV_PIP_TARGET_RE = re.compile(r"(?:^|[ \t])(?:--python(?:[ \t=])|-p[ \t]+\S)")
 BACKTICK_REF_RE = re.compile(r"`([^`\s]+/[^`\s]+\.(?:md|yaml|yml|toml|json|csv|txt|xml|py|html))`")
 SKILL_DIR_RE = re.compile(
     r"(?:^|/)(skills|\.claude/skills|\.agents/skills|_bmad)/([a-z0-9][a-z0-9-]*)/(?:([a-z0-9][a-z0-9-]*)/)?"
@@ -360,6 +364,14 @@ def scan_bare_script_calls(content: str, rel: str) -> list[dict]:
     return findings
 
 
+def _is_uv_pip_install_into_named_env(content: str, match: re.Match) -> bool:
+    line_start = content.rfind("\n", 0, match.start()) + 1
+    if not match.group(0).startswith("pip") or not UV_PIP_PREFIX_RE.search(content[line_start : match.start()]):
+        return False
+    rest = re.match(r"(?:\\\r?\n|[^\r\n`;&|])*", content[match.end() :]).group(0)
+    return bool(UV_PIP_TARGET_RE.search(re.sub(r"\\\r?\n", " ", rest)))
+
+
 def scan_regex_rules(content: str, rel: str) -> list[dict]:
     findings = scan_bare_script_calls(content, rel)
     for regex, rule, fix in (
@@ -373,6 +385,8 @@ def scan_regex_rules(content: str, rel: str) -> list[dict]:
         ),
     ):
         for match in regex.finditer(content):
+            if rule == "python-call" and _is_uv_pip_install_into_named_env(content, match):
+                continue
             findings.append(finding(rel, line_of(content, match.start()), rule, match.group(0), fix))
     return findings
 
