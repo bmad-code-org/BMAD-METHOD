@@ -39,18 +39,24 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
 import frontmatter  # noqa: E402
 from eval_common import (  # noqa: E402
     DEFAULT_SKILL_DIR,
     account_transcript,
     add_harness_args,
+    contained,
     detect_load,
     find_project_root,
     make_run_dir,
@@ -63,9 +69,14 @@ from eval_common import (  # noqa: E402
     write_json,
 )
 
-sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
-
 CANARY_PREFIX = "TRIGGER-LOADED-"
+NAME_RE = re.compile(r"^[a-zA-Z0-9._-]+$")
+
+
+def validate_skill_name(skill_name: str) -> str:
+    if not isinstance(skill_name, str) or not NAME_RE.fullmatch(skill_name) or skill_name in (".", ".."):
+        raise ValueError(f"invalid skill name {skill_name!r}: must match {NAME_RE.pattern}")
+    return skill_name
 
 
 def parse_skill_md(skill_path: Path) -> tuple[str, str]:
@@ -77,9 +88,12 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str]:
         raise ValueError(f"SKILL.md at {skill_path} is missing frontmatter") from None
     fields = frontmatter.load(block)
     name = fields.get("name", "")
-    if not name:
+    if not isinstance(name, str) or not name:
         raise ValueError(f"SKILL.md at {skill_path} has no name")
-    return name, fields.get("description", "").rstrip("\n")  # a block scalar's final newline is not part of it
+    desc = fields.get("description", "")
+    if not isinstance(desc, str):
+        raise ValueError(f"SKILL.md at {skill_path} has non-string description")
+    return name, desc.rstrip("\n")  # a block scalar's final newline is not part of it
 
 
 # --- synthetic skill and detection -------------------------------------------
@@ -87,8 +101,9 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str]:
 
 def write_synthetic_skill(skills_dir: Path, skill_name: str, description: str, token: str) -> str:
     """Write a skill the harness can discover, carrying the description and the canary. Returns its name."""
+    validate_skill_name(skill_name)
     clean_name = f"{skill_name}-trig-{token[len(CANARY_PREFIX) :]}"
-    root = skills_dir / clean_name
+    root = contained(skills_dir, clean_name)
     root.mkdir(parents=True, exist_ok=True)
     (root / "SKILL.md").write_text(
         frontmatter.dump({"name": clean_name, "description": description}) + "\n"
@@ -110,7 +125,8 @@ def run_query_once(
     token = CANARY_PREFIX + uuid.uuid4().hex[:8]
 
     def stage(cwd: Path) -> None:
-        write_synthetic_skill(cwd / harness.get("skill_dir", DEFAULT_SKILL_DIR), skill_name, description, token)
+        skills_dir = contained(cwd, harness.get("skill_dir", DEFAULT_SKILL_DIR))
+        write_synthetic_skill(skills_dir, skill_name, description, token)
 
     run = run_in_clean_room(harness, attempt_dir, query, timeout, stage)
     accounting = account_transcript(run["stdout"])
@@ -164,15 +180,32 @@ def main(argv: list[str] | None = None) -> int:
 
     skill_path = args.skill_path.resolve()
     queries_file = args.queries.resolve()
+    if not (skill_path / "SKILL.md").is_file():
+        print(f"SKILL.md not found under: {skill_path}", file=sys.stderr)
+        return 2
     if not queries_file.is_file():
         print(f"queries file not found: {queries_file}", file=sys.stderr)
         return 2
 
-    skill_name, description = parse_skill_md(skill_path)
-    queries = read_json(queries_file)
+    try:
+        skill_name, description = parse_skill_md(skill_path)
+        validate_skill_name(skill_name)
+    except (OSError, ValueError) as e:
+        print(f"invalid SKILL.md: {e}", file=sys.stderr)
+        return 2
+
+    try:
+        queries = read_json(queries_file)
+    except (OSError, json.JSONDecodeError) as e:
+        print(f"invalid queries file {queries_file}: {e}", file=sys.stderr)
+        return 2
     if not isinstance(queries, list):
         print("queries file must be a JSON list", file=sys.stderr)
         return 2
+    for idx, q in enumerate(queries):
+        if not isinstance(q, dict) or not isinstance(q.get("query"), str):
+            print(f"query {idx} must be a JSON object with a string 'query'", file=sys.stderr)
+            return 2
 
     project_root = args.project_root.resolve() if args.project_root else find_project_root(skill_path)
     try:

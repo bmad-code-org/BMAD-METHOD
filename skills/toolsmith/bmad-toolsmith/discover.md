@@ -6,7 +6,7 @@ Outcome: one compact execution plan confirmed in chat before any file is written
 
 Mine conversation and workspace context before asking. When goal, consumer, and scope are clear — or the user asks to move fast — infer sensible defaults and present the execution plan directly.
 
-If the user has not already shared concrete examples, tell them in the first turn that providing **1–3 real example inputs alongside what a genuinely good output (versus a mediocre default) looks like** is one of the highest-leverage things they can give you — it anchors the skill's delta and seeds any later evals.
+When the user has not shared concrete examples yet, ask in the first turn for 1–3 real example inputs and what separates a good output from a weak one; use them to target only the real gap over the bare model and to seed any later evals.
 
 Ask only for gaps that change shape, behavior, or location:
 
@@ -22,7 +22,7 @@ Propose EARS and pragmatic ASD-STE100 as the output contract only for technical 
 
 Name only the single shape required (an agent offering coached documents also uses `document-template`):
 
-- **Coached document session:** prefer `document-template` alone, then `agent` carrying templates, and a standalone skill only when coaching fails. A standalone template needs only document, reader, real example, offering agent, and file path; skip Registration and load `shapes/document-template/shape.md` on approval.
+- **Coached document session:** prefer `document-template` alone, then `agent` carrying templates, and a standalone skill only when coaching fails. A standalone template needs only document, reader, real example, offering agent, and file path; skip Registration and load and read `shapes/document-template/shape.md` in full on approval.
 - **Persona with a menu:** `agent`.
 - **Cross-session memory:** `memory-agent` only when session thirty should differ from session one (otherwise a stateless `agent` with `persistent_facts`). Ask what the owner stores, whether they teach new capabilities, whether it runs unattended, and what external dominion it tends.
 - **Render-time template substitution:** `rendered` only on explicit Jinja request; plain `customize.toml` avoids renderer coupling unless teams swap prose inside steps or capabilities.
@@ -50,7 +50,7 @@ When `_bmad/` exists or the user wants BMad registration, run `uv run "{skill-ro
 
 ## Module plan (multi-skill modules only)
 
-Confirm **The module plan** in chat before discovering members (load `shapes/module/shape.md` only at scaffolding):
+Confirm **The module plan** in chat before discovering members (load and read `shapes/module/shape.md` in full only at scaffolding):
 
 - Module code and parent folder.
 - Each member's name, one-line outcome, and shape.
@@ -66,13 +66,13 @@ Present one compact plan in chat and wait for approval or edits before writing f
 
 - **Name:** kebab-case; module code prefix for module skills, user/org prefix for standalone (`bmad-` is reserved for `bmad-code-org` modules).
 - **Outcome and consumer:** one line stating output, consumer, and bar.
-- **Description draft:** written to `canon.md` (load `canon.md` first if unread).
+- **Description draft:** written to `canon.md` (load and read `canon.md` in full first if unread).
 - **Shape:** `plain-skill`, `agent`, `memory-agent`, `document-template`, or `rendered`, with one line on why.
 - **Registration:** `single-skill-module`, member of `bmod-<code>`, or unregistered plain skill, with one line on why.
 - **Approach:** `lean` (default), `eval-loop` (for `bmad-eval` proof or trigger tuning), or `scaffold` (starter `[TODO:]` files only).
-- **Location:** from `{workflow.skills_folder}`, target module folder, repo `skills/` when `registry.py` reports `skills_repo`, active agent skills folder (`.agents/skills/` or `.claude/skills/`), or `~/.claude/skills/<name>` / `~/.agents/skills/<name>`.
+- **Location:** from `{workflow.skills_folder}` (recover via `SKILL.md` activation step 1 if it left context), target module folder, repo `skills/` when `registry.py` reports `skills_repo`, active agent skills folder (`.agents/skills/` or `.claude/skills/`), or `~/.claude/skills/<name>` / `~/.agents/skills/<name>`.
 - **Files:** one line per file, starting with zero scripts unless Rung 3 of `canon.md` justifies one.
 
 A standalone document template plan lists only document, reader, template id, file path, and offering agent.
 
-On approval, set `{target}` and load `approaches/lean.md` (`lean` or `scaffold`), `approaches/eval-loop.md` (`eval-loop`), or `shapes/document-template/shape.md` (standalone document template).
+On approval, set `{target}`, then load and read in full `approaches/lean.md` (`lean` or `scaffold`), `approaches/eval-loop.md` (`eval-loop`), or `shapes/document-template/shape.md` (standalone document template).

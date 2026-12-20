@@ -59,7 +59,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from eval_common import (
+sys.dont_write_bytecode = True
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from eval_common import (  # noqa: E402
     DEFAULT_SKILL_DIR,
     RESULTS_DIR,
     CleanRoomPool,
@@ -67,6 +73,8 @@ from eval_common import (
     add_harness_args,
     contained,
     find_project_root,
+    has_parent_escape,
+    is_machine_path,
     make_run_dir,
     read_json,
     resolve_harness,
@@ -89,7 +97,8 @@ def stage_skill(skill_path: Path, cwd: Path, skills_subdir: str) -> Path:
     A copy, not a symlink: a run that edits its staged skill must not touch the source or
     the other cases. A skill's own `evals/` and `.eval-results/` stay behind, so the run never sees its rubric or earlier reports.
     """
-    dest = cwd / skills_subdir / skill_path.name
+    skills_root = contained(cwd, skills_subdir)
+    dest = contained(skills_root, skill_path.name)
     skip = shutil.ignore_patterns("__pycache__", ".git", RESULTS_DIR)
 
     def ignore(folder: str, names: list[str]) -> set[str]:
@@ -112,8 +121,20 @@ def fixture_entry(entry: object) -> tuple[str, str | None]:
     return str(entry), None
 
 
-def is_machine_path(path: str) -> bool:
-    return path.startswith(("~", "/", "\\")) or bool(Path(path).anchor) or bool(re.match(r"^[A-Za-z]:", path))
+def _resolve_local_fixture(entry: str, project_root: Path, cases_dir: Path) -> tuple[Path | None, bool]:
+    """Resolve a relative local fixture contained within `project_root` or `cases_dir`."""
+    if is_machine_path(entry) or has_parent_escape(entry):
+        return None, True
+    escaped = False
+    for root in (project_root, cases_dir):
+        try:
+            candidate = contained(root, entry)
+        except ValueError:
+            escaped = True
+            continue
+        if candidate.is_file():
+            return candidate, False
+    return None, escaped
 
 
 def fixture_problems(files: list, project_root: Path, cases_dir: Path) -> list[str]:
@@ -129,7 +150,7 @@ def fixture_problems(files: list, project_root: Path, cases_dir: Path) -> list[s
         if to is not None and (not entry or not to):
             problems.append(f"{raw}: a renamed fixture needs both `from` and `to`")
             continue
-        if to is not None and (is_machine_path(to) or ".." in Path(to).parts):
+        if to is not None and (is_machine_path(to) or has_parent_escape(to)):
             problems.append(f"{raw}: `to` must be a path inside the workspace")
             continue
         m = GITHUB_FILE.match(entry)
@@ -138,7 +159,7 @@ def fixture_problems(files: list, project_root: Path, cases_dir: Path) -> list[s
             problems.append(f"{entry}: lands at {dest}, as {dests[dest]} does; one would replace the other")
         dests.setdefault(dest, entry)
         if m:
-            if ".." in Path(unquote(m["path"])).parts or ".." in unquote(m["ref"]):
+            if has_parent_escape(unquote(m["path"])) or ".." in unquote(m["ref"]):
                 problems.append(f"{entry}: a GitHub fixture path cannot contain '..'")
             continue
         if "://" in entry:
@@ -150,8 +171,15 @@ def fixture_problems(files: list, project_root: Path, cases_dir: Path) -> list[s
                 f"{entry}: absolute paths break on other machines; use a path relative to the project root "
                 "or the cases file, or a GitHub file URL pinned to a commit"
             )
-        elif not any((root / entry).resolve().is_file() for root in (project_root, cases_dir)):
-            problems.append(f"{entry}: not found under {project_root} or {cases_dir}")
+        elif has_parent_escape(entry):
+            problems.append(f"{entry}: fixture path cannot contain '..' or escape the project/cases root")
+        else:
+            found_src, escaped = _resolve_local_fixture(entry, project_root, cases_dir)
+            if found_src is None:
+                if escaped:
+                    problems.append(f"{entry}: fixture path escapes {project_root} or {cases_dir}")
+                else:
+                    problems.append(f"{entry}: not found under {project_root} or {cases_dir}")
     return problems
 
 
@@ -182,7 +210,11 @@ def resolve_fixtures(files: list, project_root: Path, cases_dir: Path, fetch_dir
         if m:
             out.append((fetch_github(m, fetch_dir), to or Path(unquote(m["path"])).name))
             continue
-        src = next((root / entry).resolve() for root in (project_root, cases_dir) if (root / entry).resolve().is_file())
+        src, escaped = _resolve_local_fixture(entry, project_root, cases_dir)
+        if src is None:
+            if escaped:
+                raise ValueError(f"fixture path escapes root: {entry}")
+            raise ValueError(f"fixture not found: {entry}")
         out.append((src, to or entry))
     return out
 
@@ -196,13 +228,18 @@ def companion_skills(
     """Each `skills` entry as a skill folder, and why any cannot be staged."""
     found, problems, seen_names = [], [], {}
     for entry in map(str, skills or []):
-        if is_machine_path(entry) or ".." in Path(entry).parts:
+        if is_machine_path(entry) or has_parent_escape(entry):
             problems.append(f"{entry}: a companion skill must be a path relative to the project root or the cases file")
             continue
-        folder = next(
-            ((root / entry).resolve() for root in (project_root, cases_dir) if (root / entry / "SKILL.md").is_file()),
-            None,
-        )
+        folder = None
+        for root in (project_root, cases_dir):
+            try:
+                candidate = contained(root, entry)
+            except ValueError:
+                continue
+            if (candidate / "SKILL.md").is_file():
+                folder = candidate
+                break
         if folder is None:
             problems.append(f"{entry}: no SKILL.md under {project_root} or {cases_dir}")
         elif reserved_names and folder.name in reserved_names:
@@ -351,6 +388,8 @@ def load_cases(cases_file: Path) -> list[dict]:
         raise ValueError("cases file must be a list or {'cases': [...]}")
     if not isinstance(cases, list):
         raise ValueError("'cases' must be a list")
+    if not all(isinstance(c, dict) for c in cases):
+        raise ValueError("every case entry must be a JSON object")
     return cases
 
 
@@ -434,8 +473,29 @@ def main(argv: list[str] | None = None) -> int:
         print(f"invalid mode in run.json: {mode}", file=sys.stderr)
         return 2
     variant_arg = args.variant_path or (Path(run_meta["variant_path"]) if run_meta.get("variant_path") else None)
-    runs_per_case = args.runs if args.runs is not None else int(run_meta.get("runs_per_case") or 1)
+    raw_runs = args.runs if args.runs is not None else run_meta.get("runs_per_case", 1)
+    try:
+        runs_per_case = int(raw_runs)
+    except (TypeError, ValueError):
+        print(f"invalid --runs value: {raw_runs!r}", file=sys.stderr)
+        return 2
+    if runs_per_case < 1:
+        print("--runs must be at least 1", file=sys.stderr)
+        return 2
     read_only = bool(args.read_only or run_meta.get("read_only", False))
+
+    if harness_name is None and args.harness is None:
+        saved_harness_name = run_meta.get("harness_name")
+        if isinstance(saved_harness_name, str) and saved_harness_name.strip():
+            harness_name = saved_harness_name.strip()
+
+    selected_case_ids: list[str] | None = None
+    if args.case_ids is not None:
+        selected_case_ids = list(dict.fromkeys(x.strip() for x in args.case_ids.split(",") if x.strip()))
+    elif isinstance(run_meta.get("case_ids"), list):
+        saved_ids = [str(x).strip() for x in run_meta["case_ids"] if str(x).strip()]
+        if saved_ids:
+            selected_case_ids = list(dict.fromkeys(saved_ids))
 
     if cases_arg is None or skill_arg is None:
         print("--cases and --skill-path are required (or must be recorded in <resume-dir>/run.json)", file=sys.stderr)
@@ -472,9 +532,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         configs = [("skill", skill_path)]
 
-    cases = load_cases(cases_file)
-    if args.case_ids:
-        wanted = {x.strip() for x in args.case_ids.split(",") if x.strip()}
+    try:
+        cases = load_cases(cases_file)
+    except (OSError, json.JSONDecodeError, ValueError) as e:
+        print(f"invalid cases file {cases_file}: {e}", file=sys.stderr)
+        return 2
+    if selected_case_ids:
+        wanted = set(selected_case_ids)
         cases = [c for c in cases if str(c.get("id")) in wanted]
 
     try:
@@ -509,10 +573,16 @@ def main(argv: list[str] | None = None) -> int:
         )
         started_at = utc_now_iso()
 
+    skill_dir_value = (
+        harness.get("skill_dir", DEFAULT_SKILL_DIR)
+        if harness is not None
+        else str(run_meta.get("skill_dir") or DEFAULT_SKILL_DIR)
+    )
     run_record: dict[str, object] = {
         "run_id": run_id,
         "cases_file": str(cases_file),
         "skill_path": str(skill_path),
+        "skill_dir": skill_dir_value,
         "variant_path": str(variant_path) if variant_path else None,
         "mode": mode,
         "configs": [name for name, _ in configs],
@@ -523,6 +593,10 @@ def main(argv: list[str] | None = None) -> int:
         "started_at": started_at,
         "case_count": len(cases),
     }
+    if harness_name:
+        run_record["harness_name"] = harness_name
+    if selected_case_ids:
+        run_record["case_ids"] = selected_case_ids
     if resume_dir is not None:
         run_record["resumed_at"] = utc_now_iso()
     write_json(run_dir / "run.json", run_record)
@@ -544,9 +618,9 @@ def main(argv: list[str] | None = None) -> int:
             fixtures[id(c)] = resolve_fixtures(
                 c.get("files", []), fixture_root, cases_file.parent, run_dir / "fixtures"
             )
-    except (subprocess.SubprocessError, OSError) as e:
+    except (subprocess.SubprocessError, OSError, ValueError) as e:
         detail = getattr(e, "stderr", b"") or b""
-        print(f"could not fetch a GitHub fixture: {e} {detail.decode(errors='replace').strip()}", file=sys.stderr)
+        print(f"could not resolve fixture: {e} {detail.decode(errors='replace').strip()}", file=sys.stderr)
         return 2
 
     jobs: list[tuple[str, dict, Path, Path | None]] = []

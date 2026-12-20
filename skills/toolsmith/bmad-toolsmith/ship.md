@@ -14,13 +14,15 @@ uv run "{skill-root}/scripts/check_skill.py" "{target}" --project-root "{project
 
 Add `--outside-bmad` for non-`bmad-` skills outside BMAD-METHOD. Fix errors until clean, stopping after three failed attempts on one finding to ask the user. Leave `[TODO:` markers after a scaffold.
 
-From its JSON, verify `bmod_kind` matches the approved registration (`skill`, `record`, `record+skill`, or `none`); fix mismatches via `shapes/module/shape.md`. Fix clear advisories (`customize_findings`, `help_findings`, `long_paragraphs`, `repeated_passages`, `toml_errors`) and note `skill_md_tokens` and `description_chars`.
+From its JSON, verify `bmod_kind` matches the approved registration (`skill`, `record`, `record+skill`, or `none`); on a mismatch, load and read `shapes/module/shape.md` in full to fix it. Fix clear advisories (`customize_findings`, `help_findings`, `long_paragraphs`, `repeated_passages`, `toml_errors`) and note `skill_md_tokens` and `description_chars`.
+
+When `init_findings` includes `memory-script-stale`, inform the owner that the memory agent's script is older than Smithy's current template before applying the finding's fix.
 
 ## 2. Lean craft check
 
 Skip only for scaffolds with `[TODO:` markers, package, or migrate. Run this check after `eval-loop` builds too — eval passes measure staged cases, not structural leaks, duplication, or prompt bloat.
 
-- **Single-file skill, routine edit, or small skill (1–3 small files):** review written or edited files inline against `canon.md` and `lenses/standards.md` (for edits, touch only files changed by `modes/edit.md`).
+- **Single-file skill, routine edit, or small skill (1–3 small files):** load and read `canon.md` and `lenses/standards.md` in full, then review written or edited files inline against them (for edits, touch only files changed by `modes/edit.md`).
 - **Larger multi-file build or conversion:** run at most one fresh reviewer subagent with `canon.md`, `lenses/standards.md`, the `check_skill.py` JSON, and `{target}` to flag high-signal craft, structure, script-ladder, or trigger defects (run inline if subagents are unavailable).
 
 Apply behavior-preserving fixes directly (bloat, canon test 10 slop, unnecessary CLI wrappers, brittle regex parsers, unused `customize.toml` keys, broken disclosure). Confirm behavior, persona, or plan changes with the user first (or list them in the summary when moving fast).
@@ -49,11 +51,11 @@ Report concisely in chat:
 - One concrete request to try first.
 - Registration status (`bmad setup <code>` for a new record, updated record files for a member, or a note that unregistered skills stay outside `bmad` help and setup).
 
-Offer once — never run unasked or repeat if declined — a two-lens review (`modes/review.md`) and an eval conversation through `bmad-eval`:
+Offer once — never run unasked or repeat if declined — a full review (`modes/review.md`, at `low`, `medium`, or `high` depth) and an eval conversation through `bmad-eval`:
 
 - **New build:** decide what (if anything) is worth evaluating (triggers, bare-model baseline, or key failure cases).
 - **Edit or conversion:** run a variant eval (old versus new) or a targeted check on the failures behind the change.
 
 On yes to an eval, invoke the `bmad-eval` skill with every built or changed file and any pain points already raised, so it aligns across the whole skill and confirms a compact coverage plan before writing `cases.json` or `triggers.json`. Confirm any resulting description revision before applying (adjusting contexts and anchors, never pasting failed queries verbatim).
 
-When `{reports_folder}/bmod-<code>-build/plan.md` exists, mark this member built there, verify the record with `check_skill.py`, and offer the next member in build order.
+When `{reports_folder}/bmod-<code>-build/plan.md` exists (recover `{reports_folder}` via `SKILL.md` activation steps 1 and 5 if it left context), mark this member built there, verify the record with `check_skill.py`, and offer the next member in build order.

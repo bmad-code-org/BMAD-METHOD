@@ -10,15 +10,17 @@ Set `{target}` to the skill folder. Recover `{reports_folder}` from `SKILL.md` a
 
 Protected by default: each file's frontmatter; an agent's `customize.toml`, which holds its persona; and what a shape template put there, a rendered skill's `SKILL.md` and the activation section of its `workflow.md`. `cut_check.py` reports a changed frontmatter itself; pass the rest to it as `--protect <file>` or `--protect <file>#<heading>`.
 
-Ask once what else to protect, decisions included. When the work comes from a ticket, the `Decision:` lines in its Notes are decisions every cutter keeps. Write each passage the user names, blank-line separated, to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-protected.txt` and pass it as `--protect-text <file>`.
+Ask once what else to protect, decisions included. When the work comes from a ticket, the `Decision:` lines in its Notes are decisions every cutter keeps.
 
 When cutting an underperforming skill, ask in the same turn what broke or annoyed the user so cuts keep the rules that matter and inform any follow-up eval.
 
 ## The Smithy execution plan
 
-Copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-before/`, the old version every later step reads. Run `uv run "{skill-root}/scripts/cut_check.py" <copy> "{target}"`; its `tokens` lists every prompt file with its count. Leave protected files and those under about 150 tokens uncut.
+Compute token counts read-only first via `uv run "{skill-root}/scripts/cut_check.py" "{target}" "{target}"` (or `prepass.py "{target}"`); `tokens` lists every prompt file with its count. Leave protected files and those under about 150 tokens uncut.
 
-Show the execution plan in chat: each file with its tokens, the files not cut, the protected passages, the decisions. Then wait for the user's go.
+Show the execution plan in chat: each file with its tokens, the files not cut, the protected passages, and the decisions. Wait for the user's approval before copying or writing any file.
+
+On approval, copy `{target}` to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-before/` (the baseline copy every later step reads) and write any user-named protected passages, blank-line separated, to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-protected.txt` to pass as `--protect-text <file>`.
 
 ## Examples
 

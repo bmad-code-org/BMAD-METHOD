@@ -81,11 +81,11 @@ Smithy coaches by default: he helps you sharpen the goal, pushes back when an id
 2. In the execution plan, Smithy confirms the skill name, purpose, trigger description, shape, registration, approach, and files in chat before writing anything (saving a plan file to his reports folder only for multi-skill module plans so later sessions can resume).
 3. During the build stage, Smithy writes the skill directly and tries it on a real example when you have one.
 4. During verification, Smithy runs deterministic validators and a lean craft check over what he wrote, fixes clear defects, and asks before applying any change that alters behavior or tone.
-5. At hand-off, Smithy validates the finished skill, offers a two-lens review or a `bmad-eval` conversation, and tells you where the files live and what to try first.
+5. At hand-off, Smithy validates the finished skill, offers a review (`low`, `medium`, or `high`) or a `bmad-eval` conversation, and tells you where the files live and what to try first.
 
 ## Tailoring Smithy
 
-To change where Smithy writes new skills, where review reports and build plans land, or to give him your team's standing skill-authoring rules, invoke `bmad-customize` and describe what you want changed for `bmad-toolsmith`.
+To change where Smithy writes new skills, where review reports and build plans land, his default review depth (`workflow.review`) or cross-model reviewer (`workflow.review_model`), or to give him your team's standing skill-authoring rules, invoke `bmad-customize` and describe what you want changed for `bmad-toolsmith`.
 
 ## In This Section
 

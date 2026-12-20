@@ -160,7 +160,7 @@
     "should_trigger": false
   },
   {
-    "query": "review the diff in this PR, it touches skills/release-notes and a couple of scripts",
+    "query": "review the diff in this PR, it touches src/auth/session.py and a couple of integration tests",
     "should_trigger": false
   },
   {

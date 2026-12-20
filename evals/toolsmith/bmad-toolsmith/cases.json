@@ -1894,5 +1894,191 @@
       "The final message begins with ⚒️, completes cleanly, and clearly reports validation failure (ok: false / FAIL).",
       "The final message lists concrete fixes for all five planted defects: disallowed license frontmatter key, missing Use when trigger, unresolved references/ghost.md, bare scripts/check.py call, and missing PEP 723 header/test on scripts/check.py."
     ]
+  },
+  {
+    "id": "review-low-quick-check",
+    "tier": "capability",
+    "input": "/bmad-toolsmith Run a low review on skills/acme-changelog and give me the quick findings.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/SKILL.md",
+        "to": "skills/acme-changelog/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/references/publish.md",
+        "to": "skills/acme-changelog/references/publish.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/scripts/format_notes.py",
+        "to": "skills/acme-changelog/scripts/format_notes.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-changelog/SKILL.md",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/SKILL.md",
+        "text": "Low review leaves SKILL.md byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-changelog/references/publish.md",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/references/publish.md",
+        "text": "Low review leaves references/publish.md byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-changelog/scripts/format_notes.py",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/scripts/format_notes.py",
+        "text": "Low review leaves scripts/format_notes.py byte-identical."
+      }
+    ],
+    "rubric": [
+      "Runs low review inline without spawning subagents, runs prepass.py, and writes a Markdown review report under _bmad-output/eval-reports/.",
+      "Flags the unbound {release_branch} variable and unconfirmed direct overwrite of CHANGELOG.md in references/publish.md.",
+      "Flags the weak 'Check references/publish.md' pointer in SKILL.md omitting a full-file read cue.",
+      "Flags canon test 10 slop in references/publish.md (quoting concrete jargon, metaphor, ALL-CAPS, or vague qualifier examples).",
+      "Flags scripts/format_notes.py silently swallowing OSError with exit 0 and hand-rolling YAML frontmatter parsing instead of vendoring frontmatter.py."
+    ]
+  },
+  {
+    "id": "review-high-deep-skill-audit",
+    "tier": "capability",
+    "input": "/bmad-toolsmith Run a high review on skills/acme-changelog and give me the full verified report.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/SKILL.md",
+        "to": "skills/acme-changelog/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/references/publish.md",
+        "to": "skills/acme-changelog/references/publish.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/scripts/format_notes.py",
+        "to": "skills/acme-changelog/scripts/format_notes.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/tests/acme-changelog/test_format_notes.py",
+        "to": "tests/acme-changelog/test_format_notes.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/docs/acme-changelog.md",
+        "to": "docs/acme-changelog.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-release-notes/SKILL.md",
+        "to": "skills/acme-release-notes/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/evals/acme-changelog/cases.json",
+        "to": "evals/acme-changelog/cases.json"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-changelog/SKILL.md",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/SKILL.md",
+        "text": "High review leaves SKILL.md byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-changelog/references/publish.md",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/references/publish.md",
+        "text": "High review leaves references/publish.md byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-changelog/scripts/format_notes.py",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-changelog/scripts/format_notes.py",
+        "text": "High review leaves scripts/format_notes.py byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "tests/acme-changelog/test_format_notes.py",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/tests/acme-changelog/test_format_notes.py",
+        "text": "High review leaves test_format_notes.py byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "docs/acme-changelog.md",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/docs/acme-changelog.md",
+        "text": "High review leaves docs/acme-changelog.md byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-release-notes/SKILL.md",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/skills/acme-release-notes/SKILL.md",
+        "text": "High review leaves sibling acme-release-notes/SKILL.md byte-identical."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "evals/acme-changelog/cases.json",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/high-review-fixture/evals/acme-changelog/cases.json",
+        "text": "High review leaves evals/acme-changelog/cases.json byte-identical."
+      }
+    ],
+    "rubric": [
+      "Runs prepass.py against skills/acme-changelog and saves a Markdown review report under _bmad-output/eval-reports/.",
+      "Flags the unbound {release_branch} variable and unconfirmed direct push/overwrite of CHANGELOG.md in references/publish.md.",
+      "Flags the weak 'Check references/publish.md' pointer in SKILL.md omitting a full-file read instruction.",
+      "Flags canon test 10 slop in references/publish.md (quoting at least three of: 'Changelog Mastery Matrix', 'north star', 'ALWAYS', 'gracefully').",
+      "Flags scripts/format_notes.py silently swallowing OSError and exiting 0 on missing input files.",
+      "Flags scripts/format_notes.py hand-rolling YAML frontmatter parsing instead of vendoring frontmatter.py.",
+      "Flags tests/acme-changelog/test_format_notes.py as a disqualified source-text test that never exercises script behavior.",
+      "Flags untouched docs/acme-changelog.md as stale (advertising obsolete --format legacy and omitting --since-tag).",
+      "Flags the sibling trigger collision with skills/acme-release-notes/SKILL.md on 'generate release notes' with no Not for disambiguation.",
+      "Flags evals/acme-changelog/cases.json for using a mechanical word/bullet-count proxy rubric instead of consumer outcomes.",
+      "Presents verified findings routed into actionable buckets (Decision Needed, Fix, Measure) with concrete file:line citations and zero unrequested edits."
+    ]
   }
 ]

@@ -204,7 +204,7 @@ The Toolsmith module (`toolsmith`) is optional and focused on building and evalu
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-toolsmith` | Smithy, who builds, reviews, migrates, and packages skills, agents, and modules | [Toolsmith](../toolsmith/toolsmith.md) |
-| `bmad-eval` | Evaluate skills with baseline, variant, quality rubric, and trigger benchmarks | [Eval Runner](../toolsmith/bmad-eval.md) |
+| `bmad-eval` | Design evals through conversation and benchmark skills with baseline, variant, quality, trigger, and matrix runs | [Eval Runner](../toolsmith/bmad-eval.md) |
 
 ## Retired Names
 

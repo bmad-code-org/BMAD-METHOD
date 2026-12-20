@@ -103,7 +103,7 @@ Evals execute through the coding CLI you already use, such as Claude Code or Cod
 To compare tools or models side by side — or to register a dedicated no-tools judge harness — add named entries under `[workflow.harnesses.<name>]`. Repeating `--harness-name` runs each configuration into its own folder and highlights where tools disagree.
 
 :::caution[Use non-interactive auth inside isolated clean rooms]
-`BROWSER="/usr/bin/false"` does not stop OS-native browser launchers or interactive keychain dialogs inside fresh temporary `HOME` folders. Prefer CLIs with file- or token-based auth for clean-room runners and judges, and verify login on a single case before fanning out; if no second non-interactive CLI is available for cross-family grading, run grading through fresh-context subagents in your active session instead of wiring up an interactive-OAuth CLI.
+Clean-room runners and `grade_evals.py` automatically inject `BROWSER="/usr/bin/false"`, `NO_BROWSER="1"`, POSIX `open`/`xdg-open` blocker shims, and a serial 1-call judge preflight with a circuit breaker that aborts queued workers on backend or timeout failures. Even so, OS-native launcher APIs and interactive keychain dialogs can bypass `PATH` and `BROWSER`, so prefer CLIs with file- or token-based auth for clean-room runners and judges; if no second non-interactive CLI is available for cross-family grading, run grading through fresh-context subagents in your active session instead of wiring up an interactive-OAuth CLI.
 :::
 
 ## Read the Results

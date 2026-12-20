@@ -88,6 +88,120 @@ class TriggerRunTest(unittest.TestCase):
             self.assertEqual(res.returncode, 3, res.stderr)
             self.assertEqual(json.loads(res.stdout)["summary"]["unmeasured"], 1)
 
+    def test_skill_name_traversal_and_malformed_inputs_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queries = root / "triggers.json"
+            write(queries, json.dumps([{"query": "hi", "should_trigger": True}]))
+            harness = root / "harness.json"
+            write(harness, json.dumps({"command": [sys.executable, str(FAKE), "{prompt}", "{cwd}"]}))
+
+            # Traversal skill name in SKILL.md -> exit 2
+            bad_skill = root / "evil"
+            write(bad_skill / "SKILL.md", "---\nname: ../escape\ndescription: Evil.\n---\n")
+            res = subprocess.run(
+                [sys.executable, str(RUNNER), "--skill-path", str(bad_skill), "--queries", str(queries),
+                 "--output-dir", str(root / "out"), "--harness", str(harness), "--quiet"],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("invalid skill name", res.stderr)
+            with self.assertRaises(ValueError):
+                write_synthetic_skill(root / "staged", "../escape", "Evil.", CANARY_PREFIX + "12345678")
+
+            # Missing SKILL.md -> exit 2
+            empty_skill = root / "empty"
+            empty_skill.mkdir()
+            res_missing = subprocess.run(
+                [sys.executable, str(RUNNER), "--skill-path", str(empty_skill), "--queries", str(queries),
+                 "--output-dir", str(root / "out"), "--harness", str(harness), "--quiet"],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            self.assertEqual(res_missing.returncode, 2)
+            self.assertIn("SKILL.md not found", res_missing.stderr)
+
+            # Malformed queries JSON and missing query key -> exit 2
+            good_skill = root / "good"
+            write(good_skill / "SKILL.md", "---\nname: good\ndescription: Good.\n---\n")
+            bad_json = root / "bad.json"
+            write(bad_json, "{not json")
+            res_json = subprocess.run(
+                [sys.executable, str(RUNNER), "--skill-path", str(good_skill), "--queries", str(bad_json),
+                 "--output-dir", str(root / "out"), "--harness", str(harness), "--quiet"],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            self.assertEqual(res_json.returncode, 2)
+            self.assertIn("invalid queries file", res_json.stderr)
+
+            missing_key = root / "missing_key.json"
+            write(missing_key, json.dumps([{"should_trigger": True}]))
+            res_key = subprocess.run(
+                [sys.executable, str(RUNNER), "--skill-path", str(good_skill), "--queries", str(missing_key),
+                 "--output-dir", str(root / "out"), "--harness", str(harness), "--quiet"],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            self.assertEqual(res_key.returncode, 2)
+            self.assertIn("query", res_key.stderr)
+
+            res_zero = subprocess.run(
+                [sys.executable, str(RUNNER), "--skill-path", str(good_skill), "--queries", str(queries),
+                 "--output-dir", str(root / "out"), "--harness", str(harness), "--runs-per-query", "0", "--quiet"],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            self.assertEqual(res_zero.returncode, 2)
+            self.assertIn("at least 1", res_zero.stderr)
+
+    def test_threshold_boundary_half_of_two_triggers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / "greet"
+            write(skill / "SKILL.md", "---\nname: greet\ndescription: Greets. Use when greeting.\n---\n")
+            state_file = root / "counts.json"
+            half_harness_script = root / "half.py"
+            write(
+                half_harness_script,
+                (
+                    "import json, pathlib, re, sys\n"
+                    "prompt, cwd = sys.argv[1], pathlib.Path(sys.argv[2])\n"
+                    f"sf = pathlib.Path({str(state_file)!r})\n"
+                    "counts = json.loads(sf.read_text()) if sf.is_file() else {}\n"
+                    "n = counts.get(prompt, 0) + 1\n"
+                    "counts[prompt] = n\n"
+                    "sf.write_text(json.dumps(counts))\n"
+                    "token = ''\n"
+                    "for sm in cwd.glob('.agents/skills/*/SKILL.md'):\n"
+                    "    m = re.search(r'token `([^`]+)`', sm.read_text())\n"
+                    "    if m:\n"
+                    "        token = m.group(1)\n"
+                    "reply = (token + ' ok') if n == 1 else 'plain reply'\n"
+                    "print(json.dumps({'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': reply}]}}))\n"
+                ),
+            )
+            harness = root / "harness.json"
+            write(harness, json.dumps({"command": [sys.executable, str(half_harness_script), "{prompt}", "{cwd}"]}))
+            queries = root / "queries.json"
+            write(
+                queries,
+                json.dumps(
+                    [
+                        {"query": "should-pass-at-half", "should_trigger": True},
+                        {"query": "should-fail-at-half", "should_trigger": False},
+                    ]
+                ),
+            )
+            res = subprocess.run(
+                [sys.executable, str(RUNNER), "--skill-path", str(skill), "--queries", str(queries),
+                 "--output-dir", str(root / "out"), "--harness", str(harness),
+                 "--runs-per-query", "2", "--threshold", "0.5", "--workers", "1", "--quiet"],
+                capture_output=True, text=True,
+            )  # fmt: skip
+            self.assertEqual(res.returncode, 0, res.stderr)
+            by_q = {r["query"]: r for r in json.loads(res.stdout)["results"]}
+            self.assertEqual(by_q["should-pass-at-half"]["trigger_rate"], 0.5)
+            self.assertTrue(by_q["should-pass-at-half"]["pass"])
+            self.assertEqual(by_q["should-fail-at-half"]["trigger_rate"], 0.5)
+            self.assertFalse(by_q["should-fail-at-half"]["pass"])
+
 
 class ParseSkillTest(unittest.TestCase):
     def test_quoted_and_block_descriptions(self):

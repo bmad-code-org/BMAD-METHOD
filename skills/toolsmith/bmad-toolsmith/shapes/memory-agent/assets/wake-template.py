@@ -225,15 +225,23 @@ def emit_map(sanctum: Path) -> None:
     if raw:
         print(f"\nUndistilled raw ({len(raw)}):")
         print("\n".join(f"  raw/{r}" for r in raw))
+    pending = sanctum / "memory" / "pending.md"
+    pending_text: str | None = None
+    try:
+        if pending.is_file():
+            content = pending.read_text(encoding="utf-8-sig", errors="replace")
+            if content.strip():
+                pending_text = content.rstrip()
+    except OSError as exc:
+        err_line = f"memory/pending.md: {exc.strerror or exc}"
+        if err_line not in read_errors:
+            read_errors.append(err_line)
     if read_errors:
         print(f"\nMemory read errors ({len(read_errors)}):")
         print("\n".join(f"  {e}" for e in read_errors))
-    pending = sanctum / "memory" / "pending.md"
-    try:
-        if pending.is_file() and pending.read_text(encoding="utf-8-sig", errors="replace").strip():
-            emit(pending)
-    except OSError:
-        pass
+    if pending_text is not None:
+        print(f"\n===== {pending.name} =====")
+        print(pending_text)
 
 
 def read_frontmatter(path: Path) -> dict | None:

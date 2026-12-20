@@ -1,7 +1,7 @@
 ---
 title: "Module Registration, Naming, and Distribution"
-when: "Module shapes, prefixes, npx skills add"
-tags: [registration, naming, prefix, distribution, packaging, retired, update_source, bmad-prefix]
+when: "Module registration options, naming prefixes, and distribution"
+tags: [registration, naming, prefix, distribution, packaging, retired, bmad-prefix]
 related: [toolsmith/shapes, core-tools/modules]
 ---
 

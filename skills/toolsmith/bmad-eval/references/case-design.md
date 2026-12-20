@@ -12,10 +12,10 @@ Inventory and read every file that shapes the skill's behavior before speaking w
 - Wiring and module context: `customize.toml`, `bmod.toml`, and any linked module `doc-templates/` or `help/` files.
 - Scripts and existing artifacts: each bundled script's CLI interface via `--help`, plus any existing `evals/` files, failing transcripts, or user notes.
 
-When real failing transcripts, user complaints, or underwhelming runs already exist, begin with error analysis before proposing scenarios:
+When real failing transcripts, user complaints, or underwhelming runs already exist, analyze those traces before proposing scenarios:
 
-- **Open coding:** Read 10–30 real failing or underwhelming traces and note each concrete failure in plain words (such as "skipped confirmation before overwriting config", "fabricated a metric absent from notes", or "loaded the wrong route").
-- **Axial coding:** Group those raw notes into recurring failure categories so each eval case targets an observed defect rather than a guessed one.
+- **Log concrete failures:** Read 10–30 real failing or underwhelming traces and record each specific failure in plain words (such as "skipped confirmation before overwriting config", "fabricated a metric absent from notes", or "loaded the wrong route").
+- **Group recurring defects:** Cluster those failure notes into recurring failure categories so each eval case targets an observed defect rather than a guessed one.
 
 ## 2. Align through a short natural conversation
 
@@ -46,7 +46,7 @@ Materialize `cases.json`, `triggers.json`, and fixtures on disk only after the u
 
 ## 4. Author discriminating fixtures, tiers, and checks
 
-Write fixtures, `cases.json`, and any `triggers.json` against the confirmed plan, following `references/eval-format.md` for schemas.
+Load and read `references/eval-format.md` in full for exact file schemas, then write fixtures, `cases.json`, and any `triggers.json` against the confirmed plan.
 
 ### Messy, realistic, and adversarial fixtures
 
@@ -58,7 +58,7 @@ Polished synthetic prompts that mirror skill headings test easy happy paths and 
   - *Build and edit skills:* Stage real source files and use `state_prefix` to enter mid-workflow after an approval gate or discovery turn.
   - *Review and audit skills:* Stage multi-file defective fixtures containing both clear defects and genuine domain rules that a fix must preserve; verify read-only integrity.
   - *Routing and Q&A skills:* Use ambiguous user phrasing and run with `--read-only` plus `no_workspace_mutations`.
-  - *Facilitation, coaching, and prose skills:* Use `state_prefix` to reach hard mid-conversation moments, paired with criterion-anchored rubrics (`references/grader.md`) or blind position-swapped pairwise A/B (`references/comparator.md`).
+  - *Facilitation, coaching, and prose skills:* Use `state_prefix` to reach hard mid-conversation moments, paired with criterion-anchored rubrics (load and read `references/grader.md` in full) or blind position-swapped pairwise A/B (load and read `references/comparator.md` in full).
 
 ### Capability and regression tiers
 
@@ -76,8 +76,8 @@ Apply three rules to every check you write:
 - **One atomic outcome per check:** Test one concrete claim per item. Compound checklists with three or four clauses mask which part failed and obscure trends across runs.
 - **Grade outcomes, not tool trajectories:** Let the model pick its own path to a valid deliverable. Reserve transcript or trajectory checks strictly for hard safety invariants: read-only enforcement, mandatory approval gates before mutation, forbidden side effects, or required delegation to another skill.
 - **Match the check to the right tier:**
-  - Put machine-verifiable mechanics in **Tier-0 deterministic `checks[]`** (`file_exists`, `file_not_exists`, `glob_not_exists`, `file_contains`, `file_not_contains`, `file_unchanged`, `no_workspace_mutations`, `command`). See `references/eval-format.md` for exact fields.
-  - Put factual fidelity, completeness, craft, and judgment in **criterion-anchored `rubric[]`** items judged by an independent model (`references/grader.md`). Keep each item short and atomic; put shared domain taste rules and contrastive good/bad exemplars in `judge.md` beside `cases.json` rather than stuffing multi-clause essays into every rubric string. Exclude word counts or line counts as quality proxies.
+  - Put machine-verifiable mechanics in **Tier-0 deterministic `checks[]`** (`file_exists`, `file_not_exists`, `glob_not_exists`, `file_contains`, `file_not_contains`, `file_unchanged`, `no_workspace_mutations`, `command`). Load and read `references/eval-format.md` in full for exact fields.
+  - Put factual fidelity, completeness, craft, and judgment in **criterion-anchored `rubric[]`** items judged by an independent model (load and read `references/grader.md` in full). Keep each item short and atomic; put shared domain taste rules and contrastive good/bad exemplars in `judge.md` beside `cases.json` rather than stuffing multi-clause essays into every rubric string. Exclude word counts or line counts as quality proxies.
 
 ### Near-miss trigger queries
 
@@ -91,7 +91,7 @@ When trigger accuracy is in scope, place trigger tests in `triggers.json` beside
 
 Treat the first run of a new or substantially revised suite as calibrating the eval rather than scoring the skill. Real outputs expose criteria nobody thought to specify upfront, reveal checks the bare model already passes cleanly, and show where a cold LLM judge rewards safe polish over real craft.
 
-1. **Grade with an independent cross-family judge:** Run the initial cases (against `bare` when validating skill lift) and score them with a cross-family judge (`references/grader.md`) or blind position-swapped pairwise A/B (`references/comparator.md` via `--compare`).
+1. **Grade with an independent cross-family judge:** Run the initial cases (against `bare` when validating skill lift), then load and read `references/grader.md` in full for cross-family rubric grading or `references/comparator.md` in full for blind position-swapped pairwise A/B (`--compare`).
 2. **Walk through representative outputs with the user:** Review 2–3 graded outputs together alongside judge `evidence` and `rubric_feedback` (`weak` assertions and `uncovered` wins or defects). Ask what passed that should fail, what failed that should pass, and which checks the bare model already passes cleanly without the skill.
 3. **Teach the judge what good and bad feel like (`judge.md`):** For subjective, coaching, creative, or craft skills, mechanical checklists miss quality and cold judges default toward polite, slightly polished answers. Present contrasting anonymized outputs across fresh inputs (such as bare vs. skill or multiple models) and ask the user to label each `PASS`, `MID`, or `FAIL` with a one-line reason.
    Distill those labels into `judge.md` beside `cases.json` with short contrastive excerpts showing polished mediocrity (`FAIL`/`MID`), ungrounded hype (`FAIL`), and genuine quality (`PASS`). `grade_evals.py` loads `judge.md` automatically for both rubric grading and `--compare`.

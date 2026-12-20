@@ -48,11 +48,18 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from eval_common import (
+sys.dont_write_bytecode = True
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from eval_common import (  # noqa: E402
     DEFAULT_SKILL_DIR,
     RESULTS_DIR,
     account_transcript,
     add_harness_args,
+    contained,
     extract_assistant_text,
     find_project_root,
     make_run_dir,
@@ -63,7 +70,7 @@ from eval_common import (
     utc_now_iso,
     write_json,
 )
-from run_triggers import frontmatter, parse_skill_md
+from run_triggers import frontmatter, parse_skill_md  # noqa: E402
 
 CANARY_PREFIX = "ROUTED-"
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -115,7 +122,13 @@ def read_queries(path: Path, skills: dict[str, str]) -> list[dict]:
     for i, q in enumerate(queries):
         if not isinstance(q, dict) or not isinstance(q.get("query"), str) or "expect" not in q:
             raise ValueError(f"query {i} needs a `query` string and an `expect` (a skill name or null)")
-        for name in [q["expect"], *q.get("also_ok", [])]:
+        expect = q["expect"]
+        if expect is not None and not isinstance(expect, str):
+            raise ValueError(f"query {i} `expect` must be a skill name string or null")
+        also_ok = q.get("also_ok", [])
+        if not isinstance(also_ok, list) or not all(isinstance(x, str) for x in also_ok):
+            raise ValueError(f"query {i} `also_ok` must be a list of skill name strings")
+        for name in [expect, *also_ok]:
             if name is not None and name not in skills:
                 raise ValueError(f"query {i} names {name!r}, which is not among the staged skills")
     return queries
@@ -127,7 +140,7 @@ def stage_all(skills_dir: Path, skills: dict[str, str]) -> dict[str, str]:
     for name, description in skills.items():
         token = CANARY_PREFIX + uuid.uuid4().hex[:10]
         canaries[token] = name
-        root = skills_dir / name
+        root = contained(skills_dir, name)
         root.mkdir(parents=True, exist_ok=True)
         (root / "SKILL.md").write_text(
             frontmatter.dump({"name": name, "description": description}) + "\n"
@@ -193,7 +206,8 @@ def run_once(query: str, skills: dict[str, str], harness: dict, attempt_dir: Pat
     canaries: dict[str, str] = {}
 
     def stage(cwd: Path) -> None:
-        canaries.update(stage_all(cwd / harness.get("skill_dir", DEFAULT_SKILL_DIR), skills))
+        skills_dir = contained(cwd, harness.get("skill_dir", DEFAULT_SKILL_DIR))
+        canaries.update(stage_all(skills_dir, skills))
 
     run = run_in_clean_room(harness, attempt_dir, query, timeout, stage)
     loaded = loaded_skills(run["stdout"], canaries) if run["status"] == "ok" else None

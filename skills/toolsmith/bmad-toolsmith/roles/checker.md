@@ -9,7 +9,7 @@ Walk `<old file>` sentence by sentence. Report an entry in `lost` only when `<fi
 Separately report:
 
 - `changed_meaning`: wording that alters a rule's meaning, contradicts `<decisions>`, narrows scope, or compresses a concrete action into a vague slogan.
-- `shorter_wordings`: up to five passages that fewer words or plainer literal language (removing remaining canon test 10 slop or ambiguity) would state as well, with replacements.
+- `shorter_wordings`: up to five passages that fewer words or plainer literal language (removing coined jargon, gratuitous metaphors, hollow aphorisms, ambiguous pronouns, or vague qualifiers) would state as well, with replacements.
 
 Edit nothing. Return JSON in-context:
 

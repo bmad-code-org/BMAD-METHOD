@@ -6,7 +6,7 @@ Every PR that adds or edits a skill, agent, template, or module `help/` file mus
 
 - **Always load first:** `skills/toolsmith/bmad-toolsmith/canon.md` (prompt-quality canon and its ten tests) and `skills/toolsmith/bmad-toolsmith/lenses/standards.md` (skill contract: frontmatter, layout, paths, `customize.toml`, `bmod.toml`, help files, scripts).
 - **Load on demand:**
-  - Deep review rubrics: `skills/toolsmith/bmad-toolsmith/lenses/` (`lens-craft.md`, `lens-structure.md`).
+  - Deep review rubrics: `skills/toolsmith/bmad-toolsmith/lenses/` (`lens-cold-consumer.md`, `lens-craft.md`, `lens-structure.md`, `lens-scripts-tests.md`, `lens-ecosystem-evals.md`, `review-triage.md`).
   - New skill shapes, rendered agents, or `bmad-facilitate` templates: `skills/toolsmith/bmad-toolsmith/shapes/`.
   - Ticket-tree skills: `tools/ticket-tree-rules.md`.
   - Rendered-skill Jinja token syntax (`Token Forms` / `Templates in Rendered Skills`) or looking up a failing `validate_skills.py` rule ID: `tools/skill-validator.md`.

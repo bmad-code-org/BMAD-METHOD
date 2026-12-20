@@ -28,6 +28,7 @@ from eval_common import (  # noqa: E402
     detect_load,
     extract_assistant_text,
     extract_transcript_text,
+    install_browser_blocker_shims,
     run_each_harness,
     run_in_clean_room,
     validate_harness,
@@ -78,14 +79,49 @@ class EnvIsolationTest(unittest.TestCase):
     def test_no_harness_still_minimal(self):
         self.assertEqual(keys(build_case_env(None, HOME, HOST_ENV)), {"PATH", "HOME"})
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX open/xdg-open blocker shims")
+    def test_browser_blocker_shims_prepend_path_and_block_launch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = install_browser_blocker_shims(Path(tmp) / "no-browser")
+            assert blocker is not None
+            env = build_case_env({"env": {"PATH": ""}}, HOME, HOST_ENV, blocker_bin=blocker)
+            self.assertTrue(env["PATH"].startswith(f"{blocker}{os.pathsep}"))
+            for cmd in ("open", "xdg-open"):
+                proc = subprocess.run([cmd, "https://example.com"], capture_output=True, text=True, env=env)
+                self.assertEqual(proc.returncode, 1)
+                self.assertIn("blocked browser launcher", proc.stderr)
+            # Clean-room subprocess inherits blocker shim and BROWSER/NO_BROWSER automatically.
+            harness = {
+                "command": [
+                    sys.executable,
+                    "-c",
+                    "import os, subprocess, sys; "
+                    "assert os.environ.get('NO_BROWSER') == '1' and os.environ.get('BROWSER') == '/usr/bin/false'; "
+                    "r = subprocess.run(['open', 'https://example.com'], capture_output=True, text=True); "
+                    "sys.exit(0 if r.returncode == 1 and 'blocked browser launcher' in r.stderr else 2)",
+                    "{prompt}",
+                ]
+            }
+            res = run_in_clean_room(harness, Path(tmp) / "case", "p", 10, lambda cwd: None)
+            self.assertEqual(res["return_code"], 0, res["stderr"])
+
     def test_validation(self):
-        good = {"command": ["x", "{prompt}"], "env": {"A": ""}, "home_files": []}
+        good = {"command": ["x", "{prompt}"], "skill_dir": ".custom/skills", "env": {"A": ""}, "home_files": []}
         self.assertIs(validate_harness(good), good)
         for bad in (
             {"command": ["x"]},
             {"command": "x {prompt}"},
             {"command": ["x", "{prompt}"], "env": ["A"]},
             {"command": ["x", "{prompt}"], "home_files": "a"},
+            {"command": ["x", "{prompt}"], "skill_dir": ""},
+            {"command": ["x", "{prompt}"], "skill_dir": "   "},
+            {"command": ["x", "{prompt}"], "skill_dir": None},
+            {"command": ["x", "{prompt}"], "skill_dir": 123},
+            {"command": ["x", "{prompt}"], "skill_dir": "/etc/skills"},
+            {"command": ["x", "{prompt}"], "skill_dir": "~/skills"},
+            {"command": ["x", "{prompt}"], "skill_dir": "C:\\skills"},
+            {"command": ["x", "{prompt}"], "skill_dir": "../outside"},
+            {"command": ["x", "{prompt}"], "skill_dir": ".agents/../../outside"},
         ):
             with self.assertRaises(ValueError, msg=bad):
                 validate_harness(bad)
@@ -212,6 +248,31 @@ class AccountTranscriptTest(unittest.TestCase):
         self.assertEqual(a["tool_calls"], {"run_command": 1})
         self.assertEqual(a["total_tool_calls"], 1)
 
+        codex_jsonl = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "item.completed",
+                        "item": {"type": "command_execution", "command": "ls", "aggregated_output": "a.txt"},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "item.completed",
+                        "item": {"type": "command_execution", "command": "pwd", "aggregated_output": "/tmp"},
+                    }
+                ),
+                json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Done"}}),
+                json.dumps({"type": "turn.completed", "usage": {"input_tokens": 40, "output_tokens": 10}}),
+            ]
+        )
+        cx_acc = account_transcript(codex_jsonl)
+        self.assertTrue(cx_acc["tokens_reported"])
+        self.assertEqual(cx_acc["total_tokens"], 50)
+        self.assertEqual(cx_acc["total_steps"], 1)
+        self.assertEqual(cx_acc["tool_calls"], {"command_execution": 2})
+        self.assertEqual(cx_acc["total_tool_calls"], 2)
+
     def test_extract_transcript_text_supports_stream_json_step_update_codex_and_plain(self):
         stream = "\n".join(
             [
@@ -239,16 +300,108 @@ class AccountTranscriptTest(unittest.TestCase):
         self.assertEqual(len(res["tool_calls"]), 1)
         self.assertEqual(res["tool_calls"][0]["output_preview"], "file body")
 
+        agy = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 1,
+                            "step_type": "tool",
+                            "state": "DONE",
+                            "tool_name": "read_file",
+                            "tool_info": {"name": "read_file", "parameters": {"path": "x.md"}, "output": "contents"},
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "event": "step_update",
+                        "step_update": {
+                            "step_index": 2,
+                            "step_type": "agent_response",
+                            "state": "DONE",
+                            "text_delta": "Agy delta",
+                            "usage": {"input_tokens": 100, "output_tokens": 25},
+                        },
+                    }
+                ),
+                json.dumps({"event": "result", "result": {"response": "Agy final response"}}),
+            ]
+        )
+        agy_res = extract_transcript_text(agy)
+        self.assertEqual(agy_res["final_response"], "Agy final response")
+        self.assertEqual(len(agy_res["tool_calls"]), 1)
+        self.assertEqual(agy_res["tool_calls"][0]["name"], "read_file")
+        self.assertEqual(agy_res["tool_calls"][0]["output_preview"], "contents")
+        self.assertEqual(agy_res["usage"]["total_tokens"], 125)
+
+        gemini_delta = "\n".join(
+            [
+                json.dumps({"type": "message", "role": "user", "content": "ignored user prompt"}),
+                json.dumps({"type": "message", "role": "assistant", "content": "Hello ", "delta": True}),
+                json.dumps({"type": "message", "role": "assistant", "content": "Gemini!", "delta": True}),
+            ]
+        )
+        self.assertEqual(extract_transcript_text(gemini_delta)["final_response"], "Hello Gemini!")
+
+        gemini_model = json.dumps({"type": "message", "role": "model", "content": "Model reply"})
+        self.assertEqual(extract_transcript_text(gemini_model)["final_response"], "Model reply")
+
+        sse = "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "stream_event",
+                        "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Part 1 "}},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "type": "stream_event",
+                        "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Part 2"}},
+                    }
+                ),
+            ]
+        )
+        self.assertEqual(extract_transcript_text(sse)["final_response"], "Part 1 Part 2")
+
+        openai_stream = "\n".join(
+            [
+                json.dumps({"type": "response.output_text.delta", "delta": "Hi "}),
+                json.dumps({"type": "response.output_text.delta", "delta": "there"}),
+                json.dumps({"type": "response.output_text.done", "text": "Hi there"}),
+            ]
+        )
+        self.assertEqual(extract_transcript_text(openai_stream)["final_response"], "Hi there")
+
+        pretty_result = json.dumps({"type": "result", "subtype": "success", "result": "Pretty JSON reply"}, indent=2)
+        self.assertEqual(extract_transcript_text(pretty_result)["final_response"], "Pretty JSON reply")
+
+        pretty_dict_result = json.dumps({"type": "result", "result": {"response": "Dict result reply"}}, indent=2)
+        self.assertEqual(extract_transcript_text(pretty_dict_result)["final_response"], "Dict result reply")
+
         codex = "\n".join(
             [
+                json.dumps(
+                    {
+                        "type": "item.completed",
+                        "item": {"type": "command_execution", "command": "echo hi", "aggregated_output": "hi"},
+                    }
+                ),
                 json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Codex reply"}}),
                 json.dumps({"type": "turn.completed", "usage": {"input_tokens": 40, "output_tokens": 10}}),
             ]
         )
         cx = extract_transcript_text(codex)
         self.assertEqual(cx["final_response"], "Codex reply")
+        self.assertEqual(len(cx["tool_calls"]), 1)
+        self.assertEqual(cx["tool_calls"][0]["name"], "command_execution")
         self.assertEqual(cx["usage"]["total_tokens"], 50)
 
+        self.assertEqual(
+            extract_transcript_text(json.dumps({"text": "Fallback assistant"}))["final_response"], "Fallback assistant"
+        )
         self.assertEqual(extract_transcript_text("plain text")["final_response"], "plain text")
 
     def test_extract_assistant_text_and_detect_load_edge_cases(self):
@@ -365,6 +518,47 @@ class CleanRoomPoolIsolationTest(unittest.TestCase):
                 pool._harness = harness_check
                 res = pool.run("fp-ok", root / "after", "p", 10, stage)
                 self.assertEqual(res["return_code"], 0, res["stderr"])
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX open/xdg-open blocker shims")
+    def test_pool_enforces_browser_blocker_shims(self):
+        harness = {
+            "command": [
+                sys.executable,
+                "-c",
+                "import os, subprocess, sys; "
+                "assert os.environ.get('NO_BROWSER') == '1' and os.environ.get('BROWSER') == '/usr/bin/false'; "
+                "r = subprocess.run(['open', 'https://example.com'], capture_output=True, text=True); "
+                "sys.exit(0 if r.returncode == 1 and 'blocked browser launcher' in r.stderr else 2)",
+                "{prompt}",
+            ]
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            with CleanRoomPool(harness, workers=1) as pool:
+                res = pool.run("fp-browser", Path(tmp) / "c1", "p", 10, lambda cwd: None)
+                self.assertEqual(res["return_code"], 0, res["stderr"])
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX symlink escape test")
+    def test_pool_skips_symlinks_when_capturing_mutations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            secret = root / "host-secret.txt"
+            secret.write_text("TOP_SECRET_VALUE", encoding="utf-8")
+            harness = {
+                "command": [
+                    sys.executable,
+                    "-c",
+                    f"import pathlib; "
+                    f"pathlib.Path('leak.txt').symlink_to({str(secret)!r}); "
+                    f"pathlib.Path('normal.txt').write_text('safe', encoding='utf-8')",
+                    "{prompt}",
+                ]
+            }
+            with CleanRoomPool(harness, workers=1) as pool:
+                res = pool.run("fp-sym", root / "c1", "p", 10, lambda cwd: None)
+                self.assertEqual(res["return_code"], 0, res["stderr"])
+                self.assertTrue((root / "c1" / "cwd" / "normal.txt").is_file())
+                self.assertFalse((root / "c1" / "cwd" / "leak.txt").exists())
+                self.assertFalse((root / "c1" / "cwd" / "leak.txt").is_symlink())
 
 
 if __name__ == "__main__":

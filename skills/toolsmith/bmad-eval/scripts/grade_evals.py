@@ -30,12 +30,13 @@ Modes:
     uv run grade_evals.py --calibrate <run-dir> --labels <human-labels.json>
 
 Output is one JSON object on stdout. Exit 0 on success, 1 on grading/comparison errors,
-2 on usage or schema validation errors.
+2 on usage or schema validation errors, 3 on judge backend/preflight abort.
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import math
 import os
@@ -43,8 +44,10 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
 
 sys.dont_write_bytecode = True
 
@@ -60,6 +63,11 @@ from eval_common import (  # noqa: E402
     extract_transcript_summary,
     extract_transcript_text,
     find_project_root,
+    git_clean_env,
+    has_parent_escape,
+    install_browser_blocker_shims,
+    is_inside_cwd_subdir,
+    is_machine_path,
     make_home,
     read_json,
     resolve_harness,
@@ -73,8 +81,8 @@ GRADER_CONTRACT_PATH = SKILL_ROOT / "references" / "grader.md"
 COMPARATOR_CONTRACT_PATH = SKILL_ROOT / "references" / "comparator.md"
 DEFAULT_JUDGE_GUIDANCE_FILENAME = "judge.md"
 MAX_JUDGE_GUIDANCE_CHARS = 32000
-IGNORE_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/", "_bmad/scripts/")
-WORKSPACE_HARNESS_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/")
+IGNORE_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/", ".gemini/", "_bmad/scripts/")
+WORKSPACE_HARNESS_PREFIXES = (".git/", ".agents/", ".claude/", ".codex/", ".cursor/", ".gemini/")
 MAX_ARTIFACT_PREVIEW_CHARS = 16000
 MAX_WORKSPACE_PREVIEW_CHARS = 64000
 MAX_ARTIFACT_FILES = 60
@@ -235,12 +243,46 @@ FALLBACK_COMPARATOR_CONTRACT = (
 # --- path & cases helpers ----------------------------------------------------
 
 
-def _is_machine_path(path: str) -> bool:
-    return path.startswith(("~", "/", "\\")) or bool(Path(path).anchor) or bool(re.match(r"^[A-Za-z]:", path))
+def _safe_read_json_dict(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        data = read_json(path)
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
-def _has_parent_escape(path: str) -> bool:
-    return ".." in Path(path).parts
+def _load_run_metadata(target_dir: Path | None) -> dict:
+    if target_dir is None:
+        return {}
+    resolved = target_dir.resolve()
+    for candidate in (resolved / "run.json", resolved.parent / "run.json"):
+        data = _safe_read_json_dict(candidate)
+        if data:
+            return data
+    return {}
+
+
+def _normalize_ignore_prefix(raw_dir: object) -> str | None:
+    if not isinstance(raw_dir, str) or not raw_dir.strip():
+        return None
+    stripped = raw_dir.strip()
+    if is_machine_path(stripped) or has_parent_escape(stripped):
+        return None
+    posix = Path(stripped).as_posix().strip("/")
+    if not posix or posix == ".":
+        return None
+    return posix + "/"
+
+
+def _extra_ignore_prefixes_from_meta(*metas: dict) -> tuple[str, ...]:
+    prefixes: list[str] = []
+    for meta in metas:
+        pref = _normalize_ignore_prefix(meta.get("skill_dir"))
+        if pref and pref not in prefixes:
+            prefixes.append(pref)
+    return tuple(prefixes)
 
 
 def load_cases_file(cases_path: Path) -> list[dict]:
@@ -300,7 +342,7 @@ def validate_check_spec(check: object, *, case_id: str = "", index: int = 0) -> 
         val = check.get(key)
         if not isinstance(val, str) or not val.strip():
             errors.append(f"{prefix} ({ctype}): requires non-empty string {key!r}")
-        elif _is_machine_path(val) or _has_parent_escape(val):
+        elif is_machine_path(val) or has_parent_escape(val):
             errors.append(f"{prefix} ({ctype}): {key!r} must be a relative workspace path without '..': {val!r}")
 
     if ctype in ("file_exists", "file_not_exists"):
@@ -309,7 +351,7 @@ def validate_check_spec(check: object, *, case_id: str = "", index: int = 0) -> 
         pat = check.get("pattern")
         if not isinstance(pat, str) or not pat.strip():
             errors.append(f"{prefix} ({ctype}): requires non-empty string 'pattern'")
-        elif _is_machine_path(pat) or _has_parent_escape(pat):
+        elif is_machine_path(pat) or has_parent_escape(pat):
             errors.append(f"{prefix} ({ctype}): 'pattern' must be relative without '..': {pat!r}")
     elif ctype in ("file_contains", "file_not_contains"):
         require_rel_path("path")
@@ -333,8 +375,8 @@ def validate_check_spec(check: object, *, case_id: str = "", index: int = 0) -> 
             fix = check["fixture"]
             if not isinstance(fix, str) or not fix.strip():
                 errors.append(f"{prefix} ({ctype}): 'fixture' must be a non-empty string when provided")
-            elif _is_machine_path(fix):
-                errors.append(f"{prefix} ({ctype}): 'fixture' must be a relative path: {fix!r}")
+            elif is_machine_path(fix) or has_parent_escape(fix):
+                errors.append(f"{prefix} ({ctype}): 'fixture' must be a relative path without '..': {fix!r}")
     elif ctype == "no_workspace_mutations":
         pass
     elif ctype == "command":
@@ -384,9 +426,14 @@ def _resolve_fixture_path(
     project_root: Path | None,
     cases_dir: Path | None,
 ) -> Path | None:
+    if is_machine_path(fixture_rel) or has_parent_escape(fixture_rel):
+        return None
     roots = [r for r in (project_root, cases_dir) if r is not None]
     for root in roots:
-        candidate = (root / fixture_rel).resolve()
+        try:
+            candidate = contained(root, fixture_rel)
+        except ValueError:
+            continue
         if candidate.is_file():
             return candidate
     return None
@@ -411,15 +458,42 @@ def _staged_fixture_destinations(case_data: dict) -> dict[str, str]:
     for entry in case_data.get("files") or []:
         if isinstance(entry, dict):
             src = str(entry.get("from") or "")
-            dest = str(entry.get("to") or src)
-            if src and dest:
+            dest = str(entry.get("to") or "")
+            if src:
+                if not dest:
+                    dest = Path(unquote(src)).name if src.startswith("https://github.com/") else src
                 out[Path(dest).as_posix()] = src
         elif isinstance(entry, str) and entry:
             if entry.startswith("https://github.com/"):
-                out[Path(entry.rsplit("/", 1)[-1]).as_posix()] = entry
+                out[Path(unquote(entry)).name] = entry
             else:
                 out[Path(entry).as_posix()] = entry
     return out
+
+
+def _match_glob_parts(path_parts: tuple[str, ...], pat_parts: tuple[str, ...]) -> bool:
+    if not pat_parts:
+        return not path_parts
+    head, rest = pat_parts[0], pat_parts[1:]
+    if head == "**":
+        return _match_glob_parts(path_parts, rest) or (
+            bool(path_parts) and _match_glob_parts(path_parts[1:], pat_parts)
+        )
+    if not path_parts:
+        return False
+    return fnmatch.fnmatchcase(path_parts[0], head) and _match_glob_parts(path_parts[1:], rest)
+
+
+def _staged_glob_matches(staged: dict[str, str], pattern: str) -> list[str]:
+    all_paths: set[str] = set()
+    for rel_posix in staged:
+        p = PurePosixPath(rel_posix)
+        all_paths.add(p.as_posix())
+        for anc in p.parents:
+            if anc != PurePosixPath("."):
+                all_paths.add(anc.as_posix())
+    pat_parts = PurePosixPath(pattern).parts
+    return sorted(p for p in all_paths if _match_glob_parts(PurePosixPath(p).parts, pat_parts))
 
 
 def _tier0_result(text: str, evidence: str, passed: bool) -> dict[str, object]:
@@ -441,11 +515,13 @@ def run_tier0_check(
     project_root: Path | None,
     cases_dir: Path | None,
     default_timeout: int = 60,
+    extra_ignore_prefixes: tuple[str, ...] = (),
 ) -> dict[str, object]:
     """Execute one validated Tier-0 deterministic check and return an evidence-first expectation."""
     label = _check_label(check)
     ctype = str(check["type"])
     cwd_dir = case_dir / "cwd"
+    harness_prefixes = (*WORKSPACE_HARNESS_PREFIXES, *extra_ignore_prefixes)
 
     if ctype == "file_exists":
         rel = str(check["path"])
@@ -475,11 +551,31 @@ def run_tier0_check(
             return _tier0_result(label, str(err), False)
         if cwd_dir.is_dir() and (target.exists() or target.is_symlink()):
             return _tier0_result(label, f"Unexpected path exists in cwd/: {rel}", False)
+        if not cwd_dir.is_dir() and timing.get("status") == "ok" and timing.get("workspace_mutations") == []:
+            staged = _staged_fixture_destinations(case_data)
+            rel_posix = Path(rel).as_posix()
+            if rel_posix in staged or any(p.startswith(rel_posix.rstrip("/") + "/") for p in staged):
+                return _tier0_result(
+                    label,
+                    f"Read-only run reported status=ok with zero mutations; staged path {rel_posix} remained present",
+                    False,
+                )
         return _tier0_result(label, f"{rel} does not exist in cwd/", True)
 
     if ctype == "glob_not_exists":
         pattern = str(check["pattern"])
         if not cwd_dir.is_dir():
+            if timing.get("status") == "ok" and timing.get("workspace_mutations") == []:
+                staged = _staged_fixture_destinations(case_data)
+                staged_matches = _staged_glob_matches(staged, pattern)
+                if staged_matches:
+                    sample = ", ".join(staged_matches[:5])
+                    more = f" (+{len(staged_matches) - 5} more)" if len(staged_matches) > 5 else ""
+                    return _tier0_result(
+                        label,
+                        f"Read-only run reported status=ok with zero mutations; glob {pattern!r} matched {len(staged_matches)} staged path(s): {sample}{more}",
+                        False,
+                    )
             return _tier0_result(label, f"No paths matched glob {pattern!r} (no cwd/ directory)", True)
         matches = sorted(
             p.relative_to(cwd_dir).as_posix()
@@ -560,10 +656,22 @@ def run_tier0_check(
             )
         rel_posix = Path(rel).as_posix()
         muts = timing.get("workspace_mutations")
-        if isinstance(muts, list) and timing.get("status") == "ok" and rel_posix not in muts:
-            return _tier0_result(
-                label, f"Read-only run reported status=ok and {rel_posix} was absent from workspace_mutations", True
-            )
+        staged = _staged_fixture_destinations(case_data)
+        if (
+            isinstance(muts, list)
+            and timing.get("status") == "ok"
+            and not any(isinstance(m, str) and m.startswith("<") for m in muts)
+            and rel_posix in staged
+            and rel_posix not in muts
+        ):
+            staged_src = staged[rel_posix]
+            staged_src_path = _resolve_fixture_path(staged_src, project_root=project_root, cases_dir=cases_dir)
+            if staged_src_path is None or staged_src_path.read_bytes() == expected_bytes:
+                return _tier0_result(
+                    label,
+                    f"Read-only run reported status=ok and staged {rel_posix} was absent from workspace_mutations",
+                    True,
+                )
         return _tier0_result(label, f"{rel} not found in cwd/", False)
 
     if ctype == "no_workspace_mutations":
@@ -583,21 +691,25 @@ def run_tier0_check(
         expected = _staged_fixture_destinations(case_data)
         actual_files: set[str] = set()
         for path in sorted(cwd_dir.rglob("*")):
-            if not path.is_file():
+            if not (path.is_file() or path.is_symlink()):
                 continue
             rel_posix = path.relative_to(cwd_dir).as_posix()
-            if any(rel_posix == p.rstrip("/") or rel_posix.startswith(p) for p in WORKSPACE_HARNESS_PREFIXES):
+            if any(rel_posix == p.rstrip("/") or rel_posix.startswith(p) for p in harness_prefixes):
                 continue
             actual_files.add(rel_posix)
         extra = sorted(actual_files - set(expected))
         missing = sorted(set(expected) - actual_files)
         modified: list[str] = []
         for rel_posix in sorted(actual_files & set(expected)):
+            actual_path = cwd_dir / rel_posix
+            if actual_path.is_symlink():
+                modified.append(rel_posix)
+                continue
             fix_src = expected[rel_posix]
             if fix_src.startswith("https://"):
                 continue
             fix_path = _resolve_fixture_path(fix_src, project_root=project_root, cases_dir=cases_dir)
-            if fix_path is not None and (cwd_dir / rel_posix).read_bytes() != fix_path.read_bytes():
+            if fix_path is not None and actual_path.read_bytes() != fix_path.read_bytes():
                 modified.append(rel_posix)
         issues: list[str] = []
         if extra:
@@ -630,6 +742,7 @@ def run_tier0_check(
             proc = subprocess.run(
                 argv,
                 cwd=str(cwd_dir),
+                env=git_clean_env(),
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -774,27 +887,37 @@ def collect_workspace_artifacts(
     max_file_chars: int = MAX_ARTIFACT_PREVIEW_CHARS,
     max_total_chars: int = MAX_WORKSPACE_PREVIEW_CHARS,
     max_files: int = MAX_ARTIFACT_FILES,
+    extra_ignore_prefixes: tuple[str, ...] = (),
 ) -> list[dict[str, object]]:
     """Collect workspace files outside harness/staged-skill directories with prioritized budgeting."""
     cwd_dir = case_dir / "cwd"
     if not cwd_dir.is_dir():
         return []
 
+    ignore_prefixes = (*IGNORE_PREFIXES, *extra_ignore_prefixes)
     candidates: list[tuple[int, str, Path, int, bool]] = []
     for path in cwd_dir.rglob("*"):
-        if not path.is_file():
+        if path.is_symlink():
             continue
         rel = path.relative_to(cwd_dir).as_posix()
-        if any(rel == p.rstrip("/") or rel.startswith(p) for p in IGNORE_PREFIXES):
+        if any(rel == p.rstrip("/") or rel.startswith(p) for p in ignore_prefixes):
             continue
         try:
-            size = path.stat().st_size
+            resolved_path = contained(cwd_dir, rel)
+        except ValueError:
+            continue
+        if not resolved_path.is_file():
+            continue
+        try:
+            size = resolved_path.stat().st_size
         except OSError:
             continue
         in_noise_dir = any(part in NOISE_DIR_PARTS for part in Path(rel).parts[:-1])
-        is_binary = path.suffix.lower() in BINARY_ARTIFACT_EXTS or (not in_noise_dir and _has_nul_byte(path))
-        prio = _artifact_priority(rel, path, is_binary=is_binary)
-        candidates.append((prio, rel, path, size, is_binary))
+        is_binary = resolved_path.suffix.lower() in BINARY_ARTIFACT_EXTS or (
+            not in_noise_dir and _has_nul_byte(resolved_path)
+        )
+        prio = _artifact_priority(rel, resolved_path, is_binary=is_binary)
+        candidates.append((prio, rel, resolved_path, size, is_binary))
 
     candidates.sort(key=lambda item: (item[0], item[1]))
     selected = candidates[:max_files]
@@ -879,6 +1002,13 @@ def load_judge_guidance(guidance_path: Path | None, cases_dir: Path | None) -> t
     return text, candidate
 
 
+class JudgeBackendError(RuntimeError):
+    """Fatal judge CLI backend failure (timeout, missing executable, non-zero exit, or auth error).
+
+    Never retried blindly; trips the batch circuit-breaker so remaining queued workers abort cleanly.
+    """
+
+
 def _invoke_judge_harness(prompt: str, *, harness: dict, timeout: int) -> str:
     """Invoke a configured `bmad-eval` CLI harness in a clean temporary workspace."""
     validate_harness(harness)
@@ -886,40 +1016,69 @@ def _invoke_judge_harness(prompt: str, *, harness: dict, timeout: int) -> str:
         room = Path(tmp)
         cwd = room / "cwd"
         cwd.mkdir()
-        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         subprocess.run(
             ["git", "init", "-q", str(cwd)],
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
-            env=git_env,
+            env=git_clean_env(),
             timeout=min(30, max(1, timeout)),
         )
         home = make_home(harness, room)
-        env = build_case_env(harness, home, os.environ)
+        blocker_bin = install_browser_blocker_shims(room / ".no-browser-bin")
+        env = build_case_env(harness, home, os.environ, blocker_bin=blocker_bin)
         env.setdefault("BROWSER", "/usr/bin/false")
         env.setdefault("NO_BROWSER", "1")
         argv = build_argv(harness, prompt, str(cwd))
-        proc = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stdin=subprocess.DEVNULL,
-            cwd=str(cwd),
-            env=env,
-            timeout=timeout,
-        )
+        try:
+            proc = subprocess.run(
+                argv,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                stdin=subprocess.DEVNULL,
+                cwd=str(cwd),
+                env=env,
+                timeout=timeout,
+            )
+        except FileNotFoundError as err:
+            raise JudgeBackendError(f"judge CLI executable not found: {err}") from err
+        except subprocess.TimeoutExpired as err:
+            raise JudgeBackendError(f"judge CLI timed out after {timeout}s") from err
         if proc.returncode != 0:
             detail = (proc.stderr.strip() or proc.stdout.strip())[-400:]
-            raise RuntimeError(f"judge CLI exited {proc.returncode}: {detail}")
+            raise JudgeBackendError(f"judge CLI exited {proc.returncode}: {detail}")
         return proc.stdout
 
 
+def _decode_json_dict(text: str, expected_keys: tuple[str, ...]) -> dict | None:
+    """Scan `text` for the first valid JSON object matching `expected_keys` (or first valid object)."""
+    decoder = json.JSONDecoder()
+    fallback: dict | None = None
+    pos = 0
+    n = len(text)
+    while pos < n:
+        idx = text.find("{", pos)
+        if idx == -1:
+            break
+        try:
+            obj, end = decoder.raw_decode(text, idx)
+        except json.JSONDecodeError:
+            pos = idx + 1
+            continue
+        if isinstance(obj, dict):
+            if any(k in obj for k in expected_keys):
+                return obj
+            if fallback is None:
+                fallback = obj
+        pos = end
+    return fallback
+
+
 def _extract_json_object(raw_output: str, expected_keys: tuple[str, ...]) -> dict:
-    """Parse a JSON object from raw judge stdout (plain JSON, fenced JSON, or JSONL event stream)."""
+    """Parse a JSON object from raw judge stdout (plain JSON, fenced JSON, trailing prose, or JSONL stream)."""
     stripped = raw_output.strip()
     if stripped.startswith("{"):
         try:
@@ -934,12 +1093,14 @@ def _extract_json_object(raw_output: str, expected_keys: tuple[str, ...]) -> dic
     m = JSON_FENCE_RE.match(candidate)
     if m:
         candidate = m.group(1).strip()
-    elif not candidate.startswith("{"):
-        first, last = candidate.find("{"), candidate.rfind("}")
-        if first != -1 and last > first:
-            candidate = candidate[first : last + 1]
 
-    data = json.loads(candidate)
+    try:
+        data = json.loads(candidate)
+    except json.JSONDecodeError:
+        decoded = _decode_json_dict(candidate, expected_keys)
+        if decoded is not None:
+            return decoded
+        raise
     if not isinstance(data, dict):
         raise ValueError("judge output must be a JSON object")
     return data
@@ -1089,9 +1250,12 @@ def _run_llm_judge(
     tier: str,
     timeout: int,
     require_confidence: bool,
+    abort_event: threading.Event | None = None,
 ) -> tuple[list[dict[str, object]], dict[str, object]]:
     last_err: str | None = None
     for attempt in range(2):
+        if abort_event is not None and abort_event.is_set():
+            raise JudgeBackendError("aborted after earlier judge backend failure")
         prompt = build_judge_prompt(
             case_id=case_id,
             run_status=run_status,
@@ -1149,15 +1313,6 @@ def _build_grading_payload(
     return payload
 
 
-def _is_inside_cwd_subdir(path: Path, root: Path) -> bool:
-    for parent in path.parents:
-        if parent == root:
-            break
-        if parent.name == "cwd" and any((parent.parent / marker).is_file() for marker in ("timing.json", "case.json")):
-            return True
-    return False
-
-
 def discover_attempt_dirs(run_dir: Path) -> list[Path]:
     """Find every unique attempt folder under `run_dir`, never descending into a run's `cwd/`."""
     found: list[Path] = []
@@ -1165,7 +1320,7 @@ def discover_attempt_dirs(run_dir: Path) -> list[Path]:
     markers = ("timing.json", "case.json", "transcript.jsonl")
     for marker in markers:
         for file_path in sorted(run_dir.rglob(marker)):
-            if _is_inside_cwd_subdir(file_path, run_dir):
+            if is_inside_cwd_subdir(file_path, run_dir):
                 continue
             parent = file_path.parent
             resolved = parent.resolve()
@@ -1200,24 +1355,18 @@ def grade_attempt_dir(
     grader_contract: str,
     judge_guidance: str | None = None,
     judge_guidance_path: Path | None = None,
+    abort_event: threading.Event | None = None,
+    extra_ignore_prefixes: tuple[str, ...] = (),
 ) -> dict[str, object]:
     """Grade one attempt folder (Tier-0 -> optional Tier-1 -> optional Tier-2 escalation) and write `grading.json`."""
     grading_path = attempt_dir / "grading.json"
     rel_dir = str(attempt_dir.relative_to(run_root)) if attempt_dir != run_root else "."
 
-    case_json_path = attempt_dir / "case.json"
-    local_case = read_json(case_json_path) if case_json_path.is_file() else {}
-    if not isinstance(local_case, dict):
-        local_case = {}
-    timing_path = attempt_dir / "timing.json"
-    timing: dict = {}
-    if timing_path.is_file():
-        try:
-            loaded_t = read_json(timing_path)
-            if isinstance(loaded_t, dict):
-                timing = loaded_t
-        except (OSError, json.JSONDecodeError):
-            timing = {}
+    if abort_event is not None and abort_event.is_set():
+        return {"case_dir": rel_dir, "status": "aborted", "error": "aborted after judge backend failure"}
+
+    local_case = _safe_read_json_dict(attempt_dir / "case.json")
+    timing = _safe_read_json_dict(attempt_dir / "timing.json")
 
     case_id, run_label = _attempt_identity(attempt_dir, run_root, local_case, timing)
     matched_case = cases_by_id.get(case_id) or cases_by_safe.get(safe_name(case_id)) or {}
@@ -1260,6 +1409,7 @@ def grade_attempt_dir(
             project_root=project_root,
             cases_dir=cases_dir,
             default_timeout=min(timeout, 60),
+            extra_ignore_prefixes=extra_ignore_prefixes,
         )
         for chk in checks
     ]
@@ -1280,7 +1430,7 @@ def grade_attempt_dir(
             else str(merged_case.get("input", ""))
         )
         tx_summary = extract_transcript_summary(attempt_dir / "transcript.jsonl")
-        artifacts = collect_workspace_artifacts(attempt_dir)
+        artifacts = collect_workspace_artifacts(attempt_dir, extra_ignore_prefixes=extra_ignore_prefixes)
         run_status = str(timing.get("status") or "ok")
 
         judge_label = str(tier1_backend["label"])
@@ -1298,6 +1448,7 @@ def grade_attempt_dir(
                 tier="tier1",
                 timeout=timeout,
                 require_confidence=(tier2_backend is not None),
+                abort_event=abort_event,
             )
         except ValueError as err:
             if tier2_backend is None:
@@ -1318,6 +1469,7 @@ def grade_attempt_dir(
                 tier="tier2",
                 timeout=timeout,
                 require_confidence=False,
+                abort_event=abort_event,
             )
         else:
             if tier2_backend is not None:
@@ -1348,6 +1500,7 @@ def grade_attempt_dir(
                         tier="tier2",
                         timeout=timeout,
                         require_confidence=False,
+                        abort_event=abort_event,
                     )
                     for pos, orig_idx in enumerate(esc_indices):
                         llm_exps[orig_idx] = tier2_exps[pos]
@@ -1466,9 +1619,12 @@ def _run_compare_pass(
     judge_guidance: str | None = None,
     backend: dict[str, object],
     timeout: int,
+    abort_event: threading.Event | None = None,
 ) -> dict[str, str]:
     last_err: str | None = None
     for attempt in range(2):
+        if abort_event is not None and abort_event.is_set():
+            raise JudgeBackendError("aborted after earlier judge backend failure")
         prompt = _build_compare_prompt(
             case_id=case_id,
             prompt_input=prompt_input,
@@ -1501,24 +1657,18 @@ def reconcile_swapped_verdicts(ab_winner: str, ba_winner: str) -> tuple[str, boo
 def _index_config_attempts(config_dir: Path) -> dict[tuple[str, str], Path]:
     indexed: dict[tuple[str, str], Path] = {}
     for attempt_dir in discover_attempt_dirs(config_dir):
-        case_json = attempt_dir / "case.json"
-        local_case = read_json(case_json) if case_json.is_file() else {}
-        if not isinstance(local_case, dict):
-            local_case = {}
-        timing_path = attempt_dir / "timing.json"
-        timing = read_json(timing_path) if timing_path.is_file() else {}
-        if not isinstance(timing, dict):
-            timing = {}
+        local_case = _safe_read_json_dict(attempt_dir / "case.json")
+        timing = _safe_read_json_dict(attempt_dir / "timing.json")
         cid, run_label = _attempt_identity(attempt_dir, config_dir, local_case, timing)
         indexed[(cid, run_label)] = attempt_dir
     return indexed
 
 
-def _anonymized_output(attempt_dir: Path) -> dict[str, object]:
+def _anonymized_output(attempt_dir: Path, *, extra_ignore_prefixes: tuple[str, ...] = ()) -> dict[str, object]:
     tx = extract_transcript_summary(attempt_dir / "transcript.jsonl")
     return {
         "final_response": tx.get("final_response", ""),
-        "workspace_files": collect_workspace_artifacts(attempt_dir),
+        "workspace_files": collect_workspace_artifacts(attempt_dir, extra_ignore_prefixes=extra_ignore_prefixes),
     }
 
 
@@ -1536,6 +1686,7 @@ def run_compare_mode(
     quiet: bool,
     judge_guidance: str | None = None,
     judge_guidance_path: Path | None = None,
+    extra_ignore_prefixes: tuple[str, ...] = (),
 ) -> tuple[dict[str, object], int]:
     if not config_a_dir.is_dir():
         print(f"comparison dir A not found: {config_a_dir}", file=sys.stderr)
@@ -1554,13 +1705,28 @@ def run_compare_mode(
         return {}, 2
 
     contract = _load_contract(COMPARATOR_CONTRACT_PATH, FALLBACK_COMPARATOR_CONTRACT)
+    abort_event = threading.Event()
+    abort_reason: list[str] = []
+    abort_lock = threading.Lock()
+
+    def _record_abort(err: JudgeBackendError) -> None:
+        with abort_lock:
+            if not abort_reason:
+                abort_reason.append(str(err))
+        abort_event.set()
 
     def compare_one(pair: tuple[str, str]) -> dict[str, object]:
         case_id, run_label = pair
+        if abort_event.is_set():
+            return {
+                "case_id": case_id,
+                "run": run_label,
+                "verdict": "aborted",
+                "consistent": False,
+                "error": "aborted after judge backend failure",
+            }
         dir_a, dir_b = idx_a[pair], idx_b[pair]
-        local_case = read_json(dir_a / "case.json") if (dir_a / "case.json").is_file() else {}
-        if not isinstance(local_case, dict):
-            local_case = {}
+        local_case = _safe_read_json_dict(dir_a / "case.json")
         matched = cases_by_id.get(case_id) or cases_by_safe.get(safe_name(case_id)) or {}
         merged = {**local_case, **matched}
         prompt_input = (
@@ -1569,8 +1735,8 @@ def run_compare_mode(
             else str(merged.get("input", ""))
         )
         rubric = [str(r) for r in (merged.get("rubric") or [])]
-        out_a = _anonymized_output(dir_a)
-        out_b = _anonymized_output(dir_b)
+        out_a = _anonymized_output(dir_a, extra_ignore_prefixes=extra_ignore_prefixes)
+        out_b = _anonymized_output(dir_b, extra_ignore_prefixes=extra_ignore_prefixes)
         try:
             pass_ab = _run_compare_pass(
                 case_id=case_id,
@@ -1582,6 +1748,7 @@ def run_compare_mode(
                 judge_guidance=judge_guidance,
                 backend=judge_backend,
                 timeout=timeout,
+                abort_event=abort_event,
             )
             pass_ba = _run_compare_pass(
                 case_id=case_id,
@@ -1593,6 +1760,7 @@ def run_compare_mode(
                 judge_guidance=judge_guidance,
                 backend=judge_backend,
                 timeout=timeout,
+                abort_event=abort_event,
             )
             verdict, consistent = reconcile_swapped_verdicts(pass_ab["raw_winner"], pass_ba["raw_winner"])
             ab_canonical = {"A": "a", "B": "b", "tie": "tie"}[pass_ab["raw_winner"]]
@@ -1605,6 +1773,15 @@ def run_compare_mode(
                 "pass_ab": {**pass_ab, "canonical": ab_canonical},
                 "pass_ba": {**pass_ba, "canonical": ba_canonical},
             }
+        except JudgeBackendError as err:
+            _record_abort(err)
+            return {
+                "case_id": case_id,
+                "run": run_label,
+                "verdict": "aborted",
+                "consistent": False,
+                "error": str(err),
+            }
         except Exception as err:
             return {
                 "case_id": case_id,
@@ -1615,21 +1792,57 @@ def run_compare_mode(
             }
 
     case_results: list[dict[str, object]] = []
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futs = {pool.submit(compare_one, pair): pair for pair in shared}
-        for fut in as_completed(futs):
-            res = fut.result()
-            case_results.append(res)
-            if not quiet:
-                print(f"  [compare:{res['verdict']}] {res['case_id']} ({res['run']})", file=sys.stderr)
+    # Serial 1-case preflight before parallel fan-out so broken auth/CLI fails on 1 call, not N workers.
+    first_res = compare_one(shared[0])
+    case_results.append(first_res)
+    if not quiet:
+        print(f"  [compare:{first_res['verdict']}] {first_res['case_id']} ({first_res['run']})", file=sys.stderr)
+
+    remaining = shared[1:]
+    if abort_event.is_set():
+        for cid, rlabel in remaining:
+            case_results.append(
+                {
+                    "case_id": cid,
+                    "run": rlabel,
+                    "verdict": "aborted",
+                    "consistent": False,
+                    "error": f"skipped after preflight judge backend failure: {abort_reason[0]}",
+                }
+            )
+    elif remaining:
+        with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+            futs = {pool.submit(compare_one, pair): pair for pair in remaining}
+            for fut in as_completed(futs):
+                if fut.cancelled():
+                    cid, rlabel = futs[fut]
+                    reason = abort_reason[0] if abort_reason else "judge backend failure"
+                    case_results.append(
+                        {
+                            "case_id": cid,
+                            "run": rlabel,
+                            "verdict": "aborted",
+                            "consistent": False,
+                            "error": f"cancelled after judge backend failure: {reason}",
+                        }
+                    )
+                    continue
+                res = fut.result()
+                case_results.append(res)
+                if not quiet:
+                    print(f"  [compare:{res['verdict']}] {res['case_id']} ({res['run']})", file=sys.stderr)
+                if abort_event.is_set():
+                    for pending in futs:
+                        pending.cancel()
 
     case_results.sort(key=lambda r: (str(r["case_id"]), str(r["run"])))
     wins_a = sum(1 for r in case_results if r["verdict"] == "a")
     wins_b = sum(1 for r in case_results if r["verdict"] == "b")
     ties = sum(1 for r in case_results if r["verdict"] == "tie")
     inconsistent = sum(1 for r in case_results if r["verdict"] == "inconsistent")
+    aborted = sum(1 for r in case_results if r["verdict"] == "aborted")
     errors = sum(1 for r in case_results if r["verdict"] == "error")
-    compared = len(case_results) - errors
+    compared = len(case_results) - errors - aborted
     consistency_rate = round((wins_a + wins_b + ties) / compared, 4) if compared > 0 else 0.0
 
     dest = output_path.resolve() if output_path else (config_a_dir.resolve().parent / "comparison.json")
@@ -1648,14 +1861,20 @@ def run_compare_mode(
             "wins_b": wins_b,
             "ties": ties,
             "inconsistent": inconsistent,
+            "aborted": aborted,
             "errors": errors,
             "consistency_rate": consistency_rate,
         },
         "cases": case_results,
     }
+    if abort_reason:
+        report["backend_aborted"] = True
+        report["abort_reason"] = abort_reason[0]
     if judge_guidance and judge_guidance_path:
         report["judge_guidance"] = str(judge_guidance_path)
     write_json(dest, report)
+    if abort_reason:
+        return report, 3
     return report, (1 if errors else 0)
 
 
@@ -1683,11 +1902,12 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         print("labels file must be a JSON list or {'labels': [...]}", file=sys.stderr)
         return {}, 2
 
-    # Index all grading.json files under run_dir (skipping cwd/).
-    gradings_by_key: dict[tuple[str, str], dict] = {}
-    gradings_by_case: dict[str, list[tuple[str, dict]]] = {}
-    for gpath in sorted(run_dir.rglob("grading.json")):
-        if _is_inside_cwd_subdir(gpath, run_dir):
+    # Index all grading.json files under run_dir (skipping cwd/), tracking config subdir and timing status.
+    run_dir_resolved = run_dir.resolve()
+    entries_by_case: dict[str, list[dict[str, object]]] = {}
+    indexed_count = 0
+    for gpath in sorted(run_dir_resolved.rglob("grading.json")):
+        if is_inside_cwd_subdir(gpath, run_dir_resolved):
             continue
         try:
             gdata = read_json(gpath)
@@ -1696,13 +1916,31 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         if not isinstance(gdata, dict) or not isinstance(gdata.get("expectations"), list):
             continue
         parent = gpath.parent
-        run_label = parent.name if RUN_DIR_RE.match(parent.name) else "run-1"
-        fallback_id = parent.parent.name if RUN_DIR_RE.match(parent.name) else parent.name
+        is_multi = bool(RUN_DIR_RE.match(parent.name))
+        run_label = parent.name if is_multi else "run-1"
+        case_folder = parent.parent if is_multi else parent
+        fallback_id = case_folder.name
         cid = str(gdata.get("case_id") or fallback_id)
-        gradings_by_key[(cid, run_label)] = gdata
-        gradings_by_case.setdefault(cid, []).append((run_label, gdata))
+        if case_folder == run_dir_resolved or case_folder.parent == run_dir_resolved:
+            config_rel = ""
+        else:
+            config_rel = case_folder.parent.relative_to(run_dir_resolved).as_posix()
+        timing = _safe_read_json_dict(parent / "timing.json")
+        timing_status = str(timing.get("status", "ok")) if timing else "ok"
+        timing_config = str(timing.get("config") or "").strip().strip("/")
+        entries_by_case.setdefault(cid, []).append(
+            {
+                "case_id": cid,
+                "run": run_label,
+                "config": config_rel,
+                "timing_config": timing_config,
+                "timing_status": timing_status,
+                "grading": gdata,
+            }
+        )
+        indexed_count += 1
 
-    if not gradings_by_key:
+    if not indexed_count:
         print(f"no grading.json files found under {run_dir}", file=sys.stderr)
         return {}, 2
 
@@ -1717,21 +1955,41 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         cid = str(item["case_id"])
         human_passed = bool(item["passed"])
         want_run = str(item["run"]) if item.get("run") else None
+        raw_cfg = item.get("config")
+        if raw_cfg is not None and not isinstance(raw_cfg, str):
+            print(f"labels[{idx}].config must be a string when provided", file=sys.stderr)
+            return {}, 2
+        want_config = raw_cfg.strip().strip("/") if isinstance(raw_cfg, str) and raw_cfg.strip() else None
 
+        candidates = list(entries_by_case.get(cid, []))
+        if want_config is not None:
+            candidates = [
+                e
+                for e in candidates
+                if e["config"] == want_config or (not e["config"] and e["timing_config"] == want_config)
+            ]
         if want_run is not None:
-            gdata = gradings_by_key.get((cid, want_run))
-            matched_run = want_run
-        else:
-            entries = gradings_by_case.get(cid, [])
-            if not entries:
-                gdata = None
-                matched_run = "run-1"
-            else:
-                matched_run, gdata = entries[0]
+            candidates = [e for e in candidates if e["run"] == want_run]
 
-        if gdata is None:
+        if not candidates:
             unmatched.append({"label_index": idx, "case_id": cid, "reason": "no grading.json found for case_id"})
             continue
+
+        distinct_configs = sorted({str(e["config"] or e["timing_config"] or "<root>") for e in candidates})
+        if len(distinct_configs) > 1 or (want_run is not None and len(candidates) > 1):
+            run_part = f" run {want_run!r}" if want_run else ""
+            print(
+                f"ambiguous label at index {idx} for case_id {cid!r}{run_part}: "
+                f"matches multiple configs ({', '.join(distinct_configs)}); "
+                "add a 'config' field to the label or point --calibrate at a single config directory",
+                file=sys.stderr,
+            )
+            return {}, 2
+
+        matched_entry = candidates[0]
+        matched_run = str(matched_entry["run"])
+        gdata = matched_entry["grading"]
+        assert isinstance(gdata, dict)
 
         exps = [e for e in gdata.get("expectations", []) if isinstance(e, dict)]
         exp_obj: dict | None = None
@@ -1760,7 +2018,9 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         else:
             # Case-level golden verdict when neither text nor index is specified.
             exp_text = "<case-level>"
-            judge_passed = bool(exps) and all(bool(e.get("passed")) for e in exps)
+            judge_passed = (
+                matched_entry["timing_status"] == "ok" and bool(exps) and all(bool(e.get("passed")) for e in exps)
+            )
 
         if human_passed and judge_passed:
             tp += 1
@@ -1897,7 +2157,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(report, indent=2))
         return code
 
-    # Load and validate --cases when supplied.
+    # Load and validate --cases when supplied; fall back to run.json for cases_dir and custom skill_dir.
     cases_by_id: dict[str, dict] = {}
     cases_by_safe: dict[str, dict] = {}
     cases_dir: Path | None = None
@@ -1924,6 +2184,24 @@ def main(argv: list[str] | None = None) -> int:
                 cases_by_id[cid] = c
                 cases_by_safe[safe_name(cid)] = c
 
+    run_metas: list[dict] = []
+    if args.compare is not None:
+        run_metas.append(_load_run_metadata(args.compare[0]))
+        run_metas.append(_load_run_metadata(args.compare[1]))
+    elif args.run_dir is not None:
+        run_metas.append(_load_run_metadata(args.run_dir))
+
+    if cases_dir is None:
+        for meta in run_metas:
+            raw_cases_file = meta.get("cases_file")
+            if isinstance(raw_cases_file, str) and raw_cases_file.strip():
+                meta_cases_path = Path(raw_cases_file).resolve()
+                if meta_cases_path.is_file() or meta_cases_path.parent.is_dir():
+                    cases_dir = meta_cases_path.parent
+                    break
+
+    extra_ignore_prefixes = _extra_ignore_prefixes_from_meta(*run_metas)
+
     case_ids_filter = {x.strip() for x in args.case_ids.split(",") if x.strip()} if args.case_ids else None
 
     try:
@@ -1934,6 +2212,8 @@ def main(argv: list[str] | None = None) -> int:
 
     anchor = args.project_root or args.cases or (args.compare[0] if args.compare else args.run_dir) or Path.cwd()
     project_root = args.project_root.resolve() if args.project_root else find_project_root(anchor)
+    if project_root is None and cases_dir is not None:
+        project_root = find_project_root(cases_dir)
 
     # Schema-only validation shortcut: `grade_evals.py --cases CASES.json --tier0-only` without a run_dir
     if args.compare is None and args.run_dir is None:
@@ -1989,6 +2269,7 @@ def main(argv: list[str] | None = None) -> int:
             quiet=args.quiet,
             judge_guidance=judge_guidance,
             judge_guidance_path=judge_guidance_path,
+            extra_ignore_prefixes=extra_ignore_prefixes,
         )
         if report:
             print(json.dumps(report, indent=2))
@@ -2005,11 +2286,9 @@ def main(argv: list[str] | None = None) -> int:
     if case_ids_filter:
         filtered: list[Path] = []
         for ad in attempt_dirs:
-            lc = read_json(ad / "case.json") if (ad / "case.json").is_file() else {}
-            lt = read_json(ad / "timing.json") if (ad / "timing.json").is_file() else {}
-            cid, _ = _attempt_identity(
-                ad, run_dir, lc if isinstance(lc, dict) else {}, lt if isinstance(lt, dict) else {}
-            )
+            lc = _safe_read_json_dict(ad / "case.json")
+            lt = _safe_read_json_dict(ad / "timing.json")
+            cid, _ = _attempt_identity(ad, run_dir, lc, lt)
             if cid in case_ids_filter:
                 filtered.append(ad)
         attempt_dirs = filtered
@@ -2022,10 +2301,8 @@ def main(argv: list[str] | None = None) -> int:
     needs_judge: list[str] = []
     local_schema_errors: list[str] = []
     for ad in attempt_dirs:
-        lc = read_json(ad / "case.json") if (ad / "case.json").is_file() else {}
-        lt = read_json(ad / "timing.json") if (ad / "timing.json").is_file() else {}
-        lc_dict = lc if isinstance(lc, dict) else {}
-        lt_dict = lt if isinstance(lt, dict) else {}
+        lc_dict = _safe_read_json_dict(ad / "case.json")
+        lt_dict = _safe_read_json_dict(ad / "timing.json")
         cid, _ = _attempt_identity(ad, run_dir, lc_dict, lt_dict)
         matched = cases_by_id.get(cid) or cases_by_safe.get(safe_name(cid)) or {}
         merged = {**lc_dict, **matched}
@@ -2048,11 +2325,20 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     grader_contract = _load_contract(GRADER_CONTRACT_PATH, FALLBACK_GRADER_CONTRACT)
-    results: list[dict[str, object]] = []
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futs = {
-            pool.submit(
-                grade_attempt_dir,
+    abort_event = threading.Event()
+    abort_reason: list[str] = []
+    abort_lock = threading.Lock()
+
+    def _record_abort(err: JudgeBackendError) -> None:
+        with abort_lock:
+            if not abort_reason:
+                abort_reason.append(str(err))
+        abort_event.set()
+
+    def _run_one_attempt(ad: Path) -> dict[str, object]:
+        rel_dir = str(ad.relative_to(run_dir)) if ad != run_dir else "."
+        try:
+            res = grade_attempt_dir(
                 ad,
                 run_root=run_dir,
                 cases_by_id=cases_by_id,
@@ -2068,30 +2354,89 @@ def main(argv: list[str] | None = None) -> int:
                 grader_contract=grader_contract,
                 judge_guidance=judge_guidance,
                 judge_guidance_path=judge_guidance_path,
-            ): ad
-            for ad in attempt_dirs
-        }
-        for fut in as_completed(futs):
-            ad = futs[fut]
+                abort_event=abort_event,
+                extra_ignore_prefixes=extra_ignore_prefixes,
+            )
+        except JudgeBackendError as err:
+            _record_abort(err)
+            res = {"case_dir": rel_dir, "status": "aborted", "error": str(err)}
+            if not args.quiet:
+                print(f"  [aborted] {rel_dir}: {err}", file=sys.stderr)
+        except Exception as err:
+            res = {"case_dir": rel_dir, "status": "grading_error", "error": str(err)}
+            if not args.quiet:
+                print(f"  [grading_error] {rel_dir}: {err}", file=sys.stderr)
+        else:
+            if not args.quiet:
+                esc_tag = " [escalated]" if res.get("escalated") else ""
+                print(
+                    f"  [{res['status']}] {res.get('case_id', rel_dir)} pass_rate={res.get('pass_rate')}{esc_tag}",
+                    file=sys.stderr,
+                )
+        return res
+
+    # Identify first attempt that will invoke an LLM judge for a serial 1-call preflight before fan-out.
+    preflight_idx: int | None = None
+    if needs_judge and tier1_backend is not None and not args.tier0_only:
+        for idx, ad in enumerate(attempt_dirs):
+            gpath = ad / "grading.json"
+            if gpath.is_file() and not args.force:
+                try:
+                    existing = read_json(gpath)
+                    if isinstance(existing, dict) and isinstance(existing.get("expectations"), list):
+                        continue
+                except (OSError, json.JSONDecodeError):
+                    pass
+            lc = _safe_read_json_dict(ad / "case.json")
+            lt = _safe_read_json_dict(ad / "timing.json")
+            cid, _ = _attempt_identity(ad, run_dir, lc, lt)
+            matched = cases_by_id.get(cid) or cases_by_safe.get(safe_name(cid)) or {}
+            merged = {**lc, **matched}
+            if merged.get("rubric"):
+                preflight_idx = idx
+                break
+
+    results: list[dict[str, object]] = []
+    remaining_dirs = list(attempt_dirs)
+    if preflight_idx is not None:
+        preflight_dir = remaining_dirs.pop(preflight_idx)
+        results.append(_run_one_attempt(preflight_dir))
+
+    if abort_event.is_set():
+        for ad in remaining_dirs:
             rel_dir = str(ad.relative_to(run_dir)) if ad != run_dir else "."
-            try:
-                res = fut.result()
-            except Exception as err:
-                res = {"case_dir": rel_dir, "status": "grading_error", "error": str(err)}
-                if not args.quiet:
-                    print(f"  [grading_error] {rel_dir}: {err}", file=sys.stderr)
-            else:
-                if not args.quiet:
-                    esc_tag = " [escalated]" if res.get("escalated") else ""
-                    print(
-                        f"  [{res['status']}] {res.get('case_id', rel_dir)} pass_rate={res.get('pass_rate')}{esc_tag}",
-                        file=sys.stderr,
+            results.append(
+                {
+                    "case_dir": rel_dir,
+                    "status": "aborted",
+                    "error": f"skipped after preflight judge backend failure: {abort_reason[0]}",
+                }
+            )
+    elif remaining_dirs:
+        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            futs = {pool.submit(_run_one_attempt, ad): ad for ad in remaining_dirs}
+            for fut in as_completed(futs):
+                if fut.cancelled():
+                    ad = futs[fut]
+                    rel_dir = str(ad.relative_to(run_dir)) if ad != run_dir else "."
+                    reason = abort_reason[0] if abort_reason else "judge backend failure"
+                    results.append(
+                        {
+                            "case_dir": rel_dir,
+                            "status": "aborted",
+                            "error": f"cancelled after judge backend failure: {reason}",
+                        }
                     )
-            results.append(res)
+                    continue
+                results.append(fut.result())
+                if abort_event.is_set():
+                    for pending in futs:
+                        pending.cancel()
 
     results.sort(key=lambda r: str(r.get("case_dir") or ""))
     graded = sum(1 for r in results if r.get("status") == "graded")
     skipped = sum(1 for r in results if r.get("status") in ("skipped", "skipped_no_checks"))
+    aborted = sum(1 for r in results if r.get("status") == "aborted")
     errors = sum(1 for r in results if r.get("status") == "grading_error")
     escalated_count = sum(1 for r in results if r.get("escalated"))
     pass_rates = [float(r["pass_rate"]) for r in results if isinstance(r.get("pass_rate"), (int, float))]
@@ -2107,14 +2452,20 @@ def main(argv: list[str] | None = None) -> int:
         "total": len(results),
         "graded": graded,
         "skipped": skipped,
+        "aborted": aborted,
         "escalated": escalated_count,
         "errors": errors,
         "mean_pass_rate": mean_pass_rate,
         "results": results,
     }
+    if abort_reason:
+        summary["backend_aborted"] = True
+        summary["abort_reason"] = abort_reason[0]
     if judge_guidance and judge_guidance_path:
         summary["judge_guidance"] = str(judge_guidance_path)
     print(json.dumps(summary, indent=2))
+    if abort_reason:
+        return 3
     return 1 if errors else 0
 
 

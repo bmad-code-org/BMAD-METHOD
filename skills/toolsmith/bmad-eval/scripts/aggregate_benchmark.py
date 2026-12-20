@@ -44,7 +44,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from eval_common import extract_transcript_summary  # noqa: E402
+from eval_common import extract_transcript_summary, is_inside_cwd_subdir  # noqa: E402
 
 NUMERIC = (int, float)
 NOT_METRICS = {"return_code"}
@@ -147,16 +147,6 @@ def delta_configs(baseline: dict, variant: dict) -> dict:
 # --- input loading (timing + grading + cases) -------------------------------
 
 
-def _is_inside_cwd_subdir(path: Path, root: Path) -> bool:
-    """True when `path` sits inside a run's copied-back `cwd/` folder, preserving a case named `cwd`."""
-    return any(
-        p.name == "cwd"
-        and any((p.parent / marker).is_file() for marker in ("timing.json", "grading.json", "case.json"))
-        for p in path.parents
-        if root in p.parents
-    )
-
-
 def load_records(path: Path) -> tuple[list[dict], int]:
     """Run records from a JSON file, a {'runs': [...]} file, or a dir of timing.json files.
 
@@ -169,7 +159,7 @@ def load_records(path: Path) -> tuple[list[dict], int]:
     if path.is_dir():
         data: list = []
         for f in sorted(path.rglob("timing.json")):
-            if _is_inside_cwd_subdir(f, path):
+            if is_inside_cwd_subdir(f, path):
                 continue
             try:
                 data.append(json.loads(f.read_text(encoding="utf-8-sig")))
@@ -224,7 +214,7 @@ def _discover_trial_folders(root: Path) -> list[Path]:
     found: list[Path] = []
     for marker in ("timing.json", "grading.json"):
         for f in sorted(root.rglob(marker)):
-            if _is_inside_cwd_subdir(f, root):
+            if is_inside_cwd_subdir(f, root):
                 continue
             parent = f.parent
             resolved = parent.resolve()
@@ -490,26 +480,27 @@ def compute_pareto_summary(baseline_grading: dict, variant_grading: dict, metric
     cost_increased = (tok_d is not None and tok_d > 0) or (el_d is not None and el_d > 0)
     cost_decreased = (tok_d is not None and tok_d < 0) or (el_d is not None and el_d < 0)
 
-    if (not quality_improved and cost_increased) or (quality_regressed and not cost_decreased):
-        status = "dominated"
-        dominated = True
-        summary = "Variant is Pareto-dominated: quality did not improve while cost increased (or quality regressed without cost savings)."
-    elif (quality_improved and not cost_increased) or (not quality_regressed and cost_decreased):
+    if (not quality_regressed and not cost_increased) and (quality_improved or cost_decreased):
         status = "dominates"
         dominated = False
-        summary = "Variant Pareto-dominates baseline: improved quality and/or reduced cost without trade-offs."
-    elif quality_improved and cost_increased:
-        status = "tradeoff"
-        dominated = False
-        summary = "Quality-vs-cost trade-off: variant improved quality at higher token/latency cost."
-    elif quality_regressed and cost_decreased:
-        status = "tradeoff"
-        dominated = False
-        summary = "Cost-vs-quality trade-off: variant reduced cost at lower quality."
-    else:
+        summary = "Variant Pareto-dominates baseline: improved quality and/or reduced cost without regressing any measured dimension."
+    elif (not quality_improved and not cost_decreased) and (quality_regressed or cost_increased):
+        status = "dominated"
+        dominated = True
+        summary = "Variant is Pareto-dominated: quality regressed and/or cost increased without improving any measured dimension."
+    elif not (quality_improved or quality_regressed or cost_increased or cost_decreased):
         status = "equivalent"
         dominated = False
         summary = "Variant and baseline are equivalent on measured quality and cost."
+    else:
+        status = "tradeoff"
+        dominated = False
+        if quality_improved and cost_increased and not quality_regressed and not cost_decreased:
+            summary = "Quality-vs-cost trade-off: variant improved quality at higher token/latency cost."
+        elif quality_regressed and cost_decreased and not quality_improved and not cost_increased:
+            summary = "Cost-vs-quality trade-off: variant reduced cost at lower quality."
+        else:
+            summary = "Multi-objective trade-off: variant improved some measured dimensions while regressing others."
 
     return {
         "status": status,
@@ -573,7 +564,7 @@ def _build_report_cases(config_trials: list[tuple[str, list[dict[str, object]]]]
                     "run": str(entry["run"]),
                     "status": str(entry["status"]),
                     "graded": bool(entry["graded"]),
-                    "passed": bool(entry["run_passed"]),
+                    "passed": bool(entry["run_passed"]) if entry["graded"] else None,
                     "judge": str(entry["judge"]),
                     "escalated": bool(entry["escalated"]),
                     "elapsed_s": timing.get("elapsed_s"),
@@ -588,17 +579,25 @@ def _build_report_cases(config_trials: list[tuple[str, list[dict[str, object]]]]
                 }
             )
 
+    def _trial_failed(t: dict[str, object]) -> bool:
+        return (t["status"] != "ok") or (bool(t["graded"]) and not bool(t["passed"]))
+
     out: list[dict[str, object]] = []
     for item in cases_map.values():
         ordered_cfgs = {cfg: item["configs"][cfg] for cfg in config_order if cfg in item["configs"]}
         all_trials = [t for trials in ordered_cfgs.values() for t in trials]
-        fail_count = sum(1 for t in all_trials if (not t["passed"]) or t["status"] != "ok")
+        fail_count = sum(1 for t in all_trials if _trial_failed(t))
         any_failed = fail_count > 0
-        # Disagreement: across configs (or across runs) some passed and some failed.
+        # Disagreement: across configs (or across runs) among decided trials, some passed and some failed.
+        decided_trials = [t for t in all_trials if t["graded"] or t["status"] != "ok"]
         cfg_rates = [
-            round(sum(1 for t in trials if t["passed"]) / len(trials), 4) for trials in ordered_cfgs.values() if trials
+            round(sum(1 for t in decided if t["graded"] and t["passed"]) / len(decided), 4)
+            for trials in ordered_cfgs.values()
+            if (decided := [t for t in trials if t["graded"] or t["status"] != "ok"])
         ]
-        disagreement = (len(set(cfg_rates)) > 1) or (len({bool(t["passed"]) for t in all_trials}) > 1)
+        disagreement = (len(set(cfg_rates)) > 1) or (
+            len({bool(t["graded"] and t["passed"]) for t in decided_trials}) > 1
+        )
         is_reg_fail = (item["tier"] == "regression") and any_failed
         out.append(
             {
@@ -695,13 +694,12 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
         tiers = g.get("tiers") if isinstance(g, dict) and isinstance(g.get("tiers"), dict) else None
         if tiers:
             lines.extend(["", f"## Tier Breakdown ({label})"])
-            for tname in ("regression", "capability"):
-                tdata = tiers.get(tname)
-                if isinstance(tdata, dict):
-                    lines.append(
-                        f"- **{tname}**: {tdata['cases']} cases, case pass `{tdata['case_pass_rate'] * 100:.1f}%`, "
-                        f"`pass@k` `{tdata['pass_at_k'] * 100:.1f}%`, `pass^k` `{tdata['pass_pow_k'] * 100:.1f}%`"
-                    )
+            for tname in sorted(k for k, v in tiers.items() if isinstance(v, dict)):
+                tdata = tiers[tname]
+                lines.append(
+                    f"- **{tname}**: {tdata['cases']} cases, case pass `{tdata['case_pass_rate'] * 100:.1f}%`, "
+                    f"`pass@k` `{tdata['pass_at_k'] * 100:.1f}%`, `pass^k` `{tdata['pass_pow_k'] * 100:.1f}%`"
+                )
             reg_fails = tiers.get("regression_failures") or []
             sat_caps = tiers.get("saturated_capabilities") or []
             lines.append(f"- Regression failures: {', '.join(f'`{c}`' for c in reg_fails) if reg_fails else 'none'}")
@@ -710,9 +708,15 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
             )
 
     flagged = [c for c in report_cases if c.get("any_failed") or c.get("disagreement")]
+    has_graded = any(
+        t.get("graded") for c in report_cases for trials in (c.get("configs") or {}).values() for t in trials
+    )
     lines.extend(["", "## Failures & Disagreements"])
     if not flagged:
-        lines.append("- None — 100% pass across all graded runs.")
+        if has_graded:
+            lines.append("- None — 100% pass across all graded runs.")
+        else:
+            lines.append("- None — no failures recorded (trials are ungraded).")
     else:
         for c in flagged:
             tier_tag = f" [{c['tier']}]" if c.get("tier") else ""
@@ -720,7 +724,12 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
             cfgs = c.get("configs") or {}
             for cfg_name, trials in cfgs.items():
                 for t in trials:
-                    tag = "PASS" if t["passed"] else "FAIL"
+                    if not t.get("graded") and t.get("status") == "ok":
+                        tag = "UNGRADED"
+                    elif t.get("graded") and t.get("passed"):
+                        tag = "PASS"
+                    else:
+                        tag = "FAIL"
                     lines.append(f"- **{cfg_name}** (`{t['run']}`): **{tag}** (status={t['status']})")
                     for exp in t.get("expectations") or []:
                         if not exp.get("passed"):
@@ -892,7 +901,10 @@ function renderCases() {
   const list = DATA.cases.filter((c) => {
     if (st === "flagged" && !(c.any_failed || c.disagreement)) return false;
     if (st === "disagree" && !c.disagreement) return false;
-    if (st === "pass" && c.any_failed) return false;
+    if (st === "pass") {
+      const flat = Object.values(c.configs || {}).flat();
+      if (c.any_failed || !flat.some((t) => t.graded)) return false;
+    }
     if (tf !== "all" && c.tier !== tf) return false;
     if (q && !JSON.stringify(c).toLowerCase().includes(q)) return false;
     return true;
@@ -901,9 +913,16 @@ function renderCases() {
   const box = document.getElementById("casesContainer");
   box.innerHTML = list.map((c, idx) => {
     const pills = Object.entries(c.configs || {}).map(([cfg, trials]) => {
-      const wins = trials.filter((t) => t.passed).length;
-      const cls = wins === trials.length ? "pass" : (wins > 0 ? "warn" : "fail");
-      return `<span class="pill ${cls}">${esc(cfg)}: ${wins}/${trials.length}</span>`;
+      const graded = trials.filter((t) => t.graded);
+      const execFails = trials.filter((t) => !t.graded && t.status !== "ok").length;
+      if (!graded.length && !execFails) {
+        return `<span class="pill info">${esc(cfg)}: UNGRADED (${trials.length})</span>`;
+      }
+      const wins = graded.filter((t) => t.passed).length;
+      const denom = graded.length + execFails;
+      const cls = wins === trials.length ? "pass" : ((wins > 0 || denom < trials.length) ? "warn" : "fail");
+      const suffix = denom < trials.length ? ` (${trials.length - denom} ungraded)` : "";
+      return `<span class="pill ${cls}">${esc(cfg)}: ${wins}/${denom}${suffix}</span>`;
     }).join(" ");
     const tierPill = c.tier ? `<span class="pill info">${esc(c.tier)}</span>` : "";
     const diffPill = c.disagreement ? `<span class="pill warn">DISAGREE</span>` : "";
@@ -922,14 +941,20 @@ function renderCases() {
         ? `<div style="margin-top:8px;font-size:12px;color:var(--warn-fg)">Rubric feedback: ${esc(fb.overall)}</div>` : "";
       const mutHtml = Array.isArray(t.workspace_mutations) && t.workspace_mutations.length
         ? `<div style="margin-top:6px;font-size:12px;color:var(--fail-fg)">Workspace mutations: ${esc(t.workspace_mutations.join(", "))}</div>` : "";
-      return `<div class="trial${t.passed ? "" : " fail-card"}">
+      const isUngraded = !t.graded && t.status === "ok";
+      const isPass = !!t.graded && !!t.passed;
+      const pillCls = isUngraded ? "info" : (isPass ? "pass" : "fail");
+      const pillLabel = isUngraded ? "UNGRADED" : (isPass ? "PASS" : "FAIL");
+      const cardCls = (isUngraded || isPass) ? "" : " fail-card";
+      const emptyExpMsg = isUngraded ? "<li>Ungraded (no grading.json yet).</li>" : "<li>No expectations recorded.</li>";
+      return `<div class="trial${cardCls}">
         <div class="trial-hdr">
           <div><strong>${esc(cfg)}</strong> <code>${esc(t.run)}</code></div>
-          <div><span class="pill ${t.passed ? "pass" : "fail"}">${t.passed ? "PASS" : "FAIL"}</span></div>
+          <div><span class="pill ${pillCls}">${pillLabel}</span></div>
         </div>
         <div class="sub">Status: ${esc(t.status)} | Judge: <code>${esc(t.judge || "-")}</code>${t.escalated ? " (escalated)" : ""} | ${t.elapsed_s ?? "-"}s | ${t.total_tokens ?? "-"} tok | ${t.total_tool_calls ?? (t.tool_calls || []).length} tools</div>
         ${mutHtml}
-        <ul class="exp-list">${expHtml || "<li>No expectations recorded.</li>"}</ul>
+        <ul class="exp-list">${expHtml || emptyExpMsg}</ul>
         ${fbNote}
         ${tcHtml ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--muted)">Tool calls (${t.tool_calls.length})</summary><ol style="font-size:12px">${tcHtml}</ol></details>` : ""}
         <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--muted)">Final response transcript</summary><pre class="box">${esc(t.final_response || "<empty>")}</pre></details>
@@ -1106,8 +1131,12 @@ def main(argv: list[str] | None = None) -> int:
         if not args.variant.exists():
             print(f"variant path not found: {args.variant}", file=sys.stderr)
             return 2
-        b_records, b_excluded = load_records(args.baseline)
-        v_records, v_excluded = load_records(args.variant)
+        try:
+            b_records, b_excluded = load_records(args.baseline)
+            v_records, v_excluded = load_records(args.variant)
+        except (OSError, json.JSONDecodeError, ValueError) as err:
+            print(f"invalid input: {err}", file=sys.stderr)
+            return 2
         b = summarize_config(b_records)
         v = summarize_config(v_records)
         b_trials = load_trial_entries(args.baseline, case_meta)
@@ -1137,7 +1166,11 @@ def main(argv: list[str] | None = None) -> int:
         if not args.runs.exists():
             print(f"runs path not found: {args.runs}", file=sys.stderr)
             return 2
-        records, excluded = load_records(args.runs)
+        try:
+            records, excluded = load_records(args.runs)
+        except (OSError, json.JSONDecodeError, ValueError) as err:
+            print(f"invalid input: {err}", file=sys.stderr)
+            return 2
         out = summarize_config(records)
         out["excluded_incomplete"] = excluded
         trials = load_trial_entries(args.runs, case_meta)

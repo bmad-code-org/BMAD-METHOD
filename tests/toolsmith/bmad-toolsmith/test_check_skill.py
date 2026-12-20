@@ -446,6 +446,151 @@ class CheckSkillTest(unittest.TestCase):
             self.assertEqual(data["counts"]["toml"], 1)
             self.assertEqual(data["counts"]["total"], 1)
 
+    def test_isolated_cli_failures_for_init_paths_scripts_and_bmod(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # 1) Only init_findings (missing "Use when" trigger phrase)
+            init_only = root / "acme-init-only"
+            write_files(
+                init_only,
+                {"SKILL.md": "---\nname: acme-init-only\ndescription: 'Does work.'\n---\n\nBody.\n"},
+            )
+            code, data, err = run(init_only, "--outside-bmad")
+            self.assertEqual(code, 1, err)
+            self.assertFalse(data["ok"])
+            self.assertEqual(
+                data["counts"],
+                {
+                    "init": 1,
+                    "paths": 0,
+                    "scripts": 0,
+                    "toml": 0,
+                    "config_reads": 0,
+                    "bmod": 0,
+                    "tests_failed": 0,
+                    "total": 1,
+                },
+            )
+
+            # 2) Only path_findings (broken internal file reference)
+            path_only = root / "acme-path-only"
+            write_files(
+                path_only,
+                {
+                    "SKILL.md": "---\nname: acme-path-only\ndescription: 'Does work. Use when asked.'\n---\n\n"
+                    "Read `references/missing.md`.\n"
+                },
+            )
+            code, data, err = run(path_only, "--outside-bmad")
+            self.assertEqual(code, 1, err)
+            self.assertFalse(data["ok"])
+            self.assertEqual(
+                data["counts"],
+                {
+                    "init": 0,
+                    "paths": 1,
+                    "scripts": 0,
+                    "toml": 0,
+                    "config_reads": 0,
+                    "bmod": 0,
+                    "tests_failed": 0,
+                    "total": 1,
+                },
+            )
+
+            # 3) Only script_findings (missing PEP 723 header on a tested script)
+            script_only = root / "acme-script-only"
+            write_files(
+                script_only,
+                {
+                    "SKILL.md": "---\nname: acme-script-only\ndescription: 'Does work. Use when asked.'\n---\n\nBody.\n",
+                    "scripts/tool.py": "import argparse\nprint('ok')\n",
+                    "scripts/tests/test_tool.py": "import unittest\n",
+                },
+            )
+            code, data, err = run(script_only, "--outside-bmad")
+            self.assertEqual(code, 1, err)
+            self.assertFalse(data["ok"])
+            self.assertEqual(
+                data["counts"],
+                {
+                    "init": 0,
+                    "paths": 0,
+                    "scripts": 1,
+                    "toml": 0,
+                    "config_reads": 0,
+                    "bmod": 0,
+                    "tests_failed": 0,
+                    "total": 1,
+                },
+            )
+
+            # 4) Only broken bmod.toml (valid TOML member referencing a missing bmod record)
+            bmod_only = root / "acme-bmod-only"
+            write_files(
+                bmod_only,
+                {
+                    "SKILL.md": "---\nname: acme-bmod-only\ndescription: 'Does work. Use when asked.'\n---\n\nBody.\n",
+                    "bmod.toml": '[bmod]\ncode = "ac"\nversion = "not-semver"\n[skill]\n',
+                },
+            )
+            code, data, err = run(bmod_only, "--outside-bmad")
+            self.assertEqual(code, 1, err)
+            self.assertFalse(data["ok"])
+            self.assertEqual(data["counts"]["init"], 0)
+            self.assertEqual(data["counts"]["paths"], 0)
+            self.assertEqual(data["counts"]["scripts"], 0)
+            self.assertEqual(data["counts"]["toml"], 0)
+            self.assertEqual(data["counts"]["bmod"], 1)
+            self.assertFalse(data["bmod_validation"]["ok"])
+
+    def test_unknown_token_masks_fences_raw_and_comments_and_test_python_cmd_uses_uv_no_project(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Parent .venv OUTSIDE the repo must never be picked up by _test_python_cmd.
+            outside_venv = root / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+            write_files(outside_venv.parent, {outside_venv.name: ""})
+
+            repo = root / "repo"
+            (repo / ".git").mkdir(parents=True)
+            skill = repo / "skills" / "acme-masked"
+            write_files(
+                skill,
+                {
+                    "SKILL.md": (
+                        "---\nname: acme-masked\ndescription: 'Tests masking. Use when testing.'\n---\n\n"
+                        'Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py"`.\n'
+                        "Live token: `{workflow.declared}` and `{workflow.real_missing}`.\n"
+                        '```toml\n# Example doc fence\nfoo = "{workflow.fenced_example}"\n```\n'
+                        "{% raw %}{workflow.in_raw_block}{% endraw %}\n"
+                        "{# {workflow.in_jinja_comment} #}\n"
+                    ),
+                    "customize.toml": '[workflow]\ndeclared = "ok"\n# {workflow.commented_toml}\n',
+                    "scripts/dep.py": (
+                        '#!/usr/bin/env python3\n# /// script\n# requires-python = ">=3.11"\n'
+                        '# dependencies = ["pyyaml>=6.0.2,<7"]\n# ///\nimport argparse\n'
+                    ),
+                },
+            )
+            write_files(repo / "tests" / "acme-masked", {"test_dep.py": "import unittest\n"})
+            code, data, err = run(skill, "--outside-bmad")
+            self.assertEqual(code, 0, f"{err} {data}")
+            unknown = [f for f in data["skills"][0]["customize_findings"] if f["rule"] == "unknown-token"]
+            self.assertEqual(
+                [(f["location"], f["detail"]) for f in unknown],
+                [("SKILL.md:7", "workflow.real_missing is not declared")],
+            )
+
+            test_root = skill / "scripts" / "tests"
+            with mock.patch("shutil.which", return_value="/usr/local/bin/uv"):
+                cmd_uv = MOD._test_python_cmd(skill, test_root)
+            self.assertEqual(cmd_uv[:5], ["/usr/local/bin/uv", "run", "--no-project", "--with", "pyyaml>=6.0.2,<7"])
+
+            with mock.patch("shutil.which", return_value=None):
+                cmd_no_uv = MOD._test_python_cmd(skill, test_root)
+            self.assertEqual(cmd_no_uv[0], sys.executable, "must not walk past repo root to parent ~/.venv")
+
 
 class InitCheckTest(unittest.TestCase):
     def write_skill(self, tmp, name, skill_md, bmod="[skill]\n", extra=None):

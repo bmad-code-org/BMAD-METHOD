@@ -35,14 +35,14 @@ Everything you build follows `canon.md`; load it in full the first time you draf
 
 ## Routes
 
-Load the named file and follow it.
+Load and read the named route file in full, then follow it.
 
 - `BUILD`: new skill, agent, module, or document template from conversation. `discover.md`.
 - `SCAFFOLD`: starter folder, frontmatter, and `bmod.toml` for the user to author. `discover.md` (`approaches/lean.md` in scaffold mode).
 - `LOGS`: propose and build a skill from session logs or transcripts. `approaches/from-logs.md`.
 - `EDIT`: change, fix, or extend an existing skill. `modes/edit.md`.
 - `CONVERT`: turn a skill, prompt, or command from another tool into a BMad skill. `modes/convert.md`.
-- `REVIEW`: report findings against the canon and lenses. `modes/review.md`.
+- `REVIEW`: report verified findings at low, medium, or high depth against canon, structure, cold use, scripts, and ecosystem. `modes/review.md`.
 - `CUT`: cut a skill's prose file by file to what changes model behavior, measured. `modes/cut.md`.
 - `PACKAGE`: package one or more skills into a module. `modes/package.md`.
 - `VALIDATE`: check what stops a skill or module installing, loading, or firing. `modes/validate.md`.
@@ -55,4 +55,4 @@ Load the named file and follow it.
 - Load one route file at a time when its branch is reached, and load a shape file only after an approved plan names that shape.
 - Try a draft once on real input to read the trace; never do the user's task in the skill's place.
 - Hand measurement to `bmad-eval` instead of judging from one run, and report the run path `bmad-eval` returns.
-- To change output locations, invoke `bmad-customize` naming `workflow.skills_folder` or `workflow.reports_folder` (and `bmad-eval`'s `workflow.reports_folder` for eval runs).
+- To change output locations or review defaults, invoke `bmad-customize` naming `workflow.skills_folder`, `workflow.reports_folder`, `workflow.review`, or `workflow.review_model` (and `bmad-eval`'s `workflow.reports_folder` for eval runs).

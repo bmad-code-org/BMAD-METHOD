@@ -2206,7 +2206,8 @@ def customize_findings(
     # Jinja reaches the model verbatim in a skill that is not rendered, so there it names nothing.
     # customize.toml is never rendered by Jinja, so only {table.key} tokens apply there.
     for where, text in {**prompt_texts, "customize.toml": uncommented}.items():
-        hits = [(m.start(), m.group(1), m.group(2)) for m in TOKEN_RE.finditer(text)]
+        scan_text = text if where == "customize.toml" else _blank_jinja_raw_and_comments(blank_fences(text))
+        hits = [(m.start(), m.group(1), m.group(2)) for m in TOKEN_RE.finditer(scan_text)]
         if rendered and where != "customize.toml":
             hits.extend(jinja_tokens(text))
         for offset, table, key in hits:
@@ -2540,16 +2541,20 @@ def _script_pep723_deps(skill_dir: Path) -> list[str]:
 def _test_python_cmd(skill_dir: Path, test_root: Path) -> list[str]:
     deps = _script_pep723_deps(skill_dir)
     if deps:
-        for parent in skill_dir.resolve().parents:
-            venv_py = parent / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-            if venv_py.is_file():
-                return [str(venv_py), "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
         uv = shutil.which("uv")
         if uv:
-            cmd = [uv, "run"]
+            cmd = [uv, "run", "--no-project"]
             for dep in deps:
                 cmd.extend(["--with", dep])
             return [*cmd, "python", "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
+        mirror = project_mirror(skill_dir)
+        stop_root = mirror[0] if mirror is not None else skill_dir.resolve()
+        for parent in (skill_dir.resolve(), *skill_dir.resolve().parents):
+            venv_py = parent / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+            if venv_py.is_file():
+                return [str(venv_py), "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
+            if parent == stop_root:
+                break
     return [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(test_root), "-p", "test_*.py"]
 
 

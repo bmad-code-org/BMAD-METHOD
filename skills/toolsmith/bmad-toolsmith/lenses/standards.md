@@ -43,8 +43,8 @@ For user-changeable keys, add one body line naming the key and telling users to 
 ## bmod.toml
 
 - Module member: `[skill]` with `bmod` (record folder), `source` (record's `update_source`), `required_skills`, `recommended_skills`, skill-owned `scripts`, and `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`). Dependencies use a plain name for the same source or `{ skill, source, version? }` across sources.
-- Single-skill module: `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`, optional `scripts`), an empty `[skill]`, and `[skill.help]` in one file.
-- Multi-skill module: `[bmod]` in a `bmod-<code>` record folder with `help/routing.toml`, module-wide shared `scripts`, and `roster.toml` when shipping agents.
+- Single-skill module: `[bmod]` (`code`, `version`, `update_source`, `required_skills`, optional `scripts`), an empty `[skill]`, and `[skill.help]` in one file.
+- Multi-skill module: `[bmod]` (with `skills` listing every member) in a `bmod-<code>` record folder with `help/routing.toml`, module-wide shared `scripts`, and `roster.toml` when shipping agents.
 - Unregistered skills omit `bmod.toml`.
 
 ## Help files

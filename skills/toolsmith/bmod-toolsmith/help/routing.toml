@@ -2,22 +2,22 @@
 role = "Authoring, reviewing, cutting, packaging, migrating, and evaluating skills, agents, and modules."
 not_for = "App code implementation (bmad-agent-dev) or non-repeating one-off asks."
 rules = [
-  "Route skill/agent/module create, edit, cut, review, convert, package, validate, or migrate to bmad-toolsmith.",
+  "Route skill/agent/module authoring, review, cuts, packaging, or migration to bmad-toolsmith.",
   "Recommend bmad-eval directly when a skill exists and the user wants to design or run evals.",
   "Route standalone templates to bmad-facilitate and overrides to bmad-customize.",
 ]
 
 [[routes]]
 kind = "intent"
-when = "Build, edit, cut, review, convert, package, validate, or migrate a skill/agent/v6 module"
-recommend = "bmad-toolsmith"
-alt = ["bmad-eval (eval design or benchmarks)", "bmad setup <code> (post-package/migrate)"]
-why = "Runs discovery/modes, quality lenses, and manifest validators."
+when = "Edit skill source vs override installed skill vs fill template"
+recommend = "bmad-toolsmith | bmad-customize | bmad-facilitate"
+alt = ["bmad setup <code>"]
+why = "Source changes vs _bmad/custom overrides vs coached doc."
 topic = "toolsmith/shapes"
 
 [[routes]]
 kind = "intent"
-when = "Design evals or run baseline, variant, quality, trigger, or matrix evals"
-recommend = "bmad-eval"
-why = "Conversational case design and clean-room CLI harness benchmarks."
+when = "Static review/cuts vs clean-room behavioral, trigger, or matrix proof"
+recommend = "bmad-toolsmith | bmad-eval"
+why = "Review lenses/cuts vs conversational eval design and CLI runs."
 topic = "bmad-eval/evals"

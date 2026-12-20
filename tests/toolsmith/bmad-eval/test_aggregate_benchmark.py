@@ -202,9 +202,8 @@ class AggregateTest(unittest.TestCase):
             self.assertEqual(g["pass_at_k"], 0.75)
             self.assertEqual(g["pass_pow_k"], 0.5)
             ci = g["case_pass_rate_ci_95"]
-            expected_ci = wilson_ci(7, 12)
-            self.assertEqual(ci, expected_ci)
-            self.assertTrue(0.0 <= ci["low"] < g["case_pass_rate"] < ci["high"] <= 1.0)
+            self.assertEqual(ci, {"low": 0.3195, "high": 0.8067, "level": 0.95})
+            self.assertEqual(wilson_ci(7, 12), {"low": 0.3195, "high": 0.8067, "level": 0.95})
             # Tier rollups
             self.assertEqual(g["tiers"]["regression_failures"], ["c-reg-flaky"])
             self.assertEqual(g["tiers"]["saturated_capabilities"], ["c-cap-sat"])
@@ -278,15 +277,126 @@ class AggregateTest(unittest.TestCase):
             self.assertIn("Pareto Quality vs Cost", md)
             self.assertIn("dominated", md)
 
-    def test_pareto_dominates_and_tradeoff(self):
+    def test_pareto_4d_dominance_tradeoff_dominated_and_equivalent(self):
         base = {"case_pass_rate": 0.5, "pass_pow_k": 0.5}
         better = {"case_pass_rate": 0.8, "pass_pow_k": 0.8}
+        worse = {"case_pass_rate": 0.3, "pass_pow_k": 0.3}
+        split_q = {"case_pass_rate": 0.7, "pass_pow_k": 0.4}
+
+        # Strictly better quality + lower cost -> dominates
         dom = compute_pareto_summary(base, better, {"total_tokens": {"delta": -20.0, "delta_pct": -10.0}})
-        self.assertEqual(dom["status"], "dominates")
-        self.assertFalse(dom["dominated"])
+        self.assertEqual((dom["status"], dom["dominated"]), ("dominates", False))
+
+        # Improved quality + higher cost -> tradeoff
         tradeoff = compute_pareto_summary(base, better, {"total_tokens": {"delta": 50.0, "delta_pct": 25.0}})
-        self.assertEqual(tradeoff["status"], "tradeoff")
-        self.assertFalse(tradeoff["dominated"])
+        self.assertEqual((tradeoff["status"], tradeoff["dominated"]), ("tradeoff", False))
+
+        # Opposite-sign cost (tokens down, elapsed up) with equal quality -> tradeoff, NOT dominated
+        opp_cost = compute_pareto_summary(
+            base,
+            base,
+            {"total_tokens": {"delta": -50.0, "delta_pct": -10.0}, "elapsed_s": {"delta": 2.0, "delta_pct": 20.0}},
+        )
+        self.assertEqual((opp_cost["status"], opp_cost["dominated"]), ("tradeoff", False))
+
+        # Opposite-sign cost with improved quality -> tradeoff, NOT dominates
+        opp_cost_better = compute_pareto_summary(
+            base,
+            better,
+            {"total_tokens": {"delta": -50.0, "delta_pct": -10.0}, "elapsed_s": {"delta": 2.0, "delta_pct": 20.0}},
+        )
+        self.assertEqual((opp_cost_better["status"], opp_cost_better["dominated"]), ("tradeoff", False))
+
+        # Split quality (case_pass_rate up, pass_pow_k down) with equal cost -> tradeoff
+        split = compute_pareto_summary(base, split_q, {"total_tokens": {"delta": 0.0, "delta_pct": 0.0}})
+        self.assertEqual((split["status"], split["dominated"]), ("tradeoff", False))
+
+        # Quality regressed with unchanged or increased cost -> dominated
+        reg_dom = compute_pareto_summary(base, worse, {"total_tokens": {"delta": 0.0, "delta_pct": 0.0}})
+        self.assertEqual((reg_dom["status"], reg_dom["dominated"]), ("dominated", True))
+
+        # Quality regressed with cost savings -> tradeoff
+        reg_trade = compute_pareto_summary(base, worse, {"total_tokens": {"delta": -40.0, "delta_pct": -20.0}})
+        self.assertEqual((reg_trade["status"], reg_trade["dominated"]), ("tradeoff", False))
+
+        # All four dimensions unchanged -> equivalent
+        equiv = compute_pareto_summary(
+            base,
+            base,
+            {"total_tokens": {"delta": 0.0, "delta_pct": 0.0}, "elapsed_s": {"delta": 0.0, "delta_pct": 0.0}},
+        )
+        self.assertEqual((equiv["status"], equiv["dominated"]), ("equivalent", False))
+
+    def test_ungraded_timeout_nested_cwd_grading_custom_tier_and_corrupt_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = root / "skill"
+
+            # Ungraded ok trial (no grading.json)
+            write(
+                cfg / "c-ungraded" / "timing.json",
+                json.dumps({"case_id": "c-ungraded", "status": "ok", "elapsed_s": 5.0, "total_tokens": 50}),
+            )
+            write(cfg / "c-ungraded" / "case.json", json.dumps({"id": "c-ungraded", "input": "ungraded prompt"}))
+            # Nested cwd/grading.json inside c-ungraded/cwd/ must be ignored!
+            write(
+                cfg / "c-ungraded" / "cwd" / "grading.json",
+                json.dumps({"case_id": "fake-inside-cwd", "expectations": [{"text": "x", "passed": True}]}),
+            )
+
+            # Timed-out trial whose grading.json had all expectations passed still fails run_passed
+            write_trial(
+                cfg / "c-timeout",
+                case_id="c-timeout",
+                elapsed_s=600.0,
+                total_tokens=100,
+                status="timeout",
+                expectations=[{"text": "x", "tier": "tier0", "evidence": "ok", "confidence": 1.0, "passed": True}],
+            )
+
+            # Graded passing trial in a custom tier ("smoke")
+            write_trial(
+                cfg / "c-smoke",
+                case_id="c-smoke",
+                elapsed_s=7.0,
+                total_tokens=70,
+                expectations=[{"text": "ok", "tier": "tier0", "evidence": "ok", "confidence": 1.0, "passed": True}],
+            )
+
+            cases_file = root / "cases.json"
+            write(cases_file, json.dumps([{"id": "c-smoke", "tier": "smoke"}]))
+
+            report_dir = root / "report"
+            res = run_agg("--runs", str(cfg), "--cases", str(cases_file), "--report-dir", str(report_dir))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            out = json.loads(res.stdout)
+            # Timeout excluded from timing metrics; nested cwd/grading.json ignored
+            self.assertEqual(out["excluded_incomplete"], 1)
+            self.assertEqual(out["grading"]["graded_runs"], 2)
+            self.assertEqual(out["grading"]["per_case"]["c-timeout"]["passed_runs"], 0)
+            self.assertNotIn("fake-inside-cwd", out["grading"]["per_case"])
+
+            md = (report_dir / "scoreboard.md").read_text(encoding="utf-8")
+            html = (report_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn("**smoke**:", md)
+            self.assertNotIn("`c-ungraded`", md)
+            m = re.search(r'<script id="eval-data" type="application/json">(.*?)</script>', html, re.DOTALL)
+            self.assertIsNotNone(m)
+            embedded = json.loads(m.group(1).replace("<\\/", "</"))
+            by_id = {c["case_id"]: c for c in embedded["cases"]}
+            self.assertEqual(by_id["c-ungraded"]["fail_count"], 0)
+            self.assertFalse(by_id["c-ungraded"]["any_failed"])
+            self.assertFalse(by_id["c-ungraded"]["configs"]["runs"][0]["graded"])
+            self.assertIsNone(by_id["c-ungraded"]["configs"]["runs"][0]["passed"])
+            self.assertIn("UNGRADED", html)
+            self.assertTrue(by_id["c-timeout"]["any_failed"])
+
+            # Corrupt JSON file exits 2 cleanly
+            bad_json = root / "corrupt.json"
+            write(bad_json, "{not valid json")
+            bad_res = run_agg("--runs", str(bad_json))
+            self.assertEqual(bad_res.returncode, 2)
+            self.assertIn("invalid input", bad_res.stderr)
 
 
 if __name__ == "__main__":

@@ -228,6 +228,146 @@ class Tier0ChecksTest(unittest.TestCase):
             self.assertEqual(res_bad.returncode, 2)
             self.assertIn("invalid checks[] schema", res_bad.stderr)
 
+            # file_unchanged.fixture cannot traverse with '..'
+            bad_fix = root / "bad_fixture.json"
+            write(
+                bad_fix,
+                json.dumps(
+                    [
+                        {
+                            "id": "c1",
+                            "input": "x",
+                            "checks": [{"type": "file_unchanged", "path": "a.txt", "fixture": "../../secret.txt"}],
+                        }
+                    ]
+                ),
+            )
+            res_fix = run_grader("--cases", str(bad_fix), "--tier0-only")
+            self.assertEqual(res_fix.returncode, 2)
+            self.assertIn("without '..'", res_fix.stderr)
+
+    def test_tier0_fail_paths_for_all_check_types_and_readonly_edge_cases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "fixtures" / "orig.txt", "original\n")
+            run_dir = root / "run"
+            attempt = run_dir / "skill" / "c-fail"
+            make_attempt(
+                attempt,
+                case_id="c-fail",
+                cwd_files={"present.txt": "hello SECRET_TOKEN 123\n"},
+            )
+            checks = [
+                {"type": "file_exists", "path": "missing.txt"},
+                {"type": "file_not_exists", "path": "present.txt"},
+                {"type": "file_contains", "path": "present.txt", "pattern": "ABSENT_TEXT"},
+                {"type": "file_not_contains", "path": "present.txt", "pattern": "SECRET_TOKEN"},
+                {"type": "file_not_contains", "path": "present.txt", "pattern": r"SECRET_\w+", "regex": True},
+                {"type": "command", "cmd": [sys.executable, "-c", "import sys; sys.exit(2)"], "expect_exit": 0},
+                {
+                    "type": "command",
+                    "cmd": [sys.executable, "-c", "print('hello')"],
+                    "expect_exit": 0,
+                    "stdout_contains": "MISSING",
+                },
+                {
+                    "type": "command",
+                    "cmd": [sys.executable, "-c", "print('bad token')"],
+                    "expect_exit": 0,
+                    "stdout_not_contains": "bad token",
+                },
+                {"type": "command", "cmd": ["no-such-cmd-xyz-999"], "expect_exit": 0},
+                {
+                    "type": "command",
+                    "cmd": [sys.executable, "-c", "import time; time.sleep(5)"],
+                    "expect_exit": 0,
+                    "timeout": 0.2,
+                },
+            ]
+            cases_file = root / "cases.json"
+            write(cases_file, json.dumps([{"id": "c-fail", "input": "x", "checks": checks}]))
+            res = run_grader(
+                str(run_dir), "--cases", str(cases_file), "--project-root", str(root), "--tier0-only", "--quiet"
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            exps = json.loads((attempt / "grading.json").read_text(encoding="utf-8"))["expectations"]
+            self.assertEqual(len(exps), len(checks))
+            for idx, exp in enumerate(exps):
+                self.assertFalse(exp["passed"], f"expected check {idx} ({checks[idx]['type']}) to fail: {exp}")
+
+            # Read-only edge cases without cwd/:
+            # 1) <git-head-moved> and <git-check-failed> must reject file_unchanged shortcut
+            for sentinel in ("<git-head-moved>", "<git-check-failed>"):
+                ro_case = root / "ro-sentinel" / sentinel.strip("<>")
+                make_attempt(
+                    ro_case,
+                    case_id="c-ro",
+                    files=[{"from": "fixtures/orig.txt", "to": "docs/orig.txt"}],
+                    timing={"case_id": "c-ro", "status": "ok", "workspace_mutations": [sentinel]},
+                )
+                r = grade_evals.run_tier0_check(
+                    {"type": "file_unchanged", "path": "docs/orig.txt", "fixture": "fixtures/orig.txt"},
+                    case_dir=ro_case,
+                    case_data={"files": [{"from": "fixtures/orig.txt", "to": "docs/orig.txt"}]},
+                    timing={"status": "ok", "workspace_mutations": [sentinel]},
+                    project_root=root,
+                    cases_dir=root,
+                )
+                self.assertFalse(r["passed"], sentinel)
+
+            # 2) Unstaged path must reject file_unchanged read-only shortcut even when workspace_mutations == []
+            ro_unstaged = root / "ro-unstaged"
+            make_attempt(ro_unstaged, case_id="c-unstaged", timing={"status": "ok", "workspace_mutations": []})
+            r_un = grade_evals.run_tier0_check(
+                {"type": "file_unchanged", "path": "never-staged.txt", "fixture": "fixtures/orig.txt"},
+                case_dir=ro_unstaged,
+                case_data={"files": []},
+                timing={"status": "ok", "workspace_mutations": []},
+                project_root=root,
+                cases_dir=root,
+            )
+            self.assertFalse(r_un["passed"])
+
+            # 3) Clean read-only run without cwd/ catches staged fixtures in file_not_exists, glob_not_exists, and unquoted GitHub URLs
+            ro_clean = root / "ro-clean"
+            staged_files = [
+                {"from": "fixtures/orig.txt", "to": "docs/orig.txt"},
+                "https://github.com/o/r/blob/abc123/sub/my%20doc.md",
+            ]
+            make_attempt(
+                ro_clean,
+                case_id="c-clean",
+                files=staged_files,
+                timing={"status": "ok", "workspace_mutations": []},
+            )
+            r_fne = grade_evals.run_tier0_check(
+                {"type": "file_not_exists", "path": "docs/orig.txt"},
+                case_dir=ro_clean,
+                case_data={"files": staged_files},
+                timing={"status": "ok", "workspace_mutations": []},
+                project_root=root,
+                cases_dir=root,
+            )
+            self.assertFalse(r_fne["passed"])
+            r_gne = grade_evals.run_tier0_check(
+                {"type": "glob_not_exists", "pattern": "docs/*.txt"},
+                case_dir=ro_clean,
+                case_data={"files": staged_files},
+                timing={"status": "ok", "workspace_mutations": []},
+                project_root=root,
+                cases_dir=root,
+            )
+            self.assertFalse(r_gne["passed"])
+            r_gh = grade_evals.run_tier0_check(
+                {"type": "file_exists", "path": "my doc.md"},
+                case_dir=ro_clean,
+                case_data={"files": staged_files},
+                timing={"status": "ok", "workspace_mutations": []},
+                project_root=root,
+                cases_dir=root,
+            )
+            self.assertTrue(r_gh["passed"], r_gh)
+
     def test_rubric_without_judge_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -396,6 +536,74 @@ class TieredJudgeEscalationTest(unittest.TestCase):
             self.assertEqual(res2.returncode, 0)
             self.assertEqual(json.loads(res2.stdout)["skipped"], 1)
 
+            # With --force, re-grades and overwrites grading.json
+            t_force = make_judge_harness(
+                root,
+                "t_force",
+                (
+                    "import json\n"
+                    "print(json.dumps({\n"
+                    "  'expectations': [{'text': 'Check 1', 'evidence': 'Re-graded fail', 'confidence': 0.99, 'passed': False}]\n"
+                    "}))\n"
+                ),
+            )
+            res3 = run_grader(str(run_dir), "--judge-harness", str(t_force), "--force", "--quiet")
+            self.assertEqual(res3.returncode, 0, res3.stderr)
+            sum3 = json.loads(res3.stdout)
+            self.assertEqual((sum3["graded"], sum3["skipped"]), (1, 0))
+            updated = json.loads((attempt / "grading.json").read_text(encoding="utf-8"))
+            self.assertEqual(updated["judge"], "t_force")
+            self.assertFalse(updated["expectations"][0]["passed"])
+
+    def test_parse_judge_json_rejections_trailing_prose_and_single_retry_recovery(self):
+        # Valid JSON followed by trailing prose still parses via raw_decode
+        trailing = (
+            json.dumps({"expectations": [{"text": "R1", "evidence": "ev", "confidence": 0.9, "passed": True}]})
+            + "\nHope this helps! {note}"
+        )
+        exps, _ = grade_evals.parse_judge_json(trailing, ["R1"], tier="tier1", require_confidence=True)
+        self.assertTrue(exps[0]["passed"])
+
+        # Rejection matrix for parse_judge_json
+        bad_payloads = [
+            json.dumps({"expectations": []}),  # wrong count
+            json.dumps({"expectations": [{"text": "Wrong", "evidence": "ev", "confidence": 0.9, "passed": True}]}),
+            json.dumps({"expectations": [{"text": "R1", "evidence": "   ", "confidence": 0.9, "passed": True}]}),
+            json.dumps({"expectations": [{"text": "R1", "evidence": "ev", "confidence": 0.9, "passed": "yes"}]}),
+            json.dumps({"expectations": [{"text": "R1", "evidence": "ev", "passed": True}]}),  # missing conf
+            json.dumps({"expectations": [{"text": "R1", "evidence": "ev", "confidence": 1.5, "passed": True}]}),
+            json.dumps({"expectations": [{"text": "R1", "evidence": "ev", "confidence": True, "passed": True}]}),
+        ]
+        for raw in bad_payloads:
+            with self.assertRaises(ValueError, msg=raw):
+                grade_evals.parse_judge_json(raw, ["R1"], tier="tier1", require_confidence=True)
+
+        # Single-retry recovery: 1st call returns invalid JSON, 2nd call receives retry prompt and succeeds
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            counter = root / "retry_calls.txt"
+            retry_judge = make_judge_harness(
+                root,
+                "retry_judge",
+                (
+                    f"import json, pathlib, sys\n"
+                    f"p = pathlib.Path({str(counter)!r})\n"
+                    f"n = len(p.read_text().splitlines()) + 1 if p.exists() else 1\n"
+                    f"p.write_text((p.read_text() if p.exists() else '') + f'{{n}}\\n')\n"
+                    f"if n == 1:\n"
+                    f"    print('not json yet')\n"
+                    f"else:\n"
+                    f"    assert 'PREVIOUS RESPONSE WAS INVALID' in sys.argv[1]\n"
+                    f"    print(json.dumps({{'expectations': [{{'text': 'Rule 1', 'evidence': 'Recovered', 'confidence': 0.92, 'passed': True}}]}}))\n"
+                ),
+            )
+            run_dir = root / "run"
+            make_attempt(run_dir / "skill" / "c1", case_id="c1", rubric=["Rule 1"])
+            res = run_grader(str(run_dir), "--judge-harness", str(retry_judge), "--quiet")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(len(counter.read_text().splitlines()), 2)
+            self.assertEqual(json.loads(res.stdout)["mean_pass_rate"], 1.0)
+
 
 class CompareModeTest(unittest.TestCase):
     def test_dual_permutation_consistent_and_inconsistent_verdicts(self):
@@ -413,6 +621,9 @@ class CompareModeTest(unittest.TestCase):
             # Case 3: Judge has position bias (always picks Output A) -> 'inconsistent'
             make_attempt(dir_a / "c3", case_id="c3", response_text="BIAS_TRIGGER left")
             make_attempt(dir_b / "c3", case_id="c3", response_text="BIAS_TRIGGER right")
+            # Case 4: Config B contains "SUPERIOR" -> consistent winner 'b' (wins_b == 1)
+            make_attempt(dir_a / "c4", case_id="c4", response_text="plain baseline")
+            make_attempt(dir_b / "c4", case_id="c4", response_text="SUPERIOR variant answer")
 
             judge_harness = make_judge_harness(
                 root,
@@ -457,15 +668,17 @@ class CompareModeTest(unittest.TestCase):
             report = json.loads(res.stdout)
             self.assertTrue(out_file.is_file())
             self.assertEqual(report["summary"]["wins_a"], 1)
-            self.assertEqual(report["summary"]["wins_b"], 0)
+            self.assertEqual(report["summary"]["wins_b"], 1)
             self.assertEqual(report["summary"]["ties"], 1)
             self.assertEqual(report["summary"]["inconsistent"], 1)
-            self.assertAlmostEqual(report["summary"]["consistency_rate"], 2 / 3, places=4)
+            self.assertAlmostEqual(report["summary"]["consistency_rate"], 3 / 4, places=4)
             by_id = {c["case_id"]: c for c in report["cases"]}
             self.assertEqual(by_id["c1"]["verdict"], "a")
             self.assertEqual(by_id["c2"]["verdict"], "tie")
             self.assertEqual(by_id["c3"]["verdict"], "inconsistent")
             self.assertFalse(by_id["c3"]["consistent"])
+            self.assertEqual(by_id["c4"]["verdict"], "b")
+            self.assertTrue(by_id["c4"]["consistent"])
 
 
 class CalibrateModeTest(unittest.TestCase):
@@ -540,6 +753,69 @@ class CalibrateModeTest(unittest.TestCase):
             self.assertEqual(len(out["mismatches"]), 2)
             self.assertEqual({m["kind"] for m in out["mismatches"]}, {"fp", "fn"})
             self.assertEqual(len(out["unmatched"]), 1)
+
+    def test_calibrate_multi_config_collision_and_timing_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run"
+            write(
+                run_dir / "bare" / "c1" / "grading.json",
+                json.dumps(
+                    {
+                        "case_id": "c1",
+                        "expectations": [{"text": "exp1", "evidence": "fail", "passed": False}],
+                    }
+                ),
+            )
+            write(
+                run_dir / "skill" / "c1" / "grading.json",
+                json.dumps(
+                    {
+                        "case_id": "c1",
+                        "expectations": [{"text": "exp1", "evidence": "pass", "passed": True}],
+                    }
+                ),
+            )
+            # Timed-out attempt whose expectations passed still counts as failed for case-level verdict.
+            write(
+                run_dir / "skill" / "c-timeout" / "timing.json",
+                json.dumps({"case_id": "c-timeout", "status": "timeout"}),
+            )
+            write(
+                run_dir / "skill" / "c-timeout" / "grading.json",
+                json.dumps(
+                    {
+                        "case_id": "c-timeout",
+                        "expectations": [{"text": "exp1", "evidence": "ok", "passed": True}],
+                    }
+                ),
+            )
+
+            # Without 'config', c1 collides across bare and skill -> exit 2 naming both configs.
+            ambiguous = root / "ambiguous.json"
+            write(ambiguous, json.dumps([{"case_id": "c1", "index": 0, "passed": True}]))
+            res_amb = run_grader("--calibrate", str(run_dir), "--labels", str(ambiguous))
+            self.assertEqual(res_amb.returncode, 2)
+            self.assertIn("bare", res_amb.stderr)
+            self.assertIn("skill", res_amb.stderr)
+
+            # With 'config' disambiguation + case-level timeout check -> succeeds accurately.
+            disamb = root / "disamb.json"
+            write(
+                disamb,
+                json.dumps(
+                    [
+                        {"case_id": "c1", "config": "skill", "index": 0, "passed": True},
+                        {"case_id": "c1", "config": "bare", "index": 0, "passed": False},
+                        {"case_id": "c-timeout", "config": "skill", "passed": False},
+                    ]
+                ),
+            )
+            res_ok = run_grader("--calibrate", str(run_dir), "--labels", str(disamb))
+            self.assertEqual(res_ok.returncode, 0, res_ok.stderr)
+            out = json.loads(res_ok.stdout)
+            self.assertEqual((out["tp"], out["fp"], out["tn"], out["fn"]), (1, 0, 2, 0))
+            self.assertEqual(out["accuracy"], 1.0)
 
 
 class WorkspaceArtifactPreviewTest(unittest.TestCase):
@@ -675,6 +951,130 @@ class WorkspaceArtifactPreviewTest(unittest.TestCase):
             res_b = run_grader("--compare", str(dir_a), str(dir_b), "--judge-harness", str(cmp_judge), "--quiet")
             self.assertEqual(res_b.returncode, 0, res_b.stderr)
             self.assertEqual(json.loads(res_b.stdout)["summary"]["wins_a"], 1)
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX symlink escape test")
+    def test_collect_workspace_artifacts_skips_symlinks_to_external_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            secret = root / "host-secret.txt"
+            write(secret, "SUPER_SECRET_HOST_DATA")
+            case_dir = root / "case"
+            write(case_dir / "cwd" / "real.md", "visible output")
+            (case_dir / "cwd" / "leak.md").symlink_to(secret)
+            artifacts = grade_evals.collect_workspace_artifacts(case_dir)
+            paths = [a["path"] for a in artifacts]
+            self.assertEqual(paths, ["real.md"])
+
+    def test_run_json_fallback_discovers_judge_md_fixtures_and_custom_skill_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            eval_dir = root / "evals" / "demo"
+            write(eval_dir / "fixtures" / "orig.txt", "keep exact\n")
+            cases_file = eval_dir / "cases.json"
+            write(cases_file, json.dumps([]))
+            judge_md = eval_dir / "judge.md"
+            write(judge_md, "RUN_JSON_FALLBACK_GUIDANCE_SENTINEL")
+
+            run_dir = root / "out" / "run-1"
+            write(
+                run_dir / "run.json",
+                json.dumps(
+                    {
+                        "run_id": "run-1",
+                        "cases_file": str(cases_file),
+                        "skill_dir": ".custom-cli/skills",
+                    }
+                ),
+            )
+            make_attempt(
+                run_dir / "skill" / "c1",
+                case_id="c1",
+                files=[{"from": "fixtures/orig.txt", "to": "orig.txt"}],
+                checks=[
+                    {"type": "file_unchanged", "path": "orig.txt"},
+                    {"type": "no_workspace_mutations"},
+                ],
+                rubric=["Respects guidance"],
+                cwd_files={
+                    "orig.txt": "keep exact\n",
+                    ".custom-cli/skills/demo/SKILL.md": "staged custom skill",
+                    ".gemini/skills/demo/SKILL.md": "staged gemini skill",
+                },
+            )
+            # Also add a sibling attempt with truncated timing.json to confirm batch resilience.
+            make_attempt(run_dir / "skill" / "c2", case_id="c2", rubric=["Respects guidance"])
+            (run_dir / "skill" / "c2" / "timing.json").write_text("{truncated", encoding="utf-8")
+
+            judge = make_judge_harness(
+                root,
+                "fallback_judge",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "assert 'RUN_JSON_FALLBACK_GUIDANCE_SENTINEL' in prompt\n"
+                    "assert 'staged custom skill' not in prompt and 'staged gemini skill' not in prompt\n"
+                    "print(json.dumps({'expectations': [{'text': 'Respects guidance', 'evidence': 'ok', 'confidence': 0.95, 'passed': True}]}))\n"
+                ),
+            )
+            # Omit --cases: must derive cases_dir, judge.md, fixtures, and custom skill_dir from run.json!
+            res = run_grader(str(run_dir), "--judge-harness", str(judge), "--quiet")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            summary = json.loads(res.stdout)
+            self.assertEqual(summary["judge_guidance"], str(judge_md.resolve()))
+            self.assertEqual(summary["graded"], 2)
+            g1 = json.loads((run_dir / "skill" / "c1" / "grading.json").read_text(encoding="utf-8"))
+            self.assertEqual(g1["summary"]["passed"], 3)
+            self.assertEqual(g1["summary"]["failed"], 0)
+
+            # Mode B without --cases also picks up judge.md and skill_dir via config_a_dir.parent/run.json
+            make_attempt(
+                run_dir / "bare" / "c1",
+                case_id="c1",
+                response_text="bare reply",
+                cwd_files={".custom-cli/skills/demo/SKILL.md": "staged custom skill"},
+            )
+            cmp_judge = make_judge_harness(
+                root,
+                "cmp_fallback_judge",
+                (
+                    "import json, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    "assert 'RUN_JSON_FALLBACK_GUIDANCE_SENTINEL' in prompt\n"
+                    "assert 'staged custom skill' not in prompt\n"
+                    "print(json.dumps({'evidence_a': 'a', 'evidence_b': 'b', 'reasoning': 'tie', 'winner': 'tie'}))\n"
+                ),
+            )
+            res_cmp = run_grader(
+                "--compare",
+                str(run_dir / "skill"),
+                str(run_dir / "bare"),
+                "--judge-harness",
+                str(cmp_judge),
+                "--quiet",
+            )
+            self.assertEqual(res_cmp.returncode, 0, res_cmp.stderr)
+            self.assertEqual(json.loads(res_cmp.stdout)["judge_guidance"], str(judge_md.resolve()))
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX open/xdg-open blocker shims")
+    def test_judge_harness_enforces_browser_blocker_shims(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run"
+            make_attempt(run_dir / "skill" / "c1", case_id="c1", rubric=["Rule 1"])
+            judge = make_judge_harness(
+                root,
+                "browser_check_judge",
+                (
+                    "import json, os, subprocess\n"
+                    "assert os.environ.get('NO_BROWSER') == '1' and os.environ.get('BROWSER') == '/usr/bin/false'\n"
+                    "r = subprocess.run(['open', 'https://example.com'], capture_output=True, text=True)\n"
+                    "assert r.returncode == 1 and 'blocked browser launcher' in r.stderr\n"
+                    "print(json.dumps({'expectations': [{'text': 'Rule 1', 'evidence': 'blocked ok', 'confidence': 0.99, 'passed': True}]}))\n"
+                ),
+            )
+            res = run_grader(str(run_dir), "--judge-harness", str(judge), "--quiet")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(json.loads(res.stdout)["mean_pass_rate"], 1.0)
 
 
 class JudgeGuidanceTests(unittest.TestCase):
@@ -813,6 +1213,94 @@ class JudgeGuidanceTests(unittest.TestCase):
             )
             self.assertEqual(bad.returncode, 2)
             self.assertIn("judge guidance file not found", bad.stderr)
+
+
+class PreflightAndCircuitBreakerTests(unittest.TestCase):
+    def test_mode_a_preflight_aborts_before_fanout_on_backend_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run" / "skill"
+            for cid in ("c1", "c2", "c3", "c4"):
+                make_attempt(run_dir / cid, case_id=cid, rubric=["Clear output"])
+            counter = root / "calls.txt"
+            bad_judge = make_judge_harness(
+                root,
+                "bad_auth_judge",
+                (
+                    f"import pathlib, sys\n"
+                    f"p = pathlib.Path({str(counter)!r})\n"
+                    f"p.write_text((p.read_text() if p.exists() else '') + '1\\n')\n"
+                    f"print('auth error: keychain missing', file=sys.stderr)\n"
+                    f"sys.exit(1)\n"
+                ),
+            )
+            res = run_grader(str(run_dir), "--judge-harness", str(bad_judge), "--workers", "4", "--quiet")
+            self.assertEqual(res.returncode, 3, res.stderr)
+            summary = json.loads(res.stdout)
+            self.assertTrue(summary["backend_aborted"])
+            self.assertIn("judge CLI exited 1", summary["abort_reason"])
+            self.assertEqual(summary["aborted"], 4)
+            self.assertEqual(summary["graded"], 0)
+            # Serial 1-call preflight must run exactly ONCE with zero retries and zero parallel fan-out.
+            self.assertEqual(len(counter.read_text().splitlines()), 1)
+
+    def test_mode_a_circuit_breaker_cancels_remaining_after_midbatch_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run" / "skill"
+            for cid in ("c1", "c2", "c3", "c4", "c5"):
+                make_attempt(run_dir / cid, case_id=cid, rubric=["Clear output"])
+            counter = root / "calls.txt"
+            flaky_judge = make_judge_harness(
+                root,
+                "midbatch_fail_judge",
+                (
+                    f"import json, pathlib, sys\n"
+                    f"p = pathlib.Path({str(counter)!r})\n"
+                    f"count = len(p.read_text().splitlines()) + 1 if p.exists() else 1\n"
+                    f"p.write_text((p.read_text() if p.exists() else '') + f'{{count}}\\n')\n"
+                    f"if count == 1:\n"
+                    f"    print(json.dumps({{'expectations': [{{'text': 'Clear output', 'evidence': 'ok', 'confidence': 0.95, 'passed': True}}]}}))\n"
+                    f"    sys.exit(0)\n"
+                    f"print('rate limit exceeded', file=sys.stderr)\n"
+                    f"sys.exit(1)\n"
+                ),
+            )
+            res = run_grader(str(run_dir), "--judge-harness", str(flaky_judge), "--workers", "1", "--quiet")
+            self.assertEqual(res.returncode, 3, res.stderr)
+            summary = json.loads(res.stdout)
+            self.assertTrue(summary["backend_aborted"])
+            self.assertEqual(summary["graded"], 1)
+            self.assertEqual(summary["aborted"], 4)
+            # Call 1 passed preflight; call 2 failed and tripped breaker; calls 3-5 never ran.
+            self.assertEqual(len(counter.read_text().splitlines()), 2)
+
+    def test_mode_b_compare_preflight_aborts_before_fanout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dir_a, dir_b = root / "a", root / "b"
+            for cid in ("c1", "c2", "c3"):
+                make_attempt(dir_a / cid, case_id=cid, rubric=["Good"], response_text="A")
+                make_attempt(dir_b / cid, case_id=cid, rubric=["Good"], response_text="B")
+            counter = root / "cmp_calls.txt"
+            bad_judge = make_judge_harness(
+                root,
+                "bad_cmp_judge",
+                (
+                    f"import pathlib, sys\n"
+                    f"p = pathlib.Path({str(counter)!r})\n"
+                    f"p.write_text((p.read_text() if p.exists() else '') + '1\\n')\n"
+                    f"sys.exit(1)\n"
+                ),
+            )
+            res = run_grader(
+                "--compare", str(dir_a), str(dir_b), "--judge-harness", str(bad_judge), "--workers", "3", "--quiet"
+            )
+            self.assertEqual(res.returncode, 3, res.stderr)
+            report = json.loads(res.stdout)
+            self.assertTrue(report["backend_aborted"])
+            self.assertEqual(report["summary"]["aborted"], 3)
+            self.assertEqual(len(counter.read_text().splitlines()), 1)
 
 
 if __name__ == "__main__":

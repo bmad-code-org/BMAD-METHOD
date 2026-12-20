@@ -53,14 +53,13 @@ The execution plan also lists anything from the old format that cannot convert a
 | Old feature | What happens |
 | --- | --- |
 | Select-list setup questions | Converted to a free-text string question listing the options in the prompt, or dropped |
-| Old `greeting` text | Migrates to `post_install_message` in `bmod.toml` |
 | Per-key validation rules, auto-created directories, and free-form post-install checklist notes | Have no automated equivalent in `bmad setup`, so move short reminders into `post_install_message`, let the skill handle checks on first run, or drop them |
 | Headless and inline-argument setup | Removed, because `bmad setup` has neither |
 | Saved answers in `_bmad/config.yaml` | Not carried over, so `bmad setup <code>` asks the module's questions again |
 
 ### 3. Approve
 
-Once you approve, Smithy writes the new `bmod` files, updates every config read and placeholder, and removes old setup-skill steps from each member skill. Whenever a member's output path changes, he updates every sibling skill that reads that path. He records cross-module dependencies, replaces retired skill names with their successors, and deletes only the listed legacy files.
+Once you approve, Smithy writes the new `bmod` files, updates every config read and placeholder, and removes old setup-skill steps from each member skill. Whenever a member's output path changes, he updates every sibling skill that reads that path. He records cross-module dependencies and deletes only the listed legacy files.
 
 ### 4. Review the Checks
 

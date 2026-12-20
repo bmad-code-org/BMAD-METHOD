@@ -1,45 +1,73 @@
 # Review
 
-Advice, not a gate. Outcome: a prioritized report of findings on `{target}` with the user choosing what to apply. Bare paths resolve from `{skill-root}`.
+Read-only advice, not a gate. Outcome: a verified, routed report of findings on `{target}` with the user choosing what to apply. Bare paths resolve from `{skill-root}`.
 
-Set `{target}` to the skill folder (recover `{reports_folder}` via activation steps 1 and 5 in `SKILL.md` if it left context).
+## Target Scope
+
+Recover `{reports_folder}`, `{workflow.review}`, and `{workflow.review_model}` via activation steps 1 and 5 in `SKILL.md` if they left context. Set `{target}` to one of:
+
+- **Single skill folder:** a directory holding `SKILL.md`.
+- **Module folder:** a directory holding a `bmod-*` record and its member skill folders. Run pre-pass on every member plus the record; on `medium`, shard subagent lenses per skill (covering member craft and structure, plus record `bmod.toml`, `routing.toml`, `roster.toml`, and `doc-templates/` via `structure`), while cross-skill trigger collision checks run on `high` via `ecosystem-and-evals`.
+- **Skill diff or PR changes:** applies when Smithy is asked to review skill changes in recent edits, a branch, or a PR (general code PR diffs remain `bmad-code-review`). List touched skill folders from git diff, run pre-pass on each, and focus findings on changed files plus affected docs, help, tests, and evals.
 
 ## Pre-pass
 
-Run `uv run "{skill-root}/scripts/prepass.py" "{target}"`. Both lenses read its JSON first, then every prompt and model-read asset file in the skill.
+On `medium` and subagent `high` reviews, run `uv run "{skill-root}/scripts/prepass.py" "<skill-folder>"` on each target skill folder before launching lenses.
 
-## Lenses
+On `low` reviews and inline `high` fallback (when subagents are unavailable), complete the inline cold pass first, then run `prepass.py` (and evaluate adaptive `high` conditions) immediately afterward so cold reading stays unbiased.
 
-Evaluate `lenses/lens-craft.md` and `lenses/lens-structure.md` using the pre-pass JSON, `{target}`, `canon.md`, `lenses/standards.md`, and the return contract below:
+On `high` reviews, whenever a target `SKILL.md` invokes `render_skill.py` and `{project-root}/_bmad/scripts/render_skill.py` exists, run `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "<skill-folder>" --require-version 2` once as shipped and once per allowed value of each selector via `--set workflow.<key>=<value>`, passing any errors or rendered branch diffs to `lenses/lens-structure.md`.
 
-- **Small skill (1–3 small files or under ~2,000 `total_tokens`) or subagents unavailable:** run both lenses inline, one at a time (note in the reply when subagents are unavailable).
-- **Larger multi-file skill:** launch two subagents in parallel, passing each the pre-pass JSON, `{target}`, the return contract, and absolute paths to its lens file, `canon.md`, and `lenses/standards.md`.
+## Review Levels
 
-Each lens returns only this JSON in-context, never as a file:
+Use the depth named in the prompt (`low`, `medium`, or `high`; map `quick` to `low` and `thorough` to `high`), else `{workflow.review}` (`medium` by default). Levels set a minimum isolation and rigor floor; shard large multi-file skills or modules whenever size justifies it.
+
+When a prompt names a reviewer model or `{workflow.review_model}` is non-empty, route subagent lenses through that target if the host supports it, falling back to session-model host subagents with a note when unavailable. Pass absolute file paths and pre-pass JSON to subagents; never paste raw target files inline.
+
+- **`low` (fast inline two-pass, zero subagents):**
+  1. **Cold pass:** read `{target}/SKILL.md` and every referenced skill file in full as a first-time model handling realistic requests, noting execution traps, dead ends, or rules a bare model already handles.
+  2. **Standards pass:** run `prepass.py`, load and read `canon.md` and `lenses/standards.md` in full, combine with the `prepass.py` JSON, and verify every finding against live files before emitting the routed report below.
+- **`medium` (default — fresh 2-lens + 3-state verification):**
+  - Launch two fresh subagents in parallel (`lenses/lens-craft.md` and `lenses/lens-structure.md`; shard per skill on a module). Pass each the pre-pass JSON, `{target}`, `{project-root}`, the return contract below, and absolute paths to its lens file, `canon.md`, and `lenses/standards.md`.
+  - When subagents are unavailable, run both lenses sequentially inline and note the fallback.
+- **`high` (deep adaptive multi-angle + cold simulation + gap sweep):**
+  - Evaluate each adaptive `Run only when` condition first, announce skipped lenses and reasons, then launch all active fresh subagents synchronously in parallel before reading any reply:
+    1. **`cold-consumer`:** pass `{target}`, the return contract, and the absolute path to `lenses/lens-cold-consumer.md`. **Withhold** `canon.md`, `lenses/standards.md`, and pre-pass JSON so execution reading stays unbiased.
+    2. **`craft`:** pass `{target}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-craft.md`, `canon.md`, and `lenses/standards.md`.
+    3. **`structure`:** pass `{target}`, pre-pass JSON, any `render_skill.py` selector check output, the return contract, and absolute paths to `lenses/lens-structure.md`, `canon.md`, and `lenses/standards.md`.
+    4. **`scripts-and-tests`** *(Run only when `has_scripts` is true or `tests_dir` contains test files)*: pass `{target}`, `{project-root}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-scripts-tests.md` and `lenses/standards.md`.
+    5. **`ecosystem-and-evals`** *(Run only when `{project-root}` contains `docs/`, `README*`, sibling skills, a module record, or `evals_dir` files)*: pass `{target}`, `{project-root}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-ecosystem-evals.md`, `canon.md`, and `lenses/standards.md`.
+  - When subagents are unavailable, run `cold-consumer` inline first (before running `prepass.py`, evaluating adaptive conditions, or reading `canon.md` or `lenses/standards.md`), then run `prepass.py`, evaluate adaptive lenses, run remaining active lenses inline, and note the fallback.
+
+## Lens Return Contract
+
+Lenses inspect only, leave every repository file untouched, and emit **no severity, priority, or ranking** (severity is assigned independently during verification). An empty `findings` array with a passing verdict is valid; never pad to hit a count.
+
+Each subagent lens returns only this JSON in-context, never as a file:
 
 ```json
 {
-  "lens": "craft | structure",
+  "lens": "cold-consumer | craft | structure | scripts-and-tests | ecosystem-and-evals | gap-sweep",
   "verdict": "<one line for this lens>",
+  "checked": ["<paths read in full>"],
   "findings": [
     {
       "id": "<lens>-<n>",
-      "severity": "critical | high | medium | low",
       "title": "<short>",
-      "location": "<file:region>",
-      "evidence": "<what was observed>",
-      "recommendation": "<the fix>"
+      "location": "<file:line-or-region>",
+      "evidence": "<quoted line or observed live behavior>",
+      "impact": "<what breaks, drifts, or wastes context>",
+      "recommendation": "<minimal fix or settling check>"
     }
   ]
 }
 ```
 
-`lenses/lens-craft.md` adds `proposed_smallest` and `predicted_delta` on cut proposals. An empty `findings` array with a passing verdict is valid; never pad.
+`lenses/lens-craft.md` also adds `proposed_smallest` and `predicted_delta` on cut proposals.
 
-## Findings
+## Verify, Triage, and Present
 
-Merge both returns, drop duplicates (same point in the same place), and sort by severity.
+- On `medium` and `high`, wait for every active lens to complete, then load and read `lenses/review-triage.md` in full and follow it to enforce the coverage gate, run 3-state live verification, run the single clean-slate gap sweep (`high` only), route findings, and write the report.
+- On `low`, verify each finding against live files, sort `CONFIRMED` findings by severity into `decision-needed` and `fix` (plus `measure` for `PLAUSIBLE` behavioral/cut risks), present in chat, and write the same Markdown report to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill-or-module>-review.md`.
 
-Present the verdicts (one line per lens) and findings in chat (two lines each: issue and location, then the fix), and write the same Markdown list to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill>-review.md`.
-
-Offer a `bmad-eval` variant eval to measure proposed cuts (`modes/cut.md` to apply them), an eval conversation through `bmad-eval` when findings reveal behavioral or trigger risks worth measuring, and `modes/edit.md` for findings the user wants fixed; apply none unasked.
+Offer `modes/edit.md` for `fix` or `decision-needed` items, `modes/cut.md` for agreed prose cuts, and a `bmad-eval` conversation for `measure` items or trigger/behavioral risks; apply none unasked.

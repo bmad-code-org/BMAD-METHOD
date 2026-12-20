@@ -19,7 +19,7 @@ Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts 
 
 To start something new instead of modifying an existing skill, Smithy also supports `BUILD` (for a new skill, agent, module, or document template), `SCAFFOLD` (for boilerplate files you write yourself), and `LOGS` (to propose skills from past chat logs); see [Ways to Build a Skill](approaches.md). To measure a skill with baseline, variant, quality, trigger, or multi-skill `matrix` benchmarks, use `EVAL`; see [Eval Runner](bmad-eval.md).
 
-Edit, convert, package, and migrate end with Smithy's ship checks: deterministic validation, hand-off guidance, and a one-time offer for a two-lens review or a tailored `bmad-eval` conversation (variant comparison or targeted failure checks for edits and conversions). Routine edits run an inline craft check on touched files, conversions run a lean craft check (using at most one fresh-context reviewer for multi-file conversions), and package and migrate skip the craft check. Review and validate are read-only, and cut runs its token-and-rule verification before offering a `bmad-eval` variant comparison and leaving the final commit to you.
+Edit, convert, package, and migrate end with Smithy's ship checks: deterministic validation, hand-off guidance, and a one-time offer for a review (`low`, `medium`, or `high` depth) or a tailored `bmad-eval` conversation (variant comparison or targeted failure checks for edits and conversions). Routine edits run an inline craft check on touched files, conversions run a lean craft check (using at most one fresh-context reviewer for multi-file conversions), and package and migrate skip the craft check. Review and validate are read-only, and cut runs its token-and-rule verification before offering a `bmad-eval` variant comparison and leaving the final commit to you.
 
 ## Edit
 
@@ -43,20 +43,33 @@ By default you get a new skill beside the source (leaving the original untouched
 
 ## Review
 
-Review reads a skill and reports what to fix without changing any files. Use it on a skill you wrote by hand or for a second opinion on one Smithy built.
+Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. Use it on a skill you wrote by hand, for a second opinion on one Smithy built, or before a release.
 
 ```text
 Review skills/acme-release-notes.
 ```
 
-A pre-pass script measures the skill first, and then two focused review lenses read every file independently:
+```text
+Run a high review on skills/toolsmith.
+```
 
-| Lens | Looks for |
-| --- | --- |
-| Craft | Prose leanness, canon compliance (cutting what models already know, LLM slop, coined jargon, and metaphors), prose-vs-shell-vs-script discipline, and trigger description accuracy |
-| Structure | Progressive disclosure, document-template delegation to `bmad-facilitate`, BMad manifest, help, and customization wiring, and memory-agent invariants |
+Choose a review depth per run (`low`, `medium`, or `high`, or customize `workflow.review` and `workflow.review_model` through `bmad-customize`):
 
-Findings appear both in chat and in a saved report inside Smithy's reports folder, ordered by severity with each file and proposed fix. Smithy can hand proposed cuts to a `bmad-eval` variant eval (or cut mode to apply them), open a `bmad-eval` conversation when findings surface behavioral or trigger risks, or apply individual fixes in edit mode.
+| Level | How it runs | Use when |
+| --- | --- | --- |
+| `low` | `prepass.py` plus a single-session inline two-pass sweep (cold read first, then canon and standards; zero subagents) | Quick sanity check while iterating or on a tiny plain skill |
+| `medium` *(default)* | `prepass.py` plus two fresh parallel lenses (**Craft** and **Structure**, sharded per skill on a module), coverage gate, and 3-state live verification | Day-to-day review of any built, edited, or imported skill or module |
+| `high` | `prepass.py`, selector render checks on rendered skills, up to five adaptive fresh parallel lenses, 3-state live verification, and one clean-slate gap sweep | Pre-PR or pre-release deep audit of flagship skills, agents, script-heavy skills, or full modules |
+
+| Lens | Active on | Looks for |
+| --- | --- | --- |
+| Cold Consumer | `high` | First-time execution traps, unbound variables, dead ends, forced rituals, and rules fighting a capable model (with canon and pre-pass intentionally withheld) |
+| Craft | `medium`, `high` | Prose leanness, bare-model cargo-culting, canon compliance (cutting slop, coined jargon, and metaphors), prose-vs-shell-vs-script discipline, and trigger accuracy |
+| Structure | `medium`, `high` | Progressive disclosure, explicit full-file read cues, `bmad-facilitate` delegation, rendered selector variants, BMad manifest, help, customization wiring, and memory-agent invariants |
+| Scripts & Tests | `high` *(when scripts or tests exist)* | Script correctness, edge cases, security/isolation hygiene, reinvented helpers duplicating shared utilities, and weak or tautological test assertions |
+| Ecosystem & Evals | `high` *(when docs, siblings, or evals exist)* | Untouched stale docs or module help pages, sibling trigger collisions, core-vs-module boundary leaks, and eval rubrics testing rituals instead of outcomes |
+
+Every lens emits findings with zero quota and no lens-assigned severity; Smithy independently verifies each candidate against live files (`CONFIRMED`, `PLAUSIBLE`, or `REFUTED`), grades severity independently, and routes surviving items in chat and in `{reports_folder}` into **Decision Needed**, **Fix**, and **Measure** (plus a **Rejected** appendix). Smithy can apply fixes via edit mode, apply prose cuts via cut mode, or hand `Measure` hypotheses to `bmad-eval`.
 
 ## Cut
 

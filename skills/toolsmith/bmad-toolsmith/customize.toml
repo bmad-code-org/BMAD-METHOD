@@ -17,6 +17,16 @@ skills_folder = ""
 # bmad-eval's own `workflow.reports_folder`. `{output_folder}` is `core.output_folder`.
 reports_folder = "{output_folder}/eval-reports"
 
+# Default depth for `REVIEW` mode: "low" (fast inline two-pass), "medium" (2 fresh parallel
+# lenses + 3-state live verification), or "high" (up to 5 adaptive fresh lenses + 3-state
+# live verification + 1 clean-slate gap sweep). All three levels remain selectable per run.
+review = "medium"
+
+# Optional reviewer model, alias, family, or runtime/CLI target for subagent review lenses
+# (empty uses default host subagents on the session model; unused by inline `low`). Falls
+# back to default host subagents on the session model with a note when unavailable.
+review_model = ""
+
 [agent]
 # non-configurable skill frontmatter, create a custom agent if you need a new name/title
 name = "Smithy"

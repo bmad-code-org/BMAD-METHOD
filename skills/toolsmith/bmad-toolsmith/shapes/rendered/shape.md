@@ -14,7 +14,7 @@ A skill or persona-driven agent whose Markdown sources are compiled once per run
 | Agent | `{target}/references/<capability>.md` | `shapes/rendered/assets/capability.md` |
 | Agent | `{target}/customize.toml` | `shapes/rendered/assets/customize-agent.toml` |
 
-Read the starter templates for the chosen variant and write the filled files directly into `{target}`. Replace build placeholders (`{name}`, `{title}`, `{description}`, `{selector}`, `{block}`, and any step, persona, or menu fields) while keeping Jinja syntax and runtime tokens (`{project-root}`, `{skill-root}`) untouched.
+Load and read the starter templates for the chosen variant in full and write the filled files directly into `{target}`. Replace build placeholders (`{name}`, `{title}`, `{description}`, `{selector}`, `{block}`, and any step, persona, or menu fields) while keeping Jinja syntax and runtime tokens (`{project-root}`, `{skill-root}`) untouched.
 
 ## Shared rendering rules
 
@@ -36,4 +36,4 @@ Read the starter templates for the chosen variant and write the filled files dir
 - Reference sibling files inside a capability with `{{ rendered("references/<file>.md") }}`; in `[[agent.menu]]`, the renderer binds `{skill-root}` automatically.
 - Give each `[[agent.menu]]` item `code`, `description`, and either `skill = "<installed skill>"` (check installed skills with `uv run "{skill-root}/scripts/registry.py" --project-root "{project-root}"`) or `prompt = "..."` (inline when one or two sentences suffice, or ``Read `{skill-root}/references/<capability>.md` fully and follow it.`` for a capability written to `canon.md`).
 - Write concrete persona fields (`identity` with a concrete reference, `communication_style`, 3–5 concrete `principles`), write `description` to `canon.md`'s agent rule, and draft a `[[members]]` entry for `roster.toml` when joining a module.
-- For coached documents, also load `shapes/document-template/shape.md` and hand facilitation to `bmad-facilitate`; the agent never authors a template's document directly.
+- For coached documents, also load and read `shapes/document-template/shape.md` in full and hand facilitation to `bmad-facilitate`; the agent never authors a template's document directly.

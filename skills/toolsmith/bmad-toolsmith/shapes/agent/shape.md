@@ -8,9 +8,9 @@ An agent is a persona with a menu: one character the user talks to, whose capabi
 |---|---|---|
 | `{target}/SKILL.md` | `shapes/agent/assets/SKILL-template.md` | description, persona paragraph, conventions, activation, standing rules |
 | `{target}/customize.toml` | `shapes/agent/assets/customize-template.toml` | `[agent]`: identity, activation hooks, persistent facts, persona fields, `[[agent.menu]]` |
-| `{target}/references/<capability>.md` | authored directly (see `shapes/agent/assets/sample-capability.md`) | one internal capability each, only where there is know-how to hold |
+| `{target}/references/<capability>.md` | authored directly (load and read `shapes/agent/assets/sample-capability.md` in full) | one internal capability each, only where there is know-how to hold |
 
-Read the starter templates and write the filled files directly into `{target}`, filling `{skill}` (the folder name), `{name}`, `{title}`, `{icon}`, `{description}`, the persona and menu fields, and any `--key modules.<code>.<key>` config flags while leaving runtime tokens (`{project-root}`, `{skill-root}`, `{agent.*}`, and config placeholders) untouched. Keep the activation steps as the template writes them.
+Load and read the starter templates in full and write the filled files directly into `{target}`, filling `{skill}` (the folder name), `{name}`, `{title}`, `{icon}`, `{description}`, the persona and menu fields, and any `--key modules.<code>.<key>` config flags while leaving runtime tokens (`{project-root}`, `{skill-root}`, `{agent.*}`, and config placeholders) untouched. Keep the activation steps as the template writes them.
 
 ## Capabilities
 
@@ -31,7 +31,7 @@ Changing the persona or the menu is the `bmad-customize` skill's job, never a ca
 
 ## Documents
 
-An agent that writes documents a person talks through carries them as templates `bmad-facilitate` runs, and the plan names both shapes: load `shapes/document-template/shape.md` whole. The agent never writes a template's document itself.
+An agent that writes documents a person talks through carries them as templates `bmad-facilitate` runs, and the plan names both shapes: load and read `shapes/document-template/shape.md` in full. The agent never writes a template's document itself.
 
 ## Persona
 

@@ -21,7 +21,7 @@ Smithy writes the smallest skill that gets the job done and shows you the draft 
 Build me a skill that writes release notes from the pull requests merged since the last tag.
 ```
 
-You get a working, validated skill checked against the authoring standard, with a one-time offer at hand-off for a two-lens review or a `bmad-eval` conversation to decide whether triggers, a bare-model baseline, or key failure cases are worth measuring. If you have no real input to test yet, Smithy notes clearly that the skill has not been run.
+You get a working, validated skill checked against the authoring standard, with a one-time offer at hand-off for a review (`low`, `medium`, or `high`) or a `bmad-eval` conversation to decide whether triggers, a bare-model baseline, or key failure cases are worth measuring. If you have no real input to test yet, Smithy notes clearly that the skill has not been run.
 
 ### Scaffold
 

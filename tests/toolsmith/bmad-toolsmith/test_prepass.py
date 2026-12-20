@@ -632,6 +632,30 @@ class PrepassTest(unittest.TestCase):
                 ],
             )
 
+    def test_unknown_token_ignores_fenced_raw_and_comment_blocks(self):
+        body = (
+            'Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py"`.\n'
+            "Use `{workflow.ok}` and `{workflow.missing}`.\n"
+            "```md\nExample: {workflow.in_fence} and {agent.in_fence}\n```\n"
+            "{% raw %}{workflow.in_raw}{% endraw %}\n"
+            "{# {workflow.in_comment} #}\n"
+        )
+        customize = '[workflow]\nok = "x"\n[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n[[agent.menu]]\ncode = "G"\nprompt = "Use {agent.bad_in_toml}"\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(Path(tmp), body=body, files={"customize.toml": customize})
+            unknown = [
+                (f["location"], f["detail"])
+                for f in prepass(skill)["customize_findings"]
+                if f["rule"] == "unknown-token"
+            ]
+            self.assertEqual(
+                unknown,
+                [
+                    ("SKILL.md:9", "workflow.missing is not declared"),
+                    ("customize.toml:9", "agent.bad_in_toml is not declared"),
+                ],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

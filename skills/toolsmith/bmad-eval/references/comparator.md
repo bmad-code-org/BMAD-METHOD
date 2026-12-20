@@ -30,7 +30,7 @@ High `inconsistent` rates signal either a genuine near-tie or a judge sensitive 
 
 ## Post-hoc unblinded analyzer
 
-Run this diagnostic beat only **after** blind verdicts are locked in `comparison.json`. Never adjust blind scores retroactively.
+Run this diagnostic step only **after** blind verdicts are locked in `comparison.json`. Never adjust blind scores retroactively.
 
 Reveal which arm was `baseline`/`bare` versus `skill`/`variant`, then inspect transcripts, workspace artifacts, and `timing.json` for wins, losses, and `inconsistent` cases across four lenses:
 
@@ -39,4 +39,4 @@ Reveal which arm was `baseline`/`bare` versus `skill`/`variant`, then inspect tr
 - **Failure awareness:** Which arm handled messy inputs, missing prerequisites, or conflicting fixture details more honestly?
 - **Token and step cost:** Did the winning arm's quality edge justify any extra tokens, tool calls, or elapsed time, or did the cheaper arm tie it?
 
-Distill patterns that repeat across multiple cases into generalizable skill improvements (`references/self-improvement.md`). Ignore one-off stylistic differences so edits do not overfit to single prompts.
+Distill patterns that repeat across multiple cases into generalizable skill improvements (load and read `references/self-improvement.md` in full to iterate on the skill). Ignore one-off stylistic differences so edits do not overfit to single prompts.

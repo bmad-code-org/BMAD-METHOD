@@ -30,7 +30,9 @@ def run(*args: str) -> subprocess.CompletedProcess:
 
 class ConvertCasesTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
         self.evals = self.tmp / "my-skill" / "evals" / "evals.json"
         self.evals.parent.mkdir(parents=True)
         self.evals.write_text(json.dumps(SKILL_CREATOR), encoding="utf-8")
@@ -93,6 +95,40 @@ class ConvertCasesTest(unittest.TestCase):
         proc = run(str(bad))
         self.assertEqual(proc.returncode, 2)
         self.assertIn("evals", proc.stderr)
+
+    def test_malformed_inputs_exit_2_cleanly(self):
+        # Missing file
+        missing = run(str(self.tmp / "missing.json"))
+        self.assertEqual(missing.returncode, 2)
+        self.assertIn("could not read", missing.stderr)
+
+        # Invalid JSON
+        bad_json = self.tmp / "bad.json"
+        bad_json.write_text("{broken", encoding="utf-8")
+        res = run(str(bad_json))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("could not read", res.stderr)
+
+        # Non-list evals
+        non_list = self.tmp / "non_list.json"
+        non_list.write_text(json.dumps({"evals": "not-a-list"}), encoding="utf-8")
+        res = run(str(non_list))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("evals", res.stderr)
+
+        # Missing id in evals (--to runner)
+        no_id_eval = self.tmp / "no_id_eval.json"
+        no_id_eval.write_text(json.dumps({"evals": [{"prompt": "hi"}]}), encoding="utf-8")
+        res = run(str(no_id_eval))
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("id", res.stderr)
+
+        # Missing id in cases (--to skill-creator)
+        no_id_case = self.tmp / "no_id_case.json"
+        no_id_case.write_text(json.dumps([{"input": "hi"}]), encoding="utf-8")
+        res = run(str(no_id_case), "--to", "skill-creator")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("id", res.stderr)
 
 
 if __name__ == "__main__":
