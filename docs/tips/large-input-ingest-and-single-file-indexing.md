@@ -23,3 +23,36 @@ Run bmad-shard-pro on docs/vendor-spec.md and add a top-of-file contents list wh
 ```
 
 See [Prepare Long Documents for Agents](../plan/prepare-long-documents-for-agents.md) and [Skills and Agents](../reference/skills-and-agents.md#bmad-distill).
+
+## Update a Collection
+
+Ask for one note per file and an overview when you expect to add material later.
+
+```text wrap
+Distill interviews/ recursively, excluding raw-*.txt. Save a note per file and a combined overview in findings/.
+```
+
+Distill reviews the notes and groups related ones into intermediate summaries when needed. Each numbered point links back to an original passage. A reader that supports line fragments can jump to the cited lines. Other readers may just open the file.
+
+```text wrap
+Update the distillation in findings/ with the new interviews.
+```
+
+The multi-source workflow saves local paths, file fingerprints, review progress and note dependencies under `.distill/` in the note folder. Keep that folder to resume interrupted work or update a collection. Distill checks the entire selection, reuses unchanged verified notes and rebuilds affected summaries. Edited notes and notes whose sources disappeared stay on disk.
+
+## Configure Distill
+
+Invoke `bmad-customize` for `bmad-distill` to change these `workflow` settings.
+
+| Key | Effect |
+| --- | --- |
+| `mode` | `auto` chooses by size and requested output. Use `single` for one source, `direct` to combine originals or `multi` to save reviewed source notes and progress. |
+| `size_threshold_kb` | Defaults to 200 kB (200,000 bytes). Applies to text after extraction, directory grouping and combining note bodies. |
+| `purpose` | `auto` adapts to each note. Use `coordination` for decisions and actions first or `understanding` to focus on the main ideas. |
+| `include`, `exclude` | Lists of case-sensitive shell patterns matching filenames or paths relative to each input folder. Exclusions win. |
+| `subagents` | Limit concurrent writers and reviewers with `low` (2), `normal` (3, default), or `high` (6). Use `none` for sequential work and a separate self-review. |
+| `note_fields` | A list of extra string defaults such as `["type=summary", "owner=research"]`. Existing values and Distill's own metadata take precedence. |
+| `notes_folder`, `sources_folder` | Change the default destinations for notes and external copies. |
+| `source_review_handoff`, `combined_review_handoff` | Send the review brief to a different session or CLI. |
+
+In unattended runs the final JSON includes the note path and count of material uncertainties. Collections include individual notes and any intermediate paths. If a worker fails after retry, the result identifies the failed inputs and the saved state for resuming.
