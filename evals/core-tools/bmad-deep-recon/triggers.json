@@ -12,15 +12,19 @@
     "should_trigger": true
   },
   {
-    "query": "we need to add cancellation to job runs. before we plan it, find out how job state transitions work today",
-    "should_trigger": true
-  },
-  {
     "query": "what touches the billing ledger in this codebase? file and line references please",
     "should_trigger": true
   },
   {
-    "query": "where does the retry logic live and how did it end up there",
+    "query": "I have an 800-page regulatory handbook PDF at docs/eu-ai-act.pdf — investigate what it requires for logging, human oversight, and audit retention, with exact page citations",
+    "should_trigger": true
+  },
+  {
+    "query": "dig into data/orders-2025.csv and data/churn.sqlite to find which customer segments have the highest refund rates and whether refund timing shifted after Q2",
+    "should_trigger": true
+  },
+  {
+    "query": "we have four analyst and deep-research reports in reports/eu-hosting/ — investigate where they agree and conflict on data residency rules and vendor pricing, with citations",
     "should_trigger": true
   },
   {
@@ -28,15 +32,11 @@
     "should_trigger": true
   },
   {
-    "query": "help me choose between Postgres and MySQL for this project",
+    "query": "help me choose between Postgres and MySQL for this project — give me a cited factual comparison matrix",
     "should_trigger": true
   },
   {
     "query": "draft a deep research prompt about vector databases for Gemini",
-    "should_trigger": true
-  },
-  {
-    "query": "Perplexity's deep research gave me a long report on EU data residency rules, it's at downloads/residency-report.pdf. half of it reads like marketing. pull out what actually matters for deciding where we host, with the sources, in something short the rest of planning can use",
     "should_trigger": true
   },
   {
@@ -52,19 +52,15 @@
     "should_trigger": false
   },
   {
-    "query": "implement ticket 2.3",
+    "query": "distill this 90-minute kickoff call transcript into decisions and action items",
     "should_trigger": false
   },
   {
-    "query": "add cancellation to job runs",
+    "query": "make concise top-down notes from this research memo at notes/q3-memo.md so I can read it in one sitting",
     "should_trigger": false
   },
   {
-    "query": "review my diff for bugs before I open the PR",
-    "should_trigger": false
-  },
-  {
-    "query": "write the PRD for job cancellation",
+    "query": "this 120 KB architecture spec is too long for agents — shard it without losing a word and add a map",
     "should_trigger": false
   },
   {
@@ -76,7 +72,11 @@
     "should_trigger": false
   },
   {
-    "query": "the market research on self-hosted analytics is done, now write the product brief from it",
+    "query": "write a standalone ADR recording our decision to adopt Postgres over MySQL",
+    "should_trigger": false
+  },
+  {
+    "query": "the market research on self-hosted analytics is done, now ask Mary to write the product brief from it",
     "should_trigger": false
   }
 ]

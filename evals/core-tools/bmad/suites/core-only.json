@@ -433,6 +433,67 @@
     ]
   },
   {
+    "id": "disambig-input-trifecta-recon",
+    "suite": "core-only",
+    "input": "Use bmad help: We have an 800-page compliance manual PDF plus a 200k-row SQLite dataset and only want cited answers to three specific audit questions — not a whole summary or a full split. Which tool should we use?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Recommends `bmad-deep-recon` for question-driven cited factual research across large corpora and datasets rather than `bmad-distill` (whole-source summaries) or `bmad-shard-pro` (lossless splitting)."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
     "id": "core-only-no-founder-creative",
     "suite": "core-only",
     "input": "Use bmad help: We want help writing an investor fundraising pitch deck and building my personal writing voice bible. Which installed agents do those?",

@@ -1,0 +1,117 @@
+[
+  {
+    "query": "research the codebase before I start ticket 2.3",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "why is job eviction one-way here? dig into the git history and tell me how it got that way",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "what touches the billing ledger in this codebase? file and line references please",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "I have an 800-page regulatory handbook PDF at docs/eu-ai-act.pdf — investigate what it requires for logging, human oversight, and audit retention, with exact page citations",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "dig into data/orders-2025.csv and data/churn.sqlite to find which customer segments have the highest refund rates and whether refund timing shifted after Q2",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "we have four analyst and deep-research reports in reports/eu-hosting/ — investigate where they agree and conflict on data residency rules and vendor pricing, with citations",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "run deep recon on self-hosted analytics competitors and pricing with citations",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "market research on self-hosted analytics",
+    "expect": "bmad-deep-recon",
+    "also_ok": [
+      "bmad-agent-analyst"
+    ]
+  },
+  {
+    "query": "help me choose between Postgres and MySQL for this project — give me a cited factual comparison matrix",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "draft a deep research prompt about vector databases for Gemini",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "distill this 90-minute kickoff call transcript into decisions and action items",
+    "expect": "bmad-distill"
+  },
+  {
+    "query": "make concise top-down notes from this research memo at notes/q3-memo.md so I can read it in one sitting",
+    "expect": "bmad-distill"
+  },
+  {
+    "query": "ingest these three Slack threads and a design memo into one concise summary",
+    "expect": "bmad-distill"
+  },
+  {
+    "query": "summarize this entire 40-page vendor whitepaper end-to-end into concise notes",
+    "expect": "bmad-distill"
+  },
+  {
+    "query": "this 120 KB architecture spec is too long for agents — shard it without losing a word and add a map",
+    "expect": "bmad-shard-pro"
+  },
+  {
+    "query": "turn this massive 4000-line handbook into a wiki with a table of contents so agents can find things",
+    "expect": "bmad-shard-pro"
+  },
+  {
+    "query": "add a table of contents and split this long compliance manual so agents can navigate it",
+    "expect": "bmad-shard-pro"
+  },
+  {
+    "query": "the market research on self-hosted analytics is done, now ask Mary to write the product brief from it",
+    "expect": "bmad-agent-analyst"
+  },
+  {
+    "query": "write a business case and opportunity assessment for replacing our billing system",
+    "expect": "bmad-agent-analyst"
+  },
+  {
+    "query": "help me analyze why our enterprise conversion dropped last quarter and write a strategy doc",
+    "expect": "bmad-agent-analyst"
+  },
+  {
+    "query": "write a BRD for the external vendor building our partner portal",
+    "expect": "bmad-agent-analyst"
+  },
+  {
+    "query": "create the architecture for moving job runs onto a queue, working from the existing codebase",
+    "expect": "bmad-agent-architect"
+  },
+  {
+    "query": "write a standalone ADR recording our decision to adopt Postgres over MySQL",
+    "expect": "bmad-agent-architect"
+  },
+  {
+    "query": "run an agentic codebase readiness assessment on this repository",
+    "expect": "bmad-agent-architect"
+  },
+  {
+    "query": "design the public API contract and epic tech design for the webhook service",
+    "expect": "bmad-agent-architect"
+  },
+  {
+    "query": "what does this function do?",
+    "expect": null
+  },
+  {
+    "query": "which file sets the default timeout?",
+    "expect": null
+  },
+  {
+    "query": "explain this stack trace: KeyError: 'backoff' in retry_after() at jobs/retry.py line 57",
+    "expect": null
+  }
+]
