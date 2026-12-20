@@ -27,8 +27,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A wider set of options than you would reach alone, narrowed to the few worth keeping |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
-| A decision that depends on markets, competitors, or vendors | Mary, or `bmad-deep-recon` | A cited research summary with an explicit recommendation |
-| Questions about how your existing codebase works | `bmad-deep-recon` on your repository | A cited factual account of how the code works and why, with zero recommendations |
+| Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited factual Markdown report (and comparison matrix when comparing options) that leaves the decision to you |
 | Doubts that a concept deserves budget or engineering time | A PRFAQ from Mary, or a quick prototype | A candid verdict on the concept, or something real people can react to |
 | Questions about what drives your users before locking scope | [Sally, UX Designer](../agents/sally-ux-designer.md) | A clear map of user goals, motivations, and hesitations to guide product and screen choices |
 | A startup idea and the business around it | [Nadia, Founder Advisor](../founder/founder.md) | A startup diagnostic ending in one dated assignment, or a validation experiment with pass criteria set up front |
@@ -65,9 +64,11 @@ When you already have a specific idea and want to test whether it holds up, run 
 
 ## Research a Decision
 
-Ask Mary to research, or invoke `bmad-deep-recon` with the decision you need to make rather than a vague topic (for example, "help me choose a door tablet: an iPad in kiosk mode or an Android room-display panel"). You can run the research directly after approving a question plan, draft a structured prompt for an external research tool, or process an existing report into the same cited summary format. Every claim carries a source and date, and vendor or option comparisons close with a primary pick, a runner-up, and the strongest argument against the pick.
+Ask Mary to research a decision, or give `bmad-deep-recon` a question and the sources it can use. For example, ask “Which key custody rules changed between these two vendor reports, and where do the reports disagree?” For a summary of both reports, use `bmad-distill`.
 
-Point `bmad-deep-recon` at your own Git repository instead of the web and it researches the code and commit history, returning a strictly factual account with file and line citations and no recommendations so technical decisions remain yours.
+Deep Recon inspects the available sources and asks you to approve a plan before it investigates. It can follow a chain of function calls, trace Git history, join tables, or check a footnote against a later amendment. By default it stays within the sources you named. You can allow one step outside them to check a cited primary source.
+
+You get a cited Markdown report and a `claims.md` ledger that records what was verified, disputed, or left open. When comparing options, the report includes a matrix so you can weigh the trade-offs. You can also ask for a research prompt to use elsewhere and bring the results back for follow-up questions.
 
 ## Decide Whether It Is Worth Building
 

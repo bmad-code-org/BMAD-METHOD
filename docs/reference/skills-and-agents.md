@@ -136,9 +136,13 @@ Facilitates a divergent brainstorming session using structured creative techniqu
 
 ### bmad-deep-recon
 
-Runs decision-grade research on external topics or your own repository. Supports drafting research prompts for external tools, synthesizing finished reports, running parallel web research across market, domain, technical, competitive, user-voice, and literature angles, or producing line- and commit-cited codebase analyses that `bmad-agent-dev` can read as evidence.
+Investigates specific questions across Git repositories, books, datasets, reports, and web sources. Approve the scope once, then follow the citations to check the answers. Headless runs record assumptions and return a final JSON result. You can resume an interrupted run, refresh dated claims, or deepen an answer.
 
-**Output:** A cited `research-<topic>.md`, an optional HTML briefing, and optional codebase decision records. See [Clarify the Idea](../clarify/clarify-the-idea.md#research-a-decision).
+**Output:** One `research-<topic>/research-<topic>.md` report and an append-only `claims.md` ledger across all selected sources. Draft mode exports a prompt in `brief.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#research-a-decision).
+
+The `quick` preset uses inline editorial review and limits web work to 10 sources and 20 search or fetch calls across the run. The `standard` and `deep` presets allow more follow-up rounds. Each preset supports independent claim verification.
+
+**Updating existing overrides.** In `bmad-customize`, move `workflow.research_template` to `workflow.report_template`, `codebase_file_budget` to `file_budget`, and `codebase_history_budget` to `history_budget`. Review the file budget because it also applies to local documents. Remove `output_format`, `html_theme`, `audience`, and `research_types`. Reports use Markdown. Describe subject-specific questions and source preferences directly in the request instead of selecting a research type pack.
 
 ### bmad-forge-idea
 
@@ -174,7 +178,7 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 ### bmad-distill
 
-Turns transcripts, threads, voice memos, and long reports into a concise note. Give it several sources to see where they agree, what changed, and which questions remain open.
+Turns transcripts, threads, voice memos, and long reports into a concise note. Combine multiple sources into one summary. Use `bmad-deep-recon` to verify answers to specific questions across those sources.
 
 **Output:** A Markdown note that highlights main points, decisions and action items. Each numbered point links to the original passage.
 
