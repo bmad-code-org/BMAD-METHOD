@@ -160,6 +160,25 @@ def sources(core, project, skill, layers, edits):
         raise ValueError("edit does not target a selected layer of this skill")
 
 
+def _render_digest(root: Path, skill: Path) -> str:
+    # Each arm has a fresh render tree. Both levels of a generated link depend on the scratch path.
+    manifests = list((root / "_bmad" / "render" / skill.name).glob("*/*/manifest.json"))
+    if len(manifests) != 1:
+        raise ValueError(f"Expected one rendered generation for {skill.name}")
+    generation = manifests[0].parent
+    outputs = {}
+    for path in generation.rglob("*.md"):
+        content = path.read_text(encoding="utf-8")
+        for folder, token in (
+            (generation, "{render-root}"),
+            (root, "{project-root}"),
+            (root.parent, "{workspace-root}"),
+        ):
+            content = content.replace(folder.as_posix(), token).replace(str(folder), token)
+        outputs[path.relative_to(generation).as_posix()] = content
+    return digest(outputs)
+
+
 def arm(core, scripts, project, skill, base, layers, edits, plan):
     root = base / "project"
     helpers = root / "_bmad" / "scripts"
@@ -256,8 +275,7 @@ def arm(core, scripts, project, skill, base, layers, edits, plan):
         )
         if result.returncode:
             raise ValueError(f"{skill.name} failed to render in {base.name}. Check selectors and required config.")
-        rendered = result.stdout.replace(str(root), "{project-root}").replace(str(base), "{workspace-root}")
-        view["rendered"] = digest(rendered)
+        view["rendered"] = _render_digest(root, skill)
         shutil.rmtree(root / "_bmad" / "render", ignore_errors=True)
     for key, value in values.items():
         values[key] = (

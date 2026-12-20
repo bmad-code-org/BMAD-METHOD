@@ -28,6 +28,10 @@ Use `bmad-eval` to design tests, compare skill behavior or grade results. Inspec
 - **Aggregation and triage:** `aggregate_benchmark.py` combines `timing.json` and `grading.json` into `pass@k`, `pass^k`, Wilson 95% CI, paired per-case deltas, Pareto quality-vs-cost, optional capability/regression tier rollups (`--cases`), and static zero-server `index.html` + `scoreboard.md` (`--report-dir`).
 - Keep private run folders outside the target for customization comparisons. Agree on retention. Resume unchanged inputs only. Earlier grades stay available when criteria or evidence change.
 
+## Can a judge check a brief against my notes?
+
+For approved notes, add `{"from":"fixtures/memo.md","to":"memo.md","judge_source":true}` to the case’s `files`. Use a fresh workspace. Both ordinary and blind judges see an excerpt of the unchanged memo separately from the brief. Add a `file_unchanged` check on `memo.md` to catch edits against the original staged copy. Review the transcript for other quoted material before sharing it.
+
 ## Did my customization improve our reviews?
 
 Use `bmad-customize` to add an owner section to an existing template and check the merged template. To assess the change, compare the same reviews with and without the new section. Did reviewers assign a real follow-up to the right owner, leave unknowns open and respect a request to stop?

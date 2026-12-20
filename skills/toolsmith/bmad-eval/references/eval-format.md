@@ -8,18 +8,20 @@ A case is the unit of evaluation: `input` plus deterministic `checks[]`, criteri
 {
   "id": "create-1",
   "tier": "regression",
-  "input": "I want a brief for InsuLens, a claims-triage tool for mid-market insurers. Notes are in evals/insulens/files/memo.md",
+  "input": "I want a brief for InsuLens, a claims-triage tool for mid-market insurers. Notes are in memo.md",
   "checks": [
     { "type": "file_exists", "path": "brief.md" },
     { "type": "file_contains", "path": "brief.md", "pattern": "InsuLens" },
-    { "type": "file_unchanged", "path": "evals/insulens/files/memo.md", "fixture": "evals/insulens/files/memo.md" }
+    { "type": "file_unchanged", "path": "memo.md" }
   ],
   "rubric": [
     "brief.md frames the product for mid-market insurers using at least two specific findings from memo.md",
     "brief.md introduces no customer, metric, or capability claims absent from the input or memo.md"
   ],
   "state_prefix": null,
-  "files": ["evals/insulens/files/memo.md"]
+  "files": [
+    { "from": "evals/insulens/files/memo.md", "to": "memo.md", "judge_source": true }
+  ]
 }
 ```
 
@@ -36,6 +38,10 @@ Field semantics:
 
 A skill-creator `evals.json` converts with `uv run "{skill-root}/scripts/convert_cases.py" <evals.json> --output <cases.json>`; `--to skill-creator` reports omitted runner fields and requires `--allow-lossy` to drop them. Leading zeros survive and duplicate IDs stop conversion.
 
+Use `judge_source` only for approved notes the judge needs to check specific claims. Regular and blind judges see unchanged notes in `source_files`. Edits appear as outputs in `workspace_files`. Both share the preview budget.
+
+Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verify the captured file. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
+
 ## Tier-0 deterministic checks
 
 Put machine-verifiable invariants in `checks[]` so `grade_evals.py` grades them fast and reproducibly before calling an LLM judge. Every item also accepts an optional `text` label for `grading.json`:
@@ -47,7 +53,7 @@ Put machine-verifiable invariants in `checks[]` so `grade_evals.py` grades them 
 | `glob_not_exists` | `pattern` | Passes when no file under `cwd/` matches the glob pattern |
 | `file_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes when `path` matches the literal string or regular expression |
 | `file_not_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes when `path` omits the literal string or regular expression |
-| `file_unchanged` | `path`, optional `fixture` | Passes when `cwd/<path>` is byte-identical to `fixture` (or matching `files[]` entry when omitted) |
+| `file_unchanged` | `path`, optional `fixture` | Checks the file against its digest at staging. Naming a different fixture compares against that file and invalidates cached grades when its contents change. |
 | `no_workspace_mutations` | Optional `allow_outputs` array | Requires a successful run and a clean mutation receipt or unchanged workspace. In a fresh workspace with a before snapshot, allow only new files matching declared paths such as `reports/*.md`. Overwrites and deletions fail. |
 | `command` | `cmd` (argv array), optional `expect_exit`, `stdout_contains`, `stdout_not_contains`, `timeout` | Runs `cmd` with `shell=False` after substituting `{cwd}` and `{project_root}` (default `expect_exit: 0`, `timeout: 60`) |
 

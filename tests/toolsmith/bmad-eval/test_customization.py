@@ -97,6 +97,22 @@ class CustomizationTests(unittest.TestCase):
         self.assertEqual(result["executed"], 0)
         self.assertFalse((self.root / ".eval-results").exists())
 
+    def test_rendered_links_are_stable_and_follow_step_content(self):
+        write(self.skill / "SKILL.md", "render_skill.py")
+        write(self.skill / "workflow.md", "Read {{ rendered('steps/review.md') }}\n")
+        write(self.skill / "steps/review.md", "Review at {{ workflow.review }}\n")
+        edit = self.plan["candidate"]
+        self.plan["candidate"] = {"layers": "effective"}
+        view = self.evaluate("--inspect-only")["inspection"]
+        self.assertTrue(view["equivalent"])
+        self.assertEqual(view, self.evaluate("--inspect-only")["inspection"])
+        self.plan["candidate"] = edit
+        result = self.evaluate("--cases", str(self.cases), "--harness", str(self.harness))
+        self.assertTrue(result["inspection"]["render_changed"])
+        resumed = run("--resume", result["run_dir"])
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        self.assertEqual(json.loads(resumed.stdout)["rerun"], 0)
+
     def test_pair_uses_real_resolver_and_preserves_local_overrides(self):
         src = self.user.read_bytes()
         out = self.evaluate("--cases", str(self.cases), "--harness", str(self.harness), "--runs", "2")

@@ -21,7 +21,7 @@ A manual judge follows the same evidence contract. Return the verdict for import
 - `rubric`: list of atomic expectation strings graded independently.
 - `judge_guidance` *(optional)*: skill-specific taste criteria and human-labeled contrastive `PASS` / `MID` / `FAIL` exemplars loaded automatically from `judge.md` beside `--cases` (or passed via `--judge-guidance <file>`). Keeps `rubric[]` short and atomic while calibrating the judge against polished mediocrity and ungrounded hype.
 - `transcript_path`: path to the run transcript (JSONL events when emitted by the harness, plain text otherwise).
-- `artifacts_dir`: path to the case's `cwd/` workspace after the run.
+- Use `source_files` as evidence for factual claims and `workspace_files` to inspect deliverables. Leave a claim ungraded when its source is missing or truncated and no other evidence resolves it.
 - `grading_path`: path where `grading.json` is written.
 
 ## Process

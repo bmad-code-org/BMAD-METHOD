@@ -83,6 +83,7 @@ from eval_common import (  # noqa: E402
     has_parent_escape,
     inventory,
     is_machine_path,
+    judge_source,
     make_run_dir,
     read_json,
     resolve_harness,
@@ -156,6 +157,11 @@ def fixture_problems(files: list, project_root: Path, cases_dir: Path) -> list[s
     problems, dests = [], {}
     for raw in files or []:
         entry, to = fixture_entry(raw)
+        if isinstance(raw, dict) and "judge_source" in raw:
+            if not isinstance(raw["judge_source"], bool):
+                problems.append(f"{entry}: judge_source must be a boolean")
+            elif raw["judge_source"] and not judge_source(raw):
+                problems.append(f"{entry}: judge_source requires visible fixture paths outside _bmad/")
         if to is not None and (not entry or not to):
             problems.append(f"{raw}: a renamed fixture needs both `from` and `to`")
             continue
@@ -688,6 +694,8 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
 
     if read_only and any(c.get("turns") for c in cases):
         p.error("multi-turn cases need fresh workspaces, omit --read-only")
+    if read_only and any(judge_source(f) for c in cases for f in c.get("files") or []):
+        p.error("judge_source requires a captured workspace, omit --read-only")
     try:
         harness, harness_note = resolve_harness(project_root, args.harness, harness_name)
     except (ValueError, json.JSONDecodeError) as e:

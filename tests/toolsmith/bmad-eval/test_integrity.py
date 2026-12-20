@@ -65,6 +65,84 @@ class IntegrityTests(unittest.TestCase):
         self.assertEqual(len(list((folder / "grades").glob("*.json"))), 2)
         self.assertEqual(json.loads((folder / "grading.json").read_text(encoding="utf-8"))["summary"]["failed"], 1)
 
+    def test_file_unchanged_uses_captured_fixture_even_after_source_edits(self):
+        files = [{"from": "fixtures/notes.md", "to": "notes.md"}, {"from": "original.txt", "to": "made.txt"}]
+        checks = [
+            {"type": "file_unchanged", "path": "notes.md"},
+            {"type": "file_unchanged", "path": "made.txt", "fixture": "original.txt"},
+        ]
+        write(self.root / "original.txt", "original")
+        write(self.cases, json.dumps([dict(self.case, files=files, checks=checks, rubric=[])]))
+        root = self.start()
+        (self.root / "fixtures/notes.md").unlink()
+        write(self.root / "original.txt", self.case["input"])
+        graded = run_grader(str(root), "--tier0-only")
+        self.assertEqual(graded.returncode, 0, graded.stderr)
+        result = json.loads((root / "skill/QA_1/grading.json").read_text(encoding="utf-8"))
+        self.assertEqual([e["passed"] for e in result["expectations"]], [True, False])
+
+    def test_external_reference_edits_invalidate_grades(self):
+        checks = [{"type": "file_unchanged", "path": "made.txt", "fixture": "reference.txt"}]
+        write(self.cases, json.dumps([dict(self.case, checks=checks, rubric=[])]))
+        root = self.start()
+        for content, expected in [(self.case["input"], True), ("revised", False)]:
+            write(self.root / "reference.txt", content)
+            graded = run_grader(str(root), "--tier0-only", "--project-root", str(self.root))
+            self.assertEqual(graded.returncode, 0, graded.stderr)
+            result = json.loads((root / "skill/QA_1/grading.json").read_text(encoding="utf-8"))
+            self.assertIs(result["expectations"][0]["passed"], expected)
+
+    def test_only_approved_unchanged_notes_are_judge_sources(self):
+        files = [
+            {"from": "fixtures/notes.md", "to": "memo.md", "judge_source": True},
+            {"from": "fixtures/notes.md", "to": "made.txt", "judge_source": True},
+            "private.md",
+        ]
+        write(self.root / "private.md", "withheld")
+        write(self.cases, json.dumps([dict(self.case, files=files)]))
+        folder = self.start() / "skill/QA_1"
+        artifacts = grade_evals.collect_workspace_artifacts(folder)
+        prompt = grade_evals.build_judge_prompt(
+            case_id="QA 1",
+            run_status="ok",
+            prompt_input="brief",
+            rubric=self.case["rubric"],
+            summary={},
+            artifacts=artifacts,
+            grader_contract="",
+        )
+        for payload in (json.loads(prompt.split("## Case Evidence\n")[-1]), grade_evals._anonymized_output(folder)):
+            self.assertEqual([(f["path"], f["preview"]) for f in payload["source_files"]], [("memo.md", "fixture\n")])
+            outputs = [f["path"] for f in payload["workspace_files"]]
+            self.assertIn("made.txt", outputs)
+            self.assertNotIn("memo.md", outputs)
+            self.assertNotIn("withheld", json.dumps(payload))
+
+    def test_source_previews_share_the_deliverable_budget(self):
+        folder = self.root / "trial"
+        files = [{"from": "original.md", "to": "notes.md", "judge_source": True}]
+        write(folder / "case.json", json.dumps({"files": files}))
+        write(folder / "cwd/notes.md", "a" * 800)
+        write(folder / "before.json", json.dumps(grade_evals.inventory(folder / "cwd")))
+        write(folder / "cwd/out.md", "b" * 800)
+        previews = grade_evals.collect_workspace_artifacts(folder, max_total_chars=500)
+        self.assertEqual({f["path"] for f in previews}, {"notes.md", "out.md"})
+        self.assertTrue(all("truncated" in f["preview"] for f in previews))
+        self.assertLessEqual(sum(len(f["preview"]) for f in previews), 500)
+
+    def test_source_preview_requires_explicit_consent_and_captured_workspace(self):
+        entry = {"from": "fixtures/notes.md", "to": "memo.md", "judge_source": True}
+        for change, args in [
+            ({"judge_source": "yes"}, []),
+            ({"to": "_bmad/custom/demo.toml"}, []),
+            ({"to": ".agents/private.md"}, []),
+            ({}, ["--read-only"]),
+        ]:
+            write(self.cases, json.dumps([dict(self.case, files=[dict(entry, **change)])]))
+            result = run(*self.args, *args)
+            self.assertEqual(result.returncode, 2, result.stdout)
+            self.assertIn("judge_source", result.stderr)
+
     def test_missing_rep_and_changed_evidence_block_certification(self):
         self.case["rubric"] = []
         write(self.cases, json.dumps([self.case]))

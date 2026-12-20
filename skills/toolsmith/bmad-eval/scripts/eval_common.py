@@ -78,6 +78,19 @@ def file_digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def judge_source(entry: object) -> str | None:
+    """Only explicitly shared fixtures can supply source previews to judges."""
+    if not isinstance(entry, dict) or entry.get("judge_source") is not True:
+        return None
+    for field in ("from", "to"):
+        name = entry.get(field)
+        if not isinstance(name, str) or not name:
+            return None
+        if any(p.startswith(".") or p.casefold() == "_bmad" for p in Path(name).parts):
+            return None
+    return Path(entry["to"]).as_posix()
+
+
 def inventory(root: Path, *, skill: bool = False) -> dict[str, str]:
     """Snapshot regular files and link targets. Only the shipped tree excludes local runs and cases."""
     entries = {}

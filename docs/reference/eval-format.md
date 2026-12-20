@@ -36,18 +36,20 @@ Evals live outside the skill folder so installing a skill never copies them. `bm
 {
   "id": "create-1",
   "tier": "regression",
-  "input": "I want a brief for InsuLens, a claims-triage tool for mid-market insurers. Notes are in evals/insulens/files/memo.md",
+  "input": "I want a brief for InsuLens, a claims-triage tool for mid-market insurers. Notes are in memo.md",
   "checks": [
     { "type": "file_exists", "path": "brief.md" },
     { "type": "file_contains", "path": "brief.md", "pattern": "InsuLens" },
-    { "type": "file_unchanged", "path": "evals/insulens/files/memo.md", "fixture": "evals/insulens/files/memo.md" }
+    { "type": "file_unchanged", "path": "memo.md" }
   ],
   "rubric": [
     "brief.md frames the product for mid-market insurers using at least two specific findings from memo.md",
     "brief.md introduces no customer, metric, or capability claims absent from the input or memo.md"
   ],
   "state_prefix": null,
-  "files": ["evals/insulens/files/memo.md"]
+  "files": [
+    { "from": "evals/insulens/files/memo.md", "to": "memo.md", "judge_source": true }
+  ]
 }
 ```
 
@@ -65,6 +67,10 @@ Evals live outside the skill folder so installing a skill never copies them. `bm
 
 Each entry in `files` can be a relative path (from `--project-root` or the cases file's folder), a pinned GitHub file URL (`https://github.com/<owner>/<repo>/blob/<ref>/<path>`), or `{"from": "<path or GitHub URL>", "to": "<workspace-relative path>"}`. Rooted, drive-qualified, `~`, and `..` paths are rejected so cases stay portable, and duplicate destinations or missing fixtures fail fast before any case starts. Companion folders in `skills` must be relative paths containing a `SKILL.md` with unique folder names.
 
+When a judge needs to verify a claim, mark the approved `files` entry with `"judge_source": true` as in the example. Both ordinary and blind judges receive unchanged notes in `source_files`, separate from outputs in `workspace_files`. These previews share one budget. If a note changes during the trial, the judge sees the edit as output and loses the original preview. Use `file_unchanged` to catch edits.
+
+Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verify the captured file. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
+
 ### Tier-0 Deterministic Checks
 
 `grade_evals.py` runs `checks[]` in code before invoking any LLM judge. Every check accepts an optional `text` label for `grading.json`:
@@ -76,7 +82,7 @@ Each entry in `files` can be a relative path (from `--project-root` or the cases
 | `glob_not_exists` | `pattern` | Passes if no file under `cwd/` matches the glob |
 | `file_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` matches the literal string or regular expression |
 | `file_not_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` omits the literal string or regular expression |
-| `file_unchanged` | `path`, optional `fixture` | Passes if `cwd/<path>` is byte-identical to `fixture` (auto-resolves from `files[]` if omitted) |
+| `file_unchanged` | `path`, optional `fixture` | Checks the file against its digest at staging. Naming a different fixture compares against that file and invalidates cached grades when its contents change. |
 | `no_workspace_mutations` | Optional `allow_outputs` array | Requires a successful run and a clean mutation receipt or unchanged workspace. In a fresh workspace with a before snapshot, allow only new files matching declared paths such as `reports/*.md`. Overwrites and deletions fail. |
 | `command` | `cmd` (argv array), optional `expect_exit`, `stdout_contains`, `stdout_not_contains`, `timeout` | Runs `cmd` with `shell=False` after expanding `{cwd}` and `{project_root}` (default `expect_exit: 0`, `timeout: 60`) |
 
@@ -122,7 +128,7 @@ Use `allow_outputs` for expected new files only. Match one path component with `
 
 Values stay hidden by default. Add `--show-key workflow.review` to inspection to see that effective value locally on both sides. Omit it for shared reports.
 
-Inspection uses installed core scripts or `--core-scripts <trusted-folder>`. It reports sources, masked scalars, duplicate counts, warnings, changed keys and rendered differences. Equivalent resolved inputs skip execution. This does not verify direct readers or external services.
+Inspection uses installed core scripts or `--core-scripts <trusted-folder>`. It reports sources, masked scalars, duplicate counts, warnings and changed keys. It compares the rendered workflow and its Markdown steps by relative path, ignoring temporary directory names. Equivalent resolved inputs skip execution. Check direct readers and external services separately.
 
 - Each arm can select `shipped`, `team` or `effective`. Alternatively base a candidate on the control and specify `remove` or `set` entries at their source. A set requires `value`. Missing parent tables are created for a supported setting. Use zero-based indices in keys such as `rules.0.workflow.review`.
 - Scopes are `project-team`, `project-personal`, `workspace-team` and `workspace-personal`. Select the real skill filename or matching rules file. For rule comparisons use `siblings` with relative skill folder paths to inspect other affected skills.

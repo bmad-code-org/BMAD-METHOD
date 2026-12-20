@@ -18,7 +18,7 @@ uv run "{skill-root}/scripts/grade_evals.py" \
 
 LLM judges exhibit position bias, often preferring whichever candidate appears first. Every case runs twice in swapped order to cancel that bias:
 
-1. **Anonymize both arms:** Strip config names (`skill`, `bare`, `variant`), file paths revealing origin, and skill-run metadata. Present only the case `input`, any shared `rubric` criteria as evaluation dimensions, and the two anonymized deliverables (`Output A` and `Output B`).
+1. **Anonymize both arms.** Strip config names, identifying paths and run metadata. Compare the two outputs on the same input and rubric. Check claims against approved `source_files` and give neither output credit for the supplied notes.
 2. **Swap positions:** Run Pass 1 presenting `(A, B)` and Pass 2 presenting `(B, A)` with identical instructions and zero shared state between passes.
 3. **Cite evidence before picking a winner:** On each pass, write concrete comparative `evidence` referencing both outputs before setting `winner` (`"A"`, `"B"`, or `"tie"`). Ignore length, formatting flourish, or verbosity when substance ties.
 4. **Reconcile both passes:**

@@ -75,6 +75,7 @@ from eval_common import (  # noqa: E402
     inventory,
     is_inside_cwd_subdir,
     is_machine_path,
+    judge_source,
     make_home,
     planned_attempts,
     read_json,
@@ -454,19 +455,6 @@ def _resolve_fixture_path(
     return None
 
 
-def _fixture_for_workspace_path(case_data: dict, workspace_rel: str) -> str | None:
-    target_posix = Path(workspace_rel).as_posix()
-    for entry in case_data.get("files") or []:
-        if isinstance(entry, dict):
-            dest = str(entry.get("to") or entry.get("from") or "")
-            if dest and Path(dest).as_posix() == target_posix:
-                src = entry.get("from")
-                return str(src) if src else None
-        elif isinstance(entry, str) and Path(entry).as_posix() == target_posix:
-            return entry
-    return None
-
-
 def _staged_fixture_destinations(case_data: dict) -> dict[str, str]:
     """Map workspace-relative posix paths of staged `files[]` to their source path strings."""
     out: dict[str, str] = {}
@@ -484,6 +472,22 @@ def _staged_fixture_destinations(case_data: dict) -> dict[str, str]:
             else:
                 out[Path(entry).as_posix()] = entry
     return out
+
+
+def _fixture_baseline(check, case_data, case_dir, project_root, cases_dir) -> tuple[str, str | None]:
+    """Bind both the verdict and grade cache to the same reference bytes."""
+    rel = Path(check["path"]).as_posix()
+    staged = _staged_fixture_destinations(case_data).get(rel)
+    reference = check.get("fixture") or staged
+    if not reference:
+        return "", None
+    if staged and Path(reference) == Path(staged):
+        before = case_dir / "before.json"
+        if before.exists() or not (case_dir / "cwd").is_dir():
+            return staged, _safe_read_json_dict(before).get(rel)
+    # A separate expected file, or an older attempt without a snapshot.
+    path = _resolve_fixture_path(reference, project_root=project_root, cases_dir=cases_dir)
+    return reference, file_digest(path) if path else None
 
 
 def _match_glob_parts(path_parts: tuple[str, ...], pat_parts: tuple[str, ...]) -> bool:
@@ -532,6 +536,7 @@ def run_tier0_check(
     default_timeout: int = 60,
     extra_ignore_prefixes: tuple[str, ...] = (),
     verification_copy: bool = False,
+    fixture_baseline: tuple[str, str | None] | None = None,
 ) -> dict[str, object]:
     """Execute one validated Tier-0 deterministic check and return an evidence-first expectation."""
     label = _check_label(check)
@@ -651,50 +656,36 @@ def run_tier0_check(
         return _tier0_result(label, f"{rel} does not contain {pattern!r}", True)
 
     if ctype == "file_unchanged":
-        rel = str(check["path"])
-        fixture_rel = str(check["fixture"]) if check.get("fixture") else _fixture_for_workspace_path(case_data, rel)
+        rel = Path(check["path"]).as_posix()
+        fixture_rel, expected = fixture_baseline or _fixture_baseline(
+            check, case_data, case_dir, project_root, cases_dir
+        )
         if not fixture_rel:
             return _tier0_result(
                 label, f"No 'fixture' specified and {rel!r} not found in case files[] to compare against", False
             )
-        fixture_path = _resolve_fixture_path(fixture_rel, project_root=project_root, cases_dir=cases_dir)
-        if fixture_path is None:
-            return _tier0_result(label, f"Reference fixture not found: {fixture_rel}", False)
+        if not cwd_dir.is_dir():
+            muts = timing.get("workspace_mutations")
+            if (
+                timing.get("status") == "ok"
+                and isinstance(muts, list)
+                and not any(isinstance(m, str) and m.startswith("<") for m in muts)
+                and rel not in muts
+                and _staged_fixture_destinations(case_data).get(rel) == fixture_rel
+            ):
+                return _tier0_result(label, f"Read-only run reported no mutation of staged {rel}", True)
+            return _tier0_result(label, f"No captured file to compare with {fixture_rel}", False)
+        if not expected:
+            return _tier0_result(label, f"Missing reference digest for {fixture_rel}", False)
         try:
             target = contained(cwd_dir, rel)
         except ValueError as err:
             return _tier0_result(label, str(err), False)
-        expected_bytes = fixture_path.read_bytes()
-        if cwd_dir.is_dir() and target.is_file():
-            actual_bytes = target.read_bytes()
-            if actual_bytes == expected_bytes:
-                return _tier0_result(
-                    label, f"{rel} is byte-identical to {fixture_rel} ({len(actual_bytes)} bytes)", True
-                )
-            return _tier0_result(
-                label,
-                f"{rel} was modified compared to {fixture_rel} (got {len(actual_bytes)} bytes, expected {len(expected_bytes)} bytes)",
-                False,
-            )
-        rel_posix = Path(rel).as_posix()
-        muts = timing.get("workspace_mutations")
-        staged = _staged_fixture_destinations(case_data)
-        if (
-            isinstance(muts, list)
-            and timing.get("status") == "ok"
-            and not any(isinstance(m, str) and m.startswith("<") for m in muts)
-            and rel_posix in staged
-            and rel_posix not in muts
-        ):
-            staged_src = staged[rel_posix]
-            staged_src_path = _resolve_fixture_path(staged_src, project_root=project_root, cases_dir=cases_dir)
-            if staged_src_path is None or staged_src_path.read_bytes() == expected_bytes:
-                return _tier0_result(
-                    label,
-                    f"Read-only run reported status=ok and staged {rel_posix} was absent from workspace_mutations",
-                    True,
-                )
-        return _tier0_result(label, f"{rel} not found in cwd/", False)
+        if not target.is_file() or target != cwd_dir.resolve() / rel:
+            return _tier0_result(label, f"{rel} is missing or linked in cwd/", False)
+        if file_digest(target) == expected:
+            return _tier0_result(label, f"{rel} is byte-identical to {fixture_rel}", True)
+        return _tier0_result(label, f"{rel} was modified compared to {fixture_rel}", False)
 
     if ctype == "no_workspace_mutations":
         if not timing:
@@ -949,6 +940,9 @@ def collect_workspace_artifacts(
 
     ignore_prefixes = (*IGNORE_PREFIXES, *extra_ignore_prefixes)
     before = _safe_read_json_dict(case_dir / "before.json")
+    entries = _safe_read_json_dict(case_dir / "case.json").get("files") or []
+    approved = {dest for entry in entries if (dest := judge_source(entry))}
+    sources = set()
     candidates: list[tuple[int, str, Path, int, bool]] = []
     for path in cwd_dir.rglob("*"):
         if path.is_symlink():
@@ -966,13 +960,15 @@ def collect_workspace_artifacts(
             size = resolved_path.stat().st_size
         except OSError:
             continue
-        if before.get(rel) == file_digest(resolved_path):
-            continue
+        if rel in before and before[rel] == file_digest(resolved_path):
+            if rel not in approved:
+                continue
+            sources.add(rel)
         in_noise_dir = any(part in NOISE_DIR_PARTS for part in Path(rel).parts[:-1])
         is_binary = resolved_path.suffix.lower() in BINARY_ARTIFACT_EXTS or (
             not in_noise_dir and _has_nul_byte(resolved_path)
         )
-        prio = _artifact_priority(rel, resolved_path, is_binary=is_binary)
+        prio = 0 if rel in sources and not is_binary else _artifact_priority(rel, resolved_path, is_binary=is_binary)
         candidates.append((prio, rel, resolved_path, size, is_binary))
 
     candidates.sort(key=lambda item: (item[0], item[1]))
@@ -1026,7 +1022,17 @@ def collect_workspace_artifacts(
         else:
             preview = _truncate_head_tail(str(text), caps[idx])
         artifacts.append({"path": rel, "bytes": size, "preview": preview})
+        if rel in sources:
+            artifacts[-1]["source"] = True
     return artifacts
+
+
+def _judge_files(artifacts: list[dict]) -> dict:
+    """Separate source evidence from work products after sharing the preview budget."""
+    return {
+        "source_files": [f for f in artifacts if f.get("source")],
+        "workspace_files": [f for f in artifacts if not f.get("source")],
+    }
 
 
 def _load_contract(path: Path, fallback: str) -> str:
@@ -1192,7 +1198,7 @@ def build_judge_prompt(
         "input": prompt_input,
         "rubric": rubric,
         "tool_calls": summary.get("tool_calls", []),
-        "workspace_files": artifacts,
+        **_judge_files(artifacts),
         "turns": summary.get("turns", []),
         "final_response": summary.get("final_response", ""),
     }
@@ -1448,6 +1454,11 @@ def grade_attempt_dir(
     ):
         raise ValueError("execution inputs changed. Start a new run.")
     evidence = evidence_id(attempt_dir)
+    baselines = {
+        i: _fixture_baseline(chk, merged_case, attempt_dir, project_root, cases_dir)
+        for i, chk in enumerate(checks)
+        if chk.get("type") == "file_unchanged"
+    }
     policy = digest(
         [
             grader_contract,
@@ -1456,6 +1467,7 @@ def grade_attempt_dir(
             tier2_backend,
             confidence_threshold,
             timeout,
+            baselines,
             file_digest(Path(__file__)),
             file_digest(SCRIPT_DIR / "eval_common.py"),
         ]
@@ -1498,8 +1510,9 @@ def grade_attempt_dir(
             cases_dir=cases_dir,
             default_timeout=min(timeout, 60),
             extra_ignore_prefixes=extra_ignore_prefixes,
+            fixture_baseline=baselines.get(i),
         )
-        for chk in checks
+        for i, chk in enumerate(checks)
     ]
 
     llm_exps: list[dict[str, object]] = []
@@ -1778,14 +1791,12 @@ def _anonymized_output(attempt_dir: Path, *, extra_ignore_prefixes: tuple[str, .
         attempt_dir, extra_ignore_prefixes=(*extra_ignore_prefixes, "_bmad/custom/", "_bmad/memory/", "_bmad/render/")
     )
     staged = _staged_fixture_destinations(_safe_read_json_dict(attempt_dir / "case.json"))
+    captured = (attempt_dir / "before.json").is_file()
+    previews = [{**f, "preview": scrub(f["preview"])} for f in files if captured or f["path"] not in staged]
     return {
         "final_response": scrub(tx.get("final_response", "")),
         "turns": [{"user": t["user"], "assistant": scrub(t["assistant"])} for t in tx.get("turns", [])],
-        "workspace_files": [
-            {**f, "preview": scrub(f["preview"])}
-            for f in files
-            if (attempt_dir / "before.json").exists() or f["path"] not in staged
-        ],
+        **_judge_files(previews),
     }
 
 
