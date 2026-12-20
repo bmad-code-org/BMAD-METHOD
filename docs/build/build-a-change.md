@@ -90,7 +90,7 @@ Every `BUILD`, `ORCHESTRATE`, `DEBUG`, and `REFACTOR` run executes repo checks a
 - **Unresolved failures:** If verification checks still fail on an unresolved root cause after fixing, Amelia stops and reports the failure (recording `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` in non-interactive runs).
 - **Orchestrated builds (`ORCHESTRATE` / `workflow.orchestrator`):** Pass `orchestrate` (or set `orchestrator = true`) — interactively or in `auto` mode — for a large story, multi-story sequence, or epic so Amelia keeps parent context small as a conductor (`references/build-orchestrated.md`) — delegating exploration, depth-1 workers (`interactive=false`, `orchestrator=false`, `review=none`) in isolated worktrees with a merger subagent on independent DAG frontiers when `commit=local` (running tightly coupled items sequentially on the integration branch, and `commit=none` or `NO_VCS` runs sequentially or soft-resetting merged worktrees), and post-review fixes while tracking live progress for compaction-safe resume and rolled-up AC proof in `<stem>-result.md` (or `epic-<slug>-result.md`) kept for `bmad-retrospective`. On multi-item runs, `low`/`medium` review runs once over the integration branch; `high` runs per-item pre-merge gates plus a final whole-branch review.
 
-For a standalone review of a PR, another branch, or an extra pass, see [Review a Change](review-a-change.md).
+For an independent check, give [`bmad-code-review`](review-a-change.md) the result file, branch, or PR. It has its own depth and fix settings.
 
 ### 6. Result File, Commit, and Inspect
 
@@ -136,7 +136,7 @@ Bigger features become an ordered chain of builds, one per story. Use `bmad-agen
 | --- | --- | --- |
 | `bmad-agent-dev` (`BUILD` / `ORCHESTRATE`) | Draft a quick spec when needed, build directly or orchestrate a large story or epic, triage PR comments, verify, and review interactively or in `auto` mode | `spec-<slug>.md` (when drafted), code, tests, `<slug>-result.md` / `epic-<slug>-result.md`, local commit |
 | `bmad-agent-dev` (`DEBUG` / `REFACTOR` / `SIMPLIFY` / `TEST`) | Repro-first root-cause debugging (`DEBUG`), green-baseline refactoring (`REFACTOR`), post-build diff cleanup (`SIMPLIFY`), and black-box E2E/API test authoring (`TEST`) | Verified fixes, clean diffs, black-box E2E tests |
-| `bmad-code-review` | Review any PR, branch, commit, diff, files, or ticket at `low`, `medium`, or `high` depth ([Review a Change](./review-a-change.md)) | Triaged findings, `## Code Review` record, optional fixes or handoff |
+| `bmad-code-review` | [Review a change](./review-a-change.md) or audit existing code | Findings in chat or under `## Code Review` in a linked result or plan, plus optional fixes or a handoff |
 | `bmad-walkthrough` | Walk through a commit, PR, file, or directory step by step ([Walk Through a Change](./walk-through-a-change.md)) | Guided walkthrough and optional notes |
 | `bmad-agent-po` | Replan after a mid-flight scope change ([Learn and Adjust](../learn/learn-and-adjust.md#a-change-mid-flight)) | Updated requirements and stories |
 | `bmad-retrospective` | Improve automated checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, and lean `AGENTS.md` from any session, branch, or epic ([Finish an Epic](../learn/finish-an-epic.md)) | Approved check/doc diffs; compact epic retro & verdict |

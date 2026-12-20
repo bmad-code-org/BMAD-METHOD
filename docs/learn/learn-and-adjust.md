@@ -88,7 +88,9 @@ Then you bring the update to Sofia:
 
 ## Follow-Up Findings
 
-`bmad-agent-dev` builds fix verified in-scope defects right away; standalone `bmad-code-review` either applies verified fixes (`fixes=apply`, with an interactive option to leave patch findings as action items when a result/plan file exists) or hands patch findings off as action items (`fixes=handoff`). When an interactive `bmad-agent-dev` run surfaces out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas), Amelia lists them at the end without interrupting mid-build and asks whether to tackle any next, append them to `deferred-work.md`, or ignore them (`auto` appends real ones to `deferred-work.md` and lists them under `Follow-ups:`). Standalone `bmad-code-review` records deferred items under `## Code Review` on result files or legacy plans and appends `[Review][Defer]` entries to `deferred-work.md`.
+Amelia fixes verified in-scope defects during a build. At the end of an interactive run, she asks which other findings to tackle next, append to `deferred-work.md`, or ignore. In `auto` mode she records follow-ups in that file and lists them under `Follow-ups:`.
+
+[Standalone code review](../build/review-a-change.md) separates clear patches from decisions and deferred work. Look for `[Review][Defer]` in the linked result or legacy plan and the supporting evidence in `deferred-work.md`. For an unconfirmed risk, run the suggested check before opening a ticket.
 
 Nothing turns a follow-up into a ticket automatically. When a follow-up matters, ask Sofia (`bmad-agent-po`) to file it in `backlog/` or fold it into the next epic; leave minor noise out of disk state.
 
