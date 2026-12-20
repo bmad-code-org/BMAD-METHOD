@@ -1,6 +1,6 @@
 ---
 name: bmad-code-review
-description: 'Review changes or existing code at low, medium, or high depth for defects, quality and duplication, doc/contract drift, security risks, and test gaps with live-code verification. Use when the user says "run code review", "review this PR", "review this branch", "review this diff", "audit this service", "review this codebase", or "review this code". Not for built-in dev review (bmad-agent-dev), guided walkthroughs (bmad-walkthrough), doc review (bmad-review), retrospectives (bmad-retrospective), AGENTS.md setup or audit (bmad-project-context), or codebase agentic-readiness diagnosis (bmad-agent-architect).'
+description: 'Review changes or existing code at low, medium, or high depth for defects, quality and duplication, doc/contract drift, security risks, and test gaps with live-code verification. Use when the user says "run code review", "review this PR", "review this branch", "review this diff", "review these files", "review this result file", "audit this service", "review this codebase", or "review this code". Not for built-in dev review (bmad-agent-dev), guided walkthroughs (bmad-walkthrough), doc review (bmad-review), retrospectives (bmad-retrospective), AGENTS.md setup or audit (bmad-project-context), or codebase agentic-readiness diagnosis (bmad-agent-architect).'
 ---
 
 Run the command below once without changing the working directory.

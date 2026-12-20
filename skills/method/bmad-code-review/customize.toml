@@ -81,8 +81,8 @@ model = ""
 
 # Medium/high lenses are baseline perspectives (merge by `id`; `instruction = ""` disables
 # one; optional `when` gates execution). Dispatchers may shard them across `clusters[]`
-# or add domain/seam subagents. Custom entries may launch subagents or run CLI reviewers
-# (e.g. Semgrep, Codex) using {review_root}, {diff_file}, {manifest_file}, {claims_file},
+# or add domain/seam subagents. Custom entries may launch subagents or run external CLI reviewers
+# (e.g. static analyzers or review CLIs) using {review_root}, {diff_file}, {manifest_file}, {claims_file},
 # {intent_file}, {plan_file}, {ticket_file}, {pr_threads_file}, {focus_directive},
 # {prior_review_file}, `rule_files`, and {project-root}.
 [[workflow.medium_lenses]]
