@@ -87,6 +87,13 @@ class ConvertCasesTest(unittest.TestCase):
         self.assertEqual(back["evals"][0]["id"], "create-1")
         self.assertEqual(back["evals"][0]["expected_output"], "")
 
+    def test_shared_rubric_is_refused_rather_than_dropped(self):
+        cases_path = self.tmp / "cases.json"
+        cases_path.write_text(json.dumps([{"id": "c", "input": "x", "rubric_from": "prd.yaml"}]), encoding="utf-8")
+        proc = run(str(cases_path), "--to", "skill-creator")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("rubric_from", proc.stderr)
+
     def test_rejects_runner_input_toward_runner(self):
         bad = self.tmp / "cases.json"
         bad.write_text("[]", encoding="utf-8")

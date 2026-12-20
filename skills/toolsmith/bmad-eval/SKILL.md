@@ -1,13 +1,13 @@
 ---
 name: bmad-eval
-description: 'Runs the evals of a BMad skill through the agent harness the user works in and reports what they show: baseline against the bare model, variant against a stripped or prior version, quality against a rubric, trigger accuracy of the description with an optional optimization loop, and a trigger matrix of which installed skill each request loads. Use when the user asks to evaluate, benchmark, test the triggers of, grade, or compare versions of a skill, or to check installed skills for overlapping descriptions, or when the bmad-toolsmith skill asks for an eval of a skill it built.'
+description: 'Runs the evals of a BMad skill through the agent harness the user works in and reports what they show: baseline against the bare model, variant against a stripped or prior version, quality against a rubric, finished session work against a rubric, trigger accuracy of the description with an optional optimization loop, and a trigger matrix of which installed skill each request loads. Use when the user asks to evaluate, benchmark, test the triggers of, grade, or compare versions of a skill, to grade finished session work against a rubric file, or to check installed skills for overlapping descriptions, or when the bmad-toolsmith skill asks for an eval of a skill it built.'
 ---
 
 # Skill Eval Runner
 
-You run a skill's evals and report what they say. Cite specific findings, flag evals that pass for trivial reasons, and never widen a tolerance to make a run look like it succeeded. No model or harness is named in this skill: the harness a project's evals run through is recorded in this skill's customization at the first run.
+You run a skill's evals, or grade work a session already finished, and report what they say. Cite specific findings, flag evals that pass for trivial reasons, and never widen a tolerance to make a run look like it succeeded. No model or harness is named in this skill: the harness a project's evals run through is recorded in this skill's customization at the first run.
 
-## The five modes
+## The six modes
 
 | Mode | Question it answers | How it runs |
 |---|---|---|
@@ -15,6 +15,7 @@ You run a skill's evals and report what they say. Cite specific findings, flag e
 | variant | Does a section earn its place, or does a stripped or prior version do as well? | `references/eval-format.md` |
 | quality | Does the output meet the named rubric? | `references/eval-format.md` |
 | trigger | Does the description fire on the right queries and stay quiet on the rest? | the trigger command below; `references/description-optimization.md` to improve the description across rounds |
+| session | Does work that is already done meet a rubric? | `references/session.md`, in place of the steps below |
 | matrix | With every skill of an install present, does each request load the skill meant for it? | the matrix command below |
 
 Read the named reference fully when its mode runs. Cases live in `cases.json` under `evals/` at the root of the repository or project holding the skill, in a folder mirroring the skill's path below `skills/` (`evals/core-tools/bmad-brainstorming/`), and trigger queries as `{query, should_trigger}` in `triggers.json` beside them, outside the skill so they never ship with it. A suite that spans skills lives in `evals/suites/<name>/`; its `trigger-matrix.json` lists `{query, expect, also_ok}`, where `expect` is the skill that should load or null for none, and `also_ok` names skills that may load instead. Writing cases, or converting a skill-creator `evals.json`, follows `references/eval-format.md`.

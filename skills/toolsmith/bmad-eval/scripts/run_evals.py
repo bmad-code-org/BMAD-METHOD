@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
 """Run eval cases through the recorded harness.
 
-A case is `input + rubric + optional state_prefix + optional files + optional skills`. Each file is
+A case is `input + rubric + optional rubric_from + optional state_prefix + optional files + optional skills`. Each file is
 a path relative to the project root or the cases file, or a GitHub file URL pinned to a ref, or
 `{"from": <either>, "to": <workspace path>}` to stage it under another name; absolute paths are
 refused and a missing fixture stops the run before it starts. `skills` lists skill folders staged
-beside the skill under test, for a skill that hands work to another; the bare config gets none. For each case and
+beside the skill under test, for a skill that hands work to another; the bare config gets none.
+`rubric_from` names a shared rubric file (see rubric.py), whose checks go ahead of the case's own in
+the recorded case.json; it is never staged, and a missing or unreadable one stops the run. For each case and
 config the runner makes a clean room outside the project, copies the skill under test into
 the folder the harness reads skills from, stages the fixtures, runs the harness command once
 from the workspace, and records what it printed with timing and token usage. Grading happens
@@ -38,7 +41,7 @@ Usage:
     [--workers N] [--label NAME] [--quiet]
 
 CASES.json is a list of cases or {"cases": [...]}. Each case:
-  {"id": "...", "input": "...", "rubric": [...], "state_prefix": "..."?, "files": ["..." | {"from", "to"}]?,
+  {"id": "...", "input": "...", "rubric": [...], "rubric_from": "..."?, "state_prefix": "..."?, "files": ["..." | {"from", "to"}]?,
    "skills": ["<skill folder>"]?}
 
 Exit 0 when every run completed, 1 when any run errored or timed out or the command was
@@ -51,6 +54,7 @@ import argparse
 import contextlib
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -77,6 +81,7 @@ from eval_common import (
     utc_now_iso,
     write_json,
 )
+from rubric import load_rubric, reject_duplicates
 
 FAILURE_STATUSES = ("error", "timeout", "exception", "harness-missing")
 
@@ -90,13 +95,24 @@ def stage_skill(skill_path: Path, cwd: Path, skills_subdir: str) -> Path:
     the other cases. A skill's own `evals/` and `.eval-results/` stay behind, so the run never sees its rubric or earlier reports.
     """
     dest = cwd / skills_subdir / skill_path.name
-    skip = shutil.ignore_patterns("__pycache__", ".git", RESULTS_DIR)
-
-    def ignore(folder: str, names: list[str]) -> set[str]:
-        return skip(folder, names) | ({"evals"} if Path(folder) == skill_path else set())
-
-    shutil.copytree(skill_path, dest, dirs_exist_ok=True, ignore=ignore)
+    shutil.copytree(skill_path, dest, dirs_exist_ok=True, ignore=lambda f, n: unstaged_names(skill_path, f, n))
     return dest
+
+
+def unstaged_names(skill_path: Path, folder: str, names: list[str]) -> set[str]:
+    """The entries of one skill folder that staging leaves behind."""
+    skip = shutil.ignore_patterns("__pycache__", ".git", RESULTS_DIR)
+    return skip(folder, names) | ({"evals"} if Path(folder) == skill_path else set())
+
+
+def staged_sources(skill_path: Path) -> set[Path]:
+    """Every file staging copies for a skill, as its real path: a link is copied as what it points at."""
+    found: set[Path] = set()
+    for folder, dirs, files in os.walk(skill_path, followlinks=True):
+        left = unstaged_names(skill_path, folder, [*dirs, *files])
+        dirs[:] = [d for d in dirs if d not in left]
+        found.update((Path(folder) / f).resolve() for f in files if f not in left)
+    return found
 
 
 GITHUB_FILE = re.compile(r"^https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/blob/(?P<ref>[^/]+)/(?P<path>.+)$")
@@ -219,6 +235,30 @@ def companion_skills(
     return found, problems
 
 
+def with_shared_rubric(case: dict, project_root: Path, cases_dir: Path, skills: list[Path]) -> dict:
+    """The case with its `rubric_from` checks ahead of its own, and the file they came from.
+
+    ValueError when the file is missing or unreadable, or when staging would show it to the agent under test.
+    """
+    entry = case.get("rubric_from")
+    if entry is None:
+        return case
+    if not isinstance(entry, str) or not entry or is_machine_path(entry):
+        raise ValueError(f"rubric_from {entry!r} must be a path relative to the project root or the cases file")
+    path = next((p for root in (project_root, cases_dir) if (p := (root / entry).resolve()).is_file()), None)
+    if path is None:
+        raise ValueError(f"rubric_from {entry}: not found under {project_root} or {cases_dir}")
+    staged = {
+        (root / fixture_entry(f)[0]).resolve() for f in case.get("files") or [] for root in (project_root, cases_dir)
+    }
+    if path in staged or any(path in staged_sources(s) for s in skills):
+        raise ValueError(f"rubric_from {entry}: staged into the workspace, where the agent under test would read it")
+    checks, source = load_rubric(path)
+    own = [c.strip() if isinstance(c, str) else c for c in case.get("rubric") or []]
+    merged = reject_duplicates([*checks, *own], f"rubric_from {entry}")
+    return {**case, "rubric": merged, "rubric_from": {**source, "path": entry}}
+
+
 def stage_fixtures(fixtures: list[tuple[Path, str]], cwd: Path) -> None:
     for src, dest_rel in fixtures:
         dest = contained(cwd, dest_rel)
@@ -281,6 +321,7 @@ def run_case(
             "config": config,
             "status": status,
             "case_dir": str(case_dir.relative_to(run_dir)),
+            **({"rubric_from": case["rubric_from"]} if case.get("rubric_from") else {}),
             **extra,
         }
 
@@ -440,6 +481,18 @@ def main(argv: list[str] | None = None) -> int:
     ]
     if problems:
         print("fixtures cannot be staged:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 2
+
+    rubric_problems = []
+    for i, c in enumerate(cases):
+        staged_skills = [s for s in (skill_path, variant_path, *companions[id(c)][0]) if s]
+        try:
+            cases[i] = with_shared_rubric(c, fixture_root, cases_file.parent, staged_skills)
+        except ValueError as e:
+            rubric_problems.append(f"case {c.get('id')}: {e}")
+        companions[id(cases[i])] = companions[id(c)]
+    if rubric_problems:
+        print("shared rubrics cannot be used:\n  " + "\n  ".join(rubric_problems), file=sys.stderr)
         return 2
 
     run_id, run_dir = make_run_dir(

@@ -114,7 +114,10 @@ def _load_grading_or_missing(run_folder: Path) -> dict[str, object]:
         try:
             data = json.loads(grading_path.read_text(encoding="utf-8"))
             if isinstance(data, dict) and isinstance(data.get("expectations"), list):
-                return data
+                # `"passed": null` is not applicable: neither a pass nor a fail. A missing verdict still fails.
+                exps = [e for e in data["expectations"] if not (isinstance(e, dict) and e.get("passed", False) is None)]
+                # Every check not applicable is its own state: there was nothing to pass or fail.
+                return {**data, "expectations": exps, "not_applicable": bool(data["expectations"]) and not exps}
         except json.JSONDecodeError:
             pass
     return {
@@ -152,6 +155,7 @@ def collect_run_records(run_dir: Path) -> list[dict[str, object]]:
                 "run": run_label,
                 "config": config_name,
                 "expectations": grading.get("expectations", []),
+                "not_applicable": bool(grading.get("not_applicable")),
                 "duration_ms": _extract_duration_ms(timing),
                 "tokens": tok,
             }
@@ -172,6 +176,7 @@ def summarize_models(
         by_suite: dict[str, dict[str, object]] = defaultdict(
             lambda: {
                 "runs": 0,
+                "not_applicable": 0,
                 "runs_all_passed": 0,
                 "correct_pass": 0,
                 "correct_total": 0,
@@ -189,6 +194,9 @@ def summarize_models(
             if sid not in suite_order:
                 suite_order.append(sid)
             bucket = by_suite[sid]
+            if rec.get("not_applicable"):
+                bucket["not_applicable"] += 1
+                continue
             bucket["runs"] += 1
 
             exps = rec["expectations"] if isinstance(rec["expectations"], list) else []
@@ -221,7 +229,7 @@ def summarize_models(
 
         suite_summaries: dict[str, dict[str, object]] = {}
         flaky_or_failing: list[dict[str, object]] = []
-        tot_runs = tot_passed = tot_c_pass = tot_c = tot_l_pass = tot_l = 0
+        tot_runs = tot_na = tot_passed = tot_c_pass = tot_c = tot_l_pass = tot_l = 0
         all_durations: list[float] = []
         all_tokens: list[float] = []
 
@@ -230,6 +238,7 @@ def summarize_models(
             if not b:
                 continue
             tot_runs += b["runs"]
+            tot_na += b["not_applicable"]
             tot_passed += b["runs_all_passed"]
             tot_c_pass += b["correct_pass"]
             tot_c += b["correct_total"]
@@ -240,6 +249,7 @@ def summarize_models(
 
             suite_summaries[sid] = {
                 "runs": b["runs"],
+                "not_applicable": b["not_applicable"],
                 "run_pass_rate": round(b["runs_all_passed"] / b["runs"], 4) if b["runs"] else 0.0,
                 "correct_pass_rate": round(b["correct_pass"] / b["correct_total"], 4) if b["correct_total"] else 0.0,
                 "lean_pass_rate": round(b["lean_pass"] / b["lean_total"], 4) if b["lean_total"] else 0.0,
@@ -263,6 +273,7 @@ def summarize_models(
         models_out[label] = {
             "overall": {
                 "runs": tot_runs,
+                "not_applicable": tot_na,
                 "run_pass_rate": round(tot_passed / tot_runs, 4) if tot_runs else 0.0,
                 "correct_pass_rate": round(tot_c_pass / tot_c, 4) if tot_c else 0.0,
                 "lean_pass_rate": round(tot_l_pass / tot_l, 4) if tot_l else 0.0,
@@ -332,7 +343,8 @@ def collect_review_cases(
             ]
             correct_exps = [e for e in exps if e["kind"] == "correctness"]
             lean_exps = [e for e in exps if e["kind"] == "leanness"]
-            passed = bool(exps) and all(bool(e.get("passed")) for e in exps)
+            not_applicable = bool(grading.get("not_applicable"))
+            passed = not_applicable or (bool(exps) and all(bool(e.get("passed")) for e in exps))
             correct_passed = all(bool(e.get("passed")) for e in correct_exps) if correct_exps else True
             lean_passed = all(bool(e.get("passed")) for e in lean_exps) if lean_exps else True
             tokens = _extract_tokens(timing, tx)
@@ -349,6 +361,7 @@ def collect_review_cases(
                 {
                     "run": run_label,
                     "passed": passed,
+                    "not_applicable": not_applicable,
                     "correct_passed": correct_passed,
                     "lean_passed": lean_passed,
                     "judge_model": str(grading.get("judge_model") or ""),
@@ -442,6 +455,9 @@ def render_markdown(summary: dict[str, object]) -> str:
                 f"- **{label}** `{item['suite']}/{item['case_id']}` ({item['passed_runs']}/{item['total_runs']}): {reasons}"
             )
     total_runs = sum(int(d["overall"]["runs"]) for d in models.values())
+    not_applicable = sum(int(d["overall"]["not_applicable"]) for d in models.values())
+    if not_applicable:
+        lines.append(f"- Not applicable, left out of the rates: {not_applicable} run(s) where no check applied.")
     if total_runs == 0:
         lines.append("- No graded runs found.")
     elif not any_fail:
@@ -475,6 +491,8 @@ def _format_case_markdown(case: dict[str, object]) -> list[str]:
     for model_label, trials in case["models"].items():
         for t in trials:
             acc = "ACCURATE" if t.get("correct_passed", t["passed"]) else "INCORRECT"
+            if t.get("not_applicable"):
+                acc = "NOT APPLICABLE"
             lean = "LEAN" if t.get("lean_passed", True) else "VERBOSE"
             dur = f"{t['duration_ms']}ms" if t["duration_ms"] is not None else "-"
             tok = f"{t['tokens']} tok" if t["tokens"] is not None else "-"
@@ -758,7 +776,7 @@ function renderCases() {
         <div class="trial-hdr">
           <div><strong>${esc(m)}</strong> <code>${esc(t.run)}</code></div>
           <div>
-            <span class="pill ${accOk ? "pass" : "fail"}">${accOk ? "ACCURATE" : "INCORRECT"}</span>
+            <span class="pill ${t.not_applicable ? "warn" : (accOk ? "pass" : "fail")}">${t.not_applicable ? "NOT APPLICABLE" : (accOk ? "ACCURATE" : "INCORRECT")}</span>
             <span class="pill ${leanOk ? "pass" : "warn"}">${leanOk ? "LEAN" : "VERBOSE"}</span>
           </div>
         </div>
