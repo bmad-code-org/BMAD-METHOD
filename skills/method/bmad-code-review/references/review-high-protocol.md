@@ -18,7 +18,7 @@ Emit your report as plain text in your final response instead of calling any hos
     - Lateral siblings (peer implementations, adapters, route groups, or parsers sharing an invariant).
   - **Existing-code reuse:** Search `{review_root}` whenever new or audited functions, types, components, or data-access paths mirror logic already implemented elsewhere in the repository — or handleable through a minor tweak to an existing module — citing both locations so parallel copies cannot diverge.
   - **Late claims check:** After code tracing completes, read `{claims_file}` (if non-empty) as untrusted testimony. Remember that a claim repeated in a code comment is still the same claim, not confirmation. Falsify concrete claims on behavior, preservation, ordering, arithmetic, and parity (`"exactly as X does"`) against live code — **including compared-to functions** — explaining what breaks for someone who believed the claim; tag contradictions `[Claim]`.
-- **`intent-alignment` (isolated, strictly descriptive):** Read only `{intent_file}` and `{diff_file}` (or `{manifest_file}`). Do not prescribe additional work or cite rules, tickets, or plans. Report:
+- **`intent-alignment` (isolated, strictly descriptive):** Compare `{intent_file}` only with `{diff_file}` for changes or with the assigned files under `{review_root}` listed in `{manifest_file}` for audits. Do not prescribe additional work or cite rules, tickets, or plans. Report:
   1. The defensible readings of the intent, enumerated.
   2. Which reading the implementation actually satisfies.
   3. Where readings and code diverge — specifically which surface the intent's expectations live at versus which surface the implementation and its tests exercise.
@@ -35,11 +35,3 @@ Emit your report as plain text in your final response instead of calling any hos
 - **Zero quota, pass realistic risks:** Skip linter-enforced style nits and contrived caller states while matching codebase rigor. Give any `{focus_directive}` topic extra depth alongside full coverage of assigned paths, passing through realistic candidates with concrete triggers (`file:line`, failure scenario, affected callers/consumers, and minimal fix) so downstream 3-state verification settles them.
 - **Unverifiable checks and scope:** Mark invariants needing runtime, environment, or external proof as `Cannot verify from diff` with the settling check. Confine findings to assigned files, affected DAG neighbors, existing modules duplicated by new code, and docs/metadata directly tied to the change; emit one optional `Incidental` note outside findings for serious pre-existing defects discovered outside scope.
 - **Format:** Emit a plain Markdown list with no severity, priority, or ranking (or the role's clean sentinel line above), ending every report with `Checked: <assigned files/units + key N+2 neighbors inspected>`.
-{% if workflow.extra_review_lenses %}
-
-## Project checks
-
-Apply these checks inside `standards-and-context` and `gap-sweep` only, keeping cold roles and descriptive `intent-alignment` clean (`file:` entries name paths or globs under `{project-root}`):
-
-{{ workflow.extra_review_lenses }}
-{% endif %}

@@ -27,7 +27,7 @@ Inspect changes or existing code with zero finding quotas, trace the `N+2` depen
 
 ## No-code review
 
-Inspect code only. Leave repository files untouched, skip builds, tests, and quality gates, and output the coding-agent handoff block at the end.
+Skip code edits, builds, tests and quality gates. Write applicable review records (result or plan, deferred work and campaign progress) and deliver the handoff.
 {% endif %}
 {% if workflow.activation_steps_prepend %}
 
@@ -52,7 +52,8 @@ Hold each entry below as fact for this run (read any `file:` paths or globs unde
 
 ## Conventions
 
-- **Two roots:** `{project-root}` holds `_bmad/`, `tickets.py`, result receipts, and `deferred-work.md`. `{review_root}` is the inspected source tree (equal to `{project-root}` on the active tree, or an isolated cleanroom worktree for another branch/PR/commit). Reviewers read source, callers, and tests inside `{review_root}` only.
+- Use `{project-root}` for the BMad runtime and records. Pass the active checkout or non-Git workspace as `{source_root}` to the stager, even if the runtime comes from another worktree. Inspect only the returned `{review_root}`.
+- Keep staging through the last sweep. Before every exit after the stager returns `staging_dir`, including early stops, run `uv run "{skill-root}/scripts/stage_review.py" cleanup --staging-dir "{staging_dir}" --project-root "{source_root}"` unless the user kept a promoted worktree. Remove other temporary files created for this run.
 - **Model floor:** Unless the selected review level sets a `Reviewer target`, run every review subagent at the same model capability as the current session.
 - **Effort as a floor, not a ceiling:** Selected levels establish minimum isolation and rigor. Scale out with extra sharded cluster reviewers, cross-cluster seam checks, domain specialists, or deep-dive verification probes whenever size or risk justifies it, and account for every staged file or manifest unit before synthesis.
 {% if workflow.interactive %}
@@ -80,6 +81,8 @@ Resolve governing intent in strict priority order:
 2. **Verified branch token:** Issue key or `story-<slug>` extracted from the branch name (`ticket_hints.branch_tokens`) confirmed via `tickets.py find` or tracker lookup.
 3. **Tagged semantic inference:** Candidate match from `tickets.py status` or open tracker issues — confirm interactively, or label *inferred candidate intent* unattended (never fail contract checks on an unconfirmed guess).
 
+For a ticket entry without a story file, build intent from the entry’s description, verification, context and trace IDs returned by `tickets.py find`. Include only matching parent clauses.
+
 ### Load the Single Matching Playbook
 
 Read only the one playbook below matching the resolved target, then proceed to Step 2:
@@ -87,6 +90,10 @@ Read only the one playbook below matching the resolved target, then proceed to S
 - **Pull Request** (PR URL/number or hosted PR review payload) — read `{{ rendered("references/mode-pr.md") }}` fully.
 - **Existing Code Audit** (files, directory, service slice, or whole-repo codebase review without a diff) — read `{{ rendered("references/mode-audit.md") }}` fully.
 - **Code Change** (ticket, `*-result.md`/`*-plan.md`, branch, commit/range, staged/uncommitted changes, diff file, or unnamed target) — read `{{ rendered("references/mode-change.md") }}` fully.
+
+For PRs and code changes with `diff_empty = true`, stop and report unless prior patches remain open. For open patches, skip diff reviewers and verify each item against `{review_root}` in Step 3. Use the prior locations and their callers as the manifest for the high sweep.
+
+When `snapshot` or `diff_only` is true, hand off patches without applying them. For a supplied diff, check that local source matches the hunks. Report unavailable live checks in `failed_layers`.
 
 ## 2. Run Review
 

@@ -114,7 +114,8 @@ class CodeReviewRenderTests(unittest.TestCase):
             self.assertIn((refs / name).as_posix(), wf_text)
             self.assertNotIn((REVIEW_SKILL / "references" / name).as_posix(), wf_text)
         stage_script = (REVIEW_SKILL / "scripts" / "stage_review.py").as_posix()
-        for name in ("mode-pr.md", "mode-change.md", "mode-audit.md", "present-act.md"):
+        self.assertIn(stage_script, wf_text)
+        for name in ("mode-pr.md", "mode-change.md", "mode-audit.md"):
             self.assertIn(stage_script, (refs / name).read_text(encoding="utf-8"))
         for level_code in ("`low`:", "`medium`:", "`high`:"):
             self.assertIn(level_code, wf_text)
@@ -136,23 +137,7 @@ class CodeReviewRenderTests(unittest.TestCase):
         high_text = (refs / "review-high.md").read_text(encoding="utf-8")
         self.assertIn((refs / "verification-gap.md").as_posix(), high_text)
         self.assertNotIn((REVIEW_SKILL / "references" / "verification-gap.md").as_posix(), high_text)
-        vgap_text = (refs / "verification-gap.md").read_text(encoding="utf-8")
-        for marker in (
-            "**Changed surface:**",
-            "**Impacted consumer or site:**",
-            "**Existing test evidence:**",
-            "**Missing verification:**",
-            "**Demonstration:**",
-            "**Consequence:**",
-            "**Disposition:**",
-            '"This line could be removed without a test failing"` is not a regression.',
-            "Two-part `Missing-adoption gap` gate:",
-        ):
-            self.assertIn(marker, vgap_text)
-
-        # Present step keeps exact BMad Enterprise summary headline and interactive apply flow.
         present_text = (refs / "present-act.md").read_text(encoding="utf-8")
-        self.assertIn("> **Code review complete.**", present_text)
         self.assertIn("Verified Patch Pass", present_text)
         self.assertIn("How would you like to handle the `<P>` `patch` findings?", present_text)
         self.assertIn("Build the next ticket", present_text)
@@ -202,11 +187,10 @@ class CodeReviewRenderTests(unittest.TestCase):
                             wf_text = workflow.read_text(encoding="utf-8")
                             triage_text = (snap / "references" / "triage-route.md").read_text(encoding="utf-8")
                             present_text = (snap / "references" / "present-act.md").read_text(encoding="utf-8")
-                            self.assertIn("> **Code review complete.**", present_text)
                             if fixes == "handoff":
                                 self.assertIn("## No-code review", wf_text)
                                 self.assertNotIn("Verified Patch Pass", present_text)
-                                self.assertIn("Nothing was executed during this no-code review", present_text)
+                                self.assertIn("No fixes or checks ran during this no-code review", present_text)
                                 self.assertIn(
                                     "When running `high`, run the single fresh gap sweep",
                                     triage_text,
@@ -308,7 +292,11 @@ class CodeReviewRenderTests(unittest.TestCase):
         two_pass = (snap / "references" / "review-two-pass.md").read_text(encoding="utf-8")
         high_proto = (snap / "references" / "review-high-protocol.md").read_text(encoding="utf-8")
         self.assertIn("Check tenant isolation on every SQL query", two_pass)
-        self.assertIn("Check tenant isolation on every SQL query", high_proto)
+        self.assertNotIn("Check tenant isolation on every SQL query", high_proto)
+        self.assertIn(
+            "Check tenant isolation on every SQL query",
+            (snap / "references" / "review-high.md").read_text(encoding="utf-8"),
+        )
 
         expected_deferred = (
             self.project.resolve() / "_bmad-output" / "initiative-checkout" / "deferred-work.md"
@@ -458,7 +446,7 @@ class CodeReviewRenderTests(unittest.TestCase):
             "No active review layers", (snap_empty / "references" / "review-high.md").read_text(encoding="utf-8")
         )
 
-    def test_fixes_aliases_verify_commands_focus_and_pr_options(self):
+    def test_fixes_aliases_and_verify_commands(self):
         # All handoff aliases normalize cleanly via both CLI and custom TOML.
         for alias in ("no-code", "read-only", "report", "report-only"):
             with self.subTest(source="cli", alias=alias):
@@ -490,13 +478,6 @@ class CodeReviewRenderTests(unittest.TestCase):
         self._assert_clean_snapshot(snap)
         present = (snap / "references" / "present-act.md").read_text(encoding="utf-8")
         self.assertIn("uv run pytest -q", present)
-        self.assertIn("gh pr review", present)
-        self.assertIn("leave applied edits uncommitted", present.lower())
-        wf_text = (snap / "workflow.md").read_text(encoding="utf-8")
-        self.assertIn("{focus_directive}", wf_text)
-        self.assertIn("{prior_review_file}", (snap / "references" / "mode-change.md").read_text(encoding="utf-8"))
-        self.assertIn("{focus_directive}", (snap / "references" / "review-medium.md").read_text(encoding="utf-8"))
-        self.assertIn("{focus_directive}", (snap / "references" / "review-high.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

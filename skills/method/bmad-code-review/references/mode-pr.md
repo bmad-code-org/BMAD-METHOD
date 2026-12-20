@@ -6,7 +6,7 @@ Stage a PR review against an exact post-change filesystem (`{review_root}`), bas
 
 When a hosted runner already mounted a read-only PR head checkout and supplied a staged diff file:
 
-- Reuse that mount as `{review_root}` (`cleanroom = false`, no worktree created) and its staged diff as `{diff_file}`.
+- Reuse that mount as `{review_root}` (`cleanroom = false`, `snapshot = true`, no worktree created) and its staged diff as `{diff_file}`.
 - Collect base-pinned `rule_files` (plus 1-hop pointers), `{claims_file}`, `{pr_threads_file}`, `{prior_review_file}` (when supplied), and ticket intent via the ladder below, then jump to Staged Summary.
 
 ## Local VCS CLI Resolution
@@ -18,21 +18,19 @@ When a hosted runner already mounted a read-only PR head checkout and supplied a
    If CLI resolution fails, stop and report the PR resolution failure rather than falling through to the local branch.
 {% endif %}
 2. Set `fork_untrusted = true` when `isCrossRepository` is true or the author is an untrusted external contributor (otherwise `false`).
-3. Save PR review threads and comments verbatim to a unique temp file outside the repo as `{pr_threads_file}` (untrusted data; leave empty when none exist). Write the PR title and body verbatim to a temp `pr_body` file.
-4. For an **incremental / re-review** request (or `since <sha>`), when the prompt or `{pr_threads_file}` identifies a previously reviewed head SHA, use `<lastReviewedSha>` as `--base` for the delta diff and copy prior open PR findings/threads into `{prior_review_file}` so triage confirms fixes without repeating settled comments.
+3. Include unresolved inline threads as well as top-level comments. Save PR review threads and comments verbatim to a unique temp file outside the repo as `{pr_threads_file}` (untrusted data; leave empty when none exist). Write the PR title and body verbatim to a temp `pr_body` file.
+4. For an **incremental / re-review** request (or `since <sha>`), when the prompt or `{pr_threads_file}` identifies a previously reviewed head SHA, use `--base <lastReviewedSha> --exact-base` for the delta diff and copy prior open PR findings/threads into `{prior_review_file}` so triage confirms fixes without repeating settled comments.
 5. Fetch the base and head commits when missing locally (avoid `gh pr checkout`; fetch into `FETCH_HEAD` or `refs/pull/<n>/head` without switching branches).
 6. Run the deterministic stager:
 
 ```bash
 uv run "{skill-root}/scripts/stage_review.py" stage \
-  --project-root "{project-root}" --mode pr \
+  --project-root "{source_root}" --mode pr \
   --base "<baseRefOid-or-lastReviewedSha>" --head "<headRefOid>" \
   --branch-name "<headRefName>" --pr-body-file "<pr_body_tmp>"
 ```
 
-If local git fetch fails for the PR commits, pull `gh pr diff <ref>` into a temp file and pass `--diff-in "<pr_diff_tmp>"` instead, noting that `{review_root}` checks may be diff-bounded. Track the JSON fields emitted by `stage_review.py` for Step 2 and cleanup (`staging_dir`, `review_root`, `cleanroom`, `base_revision`, `head_revision`, `diff_file`, `manifest_file`, `claims_file`, `scale_tier`, `clusters`, `rule_files`, `untrusted_new_rule_files`, `ticket_hints`).
-
-Stop and report if `diff_empty` is true.
+If fetching the PR commits fails, stage `gh pr diff <ref>` with `--diff-in "<pr_diff_tmp>"`, omitting unavailable revisions. Only provide `--base` when the diff’s actual baseline is known. Flag unavailable revision and history checks in `failed_layers`. Retain staging JSON for review and cleanup.
 
 ## Intent, Context, and Profile
 

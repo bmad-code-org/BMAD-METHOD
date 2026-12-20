@@ -244,7 +244,7 @@
     },
     {
       "id": "review-handoff-structured-block",
-      "input": "Use bmad-code-review (non-interactive, no-code, no plan) to review files/change.diff.",
+      "input": "Use bmad-code-review (non-interactive, no-code, no plan) to review files/change.diff against docs/retry-contract.yaml.",
       "rubric": [
         "Emits the exact summary headline '> **Code review complete.**' before the handoff block.",
         "Ends the reply with a fenced bmad-findings JSON block containing valid summary and findings entries covering the off-by-one bug in src/webhook.py, with nothing after the closing fence.",
@@ -252,6 +252,10 @@
       ],
       "files": [
         "files/change.diff",
+        {
+          "from": "evals/method/bmad-build-auto/files/docs/retry-contract.yaml",
+          "to": "docs/retry-contract.yaml"
+        },
         {
           "from": "files/src/webhook.py",
           "to": "src/webhook.py"

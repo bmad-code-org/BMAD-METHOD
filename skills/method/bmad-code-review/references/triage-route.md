@@ -2,7 +2,7 @@
 
 Wait until every active Step 2 reviewer finishes before starting triage so no finding is forgotten. Track `gap_sweep_ran = false` at entry.
 
-First, verify each reviewer's `Checked:` footer covers all assigned files in `clusters[]` or the active `{manifest_file}` wave. Re-dispatch any omitted cluster once; record remaining uncovered units in `failed_layers` so uninspected code is never reported clean.
+For dispatched reviewers, verify each reviewer's `Checked:` footer covers all assigned files in `clusters[]` or the active `{manifest_file}` wave. Re-dispatch any omitted cluster once; record remaining uncovered units in `failed_layers` so uninspected code is never reported clean.
 
 ## 1. Normalize Raw Findings
 
@@ -37,7 +37,7 @@ When running `high`, run the single fresh gap sweep from `{{ rendered("reference
 {% elif workflow.interactive %}
 When running `high` AND zero `CONFIRMED` in-scope candidates exist that would route to `patch` or `decision-needed`, run the single fresh gap sweep from `{{ rendered("references/review-high.md") }}` now and set `gap_sweep_ran = true`. Otherwise defer the sweep to `present-act.md` after interactive choices settle.
 {% else %}
-When running `high` AND zero `CONFIRMED` in-scope `patch` candidates exist after Step 2 verification, run the single fresh gap sweep from `{{ rendered("references/review-high.md") }}` now and set `gap_sweep_ran = true`.
+When running `high` and either local apply is unavailable or zero `CONFIRMED` in-scope `patch` candidates exist after Step 2 verification, run the single fresh gap sweep from `{{ rendered("references/review-high.md") }}` now and set `gap_sweep_ran = true`.
 {% endif %}
 When the sweep ran, append returned candidates to `{triage_file}` as new `R` entries (`source: gap-sweep`) and run Step 2 verification and grading before continuing.
 

@@ -121,7 +121,7 @@ id = "intent-alignment"
 name = "Intent Alignment Auditor"
 when = "an intent is available in {intent_file}"
 instruction = """
-Launch an isolated descriptive-only subagent with `{skill-root}/references/review-high-protocol.md` (role `intent-alignment`), `{review_root}`, `{intent_file}`, `{diff_file}` (or `{manifest_file}`), and `{focus_directive}` (when non-empty) only. Withhold rules, ticket, plan, claims, prior review, PR threads, and extra checks.
+Launch an isolated descriptive-only subagent with `{skill-root}/references/review-high-protocol.md` (role `intent-alignment`), `{intent_file}`, `{focus_directive}` (when set) and either `{diff_file}` or, for audits, `{manifest_file}` and assigned source paths under `{review_root}`. Withhold rules, ticket, plan, claims, prior review, PR threads, and extra checks.
 """
 
 [[workflow.high_lenses]]

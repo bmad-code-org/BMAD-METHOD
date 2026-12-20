@@ -39,7 +39,11 @@ If coding agents keep missing project conventions, ask [Winston](../agents/winst
 
 You can also give a PR URL, a commit, a patch file, a ticket reference, or a legacy `*-plan.md`. The reviewer uses explicit ticket links first, then checks the branch name for a matching ticket. If the only match is a guess, it asks you to confirm or labels the match as tentative in unattended runs.
 
-For a PR, make sure your code host's CLI can read it. When the target commit differs from your checkout, the reviewer tries to create a temporary Git worktree so you can stay on your branch. If only a diff is available, checks that depend on the full source tree may be limited.
+For a PR, make sure your code host's CLI can read it. The reviewer uses a temporary Git worktree when your checkout differs from the target commit. If Git cannot create that worktree, staging stops.
+
+Branch reviews compare with the common ancestor of the target and base branches. Explicit commit ranges and `since <sha>` compare the endpoints directly (`--exact-base` in the staging script). The reviewer can verify open findings even when there are no new changes.
+
+Staged reviews use a snapshot of the Git index, so unstaged edits stay out of the review. For staged snapshots, read-only checkouts and patch files without a verified checkout, the reviewer hands off fixes. The report lists checks that need missing source or history.
 
 ### 2. Choose a depth
 
@@ -110,9 +114,9 @@ Replace `abc1234` with the last reviewed commit. For a story, point to the same 
 
 For changes over six files or 400 added and removed lines combined, `medium` and `high` split work by area and check how the areas interact.
 
-For an audit, the reviewer lists the files in scope. An audit of at most 40 files and 8,000 lines runs as a single group. Above either limit, it groups files into waves, prioritizing larger areas that changed frequently in the last 90 days. In chat, you choose how many waves to run. Unattended reviews work through waves as context allows.
+For an audit, the reviewer lists the files in scope. Git audits include tracked files and nonignored local files. The staging script resolves `--paths` relative to its `--project-root` and reports repository-relative paths. An audit of at most 40 files and 8,000 lines runs as a single group. Above either limit, it groups files into waves, prioritizing larger areas that changed frequently in the last 90 days. In chat, you choose how many waves to run. Unattended reviews work through waves as context allows.
 
-To resume, name the same scope and ask to continue from the first unchecked wave in `code-review-<slug>/campaign-manifest.md` under your active initiative or output folder.
+To resume, name the same scope and ask to continue from the first unchecked wave in `code-review-<slug>/campaign-manifest.md` under your active initiative or output folder. The staging script uses `--campaign-manifest` to compare file paths and contents. Added, removed or edited files reopen the affected wave. A change in rank alone preserves progress.
 
 ## Customize future reviews
 

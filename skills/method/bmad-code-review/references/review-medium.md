@@ -15,9 +15,8 @@ Run all active medium lenses as a minimum isolation floor over `{review_root}`, 
 - Launch every active subagent synchronously in parallel (spawning all lenses before reacting to any reply). Run custom CLI/bash lens recipes as written with their `id`.
 - **Model routing:** When the selected level sets a `Reviewer target`, route subagent lenses through it if supported (falling back to session-model host subagents with a note). Otherwise keep every subagent lens at the same model capability as the current session.
 
-## Completeness Check, Fallback, and Failures
+## Fallback and Failures
 
-- **Coverage gate:** Compare every reviewer's `Checked:` footer against assigned `clusters[]` / `{manifest_file}` units before starting triage. Re-dispatch any skipped cluster once, or append uncovered units to `failed_layers` — never count uninspected files as clean.
 {% if workflow.interactive %}
 - **No subagents available:** Write one standalone `<stem>-<lens-id>.md` prompt beside `{plan_file}` (or inside `{{ initiative_folder }}/` without a plan). Because that chat shares no filesystem with this one, inline every referenced file verbatim while leaving remaining lines unchanged (keeping Pass 1, Pass 2, and claims separated). Halt so the user can run each prompt in a fresh session (ideally a different LLM) and paste findings back.
 {% else %}

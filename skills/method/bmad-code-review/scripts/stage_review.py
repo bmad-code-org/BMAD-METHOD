@@ -17,10 +17,13 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import codecs
+import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -70,7 +73,7 @@ SKIP_DIR_PARTS = {
     ".next",
     "coverage",
 }
-SKIP_PREFIXES = ("_bmad/rendered/",)
+SKIP_PREFIXES = ("_bmad/render/", "_bmad/rendered/")
 LOCKFILE_BASENAMES = {
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -82,8 +85,7 @@ LOCKFILE_BASENAMES = {
     "composer.lock",
 }
 
-HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
-ALREADY_NUMBERED_LINE_RE = re.compile(r"^\s*\d+\s+[ +]")
+HUNK_RE = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 MD_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)")
 BACKTICK_PATH_RE = re.compile(r"`([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.(?:md|mdc|yaml|yml|json|toml|txt|rst))`")
 EXPLICIT_TICKET_RE = re.compile(
@@ -109,12 +111,17 @@ _STRIPPED_GIT_ENV = (
 )
 
 
-def _run_git(cwd: Path, args: list[str], *, check: bool = False) -> subprocess.CompletedProcess[str]:
+def _run_git(
+    cwd: Path, args: list[str], *, check: bool = False, index: Path | None = None, stdin: str | None = None
+) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k not in _STRIPPED_GIT_ENV}
+    if index is not None:
+        env["GIT_INDEX_FILE"] = str(index)
     try:
         proc = subprocess.run(
             ["git", "-C", str(cwd), *args],
             env=env,
+            input=stdin,
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -135,7 +142,7 @@ def _is_git_repo(root: Path) -> bool:
 
 
 def _is_skipped_rel(rel: str) -> bool:
-    norm = rel.replace("\\", "/").lstrip("./")
+    norm = rel.removeprefix("./")
     if any(norm.startswith(prefix) for prefix in SKIP_PREFIXES):
         return True
     parts = norm.split("/")
@@ -160,170 +167,123 @@ def _is_tier3_basename(name: str) -> bool:
 
 
 def _looks_like_rule_path(rel: str) -> bool:
-    norm = rel.replace("\\", "/")
-    parts = norm.split("/")
+    parts = rel.split("/")
     name = parts[-1]
     if name in RULE_FILENAMES:
         return True
     for suffix in RULE_FILENAMES:
-        if "/" in suffix and (norm == suffix or norm.endswith("/" + suffix)):
+        if "/" in suffix and (rel == suffix or rel.endswith("/" + suffix)):
             return True
     for rule_dir in RULE_DIRS:
-        if norm.startswith(rule_dir + "/") or f"/{rule_dir}/" in norm:
+        if rel.startswith(rule_dir + "/") or f"/{rule_dir}/" in rel:
             return Path(name).suffix.lower() in RULE_DIR_SUFFIXES
     return False
 
 
-def _strip_diff_path(raw: str) -> str:
-    text = raw.strip()
-    if text.startswith('"') and text.endswith('"') and len(text) >= 2:
-        text = text[1:-1]
-    if text.startswith(("a/", "b/")):
-        return text[2:]
-    return text
+def _decode_path(raw: str) -> str:
+    # Git quotes UTF-8 bytes with C escapes, including octal escapes.
+    if raw.startswith('"') and raw.endswith('"'):
+        return codecs.escape_decode(raw[1:-1].encode())[0].decode("utf-8", errors="replace")
+    return raw
 
 
-def _parse_diff_files_and_stats(diff_text: str) -> tuple[list[str], dict[str, dict[str, int]]]:
-    files: list[str] = []
-    seen: set[str] = set()
-    stats: dict[str, dict[str, int]] = {}
-    current_minus: str | None = None
-    current_file: str | None = None
-    in_hunk = False
-
-    def register(path: str) -> None:
-        nonlocal current_file
-        norm = path.replace("\\", "/")
-        if not norm or norm == "/dev/null" or _is_skipped_rel(norm):
-            current_file = None
-            return
-        current_file = norm
-        if norm not in seen:
-            seen.add(norm)
-            files.append(norm)
-        stats.setdefault(norm, {"added": 0, "removed": 0})
-
-    for line in diff_text.splitlines():
-        if line.startswith("diff --git "):
-            current_minus = None
-            current_file = None
-            in_hunk = False
-            continue
-        if not in_hunk and line.startswith("--- "):
-            current_minus = _strip_diff_path(line[4:])
-            continue
-        if not in_hunk and line.startswith("+++ "):
-            plus_path = _strip_diff_path(line[4:])
-            if plus_path == "/dev/null" and current_minus:
-                register(current_minus)
-            else:
-                register(plus_path)
-            continue
-        if line.startswith("@@ "):
-            in_hunk = True
-            continue
-        if in_hunk and current_file:
-            if line.startswith("diff --git "):
-                in_hunk = False
-                continue
-            if line.startswith("+") and not line.startswith("+++ "):
-                stats[current_file]["added"] += 1
-            elif line.startswith("-") and not line.startswith("--- "):
-                stats[current_file]["removed"] += 1
-    return files, stats
+def _header_path(raw: str) -> str:
+    path = _decode_path(raw.split("\t", 1)[0])
+    return path[2:] if path.startswith(("a/", "b/")) else path
 
 
-def _is_already_numbered(diff_text: str) -> bool:
-    if diff_text.lstrip().startswith("# Head-line-numbered diff"):
-        return True
-    in_hunk = False
-    for line in diff_text.splitlines():
-        if line.startswith("@@ "):
-            in_hunk = True
-            continue
-        if line.startswith("diff --git "):
-            in_hunk = False
-            continue
-        if in_hunk and line and not line.startswith("\\"):
-            return bool(ALREADY_NUMBERED_LINE_RE.match(line))
-    return False
+def _metadata_path(pair: str) -> str:
+    # Mode-only, empty and binary changes have just a diff --git pair.
+    # Spaces are not quoted. Try each split until both sides agree.
+    for match in re.finditer(r' (?="?b/)', pair):
+        old, new = pair[: match.start()], pair[match.end() :]
+        if _header_path(old) == _header_path(new):
+            return _header_path(new)
+    return ""  # Different paths arrive in rename/copy headers.
 
 
-def _number_diff(diff_text: str, review_root: Path) -> str:
+def _prepare_diff(diff_text: str, review_root: Path) -> tuple[str, dict[str, dict[str, int]], set[str]]:
+    """Number and count the same hunk lines. Track rename sources separately for rule pinning."""
     if not diff_text.strip():
-        return ""
-    if _is_already_numbered(diff_text):
-        return diff_text if diff_text.endswith("\n") else diff_text + "\n"
-    out: list[str] = [NUMBERED_HEADER.format(review_root=review_root.as_posix())]
-    in_hunk = False
-    head_line = 0
-    for line in diff_text.splitlines():
-        if line.startswith(
-            (
-                "diff --git ",
-                "index ",
-                "--- ",
-                "+++ ",
-                "new file mode ",
-                "deleted file mode ",
-                "rename ",
-                "similarity ",
-                "dissimilarity ",
-                "old mode ",
-                "new mode ",
-            )
-        ):
-            in_hunk = False
-            out.append(line)
-            continue
-        hunk_match = HUNK_RE.match(line)
-        if hunk_match:
-            in_hunk = True
-            head_line = int(hunk_match.group(1))
-            out.append(line)
-            continue
-        if not in_hunk:
-            out.append(line)
-            continue
-        if line.startswith("\\"):
-            out.append(line)
-        elif line.startswith("+"):
-            out.append(f"{head_line:>5} +{line[1:]}")
-            head_line += 1
-        elif line.startswith("-"):
-            out.append(f"{'':>5} -{line[1:]}")
-        elif line.startswith(" "):
-            out.append(f"{head_line:>5}  {line[1:]}")
-            head_line += 1
-        else:
-            out.append(line)
-    return "\n".join(out) + "\n"
+        return "", {}, set()
+    numbered = diff_text.startswith("# Head-line-numbered diff")
+    output = [] if numbered else [NUMBERED_HEADER.format(review_root=review_root.as_posix())]
+    stats: dict[str, dict[str, int]] = {}
+    old_paths: set[str] = set()
+    current = old = ""
+    remaining_old = remaining_new = head_line = 0
+
+    for line in diff_text.removesuffix("\n").split("\n"):
+        hunk = HUNK_RE.match(line)
+        if hunk:
+            remaining_old = int(hunk[1] or 1)
+            head_line = int(hunk[2])
+            remaining_new = int(hunk[3] or 1)
+        elif line.startswith("diff --git "):
+            remaining_old = remaining_new = 0
+            old = ""
+            current = _metadata_path(line[11:])
+        elif remaining_old or remaining_new:
+            content = line
+            if numbered:
+                content = line[6:] if line.startswith("      -") else re.sub(r"^ *\d+ ", "", line, count=1)
+            marker = content[:1]
+            if marker in (" ", "-", "+"):
+                removed = marker == "-"
+                if current and marker != " ":
+                    stats[current]["removed" if removed else "added"] += 1
+                if not numbered:
+                    label = "" if removed else str(head_line)
+                    line = f"{label:>5} {line}"
+                remaining_old = max(0, remaining_old - (marker != "+"))
+                remaining_new = max(0, remaining_new - (not removed))
+                head_line += not removed
+        elif line.startswith("--- "):
+            old = _header_path(line[4:])
+        elif line.startswith("+++ "):
+            new = _header_path(line[4:])
+            current = old if new == "/dev/null" else new
+        elif line.startswith("rename from "):
+            previous = _decode_path(line[12:])
+            if Path(previous).is_absolute() or ".." in Path(previous).parts:
+                raise RuntimeError(f"Expected a repository-relative rename source: {previous}")
+            old_paths.add(previous)
+        elif line.startswith(("rename to ", "copy to ")):
+            current = _decode_path(line.split(" ", 2)[2])
+        if current and current not in stats:
+            if Path(current).is_absolute() or ".." in Path(current).parts:
+                raise RuntimeError(f"Expected a repository-relative diff path: {current}")
+            stats[current] = {"added": 0, "removed": 0}
+        output.append(line)
+    if not stats:
+        raise RuntimeError("No file headers found in nonempty diff")
+    return "\n".join(output) + "\n", stats, old_paths
 
 
 def _synthesize_untracked_diff(project_root: Path, paths: list[str]) -> str:
-    args = ["ls-files", "--others", "--exclude-standard"]
+    args = ["ls-files", "-z", "--others", "--exclude-standard"]
     if paths:
         args.extend(["--", *paths])
-    proc = _run_git(project_root, args)
-    if proc.returncode != 0:
-        return ""
+    proc = _run_git(project_root, args, check=True)
     chunks: list[str] = []
-    for raw in proc.stdout.splitlines():
-        rel = raw.strip().replace("\\", "/")
-        if not rel or _is_skipped_rel(rel):
+    for rel in proc.stdout.split("\0"):
+        if not rel:
             continue
         full = project_root / rel
-        if not full.is_file() or _is_binary_file(full):
+        if not full.is_file() or full.is_symlink():
             continue
-        try:
-            text = full.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        lines = text.splitlines()
-        chunks.append(f"diff --git a/{rel} b/{rel}")
+        old = json.dumps("a/" + rel, ensure_ascii=False)
+        new = json.dumps("b/" + rel, ensure_ascii=False)
+
+        chunks.append(f"diff --git {old} {new}")
         chunks.append("new file mode 100644")
+        if _is_binary_file(full):
+            chunks.append(f"Binary files /dev/null and {new} differ")
+            continue
+        text = full.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
         chunks.append("--- /dev/null")
-        chunks.append(f"+++ b/{rel}")
+        chunks.append(f"+++ {new}")
         if lines:
             chunks.append(f"@@ -0,0 +1,{len(lines)} @@")
             chunks.extend(f"+{ln}" for ln in lines)
@@ -331,7 +291,7 @@ def _synthesize_untracked_diff(project_root: Path, paths: list[str]) -> str:
 
 
 def _cluster_key(rel: str) -> str:
-    parts = rel.replace("\\", "/").split("/")
+    parts = rel.split("/")
     if len(parts) <= 1:
         return "root"
     if len(parts) == 2:
@@ -367,7 +327,9 @@ def _build_clusters(
     return clusters
 
 
-def _discover_audit_files(review_root: Path, scope_paths: list[str]) -> tuple[list[str], dict[str, int]]:
+def _discover_audit_files(
+    review_root: Path, scope_paths: list[str], vcs: str, campaign: Path | None
+) -> tuple[dict[str, int], dict[str, str]]:
     roots: list[Path] = []
     if scope_paths:
         for raw in scope_paths:
@@ -381,40 +343,56 @@ def _discover_audit_files(review_root: Path, scope_paths: list[str]) -> tuple[li
     else:
         roots.append(review_root.resolve())
 
-    discovered: set[str] = set()
-    loc_map: dict[str, int] = {}
-    root_resolved = review_root.resolve()
+    candidates: set[Path] = set()
+    if vcs == "git":
+        # Preserve tracked sources such as docs/build while excluding ignored installs.
+        args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *scope_paths]
+        names = _run_git(review_root, args, check=True).stdout
+        candidates.update(review_root / rel for rel in names.split("\0") if rel)
     for target in roots:
         if target.is_file():
-            candidates = [target]
-        else:
-            candidates = []
+            candidates.add(target)
+        elif vcs != "git":
             for dirpath, dirnames, filenames in os.walk(target):
-                dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIR_PARTS)
-                for fname in filenames:
-                    candidates.append(Path(dirpath) / fname)
-        for path in candidates:
-            rel = path.relative_to(root_resolved).as_posix()
-            if _is_skipped_rel(rel) or _is_binary_file(path):
-                continue
-            if rel in discovered:
-                continue
-            try:
-                loc = len(path.read_text(encoding="utf-8", errors="replace").splitlines())
-            except OSError:
-                continue
-            discovered.add(rel)
-            loc_map[rel] = loc
-    return sorted(discovered), loc_map
+                dirnames[:] = [d for d in dirnames if d not in SKIP_DIR_PARTS]
+                candidates.update(Path(dirpath) / name for name in filenames)
+
+    loc_map: dict[str, int] = {}
+    hashes: dict[str, str] = {}
+    for path in candidates:
+        if path.is_symlink():
+            continue
+        resolved = path.resolve()
+        if not resolved.is_relative_to(review_root) or resolved == campaign:
+            continue
+        rel = path.relative_to(review_root).as_posix()
+        if path not in roots and (
+            rel.startswith(SKIP_PREFIXES) or (vcs != "git" and _is_skipped_rel(rel) and not scope_paths)
+        ):
+            continue
+        if resolved.is_file() and not _is_binary_file(resolved):
+            data = resolved.read_bytes()
+            loc_map[rel] = len(data.decode("utf-8", errors="replace").splitlines())
+            hashes[rel] = hashlib.sha256(data).hexdigest()
+    return loc_map, hashes
+
+
+def _resume_campaign(clusters: list[dict[str, Any]], hashes: dict[str, str], campaign: Path | None) -> None:
+    previous = campaign.read_text(encoding="utf-8") if campaign and campaign.is_file() else ""
+    completed = set(re.findall(r"^- \[[xX]\] Wave complete `([0-9a-f]{64})`$", previous, re.MULTILINE))
+    for cluster in clusters:
+        # Membership and bytes determine completion, independent of rank or churn.
+        identity = json.dumps([(rel, hashes[rel]) for rel in cluster["files"]])
+        cluster["fingerprint"] = hashlib.sha256(identity.encode()).hexdigest()
+        cluster["completed"] = cluster["fingerprint"] in completed
 
 
 def _git_churn_90d(review_root: Path) -> dict[str, int]:
-    proc = _run_git(review_root, ["log", "--since=90 days ago", "--name-only", "--pretty=format:"])
+    proc = _run_git(review_root, ["log", "-z", "--since=90 days ago", "--name-only", "--pretty=format:"])
     if proc.returncode != 0:
         return {}
     counts: Counter[str] = Counter()
-    for line in proc.stdout.splitlines():
-        rel = line.strip().replace("\\", "/")
+    for rel in proc.stdout.split("\0"):
         if rel:
             counts[rel] += 1
     return dict(counts)
@@ -455,11 +433,14 @@ def _write_manifest(
             heading += f" ({cluster['lines']} changed lines)"
         lines.append(heading)
         lines.append("")
+        check = "x" if cluster.get("completed") else " "
+        if "fingerprint" in cluster:
+            lines.append(f"- [{check}] Wave complete `{cluster['fingerprint']}`")
         for rel in cluster["files"]:
             if mode == "audit":
                 loc = (loc_map or {}).get(rel, 0)
                 ch = (churn_map or {}).get(rel, 0)
-                lines.append(f"- [ ] `{rel}` ({loc} LOC, {ch} touches)")
+                lines.append(f"- [{check}] `{rel}` ({loc} LOC, {ch} touches)")
             else:
                 fs = (file_stats or {}).get(rel, {"added": 0, "removed": 0})
                 lines.append(f"- [ ] `{rel}` (+{fs['added']}/-{fs['removed']})")
@@ -480,33 +461,38 @@ def _pin_rule_file(
     via_pointer_from: str | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Return (trusted_entry, untrusted_new_rel)."""
-    norm = rel.replace("\\", "/")
-    modified = norm in changed_set
-    live_path = review_root / norm
+    modified = rel in changed_set
+    live_path = review_root / rel
 
-    if modified and vcs == "git" and merge_base:
-        proc = _run_git(project_root, ["show", f"{merge_base}:{norm}"])
-        if proc.returncode == 0:
-            dest = staging_dir / "baseline-rules" / norm
+    if ".." in Path(rel).parts or Path(rel).is_absolute() or "\n" in rel or "\r" in rel:
+        return None, rel
+    resolved = live_path.resolve()
+    linked = resolved != live_path
+    if (modified or linked) and vcs == "git" and merge_base != "NO_VCS":
+        # Follow the original path inside the base tree, including links in parent directories.
+        proc = _run_git(project_root, ["cat-file", "--batch", "--follow-symlinks"], stdin=f"{merge_base}:{rel}\n")
+        header, _, content = proc.stdout.partition("\n")
+        if proc.returncode == 0 and re.fullmatch(r"[0-9a-f]+ blob \d+", header) and "\x00" not in content:
+            dest = staging_dir / "baseline-rules" / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(proc.stdout, encoding="utf-8", newline="\n")
+            dest.write_text(content.removesuffix("\n"), encoding="utf-8", newline="\n")
             entry: dict[str, Any] = {
-                "path": norm,
+                "path": rel,
                 "read_path": dest.as_posix(),
-                "modified_in_diff": True,
+                "modified_in_diff": modified,
                 "pinned_from_base": True,
             }
             if via_pointer_from:
                 entry["via_pointer_from"] = via_pointer_from
             return entry, None
-        return None, norm
+        return None, rel
 
-    if modified and vcs == "none":
-        base_name = Path(norm).name
-        for candidate in (project_root / "baseline" / base_name, project_root / "baseline" / norm):
-            if candidate.is_file():
+    if modified or (linked and (changed_set or not resolved.is_relative_to(review_root))):
+        base_name = Path(rel).name
+        for candidate in (project_root / "baseline" / rel, project_root / "baseline" / base_name):
+            if candidate.resolve().is_relative_to(project_root / "baseline") and candidate.is_file():
                 entry = {
-                    "path": norm,
+                    "path": rel,
                     "read_path": candidate.resolve().as_posix(),
                     "modified_in_diff": True,
                     "pinned_from_base": True,
@@ -514,11 +500,12 @@ def _pin_rule_file(
                 if via_pointer_from:
                     entry["via_pointer_from"] = via_pointer_from
                 return entry, None
+        return None, rel
 
     if not live_path.is_file() or _is_binary_file(live_path):
         return None, None
     entry = {
-        "path": norm,
+        "path": rel,
         "read_path": live_path.resolve().as_posix(),
         "modified_in_diff": modified,
         "pinned_from_base": False,
@@ -548,20 +535,15 @@ def _extract_pointer_targets(source_rel: str, source_text: str, review_root: Pat
         candidates = [source_dir / target, review_root / target]
         chosen_rel: str | None = None
         for cand in candidates:
-            try:
-                resolved = cand.resolve()
-            except OSError:
+            # Keep the path named by the rule until it has been compared with the base.
+            lexical = Path(os.path.abspath(cand))
+            if not lexical.is_relative_to(root_resolved):
                 continue
-            if not resolved.is_relative_to(root_resolved):
-                continue
-            rel = resolved.relative_to(root_resolved).as_posix()
-            if resolved.is_file() and not _is_binary_file(resolved):
+            rel = lexical.relative_to(root_resolved).as_posix()
+            if rel in changed_set or lexical.is_symlink() or lexical.is_file():
                 chosen_rel = rel
                 break
-            if rel in changed_set:
-                chosen_rel = rel
-                break
-        if chosen_rel and chosen_rel != source_rel and chosen_rel not in seen and not _is_skipped_rel(chosen_rel):
+        if chosen_rel and chosen_rel != source_rel and chosen_rel not in seen:
             seen.add(chosen_rel)
             resolved_rels.append(chosen_rel)
     return resolved_rels
@@ -593,14 +575,14 @@ def _discover_rules_and_pointers(
         base_dir = review_root if rel_dir == Path(".") else review_root / rel_dir
         for fname in RULE_FILENAMES:
             fpath = base_dir / fname
-            if fpath.is_file():
-                candidate_rels.add((rel_dir / fname).as_posix().lstrip("./"))
+            if fpath.is_file() and fpath.name in os.listdir(fpath.parent):
+                candidate_rels.add((rel_dir / fname).as_posix())
         for rdir in RULE_DIRS:
             dpath = base_dir / rdir
             if dpath.is_dir():
-                for child in sorted(dpath.iterdir()):
+                for child in sorted(dpath.rglob("*")):
                     if child.is_file() and child.suffix.lower() in RULE_DIR_SUFFIXES:
-                        candidate_rels.add((rel_dir / rdir / child.name).as_posix().lstrip("./"))
+                        candidate_rels.add(child.relative_to(review_root).as_posix())
 
     # Catch deleted rule files that exist only in diff headers.
     for rel in changed_files:
@@ -809,100 +791,121 @@ def cmd_stage(args: argparse.Namespace) -> int:
             print(f"error: prior review file not found: {prior_review_in}", file=sys.stderr)
             return 2
 
+    repo = project_root
+    vcs = "git" if _is_git_repo(repo) else "none"
     staging_dir = Path(tempfile.mkdtemp(prefix=STAGING_PREFIX)).resolve()
-    vcs = "git" if _is_git_repo(project_root) else "none"
-    review_root = project_root
+    review_root = repo
     cleanroom = False
-    cleanroom_warning = ""
     base_revision = "NO_VCS"
     head_revision = ""
-    merge_base = ""
     diff_file = ""
     diff_empty = True
     changed_files: list[str] = []
-    file_stats: dict[str, dict[str, int]] = {}
+    rule_changes: set[str] = set()
     commit_messages = ""
 
     try:
+        if vcs == "git":
+            top = _run_git(repo, ["rev-parse", "--show-toplevel"], check=True).stdout
+            repo = review_root = Path(top.rstrip("\n")).resolve()
+        paths = [(project_root / raw).absolute().relative_to(repo).as_posix() for raw in args.paths]
+        if args.exact_base and not args.base:
+            raise RuntimeError("--exact-base requires --base")
+        if args.staged and (args.head or args.untracked or diff_in_path or args.mode != "change"):
+            raise RuntimeError("--staged requires a local change without --head, --untracked or --diff-in")
         if vcs == "none" and args.mode in ("pr", "change") and diff_in_path is None:
             raise RuntimeError("non-git workspace requires --diff-in for pr/change mode")
 
-        if vcs == "git":
-            wt_head_proc = _run_git(project_root, ["rev-parse", "HEAD"])
-            worktree_head = wt_head_proc.stdout.strip() if wt_head_proc.returncode == 0 else ""
-            dirty_proc = _run_git(project_root, ["status", "--porcelain", "--untracked-files=no"])
-            is_dirty = bool(dirty_proc.stdout.strip()) if dirty_proc.returncode == 0 else False
-
+        revisions: list[str] = []
+        if vcs == "git" and args.mode != "audit":
+            worktree_head = _run_git(repo, ["rev-parse", "--verify", "HEAD"])
+            current = worktree_head.stdout.strip() if not worktree_head.returncode else ""
+            head_revision = current
             if args.head:
-                head_sha = _run_git(
-                    project_root, ["rev-parse", "--verify", f"{args.head}^{{commit}}"], check=True
+                head_revision = _run_git(
+                    repo, ["rev-parse", "--verify", f"{args.head}^{{commit}}"], check=True
                 ).stdout.strip()
-                head_revision = head_sha
-            else:
-                head_revision = worktree_head
-
-            if args.mode in ("pr", "change") and diff_in_path is None and args.head:
-                if head_sha != worktree_head or is_dirty:
-                    tree_dir = staging_dir / "tree"
-                    wt_add = _run_git(
-                        project_root,
-                        ["-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(tree_dir), head_sha],
+                if (
+                    head_revision != current
+                    or _run_git(repo, ["status", "--porcelain", "--untracked-files=normal"], check=True).stdout
+                ):
+                    review_root = staging_dir / "tree"
+                    _run_git(
+                        repo,
+                        [
+                            "-c",
+                            "core.hooksPath=/dev/null",
+                            "worktree",
+                            "add",
+                            "--detach",
+                            str(review_root),
+                            head_revision,
+                        ],
+                        check=True,
                     )
-                    if wt_add.returncode == 0:
-                        review_root = tree_dir
-                        cleanroom = True
-                    else:
-                        cleanroom_warning = wt_add.stderr.strip() or "git worktree add failed"
-
+                    cleanroom = True
             if args.base:
-                base_sha = _run_git(
-                    project_root, ["rev-parse", "--verify", f"{args.base}^{{commit}}"], check=True
-                ).stdout.strip()
-                target_for_mb = head_revision or worktree_head
-                if target_for_mb:
-                    mb_proc = _run_git(project_root, ["merge-base", base_sha, target_for_mb])
-                    merge_base = mb_proc.stdout.strip() if mb_proc.returncode == 0 else base_sha
-                else:
-                    merge_base = base_sha
-                base_revision = merge_base
-            elif args.head and not args.staged:
-                parent_proc = _run_git(project_root, ["rev-parse", "--verify", f"{head_revision}~1^{{commit}}"])
-                merge_base = parent_proc.stdout.strip() if parent_proc.returncode == 0 else EMPTY_TREE_SHA
-                base_revision = merge_base
-            elif worktree_head:
-                base_revision = worktree_head
+                base = _run_git(repo, ["rev-parse", "--verify", f"{args.base}^{{commit}}"], check=True).stdout.strip()
+                base_revision = (
+                    base
+                    if args.exact_base or (diff_in_path and not args.head)
+                    else _run_git(repo, ["merge-base", base, head_revision], check=True).stdout.strip()
+                )
+            elif diff_in_path:
+                # The checkout (or its parent) need not be the base of a supplied patch.
+                base_revision = "NO_VCS"
+            elif args.head:
+                # Shallow boundaries still carry their parent in the raw commit.
+                commit = _run_git(repo, ["cat-file", "commit", head_revision], check=True).stdout
+                parent = re.search(r"^parent ([a-f0-9]+)$", commit.partition("\n\n")[0], re.MULTILINE)
+                base_revision = parent[1] if parent else EMPTY_TREE_SHA
+            else:
+                base_revision = current or EMPTY_TREE_SHA
+            revisions = [base_revision]
+            if args.staged:
+                # Freeze once so both the diff and the exported files refer to the same index.
+                snapshot = _run_git(repo, ["write-tree"], check=True).stdout.strip()
+                revisions.append(snapshot)
+                index = staging_dir / "index"
+                review_root = staging_dir / "snapshot"
+                review_root.mkdir()
+                _run_git(repo, ["read-tree", snapshot], index=index, check=True)
+                _run_git(
+                    repo, ["checkout-index", "--all", f"--prefix={review_root.as_posix()}/"], index=index, check=True
+                )
+                cleanroom = True
+            elif args.head:
+                revisions.append(head_revision)
 
         if args.mode in ("pr", "change"):
-            raw_diff = ""
             if diff_in_path is not None:
                 raw_diff = diff_in_path.read_text(encoding="utf-8", errors="replace")
-            elif args.staged:
-                d_args = ["diff", "--no-ext-diff", "--find-renames", "--cached"]
-                if args.paths:
-                    d_args.extend(["--", *args.paths])
-                raw_diff = _run_git(project_root, d_args, check=True).stdout
-            elif args.head:
-                d_args = ["diff", "--no-ext-diff", "--find-renames", merge_base, head_revision]
-                if args.paths:
-                    d_args.extend(["--", *args.paths])
-                raw_diff = _run_git(project_root, d_args, check=True).stdout
-            elif args.base:
-                d_args = ["diff", "--no-ext-diff", "--find-renames", merge_base]
-                if args.paths:
-                    d_args.extend(["--", *args.paths])
-                raw_diff = _run_git(project_root, d_args, check=True).stdout
-                if args.untracked:
-                    raw_diff += _synthesize_untracked_diff(project_root, args.paths or [])
             else:
-                d_args = ["diff", "--no-ext-diff", "--find-renames", "HEAD"]
-                if args.paths:
-                    d_args.extend(["--", *args.paths])
-                raw_diff = _run_git(project_root, d_args, check=True).stdout
+                d_args = [
+                    "diff",
+                    "--no-ext-diff",
+                    "--no-color",
+                    "--src-prefix=a/",
+                    "--dst-prefix=b/",
+                    "--find-renames",
+                    *revisions,
+                    "--",
+                    *paths,
+                ]
+                raw_diff = _run_git(repo, d_args, check=True).stdout
                 if args.untracked:
-                    raw_diff += _synthesize_untracked_diff(project_root, args.paths or [])
+                    raw_diff += _synthesize_untracked_diff(repo, paths)
 
-            changed_files, file_stats = _parse_diff_files_and_stats(raw_diff)
-            numbered = _number_diff(raw_diff, review_root)
+            numbered, file_stats, old_paths = _prepare_diff(raw_diff, review_root)
+            changed_files = list(file_stats)
+            rule_changes = set(changed_files) | old_paths
+            if vcs == "git" and base_revision != "NO_VCS" and (args.paths or diff_in_path or not args.head):
+                # Scoped diffs and local changes must not replace the governing baseline.
+                names = _run_git(repo, ["diff", "--no-renames", "--name-only", "-z", *revisions, "--"], check=True)
+                rule_changes.update(filter(None, names.stdout.split("\0")))
+                if not cleanroom:
+                    others = _run_git(repo, ["ls-files", "--others", "--exclude-standard", "-z"], check=True)
+                    rule_changes.update(filter(None, others.stdout.split("\0")))
             diff_empty = not bool(raw_diff.strip())
             diff_path = staging_dir / "diff.patch"
             diff_path.write_text(numbered, encoding="utf-8", newline="\n")
@@ -926,21 +929,27 @@ def cmd_stage(args: argparse.Namespace) -> int:
             )
             scope_files = changed_files
 
-            if vcs == "git" and merge_base and not args.staged and diff_in_path is None:
+            if vcs == "git" and (args.head or args.base) and not args.staged and diff_in_path is None:
                 log_end = head_revision or "HEAD"
-                if merge_base != EMPTY_TREE_SHA:
+                if base_revision != EMPTY_TREE_SHA:
                     log_proc = _run_git(
                         project_root,
-                        ["log", "--no-merges", "--format=commit %H%n%s%n%b", f"{merge_base}..{log_end}"],
+                        ["log", "--no-merges", "--format=commit %H%n%s%n%b", f"{base_revision}..{log_end}"],
                     )
                     if log_proc.returncode == 0:
                         commit_messages = log_proc.stdout.strip()
         else:
-            audit_files, loc_map = _discover_audit_files(review_root, args.paths or [])
+            campaign = Path(args.campaign_manifest).expanduser().resolve() if args.campaign_manifest else None
+            loc_map, hashes = _discover_audit_files(review_root, paths, vcs, campaign)
+            audit_files = sorted(loc_map)
+            if not audit_files:
+                raise RuntimeError("no reviewable files in audit scope")
             churn_map = _git_churn_90d(review_root) if vcs == "git" else {}
             clusters = _build_clusters(audit_files, lambda f: loc_map.get(f, 0), churn_map=churn_map)
             total_loc = sum(loc_map.values())
             scale_tier = "slice" if len(audit_files) <= 40 and total_loc <= 8000 else "campaign"
+            if scale_tier == "campaign":
+                _resume_campaign(clusters, hashes, campaign)
             stats = {
                 "files_count": len(audit_files),
                 "added": 0,
@@ -960,13 +969,13 @@ def cmd_stage(args: argparse.Namespace) -> int:
             base_revision = "NO_VCS"
 
         rule_files, untrusted_new_rule_files = _discover_rules_and_pointers(
-            project_root=project_root,
+            project_root=repo,
             review_root=review_root,
             staging_dir=staging_dir,
             vcs=vcs,
-            merge_base=merge_base,
+            merge_base=base_revision,
             scope_files=scope_files,
-            changed_files=changed_files,
+            changed_files=sorted(rule_changes),
         )
 
         extra_parts: list[str] = []
@@ -1024,6 +1033,8 @@ def cmd_stage(args: argparse.Namespace) -> int:
             "review_root": review_root.as_posix(),
             "vcs": vcs,
             "cleanroom": cleanroom,
+            "snapshot": args.staged,
+            "diff_only": bool(diff_in_path and (not args.head or base_revision == "NO_VCS")),
             "mode": args.mode,
             "base_revision": base_revision,
             "head_revision": head_revision,
@@ -1040,17 +1051,28 @@ def cmd_stage(args: argparse.Namespace) -> int:
             "untrusted_new_rule_files": untrusted_new_rule_files,
             "ticket_hints": ticket_hints,
         }
-        if cleanroom_warning:
-            result["cleanroom_warning"] = cleanroom_warning
         print(json.dumps(result, indent=2))
         return 0
-    except Exception as exc:
-        if cleanroom and (staging_dir / "tree").exists():
-            _run_git(project_root, ["worktree", "remove", "--force", str(staging_dir / "tree")])
-            _run_git(project_root, ["worktree", "prune"])
-        shutil.rmtree(staging_dir, ignore_errors=True)
+    except (Exception, KeyboardInterrupt) as exc:
+        try:
+            _remove_staging(staging_dir, project_root)
+        except (RuntimeError, OSError) as cleanup_error:
+            print(f"error: cleanup failed at {staging_dir}: {cleanup_error}", file=sys.stderr)
+        if isinstance(exc, KeyboardInterrupt):
+            print("error: staging interrupted", file=sys.stderr)
+            return 130
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+def _remove_staging(staging_dir: Path, project_root: Path | None) -> None:
+    tree = staging_dir / "tree"
+    if (tree / ".git").is_file():
+        if project_root is None:
+            raise RuntimeError("--project-root is required to remove a worktree")
+        _run_git(project_root, ["worktree", "remove", "--force", str(tree)], check=True)
+    if staging_dir.exists():
+        shutil.rmtree(staging_dir)
 
 
 def cmd_cleanup(args: argparse.Namespace) -> int:
@@ -1068,13 +1090,11 @@ def cmd_cleanup(args: argparse.Namespace) -> int:
         print(json.dumps({"cleaned": False, "kept_worktree": tree_dir.as_posix() if tree_dir.exists() else ""}))
         return 0
 
-    if tree_dir.exists() and args.project_root:
-        project_root = Path(args.project_root).expanduser().resolve()
-        if project_root.is_dir() and _is_git_repo(project_root):
-            _run_git(project_root, ["worktree", "remove", "--force", str(tree_dir)])
-            _run_git(project_root, ["worktree", "prune"])
-
-    shutil.rmtree(staging_dir, ignore_errors=True)
+    try:
+        _remove_staging(staging_dir, Path(args.project_root).resolve() if args.project_root else None)
+    except (OSError, RuntimeError) as exc:
+        print(f"error: cleanup failed at {staging_dir}: {exc}", file=sys.stderr)
+        return 1
     print(json.dumps({"cleaned": True}))
     return 0
 
@@ -1087,11 +1107,15 @@ def build_parser() -> argparse.ArgumentParser:
     stage.add_argument("--project-root", required=True, help="Workspace root directory.")
     stage.add_argument("--mode", required=True, choices=("pr", "change", "audit"), help="Review target mode.")
     stage.add_argument("--base", default="", help="Base revision for diff and rule pinning.")
+    stage.add_argument(
+        "--exact-base", action="store_true", help="Compare directly with --base for ranges and re-reviews."
+    )
     stage.add_argument("--head", default="", help="Head revision (branch, tag, or SHA).")
     stage.add_argument("--untracked", action="store_true", help="Include untracked non-ignored files in working diff.")
     stage.add_argument("--staged", action="store_true", help="Diff staged index changes only.")
     stage.add_argument("--diff-in", default="", help="Existing unified diff file path.")
-    stage.add_argument("--paths", nargs="*", default=[], help="Optional path scope filter.")
+    stage.add_argument("--paths", nargs="*", default=[], help="Paths relative to --project-root.")
+    stage.add_argument("--campaign-manifest", help="Previous audit manifest used to carry forward unchanged waves.")
     stage.add_argument("--branch-name", default="", help="Branch name for ticket hint extraction.")
     stage.add_argument("--pr-body-file", default="", help="File holding PR body text.")
     stage.add_argument("--claims-extra-file", default="", help="File holding extra author claims.")
@@ -1116,4 +1140,6 @@ if __name__ == "__main__":
     if sys.platform == "win32":
         sys.stdout.reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
         sys.stderr.reconfigure(encoding="utf-8", errors=getattr(sys.stderr, "errors", None) or "strict")
+    if sys.argv[1:2] == ["stage"]:
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
     raise SystemExit(main())
