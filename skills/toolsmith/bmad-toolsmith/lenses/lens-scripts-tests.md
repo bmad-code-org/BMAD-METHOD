@@ -8,7 +8,7 @@ Skip running builds or tests. Load and read `lenses/standards.md`, pre-pass JSON
 
 - **Enclosing functions and edge cases:** walk branches, defaults, and error paths across every script function — empty or missing files, invalid JSON/TOML/YAML, UTF-8 BOM or binary bytes, off-by-one slices, unicode or case folding, symlink loops, and Windows vs. POSIX path or newline handling.
 - **Security and isolation:** check for path traversal outside workspace/root boundaries, shell injection (`shell=True` or unquoted commands), leaked host env vars or `GIT_*` hooks in subprocesses, unclosed handles or leaked temp dirs, interactive auth/browser popups inside clean-room subprocesses, and swallowed exceptions or exit-0 failures.
-- **BMad script contract:** verify PEP 723 metadata (`requires-python = ">=3.11"`), `argparse` `--help`, JSON stdout when read by a model, non-zero exit with reason on error, zero hardcoded model IDs or wall-clock estimates, and byte-for-byte vendored `scripts/frontmatter.py` when handling YAML frontmatter.
+- **BMad script contract:** verify PEP 723 metadata (`requires-python = ">=3.11"`), `argparse` `--help`, JSON for structured results (preserve the copied memory helpers’ text output), non-zero exit with reason on error, zero hardcoded model IDs or wall-clock estimates, and byte-for-byte vendored `scripts/frontmatter.py` when handling YAML frontmatter.
 
 ## Reinvented helpers
 

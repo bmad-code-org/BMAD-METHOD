@@ -4,11 +4,11 @@ Wait for every active review lens to finish before starting triage. Track `gap_s
 
 ## 1. Coverage Gate
 
-Compare each active lens's `checked[]` list against its required target files:
+Check coverage per member. Check record-only folders separately under `structure`. Compare each lens’s `checked[]` with its required files.
 
-- `cold-consumer`: `{target}/SKILL.md` plus every reachable skill file it loads (excluding intentionally withheld review-standard files when reviewing `bmad-toolsmith`; note unreachable prompt files as findings rather than lens failures).
+- `cold-consumer`: each member’s `SKILL.md` plus every reachable skill file it loads (excluding intentionally withheld review-standard files when reviewing `bmad-toolsmith`; note unreachable prompt files as findings rather than lens failures).
 - `craft`: every `entry`, `prompt`, and model-read asset in `prepass.py`'s `files[]`, plus `customize.toml` for agents.
-- `structure`: every `entry`, `prompt`, and model-read asset in `prepass.py`'s `files[]`, plus `customize.toml` and `bmod.toml` when present.
+- `structure`: every `entry`, `prompt`, and model-read asset in `prepass.py`'s `files[]`, plus `customize.toml`, `bmod.toml`, `help/routing.toml`, `roster.toml` and files in `doc-templates/` wherever present in the skill or record.
 - `scripts-and-tests`: every file under `{target}/scripts/` and matching files in `tests_dir`.
 - `ecosystem-and-evals`: `{target}/SKILL.md`, matching `evals_dir` files (when present), and searched doc/help/sibling paths.
 

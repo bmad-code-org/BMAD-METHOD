@@ -59,7 +59,7 @@ Apply the three-rung prose, inline shell, and script ladder in `canon.md` before
 
 - PEP 723 header with `requires-python = ">=3.11"` and declared dependencies; prefer stdlib, and on missing optional imports fall back to stdlib (recording which method ran) or exit non-zero naming the package.
 - For YAML frontmatter, copy `shapes/memory-agent/assets/frontmatter-template.py` unchanged into `scripts/frontmatter.py` instead of hand-parsing YAML or importing `_bmad/scripts/frontmatter.py`.
-- Use `argparse` with `--help`, emit JSON on stdout when read by a model, and exit non-zero with a reason on error.
+- Use `argparse` with `--help`, emit JSON for structured results, and exit non-zero with a reason on error. The copied memory helpers (`wake.py` and `init-sanctum.py`) use their documented text output.
 - Add `unittest` tests at `{tests}/test_<name>.py` (hyphens as underscores) asserting script output only, never model output or prompt prose.
 - Omit pinned model IDs and wall-clock time estimates from every skill file.
 

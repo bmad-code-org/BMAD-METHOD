@@ -205,6 +205,23 @@ class CheckSkillTest(unittest.TestCase):
             self.assertEqual(len(data["tests"]), 1)
             self.assertTrue(data["tests"][0]["ok"])
 
+    def test_failed_test_run_counts_skips_separately(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp) / "example"
+            write_files(
+                skill,
+                {
+                    "scripts/tests/test_example.py": (
+                        "import unittest\nclass T(unittest.TestCase):\n"
+                        "    def test_fail(self): self.fail('expected')\n"
+                        "    @unittest.skip('unavailable')\n    def test_skipped(self): pass\n"
+                    )
+                },
+            )
+            result = MOD.run_skill_tests(skill, None)
+            self.assertFalse(result["ok"])
+            self.assertEqual((result["executed"], result["skipped"]), (1, 1))
+
     def test_empty_directory_and_usage_errors(self):
         with tempfile.TemporaryDirectory() as tmp:
             code, data, err = run(tmp)
@@ -304,7 +321,52 @@ class CheckSkillTest(unittest.TestCase):
             rc, check, _ = run(agents, "--installed")
             self.assertEqual(rc, 1, check)
             self.assertIn("acme-absent", check["bmod_validation"]["output"])
+            (agents / "acme-absent").mkdir()
+            self.assertEqual(run(agents, "--installed")[0], 1)
+            write_files(
+                agents / "acme-absent",
+                {"SKILL.md": "---\nname: acme-absent\ndescription: 'Extra. Use when needed.'\n---\nBody.\n"},
+            )
+            self.assertEqual(run(agents, "--installed")[0], 0)
             self.assertEqual(data["counts"]["bmod"], 0)
+
+    def test_only_partial_installs_defer_unused_questions_and_still_reject_unknown_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "skills"
+            write_files(
+                catalog / "bmod-acme",
+                {
+                    "SKILL.md": "---\nname: bmod-acme\ndescription: 'Required bmod metadata. Never invoke this skill.'\n---\nRun bmad setup acme.\n",
+                    "help/routing.toml": '[module]\nrole = "Acme."\n',
+                    "bmod.toml": (
+                        '[bmod]\ncode = "acme"\nversion = "1.0.0"\nupdate_source = "github:acme/skills"\n'
+                        'skills = ["acme-one", "acme-two"]\npre_install_message = ""\npost_install_message = ""\n'
+                        '[[bmod.config_questions]]\nkey = "style"\nprompt = "Style?"\ndefault = "plain"\n'
+                    ),
+                },
+            )
+
+            def member(name, key=""):
+                body = f"resolve_config.py --key modules.acme.{key}" if key else "Body."
+                write_files(
+                    catalog / name,
+                    {
+                        "SKILL.md": f"---\nname: {name}\ndescription: 'Demo. Use when needed.'\n---\n{body}\n",
+                        "bmod.toml": '[skill]\nbmod = "bmod-acme"\nsource = "github:acme/skills"\n',
+                    },
+                )
+
+            member("acme-one")
+            code, data, _ = run(catalog, "--installed")
+            self.assertEqual(code, 0, data)
+            self.assertIn("acme-two", data["config_reads"]["records"][0]["absent_skills"])
+            member("acme-one", "typo")
+            self.assertTrue(run(catalog, "--installed")[1]["config_reads"]["unasked"])
+            member("acme-one")
+            member("acme-two")
+            self.assertEqual(run(catalog, "--installed")[0], 1)
+            member("acme-two", "style")
+            self.assertEqual(run(catalog, "--installed")[0], 0)
 
     def test_run_tests_writes_no_pycache_and_ignores_planted_project_validator(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1248,7 +1310,27 @@ class PathCheckTest(unittest.TestCase):
                 ],
             )
 
-    def test_bare_path_folder_resolution_symlinks_redirections_and_fences(self):
+    def test_bare_path_directory_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shared = Path(tmp) / "shared" / "guides"
+            shared.mkdir(parents=True)
+            (shared / "g.md").write_text("G\n", encoding="utf-8")
+            sym_skill = self.make_skill(
+                Path(tmp) / "sym",
+                {"SKILL.md": "See `shapes/a/shape.md`.\n", "shapes/a/shape.md": "Read `guides/g.md`.\n"},
+            )
+            try:
+                (sym_skill / "shapes" / "a" / "guides").symlink_to(shared, target_is_directory=True)
+            except OSError:
+                self.skipTest("this account cannot create directory symlinks")
+            sym_data = MOD.scan_paths(sym_skill)
+            self.assertEqual(
+                [(f["path"], f["rule"], f["text"]) for f in sym_data["findings"]],
+                [("shapes/a/shape.md", "missing-file", "guides/g.md")],
+            )
+            self.assertIn("`shapes/a/guides/g.md`", sym_data["findings"][0]["fix"])
+
+    def test_bare_path_folder_resolution_redirections_and_fences(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = self.make_skill(
                 Path(tmp) / "rel",
@@ -1264,21 +1346,6 @@ class PathCheckTest(unittest.TestCase):
                 [("shapes/a/shape.md", "missing-file", "assets/t.md")],
             )
             self.assertIn("`shapes/a/assets/t.md`", data["findings"][0]["fix"])
-
-            shared = Path(tmp) / "shared" / "guides"
-            shared.mkdir(parents=True)
-            (shared / "g.md").write_text("G\n", encoding="utf-8")
-            sym_skill = self.make_skill(
-                Path(tmp) / "sym",
-                {"SKILL.md": "See `shapes/a/shape.md`.\n", "shapes/a/shape.md": "Read `guides/g.md`.\n"},
-            )
-            (sym_skill / "shapes" / "a" / "guides").symlink_to(shared, target_is_directory=True)
-            sym_data = MOD.scan_paths(sym_skill)
-            self.assertEqual(
-                [(f["path"], f["rule"], f["text"]) for f in sym_data["findings"]],
-                [("shapes/a/shape.md", "missing-file", "guides/g.md")],
-            )
-            self.assertIn("`shapes/a/guides/g.md`", sym_data["findings"][0]["fix"])
 
             redir = self.make_skill(
                 Path(tmp) / "redir",

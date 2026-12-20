@@ -70,6 +70,7 @@ from eval_common import (  # noqa: E402
     file_digest,
     find_project_root,
     git_clean_env,
+    grade_evidence_current,
     has_parent_escape,
     install_browser_blocker_shims,
     inventory,
@@ -79,6 +80,7 @@ from eval_common import (  # noqa: E402
     make_home,
     planned_attempts,
     read_json,
+    reference_digest,
     resolve_harness,
     safe_name,
     unexpected_changes,
@@ -436,25 +438,6 @@ def validate_cases_checks(cases: list[dict]) -> tuple[list[str], dict[str, int]]
 # --- Tier-0 deterministic check runner --------------------------------------
 
 
-def _resolve_fixture_path(
-    fixture_rel: str,
-    *,
-    project_root: Path | None,
-    cases_dir: Path | None,
-) -> Path | None:
-    if is_machine_path(fixture_rel) or has_parent_escape(fixture_rel):
-        return None
-    roots = [r for r in (project_root, cases_dir) if r is not None]
-    for root in roots:
-        try:
-            candidate = contained(root, fixture_rel)
-        except ValueError:
-            continue
-        if candidate.is_file():
-            return candidate
-    return None
-
-
 def _staged_fixture_destinations(case_data: dict) -> dict[str, str]:
     """Map workspace-relative posix paths of staged `files[]` to their source path strings."""
     out: dict[str, str] = {}
@@ -474,7 +457,7 @@ def _staged_fixture_destinations(case_data: dict) -> dict[str, str]:
     return out
 
 
-def _fixture_baseline(check, case_data, case_dir, project_root, cases_dir) -> tuple[str, str | None]:
+def _fixture_baseline(check, case_data, case_dir, timing, roots, references) -> tuple[str, str | None]:
     """Bind both the verdict and grade cache to the same reference bytes."""
     rel = Path(check["path"]).as_posix()
     staged = _staged_fixture_destinations(case_data).get(rel)
@@ -483,11 +466,12 @@ def _fixture_baseline(check, case_data, case_dir, project_root, cases_dir) -> tu
         return "", None
     if staged and Path(reference) == Path(staged):
         before = case_dir / "before.json"
-        if before.exists() or not (case_dir / "cwd").is_dir():
+        if before.exists() or "workspace_mutations" in timing or not (case_dir / "cwd").is_dir():
             return staged, _safe_read_json_dict(before).get(rel)
     # A separate expected file, or an older attempt without a snapshot.
-    path = _resolve_fixture_path(reference, project_root=project_root, cases_dir=cases_dir)
-    return reference, file_digest(path) if path else None
+    if reference not in references:
+        references[reference] = reference_digest(reference, roots)
+    return reference, references[reference]
 
 
 def _match_glob_parts(path_parts: tuple[str, ...], pat_parts: tuple[str, ...]) -> bool:
@@ -544,70 +528,55 @@ def run_tier0_check(
     cwd_dir = case_dir / "cwd"
     harness_prefixes = (*WORKSPACE_HARNESS_PREFIXES, *extra_ignore_prefixes)
 
-    if (
-        ctype in ("file_not_exists", "glob_not_exists")
-        and not cwd_dir.is_dir()
-        and timing.get("workspace_mutations") != []
-    ):
-        return _tier0_result(label, "Missing workspace or mutation receipt", False)
-    if ctype == "file_exists":
-        rel = str(check["path"])
-        try:
-            target = contained(cwd_dir, rel)
-        except ValueError as err:
-            return _tier0_result(label, str(err), False)
-        if cwd_dir.is_dir() and target.is_file():
-            return _tier0_result(label, f"{rel} exists in cwd/ ({target.stat().st_size} bytes)", True)
-        staged = _staged_fixture_destinations(case_data)
-        if (
-            not cwd_dir.is_dir()
-            and timing.get("status") == "ok"
-            and timing.get("workspace_mutations") == []
-            and Path(rel).as_posix() in staged
-        ):
-            return _tier0_result(
-                label, f"Read-only run reported status=ok with zero mutations; staged file {rel} remained present", True
-            )
-        return _tier0_result(label, f"{rel} not found in cwd/", False)
+    # A pooled cwd contains only copied changes. Recover untouched fixtures from the receipt.
+    mutations = timing.get("workspace_mutations")
+    pooled = (
+        isinstance(mutations, list)
+        and timing.get("status") == "ok"
+        and all(isinstance(path, str) and not path.startswith("<") for path in mutations)
+    )
+    untouched = {}
+    if pooled:
+        untouched = {k: v for k, v in _staged_fixture_destinations(case_data).items() if k not in mutations}
 
-    if ctype == "file_not_exists":
-        rel = str(check["path"])
+    if ctype in ("file_not_exists", "glob_not_exists"):
+        if not pooled and (not cwd_dir.is_dir() or mutations is not None):
+            return _tier0_result(label, "Missing workspace or invalid mutation receipt", False)
+        if pooled:
+            removed = timing.get("workspace_deletions", [])
+            if any(path not in removed and not (cwd_dir / path).is_file() for path in mutations):
+                return _tier0_result(label, "Incomplete capture of workspace changes", False)
+
+    if ctype in ("file_exists", "file_not_exists"):
+        rel = Path(check["path"]).as_posix()
         try:
             target = contained(cwd_dir, rel)
         except ValueError as err:
             return _tier0_result(label, str(err), False)
-        if cwd_dir.is_dir() and (target.exists() or target.is_symlink()):
-            return _tier0_result(label, f"Unexpected path exists in cwd/: {rel}", False)
-        if not cwd_dir.is_dir() and timing.get("status") == "ok" and timing.get("workspace_mutations") == []:
-            staged = _staged_fixture_destinations(case_data)
-            rel_posix = Path(rel).as_posix()
-            if rel_posix in staged or any(p.startswith(rel_posix.rstrip("/") + "/") for p in staged):
-                return _tier0_result(
-                    label,
-                    f"Read-only run reported status=ok with zero mutations; staged path {rel_posix} remained present",
-                    False,
-                )
+        if ctype == "file_exists":
+            if target.is_file():
+                return _tier0_result(label, f"{rel} exists in cwd/ ({target.stat().st_size} bytes)", True)
+            if rel in untouched:
+                return _tier0_result(label, f"Read-only run retained staged file {rel}", True)
+            return _tier0_result(label, f"{rel} not found in cwd/", False)
+        if (
+            target.exists()
+            or target.is_symlink()
+            or rel in untouched
+            or any(p.startswith(rel + "/") for p in untouched)
+        ):
+            return _tier0_result(label, f"Unexpected path exists: {rel}", False)
         return _tier0_result(label, f"{rel} does not exist in cwd/", True)
 
     if ctype == "glob_not_exists":
         pattern = str(check["pattern"])
-        if not cwd_dir.is_dir():
-            if timing.get("status") == "ok" and timing.get("workspace_mutations") == []:
-                staged = _staged_fixture_destinations(case_data)
-                staged_matches = _staged_glob_matches(staged, pattern)
-                if staged_matches:
-                    sample = ", ".join(staged_matches[:5])
-                    more = f" (+{len(staged_matches) - 5} more)" if len(staged_matches) > 5 else ""
-                    return _tier0_result(
-                        label,
-                        f"Read-only run reported status=ok with zero mutations; glob {pattern!r} matched {len(staged_matches)} staged path(s): {sample}{more}",
-                        False,
-                    )
-            return _tier0_result(label, f"No paths matched glob {pattern!r} (no cwd/ directory)", True)
-        matches = sorted(
-            p.relative_to(cwd_dir).as_posix()
-            for p in cwd_dir.glob(pattern)
-            if ".git" not in p.relative_to(cwd_dir).parts
+        matches = _staged_glob_matches(untouched, pattern)
+        matches.extend(
+            sorted(
+                p.relative_to(cwd_dir).as_posix()
+                for p in cwd_dir.glob(pattern)
+                if ".git" not in p.relative_to(cwd_dir).parts
+            )
         )
         if matches:
             sample = ", ".join(matches[:5])
@@ -658,23 +627,17 @@ def run_tier0_check(
     if ctype == "file_unchanged":
         rel = Path(check["path"]).as_posix()
         fixture_rel, expected = fixture_baseline or _fixture_baseline(
-            check, case_data, case_dir, project_root, cases_dir
+            check, case_data, case_dir, timing, [r for r in (project_root, cases_dir) if r], {}
         )
         if not fixture_rel:
             return _tier0_result(
                 label, f"No 'fixture' specified and {rel!r} not found in case files[] to compare against", False
             )
-        if not cwd_dir.is_dir():
-            muts = timing.get("workspace_mutations")
-            if (
-                timing.get("status") == "ok"
-                and isinstance(muts, list)
-                and not any(isinstance(m, str) and m.startswith("<") for m in muts)
-                and rel not in muts
-                and _staged_fixture_destinations(case_data).get(rel) == fixture_rel
-            ):
+        if mutations is not None and not (case_dir / "before.json").exists():
+            if untouched.get(rel) == fixture_rel:
                 return _tier0_result(label, f"Read-only run reported no mutation of staged {rel}", True)
-            return _tier0_result(label, f"No captured file to compare with {fixture_rel}", False)
+            if _staged_fixture_destinations(case_data).get(rel) == fixture_rel:
+                return _tier0_result(label, f"Cannot verify an untouched {rel} from the mutation receipt", False)
         if not expected:
             return _tier0_result(label, f"Missing reference digest for {fixture_rel}", False)
         try:
@@ -726,8 +689,7 @@ def run_tier0_check(
             fix_src = expected[rel_posix]
             if fix_src.startswith("https://"):
                 return _tier0_result(label, "Missing original fixture snapshot", False)
-            fix_path = _resolve_fixture_path(fix_src, project_root=project_root, cases_dir=cases_dir)
-            if fix_path is None or actual_path.read_bytes() != fix_path.read_bytes():
+            if file_digest(actual_path) != reference_digest(fix_src, [r for r in (project_root, cases_dir) if r]):
                 modified.append(rel_posix)
         issues: list[str] = []
         if extra:
@@ -940,7 +902,9 @@ def collect_workspace_artifacts(
 
     ignore_prefixes = (*IGNORE_PREFIXES, *extra_ignore_prefixes)
     before = _safe_read_json_dict(case_dir / "before.json")
-    entries = _safe_read_json_dict(case_dir / "case.json").get("files") or []
+    case = _safe_read_json_dict(case_dir / "case.json")
+    entries = case.get("files") or []
+    staged = _staged_fixture_destinations(case)
     approved = {dest for entry in entries if (dest := judge_source(entry))}
     sources = set()
     candidates: list[tuple[int, str, Path, int, bool]] = []
@@ -960,6 +924,8 @@ def collect_workspace_artifacts(
             size = resolved_path.stat().st_size
         except OSError:
             continue
+        if rel in staged and rel not in before:
+            continue  # No baseline to distinguish a fixture from an output.
         if rel in before and before[rel] == file_digest(resolved_path):
             if rel not in approved:
                 continue
@@ -1274,7 +1240,7 @@ def parse_judge_json(
         if "confidence" not in item:
             if require_confidence:
                 raise ValueError(f"expectation {idx} missing 'confidence'")
-            conf = 1.0
+            conf = None
         else:
             raw_conf = item["confidence"]
             if isinstance(raw_conf, bool) or not isinstance(raw_conf, (int, float)):
@@ -1287,7 +1253,7 @@ def parse_judge_json(
                 "text": expected_text,
                 "tier": tier,
                 "evidence": evidence,
-                "confidence": round(conf, 3),
+                "confidence": round(conf, 3) if conf is not None else None,
                 "passed": item["passed"],
             }
         )
@@ -1454,8 +1420,10 @@ def grade_attempt_dir(
     ):
         raise ValueError("execution inputs changed. Start a new run.")
     evidence = evidence_id(attempt_dir)
+    roots = [r.resolve() for r in (project_root, cases_dir) if r]
+    references = {}
     baselines = {
-        i: _fixture_baseline(chk, merged_case, attempt_dir, project_root, cases_dir)
+        i: _fixture_baseline(chk, merged_case, attempt_dir, timing, roots, references)
         for i, chk in enumerate(checks)
         if chk.get("type") == "file_unchanged"
     }
@@ -1621,6 +1589,8 @@ def grade_attempt_dir(
         escalation_reason=escalation_reason,
         judge_guidance=(str(judge_guidance_path) if (judge_guidance and judge_guidance_path and llm_exps) else None),
     )
+    if references:
+        verdict.update(reference_roots=[str(r) for r in roots], reference_digests=references)
     verdict.update(
         grade_id=key,
         evidence_id=evidence,
@@ -1790,9 +1760,7 @@ def _anonymized_output(attempt_dir: Path, *, extra_ignore_prefixes: tuple[str, .
     files = collect_workspace_artifacts(
         attempt_dir, extra_ignore_prefixes=(*extra_ignore_prefixes, "_bmad/custom/", "_bmad/memory/", "_bmad/render/")
     )
-    staged = _staged_fixture_destinations(_safe_read_json_dict(attempt_dir / "case.json"))
-    captured = (attempt_dir / "before.json").is_file()
-    previews = [{**f, "preview": scrub(f["preview"])} for f in files if captured or f["path"] not in staged]
+    previews = [{**f, "preview": scrub(f["preview"])} for f in files]
     return {
         "final_response": scrub(tx.get("final_response", "")),
         "turns": [{"user": t["user"], "assistant": scrub(t["assistant"])} for t in tx.get("turns", [])],
@@ -1942,13 +1910,16 @@ def run_compare_mode(
             }
 
     case_results: list[dict[str, object]] = []
-    # Serial 1-case preflight before parallel fan-out so broken auth/CLI fails on 1 call, not N workers.
-    first_res = compare_one(shared[0])
-    case_results.append(first_res)
-    if not quiet:
-        print(f"  [compare:{first_res['verdict']}] {first_res['case_id']} ({first_res['run']})", file=sys.stderr)
+    # Local evidence errors do not exercise the backend. Keep preflight serial until a pair does.
+    for pair in shared:
+        result = compare_one(pair)
+        case_results.append(result)
+        if not quiet:
+            print(f"  [compare:{result['verdict']}] {result['case_id']} ({result['run']})", file=sys.stderr)
+        if result["verdict"] != "error":
+            break
 
-    remaining = shared[1:]
+    remaining = shared[len(case_results) :]
     if abort_event.is_set():
         for cid, rlabel in remaining:
             case_results.append(
@@ -2072,7 +2043,7 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         if not isinstance(gdata, dict) or not isinstance(gdata.get("expectations"), list):
             continue
         parent = gpath.parent
-        if gdata.get("partial") or (gdata.get("evidence_id") and gdata["evidence_id"] != evidence_id(parent)):
+        if gdata.get("partial") or not grade_evidence_current(parent, gdata):
             continue
         is_multi = bool(RUN_DIR_RE.match(parent.name))
         run_label = parent.name if is_multi else "run-1"
@@ -2099,7 +2070,7 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         indexed_count += 1
 
     if not indexed_count:
-        print(f"no grading.json files found under {run_dir}", file=sys.stderr)
+        print(f"no current complete grades under {run_dir}. Regrade before calibrating.", file=sys.stderr)
         return {}, 2
 
     tp = fp = tn = fn = 0
@@ -2547,7 +2518,7 @@ def main(argv: list[str] | None = None) -> int:
                 remaining_dirs.remove(ad)
                 result = _run_one_attempt(ad)
                 results.append(result)
-                if result["status"] != "skipped":
+                if result["status"] in ("graded", "aborted"):
                     break
 
     if abort_event.is_set():

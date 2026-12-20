@@ -40,7 +40,7 @@ A skill-creator `evals.json` converts with `uv run "{skill-root}/scripts/convert
 
 Use `judge_source` only for approved notes the judge needs to check specific claims. Regular and blind judges see unchanged notes in `source_files`. Edits appear as outputs in `workspace_files`. Both share the preview budget.
 
-Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verify the captured file. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
+Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verify the captured file. Without `before.json` both judges omit staged files from previews because their origin cannot be verified. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
 
 ## Tier-0 deterministic checks
 
@@ -53,7 +53,7 @@ Put machine-verifiable invariants in `checks[]` so `grade_evals.py` grades them 
 | `glob_not_exists` | `pattern` | Passes when no file under `cwd/` matches the glob pattern |
 | `file_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes when `path` matches the literal string or regular expression |
 | `file_not_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes when `path` omits the literal string or regular expression |
-| `file_unchanged` | `path`, optional `fixture` | Checks the file against its digest at staging. Naming a different fixture compares against that file and invalidates cached grades when its contents change. |
+| `file_unchanged` | `path`, optional `fixture` | Checks the file against its digest at staging. A separate expected file is checked again when reporting or calibrating. Regrade if it changes. |
 | `no_workspace_mutations` | Optional `allow_outputs` array | Requires a successful run and a clean mutation receipt or unchanged workspace. In a fresh workspace with a before snapshot, allow only new files matching declared paths such as `reports/*.md`. Overwrites and deletions fail. |
 | `command` | `cmd` (argv array), optional `expect_exit`, `stdout_contains`, `stdout_not_contains`, `timeout` | Runs `cmd` with `shell=False` after substituting `{cwd}` and `{project_root}` (default `expect_exit: 0`, `timeout: 60`) |
 
@@ -116,7 +116,7 @@ Naming the exact deliverable without an escape clause caught the deletion:
 
 > If the output is split, the full FR-WO-015 passage appears word for word in the body of one shard listed in the manifest
 
-Before trusting automated judge scores across a suite, hand-label a sample of outputs (`[{"case_id", "text", "passed"}]`) and run `uv run "{skill-root}/scripts/grade_evals.py" --calibrate <run-dir> --labels <human-labels.json>` to inspect `tpr`, `tnr`, `accuracy`, and concrete mismatches.
+Before trusting automated judge scores across a suite, hand-label outputs by exact expectation text, e.g. `[{"case_id":"brief","config":"skill","run":"run-1","text":"Cites the memo","passed":true}]`. The `config` and `run` values distinguish repeated or paired attempts. Run `uv run "{skill-root}/scripts/grade_evals.py" --calibrate <run-dir> --labels <human-labels.json>` to inspect `tpr`, `tnr`, `accuracy`, and concrete mismatches.
 
 ## The six modes in detail
 
@@ -130,7 +130,7 @@ Runs `--skill-path` against `--variant-path` (a stripped minimal version or prio
 
 ### Quality: output versus checks and rubric
 
-Grade the `skill` attempts against deterministic checks and rubrics. A verdict needs evidence. A partial grade or missing evidence remains unresolved.
+Grade the `skill` attempts against deterministic checks and rubrics. A verdict needs evidence. Reports show decided failures in a current partial grade, but only complete grades count toward verified passes or calibration.
 
 ### Customization
 

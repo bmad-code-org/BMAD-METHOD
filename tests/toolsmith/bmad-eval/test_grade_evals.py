@@ -379,6 +379,12 @@ class Tier0ChecksTest(unittest.TestCase):
 
 
 class TieredJudgeEscalationTest(unittest.TestCase):
+    def test_absent_optional_confidence_stays_unknown(self):
+        answer = json.dumps({"expectations": [{"evidence": "ok", "passed": True}]})
+        for tier in ("tier1", "tier2"):
+            exps, _ = grade_evals.parse_judge_json(answer, ["Clear"], tier=tier, require_confidence=False)
+            self.assertIsNone(exps[0]["confidence"])
+
     def test_tier1_high_confidence_pass_does_not_escalate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1225,6 +1231,30 @@ class JudgeGuidanceTests(unittest.TestCase):
 
 
 class PreflightAndCircuitBreakerTests(unittest.TestCase):
+    def test_preflight_skips_local_errors_before_calling_the_first_judge(self):
+        for compare in (False, True):
+            with self.subTest(compare=compare), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for arm in ("a", "b"):
+                    for name in ("c1", "c2", "c3", "c4"):
+                        timing = {"case_id": name, "status": "ok"}
+                        if name == "c1" and arm == "a":
+                            timing["execution_id"] = "stale"
+                        make_attempt(root / arm / name, case_id=name, rubric=["Clear"], timing=timing)
+                marker = root / "calls.txt"
+                judge = make_judge_harness(
+                    root,
+                    "fake",
+                    (
+                        f"import time\nwith open({str(marker)!r}, 'a') as stream: stream.write('call\\n')\n"
+                        "time.sleep(0.15)\nraise SystemExit(1)"
+                    ),
+                )
+                args = ["--compare", str(root / "a"), str(root / "b")] if compare else [str(root / "a")]
+                result = run_grader(*args, "--judge-harness", str(judge), "--workers", "3", "--quiet")
+                self.assertEqual(result.returncode, 3, result.stderr)
+                self.assertEqual(marker.read_text().splitlines(), ["call"])
+
     def test_mode_a_preflight_aborts_before_fanout_on_backend_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1527,11 +1527,13 @@ def flatten_default_keys(value: object, prefix: tuple[str, ...] = ()) -> list[st
     return keys
 
 
-def scan_config_reads(root: Path, only_codes: set[str] | None = None) -> dict | None:
+def scan_config_reads(root: Path, only_codes: set[str] | None = None, *, installed: bool = False) -> dict | None:
     """Compare a module's `resolve_config.py --key` reads with its record's config_questions and config_defaults."""
     records: dict[str, dict] = {}
     members: list[Path] = []
-    for folder in _module_skill_folders(root):
+    folders = _module_skill_folders(root)
+    present = {folder.name for folder in folders}
+    for folder in folders:
         manifest = folder / "bmod.toml"
         data = _load_config_manifest(manifest) if manifest.is_file() else {}
         bmod = data.get("bmod")
@@ -1547,6 +1549,10 @@ def scan_config_reads(root: Path, only_codes: set[str] | None = None) -> dict | 
                 }
                 if defaults:
                     entry["defaults"] = defaults
+                if installed and isinstance(bmod.get("skills"), list):
+                    absent = [name for name in bmod["skills"] if isinstance(name, str) and name not in present]
+                    if absent:
+                        entry["absent_skills"] = absent
                 records[code] = entry
             if not isinstance(data.get("skill"), dict):
                 continue  # a multi-skill record folder holds no member reads
@@ -1588,6 +1594,7 @@ def scan_config_reads(root: Path, only_codes: set[str] | None = None) -> dict | 
     unread = [
         {"key": f"modules.{code}.{key}"}
         for code, declared in sorted(declared_by_code.items())
+        if not records[code].get("absent_skills")  # Absent members may consume any declared key.
         for key in declared
         if f"modules.{code}.{key}" not in read_keys
     ]
@@ -2616,7 +2623,7 @@ def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
     output = (res.stdout + res.stderr).strip()
     count = re.search(r"^Ran (\d+) tests? in ", output, re.MULTILINE)
     count_all = int(count[1]) if count else 0
-    skipped_match = re.search(r"^OK \(.*?skipped=(\d+)", output, re.MULTILINE)
+    skipped_match = re.search(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", output, re.MULTILINE)
     skipped = int(skipped_match[1]) if skipped_match else 0
     executed = count_all - skipped
     return {
@@ -2744,7 +2751,7 @@ def run_checks(
         errors: list[dict] = []
         for mod_root, codes in mod_entries:
             try:
-                cfg = scan_config_reads(mod_root, only_codes=codes)
+                cfg = scan_config_reads(mod_root, only_codes=codes, installed=installed)
             except (OSError, ValueError, SystemExit) as exc:
                 errors.append({"root": mod_root.as_posix(), "error": str(exc)})
                 ok = False

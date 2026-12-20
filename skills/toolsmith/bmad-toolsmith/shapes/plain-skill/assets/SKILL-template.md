@@ -10,7 +10,7 @@ description: '{description}'
 
 {Keep only needed steps; omit this section for a skill outside BMad.}
 
-- `{project-root}` is the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare paths (`references/<topic>.md`) resolve from `{skill-root}`.
+- `{project-root}` is the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare paths (`references/<topic>.md`) resolve from `{skill-root}`.
 - If a `_bmad/scripts/` script is missing, offer the `bmad` skill's setup (installing `bmad` first if needed{, the way `{skill-root}/bmod.toml` says this skill was installed: keep only with `bmod.toml`}), then retry.
 
 1. Config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. {Add `--key modules.<code>.<key>` for each module key read.}

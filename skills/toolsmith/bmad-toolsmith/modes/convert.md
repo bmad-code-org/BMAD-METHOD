@@ -26,8 +26,6 @@ BMad uses `name` and `description` only, not agentskills.io's optional `license`
 
 ## In place
 
-Set `{target}` to the source folder and work there.
-
 Present one compact execution plan in chat and touch nothing before approval:
 
 - **Name:** kept unless the user wants their prefix on it.
@@ -37,7 +35,9 @@ Present one compact execution plan in chat and touch nothing before approval:
 - **Registration:** `bmod.toml` from `shapes/module/shape.md` when the user wants a single-skill module.
 - **What drops:** listed by file, plus any passages the user wants preserved verbatim.
 
-On approval, skip discovery, apply the approved changes while preserving any verbatim passages named, and load `ship.md`.
+On approval, skip discovery. Copy the source to a separate staging folder with the intended skill name. Set `{target}` to that copy and apply only the agreed changes there.
+
+Run the source checks from `ship.md` on the copy and replay a representative success and failure against both versions in isolation. If either replay is unavailable or behavior regresses, leave the source untouched and show the gap. Otherwise show the diff and results, confirm replacement, retain a recoverable original, then switch over. Set `{target}` to the final folder and finish `ship.md`.
 
 ## Rebuild
 

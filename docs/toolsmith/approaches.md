@@ -51,7 +51,7 @@ Smithy reads your past agent sessions and proposes skills for workflows you keep
 Look at my sessions from the past few weeks and propose skills that would make my life easier.
 ```
 
-Smithy ranks the candidate ideas strongest first, explaining what each skill would do and why the logs support it. Pick one and he builds it using the lean approach, or decline and he saves the shortlist to his reports folder. When your past corrections point to gaps in an existing skill rather than a brand-new job, he recommends editing that skill instead.
+Smithy ranks the candidate ideas strongest first, explaining what each skill would do and why the logs support it. Pick one to build with the lean approach. If you stop there, Smithy saves the shortlist only on request. When your past corrections point to gaps in an existing skill rather than a brand-new job, he recommends editing that skill instead.
 
 :::tip[Keep repeating yourself?]
 You do not need archived logs to capture a workflow you repeat by hand. Tell Smithy `"turn this chat into a skill"` or `"I keep pasting this prompt"`, and he mines the current conversation first.

@@ -127,9 +127,18 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         bond.write_text(
             bond.read_text(encoding="utf-8").replace("{learned at First Breath}", "Brian", 1), encoding="utf-8"
         )
+        capability(self.sanctum / "capabilities", "private.md", "LEARNED", "Private routine")
+        (self.sanctum / "PULSE.md").write_text("Private schedule", encoding="utf-8")
         out = run(self.wake, self.project).stdout
         self.assertIn("MODE: FIRST_BREATH", out)
         self.assertIn("UNFINISHED BIRTH", out)
+        for text in ("Brian", "===== BOND.md", "still open", "Private routine", "Private schedule"):
+            self.assertNotIn(text, out)
+        self.assertEqual(run(self.wake, self.project, "--pulse", "--resume-setup").returncode, 2)
+        out = run(self.wake, self.project, "--resume-setup").stdout
+        self.assertIn("Private routine", out)
+        self.assertIn("Private schedule", out)
+        self.assertIn("**Name:** Brian", out)
         self.assertIn("===== BOND.md =====", out)
         still_open = out.split("===== still open =====")[1].split("=====")[0]
         self.assertIn("BOND.md: - **Call them:** {learned at First Breath}", still_open)
@@ -137,6 +146,20 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertNotIn("===== memory map =====", out)
         (self.sanctum / "memory" / ".born").write_text("2026-10-01\n", encoding="utf-8")
         self.assertIn("MODE: WAKING", run(self.wake, self.project).stdout)
+
+    def test_retry_repairs_missing_or_empty_ignore_and_preserves_owner_files(self):
+        self.sanctum.mkdir(parents=True)
+        ignore = self.sanctum / ".gitignore"
+        bond = self.sanctum / "BOND.md"
+        bond.write_text("Existing notes", encoding="utf-8")
+        for prior in (None, "", "# Local exclusions\n*\n"):
+            with self.subTest(prior=prior):
+                if prior is not None:
+                    ignore.write_bytes(prior.encode())
+                result = run(self.init, self.project, self.skill)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(ignore.read_bytes(), (prior or "*\n").encode())
+                self.assertEqual(bond.read_text(encoding="utf-8"), "Existing notes")
 
     def test_pulse_before_birth_does_nothing(self):
         run(self.init, self.project, self.skill)
@@ -282,7 +305,7 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         return out.split("===== capabilities =====")[1].split("=====")[0]
 
     def test_capabilities_come_from_the_skill_and_the_sanctum_at_every_waking(self):
-        run(self.init, self.project, self.skill)
+        self.birth()
         table = self.capabilities_section(run(self.wake, self.project).stdout)
         self.assertIn("| [INTAKE] | Intake | Keep and distill material | built-in | `references/intake.md` |", table)
         self.assertNotIn("first-breath", table)
@@ -568,7 +591,7 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertTrue((self.sanctum / "PULSE.md").is_file())
 
         # Unfinished birth lists placeholders inside PULSE.md too.
-        unfinished = run(self.wake, self.project).stdout
+        unfinished = run(self.wake, self.project, "--resume-setup").stdout
         still_open = unfinished.split("===== still open =====")[1].split("=====")[0]
         self.assertIn("PULSE.md: - {pick a schedule}", still_open)
 

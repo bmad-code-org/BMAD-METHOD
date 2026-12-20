@@ -440,6 +440,7 @@ class RenderSkillTests(unittest.TestCase):
         )
         elsewhere = ws.outer / "global"
         (elsewhere / "other-skill").mkdir(parents=True)
+        (elsewhere / "other-skill" / "SKILL.md").write_text("Other skill", encoding="utf-8")
 
         self.assertNotIn("setup:", self._cli(ws.project, skill).stderr)
         named = self._cli(ws.project, skill, args=("--root", str(skill.parent)))

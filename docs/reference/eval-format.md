@@ -69,7 +69,7 @@ Each entry in `files` can be a relative path (from `--project-root` or the cases
 
 When a judge needs to verify a claim, mark the approved `files` entry with `"judge_source": true` as in the example. Both ordinary and blind judges receive unchanged notes in `source_files`, separate from outputs in `workspace_files`. These previews share one budget. If a note changes during the trial, the judge sees the edit as output and loses the original preview. Use `file_unchanged` to catch edits.
 
-Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verify the captured file. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
+Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verify the captured file. Without `before.json` both judges omit staged files from previews because their origin cannot be verified. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
 
 ### Tier-0 Deterministic Checks
 
@@ -82,7 +82,7 @@ Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verif
 | `glob_not_exists` | `pattern` | Passes if no file under `cwd/` matches the glob |
 | `file_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` matches the literal string or regular expression |
 | `file_not_contains` | `path`, `pattern`, optional `regex`, `ignore_case` | Passes if `path` omits the literal string or regular expression |
-| `file_unchanged` | `path`, optional `fixture` | Checks the file against its digest at staging. Naming a different fixture compares against that file and invalidates cached grades when its contents change. |
+| `file_unchanged` | `path`, optional `fixture` | Checks the file against its digest at staging. A separate expected file is checked again when reporting or calibrating. Regrade if it changes. |
 | `no_workspace_mutations` | Optional `allow_outputs` array | Requires a successful run and a clean mutation receipt or unchanged workspace. In a fresh workspace with a before snapshot, allow only new files matching declared paths such as `reports/*.md`. Overwrites and deletions fail. |
 | `command` | `cmd` (argv array), optional `expect_exit`, `stdout_contains`, `stdout_not_contains`, `timeout` | Runs `cmd` with `shell=False` after expanding `{cwd}` and `{project_root}` (default `expect_exit: 0`, `timeout: 60`) |
 
@@ -264,6 +264,6 @@ Passing `--report-dir <dir>` to `aggregate_benchmark.py` writes a zero-server st
 
 ## What Counts as Evidence
 
-`run.json` records expected attempts, input fingerprints and pair identity. Resume requires the same inputs and preserves replaced attempts in `.history/`. Start a new run when the runner, case, fixture, subject, companion or harness changes. Fresh attempts save `before.json` and `after.json`. Verification commands use separate workspace copies. For conversations read `turns.json` and per-turn transcripts.
+`run.json` records expected attempts, input fingerprints and pair identity. Resume requires the same inputs and preserves replaced attempts in `.history/`. Start a new run when the runner, case, fixture, subject, variant, companion or harness changes, including changes to files copied through symbolic links. Fresh attempts save `before.json` and `after.json`. Verification commands use separate workspace copies. For conversations read `turns.json` and per-turn transcripts.
 
-`grading.json` records criteria, evidence and grading policy. Prior judgments move to `grades/` on regrading. When evidence is unavailable, a judge can return `"passed": null` with `"insufficient_evidence": true` and an explanation. Incomplete grades, missing repetitions and changed evidence cannot certify success. Compare matched repetitions only. A single repeat is a smoke check. Token totals without usage or with incompatible cache accounting cannot support a cost recommendation.
+`grading.json` records criteria, evidence and grading policy. Prior judgments move to `grades/` on regrading. When evidence is unavailable, a judge can return `"passed": null` with `"insufficient_evidence": true` and an explanation. An omitted optional confidence is `null`. Current partial grades show decided failures in the report but contribute no verified passes or assertion totals. Calibration skips partial and stale grades. For comparisons and repeats, identify the attempt and the exact assertion in each label, e.g. `[{"case_id":"brief","config":"skill","run":"run-1","text":"Cites the memo","passed":true}]`. Compare matched repetitions only. A single repeat is a smoke check. Token totals without usage or with incompatible cache accounting cannot support a cost recommendation.

@@ -10,7 +10,7 @@ Run grading through `grade_evals.py` rather than having the subject model grade 
 
 - **Tier 0 (deterministic):** `grade_evals.py` executes `checks[]` directly in code (`tier: "tier0"`, `confidence: 1.0`) before invoking any model.
 - **Tier 1 (primary judge):** Runs a configured no-tools CLI judge harness (`[workflow.harnesses.<judge>]` via `--judge <name>`) over `rubric[]` (`tier: "tier1"`). Prefer a different model family than the subject run to eliminate self-preference bias.
-- **Tier 2 (frontier escalation):** When `--tier2-judge <name>` is passed, `grade_evals.py` automatically escalates any expectation where Tier 1 returns `passed: false`, `confidence` below `--confidence-threshold` (default `0.85`), or malformed JSON (`tier: "tier2"`).
+- **Tier 2 (frontier escalation):** When configured, Tier 2 rechecks failed, undecided or low-confidence Tier 1 rubric items (threshold `0.85` by default). Invalid Tier 1 output, including missing required confidence, sends the whole rubric to Tier 2. Tier 0 decisions stand. When confidence is optional and omitted, the grader records `null`.
 
 A manual judge follows the same evidence contract. Return the verdict for import and preserve existing Tier-0 results.
 

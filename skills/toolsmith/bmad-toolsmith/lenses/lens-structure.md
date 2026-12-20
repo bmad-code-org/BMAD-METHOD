@@ -2,7 +2,7 @@
 
 Lane: disclosure, `bmad-facilitate` delegation, BMad wiring, rendered variants, and memory-agent invariants against `canon.md` and `lenses/standards.md`.
 
-Load and read in full: pre-pass JSON, `canon.md`, `lenses/standards.md`, every `entry`, `prompt`, and model-read asset in `files[]`, plus `customize.toml` and `bmod.toml` when present. Cite pre-pass fields directly and apply shape rules to shipped templates (Jinja and `{placeholder}` tokens inside starter templates are expected), using `lens: "structure"` and `id` prefix `structure-` in the `modes/review.md` return contract.
+Load and read in full: pre-pass JSON, `canon.md`, `lenses/standards.md`, every `entry`, `prompt`, and model-read asset in `files[]`, plus `customize.toml`, `bmod.toml`, `help/routing.toml`, `roster.toml` and files in `doc-templates/` wherever present in the skill or record. Cite pre-pass fields directly and apply shape rules to shipped templates (Jinja and `{placeholder}` tokens inside starter templates are expected), using `lens: "structure"` and `id` prefix `structure-` in the `modes/review.md` return contract.
 
 ## Disclosure and layout
 

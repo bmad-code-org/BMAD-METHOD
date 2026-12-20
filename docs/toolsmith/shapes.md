@@ -34,7 +34,7 @@ Only `SKILL.md` is required. A small job stays one file, and a complex workflow 
 
 ## Agent with Capabilities
 
-An agent is a skill named `<prefix>-agent-<name>` with a persona and a menu of capabilities. Choose an agent when a user will collaborate across multiple turns on several related jobs. Choose a plain skill when the job produces one output and needs no ongoing persona.
+Choose an agent (`<prefix>-agent-<name>`) when a recurring judgment or voice improves the work, even for a single job. Users can describe what they need in conversation. Add a menu when it helps them discover or choose capabilities. For a task that needs no particular stance, use a plain skill.
 
 The persona guides how the agent responds in open conversation when no specific capability runs.
 

@@ -28,11 +28,15 @@ Use `allow_outputs` for expected new files only. Match one path component with `
 
 Values stay hidden by default. Add `--show-key workflow.review` to inspection to see that effective value locally on both sides. Omit it for shared reports.
 
-Use installed core helpers or select trusted ones with `--core-scripts <folder>`. Choose `shipped`, `team` or `effective` independently for either arm. A bundle comparison cannot attribute a difference to a single rule. For a surgical change use `from: control` with `remove` or `set` entries. A set also needs `value`. Missing tables can be added by setting a supported key. Use project or workspace scope suffixed by `-team` or `-personal`, the actual filename, and a dotted key. Use zero-based indices for rule or list entries, for example `rules.0.agent.persistent_facts.1`. Apply removals from the highest index first.
+Use installed core helpers or select trusted ones with `--core-scripts <folder>`. Choose `shipped`, `team` or `effective` independently for either arm. A bundle comparison cannot attribute a difference to a single rule.
+
+To isolate one change use `from: control` with `remove` or `set` entries. A set also needs `value`. Missing tables can be added by setting a supported key. Use project or workspace scope suffixed by `-team` or `-personal`, the actual filename, and a dotted key. Use zero-based indices for rule or list entries, for example `rules.0.agent.persistent_facts.1`. Apply removals from the highest index first.
 
 Core resolves each staged stack in precedence order. The inspection lists contributing files and rule names or indices, masked scalars, duplicate counts, warnings, changed keys and rendered workflow changes. Check the last source for a scalar. Ordinary lists append. A matching `id` or `code` replaces a whole entry. Inspect replacements for missing fields. A key change alone does not prove different behavior. If resolved inputs match, the runner skips paid trials. Check direct source readers separately.
 
-Use `siblings` with project-relative skill folders to inspect rule effects on another skill and an unaffected control. These comparisons cover the selected skill overrides and matching rules only. Hold central settings constant with an approved `config` fixture and use `inputs` for relative files under the project. An omitted config starts empty. Avoid live memory, external paths and unreviewed globs. For changes to central config or template libraries separately compare `resolve_config.py --check` and resolved keys, or `list_templates.py --template <id> --merge <output>` in two disposable projects. Do not claim the override runner tested those surfaces.
+Use `siblings` with project-relative skill folders to inspect rule effects on another skill and an unaffected control. These comparisons cover the selected skill overrides and matching rules only. Hold central settings constant with an approved `config` fixture and use `inputs` for relative files under the project. An omitted config starts empty. Avoid live memory, external paths and unreviewed globs.
+
+For changes to central config or template libraries separately compare `resolve_config.py --check` and resolved keys, or `list_templates.py --template <id> --merge <output>` in two disposable projects. Do not claim the override runner tested those surfaces.
 
 ## Compare behavior
 

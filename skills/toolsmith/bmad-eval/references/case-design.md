@@ -96,7 +96,7 @@ Treat the first run of a new or substantially revised suite as calibrating the e
 3. **Teach the judge what good and bad feel like (`judge.md`):** For subjective, coaching, creative, or craft skills, mechanical checklists miss quality and cold judges default toward polite, slightly polished answers. Present contrasting anonymized outputs across fresh inputs (such as bare vs. skill or multiple models) and ask the user to label each `PASS`, `MID`, or `FAIL` with a one-line reason.
    Distill those labels into `judge.md` beside `cases.json` with short contrastive excerpts showing polished mediocrity (`FAIL`/`MID`), ungrounded hype (`FAIL`), and genuine quality (`PASS`). `grade_evals.py` loads `judge.md` automatically for both rubric grading and `--compare`.
 4. Remove tautologies. Keep consequential checks as regressions even if both arms pass. Add a case that changes the decision and one irrelevant variation that should preserve it.
-5. **Verify judge alignment before freezing:** Copy a passing output, plant the exact defect a check guards, and confirm the check fails the broken copy while citing the defect. To verify judge agreement against human labels (`[{"case_id": "...", "text": "...", "passed": true}]`), run:
+5. **Verify judge alignment before freezing:** Copy a passing output, plant the exact defect a check guards, and confirm the check fails the broken copy while citing the defect. Match each human label to a single attempt and expectation, e.g. `[{"case_id":"brief","config":"skill","run":"run-1","text":"Cites the memo","passed":true}]`. Include `config` and `run` for comparisons and repeats. Check agreement with the judge using this command.
 
 ```text
 uv run "{skill-root}/scripts/grade_evals.py" --calibrate <run-dir> --labels <labels.json>

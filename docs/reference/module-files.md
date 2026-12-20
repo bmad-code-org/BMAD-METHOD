@@ -225,4 +225,12 @@ Ask Smithy (`bmad-toolsmith`) to validate your module before releasing it. Manif
 
 ## Check an Installed Catalog
 
-Run `uv run skills/core-tools/bmad/scripts/validate_manifests.py --installed <flat-skills-root>` to check core discovery and required dependencies across independently versioned modules. A repeated folder in a computed update path produces a warning. Verify the actual published layout. The source check retains repository release rules. For `github:owner/repo/skills`, setup appends `<folder>/bmod.toml`. For a bare `github:owner/repo` it reads the root manifest. Check help, templates, roster and real activation separately.
+Use the installed core validator to check discovery and required dependencies across independently versioned modules. Replace `<flat-skills-root>` with the folder containing `bmad/` and the other installed skills.
+
+```bash
+uv run "<flat-skills-root>/bmad/scripts/validate_manifests.py" --installed "<flat-skills-root>"
+```
+
+A dependency needs a `SKILL.md` or `bmod.toml` file. An empty folder is insufficient. When Toolsmith checks a partial installation, it flags undeclared settings but defers unused-setting findings for modules with absent members.
+
+A repeated folder in a computed update path produces a warning. Verify the actual published layout. The source check retains repository release rules. For `github:owner/repo/skills`, setup appends `<folder>/bmod.toml`. For a bare `github:owner/repo` it reads the root manifest. Check help, templates, roster and real activation separately.

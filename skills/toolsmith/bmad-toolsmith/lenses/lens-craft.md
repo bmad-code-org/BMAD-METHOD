@@ -14,7 +14,7 @@ Load and read `canon.md`, `lenses/standards.md`, pre-pass JSON, every `files[]` 
 
 - **Over-coded:** flag "use bash" on routine lookups, unnecessary CLI wrappers or Rung 1–2 Python scripts (recommend goal prose or a 1-line inline shell command instead of just adding PEP 723 or tests), and brittle scripts judging meaning/tone or running regexes over semi-structured prose (recommend deleting them).
 - **Under-coded:** flag vague CLI flags needing inline shell commands, and prose doing repeated Rung 3 deterministic work (name the failure mode and script interface).
-- **Hygiene:** cite `script_findings` (`copy_of` exempt) and flag swallowed exceptions or exit-0 errors (structured JSON on exit 0 is valid).
+- **Hygiene:** cite `script_findings` (`copy_of` exempt) and flag swallowed exceptions and failures that exit zero, even when reported as JSON.
 
 ## Triggers
 

@@ -401,6 +401,7 @@ def run_case(
             extra_timing["unexpected_writes"] = unexpected
     if "workspace_mutations" in run:
         extra_timing["workspace_mutations"] = run["workspace_mutations"]
+        extra_timing["workspace_deletions"] = run["workspace_deletions"]
     timing(
         run["status"],
         elapsed_s=run["elapsed_s"],
@@ -800,11 +801,15 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
             for i, pair in enumerate(zip(jobs[:half], jobs[half:], strict=True))
             for job in (pair[::-1] if i % 2 else pair)
         ]
-    subjects = {
-        str(path): digest(inventory(path, skill=True))
-        for path in {skill_path, variant_path, *(f for paths, _ in companions.values() for f in paths)}
-        if path
-    }
+    # Freeze the same bytes for hashing and staging, including linked files and directories.
+    paths = {skill_path, *(f for paths, _ in companions.values() for f in paths)}
+    if variant_path:
+        paths.add(variant_path)
+    try:
+        staged = {path: stage_skill(path, scratch, f"subjects/{i}") for i, path in enumerate(sorted(paths))}
+        subjects = {str(path): digest(inventory(copy)) for path, copy in staged.items()}
+    except (OSError, ValueError) as exc:
+        p.error(f"cannot stage skill inputs: {exc}")
     pairs = {
         id(c): digest(
             [
@@ -904,9 +909,9 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
                     harness,
                     int(c.get("timeout", args.timeout)),
                     config_name,
-                    config_skill,
+                    staged[config_skill] if config_skill else None,
                     fixtures[id(c)],
-                    companions[id(c)][0],
+                    [staged[path] for path in companions[id(c)][0]],
                     pool=pool,
                     arm=arms.get(config_name),
                     allow_outputs=tuple(custom.get("allow_outputs", [])),

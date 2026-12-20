@@ -39,13 +39,13 @@ Convert turns a skill, Cursor rule, custom GPT, slash command, or prompt you kee
 Convert my Cursor rule at .cursor/rules/review.mdc.
 ```
 
-By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. Say `"make this skill work with bmad"` to convert in place instead; Smithy lists every planned change first. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
+By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. For an in-place conversion, approve the plan first. Smithy validates a copy and replays a success and a failure against both versions. If either replay is unavailable or reveals a regression, the original stays in place. Otherwise you can review the diff and approve the switch while keeping a backup. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
 
 ## Review
 
 Every depth traces at least one claim to its actual data source and output. A high review also examines applicable installation, override and update interactions. Smithy writes only the report. Rendering and any execution of trusted target scripts or tests take place in disposable copies outside the project to keep generated files and caches out of the source tree.
 
-Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. Use it on a skill you wrote by hand, for a second opinion on one Smithy built, or before a release.
+Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. For modules, Smithy starts at each member skill and checks the record separately, including help routing, the agent roster and document templates.
 
 ```text
 Review skills/acme-release-notes.
@@ -101,4 +101,4 @@ Validate reports anything that would stop a skill or module from installing, loa
 Validate skills/acme-release-notes.
 ```
 
-Smithy reports what was checked and what remains untested. Draft validation permits marked placeholders. Source validation checks structure, references, manifests and customization. For an installed catalog use `check_skill.py <flat-root> --installed`. If the validator rejects `--installed`, update BMad core alongside Toolsmith and retry. Run trusted tests in a disposable copy. Verify setup and actual invocation separately. An old-format module points to [migrate](migrate-an-old-module.md).
+Smithy reports what was checked and what remains untested. Draft validation permits marked placeholders. Source validation checks structure, references, manifests and customization. For third-party sources, use `--outside-bmad` to catch reserved names, even if a skill already starts with `bmad-`. For an installed catalog use `check_skill.py <flat-root> --installed`. If the validator rejects `--installed`, update BMad core alongside Toolsmith and retry. Run trusted tests in a disposable copy. Verify setup and actual invocation separately. An old-format module points to [migrate](migrate-an-old-module.md).

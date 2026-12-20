@@ -91,16 +91,12 @@ def judge_source(entry: object) -> str | None:
     return Path(entry["to"]).as_posix()
 
 
-def inventory(root: Path, *, skill: bool = False) -> dict[str, str]:
-    """Snapshot regular files and link targets. Only the shipped tree excludes local runs and cases."""
+def inventory(root: Path) -> dict[str, str]:
+    """Snapshot regular files and link targets in a workspace or a materialized skill."""
     entries = {}
     for current, dirs, files in os.walk(root):
         parent = Path(current)
-        dirs[:] = [
-            d
-            for d in dirs
-            if d != ".git" and not (skill and (d in {"__pycache__", RESULTS_DIR} or (parent == root and d == "evals")))
-        ]
+        dirs[:] = [d for d in dirs if d != ".git"]
         for name in [*dirs, *files]:
             path = parent / name
             key = path.relative_to(root).as_posix()
@@ -153,6 +149,32 @@ def execution_id(folder: Path) -> str:
 def evidence_id(folder: Path) -> str:
     timing = folder / "timing.json"
     return digest([execution_id(folder), file_digest(timing) if timing.is_file() else None])
+
+
+def reference_digest(name: str, roots: list[Path]) -> str | None:
+    """Resolve an external expected file in the same order at grading and report time."""
+    if is_machine_path(name) or has_parent_escape(name):
+        return None
+    for root in roots:
+        try:
+            candidate = contained(root, name)
+        except ValueError:
+            continue
+        if candidate.is_file():
+            return file_digest(candidate)
+    return None
+
+
+def grade_evidence_current(folder: Path, grade: dict) -> bool:
+    if grade.get("evidence_id") and grade["evidence_id"] != evidence_id(folder):
+        return False
+    if "reference_digests" not in grade:
+        return True
+    try:
+        roots = [Path(r) for r in grade["reference_roots"]]
+        return all(reference_digest(k, roots) == v for k, v in grade["reference_digests"].items())
+    except (KeyError, TypeError, AttributeError, OSError, ValueError):
+        return False
 
 
 def planned_attempts(root: Path) -> dict[Path, dict] | None:
@@ -964,6 +986,7 @@ class CleanRoomPool:
             )
             head_proc = subprocess.run(_git_cmd(cwd, "rev-parse", "HEAD"), capture_output=True, env=g_env)
             mutations: list[str] = []
+            deletions: list[str] = []
             if st.returncode != 0 or head_proc.returncode != 0:
                 self._workspaces.pop((slot, fingerprint), None)
                 shutil.rmtree(cwd, ignore_errors=True)
@@ -991,7 +1014,9 @@ class CleanRoomPool:
                                 src = contained(cwd, rel)
                             except ValueError:
                                 continue
-                            if src.is_file():
+                            if not src.exists():
+                                deletions.append(rel)
+                            elif src.is_file():
                                 target = contained(dest_cwd, rel)
                                 target.parent.mkdir(parents=True, exist_ok=True)
                                 shutil.copy2(src, target)
@@ -1021,6 +1046,7 @@ class CleanRoomPool:
             "stdout": stdout_text,
             "stderr": stderr_text,
             "workspace_mutations": mutations,
+            "workspace_deletions": deletions,
         }
 
 

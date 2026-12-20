@@ -4,7 +4,7 @@ Opt-in build flow when the user wants measured `bmad-eval` proof, baseline itera
 
 ## Draft and align cases
 
-Load and read `shapes/<shape>/shape.md` in full (and `shapes/module/shape.md` in full when registering) and create `{target}` from the shape's starter templates. Run `uv run "{skill-root}/scripts/prepass.py" "{target}"` to get `evals_dir` as `{evals}` (falling back to `{target}/evals` when `evals_dir` is null).
+Load and read `shapes/<shape>/shape.md` in full (and `shapes/module/shape.md` in full when registering) and create `{target}` from the shape's starter templates. Run `uv run "{skill-root}/scripts/prepass.py" "{target}"` to get `evals_dir` as `{evals}`. If null, use `{project-root}/evals/<skill-name>/`. With no project or if that resolves inside the skill, agree on a separate folder. Keep cases and results outside the shipped skill.
 
 Draft the smallest `{target}/SKILL.md` (and planned files) to `canon.md`, solving the underlying job rather than quoting rubric lines so the skill generalizes beyond fixtures.
 

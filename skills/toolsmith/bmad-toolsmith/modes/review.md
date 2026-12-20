@@ -7,7 +7,7 @@ Write only the Markdown report. Inspect target scripts and tests as text. If exe
 Recover `{reports_folder}`, `{workflow.review}`, and `{workflow.review_model}` via activation steps 1 and 5 in `SKILL.md` if they left context. Set `{target}` to one of:
 
 - **Single skill folder:** a directory holding `SKILL.md`.
-- **Module folder:** a directory holding a `bmod-*` record and its member skill folders. Run pre-pass on every member plus the record; on `medium`, shard subagent lenses per skill (covering member craft and structure, plus record `bmod.toml`, `routing.toml`, `roster.toml`, and `doc-templates/` via `structure`), while cross-skill trigger collision checks run on `high` via `ecosystem-and-evals`.
+- **Module folder:** enumerate the record and its member folders. Run pre-pass on each. For all depths, treat each member folder as `{target}` for cold reading and skill checks. Check the record separately for structure, including on `low`. On `medium` and `high` give structure the record files and their pre-pass alongside member results. On `high` check trigger collisions across the module.
 - **Skill diff or PR changes:** applies when Smithy is asked to review skill changes in recent edits, a branch, or a PR (general code PR diffs remain `bmad-code-review`). List touched skill folders from git diff, run pre-pass on each, and focus findings on changed files plus affected docs, help, tests, and evals.
 
 ## Pre-pass
@@ -25,14 +25,14 @@ Honor the requested depth (`quick` means `low` and `thorough` means `high`), els
 When a prompt names a reviewer model or `{workflow.review_model}` is non-empty, route subagent lenses through that target if the host supports it, falling back to session-model host subagents with a note when unavailable. Pass absolute file paths and pre-pass JSON to subagents; never paste raw target files inline.
 
 - **`low` (fast inline two-pass, zero subagents):**
-  1. **Cold pass:** read `{target}/SKILL.md` and every referenced skill file in full as a first-time model handling realistic requests, noting execution traps, dead ends, or rules a bare model already handles.
+  1. **Cold pass:** start at each skill’s `SKILL.md` and read it and every referenced skill file in full as a first-time model handling realistic requests, noting execution traps, dead ends, or rules a bare model already handles.
   2. **Standards pass:** run `prepass.py`, load and read `canon.md` and `lenses/standards.md` in full, combine with the `prepass.py` JSON, and verify every finding against live files before emitting the routed report below.
 - **`medium` (default — fresh 2-lens + 3-state verification):**
   - Launch two fresh subagents in parallel (`lenses/lens-craft.md` and `lenses/lens-structure.md`; shard per skill on a module). Pass each the pre-pass JSON, `{target}`, `{project-root}`, the return contract below, and absolute paths to its lens file, `canon.md`, and `lenses/standards.md`.
   - When subagents are unavailable, run both lenses sequentially inline and note the fallback.
 - **`high` (deep adaptive multi-angle + cold simulation + gap sweep):**
   - Evaluate each adaptive `Run only when` condition first, announce skipped lenses and reasons, then launch all active fresh subagents synchronously in parallel before reading any reply:
-    1. **`cold-consumer`:** pass `{target}`, the return contract, and the absolute path to `lenses/lens-cold-consumer.md`. **Withhold** `canon.md`, `lenses/standards.md`, and pre-pass JSON so execution reading stays unbiased.
+    1. **`cold-consumer`:** pass the member skill paths, the return contract, and the absolute path to `lenses/lens-cold-consumer.md`. **Withhold** `canon.md`, `lenses/standards.md`, and pre-pass JSON so execution reading stays unbiased.
     2. **`craft`:** pass `{target}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-craft.md`, `canon.md`, and `lenses/standards.md`.
     3. **`structure`:** pass `{target}`, pre-pass JSON, any `render_skill.py` selector check output, the return contract, and absolute paths to `lenses/lens-structure.md`, `canon.md`, and `lenses/standards.md`.
     4. **`scripts-and-tests`** *(Run only when `has_scripts` is true or `tests_dir` contains test files)*: pass `{target}`, `{project-root}`, pre-pass JSON, the return contract, and absolute paths to `lenses/lens-scripts-tests.md` and `lenses/standards.md`.

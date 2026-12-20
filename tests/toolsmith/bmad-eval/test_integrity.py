@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from test_aggregate_benchmark import run_agg
-from test_grade_evals import grade_evals, make_judge_harness, run_grader
+from test_grade_evals import grade_evals, make_attempt, make_judge_harness, run_grader
 from test_run_evals import make_project, run, write
 
 
@@ -91,6 +91,129 @@ class IntegrityTests(unittest.TestCase):
             self.assertEqual(graded.returncode, 0, graded.stderr)
             result = json.loads((root / "skill/QA_1/grading.json").read_text(encoding="utf-8"))
             self.assertIs(result["expectations"][0]["passed"], expected)
+
+    def test_reference_edits_exclude_old_verdicts_from_reports_and_calibration(self):
+        checks = [{"type": "file_unchanged", "path": "made.txt", "fixture": "reference.txt"}]
+        write(self.cases, json.dumps([dict(self.case, checks=checks, rubric=[])]))
+        root = self.start()
+        ref = self.root / "reference.txt"
+        labels = self.root / "labels.json"
+        write(labels, json.dumps([{"case_id": "QA 1", "index": 0, "passed": True}]))
+
+        def grade():
+            result = run_grader(str(root), "--tier0-only", "--project-root", str(self.root))
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        def scores():
+            result = run_agg("--runs", str(root / "skill"))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            summary = json.loads(result.stdout)["grading"]
+            calibration = run_grader("--calibrate", str(root), "--labels", str(labels))
+            if summary["unknown_runs"]:
+                self.assertEqual(calibration.returncode, 2, calibration.stdout)
+                return None
+            self.assertEqual(calibration.returncode, 0, calibration.stderr)
+            return summary["verified_passes"], json.loads(calibration.stdout)["accuracy"]
+
+        write(ref, self.case["input"])
+        grade()
+        self.assertEqual(scores(), (1, 1.0))
+        write(ref, "revised")
+        self.assertIsNone(scores())
+        grade()
+        self.assertEqual(scores(), (0, 0.0))
+        ref.unlink()
+        self.assertIsNone(scores())
+
+    def test_report_keeps_partial_failures_out_of_verified_totals(self):
+        check = {"type": "file_exists", "path": "missing.md", "text": "Missing brief"}
+        write(self.cases, json.dumps([dict(self.case, checks=[check], tier="regression")]))
+        root = self.start()
+        self.assertEqual(run_grader(str(root), "--tier0-only").returncode, 0)
+        report = root / "report"
+
+        def check_report(valid):
+            res = run_agg("--runs", str(root / "skill"), "--report-dir", str(report))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            g = json.loads(res.stdout)["grading"]
+            self.assertEqual((g["graded_runs"], g["unknown_runs"], g["verified_passes"]), (0, 1, 0))
+            self.assertEqual(g["assertions_total"], 0)
+            self.assertEqual(g["tiers"]["regression_unknown"], ["QA 1"])
+            self.assertEqual(g["tiers"]["regression_failures"], ["QA 1"] if valid else [])
+            for filename in ["scoreboard.md", "index.html"]:
+                text = (report / filename).read_text(encoding="utf-8")
+                self.assertEqual("Missing brief" in text, valid)
+
+        check_report(True)
+        write(root / "skill/QA_1/cwd/made.txt", "changed evidence")
+        check_report(False)
+
+    def test_legacy_inputs_stay_out_of_both_judges_without_a_snapshot(self):
+        folder = self.root / "trial"
+        files = ["notes.md", {"from": "memo.md", "to": "renamed.md", "judge_source": True}]
+        make_attempt(
+            folder,
+            case_id="legacy",
+            files=files,
+            cwd_files={"notes.md": "withheld", "renamed.md": "unknown", "out.md": "brief"},
+        )
+        for payload in (
+            grade_evals._judge_files(grade_evals.collect_workspace_artifacts(folder)),
+            grade_evals._anonymized_output(folder),
+        ):
+            self.assertEqual([f["path"] for f in payload["workspace_files"]], ["out.md"])
+            self.assertEqual(payload["source_files"], [])
+
+    def test_pooled_mutation_receipt_distinguishes_log_from_fixture_edits(self):
+        script = (
+            "from pathlib import Path\nimport sys\np=Path('notes.md')\n"
+            "if sys.argv[1] == 'log': Path('log.txt').write_text('ok')\n"
+            "if sys.argv[1] == 'edit': p.write_text('edited')\n"
+            "if sys.argv[1] == 'delete': p.unlink()\n"
+        )
+        write(self.harness, json.dumps({"command": [sys.executable, "-c", script, "{prompt}"]}))
+        files = [{"from": "fixtures/notes.md", "to": "notes.md"}]
+        checks = [
+            {"type": "file_unchanged", "path": "notes.md"},
+            {"type": "no_workspace_mutations"},
+            {"type": "file_exists", "path": "notes.md"},
+            {"type": "file_not_exists", "path": "notes.md"},
+            {"type": "glob_not_exists", "pattern": "*.md"},
+        ]
+        expected = {
+            "clean": [True, True, True, False, False],
+            "log": [True, False, True, False, False],
+            "edit": [False, False, True, False, False],
+            "delete": [False, False, False, True, True],
+        }
+        write(self.cases, json.dumps([dict(id=k, input=k, files=files, checks=checks) for k in expected]))
+        root = self.start("--read-only", "--workers", "1")
+        # Neither the edited file nor the unrelated log should be judged against a later fixture revision.
+        write(self.root / "fixtures/notes.md", "edited")
+        self.assertEqual(run_grader(str(root), "--tier0-only", "--project-root", str(self.root)).returncode, 0)
+        for key, want in expected.items():
+            results = json.loads((root / "skill" / key / "grading.json").read_text(encoding="utf-8"))
+            self.assertEqual([e["passed"] for e in results["expectations"]], want, key)
+
+    def test_resume_binds_linked_inputs_in_each_staged_skill(self):
+        variant = self.root / "skills/variant"
+        companion = self.root / "skills/helper"
+        for skill in [variant, companion]:
+            write(skill / "SKILL.md", "Example")
+        write(self.cases, json.dumps([dict(self.case, skills=["skills/helper"])]))
+        for skill in (self.skill, variant, companion):
+            shared = self.root / "shared" / skill.name
+            write(shared / "step.md", "first")
+            try:
+                (skill / "references").symlink_to(shared, target_is_directory=True)
+            except OSError:
+                self.skipTest("directory symlinks unavailable")
+            root = self.start("--mode", "variant", "--variant-path", str(variant))
+            self.assertEqual(run("--resume", str(root)).returncode, 0)
+            write(shared / "step.md", "second")
+            result = run("--resume", str(root))
+            self.assertEqual(result.returncode, 2, skill)
+            self.assertIn("resume inputs differ", result.stderr)
 
     def test_only_approved_unchanged_notes_are_judge_sources(self):
         files = [

@@ -80,7 +80,9 @@ To prevent memory drift, the agent periodically runs a consolidation pass (calle
 
 ## First-Run Onboarding (First Breath)
 
-The agent first explains the location and asks whether to remember anything. You can decline and still get one-off help. On approval it initializes the memory folder and asks about your goals. Stop whenever you want. You can resume an unfinished setup or ask to remove partial answers.
+The agent first explains the location and asks whether to remember anything. You can decline and still get one-off help. On approval it initializes the memory folder and asks about your goals. Stop whenever you want. If you return before setup finishes, the agent asks again before loading those answers. You can also ask to remove them. Once onboarding finishes, normal wake-ups use your saved settings.
+
+For skill authors, a default `wake.py` call during unfinished setup reports its status and built-in capabilities. After consent and initialization, `wake.py <project-root> --resume-setup` shows saved answers and open questions. This option only works before `memory/.born` exists. Retrying initialization restores a missing or empty local Git ignore file. Check separately whether Git already tracks any personal files.
 
 Use one private location per owner. New memory folders contain a local `.gitignore`. This reduces accidental commits but cannot restrict access or make tracked files private. Check existing copies before resuming. Loading the agent at startup and scheduling background work require separate approval.
 

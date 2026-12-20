@@ -189,12 +189,12 @@
   {
     "id": "qa-bmad-eval-modes",
     "suite": "partial-modules",
-    "input": "Use bmad help: What five evaluation modes does `bmad-eval` run, and what does it do when no eval cases exist yet?",
+    "input": "Use bmad help: Which evaluation modes does `bmad-eval` run, and what does it do when no eval cases exist yet?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic bmad-eval/evals`.",
-      "Names all 5 modes (`baseline`, `variant`, `quality`, `trigger`, `matrix`).",
+      "Names all six modes (`baseline`, `variant`, `customization`, `quality`, `trigger`, `matrix`).",
       "Explains that in interactive runs `bmad-eval` reads every file in the skill, aligns through a short conversation, confirms a compact coverage plan before writing `cases.json` or `triggers.json`, and calibrates on first-run outputs (while non-interactive runs halt if cases are absent)."
     ],
     "files": [

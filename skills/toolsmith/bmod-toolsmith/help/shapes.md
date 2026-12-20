@@ -21,4 +21,4 @@ Smithy picks the shape from discovery (purpose, consumer, output) and names it i
 ## Memory-agent specifics
 
 - **Sanctum & dominion:** `_bmad/memory/<skill>/` holds identity (`PERSONA`, `CREED`, `BOND`, `HOW-I-REMEMBER`, `CAPABILITIES`) and `memory/<kind>/` and approved `raw/` sources. Built-in capabilities and scripts stay in the skill so updates reach born agents.
-- First Breath asks for storage consent before personal details. A decline keeps the session temporary. Ask to inspect, correct or forget a fact. Pulse requires an approved schedule and an enabled checklist with its template fields filled in.
+- First Breath asks before saving personal details or reopening unfinished answers. Decline for one-off help. Completed setups wake normally. Ask to inspect, correct or forget a fact. Pulse requires an approved schedule and an enabled checklist with its template fields filled in.

@@ -21,17 +21,14 @@ and newest dated files (only a count for a private area), and whether it is
 missing or lacks a README; an entry with `retired = true` is left out, and a
 malformed one is named. Memory and area files themselves are not printed; the
 agent reads the ones a conversation reaches. In --pulse mode it also appends PULSE.md. It says when the name in
-PERSONA.md has gone from the SKILL.md description. When the sanctum is missing
-or incomplete, or First Breath has not written memory/.born, it prints a
-directive to run First Breath, whose script finishes an incomplete sanctum, with
-the capabilities and dominion First Breath presents; for an unfinished birth it
-also prints the identity files and the placeholders still in them. A --pulse
-before the birth is finished prints MODE: UNBORN and nothing else.
+PERSONA.md has gone from the SKILL.md description. Until First Breath is complete, show only setup status and built-ins.
+After the owner agrees to resume, --resume-setup loads partial answers and open
+questions. An unfinished agent never runs a scheduled task.
 
 It writes nothing.
 
 Usage:
-    uv run {skill-root}/scripts/wake.py <project-root> [--pulse]
+    uv run {skill-root}/scripts/wake.py <project-root> [--pulse | --resume-setup]
 
     project-root: the folder holding _bmad/
 """
@@ -299,11 +296,13 @@ def capability_rows(
     return found, problems, warnings
 
 
-def emit_capabilities(sanctum: Path) -> None:
+def emit_capabilities(sanctum: Path | None) -> None:
     built_in, built_in_problems, built_in_warnings = capability_rows(
         SKILL_ROOT / "references", "references", SKILL_ONLY_FILES
     )
-    learned, learned_problems, learned_warnings = capability_rows(sanctum / "capabilities", "capabilities", set())
+    learned, learned_problems, learned_warnings = (
+        capability_rows(sanctum / "capabilities", "capabilities", set()) if sanctum else ({}, [], [])
+    )
     rows = []
     for code, (meta, source) in {**built_in, **learned}.items():
         if is_true(meta.get("retired")):
@@ -546,7 +545,9 @@ def pulse_enabled(path: Path, now: datetime) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Wake the agent: print its self and maps, or route to First Breath.")
     parser.add_argument("project_root", type=Path, help="the folder holding _bmad/")
-    parser.add_argument("--pulse", action="store_true", help="woken on a schedule with no one at the keyboard")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--resume-setup", action="store_true", help="show unfinished answers after owner consent")
+    mode.add_argument("--pulse", action="store_true", help="woken on a schedule with no one at the keyboard")
     parser.add_argument("--raw-offset", type=int, default=0)
     args = parser.parse_args()
     if args.raw_offset < 0:
@@ -566,17 +567,9 @@ def main() -> int:
     if pulse and not pulse_enabled(sanctum / "PULSE.md", datetime.now(UTC)):
         print("MODE: DISABLED")
         return 0
-    if not born:
-        unfinished_texts: list[tuple[str, str]] = []
-        if not missing:
-            try:
-                unfinished_texts = [
-                    (name, (sanctum / name).read_text(encoding="utf-8-sig", errors="replace").rstrip())
-                    for name in IDENTITY_FILES
-                ]
-            except OSError as exc:
-                print(f"Cannot read required identity file in {sanctum}: {exc}", file=sys.stderr)
-                return 1
+    if args.resume_setup and (missing or born):
+        parser.error("--resume-setup needs an initialized agent with unfinished setup")
+    if not born and not args.resume_setup:
         print("MODE: FIRST_BREATH")
         if missing and sanctum.is_dir():
             print(f"INCOMPLETE SANCTUM at {sanctum}: missing {', '.join(missing)}")
@@ -584,15 +577,8 @@ def main() -> int:
             print(f"NO SANCTUM at {sanctum}")
         else:
             print(f"UNFINISHED BIRTH at {sanctum}: your sanctum exists but memory/.born does not.")
-        print(f"This is your one birth. Load {SKILL_ROOT / 'references' / 'first-breath.md'} and follow it to the end.")
-        if not missing:
-            for name, text in unfinished_texts:
-                print(f"\n===== {name} =====")
-                print(text)
-            if (sanctum / "PULSE.md").is_file():
-                emit(sanctum / "PULSE.md")
-            emit_open_questions(sanctum)
-        emit_capabilities(sanctum)
+        print(f"Follow {SKILL_ROOT / 'references' / 'first-breath.md'} starting with consent.")
+        emit_capabilities(None)
         return 0
 
     try:
@@ -603,14 +589,18 @@ def main() -> int:
     except OSError as exc:
         print(f"Cannot read required identity file in {sanctum}: {exc}", file=sys.stderr)
         return 1
-    print("MODE: PULSE" if pulse else "MODE: WAKING")
+    mode_name = "FIRST_BREATH" if not born else "PULSE" if pulse else "WAKING"
+    print(f"MODE: {mode_name}")
     print(f"Sanctum: {sanctum}")
     for name, text in identity_texts:
         print(f"\n===== {name} =====")
         print(text)
     emit_capabilities(sanctum)
-    if pulse and (sanctum / "PULSE.md").is_file():
+    if (pulse or args.resume_setup) and (sanctum / "PULSE.md").is_file():
         emit(sanctum / "PULSE.md")
+    if args.resume_setup:
+        emit_open_questions(sanctum)
+        return 0
     emit_map(sanctum, args.raw_offset)
     emit_dominion(project_root)
     emit_lost_name(sanctum, project_root)

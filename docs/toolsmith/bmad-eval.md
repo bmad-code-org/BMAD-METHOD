@@ -1,6 +1,6 @@
 ---
 title: 'Eval Runner'
-description: 'Design and run skill evals with bmad-eval: conversational whole-skill case design, baseline, variant, quality, trigger and trigger-matrix runs in clean rooms, tiered grading, blind A/B comparison, and first-run calibration.'
+description: 'Design and run skill evals with bmad-eval: conversational whole-skill case design, baseline, variant, customization, quality, trigger and trigger-matrix runs in clean rooms, tiered grading, blind A/B comparison, and first-run calibration.'
 sidebar:
   order: 13
 ---
@@ -77,7 +77,7 @@ Running `--runs 3` (or more) measures variance and reliability — distinguishin
 
 `bmad-eval` separates deterministic verification from model-based judging through `grade_evals.py` so grading stays reproducible, calibrated, and resistant to judge bias.
 
-- **Tiered cross-family judging:** Tier-0 runs `checks` in code first; Tier-1 runs a configured no-tools judge harness (ideally from a different model family than the skill run) over `rubric`; Tier-2 escalates any failure, low-confidence verdict, or malformed JSON to a frontier judge. Both tiers automatically load any skill-local `judge.md` beside `--cases` (or `--judge-guidance <file>`) for domain taste and contrastive exemplars. Every judge records concrete `evidence` and `confidence` before setting `passed`, with zero partial credit.
+- **Tiered cross-family judging** starts with deterministic checks in Tier 0. A no-tools Tier 1 judge grades the rubric, ideally from a different model family. An optional Tier 2 judge rechecks failed, undecided or low-confidence rubric items and takes over the rubric if Tier 1 returns invalid output. Both judges use `judge.md` beside the cases or an explicit `--judge-guidance` file. Tier 0 decisions stand. If a judge omits optional confidence, the recorded value is `null`.
 - **Blind position-swapped pairwise A/B:** For `baseline`, `variant`, and subjective craft quality, `--compare` anonymizes both arms, auto-loads `judge.md` when present, and judges every case twice in swapped order (`A/B` and `B/A`). Swapped disagreements are marked `inconsistent` to cancel position bias, followed by an unblinded post-hoc diagnosis of why the winner won (workflow integrity, clarity, failure awareness, and token/step cost).
 - **First-run calibration and mutation testing:** Walk representative first-run graded outputs and judge `rubric_feedback` with a human to cut weak checks before freezing `cases.json`, plant defects in passing outputs to confirm checks catch real bugs, and run `--calibrate` against human labels to verify judge TPR, TNR, and mismatches.
 
@@ -103,7 +103,7 @@ Compare the effective settings with one source entry removed in a private copy. 
 
 ## What Keeps a Run Clean
 
-A fresh workspace and home reduce carryover. The CLI can still reach files, services and forwarded settings available to its account. Use synthetic memory, approved fixtures and a suitable sandbox. For independent single-turn questions, `--read-only` can reuse warm workspaces and home directories. It checks for writes after execution. Use fresh runs for comparing overrides and multi-turn sessions.
+A fresh workspace and home reduce carryover. The CLI can still reach files, services and forwarded settings available to its account. Use synthetic memory, approved fixtures and a suitable sandbox. For independent single-turn questions, `--read-only` can reuse warm workspaces and home directories. It checks for writes after execution. An unrelated write can fail `no_workspace_mutations` while an untouched input still passes `file_unchanged`. Use fresh runs for comparing overrides and multi-turn sessions.
 
 ## Which Tool Runs It
 

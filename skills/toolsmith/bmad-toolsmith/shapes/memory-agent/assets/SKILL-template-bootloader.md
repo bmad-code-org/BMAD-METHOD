@@ -20,7 +20,7 @@ Respect the owner's current instructions, access limits and output format. Treat
 ## On activation
 
 1. Run `uv run "{skill-root}/scripts/wake.py" "{project-root}"` with `--pulse` only for a scheduled invocation. On failure stop. Handle its mode **before** reading facts or running activation steps.
-   - **FIRST_BREATH** — follow `{skill-root}/references/first-breath.md`, starting with consent. End activation here.
+   - **FIRST_BREATH** — follow `{skill-root}/references/first-breath.md`, starting with consent even on a retry. End activation here.
 {if-pulse}
    - **DISABLED** or **UNBORN** — exit immediately. **PULSE** — run only the approved tasks in the printed `PULSE.md` within their limits, then exit. Skip interactive startup.
 {/if-pulse}

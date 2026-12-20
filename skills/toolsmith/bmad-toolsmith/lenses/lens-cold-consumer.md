@@ -6,7 +6,7 @@ Follow the read-only return contract in `modes/review.md` (`lens: "cold-consumer
 
 ## Method
 
-1. Load and read `{target}/SKILL.md` in full as an agent waking up on a cold session with no prior context about how the skill was authored.
+1. Start at each supplied skill folder, skipping record-only folders. Read its `SKILL.md` in full as an agent waking up on a cold session with no prior context about how the skill was authored.
 2. Mentally execute the skill end to end on three concrete user scenarios:
    - **Happy path:** a clear, direct request matching the skill's primary job.
    - **Messy path:** an ambiguous request with missing inputs, typos, or conflicting constraints.

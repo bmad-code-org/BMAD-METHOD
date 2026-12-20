@@ -8,7 +8,7 @@ description: '{description}'
 
 ## Conventions
 
-- `{project-root}` is the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare paths (`references/<capability>.md`) resolve from `{skill-root}`.
+- `{project-root}` is the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare paths (`references/<capability>.md`) resolve from `{skill-root}`.
 {conventions}
 
 ## On activation

@@ -12,7 +12,7 @@ Run `check_skill.py`:
 uv run "{skill-root}/scripts/check_skill.py" "{target}" --project-root "{project-root}" --run-tests
 ```
 
-Add `--outside-bmad` for non-`bmad-` skills outside BMAD-METHOD. Fix errors until clean, stopping after three failed attempts on one finding to ask the user. For scaffolds use `--draft` instead of `--run-tests`, keep `[TODO:` markers visible, label the result unfinished and stop before installation. A source check alone establishes neither runtime discovery nor activation.
+Add `--outside-bmad` for third-party source, even when its name starts with `bmad-`. Fix errors until clean, stopping after three failed attempts on one finding to ask the user. For scaffolds use `--draft` instead of `--run-tests`, keep `[TODO:` markers visible, label the result unfinished and stop before installation. A source check alone establishes neither runtime discovery nor activation.
 
 From its JSON, verify `bmod_kind` matches the approved registration (`skill`, `record`, `record+skill`, or `none`); on a mismatch, load and read `shapes/module/shape.md` in full to fix it. Fix clear advisories (`customize_findings`, `help_findings`, `long_paragraphs`, `repeated_passages`, `toml_errors`) and note `skill_md_tokens` and `description_chars`.
 
@@ -45,7 +45,9 @@ When replacing an older skill, record `renamed = [{ from, to }]` or `removed` in
 
 ## 4. Try the installation
 
-For a registered build, stage a flat catalog with the packaged folders and required dependencies in a disposable project. Run `check_skill.py <flat-root> --installed`. Verify the computed update location, setup, resolved defaults and one representative override, help routing, roster and invocation from a fresh session as applicable. Check template discovery and a real `list_templates.py --template <id> --merge <output>` in scratch, including standalone templates. On upgrades verify a prior answer and override still work. Report missing dependencies or skipped checks separately from source validity.
+For a registered build, stage a flat catalog with the packaged folders and required dependencies in a disposable project. Run `check_skill.py <flat-root> --installed`. Verify the computed update location, setup, resolved defaults and one representative override, help routing, roster and invocation from a fresh session as applicable. Check template discovery and a real `list_templates.py --template <id> --merge <output>` in scratch, including standalone templates.
+
+On upgrades verify a prior answer and override still work. Report missing dependencies or skipped checks separately from source validity.
 
 ## 5. Handoff
 

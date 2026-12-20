@@ -44,7 +44,13 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from eval_common import digest, evidence_id, extract_transcript_summary, is_inside_cwd_subdir, planned_attempts  # noqa: E402
+from eval_common import (  # noqa: E402
+    digest,
+    extract_transcript_summary,
+    grade_evidence_current,
+    is_inside_cwd_subdir,
+    planned_attempts,
+)
 
 NUMERIC = (int, float)
 NOT_METRICS = {"return_code"}
@@ -280,18 +286,12 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
 
         status = str(timing.get("status", "missing"))
         exps: list[dict[str, object]] = []
-        graded = False
-        run_passed = False
+        graded = partial = False
         if grading is not None:
-            exps = [_normalize_expectation(e) for e in grading.get("expectations", []) if isinstance(e, dict)]
             criteria = [merged_case.get(k, []) for k in ("checks", "rubric")]
-            graded = (
+            current = (
                 status != "missing"
-                and not grading.get("partial")
-                and bool(exps)
-                and len(exps) == grading.get("expected_count", sum(map(len, criteria)) or len(exps))
-                and all(isinstance(e, dict) and type(e.get("passed")) is bool for e in grading["expectations"])
-                and (not grading.get("evidence_id") or grading["evidence_id"] == evidence_id(folder))
+                and grade_evidence_current(folder, grading)
                 and (
                     not grading.get("criteria_id")
                     or not case_meta.get(case_id)
@@ -299,9 +299,19 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
                 )
                 and (not job or (timing.get("pair_id") == job["pair_id"] and grading.get("grade_id") is not None))
             )
-            run_passed = graded and status == "ok" and all(e["passed"] for e in exps)
-            if not graded:
+            if current:
+                raw = grading.get("expectations", [])
+                exps = [_normalize_expectation(e) for e in raw if isinstance(e, dict) and type(e.get("passed")) is bool]
+                partial = grading.get("partial") is True
+                graded = (
+                    not partial
+                    and bool(exps)
+                    and len(exps) == len(raw) == grading.get("expected_count", sum(map(len, criteria)) or len(exps))
+                )
+            if not (graded or partial):
                 exps = []
+                grading = None
+        run_passed = graded and status == "ok" and all(e["passed"] for e in exps)
 
         entries.append(
             {
@@ -319,10 +329,11 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
                 "status": status,
                 "completed": status == "ok",
                 "graded": graded,
+                "partial": partial,
                 "run_passed": run_passed,
                 "expectations": exps,
-                "assertions_passed": sum(1 for e in exps if e["passed"]),
-                "assertions_total": len(exps),
+                "assertions_passed": sum(1 for e in exps if e["passed"]) if graded else 0,
+                "assertions_total": len(exps) if graded else 0,
                 "judge": str((grading or {}).get("judge") or (grading or {}).get("judge_model") or ""),
                 "escalated": bool((grading or {}).get("escalated", False)),
                 "rubric_feedback": (grading or {}).get("rubric_feedback") or {},
@@ -334,6 +345,13 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
 
 
 # --- grading aggregation, paired delta, Pareto ------------------------------
+
+
+def _trial_failed(trial: dict) -> bool:
+    """A partial verdict can establish failure even when it cannot certify a pass."""
+    return trial["status"] not in ("ok", "missing", "skipped", "harness-missing") or any(
+        e["passed"] is False for e in trial["expectations"]
+    )
 
 
 def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | None:
@@ -435,9 +453,7 @@ def summarize_grading(entries: list[dict[str, object]]) -> dict[str, object] | N
             if t == "regression" and per_case[cid]["graded"] < per_case[cid]["runs"]
         )
         tiers_summary["regression_failures"] = sorted(
-            cid
-            for cid, t in case_tiers.items()
-            if t == "regression" and cid in per_case and float(per_case[cid]["pass_rate"]) < 1.0
+            cid for cid, t in case_tiers.items() if t == "regression" and any(_trial_failed(r) for r in by_case[cid])
         )
         tiers_summary["saturated_capabilities"] = sorted(
             cid
@@ -614,6 +630,7 @@ def _build_report_cases(config_trials: list[tuple[str, list[dict[str, object]]]]
                     "run": str(entry["run"]),
                     "status": str(entry["status"]),
                     "graded": bool(entry["graded"]),
+                    "partial": entry["partial"],
                     "passed": bool(entry["run_passed"]) if entry["graded"] else None,
                     "judge": str(entry["judge"]),
                     "escalated": bool(entry["escalated"]),
@@ -628,9 +645,6 @@ def _build_report_cases(config_trials: list[tuple[str, list[dict[str, object]]]]
                     "final_response": str(tx.get("final_response") or ""),
                 }
             )
-
-    def _trial_failed(t: dict[str, object]) -> bool:
-        return (t["status"] != "ok") or (bool(t["graded"]) and not bool(t["passed"]))
 
     out: list[dict[str, object]] = []
     for item in cases_map.values():
@@ -802,7 +816,7 @@ def render_scoreboard_markdown(summary: dict[str, object], report_cases: list[di
             for cfg_name, trials in cfgs.items():
                 for t in trials:
                     if not t.get("graded") and t.get("status") == "ok":
-                        tag = "UNGRADED"
+                        tag = "PARTIAL" if t["partial"] else "UNGRADED"
                     elif t.get("graded") and t.get("passed"):
                         tag = "PASS"
                     else:
@@ -999,6 +1013,10 @@ function renderCases() {
     const pills = Object.entries(c.configs || {}).map(([cfg, trials]) => {
       const graded = trials.filter((t) => t.graded);
       const execFails = trials.filter((t) => !t.graded && t.status !== "ok").length;
+      if (!graded.length && !execFails && trials.some((t) => t.partial)) {
+        const failed = trials.some((t) => t.expectations.some((e) => !e.passed));
+        return `<span class="pill ${failed ? "fail" : "info"}">${esc(cfg)}: PARTIAL (${trials.length})</span>`;
+      }
       if (!graded.length && !execFails) {
         return `<span class="pill info">${esc(cfg)}: UNGRADED (${trials.length})</span>`;
       }
@@ -1027,10 +1045,11 @@ function renderCases() {
         ? `<div style="margin-top:6px;font-size:12px;color:var(--fail-fg)">Workspace mutations: ${esc(t.workspace_mutations.join(", "))}</div>` : "";
       const isUngraded = !t.graded && t.status === "ok";
       const isPass = !!t.graded && !!t.passed;
-      const pillCls = isUngraded ? "info" : (isPass ? "pass" : "fail");
-      const pillLabel = isUngraded ? "UNGRADED" : (isPass ? "PASS" : "FAIL");
-      const cardCls = (isUngraded || isPass) ? "" : " fail-card";
-      const emptyExpMsg = isUngraded ? "<li>Ungraded (no grading.json yet).</li>" : "<li>No expectations recorded.</li>";
+      const failed = t.status !== "ok" || t.expectations.some((e) => !e.passed);
+      const pillCls = failed ? "fail" : (isPass ? "pass" : "info");
+      const pillLabel = isUngraded ? (t.partial ? "PARTIAL" : "UNGRADED") : (isPass ? "PASS" : "FAIL");
+      const cardCls = failed ? " fail-card" : "";
+      const emptyExpMsg = isUngraded ? "<li>No current decisions.</li>" : "<li>No expectations recorded.</li>";
       return `<div class="trial${cardCls}">
         <div class="trial-hdr">
           <div><strong>${esc(cfg)}</strong> <code>${esc(t.run)}</code></div>
