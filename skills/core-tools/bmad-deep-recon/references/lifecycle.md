@@ -1,11 +1,16 @@
 # Refresh and Deepen
 
-Lifecycle intents on an existing run folder.
-
 ## Refresh
 
-Open the ledger (`uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" ledger "{doc_workspace}"`), then read `<folder name>.md` and `claims.md` — never re-research from scratch. Build the refresh set mechanically: assemble the claims (`claim`, `class`, `pub_date`) from the ledger, map the pack's freshness bars to a months-per-class JSON, and run `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" staleness <claims.json> --windows '<map>'` — the stale flags are the candidate set. Confirm it in one exchange, re-verify just those claims, and deliver a **delta report** (confirmed / changed / overturned, new sources) appended to `<folder name>.md` with the frontmatter `updated` bumped. Claims outside the set keep their status. An overturned load-bearing claim triggers an explicit warning naming the downstream artifacts that consumed it.
+Use the report, brief and `claims.md` to identify what needs rechecking since the latest verdict for each claim.
+
+- For web and local sources, run `recon_kit.py staleness "{doc_workspace}/claims.md"`. Include stale and undated claims. Include changed local evidence by comparing cited passages or results with the saved findings. Disclose changes in freshness policy.
+- For Git, pin HEAD once. Run `recon_kit.py anchors "{doc_workspace}/<folder name>.md" --repo "<repository>" --at <refresh-commit>` to find changed or missing citations. Give researchers and verifiers the same commit in a dated brief amendment.
+
+Confirm scope in interactive runs before investigating. Recheck only those claims through the relevant tracks and `./verification.md`. Preserve the original snapshot and prior findings. Append a dated `## Refresh delta (<date>)` with verdicts, citations and any new commit. Flag overturned findings prominently and log verdicts against their original refs.
 
 ## Deepen
 
-Drill into one dimension or add a new one without touching the rest: mini plan gate, acquire → verify for that slice only (or a drafted follow-up prompt when the user's tool is better placed), merge into `<folder name>.md`, update only the synthesis sections the new material affects — a deepening that changes no conclusion says so.
+Agree on the additional questions and sources. Investigate and verify that slice with the relevant tracks, preserving settled sections.
+
+Merge the new or updated question section(s) into `<folder name>.md` and update `## Cross-question findings` and `## Open questions` only where the new evidence changes them (if nothing changed, state that explicitly).

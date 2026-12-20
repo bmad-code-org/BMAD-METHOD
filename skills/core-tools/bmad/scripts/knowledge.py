@@ -195,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         "--json", action="store_true", dest="json_mode", help="emit JSON report (default when no query flag)"
     )
 
+    parser.add_argument("--startup", action="store_true", help="include the BMad Agent startup check before --digest")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--digest", action="store_true", help="emit compact Markdown routing and skill digest")
     mode.add_argument("--search", type=str, default=None, help="BM25 search across topics, skills, templates, sources")
@@ -209,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=5, help="maximum --search results (default 5)")
 
     args = parser.parse_args(argv)
+    if args.startup and not args.digest:
+        parser.error("--startup requires --digest")
     try:
         project_root = args.project_root.resolve() if args.project_root is not None else find_project_root()
         if args.root:
@@ -232,6 +235,18 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("give --root, --skill, or --project-root holding a skills folder")
 
         if args.digest:
+            if args.startup:
+                # Only the agent installation ships the startup and setup scripts.
+                if not Path(__file__).with_name("startup_check.py").is_file():
+                    parser.error("--startup requires the BMad Agent's own knowledge.py")
+                import startup_check
+
+                startup_args = [arg for root in roots for arg in ("--root", str(root))]
+                if args.project_root is not None:
+                    startup_args.extend(["--project-root", str(args.project_root)])
+                status = startup_check.main(startup_args)
+                if status:
+                    return status
             print(render_digest(roots, project_root=project_root))
             return 0
         if args.search is not None:

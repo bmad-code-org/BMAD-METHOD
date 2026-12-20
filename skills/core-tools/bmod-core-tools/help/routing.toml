@@ -9,16 +9,16 @@ rules = [
 
 [[routes]]
 kind = "intent"
-when = "Divergent ideation vs stress-testing an idea vs cited facts"
+when = "Ideate, test an idea or research"
 recommend = "bmad-brainstorming | bmad-forge-idea | bmad-deep-recon"
-why = "Diverge, probe assumptions, or pull cited repo/web facts."
+why = "Explore ideas, test assumptions or cite facts."
 topic = "bmad-deep-recon/research"
 
 [[routes]]
 kind = "intent"
-when = "Distill raw transcripts/memos vs split >50 KB markdown"
-recommend = "bmad-distill | bmad-shard-pro"
-why = "Condensed notes from raw inputs vs lossless shards + TOC."
+when = "Summarize, split >50 KB or investigate"
+recommend = "bmad-distill | bmad-shard-pro | bmad-deep-recon"
+why = "Whole-source notes, lossless shards or cited answers."
 topic = "bmad-distill/distill"
 
 [[routes]]
