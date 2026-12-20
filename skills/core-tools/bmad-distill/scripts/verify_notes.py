@@ -22,6 +22,7 @@ from inventory import EXTRACT, MEDIA  # noqa: E402
 from set_frontmatter import provenance, read_note  # noqa: E402
 
 MARKDOWN = MarkdownIt("commonmark")
+BLOCKS = MarkdownIt("commonmark").disable("inline")
 POINT = re.compile(r"^\*\*\d+\.\d+\*\*(?:\s|$)")
 LINES = re.compile(r"L(\d+)(?:-L(\d+))?")
 BROKEN = re.compile(r"\]\(<[^>\n]+>#L\d+")
@@ -51,10 +52,22 @@ def source_lines(path, start=1, end=None):
         return [line.rstrip("\n") for line in islice(stream, start - 1, end)]
 
 
-LAYOUT = re.compile(r"#{1,6}(?:\s.*)?|[-=*_`~]{3,}|\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?")
+LAYOUT = re.compile(r"[-=*_`~]{3,}|\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?")
 
 
-def check_target(note, href, read_lines, forbidden):
+def read_source(path):
+    lines = source_lines(path)
+    headings = None
+    if path.suffix.lower() in {".md", ".mdx", ".markdown"}:
+        # Parse the original so a citation can start or end inside a heading or fenced block.
+        headings = set()
+        for token in BLOCKS.parse("\n".join(lines)):
+            if token.type == "heading_open":
+                headings.update(range(*token.map))
+    return lines, headings
+
+
+def check_target(note, href, read_original, forbidden):
     url = urlsplit(href)
     if url.scheme in ("http", "https", "mailto"):
         return None, None
@@ -74,14 +87,16 @@ def check_target(note, href, read_lines, forbidden):
             raise ValueError("invalid_line_range")
         if target.suffix.lower() in EXTRACT | MEDIA:
             raise ValueError("non_text_line_anchor")
-        lines = read_lines(target)
+        lines, headings = read_original(target)
         if end > len(lines):
             raise ValueError(f"line_out_of_range (available {len(lines)})")
         passage = lines[start - 1 : end]
         if not any(line.strip() for line in passage):
             raise ValueError("empty_passage")
-        if target.suffix.lower() in {".md", ".mdx", ".markdown"} and all(
-            LAYOUT.fullmatch(line.strip()) for line in passage if line.strip()
+        if headings is not None and all(
+            index in headings or LAYOUT.fullmatch(line.strip())
+            for index, line in enumerate(passage, start - 1)
+            if line.strip()
         ):
             raise ValueError("layout_only")
     return (target if target.is_file() else None), passage
@@ -90,7 +105,7 @@ def check_target(note, href, read_lines, forbidden):
 def verify(note: Path, forbidden=(), seen=None, selected=None, evidence=False):
     errors = []
     result = {"note": str(note), "citations": 0, "points": 0, "unsettled": 0, "errors": errors}
-    read_lines = lru_cache(maxsize=4)(source_lines)
+    read_original = lru_cache(maxsize=4)(read_source)
     if evidence:
         result["evidence"] = []
     try:
@@ -120,6 +135,7 @@ def verify(note: Path, forbidden=(), seen=None, selected=None, evidence=False):
                     errors.append({"line": line, "code": "unclosed_fence"})
             if token.type != "inline":
                 continue
+            is_point = POINT.match(token.content)
             citations = []
             visible = ""
             for child in token.children or []:
@@ -129,16 +145,21 @@ def verify(note: Path, forbidden=(), seen=None, selected=None, evidence=False):
                     continue
                 href = child.attrs["href" if child.type == "link_open" else "src"]
                 try:
-                    target, passage = check_target(note, href, read_lines, forbidden)
+                    target, passage = check_target(note, href, read_original, forbidden)
                     if not target or child.type != "link_open":
                         continue
                     if selected is not None:
                         supported = str(target) in selected
                     else:
                         supported = remote or target in sources or any(target.is_relative_to(p) for p in folders)
-                    if supported:
-                        result["citations"] += 1
-                        citations.append({"target": href, "passage": passage})
+                    if not supported:
+                        continue
+                    if passage is None and target.suffix.lower() not in EXTRACT | MEDIA:
+                        if is_point:
+                            raise ValueError("missing_line_anchor")
+                        continue
+                    result["citations"] += 1
+                    citations.append({"target": href, "passage": passage})
                 except (OSError, ValueError, RuntimeError) as exc:
                     errors.append(
                         {
@@ -150,7 +171,7 @@ def verify(note: Path, forbidden=(), seen=None, selected=None, evidence=False):
             result["unsettled"] += visible.count("Unsettled:")
             if BROKEN.search(visible):
                 errors.append({"line": line, "code": "malformed_citation"})
-            if POINT.match(token.content):
+            if is_point:
                 result["points"] += 1
                 if evidence:
                     result["evidence"].append({"line": line, "point": token.content, "citations": citations})

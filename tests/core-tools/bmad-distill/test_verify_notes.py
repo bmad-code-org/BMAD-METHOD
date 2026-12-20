@@ -35,7 +35,7 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual((result["points"], result["citations"], result["unsettled"]), (2, 2, 1))
 
     def test_broken_link_even_alongside_a_valid_link(self):
-        result = self.check("- **1.1** [valid](<raw notes.md>) and [invalid](<raw notes.md>#L2)")
+        result = self.check("- **1.1** [valid](<raw notes.md#L1>) and [invalid](<raw notes.md>#L2)")
         self.assertEqual(result["notes"][0]["errors"], [{"code": "malformed_citation", "line": 7}])
 
     def test_multiple_failures(self):
@@ -112,3 +112,48 @@ class VerifyTests(unittest.TestCase):
         (self.root / "log.txt").write_bytes(b"# 84 approved")
         self.header = self.header.replace("raw notes.md", "log.txt")
         self.check("- **1.1** [approved](log.txt#L1)", True)
+
+    def test_text_point_requires_line_anchor_even_beside_valid_link(self):
+        result = self.check(
+            "[Source](<raw notes.md>)\n\n"
+            "- **1.1** [file](<raw notes.md>)\n"
+            "- **1.2** [one](<raw notes.md#L1>) and [section](<raw notes.md#decision>)",
+            False,
+            "--evidence",
+        )
+        note = result["notes"][0]
+        self.assertEqual(
+            [e["code"] for e in note["errors"]], ["missing_line_anchor", "uncited_point", "missing_line_anchor"]
+        )
+        self.assertEqual(note["citations"], 1)
+        self.assertEqual(note["evidence"][0]["citations"], [])
+        self.assertEqual(note["evidence"][1]["citations"][0]["passage"], ["one"])
+
+    def test_empty_text_file_cannot_supply_evidence(self):
+        (self.root / "raw notes.md").write_bytes(b"")
+        result = self.check("- **1.1** [fact](<raw notes.md>)")
+        self.assertEqual(result["citations"], 0)
+        self.assertEqual(result["notes"][0]["errors"][0]["code"], "missing_line_anchor")
+
+    def test_page_and_timestamp_citations_keep_original_locators(self):
+        (self.root / "report.pdf").touch()
+        (self.root / "call.mp3").touch()
+        self.header = self.header.replace("source: raw notes.md", "sources: [report.pdf, call.mp3]")
+        result = self.check("- **1.1** [decision](report.pdf#page=3)\n- **1.2** [offer](call.mp3) 00:12:40", True)
+        self.assertEqual(result["citations"], 2)
+
+    def test_underlined_headings_require_body_text(self):
+        (self.root / "raw notes.md").write_bytes(b"Decision\n========\n\nScope\n-----\nApproved\n")
+        result = self.check(
+            "- **1.1** [title](<raw notes.md#L1-L2>)\n"
+            "- **1.2** [subtitle](<raw notes.md#L4>)\n"
+            "- **1.3** [both](<raw notes.md#L1-L5>)\n"
+            "- **1.4** [fact](<raw notes.md#L4-L6>)"
+        )
+        self.assertEqual(result["citations"], 1)
+        errors = result["notes"][0]["errors"]
+        self.assertEqual([e["line"] for e in errors if e["code"] == "layout_only"], [7, 8, 9])
+
+    def test_heading_syntax_inside_code_is_content(self):
+        (self.root / "raw notes.md").write_bytes(b"~~~text\n# Decision\nScope\n=====\n~~~\n")
+        self.check("- **1.1** [title](<raw notes.md#L2>)\n- **1.2** [scope](<raw notes.md#L3-L4>)", True)

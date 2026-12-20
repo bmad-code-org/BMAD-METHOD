@@ -32,7 +32,9 @@ Ask for one note per file and an overview when you expect to add material later.
 Distill interviews/ recursively, excluding raw-*.txt. Save a note per file and a combined overview in findings/.
 ```
 
-Distill reviews the notes and groups related ones into intermediate summaries when needed. Each numbered point covers one claim. Its links include the context needed to check conditions and calculated dates. Distill checks text citations for invalid ranges and blank or heading-only passages. The reviewer compares each claim with the exact lines it cites. A reader that supports line fragments can jump to the cited lines. Other readers may just open the file.
+Distill reviews the notes and groups related ones into intermediate summaries when needed. Each numbered point covers one claim. Its links include the context needed to check conditions and calculated dates. The reviewer compares each claim with the passages it cites.
+
+Text citations in numbered points require a line or range, such as `#L23` or `#L23-L29`. Distill rejects blank or heading-only passages. Extracted material uses the original page, section or timestamp. A reader that supports line fragments can jump to the cited lines. Other readers may just open the file.
 
 ```text wrap
 Update the distillation in findings/ with the new interviews.

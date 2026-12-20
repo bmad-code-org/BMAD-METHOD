@@ -9,7 +9,9 @@ related: [bmad-shard-pro/shard-pro, bmad-deep-recon/research]
 
 Give `bmad-distill` one or more sources for a concise account of the entire selection. Each numbered point covers one claim and links to the original passages needed to check it. Calculated dates cite both the source date and the relative wording.
 
-Distill numbers the lines of text originals. Reviewers compare each point with the exact lines cited, checking qualifications, corrections and conditional offers. Automated checks catch broken paths, invalid ranges and citations to blank lines or Markdown headings alone.
+Distill numbers text originals so each point can cite exact lines. It rejects broken paths, missing or invalid line numbers, and passages containing only blanks or Markdown headings. Extracted material uses the original page, section or timestamp.
+
+Reviewers compare each point with its cited passages, checking qualifications, corrections and conditional offers.
 
 Use `bmad-deep-recon` to investigate specific factual questions. Use `bmad-shard-pro` to preserve every word and make a long document navigable.
 
