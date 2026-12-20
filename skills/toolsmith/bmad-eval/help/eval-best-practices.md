@@ -30,4 +30,4 @@ related: [bmad-eval/evals, toolsmith/craft]
 
 - **Lock calibrated rubrics, split train/holdout, and gate on Pareto cost:** Freeze assertions only after first-run calibration, keep edits only on held-out quality lift without dominated cost inflation (`aggregate_benchmark.py`), and skip unsupervised multi-round loops on small (`n < 15`) or subjective suites.
 
-Use scripted follow-ups for corrections and `fresh` sessions for installed behavior. Keep warm pooling for independent single-turn questions. Report verified passes over planned attempts. Leave truncated evidence unresolved. A single repeat is a smoke check. Keep final transfer cases separate from candidate selection.
+Use scripted follow-ups for corrections and `fresh` sessions for installed behavior. Check the final replies in `turns.json` against the raw transcript if a harness mixes progress with answers. Keep warm pooling for independent single-turn questions. Report verified passes over planned attempts. Leave truncated evidence unresolved. A single repeat is a smoke check. Keep final transfer cases separate from candidate selection.

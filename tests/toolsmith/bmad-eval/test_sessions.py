@@ -6,9 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from run_matrix import discover, stage_all
-from test_grade_evals import grade_evals
-from test_run_evals import eval_common, make_project, run, write
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-eval/scripts"))
+
+from run_matrix import discover, stage_all  # noqa: E402
+from test_grade_evals import grade_evals  # noqa: E402
+from test_run_evals import eval_common, make_project, run, write  # noqa: E402
 
 PROBE = """from pathlib import Path
 import sys,json
@@ -16,9 +18,10 @@ prompt=sys.argv[1]
 home=Path.home()/'marker'
 if prompt=='start':
     home.touch()
-    print('initial answer')
+    for phase, text in [('commentary','looking'), ('final_answer','initial answer')]:
+        print(json.dumps({'type':'item.completed','item':{'type':'agent_message','phase':phase,'text':text}}))
 elif prompt.endswith('build'):
-    assert home.exists() and 'initial answer' in prompt
+    assert home.exists() and 'initial answer' in prompt and 'looking' not in prompt
     folder=Path('skills/demo')
     folder.mkdir(parents=True)
     (folder/'SKILL.md').write_text('installed')
@@ -26,23 +29,28 @@ elif prompt.endswith('build'):
 else:
     assert prompt=='new request' and not home.exists()
     assert Path('.agents/skills/demo/SKILL.md').read_text()=='installed'
-    print('fresh')
+    print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'fresh'}}))
 print(json.dumps({'type':'turn.completed','usage':{'input_tokens':12,'output_tokens':5}}))
 """
 
 
 class SessionTests(unittest.TestCase):
+    def test_phased_messages_keep_progress_out_of_the_final_answer(self):
+        def message(phase, text):
+            return json.dumps(
+                {"type": "item.completed", "item": {"type": "agent_message", "phase": phase, "text": text}}
+            )
+
+        progress = message("commentary", '{"verdict":"pending"}')
+        final = message("final_answer", '{"verdict":"hold"}')
+        self.assertEqual(eval_common.extract_transcript_text(progress)["final_response"], "")
+        reply = eval_common.extract_transcript_text(progress + "\n" + final)["final_response"]
+        self.assertEqual(json.loads(reply), {"verdict": "hold"})
+
     def test_visible_replay_and_fresh_home_with_installed_skill(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td).resolve()
-            probe = PROBE.replace(
-                "print('initial answer')",
-                "print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'initial answer'}}))",
-            ).replace(
-                "print('fresh')",
-                "print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'fresh'}}))",
-            )
-            skill, cases, harness = make_project(root, [sys.executable, "-c", probe, "{prompt}"])
+            skill, cases, harness = make_project(root, [sys.executable, "-c", PROBE, "{prompt}"])
             case = {
                 "id": "demo",
                 "input": "start",
@@ -65,6 +73,7 @@ class SessionTests(unittest.TestCase):
             folder = Path(json.loads(res.stdout)["run_dir"]) / "skill/demo"
             evidence = eval_common.extract_transcript_summary(folder / "transcript.jsonl")
             self.assertEqual(evidence["final_response"], "fresh")
+            self.assertEqual(evidence["turns"][0]["assistant"], "initial answer")
             self.assertEqual(evidence["turns"][1]["changed"], ["skills/demo/SKILL.md"])
             self.assertEqual(eval_common.read_json(folder / "timing.json")["total_tokens"], 51)
             self.assertEqual(run(*args, "--read-only").returncode, 2)

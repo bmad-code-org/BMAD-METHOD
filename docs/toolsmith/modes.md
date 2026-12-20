@@ -43,7 +43,7 @@ By default you get a new skill beside the source (leaving the original untouched
 
 ## Review
 
-Every depth traces at least one claim to its actual data source and output. A high review also examines applicable installation, override and update interactions. The report is the only intended write. Use disposable projects for rendering and execution.
+Every depth traces at least one claim to its actual data source and output. A high review also examines applicable installation, override and update interactions. Smithy writes only the report. Rendering and any execution of trusted target scripts or tests take place in disposable copies outside the project to keep generated files and caches out of the source tree.
 
 Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. Use it on a skill you wrote by hand, for a second opinion on one Smithy built, or before a release.
 

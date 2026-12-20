@@ -53,7 +53,7 @@ Put machine-verifiable invariants in `checks[]` so `grade_evals.py` grades them 
 
 ## Conversations and a second session
 
-Use optional `turns` after the initial `input`. Each object has `input` and an optional `session`. The default `continue` starts a CLI call with visible user and assistant messages replayed. A `fresh` turn retains the workspace, starts a new home and omits prior dialogue. This is scripted replay. Native conversation IDs, hidden state and adaptive user replies are outside this protocol.
+Use optional `turns` after the initial `input`. Each object has `input` and an optional `session`. The default `continue` replays requests and final replies in a new CLI call. Explicitly marked progress messages stay in the raw transcript. A `fresh` turn retains the workspace, starts a new home and omits prior dialogue. This is scripted replay. Native conversation IDs, hidden state and adaptive user replies are outside this protocol.
 
 ```json
 "turns": [

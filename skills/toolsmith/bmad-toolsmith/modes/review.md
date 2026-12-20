@@ -1,6 +1,6 @@
 # Review
 
-Read-only advice, not a gate. Outcome: a verified, routed report of findings on `{target}` with the user choosing what to apply. Bare paths resolve from `{skill-root}`.
+Write only the Markdown report. Inspect target scripts and tests as text. If execution is needed, run trusted code in a disposable copy outside the project so even caches stay out of the original. The user chooses which findings to apply. Bare paths resolve from `{skill-root}`.
 
 ## Target Scope
 

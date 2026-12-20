@@ -82,7 +82,7 @@ Each entry in `files` can be a relative path (from `--project-root` or the cases
 
 ## Conversations
 
-The first request uses `input`. Each following turn starts a CLI call. The default `continue` replays visible messages. A `fresh` turn starts a new home with no dialogue and the same workspace. This simulates continuity through visible history or files. It does not resume a native provider session. The timeout covers all turns. `install` copies generated skill folders into the harness discovery directory before a fresh turn, rejecting collisions. Setup remains a separate check.
+The first request uses `input`. Each following turn starts a CLI call. The default `continue` replays requests and final replies. When the harness labels progress updates separately, they stay in the raw transcript and are excluded from the answer used for grading and replay. A `fresh` turn starts a new home with no dialogue and the same workspace. The timeout covers all turns. `install` copies generated skill folders into the harness discovery directory before a fresh turn, rejecting collisions. Setup remains a separate check.
 
 ```json
 {

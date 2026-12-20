@@ -1326,6 +1326,8 @@ def extract_transcript_text(raw_text: str, max_tool_output_chars: int = 20000) -
     text_deltas: list[str] = []
     claude_texts: list[str] = []
     codex_texts: list[str] = []
+    codex_finals: list[str] = []
+    saw_commentary = False
     gemini_texts: list[str] = []
     gemini_delta_buf: list[str] = []
     stream_texts: list[str] = []
@@ -1485,10 +1487,15 @@ def extract_transcript_text(raw_text: str, max_tool_output_chars: int = 20000) -
             _flush_into(stream_delta_buf, stream_texts)
             item = evt["item"]
             if item.get("type") == "agent_message":
+                # Progress is visible in the raw log but is not the answer to grade or replay.
+                if item.get("phase") == "commentary":
+                    saw_commentary = True
+                    continue
+                dest = codex_finals if item.get("phase") == "final_answer" else codex_texts
                 if isinstance(item.get("text"), str):
-                    codex_texts.append(item["text"])
+                    dest.append(item["text"])
                 if "content" in item:
-                    codex_texts.extend(_extract_content_text_blocks(item.get("content")))
+                    dest.extend(_extract_content_text_blocks(item.get("content")))
             elif item.get("type") == "collab_tool_call":
                 tool_calls.append(
                     {
@@ -1524,12 +1531,12 @@ def extract_transcript_text(raw_text: str, max_tool_output_chars: int = 20000) -
         result_response
         or "".join(text_deltas)
         or "\n\n".join(claude_texts)
-        or "\n\n".join(codex_texts)
+        or "\n\n".join(codex_finals or codex_texts)
         or "\n\n".join(gemini_texts)
         or "\n\n".join(openai_done_texts)
         or "\n\n".join(stream_texts)
     ).strip()
-    if not final_response:
+    if not final_response and not saw_commentary:
         final_response = extract_assistant_text(raw_text).strip()
     if not final_response and not tool_calls and not any("type" in e or "event" in e for e in parsed_events):
         final_response = raw_text.strip()
