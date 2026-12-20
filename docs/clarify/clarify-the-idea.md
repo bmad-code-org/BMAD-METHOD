@@ -37,7 +37,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 `bmad-distill` condenses sprawling inputs — transcripts, threads, voice memos, or long reports — into a concise note you can feed into the next session without blowing up its context window.
 
-Give it multiple sources and it combines them into one top-down note, reconciling updates and flagging conflicts.
+Give it multiple sources for an overview that reconciles corrections and flags material conflicts. Ask for one note per file if you also want to [update the collection later](../tips/large-input-ingest-and-single-file-indexing.md#update-a-collection).
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app, the office manager and facilities lead held a call about rooms that get booked and left empty.

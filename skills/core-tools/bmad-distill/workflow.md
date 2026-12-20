@@ -7,17 +7,18 @@
 {% if workflow.purpose not in ("auto", "understanding", "coordination") %}
 {{ halt("workflow.purpose must be auto, understanding or coordination") }}
 {% endif %}
+{% if workflow.subagents not in ("none", "low", "normal", "high") %}
+{{ halt("workflow.subagents must be none, low, normal or high") }}
+{% endif %}
 # BMad Distill
 
 Distill sprawling source material — transcripts, threads, voice memos, or long documents — into a concise note a person or agent can read in one sitting and accept, challenge, or act on point by point without re-reading the source.
 
-Keep each source untouched so every point stays verifiable. Run without asking questions when invoked headless or with no person present.
+Keep each source untouched so every point stays verifiable. In headless or unattended runs, skip questions and progress messages and return only the final JSON object without fences.
 
-For each source that isn't plain text, extract its full text into a temporary file outside the input folders. If a single source is unreadable or cannot be extracted faithfully, stop and report (ask the user in interactive runs). In a multi-source run, skip unreadable inputs and list them at Finish; if no readable inputs remain, stop and report the failure.
+Cover the supplied material end to end. Preserve the authors’ recommendations without adding advice or researching external claims.
 
-Use the extracted text for distillation and review. Pass its path alongside the original in each handoff. Keep temporary paths out of citations and frontmatter.
-
-Measure only source text, including files in directories and content fetched from URLs. Exclude attachments from file counts and sizes.
+To change project defaults, users can invoke `bmad-customize` naming the `workflow` key.
 {% if workflow.activation_steps_prepend %}
 
 ## Before starting
@@ -38,16 +39,21 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 
 {{ workflow.activation_steps_append }}
 {% endif %}
+
+## Scope
+
+Purpose: `{{ workflow.purpose }}`.
 {% if workflow.purpose == "auto" %}
-
-Choose one purpose for the whole run. Inspect enough of each readable source to tell whether people are deciding what to do or coordinating work.
-
-- If all sources fit, use `coordination`.
-- If none fit, use `understanding`.
-- Otherwise, ask the user which purpose to use. In headless runs, stop and report that the intended purpose is unclear.
-
-Pass the chosen purpose to every distiller and reviewer, including in subagent handoffs.
+Choose per note. Use coordination for decisions and outstanding work, understanding otherwise. In mixed collections give research its own treatment and bring stated decisions and open actions into the combined note. Pass each resolved purpose to its reviewer.
 {% endif %}
+
+{% if workflow.subagents == "none" %}
+Run all roles sequentially yourself, with a separate review pass.
+{% else %}
+Keep at most {{ {"low":2, "normal":3, "high":6}[workflow.subagents] }} workers active across writing and review, fewer when capacity requires it. Reserve capacity for independent review.
+{% endif %}
+
+For a collection update or resume, first read `{{ rendered("references/update.md") }}` in full. Use its recovered inputs and route in place of the normal route below.
 
 ## Storage
 
@@ -58,7 +64,7 @@ Use a date from the filename or source only when it helps interpret the content.
 {% else %}
 - **Sources:** Leave sources already in the project in place. Copy external sources, their attachments, and fetched content unchanged into `{{ config.core.output_folder }}/distill-sources`.
 {% endif %}
-  Name each copy `<slug>` or `YYYY-MM-DD-<slug>` for dated sources. Use a folder for a source with attachments. If the name is taken, append `-2`, `-3`, and so on.
+  Preserve file extensions. Name each copy `<slug>` or `YYYY-MM-DD-<slug>` for dated sources. Use a folder for a source with attachments. If the name is taken, append `-2`, `-3`, and so on.
 {% if workflow.notes_folder %}
 - **Notes:** Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, follow `{{ workflow.notes_folder }}`.
 {% else %}
@@ -66,13 +72,22 @@ Use a date from the filename or source only when it helps interpret the content.
 {% endif %}
 - Before writing a note or assigning its path to a subagent, check whether the destination resolves to any input file. If so, add `-2`, `-3`, … before `.md` until the path is unused.
 
+## Select inputs
+
+For directories, multiple inputs, per-file requests or a forced multi-source run, read `{{ rendered("references/selection.md") }}` in full. Use the selected files and total readable text size from inventory.
+
+Extract non-text documents faithfully to a temporary folder outside the inputs. When using inventory, repeat it with a fresh scratch path and `--text "<original>" "<extraction>"` for each pair. Use extracted text for sizing, reading and review. Pass the pairs through every handoff and keep temporary paths out of notes.
+
+If an input is unreadable, report it under Skipped and exclude it from inventory. If none remain, stop and report failure.
 {% if workflow.mode == "auto" %}
+
 ## Choose a workflow
 
-Read and follow the first matching workflow in full.
+Read and follow the first matching workflow in full. Updates always use `{{ rendered("references/multi-source.md") }}`.
 
+- For one note per source or per file, follow `{{ rendered("references/multi-source.md") }}` even if only one input qualifies.
 - For one file, one URL, or a single directory containing just one source file, follow `{{ rendered("references/single-source.md") }}`.
-- If the user requests one note per source or per file, or the total size of the source text is {{ workflow.size_threshold_kb }} kB or more, follow `{{ rendered("references/multi-source.md") }}`.
+- If the total size of the source text is {{ workflow.size_threshold_kb }} kB or more, follow `{{ rendered("references/multi-source.md") }}`.
 - Otherwise, follow `{{ rendered("references/single-source.md") }}` for one directory or `{{ rendered("references/direct.md") }}` for several inputs.
 {% elif workflow.mode == "single" %}
 {% include "references/single-source.md" %}
@@ -84,6 +99,8 @@ Read and follow the first matching workflow in full.
 {% if workflow.on_complete and workflow.on_complete != "none" %}
 
 ## On complete
+
+Run before the final response. Keep headless output to the specified JSON.
 
 {{ workflow.on_complete }}
 {% endif %}
