@@ -132,18 +132,18 @@ model = ""
 
 [[workflow.review_levels]]
 code = "low"
-description = "Fast inline two-pass diff review (zero subagents)"
-prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes inline against changes since `baseline_revision` (including untracked files)."
+description = "Two inline passes over changes and direct dependencies"
+prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes at low depth inline against changes since `baseline_revision` (including untracked files)."
 model = ""
 
 [[workflow.review_levels]]
 code = "medium"
-description = "Scaled fresh reviewer subagent(s) using file paths and git refs"
+description = "Independent two-pass review scaled by risk and subsystem"
 prompt = "Read `{skill-root}/references/review-medium.md` fully and follow it."
 model = ""
 
 [[workflow.review_levels]]
 code = "high"
-description = "4 parallel focused reviewers + 3-state verification + verified fix pass + post-fix gap sweep"
+description = "4 parallel reviews, risk-specific checks, verified fixes and one fresh gap sweep"
 prompt = "Read `{skill-root}/references/review-high.md` fully and follow it."
 model = ""

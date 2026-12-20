@@ -2,7 +2,7 @@
 
 Wait until every active Step 2 reviewer finishes before starting triage so no finding is forgotten. Track `gap_sweep_ran = false` at entry.
 
-For dispatched reviewers, verify each reviewer's `Checked:` footer covers all assigned files in `clusters[]` or the active `{manifest_file}` wave. Re-dispatch any omitted cluster once; record remaining uncovered units in `failed_layers` so uninspected code is never reported clean.
+Check coverage even when there are no findings. At `low`, finish any missed files and direct dependency checks inline. For dispatched reviews, match each `Checked:` list to the assigned files in `clusters[]` or the active `{manifest_file}` wave. Retry only missing work once. Record remaining gaps in `failed_layers`.
 
 ## 1. Normalize Raw Findings
 

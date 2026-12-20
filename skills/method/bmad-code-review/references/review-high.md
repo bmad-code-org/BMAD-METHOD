@@ -20,7 +20,7 @@ Run parallel focused lenses as a minimum adversarial floor over `{review_root}`,
 {% else %}
 - **No subagents available:** Report blocking condition `no subagents` and stop.
 {% endif %}
-- **Failure tracking:** Record any lens that errors, times out, or flags unreadable inputs in `failed_layers`, continuing with healthy outputs. Clean sentinels (`No findings.`, `No verification gaps found.`, `No additional findings.`) with a `Checked:` footer count as healthy passes.
+- **Failure tracking:** Record errors, timeouts and unreadable inputs in `failed_layers`. Keep healthy outputs. Accept zero findings from any lens with complete coverage.
 
 ## 3. Single Bounded Gap Sweep
 
@@ -30,7 +30,7 @@ Run this sweep at most once per `high` review — during triage when no code edi
   - For audits or empty-diff rechecks, pass only `{manifest_file}` as the review input. It lists the active audit wave or the prior patch locations and their callers.
   - Otherwise pass the current `{diff_file}` since baseline, refreshed after any fixes.
 - Hunt solely for missed material cross-cutting interactions, multi-hop regressions, omitted failure paths, or fix-introduced defects and weak assertions. Expect `No additional findings.` plus `Checked:` when clean.
-- Append failures to `failed_layers` under `gap-sweep`; treat `No additional findings.` as a healthy pass.
+- Match the sweep’s `Checked:` list to the final diff or manifest. Record a failed sweep, missing list or uncovered paths in `failed_layers` under `gap-sweep`. Keep returned candidates for triage. Do not repeat the sweep.
 {% if workflow.extra_review_lenses %}
 
 ## Project checks

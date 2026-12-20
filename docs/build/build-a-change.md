@@ -82,9 +82,11 @@ Every `BUILD`, `ORCHESTRATE`, `DEBUG`, and `REFACTOR` run executes repo checks a
 | Level | What runs | Best for |
 | --- | --- | --- |
 | `none` | Skips built-in review (repo checks only) | Throwaway spikes or external review loops |
-| `low` | Fast inline two-pass review over changes since `baseline_revision` (zero subagents; delegated to 1 read-only subagent in `ORCHESTRATE`) | Tight iteration loops or harnesses without nested subagents |
-| `medium` (default) | Preflights `baseline_revision` (excluding pulled-in upstream commits if merged) and scales fresh-context reviewer subagent(s) to change size, risk, and subsystems (cold Pass 1 before spec/standards Pass 2) | Everyday stories, features, and bug fixes |
-| `high` | 4 parallel focused reviewers (2 cold + 2 contract/verification), 3-state verification (`CONFIRMED`/`PLAUSIBLE`/`REFUTED`), one verified fix pass, and 1 post-fix fresh gap sweep | High-risk changes, complex multi-file work, or pre-merge gates |
+| `low` | Two passes over the change, direct dependencies and any exposed behavior. Amelia reviews inline or delegates to one reviewer in `ORCHESTRATE`. | Small changes |
+| `medium` (default) | One fresh reviewer reads code before intent. Larger changes split by area with explicit checks across boundaries. | Everyday stories, features and fixes |
+| `high` | Four focused reviewers, specialists for uncovered risks, verified fixes and one fresh check of the final diff. | High-risk changes or pre-merge checks |
+
+Amelia checks the files and callers each pass covered, including the final sweep at `high`. She retries missing independent work once. If an independent review remains incomplete, interactive runs pause and unattended runs record `blocked`. With multi-item `high`, each item and the integrated result get the full review. To reduce repeated work, explicitly request medium per item and high at integration.
 
 - **Standards, `review_model`, and `PLAUSIBLE` risks:** Non-cold reviewers inspect `AGENTS.md`, `REVIEW.md`, `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md`, `GLOSSARY.md`, and `docs/adr/` (reading modified rule files at `baseline_revision` so diffs cannot weaken rules), report `Cannot verify from diff` for runtime-only invariants, and surface unresolved material `PLAUSIBLE` risks on `high` in `## Review` (and `unverified_risks` in `auto`) without blocking once checks and `CONFIRMED` defects are clean. Customize levels by `code` (or add levels such as `xhigh`), or set `workflow.review_model` (or per-level `model`, which overrides `workflow.review_model`) for any subagent review level. Confirmed in-scope findings are fixed in one pass followed by fresh full verification.
 - **Unresolved failures:** If verification checks still fail on an unresolved root cause after fixing, Amelia stops and reports the failure (recording `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` in non-interactive runs).
@@ -100,7 +102,7 @@ Whenever building against a ticket, `spec-*.md`, or user intent file, Amelia wri
 - **`## Verification & AC Proof`:** `| ID | Implementation (file:line) | Executed Test / Command | Observed Result |` citing every traced ID verbatim with post-edit evidence (marking unrun slow/external suites `NOT VERIFIED`)
 - **`## Review`:** Executed review level, reviewer target (and any fallback), verdict, unresolved material `PLAUSIBLE` risks (on `high`), and any rejected findings with 1-line reasons (when `review != "none"`)
 
-Amelia marks ticketed work `status: built` via `tickets.py mark <ref> built`, commits only task files locally without pushing (per `workflow.commit`), and closes concisely with the result file path, changed files, split diff stats (`prod +N/-M | tests +N/-M`), any `Ruling:` calls, any unverified risks or rejected findings, and 1-line `Follow-ups:` bullets for out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas).
+Amelia marks verified tickets `built` and follows `workflow.commit` for local commits. Interactive replies link changed files and report diff statistics. A clean unattended reply links the result and summarizes verification before the five-key JSON. Both modes surface decisions, risks, rejected findings and follow-ups.
 
 :::caution[If Something Breaks]
 If a commit causes unexpected problems, use `git revert HEAD` to undo it cleanly, then start a fresh chat and run `bmad-agent-dev` again with a revised approach.
@@ -117,7 +119,9 @@ To add dedicated API, E2E, or broader test suites after implementation, see [Tes
 
 ## Out-of-Scope Findings and Follow-Ups
 
-Amelia fixes every verified in-scope defect during the run without hunting through untouched code or interrupting mid-build. When coding or review surfaces out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas), interactive runs list them as 1-line `Follow-ups:` at the end and ask whether to tackle any next, append them to `{initiative_folder}/deferred-work.md`, or ignore them; `auto` runs append real ones to `{initiative_folder}/deferred-work.md` and list them in `<slug>-result.md` and the closing summary (using `tickets.py note` when a later ticket depends on an interface or design decision).
+Amelia fixes defects in the requested change, including older bugs that prevent it from meeting a requirement. A clean review needs no findings. If coding or review reveals a separate, verified problem, she shares the evidence and impact at closeout.
+
+In an interactive run, choose whether to include the fix now, defer it or leave it alone. Amelia verifies and reviews an approved fix. In `auto`, she reports the issue in the reply and any result file and continues without waiting. She writes to `{initiative_folder}/deferred-work.md` only when asked to defer, skipping existing entries for the same problem. The parent handles this once across workers.
 
 ## When to Plan First
 

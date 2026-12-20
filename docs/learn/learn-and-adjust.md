@@ -88,7 +88,7 @@ Then you bring the update to Sofia:
 
 ## Follow-Up Findings
 
-Amelia fixes verified in-scope defects during a build. At the end of an interactive run, she asks which other findings to tackle next, append to `deferred-work.md`, or ignore. In `auto` mode she records follow-ups in that file and lists them under `Follow-ups:`.
+Amelia fixes verified in-scope defects during a build. If she encounters a separate problem, she shares the evidence and offers to include the fix, defer it or leave it alone. In `auto` she reports the issue without waiting. Both modes write to `deferred-work.md` only on request and skip duplicates.
 
 [Standalone code review](../build/review-a-change.md) separates clear patches from decisions and deferred work. Look for `[Review][Defer]` in the linked result or legacy plan and the supporting evidence in `deferred-work.md`. For an unconfirmed risk, run the suggested check before opening a ticket.
 

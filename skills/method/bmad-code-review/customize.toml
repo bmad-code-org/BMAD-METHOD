@@ -63,8 +63,8 @@ extra_review_lenses = []
 # or append new levels such as `xhigh`).
 [[workflow.review_levels]]
 code = "low"
-description = "Fast inline two-pass floor (zero subagents, +1 DAG neighbors)"
-prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes inline against `{review_root}` and `{diff_file}` (or `{manifest_file}` in audit mode)."
+description = "Two inline passes over the target and direct dependencies"
+prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes at low depth inline against `{review_root}` and `{diff_file}` (or `{manifest_file}` in audit mode)."
 model = ""
 
 [[workflow.review_levels]]

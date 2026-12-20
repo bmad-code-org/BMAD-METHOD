@@ -22,7 +22,7 @@
 {% endif %}
 # Code Review
 
-Inspect changes or existing code with zero finding quotas, trace the `N+2` dependency DAG across live source files, verify every candidate against code and tests, triage by root cause, and present findings to apply or hand off.
+Inspect changes or existing code with zero finding quotas, trace affected dependencies at the selected depth, verify every candidate against code and tests, triage by root cause, and present findings to apply or hand off.
 {% if eff_fixes == "handoff" %}
 
 ## No-code review
@@ -55,7 +55,7 @@ Hold each entry below as fact for this run (read any `file:` paths or globs unde
 - Use `{project-root}` for the BMad runtime and records. Pass the active checkout or non-Git workspace as `{source_root}` to the stager, even if the runtime comes from another worktree. Inspect only the returned `{review_root}`.
 - Keep staging through the last sweep. Before every exit after the stager returns `staging_dir`, including early stops, run `uv run "{skill-root}/scripts/stage_review.py" cleanup --staging-dir "{staging_dir}" --project-root "{source_root}"` unless the user kept a promoted worktree. Remove other temporary files created for this run.
 - **Model floor:** Unless the selected review level sets a `Reviewer target`, run every review subagent at the same model capability as the current session.
-- **Effort as a floor, not a ceiling:** Selected levels establish minimum isolation and rigor. Scale out with extra sharded cluster reviewers, cross-cluster seam checks, domain specialists, or deep-dive verification probes whenever size or risk justifies it, and account for every staged file or manifest unit before synthesis.
+- Account for every staged file or manifest unit. Keep `low` inline. At `medium` and `high`, add reviewers across areas or specialties when size or risk warrants it.
 {% if workflow.interactive %}
 - Use subagents wherever the active level calls for them; if the host requires permission to spawn subagents, request it once now for the whole run.
 {% else %}

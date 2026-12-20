@@ -49,7 +49,7 @@ Staged reviews use a snapshot of the Git index, so unstaged edits stay out of th
 
 | Level | Choose it for | How it works |
 | --- | --- | --- |
-| `low` | A small edit or a host without subagents | Runs two passes in the current chat. |
+| `low` | A small edit or a host without subagents | Runs two inline passes over the target and direct dependencies. Follows exposed behavior through wrappers. |
 | `medium` (default) | Everyday changes | Fresh reviewers inspect the code first, then compare it with requirements, project rules, and tests. |
 | `high` | Risky or cross-cutting changes | Parallel reviewers examine behavior, history, and standards. They add checks for intent, test coverage, security, and concurrency where relevant, then make one fresh pass for missed issues. |
 
@@ -78,7 +78,7 @@ Setting `interactive = false` in a customization file skips questions and keeps 
 
 ## What reviewers check
 
-- **Behavior across files.** Reviewers follow callers and dependencies up to two steps away and compare related implementations. They check removed safeguards against Git history when available.
+- **Behavior across files.** At medium and high, reviewers check callers and dependencies two steps away and compare related implementations. They check removed safeguards against Git history when available.
 - **Reuse and maintenance.** Reviewers look for existing helpers the change could reuse and search related docs and help for outdated instructions, including files outside the diff.
 - **Requirements and standards.** Reviewers compare the behavior with linked requirements and applicable rules such as `REVIEW.md`. With a Git baseline, they use the earlier version of modified rules so a change cannot relax its own checks.
 - **Test coverage.** Reviewers read assertions to see whether a test would catch a regression. For example, a test that only checks that checkout completes could miss an incorrect total.
@@ -87,7 +87,7 @@ Setting `interactive = false` in a customization file skips questions and keeps 
 
 Each candidate gets checked against the code and classified as confirmed, plausible, or refuted. The reviewer groups findings by root cause and separates the evidence from the severity of the outcome.
 
-A review can return zero findings. If a reviewer failed or skipped files, the report flags **Incomplete review** and lists the gaps. Check that warning before treating zero findings as a clean result.
+A review can be clean with zero findings. If a required check fails or misses files, even in the final `high` sweep, the report flags **Incomplete review** and lists the gaps.
 
 | Finding | What to do |
 | --- | --- |

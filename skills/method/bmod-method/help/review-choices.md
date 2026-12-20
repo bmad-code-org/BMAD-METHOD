@@ -11,14 +11,16 @@ Amelia (`bmad-agent-dev`) reviews the change she builds and fixes confirmed in-s
 
 ## Choose the depth
 
-Both skills default to `medium`. Choose depth per run or set `workflow.review` separately for each skill.
+Both skills default to `medium`. Either can report a clean review with zero findings once all required checks are covered. Choose depth per run or set `workflow.review` separately for each skill.
 
 | Level | Built-in review | Standalone code review |
 | --- | --- | --- |
 | `none` | Skip review and keep verification | Unavailable |
-| `low` | Two passes inline, or one delegated reviewer in `ORCHESTRATE` | Two passes inline without subagents |
-| `medium` | Fresh reviewers inspect code before reading the spec and rules | Fresh reviewers also trace callers, dependencies and related implementations. Large changes and audits split by area with a check across areas. |
+| `low` | Direct dependencies and exposed behavior, inline or delegated once in `ORCHESTRATE` | Same scope in two inline passes |
+| `medium` | Fresh reviewers inspect code before intent and check contracts between assignments | Fresh reviewers also trace callers, dependencies and related implementations. Large changes and audits split by area with a check across areas. |
 | `high` | Four focused reviewers and a fresh gap check. Multi-item orchestration checks each item and the merged branch. | Parallel reviewers check behavior, history and standards, adding test, intent and risk checks where relevant. One fresh pass looks for missed issues. |
+
+Amelia retries missed coverage once. If a required review remains incomplete, pause interactively or record `blocked` unattended. Full `high` costs at least five reviewers per item and five at integration. Users can explicitly request medium per item and high at integration.
 
 For standalone review, `quick` selects `medium` and `thorough` selects `high`. Without subagents, choose `low`. Interactive `medium` and `high` can prepare prompts for separate sessions. Unattended runs at those levels stop if subagents are unavailable.
 
@@ -34,7 +36,7 @@ Explicit ranges and `since <sha>` use the named endpoints (`--exact-base`). Bran
 
 The staging script resolves `--paths` from its `--project-root` and reports repository-relative paths. Git audits cover tracked and nonignored files.
 
-Reviewers inspect source and tests for defects, duplicate helpers, guide violations, stale documentation and gaps in behavior tests. An incomplete review identifies failed checks or uncovered files. A complete review can have zero findings.
+Reviewers inspect source and tests for defects, duplicate helpers, guide violations, stale documentation and gaps in behavior tests. An incomplete review identifies failed checks or uncovered files.
 
 ## Handle findings
 
