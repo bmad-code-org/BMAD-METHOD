@@ -573,6 +573,17 @@
             "run",
             "--no-project",
             "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "quick-source-limit"
+          ],
+          "text": "quick-source-limit"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
             "provenance"
           ],
           "text": "provenance"

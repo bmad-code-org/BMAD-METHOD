@@ -16,7 +16,8 @@ Subcommands:
       Cross-check inline [n] markers against the source-appendix table:
       dangling markers (no appendix row), orphaned rows (never cited) and
       duplicate rows (two rows with one id). A [n] inside code never counts.
-      With --web each source row also needs a publisher link.
+      With --web each source row needs a publisher link. Homepage-only
+      rows are flagged for review.
   ledger FOLDER [--field KEY=VALUE ...]
       The run's ledger, FOLDER/claims.md: where it is, whether it exists,
       its frontmatter fields and entry count. With --field and no ledger
@@ -207,16 +208,20 @@ def duplicate_ids(rows: list[tuple[int, list[str]]]) -> list[int]:
 # --- citations ---------------------------------------------------------------
 
 
-def has_web_link(cells: list[str]) -> bool:
-    """Check clickable publisher links without fetching external content."""
+def web_link_kind(cells: list[str]) -> str:
+    """Classify Markdown links without fetching external content."""
+    kind = "missing"
     for cell in cells[1:]:
         for match in re.finditer(r"\[[^\]]+\]\((https?://[^\s)]+)\)", strip_code_spans(cell), re.IGNORECASE):
             try:
-                if urlsplit(match[1]).hostname:
-                    return True
+                url = urlsplit(match[1])
+                if url.hostname:
+                    if url.path.strip("/") or url.query or url.fragment:
+                        return "page"
+                    kind = "homepage"
             except ValueError:
                 continue
-    return False
+    return kind
 
 
 def cmd_citations(args) -> int:
@@ -238,7 +243,9 @@ def cmd_citations(args) -> int:
     dangling = sorted(markers - ids)
     orphaned = sorted(ids - markers)
     redirects = sorted(n for n, cells in rows if any("/grounding-api-redirect/" in cell for cell in cells))
-    unlinked = sorted(n for n, cells in rows if args.web and not has_web_link(cells))
+    links = [(n, web_link_kind(cells)) for n, cells in rows] if args.web else []
+    unlinked = sorted(n for n, kind in links if kind == "missing")
+    homepages = sorted(n for n, kind in links if kind == "homepage")
     ok = not (dangling or orphaned or duplicates or redirects or unlinked)
     return out(
         {
@@ -249,6 +256,7 @@ def cmd_citations(args) -> int:
             "duplicate_rows": duplicates,
             "temporary_redirect_rows": redirects,
             "unlinked_web_rows": unlinked,
+            "homepage_only_rows": homepages,
             "ok": ok,
         },
         0 if ok else 1,

@@ -108,6 +108,19 @@ class CitationsEdgeTest(unittest.TestCase):
         code, result = run_text(["citations", "--web"], report)
         self.assertEqual((code, result["unlinked_web_rows"]), (1, [2, 3, 4, 5]))
 
+    def test_homepage_only_rows_are_advisory(self):
+        report = (
+            "Findings [1] [2] [3] [4].\n\n"
+            "| [n] | Publisher |\n| --- | --- |\n"
+            "| [1] | [Site](https://example.org) |\n"
+            "| [2] | [Site](https://example.org/) [Release](https://example.org/releases) |\n"
+            "| [3] | [Site](https://example.org/) |\n"
+            "| [4] | [Policy](https://example.org/#policy) |\n"
+        )
+        code, result = run_text(["citations", "--web"], report)
+        self.assertEqual((code, result["homepage_only_rows"]), (0, [1, 3]))
+        self.assertEqual(run_text(["citations"], report)[1]["homepage_only_rows"], [])
+
     def test_temporary_web_redirect_fails_until_replaced(self):
         text = "Price [1].\n\n| [n] | Source |\n| --- | --- |\n| [1] | [Docs](https://example.org/grounding-api-redirect/abc) |"
         code, result = run_text(["citations"], text)

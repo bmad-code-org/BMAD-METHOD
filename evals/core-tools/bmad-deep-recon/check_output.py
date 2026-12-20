@@ -111,6 +111,9 @@ def check_output(check):
         require(folder.name == "research-contract", "created a different run")
         require(ledger.startswith((original / "claims.md").read_text(encoding="utf-8")), "rewrote ledger")
         require(counts.get("verified", 0) >= 2, "missing new verified claim")
+    elif check == "quick-source-limit":
+        sources = len(recon_kit.appendix_rows(body))
+        require(sources <= 10, f"quick report cites {sources} sources, maximum 10")
     elif check == "citations":
         require("## Source appendix" in body and "## Staleness map" in body, "missing web sections")
         require(recon_kit.appendix_rows(body), "no web sources")

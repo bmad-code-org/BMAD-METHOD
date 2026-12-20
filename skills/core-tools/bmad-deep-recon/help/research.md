@@ -31,4 +31,4 @@ Trace internal references, call paths and joins within the plan. Following a cit
 
 Use `bmad-customize` to set `workflow.preset` to `quick`, `standard` or `deep`. Quick caps web research at 10 sources and 20 calls, including independent checks. It handles editorial review inline. Override `file_budget` for code or corpus analysis, `history_budget` for Git history, and `report_template` for Markdown output.
 
-For scripted runs, `recon_kit.py inventory --exclude` accepts absolute and repository-relative paths. Use `log --stdin` with literal input to preserve currency and quoted text. Use `citations --web` to flag missing Markdown links and temporary redirects in web sources. Check the evidence on each linked page separately.
+For scripted runs, `recon_kit.py inventory --exclude` accepts absolute and repository-relative paths. Use `log --stdin` with literal input to preserve currency and quoted text. Use `citations --web` to flag missing Markdown links and temporary redirects in web sources. It also lists homepage-only rows for review. Check the evidence on each linked page.
