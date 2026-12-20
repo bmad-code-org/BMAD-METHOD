@@ -896,14 +896,18 @@ class WorkspaceArtifactPreviewTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             case_dir = Path(tmp) / "case"
             content = "START_BIG\n" + ("Z" * 10000) + "\nEND_BIG\n"
-            write(case_dir / "cwd" / "huge.txt", content)
-            with mock.patch.object(grade_evals, "MAX_TEXT_READ_BYTES", 2048):
-                artifacts = grade_evals.collect_workspace_artifacts(case_dir, max_file_chars=1000)
-            preview = str(artifacts[0]["preview"])
-            self.assertLessEqual(len(preview), 1000)
-            self.assertTrue(preview.startswith("START_BIG\n"))
-            self.assertTrue(preview.endswith("\nEND_BIG\n"))
-            self.assertRegex(preview, r"\[\.\.\. truncated ~\d+ bytes \.\.\.\]")
+            path = case_dir / "cwd" / "huge.txt"
+            path.parent.mkdir(parents=True)
+            for newline in ("\n", "\r\n", "\r"):
+                with self.subTest(newline=newline), mock.patch.object(grade_evals, "MAX_TEXT_READ_BYTES", 2048):
+                    path.write_text(content, encoding="utf-8-sig", newline=newline)
+                    artifacts = grade_evals.collect_workspace_artifacts(case_dir, max_file_chars=1000)
+                    preview = str(artifacts[0]["preview"])
+                    self.assertLessEqual(len(preview), 1000)
+                    self.assertTrue(preview.startswith("START_BIG\n"))
+                    self.assertTrue(preview.endswith("\nEND_BIG\n"))
+                    self.assertNotIn("\r", preview)
+                    self.assertRegex(preview, r"\[\.\.\. truncated ~\d+ bytes \.\.\.\]")
 
     def test_compare_and_grade_modes_preserve_5000_char_artifact_in_judge_payload(self):
         with tempfile.TemporaryDirectory() as tmp:

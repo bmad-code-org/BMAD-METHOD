@@ -906,8 +906,9 @@ def _preview_large_text_file(path: Path, size: int, max_chars: int) -> str:
         return "<unreadable>"
     if b"\x00" in head_raw[:4096]:
         return f"<binary file, {size} bytes>"
-    head_text = head_raw.decode("utf-8-sig", errors="replace")[:head_len]
-    tail_text = tail_raw.decode("utf-8", errors="replace")[-tail_len:]
+    # Match read_text's universal newlines before applying the character budgets.
+    head_text = head_raw.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")[:head_len]
+    tail_text = tail_raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")[-tail_len:]
     omitted_bytes = max(0, size - len(head_text.encode("utf-8")) - len(tail_text.encode("utf-8")))
     marker = f"\n[... truncated ~{omitted_bytes} bytes ...]\n"
     return head_text + marker + tail_text
