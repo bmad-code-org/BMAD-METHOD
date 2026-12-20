@@ -86,3 +86,7 @@ Shared project settings, such as the output folder and module setup answers, are
 ## How Configuration Layers Work
 
 If you want to understand how team overrides, personal overrides, and defaults layer and merge under `_bmad/custom/`, see [Configuration and Customization Reference](../reference/configuration.md). For team rollout patterns, see [Adopt BMad Across a Team](./adopt-bmad-across-a-team.md).
+
+## Test Before Changing an Override
+
+Ask `bmad-eval` to compare your effective settings with a team default or one proposed edit. Inspection can explain masking and repeated instructions without a model run. For a behavioral comparison include a case that must improve and a nearby case that must stay unchanged. Review the [paired results](../toolsmith/bmad-eval.md#test-a-customization) before asking `bmad-customize` to apply anything.

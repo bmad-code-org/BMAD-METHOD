@@ -2,11 +2,11 @@ Diagram: How Smithy builds a skill
 
 Main path:
 1. Your idea
-2. Discovery: asks only what is missing
+2. Discovery: checks existing options
 3. Execution plan (approval gate): nothing written until you approve
 4. Build: tries it on a real input
-5. Review: five lenses read it, Smithy fixes
-6. Hand-off: validate, offer a trigger eval
+5. Verify: validate and lean craft check
+6. Hand-off: validate, offer review or eval
 7. Your skill
 
 Alternate entry points:
@@ -14,4 +14,4 @@ Alternate entry points:
 - [EDIT, CONVERT, PACKAGE] Existing skill (what you want changed) -> joins at Execution plan
 
 Alternate branch (scaffold approach):
-- Execution plan -> (scaffold) -> You write it (Smithy lays out the files) -> (validate only) -> Hand-off (bypasses Build and Review)
+- Execution plan -> (scaffold) -> You write it (Smithy lays out the files) -> (draft check) -> Hand-off (bypasses Build and Verify)

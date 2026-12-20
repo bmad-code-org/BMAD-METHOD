@@ -40,6 +40,14 @@
     "should_trigger": true
   },
   {
+    "query": "I just reworked skills/release-notes and it still feels flaky — help me design an eval suite for it",
+    "should_trigger": true
+  },
+  {
+    "query": "Can we design cases and trigger queries for my new triage-helper skill before I ship it? Not sure what's worth testing.",
+    "should_trigger": true
+  },
+  {
     "query": "write a skill that drafts release notes",
     "should_trigger": false
   },
@@ -77,6 +85,38 @@
   },
   {
     "query": "write a rubric for grading student code submissions",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me design pytest unit test cases and fixtures for my Python CLI's argument parser",
+    "should_trigger": false
+  },
+  {
+    "query": "Run an alignment interview with me to gather product requirements and decide what's in scope for Q3",
+    "should_trigger": false
+  },
+  {
+    "query": "Does my personal Smithy override make it miss things the team catches? Compare them without touching the original.",
+    "should_trigger": true
+  },
+  {
+    "query": "Test my bmad-customize changes against shipped behavior with the same examples.",
+    "should_trigger": true
+  },
+  {
+    "query": "Keep my reviewer as it is but change my own review depth to low.",
+    "should_trigger": false
+  },
+  {
+    "query": "Design a new coached handoff template for on-call engineers.",
+    "should_trigger": false
+  },
+  {
+    "query": "Add a signoff section to my existing handoff template.",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me fill in this handoff using the installed template.",
     "should_trigger": false
   }
 ]

@@ -38,20 +38,9 @@ principles = [
   "{principle}",
 ]
 
-# Capabilities. Each item has exactly one of `skill` (an installed skill, by name) or
-# `prompt`. Overrides merge by `code`: a matching code replaces the item, a new code appends.
-
-[[agent.menu]]
-code = "{code}"
-description = "{menu-description}"
-skill = "{installed-skill}"
-
-[[agent.menu]]
-code = "{code}"
-description = "{menu-description}"
-prompt = "{One or two sentences that are the whole instruction, when the persona and intent suffice.}"
-
-[[agent.menu]]
-code = "{code}"
-description = "{menu-description}"
-prompt = "Read `{skill-root}/references/{capability}.md` fully and follow it."
+# Optional menu. Omit for conversational or fixed dispatch. Keep only real items.
+# [[agent.menu]]
+# code = "EX"
+# description = "{menu-description}"
+# prompt = "{instruction}"
+# An installed delegate uses skill instead of prompt. Matching codes replace the whole item.

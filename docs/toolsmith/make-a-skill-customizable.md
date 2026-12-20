@@ -67,7 +67,7 @@ release_notes_template = "assets/release-notes-template.md"
 
 ### 4. Set Defaults That Work
 
-The skill must run cleanly with zero overrides. Avoid boolean feature toggles, because a switch usually means the author deferred a design choice; expose the concrete value the skill consumes instead.
+The skill must run cleanly with zero overrides. Avoid boolean feature toggles, because a switch usually means the author deferred a design choice; expose the concrete value the skill consumes instead. Reserve `[workflow]` booleans for genuine binary execution modes (such as `interactive` or `orchestrator`) and per-entry data attributes inside arrays of tables.
 
 ### 5. Read Every Value in the Skill
 

@@ -6,7 +6,7 @@ code: INTAKE
 
 # Intake
 
-**Outcome:** the material is kept as given in `raw/`, and what it holds is in `memory/`, one small file per subject it touched, each linked back to the raw file.
+Confirm what the owner wants retained and where. For one-off use, work in the session only. Keep approved sources in `raw/` and cite them in small topical notes. Follow the owner’s correction, erasure and retention choices.
 
 {if-dominion}
 Material for the work is the exception: the original and the distillations go to the area of my dominion it belongs to, where that area's layout says, and someone who never meets me can find them there. Material already in a `read` area stays where it is and is cited. Only what it teaches me about working with my owner comes to my sanctum.

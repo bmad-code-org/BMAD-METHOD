@@ -1,9 +1,10 @@
 [skill]
 bmod = "bmod-toolsmith"
 source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
+recommended_skills = ["bmad-toolsmith", { skill = "bmad-customize", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
 
 [skill.help]
 phase = "validate"
-when = "Baseline, variant, quality, trigger, or matrix evals on existing cases"
+when = "Test skills, overrides, triggers or routing. Design and grade evals."
 not_when = "Authoring/editing a skill first (bmad-toolsmith)"
-writes = "<skill-path>/.eval-results/<run>/ (or configured reports_folder)"
+writes = "Private run folders"

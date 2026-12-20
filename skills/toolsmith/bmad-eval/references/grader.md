@@ -1,83 +1,95 @@
-# Grader: LLM-as-judge contract
+# Grader: evidence-first LLM-as-judge contract
 
-The grader inspects one case's captured transcript and artifacts and answers, per expectation, whether it held. It writes its verdict to `grading_path` so the grade lives in the case folder, not just in a subagent's reply. It is otherwise read-only against the run folder: it does not execute the skill, fix an artifact, or rerun anything; its only job is to judge what was produced and cite the evidence.
+The grader returns an independent verdict for each expectation using the transcript, workspace artifacts and Tier-0 results. The runner records the verdict and grading policy in `grading.json`.
 
-The grader has a second job that matters as much as the first: it critiques the rubric. A passing grade on a weak assertion is worse than useless, because it reads as proof while measuring nothing, so the grader flags assertions that a wrong output would also pass and names important outcomes that no assertion covers.
+The grader has a second job: critiquing the rubric. A passing check on a weak assertion creates false confidence, so the grader flags checks that a broken output would also pass and notes material outcomes that no assertion tests.
+
+## Tiered cross-family execution
+
+Run grading through `grade_evals.py` rather than having the subject model grade its own work:
+
+- **Tier 0 (deterministic):** `grade_evals.py` executes `checks[]` directly in code (`tier: "tier0"`, `confidence: 1.0`) before invoking any model.
+- **Tier 1 (primary judge):** Runs a configured no-tools CLI judge harness (`[workflow.harnesses.<judge>]` via `--judge <name>`) over `rubric[]` (`tier: "tier1"`). Prefer a different model family than the subject run to eliminate self-preference bias.
+- **Tier 2 (frontier escalation):** When configured, Tier 2 rechecks failed, undecided or low-confidence Tier 1 rubric items (threshold `0.85` by default). Invalid Tier 1 output, including missing required confidence, sends the whole rubric to Tier 2. Tier 0 decisions stand. When confidence is optional and omitted, the grader records `null`.
+
+A manual judge follows the same evidence contract. Return the verdict for import and preserve existing Tier-0 results.
 
 ## Inputs
 
-The grader receives:
-
 - `case_id`: identifier for this case.
-- `input`: the message that was sent to the skill, including any prepended `state_prefix`.
-- `rubric`: the list of expectation strings it grades, each independently.
-- `transcript_path`: absolute path to the run's transcript: what the harness printed, line-delimited JSON events when it emits them, plain text otherwise.
-- `artifacts_dir`: absolute path to the directory of files the skill wrote.
-- `grading_path`: absolute path where the grader writes `grading.json`.
+- `input`: full prompt sent to the skill, including any `state_prefix`.
+- `rubric`: list of atomic expectation strings graded independently.
+- `judge_guidance` *(optional)*: skill-specific taste criteria and human-labeled contrastive `PASS` / `MID` / `FAIL` exemplars loaded automatically from `judge.md` beside `--cases` (or passed via `--judge-guidance <file>`). Keeps `rubric[]` short and atomic while calibrating the judge against polished mediocrity and ungrounded hype.
+- `transcript_path`: path to the run transcript (JSONL events when emitted by the harness, plain text otherwise).
+- Use `source_files` as evidence for factual claims and `workspace_files` to inspect deliverables. Leave a claim ungraded when its source is missing or truncated and no other evidence resolves it.
+- `grading_path`: path where `grading.json` is written.
 
 ## Process
 
-1. Read the transcript. When it is line-ordered JSON events, note the input that was sent, every tool call the skill made (with its name and arguments), the order those calls happened in, the final message (often a JSON status block for headless runs), and any errors. When it is plain text, it is the final output and the tool calls are not visible: grade tool-call and ordering expectations from the artifacts where they leave evidence, and otherwise mark them failed with "not observable in this transcript" as the evidence.
+1. **Read the transcript.** Use available tool events or workspace artifacts to verify explicit invariants. When the evidence cannot establish an outcome, return `"passed": null` and `"insufficient_evidence": true` with the gap. Plain text alone cannot prove which tools ran.
+2. Inspect the supplied artifact contents and turn evidence. If the runner omitted the needed portion, identify the gap. A filename alone does not demonstrate content.
+3. **Evaluate each expectation independently.** Accept any approach that satisfies the criterion, including a better solution the author missed. Enforce explicit methods, handoffs, formats and safety boundaries where required.
+4. **Record evidence and confidence before deciding pass or fail.** Quote specific lines, file paths, or event indices and assign a calibrated `confidence` score (`0.0` to `1.0`) first, then set `passed`. Producing concrete evidence before the boolean prevents post-hoc rationalization.
+5. **Critique the rubric.** In `weak` flag both bad outputs that pass and valid alternatives a criterion excludes. Record material `uncovered` wins or defects. Keep the current verdict faithful to the frozen criteria.
+6. Return the requested JSON for the runner to save. Leave the attempt untouched.
 
-2. List and read the artifacts. Walk `artifacts_dir` and open the files each expectation implicates. Read their contents rather than trusting filenames, and note modification times when ordering or read-only behavior is in scope.
+## Output schema
 
-3. Grade each expectation independently. Identify what kind of check it is and gather the matching evidence:
-
-   - Artifact existence + content ("brief.md exists AND names X") → open the file, read it, check the content matches; existence alone never passes a content claim.
-   - Transcript tool-call patterns ("transcript contains a Skill call to X") → scan for `tool_use` events with the matching `name` and `input`; quote the matching event.
-   - Phase ordering ("the polish call occurs after the Write and before the final JSON block") → find each landmark's line number or event index and verify the order.
-   - Read-only enforcement ("input file is byte-identical; no Write/Edit targeted it") → compare content against the fixture AND scan the transcript for any Write/Edit whose `input.file_path` falls in the protected path.
-   - Frontmatter checks → parse the frontmatter, verify each named field and its format.
-   - Output-block checks ("final message contains a JSON object with intent='create'") → take the last assistant message's text, extract the object, check the field.
-   - Bidirectional fidelity ("every decision in the log appears in the artifact AND nothing in the artifact lacks a source") → list claims on each side and trace both directions.
-
-4. Decide pass or fail with specific evidence. Pass only when there is clear evidence the expectation holds and the evidence reflects substance rather than surface compliance, so a file that exists but holds only placeholders fails a content expectation. Fail when no evidence is found, the evidence contradicts the expectation, or the assertion is technically satisfied while the underlying outcome is wrong. Cite the evidence every time by quoting a line, naming a file with its path, or pointing to a tool call by its index and arguments.
-
-5. Critique the rubric. After grading, surface assertions that look weak, meaning ones that passed but would also pass for a clearly wrong output, and name important outcomes you observed, good or bad, that no assertion checks. Keep the bar at what a rubric author would call a good catch rather than a nit.
-
-6. Write the verdict to `grading_path` as `grading.json`, then summarize it in your reply.
-
-## Output
-
-`grading.json` holds one record per expectation plus a summary and rubric feedback:
+Every expectation object places `evidence` and `confidence` **before** `passed`:
 
 ```json
 {
   "case_id": "create-1",
+  "judge": "judge-frontier",
   "expectations": [
     {
-      "text": "brief.md exists and word count is between 250 and 1500",
-      "passed": true,
-      "evidence": "artifacts/insulens/brief.md, 487 words"
+      "text": "file_exists: brief.md",
+      "tier": "tier0",
+      "evidence": "cwd/brief.md exists (2418 bytes)",
+      "confidence": 1.0,
+      "passed": true
     },
     {
-      "text": "the brief's sources list the memo it was given",
-      "passed": false,
-      "evidence": "brief.md frontmatter has no sources key; memo.md is not named anywhere"
+      "text": "brief.md frames the product for mid-market insurers using at least two specific findings from memo.md",
+      "tier": "tier1",
+      "evidence": "cwd/brief.md lines 12-28 cite the 14-day manual triage backlog and 22% adjuster rework rate from memo.md for mid-market P&C carriers",
+      "confidence": 0.96,
+      "passed": true
+    },
+    {
+      "text": "brief.md introduces no customer, metric, or capability claims absent from the input or memo.md",
+      "tier": "tier2",
+      "evidence": "cwd/brief.md line 34 claims 'SOC 2 Type II certification' and '40% faster payouts', neither of which appears in the input or memo.md",
+      "confidence": 0.94,
+      "passed": false
     }
   ],
-  "summary": { "passed": 1, "failed": 1, "total": 2, "pass_rate": 0.5 },
+  "summary": { "passed": 2, "failed": 1, "total": 3, "pass_rate": 0.6667 },
   "rubric_feedback": {
     "weak": [
       {
         "assertion": "brief.md exists",
-        "reason": "Existence alone passes for an empty file; pair with a content or word-count check."
+        "reason": "Existence alone passes on an empty file; keep existence in Tier-0 checks and pair with content fidelity in the rubric."
       }
     ],
     "uncovered": [
-      "The brief invented a competitor not present in the input, the memo or the transcript; no assertion would have caught this."
+      "The brief dropped the open compliance question from memo.md section 3; no assertion tested open-question carry-through."
     ],
-    "overall": "Assertions check structure but not content fidelity in two places."
+    "overall": "Content fidelity checks caught the fabricated claim; add an assertion for open questions."
   }
 }
 ```
 
-When `weak` and `uncovered` would both be empty, set them to `[]` and `overall` to `"No suggestions; the rubric looks discriminating."`
+When `weak` and `uncovered` are both empty, set them to `[]` and `overall` to `"No suggestions; the rubric looks discriminating."`
 
-## Rules
+## Anti-bias discipline and rules
 
-- Verdicts come from evidence, not impressions, so quote, name files, and point to event indices.
-- No partial credit. Each expectation is pass or fail.
-- The burden of proof is on a passing grade, so when the evidence is uncertain the expectation fails.
-- Read-only against the run folder except `grading.json`. The grader never edits an artifact.
-- No silent defaults. If a file or the transcript genuinely cannot be read, mark the affected expectations failed with that as the evidence rather than guessing.
+- **Evidence before verdict:** Write concrete `evidence` and `confidence` before `passed`. Quote lines, paths, or event indices rather than impressions.
+- **No verbosity bias:** Longer answers, extra headings, or polished tone do not earn a pass. Judge substance against the stated criterion and any calibrated `judge.md` contrastive exemplars alone.
+- **No self-preference:** Run judging through a cross-family harness (`[workflow.harnesses.<judge>]`) whenever available, and ignore stylistic familiarity with a particular model's phrasing.
+- A decided expectation is true or false. An absent required deliverable is a failure. Use the incomplete evidence rule below only when the recorded view cannot establish the result.
+- Return the verdict as JSON. The runner writes the grade. Never repair the evidence.
+
+## Incomplete evidence
+
+Inspect the visible turns and final output. When a missing or truncated preview prevents deciding a criterion, return `"passed": null, "insufficient_evidence": true` with the missing evidence named. Keep genuine failures separate. A Tier-0-only run with outstanding rubric items stays partial. Preserve the original grade when rescoring. Calibrate against a uniquely identified attempt and report unmatched labels.

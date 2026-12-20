@@ -25,7 +25,7 @@
       },
       {
         "path": "skills/toolsmith/bmad-toolsmith/canon.md",
-        "description": "Authoritative prompt-quality canon and nine tests (leanness, core test, progressive disclosure, no over-explaining).",
+        "description": "Authoritative prompt-quality canon and ten tests (leanness, core test, progressive disclosure, no over-explaining).",
         "scope": [
           "skills/**"
         ]

@@ -30,4 +30,5 @@ For a skill recommendation, the BMad Agent checks startup status and reads the i
 ## Setup answers & authoring
 
 - Setup questions prompt once per module scope (shared team config vs. personal gitignored user config).
-- For manifest schemas and installation details, consult [Module Files Reference](https://docs.bmad-method.org/reference/module-files/) or recommend `bmad-toolsmith` (Smithy) when installed to scaffold or validate a module.
+- For manifest schemas and installation details, consult [Module Files Reference](https://docs.bmad-method.org/reference/module-files/).
+- Verify discovery in the installed catalog separately from source validation. An empty folder does not satisfy a dependency. After an update, check a dependency, a help route and a prior customization.

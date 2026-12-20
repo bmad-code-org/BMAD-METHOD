@@ -28,3 +28,5 @@ The agent adds a persona and domain knowledge; `bmad-facilitate` runs the facili
 ## Check
 
 `uv run "{project-root}/_bmad/scripts/list_templates.py" "<its folder>" --template <id>` reports no `order_problems`. A module member's templates list with `--root <skills folder> --agent <skill>`; an outside agent's with `<agent folder>/assets --agent <skill>`.
+
+Hand off the decision the reader faces, what counts as evidence, how to handle contradictions and what can remain open. Try a full brief, a stuck user and a correction after resuming. Check for repeated questions, invented facts and whether the corrected document supports that decision.

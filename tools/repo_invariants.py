@@ -280,8 +280,6 @@ def find_file_io_hygiene_violations(tree: ast.AST, rel: str) -> list[str]:
 
 def check_cli_stdout_reconfigure(path: Path, repo_root: Path = REPO_ROOT) -> list[str]:
     """Flag shipped CLI scripts missing UTF-8 `reconfigure()` with `errors=` preserved."""
-    if "assets/test-template.py" in path.as_posix():
-        return []
     tree, rel = _parse_file(path, repo_root)
     if not _has_main_guard(tree):
         return []

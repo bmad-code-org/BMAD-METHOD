@@ -1,6 +1,6 @@
 <svg class="bmad-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 612" role="img" aria-labelledby="tb-title tb-desc">
 <title id="tb-title">How Smithy builds a skill</title>
-<desc id="tb-desc">Your idea goes through discovery, the execution plan, build, review and hand-off, and a skill comes out. A skill proposed from your session logs joins at discovery. Work on an existing skill, such as an edit, a conversion or packaging, joins at the execution plan. With the scaffold approach you write the skill yourself after the plan, and Smithy only validates it at hand-off.</desc>
+<desc id="tb-desc">Smithy checks the existing options, agrees the scope and builds and verifies a skill. Logs can supply an idea. A scaffold remains a draft until you finish it.</desc>
 <defs>
 <marker id="tb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="tb-arrow-entry" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head accent" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -10,7 +10,7 @@
 <text class="n" x="380" y="45">Your idea</text>
 <rect class="node" x="260" y="100" width="240" height="50" rx="2"/>
 <text class="n" x="380" y="122">Discovery</text>
-<text class="sub mid" x="380" y="139">asks only what is missing</text>
+<text class="sub mid" x="380" y="139">checks existing options</text>
 <rect class="node hot" x="260" y="190" width="240" height="50" rx="2"/>
 <text class="n" x="380" y="212">Execution plan</text>
 <text class="sub mid" x="380" y="229">nothing written until you approve</text>
@@ -18,11 +18,11 @@
 <text class="n" x="380" y="302">Build</text>
 <text class="sub mid" x="380" y="319">tries it on a real input</text>
 <rect class="node" x="260" y="370" width="240" height="50" rx="2"/>
-<text class="n" x="380" y="392">Review</text>
-<text class="sub mid" x="380" y="409">five lenses read it, Smithy fixes</text>
+<text class="n" x="380" y="392">Verify</text>
+<text class="sub mid" x="380" y="409">validate and lean craft check</text>
 <rect class="node" x="260" y="460" width="240" height="50" rx="2"/>
 <text class="n" x="380" y="482">Hand-off</text>
-<text class="sub mid" x="380" y="499">validate, offer a trigger eval</text>
+<text class="sub mid" x="380" y="499">validate, offer review or eval</text>
 <rect class="node" x="302" y="552" width="156" height="40" rx="20"/>
 <text class="n" x="380" y="577">Your skill</text>
 <path class="edge" d="M380 60 V98" marker-end="url(#tb-arrow)"/>
@@ -47,5 +47,5 @@
 <text class="sub mid" x="650" y="364">Smithy lays out the files</text>
 <path class="edge soft" d="M500 215 H638 Q650 215 650 227 V323" marker-end="url(#tb-arrow-soft)"/>
 <path class="edge soft" d="M650 375 V473 Q650 485 638 485 H502" marker-end="url(#tb-arrow-soft)"/>
-<text class="k" x="660" y="430">validate only</text>
+<text class="k" x="660" y="430">draft check</text>
 </svg>

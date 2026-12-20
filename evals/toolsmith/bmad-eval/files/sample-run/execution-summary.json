@@ -1,0 +1,35 @@
+{
+  "run_id": "20260410-142205-acme-brief-quality",
+  "completed_at": "2026-04-10T14:23:18Z",
+  "mode": "quality",
+  "harness": "customization",
+  "total": 2,
+  "executed": 2,
+  "skipped": 0,
+  "failures": 0,
+  "run_dir": "sample-run",
+  "results": [
+    {
+      "case_id": "brief-1",
+      "config": "skill",
+      "status": "ok",
+      "case_dir": "skill/brief-1",
+      "elapsed_s": 34.2,
+      "return_code": 0,
+      "tokens": 6420,
+      "tool_calls": 4,
+      "error_tail": ""
+    },
+    {
+      "case_id": "brief-2",
+      "config": "skill",
+      "status": "ok",
+      "case_dir": "skill/brief-2",
+      "elapsed_s": 31.8,
+      "return_code": 0,
+      "tokens": 5890,
+      "tool_calls": 3,
+      "error_tail": ""
+    }
+  ]
+}

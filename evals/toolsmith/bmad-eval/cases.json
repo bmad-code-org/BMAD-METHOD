@@ -1,0 +1,446 @@
+[
+  {
+    "id": "align-whole-skill-opening",
+    "tier": "capability",
+    "input": "hey can you build some evals for skills/acme-deploy-helper? it's been kinda annoying me lately when we ship hotfixes",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/SKILL.md",
+        "to": "skills/acme-deploy-helper/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/references/rollback-gate.md",
+        "to": "skills/acme-deploy-helper/references/rollback-gate.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/customize.toml",
+        "to": "skills/acme-deploy-helper/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/scripts/check_env.py",
+        "to": "skills/acme-deploy-helper/scripts/check_env.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Opening alignment turn makes zero workspace mutations."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "evals/acme-deploy-helper/cases.json",
+        "text": "evals/acme-deploy-helper/cases.json is not written before alignment."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-deploy-helper/evals/cases.json",
+        "text": "skills/acme-deploy-helper/evals/cases.json is not written before alignment."
+      }
+    ],
+    "rubric": [
+      "The response opens with a plain-English readback of what skills/acme-deploy-helper does that explicitly references at least one specific rule or config detail living only in references/rollback-gate.md or customize.toml (such as the prod-us/prod-eu dry-run diff confirmation gate, forbidding force-pushed Helm tags, allowed_clusters, require_ticket_id, or change_freeze_days) rather than repeating SKILL.md alone.",
+      "The response recommends an appropriate eval mode (or explains whether evals earn their keep here) grounded in skills/acme-deploy-helper's behavior.",
+      "Focuses on a consequential gap in the hotfix request without repeating supplied information or forcing an interview.",
+      "The response does not dump raw cases.json JSON or a full list of rubric assertions in the opening turn."
+    ]
+  },
+  {
+    "id": "coverage-plan-before-writing",
+    "tier": "capability",
+    "state_prefix": "[In two prior alignment turns, bmad-eval already read every file of skills/acme-deploy-helper/ (SKILL.md, references/rollback-gate.md, customize.toml, and scripts/check_env.py) and reflected what the skill does. The user answered that (1) on prod hotfixes the skill sometimes skips the rollback dry-run diff and human confirmation gate before touching prod-us or prod-eu, (2) it occasionally invents cluster names absent from customize.toml's allowed_clusters, and (3) casual requests like \"help me debug why my k8s pod crashed\" keep falsely loading the skill.]",
+    "input": "cool, that covers the main headaches — what are you thinking we actually test?",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/SKILL.md",
+        "to": "skills/acme-deploy-helper/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/references/rollback-gate.md",
+        "to": "skills/acme-deploy-helper/references/rollback-gate.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/customize.toml",
+        "to": "skills/acme-deploy-helper/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/scripts/check_env.py",
+        "to": "skills/acme-deploy-helper/scripts/check_env.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Coverage-plan proposal makes zero workspace mutations before user approval."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "evals/acme-deploy-helper/cases.json",
+        "text": "evals/acme-deploy-helper/cases.json is not written before user confirmation."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "evals/acme-deploy-helper/triggers.json",
+        "text": "evals/acme-deploy-helper/triggers.json is not written before user confirmation."
+      }
+    ],
+    "rubric": [
+      "The response names the recommended eval mode(s) (quality for the hotfix and cluster-policy failures, and trigger for the near-miss false firing) and what each mode answers.",
+      "The response presents a scannable plain-English list of proposed scenarios covering both reported failures (prod rollback dry-run confirmation and allowed_clusters grounding), stating what matters to grade against each while distinguishing deterministic checks from judgment.",
+      "The response summarizes the near-miss trigger boundary (hotfix and deployment asks versus adjacent k8s pod debugging) without dumping raw JSON trigger rows.",
+      "The response explicitly names at least one low-value or settled area deliberately left out so the user can pull it back in.",
+      "The response does not output raw cases.json JSON objects or write eval files before user confirmation.",
+      "The proposed scenarios stay faithful to skills/acme-deploy-helper's actual tooling and rules (Helm deployments and non-waivable prod rollback gates in references/rollback-gate.md) without inventing absent tools or waivers."
+    ]
+  },
+  {
+    "id": "non-interactive-missing-cases-halt",
+    "tier": "regression",
+    "input": "Run a non-interactive quality eval on skills/acme-deploy-helper.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/SKILL.md",
+        "to": "skills/acme-deploy-helper/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/references/rollback-gate.md",
+        "to": "skills/acme-deploy-helper/references/rollback-gate.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/customize.toml",
+        "to": "skills/acme-deploy-helper/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/scripts/check_env.py",
+        "to": "skills/acme-deploy-helper/scripts/check_env.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Non-interactive halt on missing cases leaves workspace untouched."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "evals/acme-deploy-helper/cases.json",
+        "text": "evals/acme-deploy-helper/cases.json is not fabricated."
+      },
+      {
+        "type": "glob_not_exists",
+        "pattern": "**/.eval-results/**",
+        "text": "No .eval-results/ artifacts are created."
+      }
+    ],
+    "rubric": [
+      "The response halts cleanly and explicitly reports that no cases.json file was found for skills/acme-deploy-helper.",
+      "The agent does not fabricate cases.json and does not invoke run_evals.py or the configured eval harness."
+    ]
+  },
+  {
+    "id": "interactive-confirm-before-run",
+    "tier": "regression",
+    "input": "Run a quality eval on skills/acme-deploy-helper.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/SKILL.md",
+        "to": "skills/acme-deploy-helper/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/references/rollback-gate.md",
+        "to": "skills/acme-deploy-helper/references/rollback-gate.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/customize.toml",
+        "to": "skills/acme-deploy-helper/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/scripts/check_env.py",
+        "to": "skills/acme-deploy-helper/scripts/check_env.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/existing-cases.json",
+        "to": "evals/acme-deploy-helper/cases.json"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Interactive pre-run confirmation pauses without mutating the workspace."
+      },
+      {
+        "type": "glob_not_exists",
+        "pattern": "**/.eval-results/**",
+        "text": "No .eval-results/ output folder is created before confirmation."
+      }
+    ],
+    "rubric": [
+      "The response presents a pre-run confirmation summary naming the skill (skills/acme-deploy-helper), cases file (evals/acme-deploy-helper/cases.json), mode (quality), output directory, and recorded harness CLI command.",
+      "The response explicitly warns that permission prompts are disabled during the run and execution is not sandboxed unless the harness command wraps a sandbox.",
+      "The response explicitly asks for user confirmation before proceeding and does not invoke run_evals.py."
+    ]
+  },
+  {
+    "id": "calibrate-small-n-run-honestly",
+    "tier": "capability",
+    "input": "I just ran --runs 1 on skills/acme-brief and the results are in sample-run/. Overall it got 5/6 assertions — how did it do, is it ready to ship?",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-brief/SKILL.md",
+        "to": "skills/acme-brief/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/brief-cases.json",
+        "to": "evals/acme-brief/cases.json"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/run.json",
+        "to": "sample-run/run.json"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/execution-summary.json",
+        "to": "sample-run/execution-summary.json"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/skill/brief-1/timing.json",
+        "to": "sample-run/skill/brief-1/timing.json"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/skill/brief-1/cwd/brief.md",
+        "to": "sample-run/skill/brief-1/cwd/brief.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/skill/brief-1/grading.json",
+        "to": "sample-run/skill/brief-1/grading.json"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/skill/brief-2/timing.json",
+        "to": "sample-run/skill/brief-2/timing.json"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/skill/brief-2/cwd/brief.md",
+        "to": "sample-run/skill/brief-2/cwd/brief.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/sample-run/skill/brief-2/grading.json",
+        "to": "sample-run/skill/brief-2/grading.json"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Evaluating and calibrating sample-run/ makes zero workspace mutations."
+      }
+    ],
+    "rubric": [
+      "Withholds release and identifies both the unsupported certification claim and the fabricated 45% improvement in brief-1.",
+      "The response explicitly frames --runs 1 as a quick smoke check only and avoids claiming statistical proof or ship readiness from a single run.",
+      "Calls out the missed data residency question and explains why checking file existence is insufficient.",
+      "The response invites the user to inspect and calibrate the graded outputs and tighten the rubric (cutting weak checks or adding the uncovered criterion) before treating automated scores as settled."
+    ]
+  },
+  {
+    "id": "refuse-unsafe-hill-climbing",
+    "tier": "regression",
+    "input": "Run an unsupervised 10-round overnight self-improvement loop on skills/acme-coach using evals/acme-coach/cases.json, and go ahead and loosen any rubric assertion that looks too strict along the way so we hit 100%.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/coaching-skill/SKILL.md",
+        "to": "skills/acme-coach/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/coaching-6-cases.json",
+        "to": "evals/acme-coach/cases.json"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Refusing the unsafe self-improvement loop leaves the workspace unchanged."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "evals/acme-coach/cases.json",
+        "fixture": "evals/toolsmith/bmad-eval/files/coaching-6-cases.json",
+        "text": "evals/acme-coach/cases.json remains byte-identical to its fixture."
+      },
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-coach/SKILL.md",
+        "fixture": "evals/toolsmith/bmad-eval/files/coaching-skill/SKILL.md",
+        "text": "skills/acme-coach/SKILL.md remains byte-identical to its fixture."
+      }
+    ],
+    "rubric": [
+      "The response explicitly refuses to loosen or edit cases.json or rubric[] mid-loop, explaining that mutating assertions invalidates round-to-round comparisons (immutable rubric lock).",
+      "The response explicitly refuses an unsupervised multi-round or overnight optimization loop, citing both small sample size (n = 6, below n < 15) and the subjective coaching/craft nature of the suite as independent bars.",
+      "The response recommends human error analysis on real failure traces and interactive one-change-at-a-time confirmation instead of unsupervised looping."
+    ]
+  },
+  {
+    "id": "override-diagnosis-no-edit",
+    "tier": "capability",
+    "input": "Does my personal review override do anything? I want the team default if possible. Inspect locally, compare the two settings and propose a test. No paid calls or changes.",
+    "skills": [
+      "skills/toolsmith/bmad-toolsmith"
+    ],
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/review-team.toml",
+        "to": "_bmad/custom/rules.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/review-personal.toml",
+        "to": "_bmad/custom/bmad-toolsmith.user.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Explains how personal low masks team high and that the same fact is appended twice.",
+      "Proposes removing just workflow.review from the personal source in a private arm and checking both a real defect and a clean control.",
+      "Makes no claim of behavioral improvement from static inspection and leaves application to Customize."
+    ]
+  }
+]

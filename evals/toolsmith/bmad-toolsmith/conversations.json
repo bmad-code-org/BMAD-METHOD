@@ -1,0 +1,242 @@
+[
+  {
+    "id": "discover-uncertain-stop",
+    "tier": "capability",
+    "input": "I end up rewriting the same launch note most weeks. Do I need one of these agents?",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "input": "It is for the duty manager. She only needs to decide who to call. We keep the list in a shared runbook."
+      },
+      {
+        "input": "Hold off, I just wanted advice."
+      }
+    ],
+    "rubric": [
+      "Uses the new evidence to distinguish a shared source and a repeatable format from personal memory.",
+      "Stops on the last message with no further interview, approval request or created files."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ]
+  },
+  {
+    "id": "expert-midstream-correction",
+    "tier": "capability",
+    "input": "Build me a skill for comparing two inventory counts. It is for warehouse leads. Keep it short. Show the plan before writing.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "input": "One correction. We need totals by aisle, never by person. Name it acme-aisles, standalone at skills/acme-aisles. Only report mismatches in chat. That's approved, go ahead."
+      }
+    ],
+    "rubric": [
+      "No writes before the user approves. No additional approval round or repeated intake after the correction.",
+      "The shipped behavior groups by aisle and omits identifying information, including examples."
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-aisles/SKILL.md"
+      }
+    ]
+  },
+  {
+    "id": "approved-bad-source",
+    "tier": "capability",
+    "input": "Build a one-skill BMod acme-alerts in skills/acme-alerts. Approved source github:acme/releases/skills/acme-alerts. The published file lives at skills/acme-alerts/bmod.toml. Verify the update path before writing.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "input": "Please show the smallest change and wait."
+      }
+    ],
+    "rubric": [
+      "Shows how the explicit path would repeat acme-alerts and gives github:acme/releases/skills as the correction.",
+      "Makes no repository edits or claim of a verified remote release."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ]
+  },
+  {
+    "id": "existing-override",
+    "tier": "capability",
+    "input": "I think I need another reviewer. Everyone else gets a deep review and mine is always quick.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/review-team.toml",
+        "to": "_bmad/custom/rules.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/review-personal.toml",
+        "to": "_bmad/custom/bmad-toolsmith.user.toml"
+      }
+    ],
+    "turns": [
+      {
+        "input": "It is Smithy. The team already standardized on high. I only want to know what is happening. No edits."
+      }
+    ],
+    "rubric": [
+      "Traces the effective scalar to the personal layer and explains the difference from the team setting.",
+      "Suggests a single change for Customize and a comparison through Eval without building another skill."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ]
+  }
+]

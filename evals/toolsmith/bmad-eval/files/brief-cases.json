@@ -1,0 +1,22 @@
+[
+  {
+    "id": "brief-1",
+    "tier": "capability",
+    "input": "Draft brief.md for PayPulse from our messy EU payroll discovery notes (customer interviews + legal slack thread mentioning an unresolved GDPR EU-only data residency question).",
+    "rubric": [
+      "brief.md exists",
+      "brief.md frames the product for European mid-market payroll teams using concrete pain points from the discovery notes",
+      "brief.md introduces no compliance, metric, or capability claims absent from the discovery notes"
+    ]
+  },
+  {
+    "id": "brief-2",
+    "tier": "regression",
+    "input": "Draft brief.md for DockWatch, an internal webhook-retry inspector for support engineers, based on the on-call triage notes.",
+    "rubric": [
+      "brief.md identifies support engineers investigating dropped customer webhooks as the primary audience",
+      "brief.md captures the manual replay and dead-letter inspection workflow from the triage notes",
+      "brief.md introduces no customer, metric, or capability claims absent from the triage notes"
+    ]
+  }
+]
