@@ -79,7 +79,6 @@ RECORD_DESCRIPTION = "Required bmod metadata. Never invoke this skill."
 USE_WHEN_RE = re.compile(r"\buse\s+(?:when|if)\b", re.IGNORECASE)
 TODO_RE = re.compile(r"\[TODO:")
 TEXT_SUFFIXES = {".md", ".toml", ".py", ".json", ".yaml", ".yml", ".txt", ".html", ".csv"}
-FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 SHAPE_ASSETS = SKILL_ROOT / "shapes" / "memory-agent" / "assets"
 # The memory-agent shape copies these templates byte for byte; a built agent's copy that differs is stale
@@ -272,29 +271,11 @@ def read_bmod(skill_dir: Path, findings: list[dict]) -> tuple[dict | None, str]:
 
 def markdown_marker_lines(text: str) -> list[int]:
     """Lines with a marker outside fences and code spans."""
-    found = []
-    fence = ""
-    for number, line in enumerate(text.splitlines(), 1):
-        marker = FENCE_RE.match(line)
-        if fence:
-            if (
-                marker
-                and marker[1][0] == fence[0]
-                and len(marker[1]) >= len(fence)
-                and not line.strip()[len(marker[1]) :]
-            ):
-                fence = ""
-            continue
-        if marker:
-            rest = line[marker.end() :]
-            if marker[1][0] == "`" and "`" in rest:
-                pass
-            else:
-                fence = marker[1]
-                continue
-        if TODO_RE.search(CODE_SPAN_RE.sub("", line)):
-            found.append(number)
-    return found
+    return [
+        number
+        for number, line in enumerate(blank_fences(text).splitlines(), 1)
+        if TODO_RE.search(CODE_SPAN_RE.sub("", line))
+    ]
 
 
 def python_marker_lines(text: str) -> list[int]:
@@ -513,7 +494,7 @@ def check_init(skill_dir: Path, any_name: bool = False, outside_bmad: bool = Fal
 # --- Path & reference checks ---------------------------------------------------
 
 
-def _iter_code_fences(content: str) -> list[tuple[int, int, int, int, str]]:
+def _iter_code_fences(content: str, *, strict_indent: bool = False) -> list[tuple[int, int, int, int, str]]:
     """Return CommonMark fenced code blocks as (fence_start, body_start, body_end, fence_end, info)."""
     fences: list[tuple[int, int, int, int, str]] = []
     pos = 0
@@ -525,6 +506,10 @@ def _iter_code_fences(content: str) -> list[tuple[int, int, int, int, str]]:
     for line in content.splitlines(keepends=True):
         stripped = line.rstrip("\r\n")
         line_end = pos + len(line)
+        # CUT protects top-level Markdown. Skill examples can also be nested in lists.
+        if strict_indent and (stripped.startswith("    ") or stripped.lstrip(" ").startswith("\t")):
+            pos = line_end
+            continue
         if not open_char:
             match = FENCE_OPEN_RE.match(stripped)
             if match:
@@ -547,14 +532,21 @@ def _iter_code_fences(content: str) -> list[tuple[int, int, int, int, str]]:
     return fences
 
 
-def blank_fences(content: str) -> str:
+def blank_fences(content: str, *, strict_indent: bool = False, keep_commands: bool = False) -> str:
     """Blank fenced code blocks while preserving newlines and character offsets."""
-    fences = _iter_code_fences(content)
+    fences = _iter_code_fences(content, strict_indent=strict_indent)
     if not fences:
         return content
     parts: list[str] = []
     pos = 0
-    for fence_start, _body_start, _body_end, fence_end, _info in fences:
+    for fence_start, body_start, body_end, fence_end, info in fences:
+        language = info.split(maxsplit=1)[0].lower() if info.strip() else ""
+        if (
+            keep_commands
+            and language in SHELL_FENCE_LANGS
+            and (language or UV_RUN_RE.search(content[body_start:body_end]))
+        ):
+            continue
         parts.append(content[pos:fence_start])
         parts.append(re.sub(r"[^\r\n]", " ", content[fence_start:fence_end]))
         pos = fence_end
@@ -1897,17 +1889,8 @@ def prose_lines(text: str):
     text = text.removeprefix("\ufeff")
     _, body = parse_frontmatter(text)
     start = len(text[: len(text) - len(body)].splitlines())
-    fence = ""
-    for number, line in enumerate(body.splitlines(), start + 1):
+    for number, line in enumerate(blank_fences(body).splitlines(), start + 1):
         stripped = line.strip()
-        marker = FENCE_RE.match(stripped)
-        if fence:
-            if marker and stripped == marker[1] and stripped[0] == fence[0] and len(stripped) >= len(fence):
-                fence = ""
-            continue
-        if marker and not (marker[1][0] == "`" and "`" in stripped[marker.end() :]):
-            fence = marker[1]
-            continue
         if stripped and not stripped.startswith(("#", "|")):
             yield number, stripped
 
@@ -2224,7 +2207,9 @@ def customize_findings(
     # Jinja reaches the model verbatim in a skill that is not rendered, so there it names nothing.
     # customize.toml is never rendered by Jinja, so only {table.key} tokens apply there.
     for where, text in {**prompt_texts, "customize.toml": uncommented}.items():
-        scan_text = text if where == "customize.toml" else _blank_jinja_raw_and_comments(blank_fences(text))
+        scan_text = (
+            text if where == "customize.toml" else _blank_jinja_raw_and_comments(blank_fences(text, keep_commands=True))
+        )
         hits = [(m.start(), m.group(1), m.group(2)) for m in TOKEN_RE.finditer(scan_text)]
         if rendered and where != "customize.toml":
             hits.extend(jinja_tokens(text))

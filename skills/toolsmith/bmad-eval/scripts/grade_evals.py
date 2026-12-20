@@ -36,7 +36,7 @@ Output is one JSON object on stdout. Exit 0 on success, 1 on grading/comparison 
 from __future__ import annotations
 
 import argparse
-import fnmatch
+import contextlib
 import json
 import math
 import os
@@ -59,8 +59,10 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from eval_common import (  # noqa: E402
     SKILL_ROOT,
+    attempt_identity,
     build_argv,
     build_case_env,
+    case_rows,
     contained,
     digest,
     evidence_id,
@@ -70,23 +72,27 @@ from eval_common import (  # noqa: E402
     file_digest,
     find_project_root,
     git_clean_env,
+    grade_complete,
     grade_evidence_current,
     has_parent_escape,
     install_browser_blocker_shims,
     inventory,
-    is_inside_cwd_subdir,
     is_machine_path,
     judge_source,
+    legacy_attempt_dirs,
     make_home,
+    match_glob_parts,
     planned_attempts,
     read_json,
+    read_json_dict,
     reference_digest,
     resolve_harness,
+    run_writer,
     safe_name,
+    source_receipt,
     unexpected_changes,
     utc_now_iso,
     validate_harness,
-    validate_ids,
     write_json,
 )
 
@@ -229,7 +235,6 @@ NOISE_FILENAMES = frozenset(
 NOISE_SUFFIXES = (".min.js", ".min.css", ".map", ".log", ".lock")
 JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*\n(.*?)\n```\s*$", re.DOTALL)
 CMD_PLACEHOLDER_RE = re.compile(r"\{(?:cwd|project_root|case_dir)\}")
-RUN_DIR_RE = re.compile(r"^run-\d+$")
 SUPPORTED_CHECK_TYPES = (
     "file_exists",
     "file_not_exists",
@@ -244,26 +249,19 @@ SUPPORTED_CHECK_TYPES = (
 FALLBACK_GRADER_CONTRACT = (
     "Grade each rubric expectation independently using concrete evidence from the transcript and workspace files. "
     "Cite specific evidence (quotes, file paths, or tool-call indices) BEFORE deciding `passed`. "
-    "No partial credit, no verbosity bias, no self-preference; burden of proof is on passing."
+    "Return JSON with case_id, expectations (verbatim text in order, evidence, confidence 0..1 and boolean passed) "
+    "and rubric_feedback (weak and uncovered arrays, overall string). For unavailable evidence use passed null "
+    "and insufficient_evidence true."
 )
 FALLBACK_COMPARATOR_CONTRACT = (
     "Compare Output A and Output B strictly on merit against the task prompt and rubric criteria. "
     "Ignore output length alone, formatting polish without substance, and presentation order. "
-    "Cite specific evidence for Output A and Output B BEFORE choosing a winner: 'A', 'B', or 'tie'."
+    "Cite specific evidence for Output A and Output B BEFORE choosing a winner. "
+    "Return JSON with evidence_a, evidence_b, reasoning and winner ('A', 'B', or 'tie')."
 )
 
 
 # --- path & cases helpers ----------------------------------------------------
-
-
-def _safe_read_json_dict(path: Path) -> dict:
-    if not path.is_file():
-        return {}
-    try:
-        data = read_json(path)
-    except (OSError, json.JSONDecodeError, UnicodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 def _load_run_metadata(target_dir: Path | None) -> dict:
@@ -271,7 +269,7 @@ def _load_run_metadata(target_dir: Path | None) -> dict:
         return {}
     resolved = target_dir.resolve()
     for candidate in (resolved / "run.json", resolved.parent / "run.json"):
-        data = _safe_read_json_dict(candidate)
+        data = read_json_dict(candidate)
         if data:
             return data
     return {}
@@ -296,19 +294,6 @@ def _extra_ignore_prefixes_from_meta(*metas: dict) -> tuple[str, ...]:
         if pref and pref not in prefixes:
             prefixes.append(pref)
     return tuple(prefixes)
-
-
-def load_cases_file(cases_path: Path) -> list[dict]:
-    data = read_json(cases_path)
-    if isinstance(data, dict) and "cases" in data:
-        cases = data["cases"]
-    elif isinstance(data, list):
-        cases = data
-    else:
-        raise ValueError("cases file must be a list or {'cases': [...]}")
-    if not isinstance(cases, list):
-        raise ValueError("'cases' must be a list")
-    return [c for c in cases if isinstance(c, dict)]
 
 
 def _check_label(check: dict) -> str:
@@ -419,7 +404,7 @@ def validate_cases_checks(cases: list[dict]) -> tuple[list[str], dict[str, int]]
     errors: list[str] = []
     counts: dict[str, int] = {}
     for case in cases:
-        cid = str(case.get("id") or "unnamed")
+        cid = str(case.get("id", "unnamed"))
         checks = case.get("checks")
         if checks is None:
             continue
@@ -467,24 +452,11 @@ def _fixture_baseline(check, case_data, case_dir, timing, roots, references) -> 
     if staged and Path(reference) == Path(staged):
         before = case_dir / "before.json"
         if before.exists() or "workspace_mutations" in timing or not (case_dir / "cwd").is_dir():
-            return staged, _safe_read_json_dict(before).get(rel)
+            return staged, read_json_dict(before).get(rel)
     # A separate expected file, or an older attempt without a snapshot.
     if reference not in references:
         references[reference] = reference_digest(reference, roots)
     return reference, references[reference]
-
-
-def _match_glob_parts(path_parts: tuple[str, ...], pat_parts: tuple[str, ...]) -> bool:
-    if not pat_parts:
-        return not path_parts
-    head, rest = pat_parts[0], pat_parts[1:]
-    if head == "**":
-        return _match_glob_parts(path_parts, rest) or (
-            bool(path_parts) and _match_glob_parts(path_parts[1:], pat_parts)
-        )
-    if not path_parts:
-        return False
-    return fnmatch.fnmatchcase(path_parts[0], head) and _match_glob_parts(path_parts[1:], rest)
 
 
 def _staged_glob_matches(staged: dict[str, str], pattern: str) -> list[str]:
@@ -496,7 +468,7 @@ def _staged_glob_matches(staged: dict[str, str], pattern: str) -> list[str]:
             if anc != PurePosixPath("."):
                 all_paths.add(anc.as_posix())
     pat_parts = PurePosixPath(pattern).parts
-    return sorted(p for p in all_paths if _match_glob_parts(PurePosixPath(p).parts, pat_parts))
+    return sorted(p for p in all_paths if match_glob_parts(PurePosixPath(p).parts, pat_parts))
 
 
 def _tier0_result(text: str, evidence: str, passed: bool) -> dict[str, object]:
@@ -901,11 +873,18 @@ def collect_workspace_artifacts(
         return []
 
     ignore_prefixes = (*IGNORE_PREFIXES, *extra_ignore_prefixes)
-    before = _safe_read_json_dict(case_dir / "before.json")
-    case = _safe_read_json_dict(case_dir / "case.json")
+    before = read_json_dict(case_dir / "before.json")
+    case = read_json_dict(case_dir / "case.json")
     entries = case.get("files") or []
     staged = _staged_fixture_destinations(case)
-    approved = {dest for entry in entries if (dest := judge_source(entry))}
+    receipts = read_json_dict(case_dir / "sources.json")
+    approved = {
+        dest
+        for entry in entries
+        if (dest := judge_source(entry))
+        and dest in before
+        and receipts.get(dest) == source_receipt(entry, before[dest])
+    }
     sources = set()
     candidates: list[tuple[int, str, Path, int, bool]] = []
     for path in cwd_dir.rglob("*"):
@@ -926,7 +905,8 @@ def collect_workspace_artifacts(
             continue
         if rel in staged and rel not in before:
             continue  # No baseline to distinguish a fixture from an output.
-        if rel in before and before[rel] == file_digest(resolved_path):
+        if rel in before and str(before[rel]).partition(":")[0] == file_digest(resolved_path).partition(":")[0]:
+            # A chmod alone cannot turn a withheld input into a deliverable.
             if rel not in approved:
                 continue
             sources.add(rel)
@@ -1137,6 +1117,20 @@ def _extract_json_object(raw_output: str, expected_keys: tuple[str, ...]) -> dic
 # --- Mode A: LLM-as-judge grading + Tier-1 -> Tier-2 escalation -------------
 
 
+def _worker_prompt(
+    contract: str, judge_guidance: str | None, retry_error: str | None, heading: str, payload: dict
+) -> str:
+    retry_note = (
+        f"\nPREVIOUS RESPONSE WAS INVALID ({retry_error}). Return ONLY a valid JSON object matching the schema.\n"
+        if retry_error
+        else ""
+    )
+    guidance_section = (
+        f"## Skill-Specific Judge Guidance & Calibration Exemplars\n{judge_guidance}\n\n" if judge_guidance else ""
+    )
+    return f"{contract.strip()}\n\n{guidance_section}{retry_note}## {heading}\n{json.dumps(payload, indent=2)}\n"
+
+
 def build_judge_prompt(
     *,
     case_id: str,
@@ -1149,15 +1143,6 @@ def build_judge_prompt(
     judge_guidance: str | None = None,
     retry_error: str | None = None,
 ) -> str:
-    rubric_lines = "\n".join(f"{i}. {item}" for i, item in enumerate(rubric, start=1))
-    retry_note = (
-        f"\nPREVIOUS RESPONSE WAS INVALID ({retry_error}). Return ONLY a valid JSON object matching the schema.\n"
-        if retry_error
-        else ""
-    )
-    guidance_section = (
-        f"## Skill-Specific Judge Guidance & Calibration Exemplars\n{judge_guidance}\n\n" if judge_guidance else ""
-    )
     payload = {
         "case_id": case_id,
         "run_status": run_status,
@@ -1168,43 +1153,7 @@ def build_judge_prompt(
         "turns": summary.get("turns", []),
         "final_response": summary.get("final_response", ""),
     }
-    schema_hint = json.dumps(
-        {
-            "case_id": case_id,
-            "expectations": [
-                {
-                    "text": "<verbatim expectation from rubric>",
-                    "evidence": "<cite specific quote, file path, or tool call index BEFORE verdict>",
-                    "confidence": 0.95,
-                    "passed": True,
-                }
-            ],
-            "rubric_feedback": {
-                "weak": [],
-                "uncovered": [],
-                "overall": "No suggestions; the rubric looks discriminating.",
-            },
-        },
-        indent=2,
-    )
-    return (
-        "You are an independent strict eval grader. Apply the grader contract (and any skill-specific judge guidance "
-        "and calibration exemplars below) to grade one eval attempt.\n"
-        "Return ONLY raw JSON (no markdown fences, no prose outside the JSON object).\n"
-        "Preserve each rubric expectation string verbatim and in exact order. "
-        "Cite concrete `evidence` and `confidence` (float 0.0..1.0) BEFORE deciding boolean `passed`.\n"
-        "If truncation or unavailable evidence prevents a verdict, set passed to null, insufficient_evidence to true and identify the missing evidence.\n"
-        f"{retry_note}\n"
-        "## Required Output Schema (evidence-first)\n"
-        f"{schema_hint}\n\n"
-        "## Grader Contract\n"
-        f"{grader_contract}\n\n"
-        f"{guidance_section}"
-        "## Rubric Expectations to Grade (in exact order)\n"
-        f"{rubric_lines}\n\n"
-        "## Case Evidence\n"
-        f"{json.dumps(payload, indent=2)}\n"
-    )
+    return _worker_prompt(grader_contract, judge_guidance, retry_error, "Case Evidence", payload)
 
 
 def parse_judge_json(
@@ -1352,27 +1301,7 @@ def discover_attempt_dirs(run_dir: Path) -> list[Path]:
     planned = planned_attempts(run_dir)
     if planned is not None:
         return list(planned)
-    found: list[Path] = []
-    seen: set[Path] = set()
-    markers = ("timing.json", "case.json", "transcript.jsonl")
-    for marker in markers:
-        for file_path in sorted(run_dir.rglob(marker)):
-            if is_inside_cwd_subdir(file_path, run_dir):
-                continue
-            parent = file_path.parent
-            resolved = parent.resolve()
-            if resolved in seen:
-                continue
-            seen.add(resolved)
-            found.append(parent)
-    return sorted(found, key=lambda p: p.as_posix())
-
-
-def _attempt_identity(attempt_dir: Path, root: Path, case_data: dict, timing: dict) -> tuple[str, str]:
-    run_label = attempt_dir.name if RUN_DIR_RE.match(attempt_dir.name) else "run-1"
-    fallback_id = attempt_dir.parent.name if RUN_DIR_RE.match(attempt_dir.name) else attempt_dir.name
-    case_id = str(case_data.get("id") or timing.get("case_id") or fallback_id)
-    return case_id, run_label
+    return legacy_attempt_dirs(run_dir, ("timing.json", "case.json", "transcript.jsonl"))
 
 
 def grade_attempt_dir(
@@ -1402,10 +1331,10 @@ def grade_attempt_dir(
     if abort_event is not None and abort_event.is_set():
         return {"case_dir": rel_dir, "status": "aborted", "error": "aborted after judge backend failure"}
 
-    local_case = _safe_read_json_dict(attempt_dir / "case.json")
-    timing = _safe_read_json_dict(attempt_dir / "timing.json")
+    local_case = read_json_dict(attempt_dir / "case.json")
+    timing = read_json_dict(attempt_dir / "timing.json")
 
-    case_id, run_label = _attempt_identity(attempt_dir, run_root, local_case, timing)
+    case_id, run_label, _ = attempt_identity(attempt_dir, local_case.get("id"), timing.get("case_id"))
     matched_case = cases_by_id.get(case_id) or cases_by_safe.get(safe_name(case_id)) or {}
     merged_case = {**local_case, **matched_case}
 
@@ -1443,7 +1372,7 @@ def grade_attempt_dir(
     partial = bool(tier0_only and rubric)
     expected = [_check_label(chk) for chk in checks] + ([] if partial else rubric)
     key = digest([merged_case, evidence, policy, partial, project_root, cases_dir])
-    existing = _safe_read_json_dict(grading_path)
+    existing = read_json_dict(grading_path)
     if (
         not force
         and not existing.get("summary", {}).get("unknown")
@@ -1499,85 +1428,52 @@ def grade_attempt_dir(
             if prompt_path.is_file()
             else str(merged_case.get("input", ""))
         )
-        tx_summary = extract_transcript_summary(attempt_dir / "transcript.jsonl")
-        artifacts = collect_workspace_artifacts(attempt_dir, extra_ignore_prefixes=extra_ignore_prefixes)
-        run_status = str(timing.get("status") or "ok")
 
-        judge_label = str(tier1_backend["label"])
-        try:
-            llm_exps, rubric_feedback = _run_llm_judge(
+        def judge(backend: dict, tier: str, criteria: list[str]):
+            return _run_llm_judge(
                 case_id=case_id,
-                run_status=run_status,
+                run_status=timing["status"],
                 prompt_input=prompt_input,
-                rubric=rubric,
-                summary=tx_summary,
+                rubric=criteria,
+                summary=summary,
                 artifacts=artifacts,
                 grader_contract=grader_contract,
                 judge_guidance=judge_guidance,
-                backend=tier1_backend,
-                tier="tier1",
+                backend=backend,
+                tier=tier,
                 timeout=timeout,
-                require_confidence=(tier2_backend is not None),
+                require_confidence=tier == "tier1" and tier2_backend is not None,
                 abort_event=abort_event,
             )
+
+        summary = extract_transcript_summary(attempt_dir / "transcript.jsonl")
+        artifacts = collect_workspace_artifacts(attempt_dir, extra_ignore_prefixes=extra_ignore_prefixes)
+        judge_label = str(tier1_backend["label"])
+        try:
+            llm_exps, rubric_feedback = judge(tier1_backend, "tier1", rubric)
         except ValueError as err:
             if tier2_backend is None:
                 raise
-            escalated = True
             escalation_reason = f"tier1_malformed_json: {err}"
-            judge_label = str(tier2_backend["label"])
-            llm_exps, rubric_feedback = _run_llm_judge(
-                case_id=case_id,
-                run_status=run_status,
-                prompt_input=prompt_input,
-                rubric=rubric,
-                summary=tx_summary,
-                artifacts=artifacts,
-                grader_contract=grader_contract,
-                judge_guidance=judge_guidance,
-                backend=tier2_backend,
-                tier="tier2",
-                timeout=timeout,
-                require_confidence=False,
-                abort_event=abort_event,
-            )
+            llm_exps, rubric_feedback = judge(tier2_backend, "tier2", rubric)
         else:
             if tier2_backend is not None:
-                esc_indices = [
-                    idx
-                    for idx, exp in enumerate(llm_exps)
-                    if (not exp["passed"]) or (float(exp["confidence"]) < confidence_threshold)
-                ]
-                if esc_indices:
+                failed = {i for i, exp in enumerate(llm_exps) if not exp["passed"]}
+                uncertain = {i for i, exp in enumerate(llm_exps) if exp["confidence"] < confidence_threshold}
+                indices = sorted(failed | uncertain)
+                if indices:
                     primary = {"expectations": list(llm_exps), "feedback": rubric_feedback}
-                    escalated = True
-                    reasons: list[str] = []
-                    if any(not llm_exps[i]["passed"] for i in esc_indices):
-                        reasons.append("tier1_fail")
-                    if any(float(llm_exps[i]["confidence"]) < confidence_threshold for i in esc_indices):
-                        reasons.append("low_confidence")
-                    escalation_reason = ",".join(reasons)
-                    esc_rubric = [rubric[i] for i in esc_indices]
-                    tier2_exps, tier2_fb = _run_llm_judge(
-                        case_id=case_id,
-                        run_status=run_status,
-                        prompt_input=prompt_input,
-                        rubric=esc_rubric,
-                        summary=tx_summary,
-                        artifacts=artifacts,
-                        grader_contract=grader_contract,
-                        judge_guidance=judge_guidance,
-                        backend=tier2_backend,
-                        tier="tier2",
-                        timeout=timeout,
-                        require_confidence=False,
-                        abort_event=abort_event,
+                    escalation_reason = ",".join(
+                        reason for reason, items in (("tier1_fail", failed), ("low_confidence", uncertain)) if items
                     )
-                    for pos, orig_idx in enumerate(esc_indices):
-                        llm_exps[orig_idx] = tier2_exps[pos]
-                    judge_label = str(tier2_backend["label"])
-                    if tier2_fb.get("weak") or tier2_fb.get("uncovered"):
-                        rubric_feedback = tier2_fb
+                    revised, feedback = judge(tier2_backend, "tier2", [rubric[i] for i in indices])
+                    for idx, exp in zip(indices, revised, strict=True):
+                        llm_exps[idx] = exp
+                    if feedback.get("weak") or feedback.get("uncovered"):
+                        rubric_feedback = feedback
+        if escalation_reason:
+            escalated = True
+            judge_label = str(tier2_backend["label"])
 
     all_exps = [*tier0_exps, *llm_exps]
     verdict = _build_grading_payload(
@@ -1637,23 +1533,6 @@ def _build_compare_prompt(
     judge_guidance: str | None = None,
     retry_error: str | None = None,
 ) -> str:
-    retry_note = (
-        f"\nPREVIOUS RESPONSE WAS INVALID ({retry_error}). Return ONLY a valid JSON object matching the schema.\n"
-        if retry_error
-        else ""
-    )
-    guidance_section = (
-        f"## Skill-Specific Judge Guidance & Calibration Exemplars\n{judge_guidance}\n\n" if judge_guidance else ""
-    )
-    schema_hint = json.dumps(
-        {
-            "evidence_a": "<specific strengths/defects observed in Output A>",
-            "evidence_b": "<specific strengths/defects observed in Output B>",
-            "reasoning": "<direct comparison explaining why one wins or why they tie>",
-            "winner": "A | B | tie",
-        },
-        indent=2,
-    )
     payload = {
         "case_id": case_id,
         "input": prompt_input,
@@ -1661,20 +1540,7 @@ def _build_compare_prompt(
         "output_a": output_a,
         "output_b": output_b,
     }
-    return (
-        "You are an independent blind A/B evaluator comparing two anonymized outputs (Output A vs Output B).\n"
-        "Return ONLY raw JSON (no markdown fences, no commentary). "
-        "Apply the comparator contract (and any skill-specific judge guidance and calibration exemplars below), "
-        "and cite concrete evidence for Output A and Output B BEFORE choosing `winner` ('A', 'B', or 'tie').\n"
-        f"{retry_note}\n"
-        "## Required Output Schema (evidence-first)\n"
-        f"{schema_hint}\n\n"
-        "## Comparator Contract\n"
-        f"{comparator_contract}\n\n"
-        f"{guidance_section}"
-        "## Blind Comparison Payload\n"
-        f"{json.dumps(payload, indent=2)}\n"
-    )
+    return _worker_prompt(comparator_contract, judge_guidance, retry_error, "Blind Comparison Payload", payload)
 
 
 def _parse_compare_json(raw_output: str) -> dict[str, str]:
@@ -1744,9 +1610,9 @@ def reconcile_swapped_verdicts(ab_winner: str, ba_winner: str) -> tuple[str, boo
 def _index_config_attempts(config_dir: Path) -> dict[tuple[str, str], Path]:
     indexed: dict[tuple[str, str], Path] = {}
     for attempt_dir in discover_attempt_dirs(config_dir):
-        local_case = _safe_read_json_dict(attempt_dir / "case.json")
-        timing = _safe_read_json_dict(attempt_dir / "timing.json")
-        cid, run_label = _attempt_identity(attempt_dir, config_dir, local_case, timing)
+        local_case = read_json_dict(attempt_dir / "case.json")
+        timing = read_json_dict(attempt_dir / "timing.json")
+        cid, run_label, _ = attempt_identity(attempt_dir, local_case.get("id"), timing.get("case_id"))
         indexed[(cid, run_label)] = attempt_dir
     return indexed
 
@@ -1822,10 +1688,10 @@ def run_compare_mode(
                 "error": "aborted after judge backend failure",
             }
         dir_a, dir_b = idx_a[pair], idx_b[pair]
-        ta, tb = (_safe_read_json_dict(d / "timing.json") for d in (dir_a, dir_b))
+        ta, tb = (read_json_dict(d / "timing.json") for d in (dir_a, dir_b))
         prompts = [(d / "prompt.txt").read_bytes() if (d / "prompt.txt").is_file() else None for d in (dir_a, dir_b)]
-        local_case = _safe_read_json_dict(dir_a / "case.json")
-        other = _safe_read_json_dict(dir_b / "case.json")
+        local_case = read_json_dict(dir_a / "case.json")
+        other = read_json_dict(dir_b / "case.json")
         if (
             ta.get("status") != "ok"
             or tb.get("status") != "ok"
@@ -2031,31 +1897,20 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
     entries_by_case: dict[str, list[dict[str, object]]] = {}
     indexed_count = 0
     plan = planned_attempts(run_dir_resolved)
-    for gpath in sorted(run_dir_resolved.rglob("grading.json")):
-        if plan is not None and gpath.parent not in plan:
+    folders = plan if plan is not None else legacy_attempt_dirs(run_dir_resolved, ("grading.json",))
+    for parent in folders:
+        gdata = read_json_dict(parent / "grading.json")
+        if not grade_complete(gdata) or not grade_evidence_current(parent, gdata):
             continue
-        if is_inside_cwd_subdir(gpath, run_dir_resolved):
+        timing_path = parent / "timing.json"
+        timing = read_json_dict(timing_path)
+        if (plan is not None or timing_path.exists()) and not timing.get("status"):
             continue
-        try:
-            gdata = read_json(gpath)
-        except (OSError, json.JSONDecodeError):
-            continue
-        if not isinstance(gdata, dict) or not isinstance(gdata.get("expectations"), list):
-            continue
-        parent = gpath.parent
-        if gdata.get("partial") or not grade_evidence_current(parent, gdata):
-            continue
-        is_multi = bool(RUN_DIR_RE.match(parent.name))
-        run_label = parent.name if is_multi else "run-1"
-        case_folder = parent.parent if is_multi else parent
-        fallback_id = case_folder.name
-        cid = str(gdata.get("case_id") or fallback_id)
+        cid, run_label, case_folder = attempt_identity(parent, gdata.get("case_id"))
         if case_folder == run_dir_resolved or case_folder.parent == run_dir_resolved:
             config_rel = ""
         else:
             config_rel = case_folder.parent.relative_to(run_dir_resolved).as_posix()
-        timing = _safe_read_json_dict(parent / "timing.json")
-        timing_status = str(timing.get("status", "ok")) if timing else "ok"
         timing_config = str(timing.get("config") or "").strip().strip("/")
         entries_by_case.setdefault(cid, []).append(
             {
@@ -2063,7 +1918,7 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
                 "run": run_label,
                 "config": config_rel,
                 "timing_config": timing_config,
-                "timing_status": timing_status,
+                "timing_status": timing.get("status", "ok"),
                 "grading": gdata,
             }
         )
@@ -2101,7 +1956,7 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
             candidates = [e for e in candidates if e["run"] == want_run]
 
         if not candidates:
-            unmatched.append({"label_index": idx, "case_id": cid, "reason": "no grading.json found for case_id"})
+            unmatched.append({"label_index": idx, "case_id": cid, "reason": "no matching complete grade for case_id"})
             continue
 
         distinct_configs = sorted({str(e["config"] or e["timing_config"] or "<root>") for e in candidates})
@@ -2120,18 +1975,18 @@ def run_calibrate_mode(run_dir: Path, labels_path: Path) -> tuple[dict[str, obje
         gdata = matched_entry["grading"]
         assert isinstance(gdata, dict)
 
-        exps = [e for e in gdata.get("expectations", []) if isinstance(e, dict)]
+        exps = gdata["expectations"]
         exp_obj: dict | None = None
         exp_text = ""
 
         if isinstance(item.get("text"), str) and item["text"].strip():
             target_text = item["text"].strip()
-            exp_obj = next((e for e in exps if str(e.get("text") or "").strip() == target_text), None)
-            if exp_obj is None:
-                unmatched.append(
-                    {"label_index": idx, "case_id": cid, "text": target_text, "reason": "expectation text not found"}
-                )
+            matches = [e for e in exps if str(e.get("text") or "").strip() == target_text]
+            if len(matches) != 1:
+                reason = "repeated text, use index instead" if matches else "expectation text not found"
+                unmatched.append({"label_index": idx, "case_id": cid, "text": target_text, "reason": reason})
                 continue
+            exp_obj = matches[0]
             exp_text = target_text
             judge_passed = bool(exp_obj.get("passed"))
         elif isinstance(item.get("index"), int) and not isinstance(item.get("index"), bool):
@@ -2233,6 +2088,11 @@ def _resolve_judge_backend(
 
 
 def main(argv: list[str] | None = None) -> int:
+    with contextlib.ExitStack() as stack:
+        return grade_cli(argv, stack)
+
+
+def grade_cli(argv: list[str] | None, stack: contextlib.ExitStack) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
     )
@@ -2278,6 +2138,22 @@ def main(argv: list[str] | None = None) -> int:
         print("--confidence-threshold must be between 0.0 and 1.0", file=sys.stderr)
         return 2
 
+    # Never replace an attempt underneath a grade or a blind comparison.
+    locked = set()
+    for target in args.compare or [args.run_dir]:
+        if target is None:
+            continue
+        path = target.resolve()
+        for root in (path, path.parent):
+            if (root / "run.json").is_file() or (root / ".run.lock").exists():
+                if root not in locked:
+                    try:
+                        stack.enter_context(run_writer(root))
+                    except (OSError, ValueError) as exc:
+                        p.error(str(exc))
+                    locked.add(root)
+                break
+
     # Mode C: Calibration
     if args.calibrate is not None:
         if args.labels is None:
@@ -2301,8 +2177,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         cases_dir = cases_path.parent
         try:
-            cases_list = load_cases_file(cases_path)
-            validate_ids(cases_list)
+            cases_list = case_rows(read_json(cases_path))
         except (OSError, json.JSONDecodeError, ValueError) as err:
             print(f"invalid cases file {cases_path}: {err}", file=sys.stderr)
             return 2
@@ -2311,10 +2186,9 @@ def main(argv: list[str] | None = None) -> int:
             print("invalid checks[] schema:\n  " + "\n  ".join(schema_errors), file=sys.stderr)
             return 2
         for c in cases_list:
-            cid = str(c.get("id") or "")
-            if cid:
-                cases_by_id[cid] = c
-                cases_by_safe[safe_name(cid)] = c
+            cid = str(c["id"])
+            cases_by_id[cid] = c
+            cases_by_safe[safe_name(cid)] = c
 
     run_metas: list[dict] = []
     if args.compare is not None:
@@ -2418,9 +2292,9 @@ def main(argv: list[str] | None = None) -> int:
     if case_ids_filter:
         filtered: list[Path] = []
         for ad in attempt_dirs:
-            lc = _safe_read_json_dict(ad / "case.json")
-            lt = _safe_read_json_dict(ad / "timing.json")
-            cid, _ = _attempt_identity(ad, run_dir, lc, lt)
+            lc = read_json_dict(ad / "case.json")
+            lt = read_json_dict(ad / "timing.json")
+            cid, _, _ = attempt_identity(ad, lc.get("id"), lt.get("case_id"))
             if cid in case_ids_filter:
                 filtered.append(ad)
         attempt_dirs = filtered
@@ -2433,9 +2307,9 @@ def main(argv: list[str] | None = None) -> int:
     needs_judge: list[str] = []
     local_schema_errors: list[str] = []
     for ad in attempt_dirs:
-        lc_dict = _safe_read_json_dict(ad / "case.json")
-        lt_dict = _safe_read_json_dict(ad / "timing.json")
-        cid, _ = _attempt_identity(ad, run_dir, lc_dict, lt_dict)
+        lc_dict = read_json_dict(ad / "case.json")
+        lt_dict = read_json_dict(ad / "timing.json")
+        cid, _, _ = attempt_identity(ad, lc_dict.get("id"), lt_dict.get("case_id"))
         matched = cases_by_id.get(cid) or cases_by_safe.get(safe_name(cid)) or {}
         merged = {**lc_dict, **matched}
         if isinstance(merged.get("checks"), list) and cid not in cases_by_id:
@@ -2512,8 +2386,8 @@ def main(argv: list[str] | None = None) -> int:
     remaining_dirs = list(attempt_dirs)
     if needs_judge:
         for ad in attempt_dirs:
-            case = _safe_read_json_dict(ad / "case.json")
-            cid, _ = _attempt_identity(ad, run_dir, case, _safe_read_json_dict(ad / "timing.json"))
+            case = read_json_dict(ad / "case.json")
+            cid, _, _ = attempt_identity(ad, case.get("id"), read_json_dict(ad / "timing.json").get("case_id"))
             if cid in needs_judge:
                 remaining_dirs.remove(ad)
                 result = _run_one_attempt(ad)

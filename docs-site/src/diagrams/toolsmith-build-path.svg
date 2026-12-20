@@ -1,6 +1,6 @@
 <svg class="bmad-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 612" role="img" aria-labelledby="tb-title tb-desc">
 <title id="tb-title">How Smithy builds a skill</title>
-<desc id="tb-desc">Smithy checks the existing options, agrees the scope and builds and verifies a skill. Logs can supply an idea. A scaffold remains a draft until you finish it.</desc>
+<desc id="tb-desc">Smithy checks the existing options, agrees the scope and builds and verifies a skill. Logs can supply an idea. For a scaffold, Smithy checks the starter files and hands you the draft to finish.</desc>
 <defs>
 <marker id="tb-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="tb-arrow-entry" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head accent" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -22,7 +22,7 @@
 <text class="sub mid" x="380" y="409">validate and lean craft check</text>
 <rect class="node" x="260" y="460" width="240" height="50" rx="2"/>
 <text class="n" x="380" y="482">Hand-off</text>
-<text class="sub mid" x="380" y="499">validate, offer review or eval</text>
+<text class="sub mid" x="380" y="499">share results and next steps</text>
 <rect class="node" x="302" y="552" width="156" height="40" rx="20"/>
 <text class="n" x="380" y="577">Your skill</text>
 <path class="edge" d="M380 60 V98" marker-end="url(#tb-arrow)"/>
@@ -43,9 +43,10 @@
 <path class="edge entry" d="M200 215 H258" marker-end="url(#tb-arrow-entry)"/>
 <text class="k" x="660" y="280">scaffold</text>
 <rect class="node" x="560" y="325" width="180" height="50" rx="2"/>
-<text class="n" x="650" y="347">You write it</text>
-<text class="sub mid" x="650" y="364">Smithy lays out the files</text>
+<text class="n" x="650" y="347">Starter files</text>
+<text class="sub mid" x="650" y="364">Smithy checks the draft</text>
 <path class="edge soft" d="M500 215 H638 Q650 215 650 227 V323" marker-end="url(#tb-arrow-soft)"/>
 <path class="edge soft" d="M650 375 V473 Q650 485 638 485 H502" marker-end="url(#tb-arrow-soft)"/>
-<text class="k" x="660" y="430">draft check</text>
+<text class="k" x="660" y="427">for you</text>
+<text class="k" x="660" y="443">to finish</text>
 </svg>

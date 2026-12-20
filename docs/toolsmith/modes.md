@@ -39,13 +39,13 @@ Convert turns a skill, Cursor rule, custom GPT, slash command, or prompt you kee
 Convert my Cursor rule at .cursor/rules/review.mdc.
 ```
 
-By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. For an in-place conversion, approve the plan first. Smithy validates a copy and replays a success and a failure against both versions. If either replay is unavailable or reveals a regression, the original stays in place. Otherwise you can review the diff and approve the switch while keeping a backup. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
+By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. For an in-place conversion, approve the plan first. Smithy stages the skill with its matching tests in a disposable project, validates the copy and replays a success and a failure against both versions. If either replay is unavailable or reveals a regression, the original stays in place. Otherwise you can review the diff and approve the switch while keeping a backup. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
 
 ## Review
 
 Every depth traces at least one claim to its actual data source and output. A high review also examines applicable installation, override and update interactions. Smithy writes only the report. Rendering and any execution of trusted target scripts or tests take place in disposable copies outside the project to keep generated files and caches out of the source tree.
 
-Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. For modules, Smithy starts at each member skill and checks the record separately, including help routing, the agent roster and document templates.
+Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. For deleted skills, Smithy examines the base revision and checks current callers and registration. For modules, Smithy starts at each member skill and checks the record separately, including help routing, the agent roster and document templates.
 
 ```text
 Review skills/acme-release-notes.

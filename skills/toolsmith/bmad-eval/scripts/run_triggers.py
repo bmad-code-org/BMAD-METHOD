@@ -128,40 +128,62 @@ def write_synthetic_skill(
 # --- per-attempt execution ----------------------------------------------------
 
 
-def run_query_once(
-    query: str,
-    skill_name: str,
-    description: str,
-    harness: dict,
-    attempt_dir: Path,
-    timeout: int,
-    disabled: bool = False,
-) -> tuple[bool | None, str]:
-    """One attempt: (loaded, "") when it completed, (None, why) when it did not."""
-    token = CANARY_PREFIX + uuid.uuid4().hex[:8]
+def add_query_args(p: argparse.ArgumentParser) -> None:
+    add_harness_args(p)
+    p.add_argument("--runs-per-query", type=int, default=3)
+    p.add_argument("--threshold", type=float, default=0.5)
+    p.add_argument("--timeout", type=int, default=180)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--quiet", action="store_true")
 
-    def stage(cwd: Path) -> None:
-        skills_dir = contained(cwd, harness.get("skill_dir", DEFAULT_SKILL_DIR))
-        write_synthetic_skill(skills_dir, skill_name, description, token, disabled)
 
-    run = run_in_clean_room(harness, attempt_dir, query, timeout, stage)
-    accounting = account_transcript(run["stdout"])
-    loaded = detect_load(run["stdout"], token) if run["status"] == "ok" else None
-    write_json(
-        attempt_dir / "timing.json",
-        {
-            "status": run["status"],
-            "elapsed_s": run["elapsed_s"],
-            "return_code": run["return_code"],
-            "loaded": loaded,
-            "total_tokens": accounting["total_tokens"],
-            "tokens_reported": accounting["tokens_reported"],
-            "captured_at": utc_now_iso(),
-        },
-    )
-    if run["status"] != "ok":
-        return None, f"{run['status']}: {run['stderr'][-500:].strip()}"
-    return loaded, ""
+def run_queries(args, queries: list[dict], run_dir: Path, harness: dict, install, detect):
+    """Stage fresh canaries for each attempt. A completed miss counts, a failed attempt does not."""
+
+    def attempt(i: int, repeat: int):
+        attempt_dir = run_dir / "queries" / f"q{i:03d}-r{repeat}"
+        canaries = None
+
+        def stage(cwd: Path) -> None:
+            nonlocal canaries
+            canaries = install(contained(cwd, harness.get("skill_dir", DEFAULT_SKILL_DIR)))
+
+        run = run_in_clean_room(harness, attempt_dir, queries[i]["query"], args.timeout, stage)
+        accounting = account_transcript(run["stdout"])
+        loaded = detect(run["stdout"], canaries) if run["status"] == "ok" else None
+        write_json(
+            attempt_dir / "timing.json",
+            {
+                "status": run["status"],
+                "elapsed_s": run["elapsed_s"],
+                "return_code": run["return_code"],
+                "loaded": loaded,
+                "total_tokens": accounting["total_tokens"],
+                "tokens_reported": accounting["tokens_reported"],
+                "captured_at": utc_now_iso(),
+            },
+        )
+        if run["status"] != "ok":
+            return None, f"{run['status']}: {run['stderr'][-500:].strip()}"
+        return loaded, ""
+
+    runs = [[] for _ in queries]
+    errors = [[] for _ in queries]
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        futures = {pool.submit(attempt, i, r): i for i in range(len(queries)) for r in range(args.runs_per_query)}
+        for future in as_completed(futures):
+            i = futures[future]
+            try:
+                loaded, error = future.result()
+            except (OSError, ValueError) as exc:
+                loaded, error = None, str(exc)
+            if loaded is None:
+                errors[i].append(error)
+                if not args.quiet:
+                    print(f"  attempt failed for query {i}: {error}", file=sys.stderr)
+            else:
+                runs[i].append(loaded)
+    return runs, errors
 
 
 # --- main -------------------------------------------------------------------
@@ -177,12 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--project-root", type=Path, default=None, help="holds _bmad/; found from the skill path when omitted"
     )
-    add_harness_args(p)
-    p.add_argument("--runs-per-query", type=int, default=3)
-    p.add_argument("--threshold", type=float, default=0.5)
-    p.add_argument("--timeout", type=int, default=180)
-    p.add_argument("--workers", type=int, default=4)
-    p.add_argument("--quiet", action="store_true")
+    add_query_args(p)
     args = p.parse_args(argv)
     if args.runs_per_query < 1:
         print("--runs-per-query must be at least 1", file=sys.stderr)
@@ -278,37 +295,16 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(output, indent=2))
         return 3
 
-    def run_one(idx: int, q: dict, run_idx: int) -> tuple[int, bool | None, str]:
-        attempt_dir = run_dir / "queries" / f"q{idx:03d}-r{run_idx}"
-        try:
-            loaded, error = run_query_once(
-                q["query"], skill_name, description, harness, attempt_dir, args.timeout, disabled
-            )
-        except (OSError, ValueError) as e:
-            loaded, error = None, str(e)
-        return idx, loaded, error
+    def install(skills_dir: Path) -> str:
+        token = CANARY_PREFIX + uuid.uuid4().hex[:8]
+        write_synthetic_skill(skills_dir, skill_name, description, token, disabled)
+        return token
 
-    attempts: dict[int, list[bool]] = {idx: [] for idx in range(len(queries))}
-    errors: dict[int, list[str]] = {idx: [] for idx in range(len(queries))}
     if not args.quiet:
         print(f"[run_triggers] harness: {' '.join(harness['command'])}", file=sys.stderr)
         print(f"[run_triggers] {len(queries)} queries x {args.runs_per_query} runs", file=sys.stderr)
 
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futures = [
-            pool.submit(run_one, idx, q, run_idx)
-            for idx, q in enumerate(queries)
-            for run_idx in range(args.runs_per_query)
-        ]
-        for fut in as_completed(futures):
-            idx, loaded, error = fut.result()
-            if loaded is None:
-                errors[idx].append(error)
-                if not args.quiet:
-                    print(f"  attempt failed for query {idx}: {error}", file=sys.stderr)
-            else:
-                attempts[idx].append(loaded)
-
+    attempts, errors = run_queries(args, queries, run_dir, harness, install, detect_load)
     results = []
     for idx, q in enumerate(queries):
         runs = attempts[idx]

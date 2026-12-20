@@ -70,7 +70,7 @@ Workspace folders that are identical across every install are declared as `[[age
 
 ## Startup Cost and Selective Loading
 
-After onboarding, `wake.py` prints identity and capabilities with a directory summary. Individual notes load on demand. It shows up to 20 uncited raw files per page (`--raw-offset 20` for the next page) and the first 2,000 characters of pending items. Inventory cost can still grow with your collection.
+After onboarding, `wake.py` prints identity and capabilities with a directory summary. Individual notes load on demand. Use `--map-offset 40` to see the next 40 folders. The raw file list pages separately. It shows up to 20 uncited raw files per page (`--raw-offset 20` for the next page) and the first 2,000 characters of pending items. Inventory cost can still grow with your collection.
 
 ## Memory Organization and Consolidation
 
@@ -92,7 +92,7 @@ A shipped name can help discovery. A name chosen at onboarding stays in `PERSONA
 
 ## Scheduled Check-Ins (Pulse)
 
-Pulse is optional. A scheduled invocation waits for completed setup and a nonempty `PULSE.md` with `enabled: true` in its frontmatter. The helper stays idle if the checklist is missing, disabled, blank or still contains Pulse template fields. Optional `quiet_start` and `quiet_end` use quoted UTC times such as `"22:00"` and `"06:00"`. Agree on the tasks and schedule separately. Set `enabled: false` and remove the scheduler entry to stop. Older memory agents need a reviewed helper update and explicit settings to gain these checks.
+Pulse is optional. A scheduled invocation waits for completed setup and a nonempty `PULSE.md` with `enabled: true` in its frontmatter. The helper stays idle if the checklist is missing, disabled, blank or still contains Pulse template fields. Optional `quiet_start` and `quiet_end` use quoted UTC times such as `"22:00"` and `"06:00"`. Enable Pulse only after approving the tasks, scope, schedule and time limits. Each scheduled run resolves agent settings first and stops if resolution fails. Relevant facts and constraints still apply. Pulse skips interactive startup and can only perform approved tasks. Set `enabled: false` and remove the scheduler entry to stop. Older memory agents need a reviewed helper update and explicit settings to gain these checks.
 
 | Agent | Example scheduled check-in tasks |
 | --- | --- |

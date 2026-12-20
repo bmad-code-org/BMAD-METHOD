@@ -44,6 +44,7 @@ sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import frontmatter  # noqa: E402
+from check_skill import blank_fences as mask_code  # noqa: E402
 
 
 def read_text(path: Path) -> str:
@@ -57,12 +58,10 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 4
 
 
-HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*\r?$", re.MULTILINE)
 JINJA_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
 ROOT_PATH_RE = re.compile(r"\{(?:skill-root|project-root)\}[^\s`'\"()<>\[\],;]*")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
-FENCE_LINE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)$")
-CLOSE_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 CODE_SPAN_RE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 REL_REF_RE = re.compile(r"^([^\s`]+/[^\s`]+\.[A-Za-z0-9]{1,8})$")
 SIBLING_REF_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]{1,8})$")
@@ -94,29 +93,8 @@ def blank_fences(text: str) -> str:
         prefix_len = len(text) - len(body)
     except ValueError:
         body = text
-    out: list[str] = []
-    if prefix_len:
-        out.append(re.sub(r"[^\r\n]", " ", text[:prefix_len]))
-    fence = ""
-    for line in body.splitlines(keepends=True):
-        stripped = line.rstrip("\r\n")
-        eol = line[len(stripped) :]
-        if fence:
-            out.append(" " * len(stripped) + eol)
-            close_match = CLOSE_FENCE_RE.match(stripped)
-            if close_match and close_match.group(1)[0] == fence[0] and len(close_match.group(1)) >= len(fence):
-                fence = ""
-            continue
-        match = FENCE_LINE_RE.match(stripped)
-        if match:
-            marker, info = match.group(1), match.group(2)
-            # CommonMark: backtick fence info string cannot contain backticks (rejects inline ```code```).
-            if marker[0] != "`" or "`" not in info:
-                fence = marker
-                out.append(" " * len(stripped) + eol)
-                continue
-        out.append(line)
-    return "".join(out)
+    prefix = re.sub(r"[^\r\n]", " ", text[:prefix_len])
+    return prefix + mask_code(body, strict_indent=True)
 
 
 def section(text: str, heading: str) -> str | None:

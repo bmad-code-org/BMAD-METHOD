@@ -12,7 +12,9 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-eval/
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from aggregate_benchmark import (  # noqa: E402
+    _build_report_cases,
     compute_pareto_summary,
+    load_config,
     load_records,
     summarize_config,
     wilson_ci,
@@ -28,6 +30,32 @@ def write(path: Path, text: str) -> None:
 
 def run_agg(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+
+
+def test_legacy_timing_excludes_corrupt_records_and_skips_nested_fixtures(tmp_path):
+    write(tmp_path / "cwd/timing.json", '{"status":"ok","case_id":0,"elapsed_s":2}')
+    write(tmp_path / "cwd/cwd/fixture/timing.json", '{"status":"ok"}')
+    write(tmp_path / "corrupt/timing.json", "{")
+    write(tmp_path / "no-status/timing.json", "{}")
+    write(tmp_path / "grade-only/grading.json", '{"expectations":[]}')
+    _, excluded, trials = load_config(tmp_path, {"0": {"tier": "regression"}})
+    assert excluded == 2
+    assert len(trials) == 4
+    assert [(t["case_id"], t["tier"]) for t in trials if t["completed"]] == [("0", "regression")]
+
+
+def test_all_pass_requires_every_repetition_to_be_verified(tmp_path):
+    for n in (1, 2):
+        write(tmp_path / f"item/run-{n}/timing.json", '{"status":"ok"}')
+        write(tmp_path / f"item/run-{n}/grading.json", '{"expectations":[{"passed":true}]}')
+
+    def all_passed():
+        _, _, rows = load_config(tmp_path, {})
+        return _build_report_cases([("skill", rows)])[0]["all_passed"]
+
+    assert all_passed()
+    write(tmp_path / "item/run-2/grading.json", '{"partial":true,"expectations":[{"passed":null}]}')
+    assert not all_passed()
 
 
 def write_trial(
@@ -266,10 +294,12 @@ class AggregateTest(unittest.TestCase):
             md = md_path.read_text(encoding="utf-8")
             self.assertNotRegex(html, r"https?://")
             self.assertNotIn("clean </script>", html)
-            self.assertIn("clean <\\/script>", html)
             m = re.search(r'<script id="eval-data" type="application/json">(.*?)</script>', html, re.DOTALL)
             self.assertIsNotNone(m)
-            embedded = json.loads(m.group(1).replace("<\\/", "</"))
+            self.assertNotIn("<", m.group(1))
+            embedded = json.loads(m.group(1))
+            clean = next(c for c in embedded["cases"] if c["case_id"] == "c1")
+            self.assertEqual(clean["configs"]["baseline"][0]["final_response"], "clean </script> injection test")
             # Failures/disagreements (c2, c3) must precede all-pass c1
             ordered_ids = [c["case_id"] for c in embedded["cases"]]
             self.assertEqual(ordered_ids[-1], "c1")

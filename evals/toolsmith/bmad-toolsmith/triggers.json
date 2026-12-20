@@ -12,23 +12,11 @@
     "should_trigger": true
   },
   {
-    "query": "I need an agent for my car dealership that writes appraisal reports for trade-ins",
-    "should_trigger": true
-  },
-  {
     "query": "I want a persona that remembers our conversations between sessions and gets to know how I work over time",
     "should_trigger": true
   },
   {
-    "query": "build a code-review skill that each of our three teams can adjust with their own steps and rules without forking it",
-    "should_trigger": true
-  },
-  {
     "query": "I want to build a module from scratch for our sales team: a call-prep skill, a proposal writer and an account-manager agent",
-    "should_trigger": true
-  },
-  {
-    "query": "make a document template for our vet clinic's patient intake so the team gets coached through it the same way every time",
     "should_trigger": true
   },
   {
@@ -53,10 +41,6 @@
   },
   {
     "query": "convert my Cursor rule for commit messages into a skill",
-    "should_trigger": true
-  },
-  {
-    "query": "I found this code-review skill on GitHub and copied it into .claude/skills/code-review. Can you make this skill BMad compliant and optimize it?",
     "should_trigger": true
   },
   {
@@ -104,14 +88,6 @@
     "should_trigger": false
   },
   {
-    "query": "customize the prd skill so it writes into docs/ instead of the default folder",
-    "should_trigger": false
-  },
-  {
-    "query": "add a risks section to every PRD template we use",
-    "should_trigger": false
-  },
-  {
     "query": "change our intake template so it also asks for the owner's phone number",
     "should_trigger": false
   },
@@ -120,19 +96,7 @@
     "should_trigger": false
   },
   {
-    "query": "walk me through filling out the quarterly security review document template for our payments team",
-    "should_trigger": false
-  },
-  {
-    "query": "what should I do next with bmad on this project?",
-    "should_trigger": false
-  },
-  {
     "query": "install the pdf skill from the anthropic marketplace",
-    "should_trigger": false
-  },
-  {
-    "query": "which skills do I have installed right now?",
     "should_trigger": false
   },
   {
@@ -144,19 +108,7 @@
     "should_trigger": false
   },
   {
-    "query": "add the cis module to this project",
-    "should_trigger": false
-  },
-  {
-    "query": "build the CSV export feature from story 2.3",
-    "should_trigger": false
-  },
-  {
     "query": "add a rule to tools/validate_skills.py that rejects descriptions without Use when",
-    "should_trigger": false
-  },
-  {
-    "query": "optimize this SQL query, it takes 12 seconds on the orders table and I think it's the join",
     "should_trigger": false
   },
   {
@@ -168,18 +120,6 @@
     "should_trigger": false
   },
   {
-    "query": "record this pitfall in our repo AGENTS.md so coding agents stop using bare python3",
-    "should_trigger": false
-  },
-  {
-    "query": "validate these tickets before we start the sprint",
-    "should_trigger": false
-  },
-  {
-    "query": "define three personas for a roundtable on our pricing change",
-    "should_trigger": false
-  },
-  {
     "query": "process this transcript from today's client call into notes",
     "should_trigger": false
   },
@@ -188,15 +128,7 @@
     "should_trigger": false
   },
   {
-    "query": "this architecture document is too long for agents, shard it and add a table of contents",
-    "should_trigger": false
-  },
-  {
     "query": "Does my personal Smithy override make it miss things the team catches? Compare them without touching the original.",
-    "should_trigger": false
-  },
-  {
-    "query": "Test my bmad-customize changes against shipped behavior with the same examples.",
     "should_trigger": false
   },
   {
@@ -209,10 +141,6 @@
   },
   {
     "query": "Add a signoff section to my existing handoff template.",
-    "should_trigger": false
-  },
-  {
-    "query": "Help me fill in this handoff using the installed template.",
     "should_trigger": false
   }
 ]

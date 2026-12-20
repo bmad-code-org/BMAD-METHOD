@@ -25,7 +25,7 @@ Fix the split once before Round 1 and never reshuffle between rounds, so a faili
 
 ## Step 3: measure real triggering
 
-Run every query multiple times per round through `run_triggers.py` against the Step 5 trial copy because firing is probabilistic. A query's trigger rate is the fraction of completed runs that loaded the skill; rerun any failed attempt instead of scoring it. Convert each rate into a triggered verdict against the threshold (for example, more than half of completed runs loaded the skill), and score train and test separately while withholding test verdicts and scores from the improver.
+Run every query multiple times per round through `run_triggers.py` against the Step 5 trial copy because firing is probabilistic. Pass `--project-root "{project-root}"` so the external copy uses the original project’s harness. A query's trigger rate is the fraction of completed runs that loaded the skill; rerun any failed attempt instead of scoring it. Convert each rate into a triggered verdict against the threshold (for example, more than half of completed runs loaded the skill), and score train and test separately while withholding test verdicts and scores from the improver.
 
 ## Step 4: improve from train failures, test blinded
 

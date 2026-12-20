@@ -8,7 +8,7 @@ Recover `{reports_folder}`, `{workflow.review}`, and `{workflow.review_model}` v
 
 - **Single skill folder:** a directory holding `SKILL.md`.
 - **Module folder:** enumerate the record and its member folders. Run pre-pass on each. For all depths, treat each member folder as `{target}` for cold reading and skill checks. Check the record separately for structure, including on `low`. On `medium` and `high` give structure the record files and their pre-pass alongside member results. On `high` check trigger collisions across the module.
-- **Skill diff or PR changes:** applies when Smithy is asked to review skill changes in recent edits, a branch, or a PR (general code PR diffs remain `bmad-code-review`). List touched skill folders from git diff, run pre-pass on each, and focus findings on changed files plus affected docs, help, tests, and evals.
+- **Skill diff or PR changes:** applies when Smithy is asked to review skill changes in recent edits, a branch, or a PR (general code PR diffs remain `bmad-code-review`). List touched skill folders from the diff and run pre-pass on each surviving skill. For a deleted skill, inspect and pre-pass its base revision in a disposable tree. Check current callers, registration, docs, help, tests and evals for gaps.
 
 ## Pre-pass
 

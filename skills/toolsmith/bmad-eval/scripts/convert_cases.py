@@ -30,20 +30,19 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from eval_common import case_rows  # noqa: E402
 
 OUTPUT_PREFIX = "output matches: "
 
 
-def to_runner(data: dict) -> list[dict]:
-    evals = data.get("evals")
+def to_runner(data: object) -> list[dict]:
+    evals = data.get("evals") if isinstance(data, dict) else None
     if not isinstance(evals, list):
         raise ValueError("skill-creator input must have an 'evals' list")
     cases = []
-    for idx, ev in enumerate(evals):
-        if not isinstance(ev, dict):
-            raise ValueError(f"evals[{idx}] must be a JSON object")
-        if "id" not in ev or ev["id"] is None or ev["id"] == "":
-            raise ValueError(f"evals[{idx}] is missing 'id'")
+    for idx, ev in enumerate(case_rows(evals)):
         expectations = ev.get("expectations", [])
         if not isinstance(expectations, list):
             raise ValueError(f"evals[{idx}].expectations must be a list")
@@ -69,10 +68,6 @@ def to_runner(data: dict) -> list[dict]:
 def to_skill_creator(cases: list[dict], skill_name: str) -> dict:
     evals = []
     for idx, case in enumerate(cases):
-        if not isinstance(case, dict):
-            raise ValueError(f"cases[{idx}] must be a JSON object")
-        if "id" not in case or case["id"] is None or case["id"] == "":
-            raise ValueError(f"cases[{idx}] is missing 'id'")
         rubric = case.get("rubric", [])
         if not isinstance(rubric, list):
             raise ValueError(f"cases[{idx}].rubric must be a list")
@@ -100,14 +95,6 @@ def to_skill_creator(cases: list[dict], skill_name: str) -> dict:
     return {"skill_name": skill_name, "evals": evals}
 
 
-def load_cases(data: object) -> list[dict]:
-    if isinstance(data, dict) and "cases" in data:
-        data = data["cases"]
-    if not isinstance(data, list):
-        raise ValueError("runner cases must be a list or {'cases': [...]}")
-    return data
-
-
 def default_skill_name(path: Path) -> str:
     # <skill>/evals/cases.json names the skill two levels up; evals/<module>/<skill>/cases.json, one.
     parent = path.resolve().parent
@@ -130,12 +117,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         if args.to == "runner":
-            if not isinstance(data, dict) or not isinstance(data.get("evals"), list):
-                print("error: skill-creator input must be an object with an 'evals' list", file=sys.stderr)
-                return 2
             result: object = to_runner(data)
         else:
-            cases = load_cases(data)
+            cases = case_rows(data)
             result = to_skill_creator(cases, args.skill_name or default_skill_name(args.input))
             losses = []
             for case in cases:
@@ -148,13 +132,6 @@ def main(argv: list[str] | None = None) -> int:
                 print("Fields omitted on export: " + " | ".join(losses), file=sys.stderr)
                 if not args.allow_lossy:
                     raise ValueError("use --allow-lossy to confirm export")
-        rows = result["evals"] if isinstance(result, dict) else result
-        seen = set()
-        for row in rows:
-            key = str(row["id"])
-            if key in seen:
-                raise ValueError(f"duplicate id after conversion: {key}")
-            seen.add(key)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

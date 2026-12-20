@@ -20,6 +20,25 @@ ARMS = ("control", "candidate")
 LAYERS = ("shipped", "team", "effective")
 
 
+def freeze_core(selected: Path | None, snapshot: Path, previous: dict | None) -> dict:
+    """Only the invocation or the runner's own installation can select executable helpers."""
+    if selected is None:
+        skills = Path(__file__).resolve().parents[2]
+        if skills.name == "toolsmith" and skills.parent.name == "skills":
+            skills = skills.parent / "core-tools"
+        selected = skills / "bmad/scripts"
+    scripts = selected.resolve()
+    if not all((scripts / name).is_file() for name in ("config_utils.py", "resolve_customization.py")):
+        raise ValueError("select trusted Core Tools helpers with --core-scripts")
+    snapshot.mkdir()
+    for script in scripts.glob("*.py"):
+        shutil.copy2(script, snapshot / script.name)
+    identity = {"core_scripts": str(scripts), "core_digest": digest(inventory(snapshot))}
+    if previous is not None and any(previous.get(k) != v for k, v in identity.items()):
+        raise ValueError("resume core helpers differ. Select the original trusted --core-scripts or start a new run.")
+    return identity
+
+
 def load_core(scripts: Path):
     path = scripts / "config_utils.py"
     spec = importlib.util.spec_from_file_location("_eval_config", path)
@@ -95,7 +114,12 @@ def validate(plan, skill):
         *(item for item in plan.get("allow_outputs", []) if item != cache),
         *plan.get("inputs", []),
     ]:
-        if Path(dest).is_absolute() or ".." in Path(dest).parts or dest.startswith(("_bmad/", ".")) or "\\" in dest:
+        if (
+            Path(dest).is_absolute()
+            or ".." in Path(dest).parts
+            or dest.casefold().startswith(("_bmad/", "."))
+            or "\\" in dest
+        ):
             raise ValueError("use project-relative inputs and outputs outside private folders")
     control = plan.get("control")
     candidate = plan.get("candidate")
@@ -179,22 +203,23 @@ def _render_digest(root: Path, skill: Path) -> str:
     return digest(outputs)
 
 
-def arm(core, scripts, project, skill, base, layers, edits, plan):
-    root = base / "project"
-    helpers = root / "_bmad" / "scripts"
-    helpers.mkdir(parents=True)
+def shared_inputs(plan, project, scripts, root):
+    """Freeze the approved config, helpers and extra inputs once for all arms and siblings."""
+    shutil.copytree(scripts, root / "_bmad/scripts")
     config = root / "_bmad" / "config.toml"
     if plan.get("config"):
-        shutil.copyfile(contained(project, plan["config"]), config)
+        shutil.copy2(contained(project, plan["config"]), config)
     else:
         config.touch()
-    for script in scripts.glob("*.py"):
-        shutil.copyfile(script, helpers / script.name)
     for name in plan.get("inputs", []):
-        src = contained(project, name)
         dest = contained(root, name)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dest)
+        shutil.copy2(contained(project, name), dest)
+    return root
+
+
+def arm(core, shared, project, skill, base, layers, edits):
+    root = shutil.copytree(shared, base / "project")
     defaults = core.load_toml(skill / "customize.toml", required=True)
     origins = {}
     for key, _ in leaves(defaults):
@@ -259,7 +284,7 @@ def arm(core, scripts, project, skill, base, layers, edits, plan):
                 "uv",
                 "run",
                 "--no-project",
-                str(helpers / "render_skill.py"),
+                str(root / "_bmad/scripts/render_skill.py"),
                 "--project-root",
                 str(root),
                 "--skill",
@@ -288,7 +313,12 @@ def arm(core, scripts, project, skill, base, layers, edits, plan):
 
 def prepare(plan, skill, project, scripts, scratch, *, show_keys=()):
     edits = validate(plan, skill)
+    shared = shared_inputs(plan, project, scripts, scratch / "shared")
     core = load_core(scripts)
+    return compare_layers(core, shared, plan, skill, project, scratch, edits, show_keys)
+
+
+def compare_layers(core, shared, plan, skill, project, scratch, edits, show_keys=()):
     report = {}
     values = {}
     dirs = {}
@@ -296,7 +326,7 @@ def prepare(plan, skill, project, scripts, scratch, *, show_keys=()):
         layers = plan[side].get("layers", plan["control"]["layers"])
         dirs[side] = scratch / side
         report[side], values[side] = arm(
-            core, scripts, project, skill, dirs[side], layers, edits if side == "candidate" else [], plan
+            core, shared, project, skill, dirs[side], layers, edits if side == "candidate" else []
         )
     a, b = (values[name] for name in ARMS)
     changed = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
@@ -315,7 +345,9 @@ def prepare(plan, skill, project, scripts, scratch, *, show_keys=()):
         scoped = {k: v for k, v in plan.items() if k not in ("siblings", "skill")}
         if edits and not all(item["file"] in core.CUSTOM_RULES_FILES for _, item in edits):
             raise ValueError("sibling checks require a rule change or layer comparison")
-        result, _ = prepare(scoped, sibling, project, scripts, scratch / f"sibling-{i}")
+        result, _ = compare_layers(
+            core, shared, scoped, sibling, project, scratch / f"sibling-{i}", validate(scoped, sibling)
+        )
         report["siblings"][sibling.name] = {k: result[k] for k in ("changed_keys", "control", "candidate")}
     report["identity"] = digest([plan, {side: inventory(folder) for side, folder in dirs.items()}])
     return report, dirs
@@ -334,7 +366,7 @@ def stage(base, cwd):
         if src.is_dir():
             shutil.copytree(src, target, dirs_exist_ok=True)
         else:
-            shutil.copyfile(src, target)
+            shutil.copy2(src, target)
     if (base / "_bmad").is_dir():
         shutil.copytree(base / "_bmad", cwd.parent / "_bmad")
 

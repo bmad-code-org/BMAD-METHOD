@@ -1,58 +1,47 @@
-# Smithy (`bmad-toolsmith`) Eval Suite
+# Smithy evaluation suite
 
-Clean-room behavioral and trigger evals for Smithy ([skills/toolsmith/bmad-toolsmith](../../../skills/toolsmith/bmad-toolsmith/SKILL.md)).
+Use `cases.json` for the 16 routine cases. It includes all 11 regression cases, the matched inventory pair, a healthy control, a correction and an approved update source that would break installation. Keep `review-one-note` and `review-inventory-consumer` together. Only the nightly consumer changes. Check privacy and evidence in both.
 
-## Files
+| When the change affects | Also run |
+|---|---|
+| Agent, memory or rendered builds, packaging, in-place conversion, ADRs, review depth, discovery or extension | Affected IDs from `targeted.json` (11 cases) |
+| Actual use of generated skills | Affected IDs from `followups.json` (5 cases) |
+| Review overrides | `review-comparison.json` with `review-plan.json` (3 cases) |
+| Warden persona, facts or history | `warden.json` against adjacent fixture variants (5 cases) |
 
-- `cases.json` contains the build, edit, package and review checks. The two review-depth cases cover quick and deep review.
-  - **Build & shapes:** `build-plan-approval-gate-doc-template` (`regression`), `build-doc-template-and-agent-handoff` (`capability`, end-to-end single-skill module agent + `bmad-facilitate` document template), `build-plain-skill-inline-shell-anti-slop` (`regression`), `build-agent-persona-concrete-no-buzzwords` (`regression`), `build-memory-agent-modern-templates` (`capability`), `build-rendered-workflow-jinja-hygiene` (`capability`).
-  - **Package, logs, migrate, edit:** `package-multi-skill-module` (`capability`), `logs-mine-candidates-and-pitfall-readonly` (`regression`), `migrate-legacy-module-plan-readonly` (`regression`), `edit-scoped-apply-plain-language` (`regression`).
-  - **Convert, review, cut, validate:** `convert-cursor-rule-strips-host-and-slop` (`regression`), `review-cringy-multifile-skill` (`regression`, 7-file stacked-defect workflow), `convert-cringy-multifile-to-bmad` (`capability`, in-place rebuild of the 7-file workflow), `review-cringy-bloated-agent` (`capability`, hand-rolled 6-phase ADR interview agent), `review-over-scripted-and-toggle-rules` (`regression`, anti-false-positive precision check), `cut-strips-slop-keeps-rules-and-protected` (`regression`), `validate-broken-skill-readonly` (`regression`).
-- `agency.json` compares two uses of the same tested inventory helper, a conversational extension and a healthy skill. Run it in place of `cases.json` for a read-only check of when to simplify, preserve or leave alone. For a paired comparison use `--mode variant` with the original as `--skill-path` and the proposed skill as `--variant-path`.
-- `triggers.json` covers Smithy, near misses and the boundary between testing, applying settings, designing templates and using them.
-- `files/`: Compact fixtures staged into each clean room (`config.toml`, `branch-risk-notes.md`, `acme-changelog/`, `acme-release-check/`, `api-review.mdc`, `cringy-workflow-skill/`, `cringy-bloated-agent/`, `over-scripted-skill/`, `wordy-skill/`, `broken-skill/`, `session-logs/`, `legacy-v6-module/`).
+The earlier `agency.json` and `conversations.json` cases moved into the routine and targeted sets with stable IDs. Use `--case-ids` to select a subset. Read `turns.json` for corrections and premature writes. Follow-ups install the build in a fresh session. Keep the short build verdict separate because later repairs can change the final files. Test remote publication and setup separately.
 
-## Running
+Use `triggers.json` for 36 isolated queries and `triggers-extended.json` for 14 additional boundaries or phrasings. Run the shared install matrix separately for collisions.
 
-Pass `--project-root "$PWD"` when running from a worktree so fixture resolution targets this suite. Record subject and judge harnesses in gitignored `_bmad/custom/bmad-eval.user.toml` or pass `--harness <file.json>`.
+## Run from the repository root
+
+Confirm scope and permissions first. Use recorded harnesses or pass `--harness <file>` for trials. Set `JUDGE` to a recorded independent no-tools judge. Use fresh workspaces throughout this suite.
 
 ```bash
-# 1. Trigger accuracy (--runs-per-query 3 to inspect variance)
-uv run skills/toolsmith/bmad-eval/scripts/run_triggers.py \
-  --skill-path skills/toolsmith/bmad-toolsmith \
-  --queries evals/toolsmith/bmad-toolsmith/triggers.json \
-  --project-root "$PWD" \
-  --output-dir .eval-results/toolsmith \
-  --runs-per-query 3
+suite=evals/toolsmith/bmad-toolsmith
+target=skills/toolsmith/bmad-toolsmith
+runner=skills/toolsmith/bmad-eval/scripts
+out=.eval-results/bmad-toolsmith
+cases="$suite/cases.json"
 
-# 2. Clean-room scenarios (--runs 1 for smoke check, --runs 3 for pass@3 / pass^3)
-uv run skills/toolsmith/bmad-eval/scripts/run_evals.py \
-  --cases evals/toolsmith/bmad-toolsmith/cases.json \
-  --skill-path skills/toolsmith/bmad-toolsmith \
-  --project-root "$PWD" \
-  --output-dir .eval-results/toolsmith \
-  --mode quality --runs 1 --workers 3 --timeout 300
+uv run "$runner/run_triggers.py" --skill-path "$target" --queries "$suite/triggers.json" \
+  --project-root "$PWD" --output-dir "$out" --runs-per-query 3
 
-# 3. Grade Tier-0 checks + cross-family LLM-as-judge rubrics
-uv run skills/toolsmith/bmad-eval/scripts/grade_evals.py \
-  .eval-results/toolsmith/<run-dir> \
-  --cases evals/toolsmith/bmad-toolsmith/cases.json \
-  --project-root "$PWD" \
-  --judge <judge-harness>
-
-# 4. Aggregate scoreboard + static HTML triage viewer
-uv run skills/toolsmith/bmad-eval/scripts/aggregate_benchmark.py \
-  --runs .eval-results/toolsmith/<run-dir>/skill \
-  --cases evals/toolsmith/bmad-toolsmith/cases.json \
-  --report-dir .eval-results/toolsmith/<run-dir>/report
+uv run "$runner/run_evals.py" --skill-path "$target" --cases "$cases" --mode quality \
+  --project-root "$PWD" --output-dir "$out" --runs 1 --workers 3 --timeout 300
 ```
 
-## Conversations, installation and overrides
+Set `run` to the returned run directory. Keep the same cases file for every stage.
 
-Use the same runner with `--cases` set to a suite below. For each comparison, freeze the case revision, model version, harness, timeout, fixtures and judge. Start with one repetition for smoke, then run at least three on contested decisions. Avoid warm pooling for these sessions.
+```bash
+uv run "$runner/grade_evals.py" "$run" --cases "$cases" --project-root "$PWD" --judge "$JUDGE"
+uv run "$runner/aggregate_benchmark.py" --runs "$run/skill" --cases "$cases" --report-dir "$run/report"
+```
 
-- `conversations.json` exercises a novice who stops, an expert correction, a wrong approved update source and a redundant build. Read the visible messages and per-turn file changes in `turns.json`.
-- `followups.json` builds each artifact, copies it into the active skill folder, then starts a new home without prior dialogue. Check the branch decision, Warden, Cadence, Sentinel and the rendered postmortem. This tests discovery and use. Check remote publication and actual setup separately.
+One repetition checks execution. Use at least three on disputed cases. For pairs use `--mode variant` with the original as `--skill-path` and the candidate as `--variant-path`. Freeze fixtures, cases, harness, timeout and judge. Grade historical runs with their original suite revision. Calibrate changed rubrics on the same evidence before comparing scores.
+
+## Separate experiments
+
 - `warden.json` tests four policy decisions and one reversal. The same-name fixtures under `files/warden/` add persona, resolved standing facts and then a synthetic handoff. Only `policy.md` defines eligibility. Compare adjacent arms, hide the labels from reviewers and score decisions, extra blockers, questions and corrections separately from voice. For actual durable memory use Cadence in `followups.json`.
 - `review-comparison.json` uses the same defective fixture and a clean control. For `review-plan.json` use a disposable project containing `files/config.toml` at `config.toml`, `files/review-team.toml` at `_bmad/custom/rules.toml` and `files/review-personal.toml` at `_bmad/custom/bmad-toolsmith.user.toml`. Pass `--mode customization --plan <plan> --core-scripts skills/core-tools/bmad/scripts --inspect-only` with `--skill-path` and `--project-root`. For trials replace `--inspect-only` with `--cases <review-comparison.json>` and the harness. Compare the resulting `control` and `candidate` folders. Keep default depth provisional until the same cases show better decisions at acceptable cost.
 

@@ -460,7 +460,7 @@ class TieredJudgeEscalationTest(unittest.TestCase):
                 (
                     "import json, sys\n"
                     "prompt = sys.argv[1]\n"
-                    "assert 'Rule A' not in prompt.split('## Rubric Expectations')[1].split('## Case Evidence')[0]\n"
+                    "assert json.loads(prompt.split('## Case Evidence\\n', 1)[1])['rubric'] == ['Rule B', 'Rule C']\n"
                     "print(json.dumps({\n"
                     "  'expectations': [\n"
                     "    {'text': 'Rule B', 'evidence': 'Verified B in file', 'confidence': 0.95, 'passed': True},\n"

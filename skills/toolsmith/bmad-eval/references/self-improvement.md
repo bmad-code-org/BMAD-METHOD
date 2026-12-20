@@ -24,11 +24,11 @@ Every mutate → measure → keep or revert cycle obeys four guardrails:
 Each round runs four steps:
 
 1. **Review.** Trace the highest-value unresolved issue. Ask `bmad-toolsmith` for a focused review if the cause is unclear.
-2. **Eval.** Run and grade matching cases with the same harness and frozen criteria. Hold back final examples.
+2. **Eval.** Select the affected training and validation cases plus every protected regression outside the transfer set. Record the round-zero baseline for those cases with the frozen harness and criteria.
 3. **Choose one experiment.** Try removing a constraint, delegating an operation or fixing a demonstrated failure. A simpler alternative can win on equal outcomes. Stop if no change is justified.
-4. **Decide.** Test one change on a trial copy. Reject a regression or an incomplete result. Prefer the simplest version that protects the user’s outcomes and integrations. Show its diff and final transfer result. Apply to live source only within granted authority and after checking intervening changes.
+4. **Decide.** Run and grade that same set on one trial change. Show the diff and paired results. Reject incomplete results and regressions. Use validation to select the simplest candidate that meets the goal.
 
-Stop as soon as the pass condition holds or the round bound expires. Hitting the bound ends the loop and reports the best kept state rather than granting extra rounds.
+Stop when the pass condition holds or the round bound expires. If a candidate qualifies, compare it with round zero on the untouched transfer set once. Report that result separately. A failure or gap ends the loop without promotion. Check intervening changes and apply the selected diff only within granted authority.
 
 ## Loop folder trail
 

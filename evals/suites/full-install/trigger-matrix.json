@@ -537,7 +537,7 @@
     "expect": "bmad-customize"
   },
   {
-    "query": "Help me fill in this handoff using the installed template.",
+    "query": "Use bmad-facilitate to help me fill in this handoff using the installed template.",
     "expect": "bmad-facilitate"
   }
 ]

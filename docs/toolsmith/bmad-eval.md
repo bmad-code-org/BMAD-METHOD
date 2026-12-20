@@ -30,9 +30,9 @@ Ask for a run in plain English, naming the skill and mode:
 Run a baseline eval on skills/acme-release-notes with 3 runs per case.
 ```
 
-`bmad-eval` searches for cases under `evals/` at the repository or project root, mirroring the skill's path under `skills/` (for example `evals/core-tools/bmad-brainstorming/`), keeping fixtures out of installed skills. In non-interactive runs, it halts if cases are missing; in interactive runs, it reads the entire skill folder, runs a short alignment conversation, confirms a compact coverage plan before writing `cases.json` or `triggers.json`, and then executes.
+Give `bmad-eval` a suite path or use `evals/` at the project root, mirroring the target under `skills/`. Keep fixtures outside shipped skills. If the suite is missing, a non-interactive run stops. In conversation, agree on coverage before writing cases or triggers. A design request ends with the files. Grading an existing capture skips subject setup.
 
-Before starting, `bmad-eval` shows a confirmation summary naming the skill, cases, modes, output folder, and CLI command. If a large run hits transient timeouts or rate limits, re-run with `--resume <existing-run-dir>` to skip completed (`ok`) trials and retry only failed, timed-out, or missing attempts into the same run folder.
+Before a live run, confirm the skill, cases, modes, repetitions, destination, command and permissions. A fresh workspace alone provides no sandbox. Wait for the active writer to finish before resuming or grading. If a large run hits transient timeouts or rate limits, re-run with `--resume <existing-run-dir>` to skip completed (`ok`) trials and retry only failed, timed-out, or missing attempts into the same run folder.
 
 :::caution[Runs bypass permission prompts]
 Because evals run unattended with nobody at the keyboard, the recorded CLI command turns permission prompts off. Runs are not sandboxed unless your recorded runner command wraps the CLI inside a sandbox.
@@ -50,7 +50,7 @@ Tell it the decision you need to make. It recommends whether testing will help a
 
 ### Fixtures, tiers, and checks
 
-Each test case in `cases.json` holds an input prompt, optional `tier`, optional deterministic `checks`, criterion-anchored `rubric` items, an optional `state_prefix` to enter mid-conversation, and optional staged fixtures. See [Eval Format](../reference/eval-format.md) for the complete schema.
+Give each case a stable ID that stays unique when converted to a folder name, ignoring case. Each test case in `cases.json` holds an input prompt, optional `tier`, optional deterministic `checks`, criterion-anchored `rubric` items, an optional `state_prefix` to enter mid-conversation, and optional staged fixtures. Fixtures are copied once per run for all arms. To show an unchanged note to judges, mark it `judge_source` before the run. Older captures without a matching source record need a fresh run for these previews. See [Eval Format](../reference/eval-format.md) for the complete schema.
 
 - Include messy, realistic, and adversarial fixtures (typos, noisy files, conflicting constraints, buried rules that must survive edits) so cases test real judgment.
 - Use `capability` for an open question and `regression` for an important obligation. If a case always passes, decide whether to keep it, combine it with another or retire it. A harder case needs a real user need.
@@ -75,7 +75,7 @@ Running `--runs 3` (or more) measures variance and reliability — distinguishin
 
 ## Grade and Compare
 
-`bmad-eval` separates deterministic verification from model-based judging through `grade_evals.py` so grading stays reproducible, calibrated, and resistant to judge bias.
+`grade_evals.py` sends each judge only the assigned criteria, guidance and captured evidence. A missing deliverable fails when its absence is established. An incomplete preview can leave the verdict undecided.
 
 - **Tiered cross-family judging** starts with deterministic checks in Tier 0. A no-tools Tier 1 judge grades the rubric, ideally from a different model family. An optional Tier 2 judge rechecks failed, undecided or low-confidence rubric items and takes over the rubric if Tier 1 returns invalid output. Both judges use `judge.md` beside the cases or an explicit `--judge-guidance` file. Tier 0 decisions stand. If a judge omits optional confidence, the recorded value is `null`.
 - **Blind position-swapped pairwise A/B:** For `baseline`, `variant`, and subjective craft quality, `--compare` anonymizes both arms, auto-loads `judge.md` when present, and judges every case twice in swapped order (`A/B` and `B/A`). Swapped disagreements are marked `inconsistent` to cancel position bias, followed by an unblinded post-hoc diagnosis of why the winner won (workflow integrity, clarity, failure awareness, and token/step cost).
@@ -83,7 +83,7 @@ Running `--runs 3` (or more) measures variance and reliability — distinguishin
 
 A case passes only when all its criteria pass. Separate the answer a person needs from any handoff an integration requires. If a verified fix fails a quota for three suggestions, keep the frozen score and correct the rubric in a new comparison. Reward good alternatives that meet the requirements.
 
-Try one change at a time, including removing a constraint. Reserve unseen examples. The Pareto summary compares case pass rate and `pass^k` with tokens and elapsed time. Check timing noise, tool calls, user effort and maintenance separately. Keep the original if evidence is weak. Avoid unattended iteration on subjective suites or fewer than 15 cases.
+Try one change at a time, including removing a constraint. Check affected cases and all protected regressions outside the transfer set each round. Evaluate the selected candidate against the untouched transfer set once before adopting it. The Pareto summary compares case pass rate and `pass^k` with tokens and elapsed time. Check timing noise, tool calls, user effort and maintenance separately. Keep the original if evidence is weak. Avoid unattended iteration on subjective suites or fewer than 15 cases.
 
 ## Trigger Evals
 
@@ -99,7 +99,7 @@ Because single-skill trigger evals stage only one skill, run **matrix** mode to 
 
 Ask “My reviews got shorter. Is my personal override masking the team rule? Test the smallest fix without editing the skill.”
 
-Start with an inspection. If the project lacks the required customization helpers, update BMad core and rerun `bmad setup`. A team rule setting `workflow.review` to `high` can lose to a personal `low`. A repeated instruction in `persistent_facts` can appear twice because ordinary lists append. Neither result shows whether your reviews are better.
+Start with an inspection. Inspection executes Core helpers installed alongside Eval. To select another trusted copy, pass `--core-scripts <folder>` and use the same copy on resume. A team rule setting `workflow.review` to `high` can lose to a personal `low`. A repeated instruction in `persistent_facts` can appear twice because ordinary lists append. Neither result shows whether your reviews are better.
 
 Compare the effective settings with one source entry removed in a private copy. Use the same skill and examples on each side. Try a real defect, a clean example and an explicit request for a quick review. Compare missed defects, false alarms, time and unintended writes. If no decision improves, keeping the settings is a valid result. If an edit helps, ask `bmad-customize` to apply it and repeat the check after updating the module. See the [plan and commands](../reference/eval-format.md#customization-plans).
 
