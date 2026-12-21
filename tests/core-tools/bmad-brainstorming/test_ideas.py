@@ -490,6 +490,7 @@ EOF
 
         # Technique markers in TOC point to exact lines in the Session Log.
         text = self.log.read_text(encoding="utf-8")
+        self.assertIn("[Constraints & Vetoes](#constraints--vetoes)", text)
         for tech in ("Alien Anthropologist", "The $0 Mandate"):
             self.assertIn(f"Technique: {tech} (line ", text)
             marker_line = next(i + 1 for i, ln in enumerate(lines) if f"started {tech}" in ln)

@@ -133,7 +133,7 @@ def count(body: str) -> int:
 
 def _slugify(heading: str) -> str:
     slug = re.sub(r"[^a-z0-9\s-]", "", heading.lower())
-    return re.sub(r"\s+", "-", slug.strip())
+    return slug.strip().replace(" ", "-")
 
 
 def _optional_str_list(payload: dict, field: str) -> list[str]:
