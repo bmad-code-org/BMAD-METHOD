@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -33,10 +34,16 @@ updated: 2026-06-07T14:22
 """
 
 
-def run(*args):
+def run(*args, stdin_text: str | None = None):
     out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = ideas.main([*args])
+    old_stdin = sys.stdin
+    try:
+        if stdin_text is not None:
+            sys.stdin = io.StringIO(stdin_text)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = ideas.main([*args])
+    finally:
+        sys.stdin = old_stdin
     return code, json.loads(out.getvalue()) if out.getvalue().strip() else None, err.getvalue()
 
 
@@ -275,6 +282,252 @@ class IdeasTest(unittest.TestCase):
         code, _, err = run("open", "--root", str(self.root), "--glob", "/abs/*")
         self.assertEqual(code, 2)
         self.assertIn("--glob", err)
+
+    def test_json_input_file_preserves_currency_quotes_and_resume_round_trip(self):
+        start_payload = self.root / "start.json"
+        start_payload.write_text(
+            json.dumps(
+                {
+                    "topic": 'Neighborhood party ($600 cap, "no list")',
+                    "goal": "Keep it under $600\nwith $0 software & 'opt-in' cards",
+                    "mode": "facilitator",
+                }
+            ),
+            encoding="utf-8",
+        )
+        code, data, err = run("start", "--folder", str(self.folder), "--input", str(start_payload))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(data["entries"], 0)
+
+        batch_payload = self.root / "add.json"
+        batch_payload.write_text(
+            json.dumps(
+                [
+                    {"type": "technique", "text": "started The $0 Mandate"},
+                    {
+                        "type": "idea",
+                        "by": "user",
+                        "text": 'Spend $100 on bakery flights, $200 on "pair" coffee vouchers',
+                    },
+                    {
+                        "type": "idea",
+                        "by": "coach",
+                        "texts": ["Keep `$HOME` and $(id) literal", "Line one\nline two — $0 cost"],
+                    },
+                ]
+            ),
+            encoding="utf-8",
+        )
+        code, data, err = run("add", "--folder", str(self.folder), "--input", str(batch_payload))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(data["entries"], 4)
+
+        set_payload = self.root / "set.json"
+        set_payload.write_text(json.dumps({"fields": {"mode": "partner", "status": "open"}}), encoding="utf-8")
+        code, data, err = run("set", "--folder", str(self.folder), "--input", str(set_payload))
+        self.assertEqual(code, 0, err)
+        self.assertEqual((data["mode"], data["status"]), ("partner", "open"))
+
+        # Resume round-trip: `open` returns intact frontmatter and count, and `read` returns verbatim body.
+        code, opened, err = run("open", "--root", str(self.root))
+        self.assertEqual(code, 0, err)
+        (session,) = opened["sessions"]
+        self.assertEqual(session["topic"], 'Neighborhood party ($600 cap, "no list")')
+        self.assertEqual(session["goal"], "Keep it under $600 with $0 software & 'opt-in' cards")
+        self.assertEqual(session["mode"], "partner")
+        self.assertEqual(session["entries"], 4)
+
+        fields, _ = ideas.read(Path(session["ideas"]))
+        self.assertEqual(fields["goal"], "Keep it under $600 with $0 software & 'opt-in' cards")
+        self.assertEqual(
+            entries(self.log),
+            [
+                "- (technique) started The $0 Mandate",
+                '- (idea by user) Spend $100 on bakery flights, $200 on "pair" coffee vouchers',
+                "- (idea by coach) Keep `$HOME` and $(id) literal",
+                "- (idea by coach) Line one line two — $0 cost",
+            ],
+        )
+
+    def test_json_input_stdin_supports_single_object_and_cli_defaults(self):
+        code, _, err = run(
+            "start",
+            "--folder",
+            str(self.folder),
+            "--input",
+            "-",
+            stdin_text=json.dumps({"topic": "Budget $600", "mode": "facilitator"}),
+        )
+        self.assertEqual(code, 0, err)
+        code, data, err = run(
+            "add",
+            "--folder",
+            str(self.folder),
+            "--type",
+            "idea",
+            "--by",
+            "user",
+            "--input",
+            "-",
+            stdin_text=json.dumps({"text": "Use $0 signage and 'borrow' cards"}),
+        )
+        self.assertEqual((code, data["entries"]), (0, 1), err)
+        code, data, err = run(
+            "set",
+            "--folder",
+            str(self.folder),
+            "--input",
+            "-",
+            stdin_text=json.dumps({"key": "status", "value": "complete"}),
+        )
+        self.assertEqual((code, data["status"]), (0, "complete"), err)
+        self.assertEqual(entries(self.log), ["- (idea by user) Use $0 signage and 'borrow' cards"])
+
+    def test_posix_quoted_heredoc_survives_shell_dollar_expansion(self):
+        if sys.platform == "win32":
+            self.skipTest("POSIX sh heredoc test")
+        py = sys.executable
+        cmd = f"""
+"{py}" "{SCRIPT}" start --folder "{self.folder}" --input - <<'EOF'
+{{"topic": "60-person party", "goal": "$600 all-in, $0 software, 'opt-in' only", "mode": "facilitator"}}
+EOF
+"{py}" "{SCRIPT}" add --folder "{self.folder}" --input - <<'EOF'
+[
+  {{"type": "technique", "text": "started The $0 Mandate"}},
+  {{"type": "idea", "by": "user", "text": "Split $100 bakery + $200 vouchers; keep $HOME and `cmd` literal"}}
+]
+EOF
+"""
+        proc = subprocess.run(["/bin/sh", "-e", "-c", cmd], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        fields, _ = ideas.read(self.log)
+        self.assertEqual(fields["goal"], "$600 all-in, $0 software, 'opt-in' only")
+        self.assertEqual(
+            entries(self.log),
+            [
+                "- (technique) started The $0 Mandate",
+                "- (idea by user) Split $100 bakery + $200 vouchers; keep $HOME and `cmd` literal",
+            ],
+        )
+
+    def test_json_input_rejects_invalid_payloads_with_exit_2(self):
+        self.assertEqual(run("start", "--folder", str(self.folder), "--input", "-", stdin_text="{bad")[0], 2)
+        self.assertEqual(run("start", "--folder", str(self.folder), "--input", "-", stdin_text="[]")[0], 2)
+        self.assertEqual(run("start", "--folder", str(self.folder), "--input", "-", stdin_text="{}")[0], 2)
+        self.assertEqual(run("start", "--folder", str(self.folder), "--input", str(self.root / "missing.json"))[0], 2)
+
+        self.start()
+        self.assertEqual(run("add", "--folder", str(self.folder))[0], 2)
+        self.assertEqual(
+            run("add", "--folder", str(self.folder), "--text", "a", "--input", "-", stdin_text='{"text":"b"}')[0], 2
+        )
+        self.assertEqual(run("add", "--folder", str(self.folder), "--input", "-", stdin_text="[]")[0], 2)
+        self.assertEqual(run("add", "--folder", str(self.folder), "--input", "-", stdin_text='{"text":"   "}')[0], 2)
+        self.assertEqual(
+            run("add", "--folder", str(self.folder), "--input", "-", stdin_text='{"text":"a","texts":["b"]}')[0], 2
+        )
+        self.assertEqual(run("set", "--folder", str(self.folder))[0], 2)
+        self.assertEqual(
+            run(
+                "set",
+                "--folder",
+                str(self.folder),
+                "--key",
+                "mode",
+                "--input",
+                "-",
+                stdin_text='{"key":"a","value":"b"}',
+            )[0],
+            2,
+        )
+        self.assertEqual(
+            run("set", "--folder", str(self.folder), "--input", "-", stdin_text='{"fields":{"bad key":"x"}}')[0], 2
+        )
+
+    def test_finalize_writes_accurate_line_numbered_toc_summary_and_preserves_log(self):
+        self.start(topic="Christmas gifts for mom ($150 cap)", goal="Thoughtful gift in <1 week", mode="facilitator")
+        run(
+            "add",
+            "--folder",
+            str(self.folder),
+            "--input",
+            "-",
+            stdin_text=json.dumps(
+                [
+                    {"type": "technique", "text": "started Alien Anthropologist"},
+                    {"type": "idea", "by": "user", "text": "Whole-house Google Home audiobook handoff"},
+                    {"type": "technique", "text": "started The $0 Mandate"},
+                    {"type": "idea", "by": "coach", "text": "Framed 'Official Book Club Mascot' portrait of her dog"},
+                ]
+            ),
+        )
+        payload = {
+            "summary": "Gift mom a framed 'Official Book Club Mascot' portrait of her dog printed locally ($45 est.).",
+            "chosen": ["Locally printed framed 'Official Book Club Mascot' portrait of her dog"],
+            "secondary": ["Expand existing Google Home speakers for room-to-room audiobooks"],
+            "constraints": ["Under $150 cap", "Ready before Christmas (<1 week)", "Skip standard dog toys"],
+            "open_questions": ["Pick the best photo of her dog before printing"],
+        }
+        code, data, err = run(
+            "finalize",
+            "--folder",
+            str(self.folder),
+            "--input",
+            "-",
+            stdin_text=json.dumps(payload),
+        )
+        self.assertEqual((code, data["status"], data["entries"]), (0, "complete", 4), err)
+
+        lines = self.log.read_text(encoding="utf-8").splitlines()
+        # Every TOC line range reported in JSON and in the file must point at the exact heading line.
+        for sec in data["sections"]:
+            self.assertEqual(lines[sec["start_line"] - 1], f"## {sec['title']}")
+            self.assertIn(
+                f"[{sec['title']}](#",
+                "\n".join(lines),
+            )
+            self.assertIn(f"(lines {sec['start_line']}-{sec['end_line']})", "\n".join(lines))
+
+        # Technique markers in TOC point to exact lines in the Session Log.
+        text = self.log.read_text(encoding="utf-8")
+        for tech in ("Alien Anthropologist", "The $0 Mandate"):
+            self.assertIn(f"Technique: {tech} (line ", text)
+            marker_line = next(i + 1 for i, ln in enumerate(lines) if f"started {tech}" in ln)
+            self.assertIn(f"Technique: {tech} (line {marker_line})", text)
+
+        # Original chronological entries and dollar amounts survive verbatim; session is excluded from `open`.
+        fields, body = ideas.read(self.log)
+        self.assertEqual(fields["status"], "complete")
+        self.assertEqual(fields["topic"], "Christmas gifts for mom ($150 cap)")
+        self.assertEqual(ideas.count(body), 4)
+        self.assertIn("$150 cap", text)
+        self.assertIn("$45 est.", text)
+        self.assertEqual(run("open", "--root", str(self.root))[1]["sessions"], [])
+
+        # Reopening, appending a new entry, and re-finalizing keeps all 5 entries with zero duplication.
+        run("set", "--folder", str(self.folder), "--key", "status", "--value", "open")
+        run(
+            "add", "--folder", str(self.folder), "--type", "idea", "--by", "user", "--text", "Add a custom brass plaque"
+        )
+        code, data2, err = run(
+            "finalize",
+            "--folder",
+            str(self.folder),
+            "--input",
+            "-",
+            stdin_text=json.dumps({"summary": "Updated summary with brass plaque."}),
+        )
+        self.assertEqual((code, data2["entries"]), (0, 5), err)
+        _, body2 = ideas.read(self.log)
+        self.assertEqual(len(ideas.extract_log_entries(body2)), 5)
+        self.assertIn("Add a custom brass plaque", body2)
+
+    def test_finalize_rejects_missing_summary_with_exit_2(self):
+        self.start()
+        self.assertEqual(run("finalize", "--folder", str(self.folder), "--input", "-", stdin_text="{}")[0], 2)
+        self.assertEqual(
+            run("finalize", "--folder", str(self.folder), "--input", "-", stdin_text='{"summary":"  "}')[0], 2
+        )
 
 
 if __name__ == "__main__":

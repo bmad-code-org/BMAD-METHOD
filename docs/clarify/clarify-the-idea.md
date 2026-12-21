@@ -24,7 +24,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | You have | Talk to or run | You get |
 | --- | --- | --- |
 | A recording, transcript, thread, or pile of notes | `bmad-distill` | A clean note where every takeaway cites its exact source |
-| A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A wider set of options than you would reach alone, narrowed to the few worth keeping |
+| A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A human-led session that draws out your own ideas, follows favorites into deeper branches, and lands when you are ready |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
 | Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited factual Markdown report (and comparison matrix when comparing options) that leaves the decision to you |
@@ -58,7 +58,9 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 
 ## Generate or Pressure-Test an Idea
 
-When you are starting from a blank page, ask Mary to brainstorm or invoke `bmad-brainstorming` with your topic and goal. Choose how actively you want it to participate: Facilitator (all ideas come from you), Creative Partner (it trades ideas back and forth), or Ideate for me (it generates batches for you to judge). You can switch creative techniques, converge on finalists, and save both an interactive HTML keepsake and a short summary that later planning skills read directly.
+When you are starting from a blank page, ask Mary to brainstorm or invoke `bmad-brainstorming` with your topic and goal. It starts human-first on the first turn in Facilitator mode — naming an opening lens from the creative technique catalog and asking one open question with no setup interview or upfront menu. As you explore, it follows favorites into deeper branches, rotates to contrasting techniques every few turns when energy slows, and reminds you early on that you can steer the session anytime: ask what techniques are available (browsing categories via your tool's interactive picker or inline visual UI), tell it to rotate across specific technique groups, switch to **Creative Partner** to trade ideas, or hand the mic to the agent (**Ideate for me**) mid-session to push your seed and constraints through multiple contrasting techniques.
+
+Everything stays lean in `ideas.md` with authorship (`user` vs. `coach`) and constraints preserved. When you wrap up, `ideas.md` finalizes with a clear **Final Summary**, **Constraints & Vetoes**, **Open Questions**, and a **line-numbered table of contents** indexing each section and technique phase so downstream skills can jump straight to what they need. You can also opt into a bespoke `brainstorm.html` keepsake tailored to both your topic and techniques — with custom visuals, animations, optional Web Audio, and generated illustrations when your environment supports them.
 
 When you already have a specific idea and want to test whether it holds up, run `bmad-forge-idea` with a one- or two-sentence summary. It asks what you want from the session (clarify it, test its viability, or strengthen it) and whether it modifies an existing product, then probes one question at a time. Say "attack this," "defend this," or "switch roles" whenever you want a tougher angle. Every session finishes with a running record of rejected options and a clear verdict: Hardened, Killed, or Clarified. Killing a weak idea early saves weeks of wasted engineering.
 
