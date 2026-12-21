@@ -10,7 +10,7 @@ validated: v7.1+
 
 When you want a second opinion from another model through its command-line interface (CLI), run that check inside a subagent (an isolated child agent session with its own context window) rather than your main conversation.
 
-In BMad V7, `bmad-advanced-elicitation` already runs parallel cold-reader subagents natively for document and decision critique. Keep manual subagent isolation for external CLI reviewers such as Codex CLI or Gemini CLI so long review transcripts never crowd your main chat and only a crisp delta comes back.
+In BMad V7, `bmad-advanced-elicitation` can run independent readers in parallel for full reviews. A quick “AE” plays out a short scene in the current chat. Say “AE direct” to skip the dialogue. Keep manual subagent isolation for external CLI reviewers such as Codex CLI or Gemini CLI so long review transcripts never crowd your main chat and only a crisp delta comes back.
 
 ## Try This in Chat
 

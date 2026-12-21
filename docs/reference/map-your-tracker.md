@@ -16,7 +16,7 @@ External trackers use different names for hierarchy levels (Linear has no Epic o
 | Groups several bounded initiatives under shared portfolio outcomes | Program |
 | One product effort with its own requirements | Initiative |
 | One cohesive capability that closes when its `Done when` checks hold | Epic |
-| One unit of work a person verifies end to end, with a local result receipt | Story, bug, spike |
+| One unit of work a person verifies end to end, with a local result file | Story, bug, spike |
 
 ## What Each Level Becomes
 
@@ -60,7 +60,7 @@ Nothing syncs automatically in the background; Sofia publishes and mirrors track
 
 - By default, Sofia offers to publish the entire approved breakdown once validated (`publication = "at_inception"`). If you prefer publishing each ticket only when work starts, ask `bmad-customize` to set `bmad-agent-po` publication to `on_start` (which writes `publication = "on_start"` under `[workflow]` in `_bmad/custom/bmad-agent-po.toml`).
 - On sync, Sofia pulls status, assignee, and blocking links back into local leaf files. Stories added directly in the tracker under a published epic are imported as new entries, and conflicting descriptions are shown side by side so you choose which to keep.
-- Tracker status never overwrites local build receipt state or bypasses checkpoints, and Sofia does not push local commits to Git.
+- Tracker status never overwrites local build result file state or bypasses checkpoints, and Sofia does not push local commits to Git.
 
 Sofia publishes trees authored in BMad rather than importing pre-existing tracker epics wholesale.
 

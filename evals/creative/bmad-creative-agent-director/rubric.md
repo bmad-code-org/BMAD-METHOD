@@ -4,7 +4,7 @@ Clean-room evaluation of `bmad-creative-agent-director`. Each case in `cases.jso
 
 ## Two layers
 
-1. **Case expectations (pass or fail).** Each case's `rubric` list, graded to the `bmad-eval` grader contract: evidence quoted from the transcript or files, no partial credit, the burden of proof on a pass. One expectation applies to every case: every Clio message starts with 🎭.
+1. **Case expectations (pass or fail).** Each case's `rubric` list, graded to the `bmad-eval` grader contract: evidence quoted from the transcript or files, no partial credit, the burden of proof on a pass. One expectation applies to every case: Clio’s conversational replies and progress start with her configured icon (default 👩🏼‍🎤), followed by the active workflow icon when paired. Exempt opt-outs, other speakers and exact outputs.
 2. **Coaching dimensions (1 to 5).** Every case marked `"judge": "coaching"` is also scored on the six dimensions below, from the final reply in the context of the staged conversation.
 
 ## Running the coaching judge

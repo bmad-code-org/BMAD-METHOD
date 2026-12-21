@@ -27,6 +27,7 @@ export const REDIRECTS = {
   '/reference/agents': 'reference/skills-and-agents/',
   '/reference/commands': 'reference/skills-and-agents/',
   '/reference/core-tools': 'reference/skills-and-agents/',
+  '/reference/ingest-templates': 'clarify/clarify-the-idea/',
   '/explanation/advanced-elicitation': 'reference/skills-and-agents/',
   '/how-to/choose-a-development-path': 'start/how-bmad-works/',
   '/explanation/analysis-phase': 'clarify/clarify-the-idea/',

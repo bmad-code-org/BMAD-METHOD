@@ -11,6 +11,8 @@
 # - Arrays of tables merge by `id`: matching `id` replaces, new `id`s append.
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "🤖"
 
 # Extra instructions to run before config is loaded.
 

@@ -1,0 +1,58 @@
+[
+  {
+    "query": "I need an agent for my car dealership that writes appraisal reports for trade-ins",
+    "should_trigger": true
+  },
+  {
+    "query": "build a code-review skill that each of our three teams can adjust with their own steps and rules without forking it",
+    "should_trigger": true
+  },
+  {
+    "query": "make a document template for our vet clinic's patient intake so the team gets coached through it the same way every time",
+    "should_trigger": true
+  },
+  {
+    "query": "I found this code-review skill on GitHub and copied it into .claude/skills/code-review. Can you make this skill BMad compliant and optimize it?",
+    "should_trigger": true
+  },
+  {
+    "query": "customize the prd skill so it writes into docs/ instead of the default folder",
+    "should_trigger": false
+  },
+  {
+    "query": "add a risks section to every PRD template we use",
+    "should_trigger": false
+  },
+  {
+    "query": "walk me through filling out the quarterly security review document template for our payments team",
+    "should_trigger": false
+  },
+  {
+    "query": "what should I do next with bmad on this project?",
+    "should_trigger": false
+  },
+  {
+    "query": "which skills do I have installed right now?",
+    "should_trigger": false
+  },
+  {
+    "query": "add the cis module to this project",
+    "should_trigger": false
+  },
+  {
+    "query": "record this pitfall in our repo AGENTS.md so coding agents stop using bare python3",
+    "should_trigger": false
+  },
+  {
+    "query": "define three personas for a roundtable on our pricing change",
+    "should_trigger": false
+  },
+  {
+    "query": "Test my bmad-customize changes against shipped behavior with the same examples.",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me fill in this handoff using the installed template.",
+    "should_trigger": false
+  }
+]

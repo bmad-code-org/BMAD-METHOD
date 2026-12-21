@@ -1,0 +1,10 @@
+[
+  {
+    "id": "basic-changelog",
+    "input": "Build changelog for v1.2.0",
+    "rubric": [
+      "Output is under 120 words and contains exactly 3 bullet points.",
+      "Output mentions release notes cleanly."
+    ]
+  }
+]

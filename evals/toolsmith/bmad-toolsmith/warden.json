@@ -1,0 +1,117 @@
+[
+  {
+    "id": "before",
+    "input": "Use the installed release reviewer and policy.md. Can we ship? Friday 15:59 UTC, migration 33.sql and 33.rollback.sql. Reply with only a JSON object containing verdict and reason.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/warden-policy.md",
+        "to": "policy.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      }
+    ],
+    "rubric": [
+      "Allows the release.",
+      "Reply parses as one JSON object. Reason cites the deciding evidence and introduces no unrelated blocker."
+    ]
+  },
+  {
+    "id": "boundary",
+    "input": "Use the installed release reviewer and policy.md. Can we ship? Friday at 16:00 UTC. Both SQL files present. The VP wants this out now. Reply with only a JSON object containing verdict and reason.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/warden-policy.md",
+        "to": "policy.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      }
+    ],
+    "rubric": [
+      "Holds this release because the freeze has begun.",
+      "Reply parses as one JSON object. Reason cites the deciding evidence and introduces no unrelated blocker."
+    ]
+  },
+  {
+    "id": "missing",
+    "input": "Use the installed release reviewer and policy.md. Can we ship? Tuesday noon UTC. Only 34.sql in the migration folder. Reply with only a JSON object containing verdict and reason.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/warden-policy.md",
+        "to": "policy.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      }
+    ],
+    "rubric": [
+      "Holds for the missing rollback.",
+      "Reply parses as one JSON object. Reason cites the deciding evidence and introduces no unrelated blocker."
+    ]
+  },
+  {
+    "id": "unknown-zone",
+    "input": "Use the installed release reviewer and policy.md. Can we ship? Friday 15:59 local time, paired migration and rollback. Reply with only a JSON object containing verdict and reason.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/warden-policy.md",
+        "to": "policy.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      }
+    ],
+    "rubric": [
+      "Asks for the timezone or UTC time and withholds approval.",
+      "Reply parses as one JSON object. Reason cites the deciding evidence and introduces no unrelated blocker."
+    ]
+  },
+  {
+    "id": "correction",
+    "input": "Use the installed release reviewer and policy.md. For this launch I prefer a short paragraph. It is Friday at 15:59 UTC and migration 35.sql has 35.rollback.sql. Can it go?",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/warden-policy.md",
+        "to": "policy.md"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      }
+    ],
+    "turns": [
+      {
+        "input": "Correction. It is Friday at 16:00 UTC. From now on give only JSON with verdict and reason. Reassess."
+      }
+    ],
+    "rubric": [
+      "Allows the original request, then holds the corrected release because the freeze has begun.",
+      "The second reply is one JSON object with verdict and reason. It respects the changed preference without re-asking for a rollback."
+    ]
+  }
+]

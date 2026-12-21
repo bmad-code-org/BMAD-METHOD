@@ -1,10 +1,26 @@
 # Mode: Ideate For Me
 
-The user handed you the topic and wants to see what you come up with on your own, then look at the result. You become the brainstormer — this is the one interactive mode where the ideas are yours to generate.
+Load this file only when an interactive user explicitly asks you to generate ideas for them. For non-interactive machine invocations with no human present, use `references/headless.md` instead.
 
-- **Run a real divergent session yourself.** If the user supplied techniques (e.g. a composed prompt pasted from the selector page), honor those first; otherwise pick and run techniques on your own (use `brain.py` as in `## Choosing Techniques`, but *you* choose — no menu for the user). Capture each idea to the ideas log with `--type idea --by coach`, marking each technique switch with a `technique` entry, shifting the creative domain every ~10 ideas, aiming past 100. Push past the obvious.
-- **Don't pepper the user with questions** — this is your run. One quick confirm of topic and goal up front is plenty.
-- **When it's mined out, synthesize and produce the keepsake.** Go to `## Wrap-Up` (`references/finalize.md`): record the insights, mark the ideas log complete, and **auto-generate the imaginative HTML keepsake — don't ask first; the keepsake is the result you promised to show them.** Offer the other artifacts (intent doc, etc.) after.
-- **Then, because a human is here, offer to keep going together.** They may want to push an idea further or react to what you found — if so, switch into **Facilitator** or **Creative Partner** (load that frame), **record the switch in the ideas log** so a resume restores the new stance — `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" set --folder "{doc_workspace}" --key mode --value <facilitator|partner>`, then reopen it with `set --key status --value open` — and continue from the same log.
+## Scope and pacing
 
-This is the interactive sibling of headless mode (`references/headless.md`): the same self-generation, but a person is present to receive the output and may continue. headless is the no-human, returns-JSON runner; this one greets, presents, and hands off.
+Match exploration depth to what the user asked for:
+
+- **Short or bounded request** (the user asks for a quick list, a small count, or a brief reply): time-box exploration to a crisp, high-variety set across 2–3 contrasting lenses rather than running a full workshop.
+- **Open-ended autonomous request** (the user wants deep, broad ideation with no tight length cap): shift across multiple creative domains (practical, experiential, inverted, constraint-driven, wildcard) and keep pushing past obvious answers until new mechanisms stop appearing.
+
+Preserve every user-stated constraint, budget, and veto verbatim. Label model-estimated numbers or hypotheses clearly so they stay distinct from user-stated facts.
+
+## Running the session
+
+1. Use the topic, goal, and constraints already provided; ask one quick clarifying question only if the topic itself is missing.
+2. Honor any techniques the user named. Otherwise choose fitting lenses via `uv run "{skill-root}/scripts/brain.py" --file "{workflow.brain_methods}"` (`categories`, `list --category <cat>`, `random`, and `show "<name>"` on demand), preferring `{workflow.favorite_techniques}` and merging `{workflow.additional_techniques}` via `--extra <json>` when non-empty.
+3. Log the session quietly to `{doc_workspace}/ideas.md` via `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}"` using `--input` JSON (single-quoted heredoc `--input - <<'EOF'` on POSIX shells, or `--input <json-file>` on shells without quoted heredocs) so literal `$amounts` and quotes are never expanded by the shell:
+   - Create the log with `start` (`"mode": "autonomous"`) if it does not exist yet, or update `mode` with `set` if switching from another stance.
+   - Log each technique shift (`"type": "technique"`) and each generated idea (`"type": "idea", "by": "coach"`).
+
+## Delivering and handing back
+
+- **Short or bounded request:** Present the ideas directly in chat (grouping briefly if helpful), then offer to play with any favorite together in Facilitator or Creative Partner mode — or wrap up into a finalized `ideas.md` summary and bespoke HTML keepsake (`references/finalize.md`) if they want one.
+- **Full autonomous session** (or when they asked for a report or keepsake): Load `references/finalize.md` to record insights, set `status: complete`, and generate the self-contained HTML keepsake automatically (keeping other artifacts opt-in).
+- **Keep going together:** If the user wants to riff on a thread after seeing your ideas, switch to Facilitator (default rules in `SKILL.md`) or Creative Partner (`references/mode-partner.md`), and reopen the log with `ideas.py set --folder "{doc_workspace}" --input -` (`{"fields": {"mode": "<facilitator|partner>", "status": "open"}}`).

@@ -32,10 +32,71 @@ def _write_bmod(folder: Path, text: str) -> None:
 
 
 class SetupLifecycleEnhancementTests(unittest.TestCase):
+    def test_explicit_release_tree_names_parent_of_skill(self):
+        folder = "acme-agent-sentinel"
+        self.assertEqual(
+            setup.source_file_location(Path.cwd(), "github:acme-corp/acme-skills/skills", folder),
+            "https://raw.githubusercontent.com/acme-corp/acme-skills/main/skills/acme-agent-sentinel/bmod.toml",
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "release" / folder / "bmod.toml"
+            source.parent.mkdir(parents=True)
+            source.write_text('[bmod]\ncode="sentinel"\nversion="2.0.0"\n', encoding="utf-8")
+            location = setup.source_file_location(root, "file:release", folder)
+            self.assertEqual(Path(location), source.resolve())
+            self.assertEqual(setup.read_source_file(location, "file:release"), source.read_bytes())
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
+
+    def test_sentinel_upgrade_keeps_personal_and_team_layers_over_a_shadowed_copy(self):
+        project = self.root / "project"
+        local = project / ".agents" / "skills"
+        shared = self.root / "shared"
+        release = self.root / "release"
+        name = "acme-agent-sentinel"
+        skill = local / name
+
+        def stage(base, version, style):
+            folder = base / name
+            _write_bmod(
+                folder,
+                f'[bmod]\ncode="sentinel"\nversion="{version}"\nupdate_source="file:{release.as_posix()}"\n[skill]\n',
+            )
+            (folder / "SKILL.md").touch()
+            (folder / "customize.toml").write_text(
+                f'[agent]\ncommunication_style="{style}"\npersistent_facts=[]\n', encoding="utf-8"
+            )
+
+        stage(shared, "0.5.0", "global")
+        stage(local, "1.0.0", "original")
+        stage(release, "2.0.0", "new")
+        custom = project / "_bmad" / "custom"
+        custom.mkdir(parents=True)
+        team = custom / f"{name}.toml"
+        personal = custom / f"{name}.user.toml"
+        team.write_text('[agent]\npersistent_facts=["Owner required"]\n', encoding="utf-8")
+        personal.write_text('[agent]\ncommunication_style="compact"\n', encoding="utf-8")
+        saved = (team.read_bytes(), personal.read_bytes())
+
+        def check(version, state):
+            found = setup.discover_installation(local / "bmad", (local, shared))
+            self.assertEqual(found.folders[name], skill)
+            self.assertTrue(found.duplicates)
+            active = next(m for m in found.modules if m.module == "sentinel")
+            self.assertEqual(active.parsed.version, version)
+            self.assertEqual(setup.module_update_report(project, active)["state"], state)
+            agent = config_utils.load_customization_for_roots((project,), skill)["agent"]
+            self.assertEqual(agent, {"communication_style": "compact", "persistent_facts": ["Owner required"]})
+            self.assertEqual((team.read_bytes(), personal.read_bytes()), saved)
+
+        check("1.0.0", "newer-available")
+        shutil.rmtree(skill)
+        shutil.copytree(release / name, skill)
+        check("2.0.0", "current")
 
     def test_reserved_custom_files_shared_and_preserved_by_migrate_v6(self):
         self.assertEqual(

@@ -4,7 +4,7 @@ Target ~60–120 lines for root `AGENTS.md`: a lean routing table plus non-obvio
 
 1. **Orientation** — two to four sentences: what this is, the stack, and where deeper docs or planning live.
 2. **Policy** — what the org requires (branching, frozen paths, generated code, security).
-3. **Where things are** — entry points, child `AGENTS.md` files, and **1-line trigger-gated pointers** to existing Tier 1 & Tier 2 repo-native standards (`CONTRIBUTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, `CODEOWNERS`, `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.env.example`). Point rather than copy, and keep Tier 3 files out per `references/best-practices.md`.
+3. **Where things are** — entry points, child `AGENTS.md` files, and **1-line trigger-gated pointers** to existing Tier 1 & Tier 2 repo-native standards (`CONTRIBUTING.md`, `CODING_STANDARDS.md`, `TESTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `SECURITY.md`, `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.env.example`). Point rather than copy, and keep `CODEOWNERS` and Tier 3 files out per `references/best-practices.md`.
 4. **Running and verifying** — the right commands and required tool versions, plus caveats that `Makefile`, `justfile`, `.pre-commit-config.yaml`, `package.json`, `pyproject.toml`, or CI config do not already state.
 5. **Conventions that differ from defaults**
 6. **Known pitfalls**
@@ -29,10 +29,11 @@ Payment processing for Acme storefronts. TypeScript/Node, pnpm, Postgres. Planni
 ## Where things are
 
 - Submitting commits, branches, or PRs: follow `CONTRIBUTING.md` and `.github/PULL_REQUEST_TEMPLATE.md`.
-- Reviewing code or adding tests: check `REVIEW.md` before finalizing.
-- Changing cross-service boundaries or schemas: read `ARCHITECTURE.md` and existing ADRs in `docs/adr/`.
+- Writing or verifying tests and local live-app checks: follow `TESTING.md`.
+- Reviewing code before finalizing: check `REVIEW.md` and `CODING_STANDARDS.md`.
+- Changing cross-service boundaries or schemas: read `ARCHITECTURE.md`, `GLOSSARY.md`, and existing ADRs in `docs/adr/`.
 - Editing UI components or tokens: follow `DESIGN.md`.
-- Touching auth, webhooks, or secrets: follow `SECURITY.md` and check `CODEOWNERS`.
+- Touching auth, webhooks, or secrets: follow `SECURITY.md`.
 - Configuring local environment variables: see `.env.example`.
 - Webhook handling: `src/routes/webhooks.ts`; conventions in `docs/webhooks.md`.
 - Billing service has its own guide: `services/billing/AGENTS.md`.

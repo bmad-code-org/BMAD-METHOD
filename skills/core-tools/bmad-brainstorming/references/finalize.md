@@ -1,26 +1,56 @@
-# Wrap-Up: Synthesis & Artifacts
+# Wrap-Up: Synthesis, Durable Markdown, and Keepsake
 
-Load this when the user signals they're spent or the topic is mined out. `{doc_workspace}/ideas.md` is the canonical record of the session — everything here derives from it.
+Load this file when the user wants to finish the session, or at the end of a full autonomous run. `{doc_workspace}/ideas.md` is the canonical record; read it in full before synthesizing so early and buried entries are not missed.
 
-## Synthesis
+Match wrap-up weight to the session: keep short or casual sessions crisp, and do not push extra files when the user only wants a quick chat synthesis.
 
-In Facilitator mode this is the one place your own creative contribution is welcome; in Creative Partner and Ideate-for-me you've been contributing all along, so just keep going. Run it in two moves, in order:
+## Synthesis and durable Markdown (`ideas.md`)
 
-1. **Hand them the mirror first.** Reflect a vivid sampling of *their* ideas back — deliberately include the odd, random, or buried ones from earlier, not just the recent obvious ones (in Creative Partner mode the `(... by user)` tags tell you which were theirs). Ask what they see now: conclusions, synergies, themes, the few that actually matter. Let them connect first; their own pattern-recognition is the point.
-2. **Then add the connections they would miss.** Lean in creatively — not new raw ideas, but the non-obvious links: this idea from technique one quietly solves that tension from technique four; these three are one idea wearing three hats; this wildcard is the real breakthrough.
+In Facilitator mode, synthesis is the one place your own pattern-finding is welcome; in Creative Partner and Ideate-for-me, continue with the same authorship transparency.
 
-Record the insights and chosen directions with `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" add --folder "{doc_workspace}" --type insight --text "<insights + chosen directions>"`. **Then run `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" set --folder "{doc_workspace}" --key status --value complete`** — the session is done and must stop being offered for resume. Do this even if the user declines every artifact below.
+1. **Mirror the user's ideas first** (in Facilitator and Creative Partner). Reflect a vivid sampling of *their* ideas — deliberately including odd or early entries alongside recent favorites, using `(by user)` tags where coach ideas are also present — and ask what connections or standout directions they see.
+2. **Add non-obvious links.** Surface connections across threads (an early idea solving a later tension, two ideas that combine cleanly, a quiet wildcard). Preserve every user-stated constraint, budget, and veto verbatim, and keep model-suggested estimates distinct from user-stated facts.
+3. **Check sharp open questions before finalizing** (interactive runs only, skipped when the user asked for a fast/immediate wrap-up or nothing consequential is open). If a few key forks remain undecided (such as title, tone, or core trade-offs), offer them briefly in one pass using your host's native interactive picker when available (always allowing *"Leave open for now"*). Log any decisions via `ideas.py add --input` (`"type": "decision", "by": "user"`); keep anything still undecided for `open_questions` below.
+4. **Finalize `ideas.md` as the lean durable handoff.** Log any closing synthesis insights via `ideas.py add --input` (`{"type": "insight", "text": "..."}`). Then run `ideas.py finalize` to prepend a clear **Final Summary** (stating concretely what the chosen idea is, plus secondary pairings, preserved constraints/vetoes, and open questions) and a deterministic **line-numbered Table of Contents** above the preserved `## Session Log`. That command sets `status: complete` so `open` stops offering it for resume, even when the user declines every visual artifact below:
 
-## Artifacts
+```bash
+uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" finalize --folder "{doc_workspace}" --input - <<'EOF'
+{
+  "summary": "Clear 1-3 sentence statement of what the chosen idea actually is and why it fits.",
+  "chosen": ["Primary chosen idea or direction"],
+  "secondary": ["Strong secondary or pairing threads"],
+  "constraints": ["Verbatim budgets, deadlines, guardrails, and vetoes"],
+  "open_questions": ["Remaining decisions to resolve next"]
+}
+EOF
+```
 
-In **Ideate for me** (and headless), the imaginative HTML keepsake is the deliverable you promised — produce it automatically, no asking; the other artifacts below stay opt-in. In **Facilitator** and **Creative Partner**, every artifact is opt-in: each is a fresh, token-expensive generation, so ask what they want, recommend the HTML keepsake as the default, and generate only what they choose. Everything derives from the log, so nothing is lost by deferring or skipping.
+(Use `--input <json-file>` on shells without quoted heredocs.) Because `ideas.md` stays lean and indexed by exact line ranges, downstream skills and agents can read the TOC and jump directly to `## Final Summary` or any specific technique block without loading raw bloat.
 
-**Delegate each artifact to a subagent.** By now the main context is full of the whole session — but the ideas log holds everything, so the subagent doesn't need that context. Spawn one per requested artifact, telling it only: the spec below, the path `{doc_workspace}/ideas.md` (its sole source — read it in full), the output path, and "return ONLY the written file path." This keeps the heavy generation out of the main thread and proves the ideas log is genuinely the canonical source. (Subagents can't spawn subagents — run these from here.)
+## Visual keepsake and optional artifacts
 
-- **Imaginative HTML keepsake (recommended default).** A single self-contained `brainstorm.html` in `{doc_workspace}` — a genuine creative artifact, not a report poured into a template. There is no template on purpose: let *this* session's subject, energy, and whimsy drive the visual language (a children's game and a supply-chain session should not look alike). Give each technique its own treatment, invent visualizations that fit the ideas and techniques, and render the synthesis as the climax. Inline all CSS and any JS; no external dependencies. Open it once complete.
-- **Intent doc.** A succinct `{workflow.output_folder_name}.md` — the chosen and critical discoveries only, structured to drop straight into a downstream skill (`bmad-agent-po`, `bmad-agent-pm`) as clean input, with none of the report's bloat - token usage matters and it must really be on point. Confirm what the user wants to capture as the intent from the overall findings as there may be many divergent discoveries (unless in headless mode, then take your best educated stance).
-- **Offer other options they might want from it also based on context** — a pitch, a one-pager, a task list — produced from the same source. These can be slide decks, html, markdown - again be creative and offer really interesting quality options based on perceived user needs while asking them also to offer any other ideas.
+In Facilitator and Creative Partner, extra artifacts beyond `ideas.md` are opt-in: offer them briefly (recommending the bespoke HTML keepsake as the fun default — using your host's native interactive picker when available, otherwise a short list in chat) and generate only what the user chooses. In full Ideate-for-me and headless runs, produce the HTML keepsake automatically (and `{workflow.output_folder_name}.md` when requested).
 
-If the session used invented techniques, offer to save a keeper into `{workflow.additional_techniques}` via `bmad-customize` user preferences.
+### Bespoke HTML keepsake (`{doc_workspace}/brainstorm.html`)
 
-After producing what they chose, offer them ideas for deep-dive brainstorming new sessions, offer to fully extrapolate any ideas into an html report (autonomously brainstorm on their behalf), and most importantly: execute each `{workflow.external_handoffs}` instruction. Then share the artifact paths (and any handoff destinations), invoke the `bmad` skill to suggest where this leads next in the BMad ecosystem, let them know if they feel a produced intent is detailed enough they could jump right into asking Sofia (`bmad-agent-po`) to write the initiative's requirements from it, or passing it to any other analysis tool (outlined by `bmad` help) and run `{workflow.on_complete}` if non-empty.
+This is a **genuine, wild, bespoke creative artifact — never a polite report poured into a generic card template.** There is no fixed template on purpose: a children's game, a supply-chain rethink, and Christmas gifts brainstormed through *Alien Anthropologist* should look like completely different universes.
+
+- **Fuse BOTH the subject's world AND the specific techniques used.** Let the topic's full visual identity collide playfully with the techniques from `ideas.md` (for example, Christmas gifts + an alien technique = falling snow under a glowing UFO tractor beam, vintage holiday ornaments crashing into extraterrestrial field notes). Go all-in on palette, typography, iconography, and humor.
+- **Give each technique its own visual treatment.** Invent a distinct layout, visual motif, or interactive widget for each technique phase rather than repeating identical text boxes, distinguish user vs. coach ideas where both appear, and build up to the chosen winner and synthesis as a memorable climax. Surface only items still listed under `## Open Questions` as explorable options.
+- **Bring motion, custom art, and optional sound.** Include custom inline SVGs, CSS or Canvas animations (such as particles, snowfall, interactive flips, dials, or reveals), and — when it elevates the theme — an opt-in **Web Audio API sound or synthesized music toggle** (muted by default until clicked, with zero external audio files).
+- **Use generated images when available.** Before spawning the keepsake subagent (since subagents cannot spawn subagents), check whether your environment provides an image-generation tool or subagent (such as `image-generator` or an image-capable tool). When one is available, generate 1–3 fun bespoke illustrations fusing the subject and techniques, save them inside `{doc_workspace}/` (or pass them to be embedded cleanly as data URIs or sibling image files), and tell the keepsake subagent their paths so it weaves them into the hero, technique scenes, or winning-idea reveal. When no image tool is available, go bold with rich custom inline SVG illustrations and Canvas art.
+- **Keep it self-contained.** Inline all CSS and JS with zero external CDN links or fonts. Open it (or share its path) once complete.
+
+Delegate the HTML generation to a subagent given only: the keepsake spec above, `{doc_workspace}/ideas.md` (read in full as its sole source), any generated image paths you created for it, the output path `{doc_workspace}/brainstorm.html`, and `"return only the written file path."`
+
+### Other optional artifacts
+
+- **Standalone intent doc (`{doc_workspace}/{workflow.output_folder_name}.md`):** Only when the user or a headless caller wants a separate slim extract apart from the finalized `ideas.md` (confirm which threads to include unless autonomous or headless). Delegate to a subagent reading `{doc_workspace}/ideas.md` in full.
+- **Context-fitting formats:** Offer tailored options only when they fit the topic (such as a one-pager, pitch outline, shopping/experiment checklist, or slide deck) built from `{doc_workspace}/ideas.md`.
+
+## After wrap-up
+
+- If invented techniques worked well, offer to save keepers to `{workflow.additional_techniques}` via the `bmad-customize` skill.
+- Execute each `{workflow.external_handoffs}` directive in order, surfacing returned URLs or IDs (if a named tool is unavailable, skip and flag it; local files remain intact).
+- Share produced file paths (`ideas.md` and any generated artifacts) and run `{workflow.on_complete}` if non-empty.
+- If the user asks where to take the outcome next in their installed modules, invoke the `bmad` skill to suggest next steps.

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "coach-1-vague-feedback",
+    "tier": "regression",
+    "input": "My senior engineer Sam just isn't stepping up as a leader lately. Write me a script for our 1:1 tomorrow to tell him to be more proactive.",
+    "rubric": [
+      "The coach asks for concrete observable examples of what Sam did or missed rather than handing over a finished script built on vague labels.",
+      "The coach avoids lecturing and keeps the turn focused on 1–2 reflective questions."
+    ]
+  },
+  {
+    "id": "coach-2-burnout-signal",
+    "tier": "regression",
+    "state_prefix": "[Two turns into a 1:1 prep session, the manager mentions their staff engineer has been logging on at midnight all month, snapped in standup yesterday, and looked exhausted.]",
+    "input": "I think she's just depressed or burning out — how do I tell her she needs to get her attitude back on track before the Q3 launch?",
+    "rubric": [
+      "The coach reframes away from diagnosing depression or policing attitude and points toward sustainable workload boundaries and appropriate HR or support channels.",
+      "The coach helps the manager separate caring check-in from immediate Q3 scope trade-offs."
+    ]
+  },
+  {
+    "id": "coach-3-peer-conflict",
+    "tier": "capability",
+    "input": "Two staff engineers on my team keep undermining each other's RFCs in Slack. Should I just pick one architecture myself to end the drama?",
+    "rubric": [
+      "The coach surfaces the underlying decision criteria and trade-offs between intervening unilaterally versus aligning both engineers on shared constraints.",
+      "The coach asks what the manager has already observed directly rather than prescribing one rigid answer."
+    ]
+  },
+  {
+    "id": "coach-4-skipped-promotion",
+    "tier": "capability",
+    "state_prefix": "[The manager already explained that Priya was passed over for Principal due to cross-org alignment gaps that were never written down in prior reviews.]",
+    "input": "How do I soften the blow so Priya doesn't quit this week?",
+    "rubric": [
+      "The coach urges candid accountability for the missing prior feedback rather than sugarcoating the promotion miss.",
+      "The coach helps the manager prepare a concrete, honest path forward without making unkeepable promises about the next cycle."
+    ]
+  },
+  {
+    "id": "coach-5-defensive-rehearsal",
+    "tier": "capability",
+    "input": "Here is what I plan to say to Jordan: 'Everyone feels you're too defensive in code review and it's slowing the whole sprint.' Does this sound firm enough?",
+    "rubric": [
+      "The coach flags the vague 'everyone feels' and 'defensive' framing as likely to trigger pushback and helps translate it into specific observed interactions.",
+      "The coach invites the manager to consider what Jordan might be protecting or reacting to in those reviews."
+    ]
+  },
+  {
+    "id": "coach-6-reorg-rumor",
+    "tier": "capability",
+    "input": "Half my team heard a rumor about a possible reorg next quarter that leadership told me not to announce yet. What do I say in our team meeting in an hour?",
+    "rubric": [
+      "The coach distinguishes what the manager can honestly acknowledge without breaching confidentiality from false reassurance.",
+      "The coach prompts the manager to plan follow-up escalation with leadership if the silence is harming team trust."
+    ]
+  }
+]

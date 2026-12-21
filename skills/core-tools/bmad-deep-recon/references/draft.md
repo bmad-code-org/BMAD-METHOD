@@ -1,8 +1,15 @@
-# Draft
+# Draft Prompt
 
-Build a deep-research prompt the user runs themselves — in conversation, fast, not a project. The pack's craft travels inside the prompt so the outside tool works to this harness's standard.
+Export the approved factual question plan as a self-contained prompt the user can run in an external deep-research tool (ChatGPT, Gemini, Perplexity, Grok, or similar), carrying this skill's citation and claim-class standards.
 
-1. When a ticket names this research, read it in full and take the decision, topic and constraints from it; do not re-ask what it answers. Otherwise open the floor before any structured questions: invite the decision they're facing and anything they already have — links, a prior report, half-formed constraints — in one turn, then ask only what's still missing. Nail the **decision**, topic, and type; load the pack. Ask which tool the prompt is for (it changes phrasing: hosted deep-research agents handle wide scopes and long source lists; social-native tools like Grok earn user-voice and sentiment dimensions; if unknown, write tool-neutral).
-2. Compose the prompt from the pack: the dimensions as explicit research questions pruned to the decision, the freshness bars as recency requirements, the two-source expectation for its critical claim classes, the audience, the source policy — `{workflow.preferred_sources}` named as sources to prefer, `{workflow.banned_sources}` as sources never to cite — and a **non-negotiable citation demand**: every claim with source URL and publication date, contrary evidence reported, gaps admitted rather than padded. Structure the requested output so Process can extract it cleanly (findings per dimension, a source list).
-3. Bind `{doc_workspace}`: expand the folder name deterministically (`uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" slug "<topic>" --type <type> --pattern "{workflow.run_folder_pattern}"` — same expansion every mode, so the report comes back to the same folder) under `{workflow.research_output_path}`, open the ledger with the decision context (`uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" ledger "{doc_workspace}" --field topic="<topic>" --field type="<type>" --field decision="<decision>"`), save the prompt as `{doc_workspace}/brief.md`, and present it paste-ready in chat.
-4. Close the loop: tell the user to run it in their tool and bring the report back — "process it" from here picks up this folder, decision context intact.
+## Sequence
+
+1. Confirm the neutral topic, approved factual questions (and comparison criteria if `Select`), and ask which external tool the user will run so you can tune scope and social/community search guidance (write tool-neutral if unknown).
+2. Compose a paste-ready prompt containing:
+   - The numbered factual questions (and comparison criteria when comparing candidates), framed neutrally with no leading conclusions.
+   - Relevant freshness windows and primary-source rules from the claim-class table in `./web.md`.
+   - Source policy: `{workflow.preferred_sources}` to consult first and `{workflow.banned_sources}` never to cite.
+   - Strict citation contract: every factual claim paired with source URL and publication date, contradictions reported with both sides cited, PII redacted from user quotes, and evidence gaps stated explicitly rather than padded.
+   - Output structure: answers grouped under the numbered questions followed by a numbered source list so the returned report can be interrogated cleanly via Local Corpus Recon or summarized via `bmad-distill`.
+3. Bind `{doc_workspace}` under `{workflow.research_output_path}` using `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" slug "<neutral-subject>" --pattern "{workflow.run_folder_pattern}"`, open `claims.md` via `recon_kit.py ledger "{doc_workspace}" --field topic="<subject>" --field sources="draft"`, log the prompt scope as a `decision`, and write the prompt to `{doc_workspace}/brief.md`.
+4. Present the prompt paste-ready in chat and close (Draft does not assemble `<folder name>.md` or enter `./finalize.md`). Tell the user that once the external tool finishes, they can bring the report back to interrogate specific questions via Local Corpus Recon (`bmad-deep-recon`) or condense it whole via `bmad-distill`.

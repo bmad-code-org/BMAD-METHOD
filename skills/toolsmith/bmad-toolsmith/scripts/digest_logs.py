@@ -27,6 +27,7 @@ Exit 0 when at least one supported session log was digested, 1 when none could b
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import re
@@ -73,11 +74,19 @@ def parse_since(raw: str | None) -> date | None:
         raise ValueError(f"invalid --since date {raw!r}; expected YYYY-MM-DD") from exc
 
 
-def _safe_resolve(path: Path) -> Path | None:
+def _safe_resolve(path: Path) -> tuple[Path | None, str | None]:
+    """Strictly resolve `path`; return (resolved, None) or (None, error_reason)."""
     try:
-        return path.resolve()
-    except (OSError, RuntimeError):
-        return None
+        return path.resolve(strict=True), None
+    except FileNotFoundError:
+        if path.is_symlink():
+            return None, "broken symlink (target does not exist)"
+        return None, "path does not exist"
+    except (OSError, RuntimeError) as exc:
+        eloop = getattr(errno, "ELOOP", None)
+        if (eloop is not None and getattr(exc, "errno", None) == eloop) or isinstance(exc, RuntimeError):
+            return None, "cannot resolve path (symlink loop)"
+        return None, f"cannot resolve path ({exc})"
 
 
 def collect_files(inputs: list[Path]) -> tuple[list[Path], list[dict]]:
@@ -86,14 +95,17 @@ def collect_files(inputs: list[Path]) -> tuple[list[Path], list[dict]]:
     seen: set[Path] = set()
     for raw in inputs:
         path = raw.expanduser()
-        if not path.exists():
-            unsupported.append({"path": str(raw), "reason": "path does not exist"})
-            continue
-        resolved = _safe_resolve(path)
+        is_link = path.is_symlink()
+        resolved, err = _safe_resolve(path)
         if resolved is None:
-            unsupported.append({"path": path.as_posix(), "reason": "cannot resolve path (symlink loop or OS error)"})
+            if not is_link and err == "path does not exist":
+                unsupported.append({"path": str(raw), "reason": "path does not exist"})
+            else:
+                unsupported.append(
+                    {"path": path.as_posix(), "reason": err or "cannot resolve path (symlink loop or OS error)"}
+                )
             continue
-        if path.is_file():
+        if resolved.is_file():
             if resolved not in seen:
                 seen.add(resolved)
                 if path.suffix.lower() == ".jsonl":
@@ -102,18 +114,40 @@ def collect_files(inputs: list[Path]) -> tuple[list[Path], list[dict]]:
                     unsupported.append(
                         {"path": path.as_posix(), "reason": f"unsupported extension {path.suffix or '(none)'}"}
                     )
-        elif path.is_dir():
+        elif resolved.is_dir():
             for dirpath, dirnames, filenames in os.walk(path):
                 dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
                 for fname in sorted(filenames):
                     child = Path(dirpath) / fname
-                    if not child.is_file():
-                        continue
-                    child_resolved = _safe_resolve(child)
-                    if child_resolved is None:
-                        unsupported.append(
-                            {"path": child.as_posix(), "reason": "cannot resolve path (symlink loop or OS error)"}
-                        )
+                    if child.is_symlink():
+                        child_resolved, child_err = _safe_resolve(child)
+                        if child_resolved is None:
+                            suffix = child.suffix.lower()
+                            if (
+                                suffix == ".jsonl"
+                                or suffix in UNSUPPORTED_LOG_SUFFIXES
+                                or "symlink loop" in (child_err or "")
+                            ):
+                                unsupported.append(
+                                    {
+                                        "path": child.as_posix(),
+                                        "reason": child_err or "cannot resolve path (symlink loop or OS error)",
+                                    }
+                                )
+                            continue
+                    else:
+                        if not child.is_file():
+                            continue
+                        child_resolved, child_err = _safe_resolve(child)
+                        if child_resolved is None:
+                            unsupported.append(
+                                {
+                                    "path": child.as_posix(),
+                                    "reason": child_err or "cannot resolve path (symlink loop or OS error)",
+                                }
+                            )
+                            continue
+                    if not child_resolved.is_file():
                         continue
                     if child_resolved in seen:
                         continue

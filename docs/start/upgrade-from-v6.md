@@ -44,7 +44,7 @@ v6 planned every epic and story up front. v7 keeps what you decide in one ticket
 | BMad Builder (`bmad-agent-builder`, `bmad-workflow-builder`, `bmad-module-builder`, `bmad-eval-runner`) | [Toolsmith](../toolsmith/toolsmith.md): Smithy (`bmad-toolsmith`) and `bmad-eval` |
 | Creative Intelligence Suite (`bmad-cis-*`) | [Creative](../creative/creative.md): Clio (`bmad-creative-agent-director`) |
 
-`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, and `bmad-customize` keep their names, and several of them were rebuilt. `bmad setup` flags incompatible overrides on installed skills via `custom_incompatible` (undeclared keys or invalid values that prevent a skill from starting); update or remove them with `bmad-customize`. If you have older `_bmad/custom/bmad-build*.toml` overrides, `bmad-agent-dev` does not read them — transfer compatible settings (`workflow.review`, `workflow.on_complete`, `agent.persistent_facts`, `agent.activation_steps_*`) into `_bmad/custom/bmad-agent-dev.toml` with `bmad-customize`.
+`bmad-brainstorming`, `bmad-party-mode`, `bmad-advanced-elicitation`, `bmad-code-review`, `bmad-retrospective`, and `bmad-customize` keep their names, and several of them were rebuilt. `bmad setup` flags incompatible overrides on installed skills via `custom_incompatible` (undeclared keys or invalid values that prevent a skill from starting); update or remove them with `bmad-customize`. If you have older `_bmad/custom/bmad-build*.toml` overrides, `bmad-agent-dev` does not read them — transfer compatible settings into `_bmad/custom/bmad-agent-dev.toml` with `bmad-customize` (`workflow.review`, mapping legacy `quick`/`thorough` to `low`/`medium`/`high`, `workflow.on_complete`, and moving legacy `workflow.persistent_facts` and `workflow.activation_steps_*` to `agent.persistent_facts` and `agent.activation_steps_*`).
 
 ## Choose Your Path
 
@@ -118,10 +118,10 @@ For v6.0 to v6.4 projects (or when you do not need to carry forward old sprint f
 
 1. Commit or archive your existing `_bmad/` and `_bmad-output/` folders so you keep a reference copy, then remove `_bmad/` from the project.
 2. Install v7 with `npx bmad-method` and run `/bmad setup`, as described in [Install BMad](./install-bmad.md).
-3. Run `bmad-project-context` to record repository rules in `AGENTS.md`, and use `bmad-ingest` on any v6 specs or notes you want v7 planning agents to reference.
+3. Run `bmad-project-context` to record repository rules in `AGENTS.md`, and use `bmad-distill` on any v6 specs or notes you want v7 planning agents to reference.
 
 ## Tips
 
-- Customizations that replaced agent menu items by two-letter code no longer match, because v7 agents have no menu codes. Rewrite them with `bmad-customize`.
-- An override that still sets `review_layers` stops the skill from starting (and `quick_lenses` / `thorough_lenses` apply only to `bmad-code-review`). In v7, `workflow.review` selects the mode (`"quick"`, `"thorough"`, `"cross-model"`, or `"none"` on `bmad-agent-dev`; `"quick"` or `"thorough"` on `bmad-code-review`), while custom review instructions on `bmad-agent-dev` go in `workflow.extra_review_lenses` (or rewrite them with `bmad-customize`).
+- Customizations that replaced agent menu items by two-letter code no longer match, because v7 agents replaced v6's two-letter codes with descriptive uppercase codes (such as `BUILD`, `ORCHESTRATE`, `DEBUG`, or `SPEC`) or plain-English routing. Rewrite them with `bmad-customize`.
+- Ask `bmad-customize` to replace obsolete `review_layers`, `quick_lenses`, or `thorough_lenses` settings before running the affected skill. Both Amelia and standalone review use `workflow.review` and `workflow.review_levels`. See [Update review settings from 7.2](../build/review-a-change.md#update-review-settings-from-72) for standalone aliases and reviewer overrides.
 - If you built a module with BMad Builder, convert it with [Migrate an Old Module](../toolsmith/migrate-an-old-module.md).

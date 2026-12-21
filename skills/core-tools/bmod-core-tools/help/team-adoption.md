@@ -19,7 +19,7 @@ Teams share conventions through committed files under `{project-root}/_bmad/cust
 | Every workflow one agent runs | `_bmad/custom/<agent-skill>.toml` via `bmad-customize` | Yes |
 | One workflow skill | `_bmad/custom/<workflow-skill>.toml` via `bmad-customize` | Yes |
 | Personal rules, overrides, or central settings | `_bmad/custom/rules.user.toml`, `<skill>.user.toml`, or `config.user.toml` | No |
-| Shared document templates / extensions | `_bmad/custom/facilitate-templates/` or `_bmad/custom/ingest-templates/` | Yes |
+| Shared document templates / extensions | `_bmad/custom/facilitate-templates/` | Yes |
 | Team knowledge & external sources | `_bmad/custom/knowledge/*.md` or `[core.knowledge_sources.<id>]` in `_bmad/custom/config.toml` | Yes (`config.user.toml`: No) |
 
 ## What teams configure most often

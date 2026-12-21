@@ -3,6 +3,7 @@
 renamed = [{ from = "bmad-help", to = "bmad" }]
 removed = [
   "bmad-distillator",
+  "bmad-ingest",
   "bmad-index-docs",
   "bmad-init",
   "bmad-shard-doc",

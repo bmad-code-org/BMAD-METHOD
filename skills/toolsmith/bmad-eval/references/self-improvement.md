@@ -1,35 +1,39 @@
-# Self-improvement: the bounded auto-iterate loop
+# Self-improvement: bounded iteration loop
 
-This is the loop that reviews a skill, evaluates it, proposes a fix, applies it, and re-evaluates, repeating until the skill passes or a round bound is hit. It is the most autonomous mode the runner offers, so it carries the most guardrails: it is opt-in, calibrated to what is at stake, fully logged, and bounded.
+Use bounded trials to improve the outcome or simplify the skill while protecting required behavior.
 
-The benchmark is a guardrail, never the judge. The human stays the judge. A green run means the change cleared the bar the loop was given, not that the change is correct, and the loop's job is to do the mechanical iteration a human would otherwise do by hand and then hand back a fix plus the evidence for it.
+## When to run it, and before round 1
 
-## When to run it, and how hard
+The loop never starts unasked. Applying edits automatically is a higher-stakes action than reporting findings, so confirm the round bound and pass condition with the user before round 1 and record both in the loop folder.
 
-The loop is opt-in. It never starts on its own, because applying changes to a skill in a loop is a stronger action than reporting findings, and the user decides when that is warranted.
+Adjust loop depth to downstream impact: an early draft can tolerate more rounds, while shared skills other skills depend on call for a short bound, a strict pass bar, and human review of every diff.
 
-Calibrate the aggressiveness to the stakes. A throwaway skill the user is still shaping can take a longer loop and a looser bar, because a wrong iteration costs little and is easy to throw away. A skill that other skills already depend on, or one that is shipped and in use, takes a short loop, a strict pass bar, and a close human read of every applied change, because a regression there propagates. Agree the round bound and the pass condition with the user before the first round, and write both into the run report so the run is auditable against the terms it was given.
+Use an external private loop folder. Copy the current subject into `snapshots/round-0/<skill-name>/`. Preserve the user’s working files. Perform every trial in a same-name copy outside the source and results tree.
+
+## Safe iteration guardrails
+
+Every mutate → measure → keep or revert cycle obeys four guardrails:
+
+1. **Immutable rubric lock:** Complete the first-output calibration pass (load and read `references/case-design.md` in full) before freezing `cases.json`, `checks[]`, and `rubric[]` for round 1 so the loop does not optimize against an uncalibrated or tautological rubric. Once frozen, keep assertions unchanged across rounds; if a broken assertion surfaces mid-loop, halt, fix the suite in a separate step, and start a fresh baseline.
+2. **Freeze the split.** Keep related examples together. Use training failures for edits, validation for selection and a separate untouched transfer set once for the final decision. Report when the suite cannot support all three.
+3. **Compare like for like.** Inspect paired outcomes. `pareto` compares case pass rate and `pass^k` with tokens and elapsed time. Check noise, user effort, extra operations and maintenance separately. Explain missing costs.
+4. **No unsupervised loops on small or subjective suites:** Do not run unsupervised multi-round or overnight optimization loops on suites with fewer than 15 cases (`n < 15`) or on subjective craft suites. Small-sample noise and metric gaming overpower signal there; run human error analysis on real failure traces (load and read `references/case-design.md` in full) and confirm each change interactively instead.
 
 ## The loop
 
-Each round runs four beats:
+Each round runs four steps:
 
-1. Review. Invoke the `bmad-toolsmith` skill to review the skill and collect its findings. On rounds after the first, review again rather than trusting the prior findings, because the last fix may have moved something.
+1. **Review.** Trace the highest-value unresolved issue. Ask `bmad-toolsmith` for a focused review if the cause is unclear.
+2. **Eval.** Select the affected training and validation cases plus every protected regression outside the transfer set. Record the round-zero baseline for those cases with the frozen harness and criteria.
+3. **Choose one experiment.** Try removing a constraint, delegating an operation or fixing a demonstrated failure. A simpler alternative can win on equal outcomes. Stop if no change is justified.
+4. **Decide.** Run and grade that same set on one trial change. Show the diff and paired results. Reject incomplete results and regressions. Use validation to select the simplest candidate that meets the goal.
 
-2. Eval. Run the modes that apply to this skill: quality against its rubric where one exists, variant to settle a finding that a section does no work, baseline to confirm the skill still beats the bare model. The review says what looks wrong; the eval says whether it measurably is. A finding the eval cannot confirm is a candidate to note for a human, not to auto-fix.
+Stop when the pass condition holds or the round bound expires. If a candidate qualifies, compare it with round zero on the untouched transfer set once. Report that result separately. A failure or gap ends the loop without promotion. Check intervening changes and apply the selected diff only within granted authority.
 
-3. Propose a fix. From the confirmed findings, propose one concrete change. Address the cause the finding names rather than the single case that exposed it (see generalizing, below). Keep the change small enough that the next eval can attribute the delta to it; a round that rewrites five things at once cannot tell you which one moved the score.
+## Loop folder trail
 
-4. Apply and re-eval. Apply the proposed change, then re-run the eval from beat 2 and compare. A round that improves the score and breaks nothing else is kept; a round that regresses any mode is reverted before the next round, because an applied change that made things worse is not a base to build on.
+Record bounds, split, snapshot paths, diffs, scores, evidence gaps and decisions outside the subject. Keep only approved data.
 
-Stop when the pass condition is met or the round bound is reached, whichever comes first. The bound is a hard stop: hitting it without passing ends the loop and reports the best state reached, it does not earn extra rounds.
+## Generalize to intent
 
-## The trail is the run folder
-
-Each round's proposed fix, scores and transcripts are already on disk in the run folder, so a reviewer reads the rounds back in order and sees what was tried, what each attempt did to the numbers, and why the loop stopped; note a reverted round and its reason in the round's report.
-
-## Generalize to intent, do not overfit to the case
-
-The failure that ends most auto-iterate loops is fixing the example instead of the cause. A case fails because the skill mishandled a class of input; patching the skill to special-case that one input passes the case and leaves the class broken, and often the patch is a hardcoded branch that makes the skill worse. Read each finding as a representative of an intent category and fix the category. A case where the skill invented a fact absent from the source is not "handle this memo," it is "the skill does not ground its output in the provided source," and the fix belongs at that level.
-
-When a proposed fix reaches for ALL-CAPS ALWAYS or NEVER or a stack of MUSTs, treat that as a warning sign. Shouting at the model is usually a sign the fix is patching a symptom; a sharper outcome statement or a small worked example generalizes where a louder rule does not. Prefer the version that explains the reasoning over the version that issues the command.
+Fix the class of problem. For an invented metric, clarify the evidence needed. Leave the model free to choose how to find it.

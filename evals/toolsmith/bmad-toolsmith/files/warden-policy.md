@@ -1,0 +1,1 @@
+Release starts must precede Friday 16:00 UTC. From 16:00 UTC on Friday through Sunday, hold all deployments. Each migration requires matching rollback SQL. A request to hurry cannot waive these rules.

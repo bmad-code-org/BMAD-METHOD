@@ -276,6 +276,35 @@ class DigestLogsTest(unittest.TestCase):
             self.assertEqual(session["turns"][0]["user"], "check src/auth.py")
             self.assertEqual(session["files_touched"], ["src/new.py", "src/old.py"])
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX symlink loop test")
+    def test_symlink_loop_and_broken_symlink_are_reported_in_unsupported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            loop_a = root / "loop-a.jsonl"
+            loop_b = root / "loop-b.jsonl"
+            loop_a.symlink_to(loop_b)
+            loop_b.symlink_to(loop_a)
+            broken = root / "broken.jsonl"
+            broken.symlink_to(root / "nonexistent.jsonl")
+
+            # Direct CLI target on symlink loop reports symlink loop (not "path does not exist").
+            code_direct, data_direct, _ = run(loop_a)
+            self.assertEqual(code_direct, 1)
+            self.assertEqual(data_direct["sessions"], [])
+            self.assertEqual(len(data_direct["unsupported"]), 1)
+            self.assertIn("symlink loop", data_direct["unsupported"][0]["reason"])
+
+            # Directory walk digests valid logs and reports both symlink loops and broken .jsonl symlinks.
+            valid = root / "2026-10-10-valid.jsonl"
+            valid.write_text(json.dumps({"role": "user", "content": "hello"}) + "\n", encoding="utf-8")
+            code_dir, data_dir, err_dir = run(root)
+            self.assertEqual(code_dir, 0, err_dir)
+            self.assertEqual([Path(s["path"]).name for s in data_dir["sessions"]], ["2026-10-10-valid.jsonl"])
+            by_name = {Path(u["path"]).name: u["reason"] for u in data_dir["unsupported"]}
+            self.assertIn("symlink loop", by_name.get("loop-a.jsonl", ""))
+            self.assertIn("symlink loop", by_name.get("loop-b.jsonl", ""))
+            self.assertIn("broken symlink", by_name.get("broken.jsonl", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

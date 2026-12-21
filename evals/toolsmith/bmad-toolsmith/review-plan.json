@@ -1,0 +1,22 @@
+{
+  "mode": "customization",
+  "skill": "bmad-toolsmith",
+  "control": {
+    "layers": "effective"
+  },
+  "candidate": {
+    "from": "control",
+    "remove": [
+      {
+        "scope": "project-personal",
+        "file": "bmad-toolsmith.user.toml",
+        "key": "workflow.review"
+      }
+    ]
+  },
+  "allow_outputs": [
+    "_bmad-output/eval-reports/*.md"
+  ],
+  "config": "config.toml",
+  "runs": 3
+}

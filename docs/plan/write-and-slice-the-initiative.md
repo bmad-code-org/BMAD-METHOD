@@ -30,7 +30,7 @@ When your input is detailed, she extracts the spec without interrogating you. Wh
 
 ### 2. Settle What She Could Not
 
-After writing or updating the spec, Sofia reports how many capabilities or requirements she captured, which companion documents are linked beside the ticket, and the result of her consistency check plus advisory `spec_lint.py` warnings. Those checks verify that every requirement is testable and nudge EARS and pragmatic ASD-STE100 (Simplified Technical English) wording without hard-blocking human edits.
+After writing or updating the spec, Sofia reports how many capabilities or requirements she captured, which companion documents are linked beside the ticket, and the result of her consistency check. That check verifies that every requirement is testable and follows clear EARS and pragmatic ASD-STE100 (Simplified Technical English) wording.
 
 Next, she lists every assumption she had to make and every open question still unresolved. Walk through them with her and say whether each answer should update your source document, the ticket, or both. Every answer you confirm is recorded as a dated decision in the ticket's notes so future sessions know why the call was made. Read the requirement lines carefully yourself as well: fixing wording now, before epics and stories branch from it, is much faster than correcting downstream work later.
 
@@ -59,7 +59,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 /bmad-agent-po write the initiative from prd-check-in/
 ```
 
-**Sofia:** Wrote `initiative-check-in.md`: 2 capabilities and 1 invariant, and my consistency check plus advisory `spec_lint.py` passed. One assumption is still open: the 15-minute no-show window needs confirmation from facilities.
+**Sofia:** Wrote `initiative-check-in.md`: 2 capabilities and 1 invariant, and my consistency check passed. One assumption is still open: the 15-minute no-show window needs confirmation from facilities.
 
 ```markdown wrap
 ## Capabilities

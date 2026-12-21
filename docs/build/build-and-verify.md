@@ -5,12 +5,12 @@ sidebar:
   order: 1
 ---
 
-Use this page to see how a planned story, or a direct request with no ticket, becomes reviewed, committed code. Every change follows the same loop, one change or story at a time.
+Use this page to see how a planned story, a multi-story epic, or a direct request with no ticket becomes reviewed, committed code. Every change runs through the same verify-and-review loop, either one story at a time (`BUILD`) or orchestrated across fresh workers (`ORCHESTRATE`).
 
 | | Build and verify |
 | --- | --- |
 | **You start with** | One change a person can verify end to end, or a ready story from your ticket tree |
-| **You produce** | Updated code and behavior tests, a local Git commit, and (for ticketed or specced runs) a compact `<slug>-result.md` receipt with AC proof and status |
+| **You produce** | Updated code and behavior tests, a local Git commit, and (for ticketed or specced runs) a compact `<slug>-result.md` file with AC proof and status |
 | **It is done when** | You check the result and mark the story done; the build itself stops at `built` |
 | **Skip it when** | The edit is tiny and low risk: ask your AI coding tool directly |
 | **What comes next** | The next ready story, or [Learn and Adjust](../learn/learn-and-adjust.md) when an epic finishes |
@@ -21,23 +21,25 @@ Start a fresh chat with [Amelia, Developer](../agents/amelia-dev.md) (`bmad-agen
 
 | You want | Skill | Page |
 | --- | --- | --- |
-| Plan, implement, test, and review a story or direct change | `bmad-agent-dev` | [Build a Change](./build-a-change.md) |
+| Draft a quick spec when needed, implement, test, and review a story or direct change | `bmad-agent-dev` (`BUILD`) | [Build a Change](./build-a-change.md) |
+| Orchestrate a large story, multi-story sequence, or epic via fresh workers/worktrees | `bmad-agent-dev` (`ORCHESTRATE`) | [Build a Change](./build-a-change.md) |
 | Run ready stories unattended (`auto` mode) | `bmad-agent-dev` (`auto`) | [Autonomous Development Loops](./autonomous-development-loops.md) |
-| Run a standalone code review of a story, PR, or branch | `bmad-code-review` | [Review a Change](./review-a-change.md) |
+| Repro-first debugging, safe refactoring, or post-build diff cleanup | `bmad-agent-dev` (`DEBUG` / `REFACTOR` / `SIMPLIFY`) | [Amelia, Developer](../agents/amelia-dev.md) |
+| Review a PR or built story, recheck fixes, or audit existing code | `bmad-code-review` | [Review a Change](./review-a-change.md) |
 | Understand a change or unfamiliar code block by block | `bmad-walkthrough` | [Walk Through a Change](./walk-through-a-change.md) |
 | Add black-box E2E, API, or browser test coverage | `bmad-agent-dev` (`TEST`) or TEA | [Test Completed Work](./test-completed-work.md) |
 
 ## Build One Story at a Time
 
-Start a fresh chat with a clean Git working tree (meaning no uncommitted edits left over from earlier work, so the new commit only holds this story's changes). Then name the story you want to build, such as the first story of epic 2:
+Start a fresh chat on a feature branch with a clean Git working tree (Amelia guards `main`/`master` before editing and asks interactively — or halts `blocked` in `auto` mode — rather than landing work directly on `main`). Then name the story you want to build, such as the first story of epic 2:
 
 ```text wrap
 /bmad-agent-dev build 2.1
 ```
 
-When you name a story directly, Amelia builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or describe any change directly without a ticket. See [Build a Change](./build-a-change.md) for how spec readiness, interactive spec shaping, verification, review, and `<slug>-result.md` receipts work inside a run.
+When you name a story directly, Amelia builds it even if an earlier story has not finished yet. Ask [Sofia](../agents/sofia-po.md) `what's next?` first to see what is ready, or describe any change directly without a ticket. See [Build a Change](./build-a-change.md) for how spec readiness, quick spec drafting, verification, review, and `<slug>-result.md` result files work inside a run.
 
-As a ticketed story progresses, its local result receipt (`story-<slug>-result.md`, or legacy `*-plan.md`) records its status so you can pause and resume in a fresh chat anytime:
+As a ticketed story progresses, its local result file (`story-<slug>-result.md`, or legacy `*-plan.md`) records its status so you can pause and resume in a fresh chat anytime:
 
 | Status | Meaning |
 | --- | --- |
@@ -46,9 +48,9 @@ As a ticketed story progresses, its local result receipt (`story-<slug>-result.m
 | `in-progress` | Code and tests are being written |
 | `in-review` | Legacy review status written by `bmad-build` / `bmad-build-auto` while review fixes are underway |
 | `built` | Implementation, tests, review, AC proof, and local commit finished; waiting for your acceptance |
-| `blocked` | Halted on an unresolved blocker or exhausted `max_loops`, with `blocked_reason` recorded |
+| `blocked` | Halted on an unresolved blocker or check failure, with `blocked_reason` recorded |
 
-Amelia runs a `thorough` two-pass fresh-context review by default (scaling reviewer subagents to change size, risk, and depth, with `quick`, `cross-model`, and `none` options). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
+Amelia runs a `medium` two-pass fresh-context review by default (scaling reviewer subagents to change size, risk, and distinct subsystems, with `none`, `low`, `high`, and customizable `[[workflow.review_levels]]`, plus optional `review_model` / per-level `model` targets for subagent review levels). After any session, branch, or finished epic, `bmad-retrospective` turns recurring friction into better automated checks, rules, and context (plus an epic verdict when wrapping up an epic).
 
 Once you have verified the result, tell Sofia to mark the story done:
 
@@ -56,7 +58,7 @@ Once you have verified the result, tell Sofia to mark the story done:
 /bmad-agent-po mark story 2.1 done
 ```
 
-A build never marks its own story done; acceptance stays your call. A story at `built` already unblocks dependent stories so work keeps moving while you review. Keep the result receipt files (`story-<slug>-result.md`, or legacy `*-plan.md`) in your store because they hold each story's status and the evidence the epic retrospective reads later.
+A build never marks its own story done; acceptance stays your call. A story at `built` already unblocks dependent stories so work keeps moving while you review. Keep the result files (`story-<slug>-result.md`, or legacy `*-plan.md`) in your store because they hold each story's status and the evidence the epic retrospective reads later.
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:
@@ -71,7 +73,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 
 **You:** Anyone at the door. Go ahead.
 
-**Amelia (`bmad-agent-dev`):** Marks `in-progress` with `baseline_revision`, implements the change and behavior tests, runs scoped checks and `thorough` review, writes `story-door-check-in-result.md` (`## Verification & AC Proof` and `## Review`), commits locally, and marks `status: built`.
+**Amelia (`bmad-agent-dev`):** Marks `in-progress` with `baseline_revision`, implements the change and independent behavior tests, runs the full relevant verification suite fresh plus live runtime boundary checks and `medium` review, writes `story-door-check-in-result.md` (`## Verification & AC Proof` and `## Review`), commits task-scoped files locally, and marks `status: built`.
 
 After testing on a tablet, you tell Sofia:
 
@@ -82,7 +84,7 @@ After testing on a tablet, you tell Sofia:
 
 ## Branches and Pull Requests
 
-`bmad-agent-dev` commits locally on your current Git branch and never pushes without your permission, so it fits normal team branching habits cleanly:
+`bmad-agent-dev` checks `git status` and current branch before editing (asking once interactively or halting `blocked` in `auto` mode if `main`/`master` is checked out without consent), commits only task-scoped files locally, and never pushes without your permission:
 
 | Strategy | How it works |
 | --- | --- |
@@ -94,8 +96,8 @@ Once you are happy with a finished build, ask your agent to push the branch and 
 
 ## Run Stories Unattended
 
-Build the early, foundational stories interactively with `bmad-agent-dev` so you set the code patterns carefully. Once those patterns are settled and the remaining stories have clear acceptance criteria, run `bmad-agent-dev` in `auto` mode (directly or from an orchestrator such as `bmad-loop`), one story per invocation.
+Build the early, foundational stories interactively with `bmad-agent-dev` so you set the code patterns carefully. Once those patterns are settled and the remaining stories have clear acceptance criteria, run `bmad-agent-dev` in `auto` mode (directly one story per invocation, via built-in `ORCHESTRATE` to coordinate an epic across fresh depth-1 workers and git worktrees, or via an external orchestrator such as `bmad-loop`).
 
-Ask Sofia to review the story set before starting an unattended batch, because nobody answers questions mid-run. Any story marked as needing a human step (`hitl: true`) is skipped by orchestrators, and `Halt after planning.` pauses at `ready-for-dev` for human approval. If a run hits an irreversible ambiguity or fails checks after `max_loops`, it marks the story `blocked` with `blocked_reason` so you can fix the gap and resume.
+Ask Sofia to review the story set before starting an unattended batch, because nobody answers questions mid-run. Any story marked as needing a human step (`hitl: true`) is skipped by orchestrators, and `Halt after planning.` (or `plan_checkpoint = true` on unrefined entries) pauses at `ready-for-dev` for human approval. If a run hits an irreversible ambiguity, a non-reproducible bug, or an unresolved check failure, it marks the story `blocked` with `blocked_reason` so you can fix the gap and resume.
 
 For a practical walkthrough of running unattended loops with Amelia and inspecting their output, see [Autonomous Development Loops](./autonomous-development-loops.md).

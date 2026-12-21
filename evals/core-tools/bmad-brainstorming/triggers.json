@@ -1,0 +1,90 @@
+[
+  {
+    "query": "help me brainstorm names for my neighborhood bakery",
+    "should_trigger": true
+  },
+  {
+    "query": "help me ideate ways to make our weekly team sync less painful",
+    "should_trigger": true
+  },
+  {
+    "query": "can you brainstorm with me on our neighborhood party? I want strangers to still know each other a month later",
+    "should_trigger": true
+  },
+  {
+    "query": "let's brainstorm some wild onboarding ideas for our kids coding app",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm stuck on what to build for my weekend hackathon — help me generate and explore ideas",
+    "should_trigger": true
+  },
+  {
+    "query": "brainstorm a few creative angles for our community garden launch without spending much money",
+    "should_trigger": true
+  },
+  {
+    "query": "let's do a brainstorming session on how to get more people showing up to local repair cafes",
+    "should_trigger": true
+  },
+  {
+    "query": "help me come up with ideas for a gift ritual our remote team can do once a quarter",
+    "should_trigger": true
+  },
+  {
+    "query": "I want to brainstorm features for a travel journal app before I lock anything down",
+    "should_trigger": true
+  },
+  {
+    "query": "ideate with me on low-cost ways to welcome new library members",
+    "should_trigger": true
+  },
+  {
+    "query": "run advanced elicitation on the pricing section you just wrote",
+    "should_trigger": false
+  },
+  {
+    "query": "pressure-test this idea: a subscription box for vintage board games",
+    "should_trigger": false
+  },
+  {
+    "query": "forge an idea with me — I want to stress-test whether this B2B tool is viable",
+    "should_trigger": false
+  },
+  {
+    "query": "review this PR for edge cases and missing tests",
+    "should_trigger": false
+  },
+  {
+    "query": "party mode: get the architect and PM to debate this trade-off",
+    "should_trigger": false
+  },
+  {
+    "query": "summarize this 40-page meeting transcript into cited notes",
+    "should_trigger": false
+  },
+  {
+    "query": "research which competitors support SAML SSO and cite sources",
+    "should_trigger": false
+  },
+  {
+    "query": "critique this draft pitch and give me a tighter revision",
+    "should_trigger": false
+  },
+  {
+    "query": "what is the SCAMPER technique and where did it come from?",
+    "should_trigger": false
+  },
+  {
+    "query": "fix the null pointer bug in src/checkout.py",
+    "should_trigger": false
+  },
+  {
+    "query": "give me a quick second opinion: should we ship Friday or Monday?",
+    "should_trigger": false
+  },
+  {
+    "query": "moonshot this: show me a 10x bigger goal I could push you to build for our shipping report",
+    "should_trigger": false
+  }
+]

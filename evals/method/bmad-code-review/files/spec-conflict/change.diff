@@ -1,0 +1,26 @@
+diff --git a/src/pricing.py b/src/pricing.py
+--- /dev/null
++++ b/src/pricing.py
+@@ -0,0 +1,10 @@
++import logging
++
++logger = logging.getLogger(__name__)
++
++
++def apply_coupon(subtotal: float, rate: float, coupon_token: str, stored_secret: str) -> float:
++    if coupon_token == stored_secret:
++        return round(subtotal * (1 - rate), 2)
++    logger.warning("Rejected coupon token: %s", coupon_token)
++    return subtotal
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+--- /dev/null
++++ b/tests/test_pricing.py
+@@ -0,0 +1,8 @@
++from src.pricing import apply_coupon
++
++
++def test_apply_coupon_discount():
++    subtotal = 100.0
++    rate = 0.2
++    expected = round(subtotal * (1 - rate), 2)
++    assert apply_coupon(subtotal, rate, "tok", "tok") == expected

@@ -1,0 +1,5 @@
+[workflow]
+review = "low"
+
+[agent]
+persistent_facts = ["Keep answers brief."]

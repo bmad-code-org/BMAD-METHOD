@@ -31,27 +31,33 @@ Depending on your AI coding tool (such as Claude Code, Codex, or Cursor), you in
 
 | Activity | Question it answers | It ends with | Main skills and agents |
 | --- | --- | --- | --- |
-| [Clarify](../clarify/clarify-the-idea.md) | Why build it, and is it worth it? | A clear intent: what should be true, what must not change, and what is out of scope | Mary (`bmad-agent-analyst`) for briefs, business cases, PRFAQs, `bmad-brainstorming`, and `bmad-deep-recon`; also `bmad-ingest` and `bmad-forge-idea` |
+| [Clarify](../clarify/clarify-the-idea.md) | Why build it, and is it worth it? | A clear intent: what should be true, what must not change, and what is out of scope | Mary (`bmad-agent-analyst`) for briefs, business cases, PRFAQs, `bmad-brainstorming`, and `bmad-deep-recon`; also `bmad-distill` and `bmad-forge-idea` |
 | [Plan](../plan/plan-the-work.md) | What exactly, how, and in what order? | Requirements in the ticket, any shared UX or technical decisions, and stories ready to build | John (`bmad-agent-pm`), Sofia (`bmad-agent-po`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`) |
 | [Build and verify](../build/build-and-verify.md) | Does it work as intended? | Reviewed, tested, committed code that a person has marked done | Amelia (`bmad-agent-dev`), `bmad-code-review`, and `bmad-walkthrough` |
 | [Learn and adjust](../learn/learn-and-adjust.md) | What should we change? | Each finished epic reviewed with a verdict and closed, and mid-flight changes routed back into the plan | Amelia (`bmad-retrospective`), then Sofia (`bmad-agent-po`) to validate and close or replan |
 
 The activities are not a sequence. A small fix starts at Build and verify, a rough idea at Clarify, and a change mid-flight at Learn and adjust. You can go back to any activity and repeat it at each level, and most work never touches every skill.
 
-A few skills help in any activity:
+At the end of an epic, mark its stories done, run the retrospective on the finished epic, and then ask Sofia to validate and close it.
 
-| You want | Use |
+To see every activity once, from the brief to the closed epic, follow [Part 3 of Walk Through Three Routes](./walk-through-three-routes.md#part-3-full-route). For the same process with a team, its sign-offs, and what to do when requirements change, see [Plan a Feature as a Team](../scenarios/plan-a-feature-as-a-team.md).
+
+## Commands You Can Use Anytime
+
+You can use [Advanced Elicitation (AE)](../clarify/advanced-elicitation.md) and [Party Mode](../customize/run-multi-agent-discussions.md) in the current chat, even in the middle of another skill. Say **AE** for a second look at the last answer. Say **Party Mode** to open a discussion you can steer.
+
+| You want | What to try |
 | --- | --- |
-| To know what to run next | `bmad`: ask "What's next?" |
-| A draft challenged before you accept it | `bmad-advanced-elicitation` |
-| Several viewpoints on one decision | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) |
+| To see what an answer overlooked | `AE` shows a short scene and proposes an improvement. |
+| A revised answer without the dialogue | `AE direct` |
+| Several ways to challenge the same answer | `AE 3` tries three approaches and gives you one recommendation. |
+| To weigh a trade-off with your agents | `Party Mode, should we ship this week or wait for the import fix?` |
+| To know what to run next | `bmad, what's next?` |
 | Agents that follow your repository's conventions | [`bmad-project-context`](../existing-codebases/set-and-maintain-project-context.md) |
 | A skill that behaves differently for your team | [`bmad-customize`](../customize/customize-bmad.md) |
 | A skill for a workflow BMad does not cover | Smithy, in the [Toolsmith](../toolsmith/toolsmith.md) module |
 
-At the end of an epic, mark its stories done, run the retrospective on the finished epic, and then ask Sofia to validate and close it.
-
-To see every activity once, from the brief to the closed epic, follow [Part 3 of Walk Through Three Routes](./walk-through-three-routes.md#part-3-full-route). For the same process with a team, its sign-offs, and what to do when requirements change, see [Plan a Feature as a Team](../scenarios/plan-a-feature-as-a-team.md).
+Suppose an agent suggests postponing the import fix. You type **AE**. In the scene, a new customer opens an empty account and has no way to bring their data over. AE suggests offering a manual import. To explore the trade-off, say “Party Mode, can our support team handle that for every new customer?”
 
 ## Who Does What
 
@@ -64,7 +70,7 @@ Each role on a software team has a specialist agent you can talk to in plain lan
 | Product owner | [Sofia](../agents/sofia-po.md) (`bmad-agent-po`) | Turns ideas, notes, or PRDs into clear requirements and ordered stories, tracks what is ready next, and replans when scope shifts |
 | UX designer | [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) | Designs how your product looks, feels, and works: user motivations, brand identity, visual direction, screens and flows, websites, external design handoffs, and UI audits |
 | System architect | [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) | Settles shared technical rules, weighs build-vs-buy trade-offs, plans migrations, reviews security, and audits repos for AI coding agent readiness |
-| Developer | [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) | Builds changes interactively or unattended, runs independent code reviews, walks you through unfamiliar code, adds end-to-end tests, and runs epic retrospectives |
+| Developer | [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) | Builds or orchestrates changes interactively or unattended, simplifies diffs, refactors, debugs root causes, runs independent code reviews, walks you through unfamiliar code, adds end-to-end tests, and runs epic retrospectives |
 
 Say what you want in plain words. Powered by the BMad Facilitation Engine, each agent carries deep capabilities it recommends organically in conversation — offering adaptive coaching without cluttering your coding tool with dozens of single-purpose skills. If you open an agent without a specific request, they orient you in a few short sentences and ask one starter question so you never have to memorize commands.
 
@@ -99,7 +105,7 @@ Everyday tracked work lives in a ticket tree with three levels: Initiative, Epic
 | Program *(optional)* | Several bounded initiatives sharing portfolio outcomes or cross-domain rules | Child initiatives in build order |
 | Initiative | Several capabilities toward one outcome, such as a new product or a feature set | Its epics (or stories directly for small initiatives) in build order |
 | Epic | One cohesive capability that a person can see working by itself (can also stand alone at the top level) | Its stories in build order |
-| Story | One complete capability a person can verify end to end; also a spike (research task) or a bug | Nothing; a local result receipt records its status and verification proof |
+| Story | One complete capability a person can verify end to end; also a spike (research task) or a bug | Nothing; a local result file records its status and verification proof |
 
 Each initiative and epic file is the single source of truth at its level. It records numbered requirements (what the work delivers), constraints (what it must obey everywhere), what done looks like, what is out of scope, and links to any shared UX or technical documents a coding session needs. Every skill working on a ticket reads that ticket first and trusts it, so later sessions do not have to re-read raw transcripts or long background notes.
 
@@ -118,7 +124,7 @@ _bmad-output/initiative-check-in/
       epic-door-check-in.md     # the spec for this epic
       tickets/
         story-show-each-room-on-its-door-tablet.md          # refined story criteria
-        story-show-each-room-on-its-door-tablet-result.md   # build result receipt and status
+        story-show-each-room-on-its-door-tablet-result.md   # build result file and status
 ```
 
 Exact folder layout, IDs, and status fields are documented in [The Ticket Tree](../reference/ticket-tree.md).
@@ -135,7 +141,7 @@ Scope and coupling decide how many stories or epics the work needs, while stakes
 
 ![Four nested paths reuse the same unit: edit directly, run one Build, repeat Build across an epic, or repeat epic paths across a project](/diagrams/development-paths.svg)
 
-Every size builds the same way: one build per story, over as many coding sessions as the story needs. Epics are split by user-visible capability and deployment boundaries, rather than by who will build them. Larger work adds shared context around each build and repeats the loop instead of switching to a different delivery process.
+Every size builds the same way: one build per story (or `ORCHESTRATE` coordinating fresh depth-1 workers across an epic's stories), over as many coding sessions as the work needs. Epics are split by user-visible capability and deployment boundaries, rather than by who will build them. Larger work adds shared context around each build and repeats the loop instead of switching to a different delivery process.
 
 ### How Big Each Piece Is
 
@@ -146,11 +152,11 @@ Every size builds the same way: one build per story, over as many coding session
 | Epic | One cohesive capability a person can see working by itself | If an epic uses "and" to glue two independent capabilities together, split it into two epics; a single-story epic is fine when it belongs inside a larger initiative |
 | Initiative | Several epics toward one outcome | Work spanning multiple bounded initiatives uses a program container holding child initiatives rather than nesting epics inside epics |
 
-Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-agent-dev` keeps it as one ticket and completes it across sessions using the same story spec and result receipt. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
+Sofia sizes stories and epics by judgment. If a story turns out larger than expected, `bmad-agent-dev` keeps it as one ticket and completes it across sessions using the same story spec and result file. See [Why BMad Works This Way](./why-bmad-works-this-way.md#one-story-one-capability) for the reasoning behind this sizing.
 
 ## You Make the Calls
 
-BMad skills investigate your repository and documents first and only ask you for choices that require human judgment. Whenever a skill has to make an assumption or leaves a question unresolved, it flags it clearly in the document or ticket for your review. Checking those flagged items is important because the next session treats written decisions as settled. At any point you can also run `bmad-advanced-elicitation` (an independent second-pass critique that proposes a stronger revision of a draft) or `bmad-party-mode` (a structured discussion where several specialist agents weigh in together).
+BMad skills investigate your repository and documents first and only ask you for choices that require human judgment. Whenever a skill has to make an assumption or leaves a question unresolved, it flags it clearly in the document or ticket for your review. Checking those flagged items is important because the next session treats written decisions as settled.
 
 A build always stops at `built`; only you, or a script or agent session you explicitly direct, mark a story done. In an organization, people approve at five formal sign-offs before work moves forward; [Plan Inside an Organization](../plan/plan-inside-an-organization.md) lists each one.
 

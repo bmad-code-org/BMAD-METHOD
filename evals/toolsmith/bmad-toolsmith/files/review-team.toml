@@ -1,0 +1,8 @@
+[[rules]]
+match = "bmad-*"
+
+[rules.workflow]
+review = "high"
+
+[rules.agent]
+persistent_facts = ["Keep answers brief."]

@@ -2,7 +2,7 @@
 title: "Long Documents with Shard Pro"
 when: "Split >50 KB markdown docs, TOC, .source/"
 tags: [shard-pro, sharding, large-documents, toc, markdown, map-files]
-related: [bmad-ingest/ingest]
+related: [bmad-distill/distill]
 ---
 
 # Long Documents with Shard Pro
@@ -17,7 +17,7 @@ related: [bmad-ingest/ingest]
 | **Split (default)** | Long document that is kept and edited; cuts into named shards with a main index file so agents load only relevant sections. |
 | **Contents list** | Long document that must remain one file (PDF/Word export, linear review, fixed signed contract/manual, or tightly cross-referenced prose). |
 
-For raw transcripts, chat logs, or voice memos, recommend `bmad-ingest` instead of `bmad-shard-pro`. Convert `.docx`, PDF, or HTML to markdown first before sharding.
+For raw transcripts, chat logs, or voice memos, recommend `bmad-distill` instead of `bmad-shard-pro`. Convert `.docx`, PDF, or HTML to markdown first before sharding.
 
 ## Using and maintaining a sharded document
 

@@ -99,6 +99,7 @@ class OwedSetupTests(unittest.TestCase):
 
     def test_a_required_skill_with_no_bmod_file_is_reported_with_an_unreadable_version(self):
         (self.skills / "bmad").mkdir(parents=True)
+        (self.skills / "bmad/SKILL.md").touch()
         folder = self.skill(module_extra=REQUIRES_BMAD)
         (note,) = setup_check.owed(folder, self.project, self.roots)
         self.assertIn("version cannot be read", note)
@@ -107,6 +108,8 @@ class OwedSetupTests(unittest.TestCase):
     def test_a_requirement_may_carry_no_version(self):
         (self.skills / "other-skill").mkdir(parents=True)
         folder = self.skill(skill_extra='required_skills = ["other-skill"]\n')
+        self.assertTrue(setup_check.owed(folder, self.project, self.roots))
+        (self.skills / "other-skill/SKILL.md").touch()
         self.assertEqual(setup_check.owed(folder, self.project, self.roots), [])
 
     def test_the_modules_requirements_and_the_skills_own_are_both_checked(self):

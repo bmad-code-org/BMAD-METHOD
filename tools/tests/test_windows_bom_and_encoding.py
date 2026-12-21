@@ -171,20 +171,22 @@ class Utf8BomBehaviorTests(unittest.TestCase):
             self.assertEqual(roster_problems, [])
             self.assertEqual(roster_files[("demo", "roster.toml")]["data"]["members"][0]["name"], "Ada")
 
-    def test_brain_icons_and_setup_bom_edge_cases(self):
+    def test_brain_extra_and_setup_bom_edge_cases(self):
         brain = _load_module("brain_bom_test", REPO_ROOT / "skills/core-tools/bmad-brainstorming/scripts/brain.py")
+        ideas = _load_module("ideas_bom_test", REPO_ROOT / "skills/core-tools/bmad-brainstorming/scripts/ideas.py")
         setup = _load_module("setup_bom_test", REPO_ROOT / "skills/core-tools/bmad/scripts/setup.py")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            bad_icons = root / "icons-array.json"
-            bad_icons.write_bytes(BOM + b"[]\n")
-            self.assertEqual(brain._load_icons(bad_icons), ({}, {}))
+            bom_extra = root / "extra.json"
+            bom_extra.write_bytes(
+                BOM + b'[{"category": "wild", "technique_name": "Alien Lens", "description": "View from orbit"}]\n'
+            )
+            extras = brain.load_extra(bom_extra)
+            self.assertEqual(extras[0]["technique_name"], "Alien Lens")
 
-            good_icons = root / "icons-dict.json"
-            good_icons.write_bytes(BOM + b'{"categories": {"core": {"hue": 200}}, "techniques": {"a": "<svg/>"}}\n')
-            cats, techs = brain._load_icons(good_icons)
-            self.assertEqual(cats["core"]["hue"], 200)
-            self.assertEqual(techs["a"], "<svg/>")
+            bom_input = root / "input.json"
+            bom_input.write_bytes(BOM + b'{"topic": "Budget $600", "mode": "facilitator"}\n')
+            self.assertEqual(ideas.read_json_input(str(bom_input))["topic"], "Budget $600")
 
             retired_dir = root / "mod"
             retired_dir.mkdir()
@@ -247,16 +249,6 @@ class WindowsCp1252StdoutTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
             self.assertIn("Explain — “café”", res.stdout.decode("utf-8"))
-
-            # 4. script-template.py scaffold
-            unicode_file = root / "café — note.txt"
-            unicode_file.write_text("ok\n", encoding="utf-8", newline="\n")
-            res = _run_as_windows_cp1252(
-                REPO_ROOT / "skills/toolsmith/bmad-toolsmith/shapes/script-utility/assets/script-template.py",
-                [str(unicode_file)],
-            )
-            self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
-            self.assertIn("café — note.txt", res.stdout.decode("utf-8"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,39 @@
+diff --git a/src/bounds.py b/src/bounds.py
+new file mode 100644
+--- /dev/null
++++ b/src/bounds.py
+@@ -0,0 +1,9 @@
++def clamp(value: int, low: int, high: int) -> int:
++    """Return value bounded to [low, high]."""
++    if low > high:
++        raise ValueError("low must not exceed high")
++    if value < low:
++        return low
++    if value > high:
++        return high
++    return value
+diff --git a/tests/test_bounds.py b/tests/test_bounds.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_bounds.py
+@@ -0,0 +1,20 @@
++import pytest
++from src.bounds import clamp
++
++
++def test_clamp_within_bounds():
++    assert clamp(5, 0, 10) == 5
++
++
++def test_clamp_low_and_high_bounds():
++    assert clamp(-3, 0, 10) == 0
++    assert clamp(15, 0, 10) == 10
++
++
++def test_equal_bounds_are_valid():
++    assert clamp(5, 5, 5) == 5
++
++
++def test_clamp_inverted_bounds_raises():
++    with pytest.raises(ValueError, match="low must not exceed high"):
++        clamp(5, 10, 0)

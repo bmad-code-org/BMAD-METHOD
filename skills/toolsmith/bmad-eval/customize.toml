@@ -5,6 +5,8 @@
 #   {project-root}/_bmad/custom/bmad-eval.user.toml  (personal)
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "🧪"
 # Where eval runs land, one timestamped folder per run. `{skill-path}` is the skill under
 # test; a matrix run has none and uses `{project-root}/.eval-results`. The folder holds its
 # own `.gitignore`, so runs never show in `git status`.

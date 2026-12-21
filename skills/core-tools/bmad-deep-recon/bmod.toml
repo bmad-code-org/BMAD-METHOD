@@ -1,8 +1,11 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+required_skills = ["bmad-review"]
+recommended_skills = ["bmad-distill", "bmad-shard-pro"]
 
 [skill.help]
 phase = "anytime"
-when = "Cited web/git/repo research, bake-offs, report distillation"
+when = "Cited answers across code, PDFs, datasets or web"
+not_when = "Notes (bmad-distill), splits (bmad-shard-pro)"
 writes = "{output_folder}/{active_initiative}/research-<topic>/research-<topic>.md"

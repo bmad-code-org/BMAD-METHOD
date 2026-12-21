@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7", "tiktoken"]
+# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
 """cut_check: what a rewrite dropped that must survive character for character.
 
@@ -18,14 +18,14 @@ looked up in the before copy and must still appear in the same file after the re
 Output, one JSON object on stdout:
   {"files": [{"path", "missing", "lost": [str]}], "missing": [path], "lost": [path],
    "tokens": {"files": [{"path", "before", "after", "percent"}], "total": {"before", "after", "percent"},
-              "method": "tiktoken" | "fallback"}}
+              "method": "chars/4"}}
 A file's lost lists each Jinja construct ({{ }} or {% %}), {skill-root} or {project-root} path, Markdown heading
 outside code fences ("heading: <hashes> <title>"; newly added headings are allowed), and bare backticked relative
 file reference outside code fences ("ref: <path>") that is gone, "frontmatter" when the frontmatter changed,
 "protected" or "protected: <heading>" for a --protect file or section no longer kept word for word (a heading
 inside a code fence does not end a section), and "protected text: <passage start>" for a --protect-text passage
 that is gone. Top-level missing and lost list the files with any.
-tokens covers the prompt files of both folders, counted as count_tokens.py counts them: after is 0 for a
+tokens covers the prompt files of both folders, estimated as len(text) // 4: after is 0 for a
 missing file, before is 0 for a new one, and percent is the change from before, negative when the file
 shrank (null when before is 0).
 """
@@ -43,15 +43,25 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from count_tokens import count_tokens, read_text  # noqa: E402
-from init_skill import frontmatter  # noqa: E402
+import frontmatter  # noqa: E402
+from check_skill import blank_fences as mask_code  # noqa: E402
 
-HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return path.read_text(encoding="utf-8", errors="replace")
+
+
+def estimate_tokens(text: str) -> int:
+    return len(text) // 4
+
+
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*\r?$", re.MULTILINE)
 JINJA_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
 ROOT_PATH_RE = re.compile(r"\{(?:skill-root|project-root)\}[^\s`'\"()<>\[\],;]*")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
-FENCE_LINE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)$")
-CLOSE_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 CODE_SPAN_RE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 REL_REF_RE = re.compile(r"^([^\s`]+/[^\s`]+\.[A-Za-z0-9]{1,8})$")
 SIBLING_REF_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]{1,8})$")
@@ -83,29 +93,8 @@ def blank_fences(text: str) -> str:
         prefix_len = len(text) - len(body)
     except ValueError:
         body = text
-    out: list[str] = []
-    if prefix_len:
-        out.append(re.sub(r"[^\r\n]", " ", text[:prefix_len]))
-    fence = ""
-    for line in body.splitlines(keepends=True):
-        stripped = line.rstrip("\r\n")
-        eol = line[len(stripped) :]
-        if fence:
-            out.append(" " * len(stripped) + eol)
-            close_match = CLOSE_FENCE_RE.match(stripped)
-            if close_match and close_match.group(1)[0] == fence[0] and len(close_match.group(1)) >= len(fence):
-                fence = ""
-            continue
-        match = FENCE_LINE_RE.match(stripped)
-        if match:
-            marker, info = match.group(1), match.group(2)
-            # CommonMark: backtick fence info string cannot contain backticks (rejects inline ```code```).
-            if marker[0] != "`" or "`" not in info:
-                fence = marker
-                out.append(" " * len(stripped) + eol)
-                continue
-        out.append(line)
-    return "".join(out)
+    prefix = re.sub(r"[^\r\n]", " ", text[:prefix_len])
+    return prefix + mask_code(body, strict_indent=True)
 
 
 def section(text: str, heading: str) -> str | None:
@@ -132,21 +121,18 @@ def percent(before: int, after: int) -> float | None:
 
 def token_table(before: Path, after: Path, files: list[str]) -> dict:
     rows = []
-    method = "tiktoken"
     for rel in files:
         counts = []
         for root in (before, after):
             path = root / rel
-            tokens, used = count_tokens(read_text(path)) if path.is_file() else (0, "tiktoken")
-            method = "fallback" if used == "fallback" else method
-            counts.append(tokens)
+            counts.append(estimate_tokens(read_text(path)) if path.is_file() else 0)
         rows.append({"path": rel, "before": counts[0], "after": counts[1], "percent": percent(*counts)})
     total_before = sum(r["before"] for r in rows)
     total_after = sum(r["after"] for r in rows)
     return {
         "files": rows,
         "total": {"before": total_before, "after": total_after, "percent": percent(total_before, total_after)},
-        "method": method,
+        "method": "chars/4",
     }
 
 

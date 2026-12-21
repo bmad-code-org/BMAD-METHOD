@@ -1,0 +1,9 @@
+# Deployment policy defaults for acme-deploy-helper.
+# Override in _bmad/custom/acme-deploy-helper.toml as needed.
+
+[deploy]
+allowed_clusters = ["staging", "prod-us", "prod-eu"]
+require_ticket_id = true
+default_canary_percent = 10
+max_surge_percent = 25
+change_freeze_days = ["Friday", "Saturday", "Sunday"]
