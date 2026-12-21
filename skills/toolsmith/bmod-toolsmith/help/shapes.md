@@ -7,6 +7,8 @@ related: [toolsmith/craft, toolsmith/packaging-and-registration]
 
 # Toolsmith Shapes
 
+For chat, use `agent.icon` for a person and `workflow.icon` for an activity. Show the speaker first. Keep script results and documents free of chat prefixes.
+
 Smithy picks the shape from discovery (purpose, consumer, output) and names it in the execution plan; users do not need to pick a shape up front.
 
 | Shape | When Smithy chooses it | Core files |

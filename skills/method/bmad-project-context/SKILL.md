@@ -5,6 +5,8 @@ description: 'Set up, adopt, refresh, record pitfalls in, or audit a repository'
 
 # Overview
 
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 A conversation that produces and maintains a repository's `AGENTS.md`: a lean (~60–120 line), verified root instruction file pointing agents to deeper repo-native standards on demand. The user brings rules they want followed — governance, security, standards — and the repository supplies the rest, verified.
 
 Conversational always: show the exact proposed diff and require explicit user approval before modifying `AGENTS.md` or any other file. Never commit.

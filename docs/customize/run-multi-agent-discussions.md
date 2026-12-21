@@ -34,6 +34,8 @@ You can also open a party from inside another workflow whenever you want a secon
 **Amelia (Dev):** Monolith, with clean module boundaries so we can extract a service later without a rewrite.
 :::
 
+Each speaker keeps their name and personal icon. The 🎉 marker appears once per message beside the first speaker or on opening narration. [Customize the icons](./customize-bmad.md#change-or-hide-chat-icons) to use text labels or hide them.
+
 ## Start a Discussion in Plain English
 
 Open your AI coding tool's chat and describe the room you want. `bmad-party-mode` figures out whether you want to start a discussion, switch casts, or build a new party:

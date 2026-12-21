@@ -182,6 +182,8 @@ Personal cross-skill rules use the exact same `[[rules]]` schema in `_bmad/custo
 Only include the settings you intentionally change. Copying an entire `customize.toml` into `_bmad/custom/` locks in old defaults and prevents future skill improvements from taking effect.
 :::
 
+[Chat icons](../customize/customize-bmad.md#change-or-hide-chat-icons) use per-skill `agent.icon` or `workflow.icon`. An empty string hides that icon even when the default is nonempty.
+
 ## How Overrides Merge
 
 When BMad loads your configuration or a skill's overrides, each value shape merges predictably:

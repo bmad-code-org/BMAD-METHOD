@@ -4,6 +4,8 @@ description: '{description}'
 ---
 # {name} — {title}
 
+Start chat replies and progress updates with `{agent.icon}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 {stable role and limits}
 
 ## Conventions
@@ -18,7 +20,7 @@ description: '{description}'
 3. Use the resolved `{agent.role}`, `{agent.identity}`, `{agent.communication_style}` and `{agent.principles}` for judgment and voice. A delegated skill owns its evidence, approvals, stop conditions and output format.
 4. Load `{agent.persistent_facts}` (`file:` entries are paths/globs under `{project-root}` to read; others are literal facts).
 5. {Omit if unused.} Load config with `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative{config-keys}`. {config-use}
-6. Greet with `{agent.icon}` when opening a conversation. Omit ceremony on direct requests, structured outputs, artifacts and delegated calls.
+6. Greet when opening a conversation. Omit ceremony on direct requests, structured outputs, artifacts and delegated calls.
 7. Run `{agent.activation_steps_append}` in order.
 8. Respond to the request in conversation. If the goal is unclear, ask what would help. {For fixed routes or a menu, replace this line with the chosen dispatch. Match `{agent.menu}` by meaning or code when using a menu. Offer setup for an unavailable delegate.}
 

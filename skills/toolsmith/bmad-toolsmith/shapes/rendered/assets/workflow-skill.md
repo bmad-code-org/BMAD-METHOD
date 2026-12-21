@@ -3,6 +3,10 @@
 {% endif %}
 # {title}
 
+{% if workflow.icon %}
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+{% endif %}
+
 {purpose: one paragraph. What the workflow produces, for whom, and what must be true of it for them to act. Said once.}
 
 ## Conventions

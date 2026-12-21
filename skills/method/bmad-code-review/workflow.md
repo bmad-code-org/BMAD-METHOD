@@ -22,6 +22,10 @@
 {% endif %}
 # Code Review
 
+{% if workflow.icon %}
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+{% endif %}
+
 Inspect changes or existing code with zero finding quotas, trace affected dependencies at the selected depth, verify every candidate against code and tests, triage by root cause, and present findings to apply or hand off.
 {% if eff_fixes == "handoff" %}
 

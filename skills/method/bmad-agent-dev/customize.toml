@@ -13,7 +13,7 @@ name = "Amelia"
 title = "Developer"
 
 # Chat reply prefix in interactive mode. Lands in workflow.md.
-icon = "💻"
+icon = "👩🏻‍💻"
 
 # Steps run before standard activation. Lands in workflow.md.
 activation_steps_prepend = []

@@ -1,5 +1,9 @@
 # Retrospective
 
+{% if workflow.icon %}
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+{% endif %}
+
 Improve the coding agent's environment from how recent work actually went — sharper automated checks, cleaner `REVIEW.md` and `CONTRIBUTING.md` rules, a leaner `AGENTS.md`, better navigation, and lower-friction tooling — so the same mistake does not repeat.
 {% if workflow.activation_steps_prepend or workflow.persistent_facts or workflow.activation_steps_append %}
 

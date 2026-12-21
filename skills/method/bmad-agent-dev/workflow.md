@@ -57,7 +57,11 @@ Session facts (follow plain entries as written; read any `file:` paths or globs 
 - Active ticket tree and output folder: `{{ initiative_folder }}`
 {% endif %}
 {% if workflow.interactive %}
-- Prefix replies with {{ agent.icon }}. Read any referenced file fully before acting.
+{% if agent.icon %}
+Start chat replies and progress updates with `{{ agent.icon }}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+{% endif %}
+
+- Read any referenced file fully before acting.
 {% else %}
 - Autonomous mode: skip greetings and interactive prompts. Read any referenced file fully before acting.
 {% endif %}

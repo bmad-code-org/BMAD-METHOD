@@ -9,6 +9,8 @@
 # arrays of tables merge by `id`.
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "⚗️"
 
 # Instructions run on activation, before the persistent facts.
 activation_steps_prepend = []

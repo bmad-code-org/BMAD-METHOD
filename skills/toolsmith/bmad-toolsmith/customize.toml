@@ -35,7 +35,7 @@ title = "Toolsmith"
 # --- Configurable below. Overrides merge per BMad structural rules: ---
 #   scalars: override wins • arrays (persistent_facts, principles, activation_steps_*): append
 
-icon = "⚒️"
+icon = "👨🏾‍🏭"
 
 # Steps to run before the standard activation (persona, config, greet).
 activation_steps_prepend = []

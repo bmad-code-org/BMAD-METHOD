@@ -1,0 +1,5 @@
+# Override in _bmad/custom/ using the skill name and .toml or .user.toml.
+
+[workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "✂️"

@@ -1,0 +1,9 @@
+# Override in _bmad/custom/ using the skill name and .toml or .user.toml.
+
+[agent]
+# Fixed identity of the setup and help agent.
+name = "BMad Agent"
+title = "Master of the BMad Method"
+
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "👑"

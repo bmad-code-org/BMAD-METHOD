@@ -4,6 +4,10 @@ description: '{description}'
 ---
 # {title}
 
+{Keep the next paragraph for conversational skills with customization.}
+
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 {What result does the consumer need? Supply only the knowledge and limits that change the work.}
 
 ## On activation

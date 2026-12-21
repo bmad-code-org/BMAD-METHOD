@@ -12,6 +12,12 @@
 {% endif %}
 # BMad Distill
 
+{% if workflow.icon %}
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+{% endif %}
+
+If no input was supplied, ask what to distill before continuing.
+
 Distill sprawling source material — transcripts, threads, voice memos, or long documents — into a concise note a person or agent can read in one sitting and accept, challenge, or act on point by point without re-reading the source.
 
 Keep each source untouched so every point stays verifiable. In headless or unattended runs, skip questions and progress messages and return only the final JSON object without fences.

@@ -5,6 +5,8 @@ description: 'Investigates factual questions and cites the evidence. Use when th
 
 # BMad Deep Recon
 
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 Answer bounded factual questions for readers who need to check the evidence without this conversation. Deliver one cited Markdown report and an append-only `claims.md` ledger. Explain contradictions, mark gaps as open questions and keep advice in chat.
 
 ## Evidence and isolation

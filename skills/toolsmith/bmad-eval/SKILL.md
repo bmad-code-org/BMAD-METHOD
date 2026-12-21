@@ -5,6 +5,8 @@ description: 'Designs and runs skill evals, grades evidence and compares behavio
 
 # Skill Eval Runner
 
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 Identify the decision, the target skill or install, and the evidence that could change it. Read each reference in full when its step applies. Paths here resolve from `{skill-root}`, this skill's folder.
 
 ## Choose the work

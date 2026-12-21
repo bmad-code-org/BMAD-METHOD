@@ -7,6 +7,8 @@
 # Merge: scalars replace, lists append, arrays of tables merge by `code` or `id`.
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "🔍"
 
 # Steps run before standard activation. Overrides append.
 activation_steps_prepend = []

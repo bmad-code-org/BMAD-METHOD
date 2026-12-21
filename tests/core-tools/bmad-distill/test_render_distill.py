@@ -74,6 +74,16 @@ class DistillRenderTests(unittest.TestCase):
             check=False,
         )
 
+    def test_workflow_icon_overrides(self):
+        override = self.project / "_bmad/custom/bmad-distill.user.toml"
+        for icon in ("👩🏾‍🔬💡", "[Notes]", ""):
+            with self.subTest(icon=icon):
+                override.write_text(f'[workflow]\nicon = "{icon}"\n', encoding="utf-8")
+                text = rs.render(self.project, DISTILL_SKILL).read_text(encoding="utf-8")
+                self.assertNotIn("⚗️", text)
+                if icon:
+                    self.assertIn(icon, text)
+
     def test_default_auto_render_includes_all_routes_and_strips_empty_blocks(self):
         workflow_path = rs.render(self.project, DISTILL_SKILL)
         rendered = self._assert_clean_snapshot(workflow_path.parent)
