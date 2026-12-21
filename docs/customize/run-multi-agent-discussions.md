@@ -7,6 +7,8 @@ sidebar:
 
 `bmad-party-mode` puts your installed BMad agents (or a custom cast of personas) into one shared conversation, in character, with you steering the discussion.
 
+You can start [Party Mode at any time](../start/how-bmad-works.md#commands-you-can-use-anytime), even while working with another skill. For a quick second look at the last answer, say [AE](../clarify/advanced-elicitation.md). If you want to debate the recommendation, say “Party Mode, let’s talk through that change.”
+
 ## What a Party Is
 
 Start a multi-agent discussion and the agents from your installed modules join the same room: the PM, Architect, Developer, UX Designer, Analyst, and others. They answer in character, agree, push back on each other, and build on earlier points. You steer the room by asking follow-ups, challenging one perspective, bringing another voice forward, or shifting the topic.

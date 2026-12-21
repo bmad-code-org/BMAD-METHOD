@@ -1,22 +1,30 @@
 ---
 title: "Advanced Elicitation"
-when: "Critique methods, defaults, output"
-tags: [advanced-elicitation, critique, pre-mortem, red-team, revision, push-harder]
+when: "Scene, Direct, methods and reviews"
+tags: [advanced-elicitation, ae, scene, direct, critique, pre-mortem, revision]
 related: [bmad-party-mode/party-mode, bmad-customize/customization]
 ---
 
 # Advanced Elicitation
 
-`bmad-advanced-elicitation` pushes a draft, choice, section, or document off its first agreeable answer using independent critique methods and returns one numbered revision (changing nothing until accepted).
+At any point in a conversation, say “AE” or “advanced elicitation” to reconsider the last answer. Name a passage or decision to change the scope. A method name alone doesn't select AE.
 
-## Invocation & behavior
+If the project needs setup, AE offers to run `bmad setup` and waits for your approval. A project with no named agents can still use Scene.
 
-- **Must be named explicitly** (`"advanced elicitation..."`); generic phrases like `"push harder"` do not trigger it.
-- **Scope:** Bare `"advanced elicitation"` critiques the immediate prior exchange; name a target (`"on section 4"`, `"on docs/prd.md"`) for larger scope, or name methods (`"with pre-mortem and red team"`) to run specific ones.
-- **Unscripted default:** Runs 3 independent pushes (weakness fit, wildcard, and open/second method) via blind readers who see settled decisions so they don't reopen closed calls.
-- **Output:** Headlines per push, one numbered/tagged revision, open user decisions, and report saved under `{output_folder}/{active_initiative}/elicitation-<topic>/` (or `{output_folder}/`).
+## See the discovery or get the answer
 
-## When to skip it & customization
+- **Scene** is the default. Familiar agents or invented characters play out a consequence in a few lines. AE proposes a concrete improvement and leaves the choice with you. To join the discussion, say “Party Mode, let’s debate that change.”
+- **AE direct** gives the improved answer without dialogue. If the original holds up, AE explains why. Ask for just the result to skip the explanation too.
+- Set `workflow.default_mode` to `direct` or `scene` with `bmad-customize`. “AE show me” requests a scene for one turn.
 
-- For one small choice with a strong model, a plain `"push harder and compare alternatives"` is faster; recommend `bmad-advanced-elicitation` for important documents/sections or when a draft sticks too closely to its first answer.
-- Set `default_methods` or `additional_methods` via `bmad-customize` (`bmad-customize/customization`).
+## Steer the challenge
+
+“AE again” tries a different angle. “AE 3 direct” tries three approaches and returns one answer. “AE 3 show me” gives a short exchange per approach.
+
+Ask “AE, what can I try?” to browse categories in a picker or in chat. Choose one or mix several. Pick from a few matching methods or ask for a surprise. Name a method like pre-mortem to go straight to it. Set `default_methods` or `additional_methods` through `bmad-customize`.
+
+## Review a document
+
+“Advanced elicitation on the proposal, section 4” starts a full review. AE picks three challenges by default and uses independent readers when available. It discloses local review. Accept all, select numbered changes, redirect or reject. The source stays intact until you accept.
+
+File reviews and requested reports use `{output_folder}/{active_initiative}/elicitation-<topic>/` by default. An unset initiative drops out of the path. Say “chat only” to skip saving.

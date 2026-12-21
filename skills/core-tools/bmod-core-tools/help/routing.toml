@@ -30,9 +30,16 @@ topic = "bmad-facilitate/facilitate"
 
 [[routes]]
 kind = "intent"
-when = "Review diff/doc vs named critique push vs multi-persona debate"
-recommend = "bmad-review | bmad-advanced-elicitation | bmad-party-mode"
-why = "Defect lenses, named critique revision, or multi-persona debate."
+when = "AE on an answer or draft"
+recommend = "bmad-advanced-elicitation"
+why = "Short scene and revision. AE direct skips dialogue."
+topic = "bmad-advanced-elicitation/advanced-elicitation"
+
+[[routes]]
+kind = "intent"
+when = "Review a diff or document vs discuss a decision"
+recommend = "bmad-review | bmad-party-mode"
+why = "Find defects or join a debate."
 topic = "bmad-party-mode/party-mode"
 
 [[routes]]

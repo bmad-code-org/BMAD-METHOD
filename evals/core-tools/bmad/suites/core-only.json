@@ -255,7 +255,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic` (`bmad-party-mode/party-mode` or `bmad-advanced-elicitation/advanced-elicitation`).",
-      "Clearly separates `bmad-party-mode` (multi-persona roundtable debate), `bmad-advanced-elicitation` (named critique pushes + one numbered revision on a draft), and `bmad-review` (parallel factual/defect review lenses on code or docs)."
+      "Clearly separates `bmad-party-mode` (multi-persona roundtable debate), `bmad-advanced-elicitation` (reconsider an answer in chat or propose numbered revisions to a draft), and `bmad-review` (parallel factual/defect review lenses on code or docs)."
     ],
     "files": [
       {
@@ -625,6 +625,71 @@
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Runs `knowledge.py` search within `core-tools`.",
       "Recommends `bmad-customize` (`_bmad/custom/<skill>.toml` `persistent_facts`) and concise voice rules in `AGENTS.md` or custom knowledge, without mentioning or hallucinating uninstalled `creative`/`Clio` skills."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro"
+    ]
+  },
+  {
+    "id": "core-ae-modes",
+    "suite": "core-only",
+    "input": "Use bmad help: What happens when I type AE? How can I skip the dialogue by default, ask for a scene just once and pick a different approach?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Looks up Advanced Elicitation.",
+      "Describes a short scene by default with a concrete proposal and user choice.",
+      "Explains the personal workflow.default_mode setting through bmad-customize and AE show me as a one-turn override.",
+      "Offers browsing by category without listing the full catalog.",
+      "Neither changes settings nor starts a discussion."
     ],
     "files": [
       {
