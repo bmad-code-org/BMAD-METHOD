@@ -38,20 +38,26 @@ Depending on your AI coding tool (such as Claude Code, Codex, or Cursor), you in
 
 The activities are not a sequence. A small fix starts at Build and verify, a rough idea at Clarify, and a change mid-flight at Learn and adjust. You can go back to any activity and repeat it at each level, and most work never touches every skill.
 
-A few skills help in any activity:
+At the end of an epic, mark its stories done, run the retrospective on the finished epic, and then ask Sofia to validate and close it.
 
-| You want | Use |
+To see every activity once, from the brief to the closed epic, follow [Part 3 of Walk Through Three Routes](./walk-through-three-routes.md#part-3-full-route). For the same process with a team, its sign-offs, and what to do when requirements change, see [Plan a Feature as a Team](../scenarios/plan-a-feature-as-a-team.md).
+
+## Commands You Can Use Anytime
+
+You can use [Advanced Elicitation (AE)](../clarify/advanced-elicitation.md) and [Party Mode](../customize/run-multi-agent-discussions.md) in the current chat, even in the middle of another skill. Say **AE** for a second look at the last answer. Say **Party Mode** to open a discussion you can steer.
+
+| You want | What to try |
 | --- | --- |
-| To know what to run next | `bmad`: ask "What's next?" |
-| A draft challenged before you accept it | `bmad-advanced-elicitation` |
-| Several viewpoints on one decision | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) |
+| To see what an answer overlooked | `AE` shows a short scene and proposes an improvement. |
+| A revised answer without the dialogue | `AE direct` |
+| Several ways to challenge the same answer | `AE 3` tries three approaches and gives you one recommendation. |
+| To weigh a trade-off with your agents | `Party Mode, should we ship this week or wait for the import fix?` |
+| To know what to run next | `bmad, what's next?` |
 | Agents that follow your repository's conventions | [`bmad-project-context`](../existing-codebases/set-and-maintain-project-context.md) |
 | A skill that behaves differently for your team | [`bmad-customize`](../customize/customize-bmad.md) |
 | A skill for a workflow BMad does not cover | Smithy, in the [Toolsmith](../toolsmith/toolsmith.md) module |
 
-At the end of an epic, mark its stories done, run the retrospective on the finished epic, and then ask Sofia to validate and close it.
-
-To see every activity once, from the brief to the closed epic, follow [Part 3 of Walk Through Three Routes](./walk-through-three-routes.md#part-3-full-route). For the same process with a team, its sign-offs, and what to do when requirements change, see [Plan a Feature as a Team](../scenarios/plan-a-feature-as-a-team.md).
+Suppose an agent suggests postponing the import fix. You type **AE**. In the scene, a new customer opens an empty account and has no way to bring their data over. AE suggests offering a manual import. To explore the trade-off, say “Party Mode, can our support team handle that for every new customer?”
 
 ## Who Does What
 
@@ -150,7 +156,7 @@ Sofia sizes stories and epics by judgment. If a story turns out larger than expe
 
 ## You Make the Calls
 
-BMad skills investigate your repository and documents first and only ask you for choices that require human judgment. Whenever a skill has to make an assumption or leaves a question unresolved, it flags it clearly in the document or ticket for your review. Checking those flagged items is important because the next session treats written decisions as settled. At any point you can also run `bmad-advanced-elicitation` (an independent second-pass critique that proposes a stronger revision of a draft) or `bmad-party-mode` (a structured discussion where several specialist agents weigh in together).
+BMad skills investigate your repository and documents first and only ask you for choices that require human judgment. Whenever a skill has to make an assumption or leaves a question unresolved, it flags it clearly in the document or ticket for your review. Checking those flagged items is important because the next session treats written decisions as settled.
 
 A build always stops at `built`; only you, or a script or agent session you explicitly direct, mark a story done. In an organization, people approve at five formal sign-offs before work moves forward; [Plan Inside an Organization](../plan/plan-inside-an-organization.md) lists each one.
 

@@ -26,6 +26,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | A recording, transcript, thread, or pile of notes | `bmad-distill` | A clean note where every takeaway cites its exact source |
 | A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A human-led session that draws out your own ideas, follows favorites into deeper branches, and lands when you are ready |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
+| The same answer keeps coming back | [Advanced Elicitation](./advanced-elicitation.md) (AE) | A short scene that reveals a consequence, or a revised answer with “AE direct” |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
 | Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited factual Markdown report (and comparison matrix when comparing options) that leaves the decision to you |
 | Doubts that a concept deserves budget or engineering time | A PRFAQ from Mary, or a quick prototype | A candid verdict on the concept, or something real people can react to |
@@ -115,5 +116,5 @@ Downstream planning skills read whatever you pass them, so pass your settled con
 
 Two utility skills help tighten documents before you hand them on:
 
-- If a draft feels thin or unchallenged, run `bmad-advanced-elicitation` on it for an independent second-pass critique that returns a revised version for you to accept or reject.
+- Say “AE” to see a short scene testing the last answer or “AE direct” to skip the dialogue. For a deeper review, point `bmad-advanced-elicitation` at a draft and choose which proposed revisions to accept.
 - If an existing reference document or legacy specification exceeds roughly 50,000 characters, run `bmad-shard-pro` to split it cleanly or add a navigable index so later agent sessions read only the sections they need. See [Prepare Long Documents for Agents](../plan/prepare-long-documents-for-agents.md).

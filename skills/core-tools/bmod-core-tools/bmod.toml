@@ -56,7 +56,7 @@ tour_highlights = [
   { skills = ["bmad-customize"], text = "**Customize Anything** — tailor any agent's persona, workflow, or document template for your team or yourself without touching shipped files" },
   { skills = ["bmad-party-mode"], text = "**Party Mode** — bring multiple specialist personas into one lively roundtable to debate tough calls from every angle" },
   { skills = ["bmad-brainstorming", "bmad-forge-idea"], text = "**Brainstorming & Forge an Idea** — diverge freely on wild concepts or pressure-test a half-formed idea before committing" },
-  { skills = ["bmad-advanced-elicitation"], text = "**Deep Critique (Advanced Elicitation)** — push any draft or plan harder with named methods like Pre-Mortem, Red Team, First Principles, or Socratic questioning" },
+  { skills = ["bmad-advanced-elicitation"], text = "**Advanced Elicitation (AE)** — see familiar agents challenge your answer in a short scene, say “AE direct” for the result, or review a draft" },
   { skills = ["bmad-review"], text = "**Multi-Lens Review** — run independent parallel reviewers over any diff, PR, or document to catch blind spots and edge cases" },
   { skills = ["bmad-deep-recon"], text = "**Deep Recon** — cited answers from repositories, books, datasets, reports, and the web" },
   { skills = ["bmad-distill", "bmad-shard-pro"], text = "**Distill & Shard** — distill messy transcripts and dumps into condensed notes, or split oversized docs cleanly for AI agents" },
