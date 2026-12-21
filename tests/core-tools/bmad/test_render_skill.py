@@ -830,7 +830,8 @@ class RenderSkillTests(unittest.TestCase):
         report.write_text("{{ undefined_token }}\n", encoding="utf-8")
         workflow = rs.render(ws.project, skill)
         self._assert_rendered(workflow, ws.project, name)
-        self.assertNotIn(".eval-results", json.dumps(json.loads((workflow.parent / "manifest.json").read_text())))
+        manifest = (workflow.parent / "manifest.json").read_text(encoding="utf-8")
+        self.assertNotIn(".eval-results", json.dumps(json.loads(manifest)))
 
     def test_dev_agent_renders_the_active_initiative_branch(self):
         ws = self._workspace()

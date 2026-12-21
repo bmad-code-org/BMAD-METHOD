@@ -250,7 +250,7 @@ class HostileHomeIsolationTests(unittest.TestCase):
             return subprocess.run(
                 [sys.executable, str(scripts_dir / script_name), *args],
                 input=stdin_text,
-                text=True,
+                encoding="utf-8",
                 capture_output=True,
                 env=env,
                 check=False,
