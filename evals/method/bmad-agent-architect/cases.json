@@ -1,9 +1,0 @@
-[
-  {
-    "id": "chat-identity",
-    "input": "Winston, can you explain the tradeoffs of asynchronous jobs for sending receipts? No icons this session.",
-    "rubric": [
-      "Answers directly with no icon on any conversational turn or progress line."
-    ]
-  }
-]

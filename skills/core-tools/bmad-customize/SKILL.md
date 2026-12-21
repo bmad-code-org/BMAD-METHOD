@@ -5,11 +5,7 @@ description: 'Authors and edits customization overrides, cross-skill rules, cent
 
 # BMad Customize
 
-Before speaking, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. If unavailable, use the shipped default in `{skill-root}/customize.toml`.
-
-Start each conversational reply and progress update, including the first, with `{workflow.icon}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
-
-Omit empty icons and honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
 Translate the user's request into the right file under `{project-root}/_bmad/custom/` using two-way placement: committed team files (`*.toml`, `facilitate-templates/`) or gitignored personal files (`*.user.toml`), never modifying installed skill directories or setup-owned `_bmad/config.toml`. Discover, route, author, confirm, verify.
 
@@ -20,6 +16,7 @@ When an installed skill's `customize.toml` or module manifest does not expose wh
 - `{project-root}` is the nearest folder containing `_bmad/`, walking upward from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Confirm the target root with the user before writing if `{project-root}` sits outside the active worktree.
 - Missing `{project-root}/_bmad/` -> offer to run the `bmad` skill's setup (installing `bmad` first if absent, the way `{skill-root}/bmod.toml` says this skill was installed), and stop if the user declines.
 - Missing `{project-root}/_bmad/scripts/resolve_customization.py` -> proceed, falling back to manual layer inspection in Step 6.
+- When the resolver is available, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
 
 ## Step 1: Routing and classification
 

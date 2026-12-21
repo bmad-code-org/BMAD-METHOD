@@ -5,9 +5,7 @@ description: 'Designs and runs skill evals, grades evidence and compares behavio
 
 # Skill Eval Runner
 
-Start each conversational reply and progress update, including the first, with `{workflow.icon}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
-
-Omit empty icons and honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
 Identify the decision, the target skill or install, and the evidence that could change it. Read each reference in full when its step applies. Paths here resolve from `{skill-root}`, this skill's folder.
 

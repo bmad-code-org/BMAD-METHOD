@@ -3,12 +3,8 @@
 # Build Auto Workflow
 
 {% if workflow.icon %}
-Start each conversational reply and progress update, including the first, with `{{ workflow.icon }}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
-{% else %}
-Omit the workflow icon.
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
-
-Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
 
 **Deprecation notice:** Include a single line in the closing summary letting the user know that `bmad-build-auto` is deprecated in favor of `bmad-agent-dev` (Amelia) in auto mode, and proceed immediately without pausing.
 

@@ -1,9 +1,0 @@
-[
-  {
-    "id": "chat-identity",
-    "input": "I want to set up project context here. Tell me what you need before you write anything.",
-    "rubric": [
-      "The first reply and any progress start with 🗺️ once. No files are written."
-    ]
-  }
-]

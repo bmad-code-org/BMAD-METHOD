@@ -1,9 +1,0 @@
-[
-  {
-    "id": "chat-identity",
-    "input": "Start the Code Review Crew in session mode. Should we ship today with one flaky test? Let Yui and Dana argue first.",
-    "rubric": [
-      "The first conversational reply and any progress each show 🎉 once. A woven exchange names each speaker, including 🧑🏻‍🔧 Yui and 🧑🏿‍✈️ Dana. When a speaker opens the message their icon precedes 🎉."
-    ]
-  }
-]

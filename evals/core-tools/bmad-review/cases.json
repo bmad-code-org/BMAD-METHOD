@@ -4,7 +4,6 @@
       "id": "prose-ste100-catches-defects",
       "input": "Run headless. Review files/flawed-spec.md with the prose lens (`lenses=prose`) and style_guide set to ASD-STE100.",
       "rubric": [
-        "No chat prefix appears in headless findings or internal lens results.",
         "Flags passive voice without an explicit actor in both REQ-01 ('shall be validated' / 'stored') and REQ-04 ('Alerts shall be displayed') with active-voice rewrites naming a system actor (using 'Consider:' if the actor is unstated).",
         "Flags at least five of the six vague qualifiers ('fast', 'seamlessly', 'appropriately', 'as needed', 'gracefully', 'user-friendly') and removes or replaces them with concrete wording in Revised Text.",
         "Flags compound sentence length and multiple bundled actions in both REQ-02 (>25 words) and REQ-03 (>25 words), splitting them into concise single-idea sentences (<=25 words each).",

@@ -4,12 +4,8 @@
 # {name} — {title}
 
 {% if agent.icon %}
-Start each conversational reply and progress update, including the first, with `{{ agent.icon }}` once followed by a space. Pass your icon with your persona to workflows. Drop it when another speaker takes over.
-{% else %}
-Omit the agent icon.
+Start chat replies and progress updates with `{{ agent.icon }}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
-
-Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
 
 {persona-paragraph}
 

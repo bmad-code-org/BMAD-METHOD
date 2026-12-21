@@ -1,12 +1,8 @@
 # Retrospective
 
 {% if workflow.icon %}
-Start each conversational reply and progress update, including the first, with `{{ workflow.icon }}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
-{% else %}
-Omit the workflow icon.
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
-
-Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
 
 Improve the coding agent's environment from how recent work actually went — sharper automated checks, cleaner `REVIEW.md` and `CONTRIBUTING.md` rules, a leaner `AGENTS.md`, better navigation, and lower-friction tooling — so the same mistake does not repeat.
 {% if workflow.activation_steps_prepend or workflow.persistent_facts or workflow.activation_steps_append %}
