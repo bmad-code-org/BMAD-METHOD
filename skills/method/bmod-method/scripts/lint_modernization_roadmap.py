@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
 """lint-modernization-roadmap — the mechanical half of roadmap integrity, done deterministically.
 
@@ -18,18 +19,22 @@ stdout:
   - ramp_no_criteria       a progressive ramp with no advance/rollback thresholds, or
                            thresholds identical to each other
   - wave_cycle             a dependency cycle in the cutover graph — no wave can go first
-  - empty_graph            a mermaid block that declares no edges
+  - wave_order             a cutover dependency whose component is unscheduled, or is not
+                           in a strictly earlier wave than the component that depends on it
+  - empty_graph            a mermaid block that declares no nodes and no edges
   - orphan_component       a component that falls between Inventory, Gap Analysis, and Strategy
 
 Fenced code blocks are blanked (replaced with equal-count blank lines) before scanning, so
 mermaid graphs don't trip false positives AND reported line numbers still line up with the
-real file. Reported lines are absolute file lines (frontmatter offset added). Exit code is
-always 0 — findings travel in the JSON; the caller decides what to do with them.
+real file. Reported lines are absolute file lines (frontmatter offset added). Findings travel
+in the JSON and do not change the exit code (the caller decides what to do with them); a
+missing input document exits 1.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -57,6 +62,24 @@ ARROW = r"(?:-\.-+>|-{2,}>>|={2,}>|-{2,}>|-{3,}|->>|=>|->)"
 ARROW_RE = re.compile(ARROW)
 EDGE_LABEL_PREFIX = re.compile(r"^\s*\|[^|]*\|\s*")
 NODE_ID = re.compile(r"[A-Za-z0-9_.\-]+")
+_FRONTMATTER_PATH = Path(__file__).with_name("frontmatter.py")
+_FRONTMATTER_SPEC = importlib.util.spec_from_file_location("bmad_frontmatter", _FRONTMATTER_PATH)
+assert _FRONTMATTER_SPEC is not None and _FRONTMATTER_SPEC.loader is not None
+frontmatter = importlib.util.module_from_spec(_FRONTMATTER_SPEC)
+_FRONTMATTER_SPEC.loader.exec_module(frontmatter)
+
+MERMAID_KEYWORDS = {
+    "graph",
+    "flowchart",
+    "subgraph",
+    "end",
+    "direction",
+    "style",
+    "classdef",
+    "class",
+    "click",
+    "linkstyle",
+}
 SECTION_BUILD_GRAPH = "Build graph"
 SECTION_CUTOVER = "Cutover graph"
 SECTION_WAVES = "Wave sequencing"
@@ -79,12 +102,14 @@ def _norm(name: str) -> str:
 
 
 def split_frontmatter(text: str) -> tuple[str, str, int]:
-    lines = text.split("\n")
-    if lines and lines[0] == "---":
-        for i in range(1, len(lines)):
-            if lines[i] == "---":
-                return "\n".join(lines[1:i]), "\n".join(lines[i + 1 :]), i + 1
-    return "", text, 0
+    """Frontmatter text, body, and the number of file lines the frontmatter block occupies.
+    Delegates to the shared reader so fences and byte-order marks are judged the same way
+    everywhere."""
+    try:
+        fm, body = frontmatter.split(text)
+    except ValueError:
+        return "", text.removeprefix("\ufeff"), 0
+    return fm, body, text.removeprefix("\ufeff").count("\n", 0, len(text.removeprefix("\ufeff")) - len(body))
 
 
 def blank_fences(text: str) -> str:
@@ -138,6 +163,26 @@ def fenced_blocks(body: str, lang: str) -> list[tuple[str, int]]:
     return out
 
 
+def _split_fanout(chunk: str) -> list[str]:
+    """Split on `&` only where it is a fan-out separator — not inside a node label's
+    brackets or quotes (`a["API & b"]`)."""
+    parts, depth, quote, start = [], 0, False, 0
+    for i, ch in enumerate(chunk):
+        if ch == '"':
+            quote = not quote
+        elif quote:
+            continue
+        elif ch in "[({":
+            depth += 1
+        elif ch in "])}":
+            depth = max(0, depth - 1)
+        elif ch == "&" and depth == 0:
+            parts.append(chunk[start:i])
+            start = i + 1
+    parts.append(chunk[start:])
+    return parts
+
+
 def _node_ids(chunk: str) -> list[str]:
     """Pull the node id(s) out of a chunk between arrows, dropping a leading edge label
     (`|...|`) and any trailing shape (`[...]`, `(...)`, `{...}`) per id. A chunk can name
@@ -145,7 +190,7 @@ def _node_ids(chunk: str) -> list[str]:
     each `&`-separated part is resolved on its own so none of them is lost."""
     chunk = EDGE_LABEL_PREFIX.sub("", chunk).strip()
     ids = []
-    for part in chunk.split("&"):
+    for part in _split_fanout(chunk):
         m = NODE_ID.match(part.strip())
         if m:
             ids.append(m.group(0))
@@ -181,6 +226,19 @@ def parse_mermaid_edges(content: str) -> list[tuple[str, str]]:
                 for b in right:
                     edges.append((a, b))
     return edges
+
+
+def parse_mermaid_nodes(content: str) -> set[str]:
+    """Every node a mermaid block names, with or without edges — a lone declaration
+    (`a[Claims DB]`) counts, directive lines (`graph LR`, `style ...`) do not."""
+    nodes: set[str] = set()
+    for stmt in _mermaid_statements(content):
+        first = stmt.split(None, 1)[0].lower()
+        if first in MERMAID_KEYWORDS:
+            continue
+        for chunk in ARROW_RE.split(stmt):
+            nodes.update(_node_ids(chunk))
+    return nodes
 
 
 def find_placeholders(body: str, offset: int) -> list[dict]:
@@ -310,17 +368,17 @@ def find_graph_issues(body: str, offset: int) -> list[dict]:
             # `rel` is already 1-based relative to the chunk's own first line (the heading
             # itself), so the heading's absolute line only adds `rel - 1` more lines.
             line = offset + line_of(body, idx) + rel - 1
-            if not edges:
+            if not edges and not parse_mermaid_nodes(content):
                 findings.append(
                     {
                         "category": "empty_graph",
                         "severity": "high",
-                        "detail": f"{label} mermaid block declares no edges",
+                        "detail": f"{label} mermaid block declares no nodes or edges",
                         "location": f"line ~{line}",
                     }
                 )
                 continue
-            if section == SECTION_CUTOVER:
+            if section == SECTION_CUTOVER and edges:
                 adj: dict[str, list[str]] = {}
                 for a, b in edges:
                     adj.setdefault(a, []).append(b)
@@ -334,6 +392,44 @@ def find_graph_issues(body: str, offset: int) -> list[dict]:
                             "location": f"line ~{line}",
                         }
                     )
+                else:
+                    findings += _wave_order_findings(body, edges, f"line ~{line}")
+    return findings
+
+
+def _wave_order_findings(body: str, edges: list[tuple[str, str]], location: str) -> list[dict]:
+    """`a --> b` means a is cut over before b. Each side must be scheduled in Wave
+    sequencing, and a's wave must come strictly before b's. Wave order is row order."""
+    wave_of: dict[str, int] = {}
+    for i, r in enumerate(section_rows(body, SECTION_WAVES)):
+        if len(r) < 2 or not r[0]:
+            continue
+        for part in re.split(r"[,;]", r[1]):
+            c = _norm(part)
+            if c:
+                wave_of.setdefault(c, i)
+    if not wave_of:
+        return []
+    findings, seen = [], set()
+
+    def add(key, detail):
+        if key not in seen:
+            seen.add(key)
+            findings.append({"category": "wave_order", "severity": "high", "detail": detail, "location": location})
+
+    for a, b in edges:
+        wa, wb = wave_of.get(_norm(a)), wave_of.get(_norm(b))
+        for name, w in ((a, wa), (b, wb)):
+            if w is None:
+                add(
+                    ("missing", _norm(name)),
+                    f"{name!r} is in the cutover graph but is not scheduled in Wave sequencing",
+                )
+        if wa is not None and wb is not None and wa >= wb:
+            add(
+                (_norm(a), _norm(b)),
+                f"cutover graph requires {a!r} before {b!r}, but Wave sequencing does not put {a!r} in an earlier wave",
+            )
     return findings
 
 
@@ -372,7 +468,7 @@ def find_orphan_components(body: str, offset: int) -> list[dict]:
     once — not again for each later section it also falls out of — so a single defect never
     reads as several and trains reviewers to skim the category."""
     findings = []
-    inventory = {_norm(r[0]) for r in section_rows(body, SECTION_INVENTORY) if r and r[0]}
+    inventory: set[str] = set()
     # Referenced names keyed by normalized form, valued by a readable display form, so a
     # finding says 'notify-svc' rather than the comparison key 'notifysvc'.
     referenced: dict[str, str] = {}
@@ -387,6 +483,11 @@ def find_orphan_components(body: str, offset: int) -> list[dict]:
         k = _norm(m.group(1))
         strategies.add(k)
         referenced.setdefault(k, _bare(m.group(1)))
+    for r in section_rows(body, SECTION_INVENTORY):
+        if r and r[0]:
+            k = _norm(r[0])
+            inventory.add(k)
+            referenced.setdefault(k, _bare(r[0]))
     reported: set[str] = set()
 
     def report(key: str, severity: str, make_detail, section: str) -> None:
@@ -407,6 +508,8 @@ def find_orphan_components(body: str, offset: int) -> list[dict]:
         report(c, "high", lambda n: f"{n!r} is referenced but is not in Component inventory", SECTION_GAPS)
     for g in sorted(gaps - strategies):
         report(g, "high", lambda n: f"{n!r} has a gap but no strategy block", SECTION_GAPS)
+    for c in sorted(inventory - strategies):
+        report(c, "high", lambda n: f"{n!r} is in Component inventory but has no strategy block", SECTION_INVENTORY)
     # Deliberately not checked: a strategy with no Gap Analysis row. The template requires
     # "for every unit with a gap, assign a strategy" — not the converse — so flagging it
     # would enforce a rule the roadmap never states.
@@ -439,7 +542,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-o", "--output")
     args = ap.parse_args(argv)
     p = Path(args.document)
-    if not p.exists():
+    missing = not p.exists()
+    if missing:
         result = {"ok": False, "error": f"{p} not found", "findings": [], "total_findings": 0}
     else:
         result = lint(p.read_text(encoding="utf-8"), document=str(p))
@@ -448,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.output).write_text(out + "\n", encoding="utf-8", newline="\n")
     else:
         print(out)
-    return 0
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":

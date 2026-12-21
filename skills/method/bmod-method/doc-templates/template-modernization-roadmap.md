@@ -70,7 +70,7 @@ updated: ""
 - **Alternatives considered:** {other strategies and mechanisms weighed and why they lost}
 - **Rationale:** {why this strategy, this mechanism, this tier}
 
-<!-- Risk-Tiering Rubric — used here to assign a risk tier to each modernization decision. Override this file in team/user TOML to add axes (e.g. regulatory exposure) or change weights — the shape is a starting point, not a fixed formula.
+<!-- Risk-Tiering Rubric — used here to assign a risk tier to each modernization decision. Teams can extend or replace this template to add axes (e.g. regulatory exposure) or change weights — the shape is a starting point, not a fixed formula.
 
 Axes:
 

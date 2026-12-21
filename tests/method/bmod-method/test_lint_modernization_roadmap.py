@@ -87,6 +87,7 @@ graph LR
 | --- | --- | --- | --- |
 | wave-1 | claims-db | none | none |
 | wave-2 | claims-intake | wave-1 | none |
+| wave-3 | notify-svc | wave-2 | none |
 
 ## Wave advance and rollback criteria
 
@@ -256,6 +257,47 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         text = CLEAN.replace("  claims-db --> claims-intake\n  claims-intake --> notify-svc\n", "")
         self.assertIn("empty_graph", cats(lint(text)))
 
+    def test_reversed_waves_caught(self):
+        text = CLEAN.replace(
+            "| wave-1 | claims-db | none | none |\n| wave-2 | claims-intake | wave-1 | none |",
+            "| wave-1 | claims-intake | none | none |\n| wave-2 | claims-db | wave-1 | none |",
+        )
+        self.assertIn("wave_order", cats(lint(text)))
+
+    def test_unscheduled_graph_component_caught(self):
+        text = CLEAN.replace("| wave-3 | notify-svc | wave-2 | none |\n", "")
+        self.assertIn("wave_order", cats(lint(text)))
+
+    def test_ampersand_in_label_not_a_fanout(self):
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            '  claims-db["API & claims-intake"] --> claims-intake\n  claims-intake --> notify-svc',
+        )
+        self.assertNotIn("wave_cycle", cats(lint(text)))
+
+    def test_fanout_still_expands(self):
+        edges = lint_modernization_roadmap.parse_mermaid_edges("a --> b & c")
+        self.assertEqual(sorted(edges), [("a", "b"), ("a", "c")])
+
+    def test_nodes_without_edges_not_empty(self):
+        text = CLEAN.replace(
+            "  claims-db --> claims-intake\n  claims-intake --> notify-svc",
+            "  claims-db[Claims DB]\n  claims-intake",
+        )
+        self.assertNotIn("empty_graph", cats(lint(text)))
+
+    def test_inventory_component_missing_everywhere_caught(self):
+        text = CLEAN.replace(
+            "| notify-svc | Java 8 / Quartz | velocity | claims-intake |",
+            "| notify-svc | Java 8 / Quartz | velocity | claims-intake |\n| forgotten-svc | Java 6 | EOL | — |",
+        )
+        findings = lint(text)["findings"]
+        self.assertTrue([f for f in findings if "forgotten-svc" in f["detail"]])
+
+    def test_frontmatter_with_bom_and_trailing_space_fence(self):
+        text = "\ufeff" + CLEAN.replace("---\ntitle", "---  \ntitle", 1)
+        self.assertTrue(lint(text)["ok"], lint(text)["findings"])
+
     def test_placeholder_marker_caught(self):
         text = CLEAN.replace("Blocks peak-load capability", "TBD")
         self.assertIn("placeholder", cats(lint(text)))
@@ -313,10 +355,10 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         self.assertTrue(result["ok"], result["findings"])
 
     def test_missing_document_reports_error_not_crash(self):
-        # exit code is always 0 — findings and errors travel in the JSON
+        # a missing input is a failure: exit non-zero, and still report it in the JSON
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "out.json"
-            self.assertEqual(main(["/nonexistent-roadmap.md", "-o", str(report)]), 0)
+            self.assertEqual(main(["/nonexistent-roadmap.md", "-o", str(report)]), 1)
             payload = json.loads(report.read_text())
         self.assertFalse(payload["ok"])
         self.assertIn("not found", payload["error"])
