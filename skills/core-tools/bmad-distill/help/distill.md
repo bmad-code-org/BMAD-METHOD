@@ -7,7 +7,7 @@ related: [bmad-shard-pro/shard-pro, bmad-deep-recon/research]
 
 # Distilling Source Material
 
-Give `bmad-distill` one or more sources for a concise account of the entire selection. Each numbered point covers one claim and links to the original passages needed to check it. Calculated dates cite both the source date and the relative wording.
+Give `bmad-distill` one or more sources for a concise account of the entire selection. The note opens with the main conclusion. Each heading states the takeaway its points support. Each numbered point covers one claim and links to the original passages needed to check it. Calculated dates cite both the source date and the relative wording.
 
 Distill numbers text originals so each point can cite exact lines. It rejects broken paths, missing or invalid line numbers, and passages containing only blanks or Markdown headings. Extracted material uses the original page, section or timestamp.
 

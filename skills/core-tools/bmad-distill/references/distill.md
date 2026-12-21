@@ -8,7 +8,7 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 {% endif %}
 ## Structure
 
-Write for a reader who needs to understand the conclusion and act on individual points without rereading the source.
+Organize the note by the Pyramid Principle so a reader can take it in top-down and react to any point without rereading the source.
 
 - Give the main conclusion in one short sentence. Include source type, author or date only when needed to interpret it. For a short source, let the first heading lead. Save the list of decisions and exceptions for the points below. Use the description to identify the topic and scope.
 {% if workflow.purpose != "understanding" %}
@@ -20,7 +20,7 @@ Write for a reader who needs to understand the conclusion and act on individual 
   Immediately after the lead, group decisions and outstanding actions together. Include owners and deadlines where stated. Follow with only the discussion that adds new information.
   After the review and any edits, check that every decision and outstanding action in the note appears in the first section.
 {% endif %}
-- Group related points by takeaway, usually 3–7 groups or one for a short source. State each fact once under the heading where a reader would look for it.
+- Group supporting points into roughly 3–7 non-overlapping, logically ordered groups, each headed by its takeaway rather than a bare topic label. Use one group for a short source. State each fact once under the heading where a reader would look for it.
 - Number points (`- **1.1**`, `- **1.2**`, `- **2.1**`, ...). State one claim directly in a short sentence with its conditions. Split independently disputable claims even when the source lists them together.
 - Aim for a shorter body than the inputs combined. Leave examples, history and tables behind the links. Keep the dates and qualifications needed to reconcile claims across groups. For weak, stale or unverified evidence, end with the affected point numbers and where to check.
 

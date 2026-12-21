@@ -8,7 +8,7 @@ contributor: Brian
 validated: v7.1+
 ---
 
-Use `bmad-distill` to turn meeting transcripts, chat threads, voice memos, or long vendor reports into concise notes for planning. Each point links back to the original so you can check it in context.
+Use `bmad-distill` to turn meeting transcripts, chat threads, voice memos, or long vendor reports into concise notes for planning. Read the lead for the main conclusion and scan the headings for the supporting takeaways. Each numbered point links back to the original so you can check it in context.
 
 When you have a long specification or reference manual that must stay in one file, `bmad-shard-pro`'s standout single-file feature is adding a clean top-of-file contents index with line ranges rather than breaking the file into dozens of fragments. Line-capped agent readers scan the index once and jump straight to the exact section without missing split shards.
 
