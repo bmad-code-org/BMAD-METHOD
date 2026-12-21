@@ -82,7 +82,7 @@ Every named agent can be tailored without editing installed files. See [Customiz
 
 ## Core Tools Skills
 
-Every installation starts with the Core Tools module (`core-tools`), which provides eleven skills that work in any project and phase without loading an agent first.
+Every installation starts with the Core Tools module (`core-tools`), which provides twelve skills that work in any project and phase without loading an agent first.
 
 ### bmad
 
@@ -96,15 +96,11 @@ The BMad Agent. Ask a question in plain English and it answers from your install
 
 ### bmad-advanced-elicitation
 
-Challenges a draft or decision in front of you through independent critique lenses so you do not settle for the model's first default answer. Works on a section, plan, decision, or pasted document.
+Say **“AE”** after an answer. In **Scene**, the default, two characters play out a consequence you might have missed. AE proposes an improvement and you decide what to keep. Say **“AE direct”** to skip the dialogue or **“AE show me”** to bring it back for one turn. Set `workflow.default_mode` with `bmad-customize`.
 
-**How it works:**
+Ask “AE, what can I try?” to browse approaches. “AE 3 direct” applies three different methods to the same answer and returns one revision. See [Advanced Elicitation](../clarify/advanced-elicitation.md) for examples.
 
-1. Names the target and likely weak spots, then runs three distinct lenses in parallel (the strongest lens for the weakness, an unexpected wildcard lens, and either an open reconsideration for a single decision or a second critique lens for a document).
-2. Runs specific methods you request (such as pre-mortem, first principles, inversion, red team, steelman, Socratic questioning, assumption audit, stakeholder lens, or subtraction) or team defaults configured through `bmad-customize`.
-3. Returns a single numbered revision list tagged by lens, along with the revised passages and full findings report, so you can accept all, cherry-pick by number, rerun, or reject.
-
-You can invoke it at any point during planning, design, or coaching by saying "advanced elicitation" (optionally naming a section or method).
+For a full review, point to a document or section, or ask for a round. AE chooses three challenges by default and uses independent readers when available. You can name a method such as pre-mortem or steelman, or set defaults with `bmad-customize`. Accept all proposed changes, pick by number, redirect, or reject. File reviews and requested reports save the findings unless you ask to keep them in chat.
 
 ### bmad-review
 
@@ -153,6 +149,12 @@ The `quick` preset uses inline editorial review and limits web work to 10 source
 Stress-tests an early idea one question at a time using contrasting personas until you can act on it or drop it with confidence.
 
 **Output:** A `forge-report.html` keepsake plus `forge-<slug>.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
+
+### bmad-moonshot
+
+Uses your conversation to propose goals that sound out of reach. You can test a goal with a rehearsal, a plan, a document revision, or an isolated prototype. Coach waits for your choice. Launch chooses an approach and tests it within your constraints.
+
+Moonshot compares the result with the baseline and target, then identifies what remains unproven. You can ask it to save a mission record and a `production-intent.md` handoff. Use `bmad-customize` to change `workflow.icon`, `workflow.default_mode`, or the number of attempts (`workflow.max_swings`, default 2). See [Moonshot](../clarify/moonshot.md) for examples with other skills.
 
 ### bmad-facilitate
 

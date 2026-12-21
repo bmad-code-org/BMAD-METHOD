@@ -1,0 +1,9 @@
+[skill]
+bmod = "bmod-core-tools"
+source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+recommended_skills = ["bmad-advanced-elicitation", "bmad-forge-idea", "bmad-facilitate", "bmad-deep-recon"]
+
+[skill.help]
+phase = "anytime"
+when = "Find or test a bolder goal, distill production intent"
+not_when = "Brainstorming or critique alone"

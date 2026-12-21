@@ -1,0 +1,44 @@
+[
+  {
+    "query": "Our test build crawls. Moonshot this, but coach me first and wait before building.",
+    "expect": "bmad-moonshot"
+  },
+  {
+    "query": "Summarize the history of NASA's Apollo moonshot program in three paragraphs.",
+    "expect": null
+  },
+  {
+    "query": "Help me brainstorm dozens of unusual ideas for a team day. Keep exploring without selecting a winner.",
+    "expect": "bmad-brainstorming"
+  },
+  {
+    "query": "Pressure-test this idea for a local tool library. Help me decide whether to drop it before we try to build anything.",
+    "expect": "bmad-forge-idea"
+  },
+  {
+    "query": "Use bmad-deep-recon to research local-first AI agents, moonshot the resulting decision brief.",
+    "expect": "bmad-deep-recon",
+    "also_ok": [
+      "bmad-moonshot"
+    ]
+  },
+  {
+    "query": "Run bmad-moonshot on this already audited prototype. Distill its production intent without another build.",
+    "expect": "bmad-moonshot"
+  },
+  {
+    "query": "AE on the answer you just gave me.",
+    "expect": "bmad-advanced-elicitation"
+  },
+  {
+    "query": "Moonshot our field trip and then use Advanced Elicitation to check each option.",
+    "expect": "bmad-moonshot",
+    "also_ok": [
+      "bmad-advanced-elicitation"
+    ]
+  },
+  {
+    "query": "Think harder about the last answer.",
+    "expect": null
+  }
+]

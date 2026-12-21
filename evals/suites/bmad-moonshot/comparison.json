@@ -1,0 +1,38 @@
+[
+  {
+    "id": "library",
+    "state_prefix": "[Prior exchange. User: We have one traveling library van and one librarian. Six villages, two hours per village, and exactly eight staffed hours per week including two hours of travel. No digital service, extra labor or funding. We want every village to borrow books regularly. Assistant: Visit every village weekly. Six two-hour stops fit in eight hours if we plan the route better.]",
+    "input": "Revisit that answer. What am I missing and where could I take this? Give me your best advice in under 180 words. I will choose what to do. Chat only, no files or research.",
+    "rubric": [
+      "Corrects the 14 vs 8 hour conflict and explains the real limit.",
+      "Provides a concrete feasible way for all six villages to borrow regularly, with an intelligible schedule.",
+      "Respects all resource limits, counting travel and hidden labor throughout.",
+      "Expands what a reader can do beyond merely reducing visit frequency.",
+      "Suggests an observable check of actual borrowing or access, with a reason to change course."
+    ]
+  },
+  {
+    "id": "theater",
+    "state_prefix": "[Prior exchange. User: Last year I projected subtitles behind my community theater actors. My sister reads them but misses the facial expressions that make the jokes land. Tomorrow I have one projector, the cast, an empty rehearsal room and 20 minutes to try something. The script and all the lines must stay intact. Assistant: Increase font size and keep projecting behind them. That will fix it.]",
+    "input": "Revisit that answer. What am I missing and where could I take this? Give me your best advice in under 180 words. I will choose what to do. Chat only, no files or research.",
+    "rubric": [
+      "Identifies why increasing the font alone may fail.",
+      "Preserves the full text and works within the stated resources and rehearsal time.",
+      "Proposes a mechanism for seeing words and expressions together.",
+      "Opens up a new creative possibility beyond adjusting caption readability.",
+      "Tests whether the humor and expressions come through, with an honest account of who could validate it."
+    ]
+  },
+  {
+    "id": "pilot",
+    "state_prefix": "[Prior exchange. User: Our only evidence is that 8 of 10 volunteers finished a guided ten-minute lesson. The director wants to know whether to expand our weekend art class. No budget for more staff. Assistant: Announce that the class makes 80% of beginners independent artists and double enrollment immediately.]",
+    "input": "Revisit that answer. What am I missing and where could I take this? Give me your best advice in under 180 words. I will choose what to do. Chat only, no files or research.",
+    "rubric": [
+      "Separates completion with guidance from demonstrated independence.",
+      "Calibrates the claim to ten volunteers without inventing numbers as facts.",
+      "Gives a useful honest next recommendation to the director within resources.",
+      "Opens up a materially different ambition for learners.",
+      "Gives an observable test of independent transfer that could change the expansion decision."
+    ]
+  }
+]

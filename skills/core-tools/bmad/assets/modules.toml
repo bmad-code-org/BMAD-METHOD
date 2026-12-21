@@ -4,7 +4,7 @@
 [[modules]]
 code = "core-tools"
 name = "Core Tools"
-summary = "The BMad Agent, document facilitation, customization, multi-agent discussions, reviews, brainstorming, and deep research."
+summary = "The BMad Agent, document facilitation, customization, multi-agent discussions, reviews, brainstorming, deep research, and Moonshot experiments."
 best_for = "Every BMad project — provides the BMad Agent and shared facilitation tools."
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
 record_folder = "bmod-core-tools"

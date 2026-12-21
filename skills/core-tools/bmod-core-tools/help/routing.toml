@@ -1,10 +1,9 @@
 [module]
-role = "Standalone ideation, research, facilitation, critique, distillation, sharding, and customization tools."
-not_for = "Domain-specific workflows owned by other installed modules."
+role = "Optional, domain-neutral tools."
+not_for = "Domain workflows owned by other installed modules."
 docs_url = "https://docs.bmad-method.org/"
 rules = [
-  "No mandatory gates: offer core tools only when useful.",
-  "Recommend only skills in Installed Skills; never invent uninstalled domain skills or templates.",
+  "Offer only installed skills and templates. Keep Core tools optional.",
 ]
 
 [[routes]]
@@ -16,6 +15,20 @@ topic = "bmad-deep-recon/research"
 
 [[routes]]
 kind = "intent"
+when = "Moonshot a goal"
+recommend = "bmad-moonshot"
+why = "Coach waits for a choice. Launch chooses and tests in isolation."
+topic = "bmad-moonshot/moonshot"
+
+[[routes]]
+kind = "intent"
+when = "AE on an answer or draft"
+recommend = "bmad-advanced-elicitation"
+why = "Scene by default. AE direct skips dialogue."
+topic = "bmad-advanced-elicitation/advanced-elicitation"
+
+[[routes]]
+kind = "intent"
 when = "Summarize, split >50 KB or investigate"
 recommend = "bmad-distill | bmad-shard-pro | bmad-deep-recon"
 why = "Whole-source notes, lossless shards or cited answers."
@@ -23,20 +36,20 @@ topic = "bmad-distill/distill"
 
 [[routes]]
 kind = "intent"
-when = "Structured doc without a domain owner vs _bmad/custom overrides"
+when = "Unowned doc vs _bmad/custom"
 recommend = "bmad-facilitate | bmad-customize"
-why = "Coach templates (--templates first) or write custom overrides."
+why = "Coach (--templates first) vs override."
 topic = "bmad-facilitate/facilitate"
 
 [[routes]]
 kind = "intent"
-when = "Review diff/doc vs named critique push vs multi-persona debate"
-recommend = "bmad-review | bmad-advanced-elicitation | bmad-party-mode"
-why = "Defect lenses, named critique revision, or multi-persona debate."
+when = "Diff/doc review vs debate"
+recommend = "bmad-review | bmad-party-mode"
+why = "Defects or perspectives."
 topic = "bmad-party-mode/party-mode"
 
 [[routes]]
 kind = "intent"
-when = "Setup, status, migration, updates, or active_initiative switch"
+when = "Setup, status, migration, updates, switch initiative"
 recommend = "bmad"
-why = "Setup, status, migrations, and active_initiative config."
+why = "Manage BMad."

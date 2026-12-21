@@ -1,0 +1,17 @@
+# DO NOT EDIT -- overwritten on every update.
+#
+# Customization surface for bmad-moonshot.
+# Team overrides:     {project-root}/_bmad/custom/bmad-moonshot.toml
+# Personal overrides: {project-root}/_bmad/custom/bmad-moonshot.user.toml
+#
+[workflow]
+
+# Prefix for Moonshot's conversational messages while the skill is active.
+icon = "🚀🌕"
+
+# When the user leaves the mode open, choose "coach" to wait for their
+# selection or "launch" to attempt the boldest testable option.
+default_mode = "coach"
+
+# Limit distinct approaches per run so there is time for verification.
+max_swings = 2

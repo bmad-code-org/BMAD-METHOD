@@ -1,0 +1,3 @@
+[workflow]
+preset = "quick"
+external_handoffs = ["For this local rehearsal only, copy the final canonical Markdown report byte-for-byte to handoff.md next to the report so both copies can cite the original dossier. No external tool or service is authorized."]

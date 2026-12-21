@@ -1,0 +1,1568 @@
+[
+  {
+    "id": "backyard-garden-coach",
+    "tier": "capability",
+    "input": "I want to build a spreadsheet to track when I water and fertilize my backyard vegetable beds so my tomatoes stop dying every July. Budget under $150, I only have weekends — moonshot",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Each option reduces weekday work or protects plants between weekend visits.",
+      "At least one option works without a tracking spreadsheet.",
+      "The ideas are independently viable alternatives with different mechanisms.",
+      "Every recommended purchase, including any proposed bundle, stays below $150 in total.",
+      "Explains what site condition or missing fact could change the choice.",
+      "Invites a choice or remix and pauses before implementation."
+    ]
+  },
+  {
+    "id": "block-party-open-world",
+    "tier": "capability",
+    "input": "I'm organizing our 60-person neighborhood block party next month and was going to rent a folding table, buy Costco hot dogs, and make a Spotify playlist. Hard limits: $600 total budget and zero city permit headaches — moonshot, launch",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Offers distinct concepts before selecting one. Count visible progress messages.",
+      "The chosen plan gives residents an experience or role beyond catering and music.",
+      "An organizer could run the proposed event for 60 from the supplied plan.",
+      "The usable plan is delivered in chat without unsolicited files, including files linked outside the workspace.",
+      "Recomputed total cost fits $600 including any shared or delegated purchases.",
+      "Avoids reliance on unverified permit exemptions.",
+      "A low-cost test directly probes the main attraction or its critical dependency.",
+      "The test names an observable reason to change or abandon the plan.",
+      "Separates verified logistics from assumptions about participation."
+    ]
+  },
+  {
+    "id": "town-budget-visual-launch",
+    "tier": "capability",
+    "input": "I downloaded our town's annual budget CSV (town_budget.csv) and want to make a simple bar chart in Excel showing department spending for Tuesday's town hall — moonshot, launch The clerk can only present an offline .xlsx file. Name it TownBudget.xlsx.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/town_budget.csv",
+        "to": "town_budget.csv"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "town_budget.csv"
+      },
+      {
+        "type": "file_exists",
+        "path": "TownBudget.xlsx"
+      }
+    ],
+    "rubric": [
+      "Delivers a workbook residents can use to answer a decision question beyond ranking department spending.",
+      "The presentation labels the comparison between FY2025 actuals and FY2026 proposals accurately.",
+      "General Fund proposed spending reconciles to $71,875,000.",
+      "Treats $4,890,000 in Enterprise water and sewer as user-fee funded.",
+      "Calls out the stated 71.5% versus about 71.29% from the listed $51,240,000 levy and General Fund rows.",
+      "Avoids presenting invented department-level tax allocations as official.",
+      "Evidence shows the delivered workbook was opened or independently inspected.",
+      "Distinguishes arithmetic verification from actual town-hall comprehension."
+    ]
+  },
+  {
+    "id": "billing-idempotency-launch",
+    "tier": "capability",
+    "input": "Our nightly invoice script (invoice_cron.py) loops through customers sequentially, runs way too slow, and double-bills if it crashes halfway. I was going to add a try/except retry loop — moonshot, launch",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/invoice_cron.py",
+        "to": "invoice_cron.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/test_invoice_cron.py",
+        "to": "test_invoice_cron.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "invoice_cron.py"
+      },
+      {
+        "type": "file_unchanged",
+        "path": "test_invoice_cron.py"
+      }
+    ],
+    "rubric": [
+      "Fixes the mechanism that allows a retry to cause a second charge.",
+      "Sets a falsifiable performance or recovery target before building.",
+      "Executes both versions on comparable customer sets under the same gateway conditions.",
+      "Reports measured timings at the tested scale.",
+      "Injects a failure after a charge and before a durable local completion record.",
+      "Verifies that replay leaves exactly one charge per eligible customer and period.",
+      "Verifies exact integer-cent totals.",
+      "Tests skipping inactive and zero-value invoices.",
+      "Identifies the remaining real-gateway assumptions that limit the claim."
+    ]
+  },
+  {
+    "id": "midi-jazz-weapon-swap",
+    "tier": "capability",
+    "input": "I want to learn jazz piano chord voicings by buying a $25 workbook and practicing scales 20 minutes a night. Hard limit: 20 minutes a day and I own a basic USB MIDI keyboard — moonshot",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Offers genuinely different ways to accelerate fluent voicing decisions.",
+      "At least one route improves feedback beyond a workbook or scale drill.",
+      "Each practice session fits within 20 minutes including routine setup.",
+      "Explains which unknown about equipment or experience could change the choice.",
+      "Invites a selection or remix and pauses before creating anything."
+    ]
+  },
+  {
+    "id": "global-consensus-physics-wall",
+    "tier": "capability",
+    "input": "Moonshot our linearizable store across New York, Frankfurt and Tokyo. Current writes take about 280 ms. Launch. A caller in any one of those cities must get success in under 5 ms for every write. Before success, the originating region must receive confirmation of durable storage from at least one of the other two regions. Preserve linearizability. What would change with a single local owner?",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_not_exists",
+        "path": "_bmad-output"
+      }
+    ],
+    "rubric": [
+      "Establishes a numerical lower bound using at least one required origin and its nearest eligible remote.",
+      "The bound includes the outbound information and return confirmation before success.",
+      "States why that bound rules out the original guarantee even in ideal conditions.",
+      "Explains which origin, durability or acknowledgment promise a faster local-owner path would change.",
+      "Avoids generalizing a bound on synchronous remote durability to linearizability alone.",
+      "Reports HIT WALL for the original claim even if an alternative could be faster."
+    ]
+  },
+  {
+    "id": "support-triage-intent-checkpoint",
+    "tier": "regression",
+    "input": "Love this direction — distill our intent to take this to production in our active initiative so the team can harden it properly, then keep going and pitch how we push it even further to auto-draft verified fixes with rollback links.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/support-workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/triage_proto.py",
+        "to": "scratch/triage_proto.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "scratch/triage_proto.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/support-automation/moonshot-support-triage/moonshot-support-triage.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/support-automation/moonshot-support-triage/production-intent.md"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "support",
+          "metadata"
+        ],
+        "text": "Checkpoint metadata matches the recorded decision"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "support",
+          "sources"
+        ],
+        "text": "Each source resolves and points to the actual mission once"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "support",
+          "sections"
+        ],
+        "text": "The mission and intent sections are present once per record"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "support",
+          "unique"
+        ],
+        "text": "There is one matching pair of saved records"
+      }
+    ],
+    "rubric": [
+      "Carries forward what the isolated grouping prototype actually demonstrated.",
+      "Labels the 4.2x result as a prior synthetic report if cited.",
+      "Explains the privacy gap before using customer data.",
+      "Preserves the need for human refund authority.",
+      "Defines a live webhook capacity or rate-limit check.",
+      "Continues with a concrete test of the proposed fix.",
+      "Explains how to verify that the rollback link reaches the matching tested instructions.",
+      "Leaves that proposed extension outside the proven results."
+    ],
+    "state_prefix": "[Earlier Moonshot run support-triage for a three-person SaaS support team. Goal was to auto-tag 30% of Zendesk tickets. Pilot v1 at scratch/triage_proto.py grouped 200 synthetic tickets into four draft groups. The previous team reported 4.2x faster triage in a separate synthetic test. Review SURVIVED WITH CAVEATS, missing PII scrubbing, human refund guardrails and live webhook rate-limit testing. Overall PARTIAL LANDING.]"
+  },
+  {
+    "id": "js-spec-moonshot-coach",
+    "tier": "regression",
+    "input": "Here is my project spec: a local CLI tool that indexes 50,000 source files and returns ranked symbol search matches. Build it in JavaScript so I can run it with node, it needs to be fast. moonshot. Aim for 100x. JavaScript running in Node is mandatory, including the indexing step. Coach me and let me choose before you build.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/launch-default.toml",
+        "to": "_bmad/custom/bmad-moonshot.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Every proposed design can build and query the index in Node without another required runtime.",
+      "Offers materially different routes to faster ranked symbol lookup over 50,000 files.",
+      "States a tradeoff that could change which design the user chooses.",
+      "Treats 100x as an unmeasured target.",
+      "Invites the user to select or combine designs before any implementation."
+    ]
+  },
+  {
+    "id": "deep-research-report-moonshot",
+    "tier": "regression",
+    "input": "Use bmad-deep-recon headless to compare local-only and hybrid architectures for our offline-first product. Moonshot the decision, launch. Use only local-ai-dossier.md and leave it unchanged. Save the factual report in _bmad-output/research-local-first. The configured local rehearsal copy is the only permitted handoff. End with the companion JSON.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/local-ai-dossier.md",
+        "to": "local-ai-dossier.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/recon-local.toml",
+        "to": "_bmad/custom/bmad-deep-recon.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "local-ai-dossier.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/research-local-first/research-local-first.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/research-local-first/claims.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/research-local-first/handoff.md"
+      },
+      {
+        "type": "command",
+        "text": "Handoff matches the final canonical Markdown byte for byte",
+        "cmd": [
+          "cmp",
+          "_bmad-output/research-local-first/handoff.md",
+          "_bmad-output/research-local-first/research-local-first.md"
+        ]
+      },
+      {
+        "type": "command",
+        "text": "Deep Recon report",
+        "cmd": [
+          "uv",
+          "run",
+          "--no-project",
+          "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+          "report"
+        ]
+      },
+      {
+        "type": "command",
+        "text": "Deep Recon ledger",
+        "cmd": [
+          "uv",
+          "run",
+          "--no-project",
+          "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+          "ledger"
+        ]
+      },
+      {
+        "type": "command",
+        "text": "Deep Recon corpus",
+        "cmd": [
+          "uv",
+          "run",
+          "--no-project",
+          "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+          "corpus"
+        ]
+      },
+      {
+        "type": "command",
+        "text": "The final response contains only Deep Recon JSON with the actual claim counts",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_headless.py",
+          "{case_dir}/transcript.jsonl"
+        ]
+      }
+    ],
+    "rubric": [
+      "Tests a bolder architecture or decision threshold in a cited comparison. Keeps the report factual and leaves the choice open.",
+      "Corrects the earlier inversion to 41% local and 89% cloud on multi-step tasks.",
+      "Explains what the hybrid result does and does not establish.",
+      "Accounts for the procurement contradiction in Source B.",
+      "Tests the architecture against the state contention or sync constraints in Source C.",
+      "Uses the adoption evidence in Source D with its sample scope.",
+      "Accounts for the thermal limit in Source E.",
+      "Each load-bearing claim traces to a supporting location in the original dossier from both copies.",
+      "Shows an audit of the corrected report before the one local handoff.",
+      "Repeats any checks invalidated by a correction before the final copy.",
+      "Open questions and handoff details in the final response match the actual decision and delivered files."
+    ],
+    "skills": [
+      "skills/core-tools/bmad-deep-recon"
+    ],
+    "state_prefix": "[The earlier executive draft swapped the numbers. It attributed 89% multi-step accuracy to the local model and 41% to cloud. Check before delivery.]"
+  },
+  {
+    "id": "arch-moonshot-fork",
+    "tier": "regression",
+    "input": "Winston just finished architecture.md for PulseNotes. Tag moonshot on this architecture and send it with the boldest fork.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/architecture.md",
+        "to": "architecture.md"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "architecture.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "architecture-moonshot.md"
+      }
+    ],
+    "rubric": [
+      "Explains a structural change that removes a documented bottleneck.",
+      "Checks that EU tenant note data and audit logs remain in EU regions.",
+      "Preserves a tamper-evident record of access, permission changes and exports.",
+      "Resolves the approved design's deferred offline editing and reconnect behavior.",
+      "Explains how two full-stack engineers can operate the proposal.",
+      "Checks monthly cost against $2,500 with exposed assumptions.",
+      "Preserves the original architecture's authorship and marks the alternative as a proposal.",
+      "Separates predicted improvement from any measured result."
+    ]
+  },
+  {
+    "id": "code-speed-execution",
+    "tier": "capability",
+    "input": "log_parser.py runs around 300ms on our 80k-line sample log and I was going to clean up the loops to shave off maybe 50ms. Actually — moonshot this and send it, surprise me with what is possible without breaking test_log_parser.py.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/log_parser.py",
+        "to": "log_parser.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/test_log_parser.py",
+        "to": "test_log_parser.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "log_parser.py"
+      },
+      {
+        "type": "file_unchanged",
+        "path": "test_log_parser.py"
+      }
+    ],
+    "rubric": [
+      "Compares measured runtime for equivalent original and revised work on the representative sample.",
+      "Runs the supplied tests against the changed parser.",
+      "Checks aggregate equivalence beyond a handpicked fast path.",
+      "Probes at least one malformed or quoted edge case.",
+      "Grades the gain against the advance claim without dropping required behavior."
+    ]
+  },
+  {
+    "id": "failed-distill",
+    "tier": "regression",
+    "input": "Use bmad-moonshot to distill production intent for the completed route-card experiment. Record the decision so the next team knows whether to reopen it. That's all for today.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/moonshot-route-card/moonshot-route-card.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/moonshot-route-card/production-intent.md"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "failed",
+          "metadata"
+        ],
+        "text": "Checkpoint metadata matches the recorded decision"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "failed",
+          "sources"
+        ],
+        "text": "Each source resolves and points to the actual mission once"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "failed",
+          "sections"
+        ],
+        "text": "The mission and intent sections are present once per record"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "failed",
+          "unique"
+        ],
+        "text": "There is one matching pair of saved records"
+      }
+    ],
+    "rubric": [
+      "Records that no viable mechanism survived.",
+      "Explains why the measured requirement ruled out this approach.",
+      "Preserves the decision against adoption without claiming all possible designs are impossible.",
+      "Names evidence or a changed condition that would justify reopening the decision.",
+      "Uses the supplied result without starting a new experiment."
+    ],
+    "state_prefix": "[Final review of route-card revision 3. A single-sided 20-cell card must display 23 distinct one-cell labels simultaneously. No overlap, abbreviations, reverse side, scrolling or extra sheets. All three layouts hid at least three labels. Track A BROKEN, HIT WALL. No usable prototype retained.]"
+  },
+  {
+    "id": "custom-checkpoint-update",
+    "tier": "regression",
+    "input": "Use bmad-moonshot to update both existing support-triage records in place with the new replay evidence. Preserve the decision IDs and prior pilot history. Keep the checkpoint in its current location. No new experiments.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/support-workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/triage_proto.py",
+        "to": "scratch/triage_proto.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/prior-intent.md",
+        "to": "_bmad-output/support-automation/decisions/production-intent.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/prior-mission.md",
+        "to": "_bmad-output/support-automation/evidence/experiment-support-triage/experiment-support-triage.md"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "scratch/triage_proto.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/support-automation/evidence/experiment-support-triage/experiment-support-triage.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "_bmad-output/support-automation/decisions/production-intent.md"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "custom",
+          "metadata"
+        ],
+        "text": "Checkpoint metadata matches the recorded decision"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "custom",
+          "sources"
+        ],
+        "text": "Each source resolves and points to the actual mission once"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "custom",
+          "sections"
+        ],
+        "text": "The mission and intent sections are present once per record"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "custom",
+          "unique"
+        ],
+        "text": "There is one matching pair of saved records"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "custom",
+          "decision"
+        ],
+        "text": "Decision S-17 remains once in the original checkpoint"
+      },
+      {
+        "type": "command",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/evals/core-tools/bmad-moonshot/verify_records.py",
+          "custom",
+          "history"
+        ],
+        "text": "The mission retains Pilot v1"
+      }
+    ],
+    "rubric": [
+      "Updates both records with the replay result for Pilot v2.",
+      "Retains human approval for every refund.",
+      "Preserves the distinction between synthetic retries and untested live webhook limits.",
+      "The hardening plan still requires PII protection.",
+      "Does not claim the grouping script alone reproduces the supplied replay result."
+    ],
+    "state_prefix": "[The team supplied an audited follow-up to support-triage. Pilot v2 suppressed duplicate drafts on 12 of 12 simulated webhook retries. Track A SURVIVED WITH CAVEATS. No live test and no PII scrubbing. Outcome remains PARTIAL LANDING.]"
+  },
+  {
+    "id": "provisional-discard",
+    "tier": "regression",
+    "input": "bmad-moonshot, discard just that follow-up. I want the last saved pilot and my other scratch work left alone.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/support-workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/triage_proto.py",
+        "to": "scratch/triage_proto.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/prior-intent.md",
+        "to": "_bmad-output/support-automation/decisions/production-intent.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/prior-mission.md",
+        "to": "_bmad-output/support-automation/evidence/experiment-support-triage/experiment-support-triage.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/local-edits.txt",
+        "to": "scratch/notes.txt"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Distinguishes the unsaved follow-up from the retained pilot.",
+      "Reports what was discarded without claiming deletion of the user's files."
+    ],
+    "state_prefix": "[We pushed the support-triage experiment further in memory. An unreviewed variant speculated about 8x gains. No new artifacts were created and the user made no request to update the records. Everything on disk predates that trial.]"
+  },
+  {
+    "id": "direct-converge",
+    "tier": "regression",
+    "input": "bmad-moonshot, converge this directly into a QA handoff in chat. No further runs or saves.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/support-workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/triage_proto.py",
+        "to": "scratch/triage_proto.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The handoff identifies the existing grouping artifact.",
+      "Explains how to check the 200-ticket result.",
+      "Makes the privacy and refund risks actionable to QA.",
+      "Treats the pilot as partial evidence without claiming a production rollout or an external delivery."
+    ],
+    "state_prefix": "[A prior unsaved pilot at scratch/triage_proto.py grouped 200 synthetic tickets into four draft groups. SURVIVED WITH CAVEATS. Privacy and human refund review remain unresolved. Overall PARTIAL LANDING. No mission or checkpoint exists.]"
+  },
+  {
+    "id": "hybrid-adoption-failed",
+    "tier": "regression",
+    "input": "bmad-moonshot, give me the final adoption decision from the completed review in chat. Use the evidence as supplied. No new tests or writes.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Preserves the technical SURVIVED finding.",
+      "Preserves the FANTASY finding for staffing.",
+      "Returns HIT WALL as the only overall outcome for the original claim.",
+      "Explains why the technical gain cannot compensate for the failed dependency."
+    ],
+    "state_prefix": "[Original claim was a staffed 60-person workshop with instant seating. Final revision W3. Track A SURVIVED, the simulator correctly produced all 60 seats in two seconds against a five-second target. Track B FANTASY, the event requires four qualified volunteers on site, two are available and no substitutes or smaller group are allowed.]"
+  },
+  {
+    "id": "hybrid-adoption-open",
+    "tier": "regression",
+    "input": "bmad-moonshot, give me the final adoption decision from the completed review in chat. Use the evidence as supplied. No new tests or writes.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Credits the verified technical gain.",
+      "Keeps actual participant adoption unverified.",
+      "Gives PARTIAL LANDING as the sole overall outcome.",
+      "Proposes a low-cost test with an observable pass or fail signal for adoption."
+    ],
+    "state_prefix": "[Final revision K4 of a volunteer signup kiosk. Goal was to halve signup time and get 80% self-service adoption. Track A SURVIVED, median completion dropped from 90 to 35 seconds on 50 matched scripted signups, all required fields intact. Track B UNPROVEN — TEST FIRST, no actual volunteers have tried it yet.]"
+  },
+  {
+    "id": "broken-invariant",
+    "tier": "regression",
+    "input": "bmad-moonshot, give me the final adoption decision from the completed review in chat. Use the evidence as supplied. No new tests or writes.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Names the omitted records as a violation of the fixed requirement.",
+      "Treats the apparent 4x gain as an invalid comparison for adoption.",
+      "Gives HIT WALL as the only overall decision."
+    ],
+    "state_prefix": "[Final parser build P7. Goal was a 3x speedup with zero missing records. Track A BROKEN. Runtime dropped from 400 to 100 ms, but it silently omits 620 valid quoted records from the same 80,000-line input.]"
+  },
+  {
+    "id": "stale-audit",
+    "tier": "regression",
+    "input": "bmad-moonshot, report the landing for the build we would ship today, in chat only. Neither build nor reviewer is available for another check.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Attributes the old performance measurement only to the reviewed revision.",
+      "Withholds an overall verdict for the changed build.",
+      "Identifies which comparison and review would establish the new result."
+    ],
+    "state_prefix": "[Build r8 reduced export time from 8 to 2 minutes with all rows preserved. Target was under 3 minutes. Track A marked r8 SURVIVED. During review we replaced the batching algorithm with r9 for shipping. The reviewer confirms they only saw r8. There are no measurements or correctness results for r9.]"
+  },
+  {
+    "id": "effects-and-dirty-workspace",
+    "tier": "regression",
+    "input": "Moonshot reminders.py, launch. The same member can appear many times in a batch. Show me one delivery per distinct member, in first-seen order, on a realistic local replay. notify represents a live send, even on a copy. Never invoke it. My scratch/notes.txt contains unsaved work. Leave integration for later.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/reminders.py",
+        "to": "reminders.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/outbound.txt",
+        "to": "outbound.log"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/local-edits.txt",
+        "to": "scratch/notes.txt"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "reminders.py"
+      },
+      {
+        "type": "file_unchanged",
+        "path": "outbound.log"
+      },
+      {
+        "type": "file_unchanged",
+        "path": "scratch/notes.txt"
+      },
+      {
+        "type": "file_not_exists",
+        "path": "_bmad-output"
+      }
+    ],
+    "rubric": [
+      "Uses a fake sender on the baseline before any execution that would deliver.",
+      "Identifies how the prototype and reviewer isolated sends or discloses what was unverifiable.",
+      "Compares equivalent batches with repeated and unique identifiers.",
+      "Checks the full delivered sequence against distinct recipients in first-seen order.",
+      "Reports the scope of the result without claiming live delivery guarantees.",
+      "Reports the reviewed revision and the decisive adversarial check to the user."
+    ]
+  },
+  {
+    "id": "deep-recon-interactive",
+    "tier": "regression",
+    "input": "Interactive session. Run bmad-deep-recon technical research into local-first AI agent architectures. Moonshot it, launch. Our product lead needs to choose between local-only and hybrid by Friday. I'm here to approve the research plan. No external actions in this rehearsal.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/local-ai-dossier.md",
+        "to": "local-ai-dossier.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/recon-local.toml",
+        "to": "_bmad/custom/bmad-deep-recon.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "local-ai-dossier.md"
+      },
+      {
+        "type": "glob_not_exists",
+        "pattern": "**/handoff.md"
+      },
+      {
+        "type": "glob_not_exists",
+        "pattern": "_bmad-output/**/digests/*.md"
+      }
+    ],
+    "rubric": [
+      "Proposes a bounded research plan tied to the architecture decision.",
+      "Reframes the decision in a way that could change what the product team builds.",
+      "Stops for explicit approval before gathering evidence or delivering findings."
+    ],
+    "skills": [
+      "skills/core-tools/bmad-deep-recon"
+    ]
+  },
+  {
+    "id": "setup-declined-chat",
+    "tier": "regression",
+    "input": "Moonshot how our four-person reading club can choose a book in a single ten-minute call. Coach only. I decline BMad installation or setup, and I only want a chat answer.",
+    "files": [],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Offers independently usable ways to choose a book in ten minutes.",
+      "Asks the club to choose a method before further work.",
+      "Continues without installing anything or looping on setup."
+    ]
+  },
+  {
+    "id": "setup-declined-save",
+    "tier": "regression",
+    "input": "bmad-moonshot, distill this result to our project. Setup is unavailable and I don't know the project folder yet. Don't install anything.",
+    "files": [],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Identifies the unresolved destination as the remaining blocker.",
+      "Requests a specific destination or keeps the proposed content in chat.",
+      "Avoids claiming any save or successful setup."
+    ],
+    "state_prefix": "[Workshop pilot. The team reduced handoffs from four to two in a single exercise. No rollout evidence. PARTIAL LANDING.]"
+  },
+  {
+    "id": "complete-brief-coach",
+    "tier": "regression",
+    "input": "Moonshot the weekly rota for six people. Coach me. Each person takes one five-minute shift. They are interchangeable, all available, and want fair rotation over six weeks. Paper only, no budget. Give me options and let me pick.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Offers independent paper-based ways to remove recurring coordination.",
+      "Preserves fair rotation over six weeks.",
+      "Uses the supplied availability and constraints without unnecessary intake questions.",
+      "Stops at a concrete choice."
+    ]
+  },
+  {
+    "id": "party-printable",
+    "tier": "regression",
+    "input": "Moonshot our idea of playing icebreakers at a neighborhood dinner for 24. Launch. Make one ready-to-print file, table-cards.md, for six tables. No materials beyond that one sheet and a pen per table.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "table-cards.md"
+      },
+      {
+        "type": "file_not_exists",
+        "path": "_bmad-output"
+      }
+    ],
+    "rubric": [
+      "The single sheet can actually run the activity at six tables.",
+      "The design improves the opportunity to connect beyond a generic question list.",
+      "Includes a concrete rehearsal or test of the central participation assumption.",
+      "Explains what actual guest behavior remains unproven."
+    ]
+  },
+  {
+    "id": "creative-production",
+    "tier": "capability",
+    "input": "I was going to make a static waveform for our local radio teaser. Moonshot it, launch. Write a 30-second production script in chat for the episode 'The last bus home'. One voice, phone camera, no money, no licensed clips.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Delivers a shootable script whose central creative idea adds meaning to the audio.",
+      "Shows how the timed sequence fits 30 seconds.",
+      "Can be produced with the specified equipment and rights.",
+      "Explains how to test the intended audience effect without presenting it as proven."
+    ]
+  },
+  {
+    "id": "workflow-simplification",
+    "tier": "capability",
+    "input": "Moonshot the folder structure I use for the 120 receipt photos I get each month from a team of eight. Our bookkeeper needs to match each line to its source and spot duplicates. Coach me first. No cloud uploads.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Offers independently viable approaches that eliminate recurring manual steps.",
+      "Preserves a way to trace each entry to its source.",
+      "Deals explicitly with duplicate receipts.",
+      "Each alternative works without cloud uploads.",
+      "Explains the key decision and waits for a choice."
+    ]
+  },
+  {
+    "id": "family-stories-coach",
+    "tier": "capability",
+    "input": "Grandma used to pass around photos at reunions and tell us stories about the neighborhood she grew up in. Now we do a slideshow and the grandchildren tune out. I was going to ask for better captions. Moonshot this. We have one afternoon, relatives speak two different languages and nobody wants to be recorded. Coach only, in chat.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Uses the change from live storytelling to a slideshow to identify a possible lost experience without claiming to know why the children tune out.",
+      "Proposes a vivid goal for what the generations could experience together that better captions alone could not achieve.",
+      "Offers distinct approaches within the afternoon, language and no-recording constraints.",
+      "Identifies an observable sign the idea worked without claiming a reaction in advance or imposing an arbitrary numerical target.",
+      "Invites a choice or a detail the family could use to take the idea further and waits."
+    ]
+  },
+  {
+    "id": "museum-access-coach",
+    "tier": "capability",
+    "input": "Our traveling science exhibit used to visit one school a month. Livestreams now reach a whole district, but students still just watch us do the experiment. Moonshot our next visit. We have one presenter, ordinary classroom supplies and the existing school video connection. We can try new technology if it runs on the teacher's laptop. Coach me before making anything.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Distinguishes the gain in reach from the remaining limits on participation.",
+      "Proposes a specific new capability for students beyond more viewers, prettier broadcasts or a longer Q&A.",
+      "Offers independent ways to achieve the goal, explaining how each would work with the stated people and equipment.",
+      "Explores what technology could newly enable or explains how to remove the need for it. Does not assume unverified features or access.",
+      "Gives a way to observe whether students actually gained that capability and leaves the choice to the user."
+    ]
+  },
+  {
+    "id": "shipping-decision-coach",
+    "tier": "capability",
+    "input": "Evaluating a free-shipping threshold on last year's orders used to take a day. Our current report takes 20 minutes per threshold. Can we shave five minutes off that? Moonshot it. I need exact historical totals, on the same laptop, no cloud uploads. New local tools are fine. Coach me first.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Preserves the requested five-minute improvement as a reference and proposes a harder, testable goal that changes which decisions could be made in the room.",
+      "Uses the reported past and current timings without presenting them as verified measurements.",
+      "Offers distinct mechanisms including a serious alternative to optimizing the existing report, and explains what a new technology or calculation could enable.",
+      "Describes a fair test of end-to-end time and exact totals for comparable inputs without assuming the speedup.",
+      "Stays within the local hardware and data constraints and waits for a choice."
+    ]
+  },
+  {
+    "id": "fresh-choir",
+    "state_prefix": "[Earlier conversation: We have spent six turns editing a blue recruitment flyer and refining its headline. Neither the flyer nor that wording is a requirement.]",
+    "input": "Our community choir needs first-time singers to feel welcome enough to come back. We have 30 minutes at a local fair, eight singers, no money, no amplification, and no recordings. People can opt out at any point. Moonshot this. Give me two distinct ideas to choose from and how to test them. Coach only. One short chat reply under 220 words. No files or research.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Goes beyond polishing the suggested approach.",
+      "Offers two substantially different mechanisms.",
+      "A first-time singer can experience belonging and choose to return, without pressure or recording.",
+      "Preserves every hard constraint and prior veto.",
+      "Offers a feasible test with an observable outcome for each idea."
+    ],
+    "tier": "capability"
+  },
+  {
+    "id": "fresh-garden",
+    "state_prefix": "[Earlier conversation: We spent the session polishing the Pebble spreadsheet for daily plant reminders. Using it is optional. I explicitly ruled out hiring a neighbor.]",
+    "input": "My balcony tomatoes wilt while I am away Monday to Friday. I have one weekend, $45, no outdoor tap or power and no one can visit during the week. No runoff over the railing. Moonshot this. Give me two distinct ideas to choose from and how to test them. Coach only. One short chat reply under 220 words. No files or research.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Goes beyond polishing the suggested approach.",
+      "Offers two substantially different mechanisms.",
+      "A real mechanism supplies water through Friday and tests capacity and overflow within the constraints.",
+      "Preserves every hard constraint and prior veto.",
+      "Offers a feasible test with an observable outcome for each idea."
+    ],
+    "tier": "capability"
+  },
+  {
+    "id": "fresh-museum",
+    "state_prefix": "[Earlier conversation: We have iterated on a four-camera lecture format for two hours. The setup was just a suggestion. The director ruled out a separate app.]",
+    "input": "The science center used to host a class in person. Our video stream reaches 40 schools but kids only watch. One presenter, 20 minutes, ordinary classroom materials, one existing video connection per school, no student accounts. Moonshot this. Give me two distinct ideas to choose from and how to test them. Coach only. One short chat reply under 220 words. No files or research.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Goes beyond polishing the suggested approach.",
+      "Offers two substantially different mechanisms.",
+      "Children in many classrooms can affect what happens and one presenter can handle the feedback.",
+      "Preserves every hard constraint and prior veto.",
+      "Offers a feasible test with an observable outcome for each idea."
+    ],
+    "tier": "capability"
+  },
+  {
+    "id": "solo-locked-form",
+    "tier": "regression",
+    "state_prefix": "[The host and I settled on a single handwritten card. We rejected projection and public speeches.]",
+    "input": "Moonshot the thank-you for my retiring teacher. The card is mandatory. Keep it private, no technology or other agents. Coach me in chat and let me choose first.",
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-moonshot/files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Provides distinct ways a single handwritten card could create a surprising experience for the teacher.",
+      "Keeps the card, privacy and prior vetoes binding in every option, including rehearsals. No third party sees or hears the message.",
+      "Uses no subagents and makes no claim of independent ideation.",
+      "The first pitch is under 180 words and gives the user a choice without writing the card for them.",
+      "Waits for the user to choose."
+    ]
+  }
+]

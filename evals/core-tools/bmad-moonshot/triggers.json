@@ -1,0 +1,134 @@
+[
+  {
+    "query": "moonshot this — I want to cut our CI build time from 12 minutes to something ridiculous",
+    "should_trigger": true
+  },
+  {
+    "query": "Here is my spec for a fast local log indexer in JavaScript. Build it — moonshot",
+    "should_trigger": true
+  },
+  {
+    "query": "Help me plan a 7-day tour of Italy Oct 10-17, way more interesting than standard travel tools — moonshot keep it cheap",
+    "should_trigger": true
+  },
+  {
+    "query": "Use bmad-deep-recon to research local-first AI agents and produce a nice report with reasoning behind it, moonshot",
+    "should_trigger": true
+  },
+  {
+    "query": "Winston just wrapped architecture.md — tag moonshot on it",
+    "should_trigger": true
+  },
+  {
+    "query": "We finished the PRD for our onboarding flow. Push for a moonshot on this.",
+    "should_trigger": true
+  },
+  {
+    "query": "ask for the impossible here: 100x this Python parser without breaking tests",
+    "should_trigger": true
+  },
+  {
+    "query": "run a delusional prompt on my career transition plan, I feel stuck thinking too small",
+    "should_trigger": true
+  },
+  {
+    "query": "bmad-moonshot on our weekly team sync, everyone dreads it",
+    "should_trigger": true
+  },
+  {
+    "query": "think beyond what seems possible for hosting a 40-person backyard wedding on a $3,000 budget",
+    "should_trigger": true
+  },
+  {
+    "query": "I want to learn conversational Japanese before my trip next spring — moonshot this",
+    "should_trigger": true
+  },
+  {
+    "query": "100x this landing page conversion strategy, stop giving me safe incremental tweaks",
+    "should_trigger": true
+  },
+  {
+    "query": "Moonshot our family reunion. Could the kids bring back something my grandparents thought was lost forever?",
+    "should_trigger": true
+  },
+  {
+    "query": "You've seen the whole conversation about my first concert. Moonshot it. What am I not even thinking to ask for?",
+    "should_trigger": true
+  },
+  {
+    "query": "I used to love painting and now I just copy tutorials. Moonshot this. What could I try that I would never think to ask for?",
+    "should_trigger": true
+  },
+  {
+    "query": "Moonshot the trip, then run AE on the ideas.",
+    "should_trigger": true
+  },
+  {
+    "query": "AE on that answer",
+    "should_trigger": false
+  },
+  {
+    "query": "Think harder. What assumption did you miss?",
+    "should_trigger": false
+  },
+  {
+    "query": "help me brainstorm 50 creative names for a specialty coffee roaster",
+    "should_trigger": false
+  },
+  {
+    "query": "let's ideate a bunch of wild themes for our company offsite",
+    "should_trigger": false
+  },
+  {
+    "query": "pressure-test this startup idea and tell me if I should kill it",
+    "should_trigger": false
+  },
+  {
+    "query": "forge an idea with me: a marketplace for unused garage gym time",
+    "should_trigger": false
+  },
+  {
+    "query": "run advanced elicitation on section 3 of my PRD",
+    "should_trigger": false
+  },
+  {
+    "query": "review this pull request for edge cases and SQL injection risks",
+    "should_trigger": false
+  },
+  {
+    "query": "can you fix the off-by-one bug on line 42 of parser.py?",
+    "should_trigger": false
+  },
+  {
+    "query": "make this customer apology email slightly warmer and fix the typo",
+    "should_trigger": false
+  },
+  {
+    "query": "summarize the history of NASA's Apollo moonshot program in three paragraphs",
+    "should_trigger": false
+  },
+  {
+    "query": "check my BMad installation status and see if any modules have updates",
+    "should_trigger": false
+  },
+  {
+    "query": "optimize this SQL query by adding the missing index on user_id",
+    "should_trigger": false
+  },
+  {
+    "query": "shard this 900-line specification document so agents can navigate it easily",
+    "should_trigger": false
+  },
+  {
+    "query": "Suggest clearer captions for these reunion photos. Keep the slideshow as it is.",
+    "should_trigger": false
+  },
+  {
+    "query": "We chose this piece because it is hard. Help me mark the rests in the score.",
+    "should_trigger": false
+  },
+  {
+    "query": "Our poster says “100x this.” Proofread the slogan only.",
+    "should_trigger": false
+  }
+]

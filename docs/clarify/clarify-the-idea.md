@@ -26,6 +26,8 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | A recording, transcript, thread, or pile of notes | `bmad-distill` | A clean note where every takeaway cites its exact source |
 | A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A human-led session that draws out your own ideas, follows favorites into deeper branches, and lands when you are ready |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
+| The same answer keeps coming back | [Advanced Elicitation](./advanced-elicitation.md) (AE) | A short scene that reveals a consequence, or a revised answer with “AE direct” |
+| You suspect you’re aiming too low | [`bmad-moonshot`](./moonshot.md) | Ambitious options you can choose from and a way to test each one |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
 | Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited factual Markdown report (and comparison matrix when comparing options) that leaves the decision to you |
 | Doubts that a concept deserves budget or engineering time | A PRFAQ from Mary, or a quick prototype | A candid verdict on the concept, or something real people can react to |
@@ -63,6 +65,18 @@ When you are starting from a blank page, ask Mary to brainstorm or invoke `bmad-
 Everything stays lean in `ideas.md` with authorship (`user` vs. `coach`) and constraints preserved. When you wrap up, `ideas.md` finalizes with a clear **Final Summary**, **Constraints & Vetoes**, **Open Questions**, and a **line-numbered table of contents** indexing each section and technique phase so downstream skills can jump straight to what they need. You can also opt into a bespoke `brainstorm.html` keepsake tailored to both your topic and techniques — with custom visuals, animations, optional Web Audio, and generated illustrations when your environment supports them.
 
 When you already have a specific idea and want to test whether it holds up, run `bmad-forge-idea` with a one- or two-sentence summary. It asks what you want from the session (clarify it, test its viability, or strengthen it) and whether it modifies an existing product, then probes one question at a time. Say "attack this," "defend this," or "switch roles" whenever you want a tougher angle. Every session finishes with a running record of rejected options and a clear verdict: Hardened, Killed, or Clarified. Killing a weak idea early saves weeks of wasted engineering.
+
+## Test a Bolder Approach with Moonshot
+
+Moonshot 🚀🌕 comes with Core Tools. Give it the situation and the constraints you need to keep. It can suggest the target. You can also add “moonshot” to another workflow without changing its approval steps.
+
+```text wrap
+/bmad-moonshot Can we cut room check-in time in half while keeping every required identity check?
+```
+
+In **Coach** mode, the default, Moonshot offers competing approaches and waits for you to choose. Say **Launch** to let it choose and test an approach right away. It keeps the original intact and checks the result against the target. A faster prototype may still need a trial with people arriving for a meeting.
+
+See [Moonshot](./moonshot.md) for a worked example of challenging the assumptions in a prompt and ways to pair Moonshot with other skills.
 
 ## Research a Decision
 
@@ -115,5 +129,5 @@ Downstream planning skills read whatever you pass them, so pass your settled con
 
 Two utility skills help tighten documents before you hand them on:
 
-- If a draft feels thin or unchallenged, run `bmad-advanced-elicitation` on it for an independent second-pass critique that returns a revised version for you to accept or reject.
+- Say “AE” to see a short scene testing the last answer or “AE direct” to skip the dialogue. For a deeper review, point `bmad-advanced-elicitation` at a draft and choose which proposed revisions to accept.
 - If an existing reference document or legacy specification exceeds roughly 50,000 characters, run `bmad-shard-pro` to split it cleanly or add a navigable index so later agent sessions read only the sections they need. See [Prepare Long Documents for Agents](../plan/prepare-long-documents-for-agents.md).

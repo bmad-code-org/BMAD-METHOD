@@ -1,0 +1,17 @@
+department,category,fund,fy2025_actual,fy2026_proposed,fte_count,notes
+Public Schools (K-12),Education,General,28450000,29820000,312,Includes special ed transport (+6.2%) and teacher step increases
+Police Department,Public Safety,General,7820000,8290000,64,Includes 2 new patrol vehicles and body-cam cloud renewal
+Fire & EMS,Public Safety,General,6410000,6780000,52,Overtime up 9% due to mutual-aid call volume
+Public Works — Roads & Potholes,Infrastructure,General,3180000,3050000,24,Resurfacing cut by 1.8 lane-miles to hold tax levy flat
+Public Works — Snow & Storm,Infrastructure,General,1120000,1150000,8,5-year rolling average; excess draws from stabilization
+Water & Sewer Operations,Infrastructure,Enterprise,4620000,4890000,19,Funded primarily by utility user fees not property tax
+Parks & Recreation,Community,General,1490000,1520000,14,Pool liner replacement deferred to FY2027
+Public Library,Community,General,1280000,1310000,13,Sunday hours remain closed without $65k add-back
+Senior Center & Social Services,Community,General,640000,695000,6,Meals-on-Wheels van lease added
+Town Administration & Legal,Governance,General,1890000,1960000,11,Outside labor counsel budgeted at $185k
+IT & Cybersecurity,Governance,General,910000,1140000,5,Zero-trust email and ERP cloud migration (+25.3%)
+Planning & Permitting,Governance,General,580000,610000,5,Offset by $410k in building permit fees
+Municipal Debt Service,Fixed Costs,General,4950000,5120000,0,High school roof bond + fire station principal and interest
+Employee Health & Pensions,Fixed Costs,General,8740000,9480000,0,Group health renewal +9.4%; statutory pension assessment
+Capital Stabilization Reserve,Reserves,General,1200000,950000,0,Reduced $250k to keep residential tax rate near $14.80/$1000
+# TOWN_METADATA: Total FY2026 General Fund Tax Levy = $51,240,000 (71.5% of General Fund; remainder is state aid & local receipts). Total Taxable Assessed Value = $3,462,162,162. Residential Tax Rate = $14.80 per $1,000 assessed value. Median Home Assessed Value = $485,000 ($7,178/yr property tax). Enterprise Water/Sewer is user-fee funded, not property-tax funded.

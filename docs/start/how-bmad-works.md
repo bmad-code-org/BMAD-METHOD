@@ -43,7 +43,8 @@ A few skills help in any activity:
 | You want | Use |
 | --- | --- |
 | To know what to run next | `bmad`: ask "What's next?" |
-| A draft challenged before you accept it | `bmad-advanced-elicitation` |
+| A second look at the last answer or a deeper review of a draft | [Advanced Elicitation](../clarify/advanced-elicitation.md) (AE or AE direct) |
+| A goal you hadn’t thought to ask for and a way to test it | [`bmad-moonshot`](../clarify/moonshot.md) |
 | Several viewpoints on one decision | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) |
 | Agents that follow your repository's conventions | [`bmad-project-context`](../existing-codebases/set-and-maintain-project-context.md) |
 | A skill that behaves differently for your team | [`bmad-customize`](../customize/customize-bmad.md) |
@@ -150,7 +151,7 @@ Sofia sizes stories and epics by judgment. If a story turns out larger than expe
 
 ## You Make the Calls
 
-BMad skills investigate your repository and documents first and only ask you for choices that require human judgment. Whenever a skill has to make an assumption or leaves a question unresolved, it flags it clearly in the document or ticket for your review. Checking those flagged items is important because the next session treats written decisions as settled. At any point you can also run `bmad-advanced-elicitation` (an independent second-pass critique that proposes a stronger revision of a draft) or `bmad-party-mode` (a structured discussion where several specialist agents weigh in together).
+BMad skills investigate your repository and documents first and only ask you for choices that require human judgment. Whenever a skill has to make an assumption or leaves a question unresolved, it flags it clearly in the document or ticket for your review. Checking those flagged items is important because the next session treats written decisions as settled. At any point you can also run `bmad-advanced-elicitation` (AE reconsiders the last answer or proposes revisions to a draft) or `bmad-party-mode` (a structured discussion where several specialist agents weigh in together).
 
 A build always stops at `built`; only you, or a script or agent session you explicitly direct, mark a story done. In an organization, people approve at five formal sign-offs before work moves forward; [Plan Inside an Organization](../plan/plan-inside-an-organization.md) lists each one.
 

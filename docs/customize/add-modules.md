@@ -11,7 +11,7 @@ A module is a set of related skills packaged with metadata so the BMad Agent (`b
 
 | Module | What it adds | Install command or source |
 | --- | --- | --- |
-| **Core Tools** (`core-tools`) | Base `bmad` Chief of Staff agent, adaptive facilitation engine, customization, multi-agent discussions, reviews, brainstorming, and research | `npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'` |
+| **Core Tools** (`core-tools`) | Base `bmad` Chief of Staff agent, adaptive facilitation engine, customization, multi-agent discussions, reviews, brainstorming, research, and [Moonshot](../clarify/moonshot.md) | `npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'` |
 | **BMad Method** (`method`) | Software delivery agents (Mary, John, Sally, Winston, Sofia, Amelia) plus build, autonomous loop, code review, QA, and retrospective skills | `npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'` |
 | **[Toolsmith](../toolsmith/toolsmith.md)** (`toolsmith`) | Smithy, the Toolsmith (`bmad-toolsmith`) and `bmad-eval` for authoring, validating, evaluating, optimizing, and packaging BMad or standalone skills, agents, and modules | `npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'` |
 | **[Founder](../founder/founder.md)** (`founder`) | Nadia, the Founder Advisor: business coaching from startup diagnostic to board pack, financial modeling scripts, customer evidence, investor tracking, and pitch rooms in one company record folder | `npx skills add bmad-code-org/BMAD-METHOD/skills/founder --skill '*'` |

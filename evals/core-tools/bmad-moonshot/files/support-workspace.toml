@@ -1,0 +1,4 @@
+[core]
+project_name = "support-pilot"
+output_folder = "{project-root}/_bmad-output"
+active_initiative = "support-automation"
