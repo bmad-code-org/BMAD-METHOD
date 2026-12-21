@@ -2,8 +2,6 @@
 # skill's `_bmad/custom/` files to the new name. A retired name is never reused.
 renamed = [
   { from = "bmad-ticket", to = "bmad-agent-po" },
-  { from = "bmad-quick-dev", to = "bmad-build" },
-  { from = "bmad-dev-auto", to = "bmad-build-auto" },
   { from = "bmad-checkpoint-preview", to = "bmad-walkthrough" },
 ]
 removed = [
@@ -70,4 +68,7 @@ removed = [
   "bmad-dev-story",
   "bmad-document-project",
   "bmad-generate-project-context",
+  "bmad-quick-dev",
+  "bmad-dev-auto",
+  "bmad-qa-generate-e2e-tests",
 ]

@@ -48,9 +48,9 @@ CORE_SKILLS = [
     "skills/core-tools/bmad-brainstorming",
     "skills/core-tools/bmad-customize",
     "skills/core-tools/bmad-deep-recon",
+    "skills/core-tools/bmad-distill",
     "skills/core-tools/bmad-facilitate",
     "skills/core-tools/bmad-forge-idea",
-    "skills/core-tools/bmad-ingest",
     "skills/core-tools/bmad-party-mode",
     "skills/core-tools/bmad-review",
     "skills/core-tools/bmad-shard-pro",
@@ -67,7 +67,6 @@ METHOD_SKILLS = [
     "skills/method/bmad-build-auto",
     "skills/method/bmad-code-review",
     "skills/method/bmad-project-context",
-    "skills/method/bmad-qa-generate-e2e-tests",
     "skills/method/bmad-retrospective",
     "skills/method/bmad-walkthrough",
 ]

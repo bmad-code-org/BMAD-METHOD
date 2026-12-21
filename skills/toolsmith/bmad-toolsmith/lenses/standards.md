@@ -1,71 +1,77 @@
 # Standards
 
-The contract a built skill meets; the canon covers the prose.
+The technical contract a BMad skill meets; `canon.md` covers prompt quality.
 
 ## Frontmatter
 
-- `name` and `description` only. `disable-model-invocation: true` is the one further key, for a skill only ever called by name, where the host honours it.
-- `name` equals the folder name, kebab-case. `bmad-` belongs to modules shipped by the bmad-code-org (`^bmad-[a-z0-9]+(?:-[a-z0-9]+)*$`). Anyone else's module skills carry its own code as prefix. A lone skill is a plain name, better with the user's prefix.
-- `description` is a single-quoted YAML string in the canon's two parts, 1024 characters at most.
+- Keys: `name` and `description` only, plus optional `disable-model-invocation: true` for name-only skills where the host honours it.
+- `name` matches the folder name in kebab-case. `bmad-` is reserved for `bmad-code-org` modules (`^bmad-[a-z0-9]+(?:-[a-z0-9]+)*$`); other module skills prefix with their module code, and lone skills use a plain name (ideally with the user's prefix).
+- `description` is a single-quoted YAML string in `canon.md`'s two-part format, at most 1024 characters.
 
 ## Layout
 
-- `SKILL.md` at the root; `references/` for prompt content a branch loads, one level deep; `scripts/` for deterministic code, its tests in `{tests}`, outside the skill; `assets/` for templates and examples of emitted output; `doc-templates/` in a module record for the `bmad-facilitate` templates it ships.
-- Folders stay flat; group files with a filename prefix (`scan-*.md`), not a subfolder. Only a rendered skill keeps `workflow.md` and step files at root.
-- An agent whose routes would not fit a flat folder may group them in subfolders by axis, as `bmad-toolsmith` does. Each route file then names the conventions it depends on, because the entry may have left context by the time it loads.
+- `SKILL.md` at root; `references/` for branch-loaded prompt files (one level deep); `scripts/` for deterministic code (tests live outside the skill in `{tests}`); `assets/` for templates and output examples; `doc-templates/` in a module record for `bmad-facilitate` templates.
+- Keep folders flat using filename prefixes (`scan-*.md`) rather than subfolders; only rendered skills keep `workflow.md` and step files at root.
+- Multi-axis agents whose routes would overcrowd a flat folder may group routes into subfolders (like `bmad-toolsmith`), provided each route file states the conventions it relies on in case `SKILL.md` leaves context.
 
 ## Paths
 
-- `{project-root}` is the nearest folder holding `_bmad/` (in a linked git worktree, walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir` when absent), `{skill-root}` the skill's folder.
-- A skill's own script runs as `uv run "{skill-root}/scripts/<name>.py"`, a core runtime script as `uv run "{project-root}/_bmad/scripts/<name>.py"`, and a module runtime script as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py"`. Never a bare `scripts/` call, which resolves from the working directory, and never `python`, `python3` or `pip`: `uv run` reads the script's PEP 723 header for its dependencies.
-- Every backticked path resolves to a real file. Never a path into another skill: write "invoke the `<name>` skill".
-- Never `module.yaml`, `module-help.csv` or `_bmad/config.yaml`, the old format.
-- Config is read with `resolve_config.py --key core.<key>` or `--key modules.<code>.<key>`, customization with `resolve_customization.py --key workflow` or `--key agent`. Config values already hold `{project-root}`; never prefix them.
+- `{project-root}` is the nearest folder containing `_bmad/` (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`); `{skill-root}` is the skill's folder.
+- Run skill scripts as `uv run "{skill-root}/scripts/<name>.py"`, core scripts as `uv run "{project-root}/_bmad/scripts/<name>.py"`, and module scripts as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py"`. Never use bare `scripts/` paths or `python`/`python3`/`pip`; `uv run` resolves PEP 723 dependencies.
+- Every backticked path must resolve to a real file. Never link into another skill's folder; write "invoke the `<name>` skill".
+- Use current manifests and configuration. Mark an intentional migration example with `<!-- legacy migration input -->` at the end of that line.
+- Read config with `resolve_config.py --key core.<key>` or `--key modules.<code>.<key>`, and customization with `resolve_customization.py --key workflow` or `--key agent`. Config paths already include `{project-root}`; never prefix them.
 
 ## Output
 
-A document lands at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{active_initiative}/`.
+Documents land at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{active_initiative}/`.
 
 ## customize.toml
 
-Activation resolves it.
+- Skills use `[workflow]`: `activation_steps_prepend`, `activation_steps_append`, `persistent_facts`, `on_complete`, `<purpose>_output_path`, `run_folder_pattern`, and skill scalars, each commented with when to override it.
+- Agents use `[agent]`: `name`, `title`, `icon`, `role`, `identity`, `communication_style`, `principles`, both step arrays, `persistent_facts`, and optional `[[agent.menu]]` (`code`, `description`, and exactly one of `skill` or `prompt`), plus a sibling `[workflow]` table for scalars resolved in the same call. Conversational and fixed-route agents can omit menus.
+- Memory agents keep `name`, `title`, `icon`, both step arrays, `persistent_facts`, and `[[agent.dominion]]` under `[agent]`; persona and capabilities live in the sanctum.
 
-- A skill has `[workflow]`: `activation_steps_prepend`, `activation_steps_append`, `persistent_facts`, `on_complete`, `<purpose>_output_path`, `run_folder_pattern`, and its own scalars, each commented with when to override it.
-- An agent has `[agent]`: `name`, `title`, `icon`, `role`, `identity`, `communication_style`, `principles`, the two step arrays, `persistent_facts`, and `[[agent.menu]]` items with `code`, `description` and exactly one of `skill` or `prompt`. Its own scalars go in a `[workflow]` table beside `[agent]`, resolved in the same call. An agent whose capabilities are fixed routes no team should swap lists them in `SKILL.md` and ships no `[[agent.menu]]`; teams change it through the activation steps, as with `bmad-toolsmith`.
-- A memory agent's `[agent]` keeps `name`, `title`, `icon`, the two step arrays and `persistent_facts` and adds `[[agent.dominion]]`; its persona and capabilities live in the sanctum.
+For conversational skills, choose a distinctive person for `agent.icon` or an activity symbol for `workflow.icon`. Keep the roster default aligned. Allow text labels and `""` for users who disable icons. Only chat replies and progress updates carry prefixes.
 
-The body reads values as `{workflow.<key>}` or `{agent.<key>}`; a value declared but hardcoded in the body makes every override a silent no-op.
+Read every declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.
 
-Scalars override, arrays append, arrays of tables merge by `code` or `id`. No boolean toggles; a switch means the author never decided.
+Scalars override, ordinary arrays append and matching `code` or `id` entries replace the whole item. Reserve booleans for genuine binary choices such as `dry_run` or `private`. Test that each override reaches its reader.
 
-Reading is the resolver's job; writing is the `bmad-customize` skill's, which authors the override files under `_bmad/custom/` for any skill with a `customize.toml`. A skill never writes there, never merges its own TOML, and never carries a second code path for when `_bmad/` is absent: it offers setup. The one exception: a memory agent writes its own `[[agent.dominion]]` entries, each restated whole, to its own `_bmad/custom/<skill>.toml` or `.user.toml`, because First Breath settles them in character.
+`resolve_customization.py` reads overrides and `bmad-customize` writes `_bmad/custom/`. Skills never write `_bmad/custom/`, merge TOML, or carry a fallback path when `_bmad/` is absent (offer `bmad` setup instead). Sole exception: a memory agent writes restated `[[agent.dominion]]` entries to its own `_bmad/custom/<skill>.toml` or `.user.toml` during First Breath.
 
-When users will change a value, the body says so in one line: invoke the `bmad-customize` skill naming the key.
+For user-changeable keys, add one body line naming the key and telling users to invoke `bmad-customize`.
 
 ## bmod.toml
 
-- A skill in a module has `[skill]` with `bmod` (the record folder), `source` (the record's `update_source`), `required_skills` (it invokes them), `recommended_skills` (they help beside it), any skill-owned `scripts` it ships, and `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`) for Turn-1 help routing. A dependency is a plain name for the same source, `{ skill, source, version? }` for another.
-- A single-skill module carries `[bmod]` (`code`, `version`, `update_source`, `skills`, `required_skills`, optional `scripts`), an empty `[skill]`, and `[skill.help]` in one file.
-- A multi-skill module keeps `[bmod]` in a `bmod-<code>` record folder with `help/routing.toml`, module-wide shared `scripts` (when multiple skills call them), and, with agents, `roster.toml`.
-- A skill outside BMad needs none.
+- Module member: `[skill]` with `bmod` (record folder), `source` (record's `update_source`), `required_skills`, `recommended_skills`, skill-owned `scripts`, and `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`). Dependencies use a plain name for the same source or `{ skill, source, version? }` across sources.
+- Single-skill module: `[bmod]` (`code`, `version`, `update_source`, `required_skills`, optional `scripts`), an empty `[skill]`, and `[skill.help]` in one file.
+- Multi-skill module: `[bmod]` (with `skills` listing every member) in a `bmod-<code>` record folder with `help/routing.toml`, module-wide shared `scripts`, and `roster.toml` when shipping agents.
+- Unregistered skills omit `bmod.toml`.
 
 ## Help files
 
-Help has three owners read by `bmad` via `knowledge.py`: `help/routing.toml` in the module record (or single-skill folder) holds module rules, `[[routes]]`, and `[[slots]]`; each skill's `[skill.help]` (plus optional `<skill>/help/<topic>.md`) holds its own routing summary and deep skill guide; `doc-templates/*.md` and `assets/template-*.md` hold template metadata.
+`bmad` reads three help owners via `knowledge.py`: `help/routing.toml` in the record (or single-skill folder) for module rules, `[[routes]]`, and `[[slots]]`; each skill's `[skill.help]` plus optional `<skill>/help/<topic>.md`; and `doc-templates/*.md` / `assets/template-*.md` metadata.
 
-Every `help/<topic>.md` file declares YAML frontmatter (`title`, crisp `when`, `tags`, optional `related`) so `--digest` indexes it automatically and `--search` / `--topic` retrieves it on demand. Cross-references between help topics use module-relative `<owner>/<topic>` IDs in `related:` (validated by `validate_manifests.py`). No help file holds install mechanics or `bmod.toml` key details; the help agent cannot act on them.
+Every `help/<topic>.md` declares YAML frontmatter (`title`, crisp `when`, `tags`, optional `related` using module-relative `<owner>/<topic>` IDs validated by `validate_manifests.py`). Omit install mechanics and `bmod.toml` key details from help files; the help agent cannot act on them.
 
 ## Scripts
 
-A script does work that has one right answer per input: parsing, counting, resolving paths, validating structure, rendering a template, diffing. Prose does work that turns on meaning. When a script reads or writes YAML frontmatter, copy Toolsmith's `shapes/memory-agent/assets/frontmatter-template.py` unchanged into `scripts/frontmatter.py` instead of parsing YAML by hand or loading `_bmad/scripts/frontmatter.py`. Tests assert what a script produced, never what a model wrote or what a prompt file says.
+Apply the three-rung prose, inline shell, and script ladder in `canon.md` before bundling code. Every bundled script under `scripts/` meets these rules:
 
-- Python with a PEP 723 header, `requires-python = ">=3.11"`, dependencies listed; stdlib first, with a graceful fallback when an optional import is absent.
-- argparse with `--help`. JSON on stdout when a model reads the result. Non-zero exit with a reason, never an error deferred to the model.
-- A test at `{tests}/test_<name>.py` (hyphens as underscores) using `unittest`.
-- No model ids or time estimates anywhere in a skill.
+- PEP 723 header with `requires-python = ">=3.11"` and declared dependencies; prefer stdlib, and on missing optional imports fall back to stdlib (recording which method ran) or exit non-zero naming the package.
+- For YAML frontmatter, copy `shapes/memory-agent/assets/frontmatter-template.py` unchanged into `scripts/frontmatter.py` instead of hand-parsing YAML or importing `_bmad/scripts/frontmatter.py`.
+- Use `argparse` with `--help`, emit JSON for structured results, and exit non-zero with a reason on error. The copied memory helpers (`wake.py` and `init-sanctum.py`) use their documented text output.
+- Add `unittest` tests at `{tests}/test_<name>.py` (hyphens as underscores) asserting script output only, never model output or prompt prose.
+- Omit pinned model IDs and wall-clock time estimates from every skill file.
+
+## Document templates
+
+- Agents offering document templates delegate facilitation to `bmad-facilitate` and never write template documents themselves; with a `bmod.toml`, list `bmad-facilitate` in `required_skills`.
+- Registered agents store templates and rubrics in their module record's `doc-templates/` (with `agents:` frontmatter naming offering skills); unregistered agents store them in `assets/`.
 
 ## Memory agents
 
-- The sanctum lives at `{project-root}/_bmad/memory/{name}/`, `{name}` being the skill name. It holds only what the agent learns: built-in capabilities and scripts stay in the skill, and the facts of the work live in the dominion areas `[[agent.dominion]]` lists.
-- Waking loads the identity files (PERSONA, CREED, BOND, HOW-I-REMEMBER as the layout guide, CAPABILITIES) and a generated map. Memory is small files under `memory/<kind>/` and a write-once `raw/` layer, read as a conversation reaches them.
-- The owner's name and language come from the First Breath conversation into BOND.md, never from config.
+- The sanctum at `{project-root}/_bmad/memory/{name}/` holds only learned state; built-in capabilities and scripts stay in the skill, and work facts stay in `[[agent.dominion]]` areas.
+- Get storage consent before personal questions. On decline work session-only. Gate scheduled work before facts and hooks. In an agreed session load identity and a bounded map. Check correction and erasure through raw, distilled, pending and session files.
+- Owner name and language enter `BOND.md` from First Breath, never from config.

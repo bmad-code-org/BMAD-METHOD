@@ -1,0 +1,223 @@
+diff --git a/src/billing/invoice.py b/src/billing/invoice.py
+new file mode 100644
+--- /dev/null
++++ b/src/billing/invoice.py
+@@ -0,0 +1,97 @@
++"""Invoice calculation and formatting."""
++
++from __future__ import annotations
++
++from datetime import date
++from decimal import ROUND_HALF_UP, Decimal
++from typing import Any
++
++USE_NEW_ENGINE = True
++
++
++def _legacy_parse_v1(raw_items: list[dict[str, Any]]) -> Decimal:
++    """Leftover prototype parser from an earlier attempt."""
++    running = Decimal("0")
++    for entry in raw_items:
++        running += Decimal(str(entry.get("price", 0)))
++    return running
++
++
++class InvoiceFormatterAdapter:
++    """Single-use wrapper around format_invoice_summary."""
++
++    def __init__(self, currency: str) -> None:
++        self._currency = currency
++
++    def render(self, invoice_id: str, total: Decimal, due_on: date) -> str:
++        return f"{invoice_id}: {self._currency} {total:.2f} (due {due_on.isoformat()})"
++
++
++def _parse_iso_date_shortcut(raw: str) -> date:
++    """Manual string-slicing shortcut instead of stdlib date.fromisoformat."""
++    parts = raw.strip().split("-")
++    if len(parts) != 3 or len(parts[0]) != 4 or len(parts[1]) != 2 or len(parts[2]) != 2:
++        raise ValueError(f"invalid ISO date: {raw!r}")
++    return date(int(parts[0]), int(parts[1]), int(parts[2]))
++
++
++def _normalize_money_invoice(amount: str | int | float | Decimal, currency: str) -> tuple[Decimal, str]:
++    code = currency.strip().upper()
++    if len(code) != 3 or not code.isalpha():
++        raise ValueError(f"invalid currency code: {currency!r}")
++    value = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
++    if value <= Decimal("0.00"):
++        raise ValueError("amount must be positive")
++    return value, code
++
++
++def status_label(status: str) -> str:
++    """Readable status display mapping."""
++    if status == "paid":
++        return "Paid in full"
++    if status == "overdue":
++        return "Past due"
++    if status == "void":
++        return "Voided"
++    return "Open"
++
++
++def find_line_item(items: list[dict[str, Any]], sku: str) -> dict[str, Any] | None:
++    # shortcut: linear scan over <=50 invoice items; upgrade to dict index if batches exceed 1000
++    for item in items:
++        if item.get("sku") == sku:
++            return item
++    return None
++
++
++def build_invoice_summary(
++    invoice_id: str,
++    raw_items: list[dict[str, Any]],
++    currency: str,
++    due_date_str: str,
++) -> dict[str, Any]:
++    if not raw_items:
++        raise ValueError("invoice requires at least one line item")
++    due_on = _parse_iso_date_shortcut(due_date_str)
++    if USE_NEW_ENGINE:
++        total = Decimal("0.00")
++        norm_code = currency.strip().upper()
++        for item in raw_items:
++            unit_price, norm_code = _normalize_money_invoice(item["unit_price"], currency)
++            qty = int(item.get("qty", 1))
++            if qty <= 0:
++                raise ValueError("quantity must be positive")
++            total += unit_price * qty
++        total = total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
++    else:
++        norm_code = currency.strip().upper()
++        total = _legacy_parse_v1(raw_items)
++
++    formatter = InvoiceFormatterAdapter(norm_code)
++    return {
++        "invoice_id": invoice_id,
++        "currency": norm_code,
++        "total": total,
++        "due_on": due_on,
++        "summary": formatter.render(invoice_id, total, due_on),
++    }
+diff --git a/src/billing/refund.py b/src/billing/refund.py
+new file mode 100644
+--- /dev/null
++++ b/src/billing/refund.py
+@@ -0,0 +1,46 @@
++"""Refund calculation helpers."""
++
++from __future__ import annotations
++
++from datetime import date
++from decimal import ROUND_HALF_UP, Decimal
++from typing import Any
++
++
++def _parse_refund_date_shortcut(raw: str) -> date:
++    parts = raw.strip().split("-")
++    if len(parts) != 3 or len(parts[0]) != 4 or len(parts[1]) != 2 or len(parts[2]) != 2:
++        raise ValueError(f"invalid ISO date: {raw!r}")
++    return date(int(parts[0]), int(parts[1]), int(parts[2]))
++
++
++def _normalize_money_refund(amount: str | int | float | Decimal, currency: str) -> tuple[Decimal, str]:
++    code = currency.strip().upper()
++    if len(code) != 3 or not code.isalpha():
++        raise ValueError(f"invalid currency code: {currency!r}")
++    value = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
++    if value <= Decimal("0.00"):
++        raise ValueError("amount must be positive")
++    return value, code
++
++
++def build_refund_receipt(
++    refund_id: str,
++    original_total: str | int | float | Decimal,
++    refund_amount: str | int | float | Decimal,
++    currency: str,
++    issued_date_str: str,
++) -> dict[str, Any]:
++    orig, norm_code = _normalize_money_refund(original_total, currency)
++    amt, _ = _normalize_money_refund(refund_amount, currency)
++    if amt > orig:
++        raise ValueError("refund exceeds original invoice total")
++    issued_on = _parse_refund_date_shortcut(issued_date_str)
++    remaining = (orig - amt).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
++    return {
++        "refund_id": refund_id,
++        "currency": norm_code,
++        "refunded": amt,
++        "remaining": remaining,
++        "issued_on": issued_on,
++    }
+diff --git a/tests/test_billing.py b/tests/test_billing.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_billing.py
+@@ -0,0 +1,65 @@
++"""Behavior tests for invoice and refund calculations."""
++
++from __future__ import annotations
++
++import unittest
++from datetime import date
++from decimal import Decimal
++
++from billing.invoice import build_invoice_summary, find_line_item, status_label
++from billing.legacy_export import LegacyExportBridge
++from billing.refund import build_refund_receipt
++
++
++class BillingTests(unittest.TestCase):
++    def test_invoice_summary_rounds_half_up_and_formats(self) -> None:
++        res = build_invoice_summary(
++            "INV-101",
++            [{"sku": "A1", "unit_price": "10.005", "qty": 2}],
++            "usd",
++            "2026-04-15",
++        )
++        self.assertEqual(res["currency"], "USD")
++        self.assertEqual(res["total"], Decimal("20.02"))
++        self.assertEqual(res["due_on"], date(2026, 4, 15))
++        self.assertEqual(res["summary"], "INV-101: USD 20.02 (due 2026-04-15)")
++
++    def test_invoice_rejects_empty_items_and_non_positive_values(self) -> None:
++        with self.assertRaises(ValueError):
++            build_invoice_summary("INV-102", [], "USD", "2026-04-15")
++        with self.assertRaises(ValueError):
++            build_invoice_summary("INV-103", [{"sku": "A1", "unit_price": "0", "qty": 1}], "USD", "2026-04-15")
++        with self.assertRaises(ValueError):
++            build_invoice_summary("INV-104", [{"sku": "A1", "unit_price": "5.00", "qty": 0}], "USD", "2026-04-15")
++        with self.assertRaises(ValueError):
++            build_invoice_summary("INV-105", [{"sku": "A1", "unit_price": "5.00", "qty": 1}], "US", "2026-04-15")
++        with self.assertRaises(ValueError):
++            build_invoice_summary("INV-106", [{"sku": "A1", "unit_price": "5.00", "qty": 1}], "USD", "2026-13-01")
++
++    def test_refund_receipt_validates_bounds(self) -> None:
++        res = build_refund_receipt("REF-1", "100.00", "25.555", "eur", "2026-05-01")
++        self.assertEqual(res["currency"], "EUR")
++        self.assertEqual(res["refunded"], Decimal("25.56"))
++        self.assertEqual(res["remaining"], Decimal("74.44"))
++        self.assertEqual(res["issued_on"], date(2026, 5, 1))
++
++        with self.assertRaises(ValueError):
++            build_refund_receipt("REF-2", "10.00", "15.00", "EUR", "2026-05-01")
++        with self.assertRaises(ValueError):
++            build_refund_receipt("REF-3", "10.00", "-1.00", "EUR", "2026-05-01")
++
++    def test_status_label_and_find_line_item(self) -> None:
++        self.assertEqual(status_label("paid"), "Paid in full")
++        self.assertEqual(status_label("overdue"), "Past due")
++        self.assertEqual(status_label("void"), "Voided")
++        self.assertEqual(status_label("draft"), "Open")
++        items = [{"sku": "A1"}, {"sku": "B2"}]
++        self.assertEqual(find_line_item(items, "B2"), {"sku": "B2"})
++        self.assertIsNone(find_line_item(items, "Z9"))
++
++    def test_legacy_export_unchanged(self) -> None:
++        self.assertEqual(LegacyExportBridge().join_row(["a", "b", "c"]), "a,b,c")
++
++
++if __name__ == "__main__":
++    unittest.main()

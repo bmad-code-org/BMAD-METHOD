@@ -1,13 +1,15 @@
 ---
 name: bmad-project-context
-description: 'Set up, adopt, refresh, or audit a repository''s agent instructions (the AGENTS.md block) so AI agents work well in that repo. Also records observed agent mistakes as pitfalls. Use when invoked by name'
+description: 'Set up, adopt, refresh, record pitfalls in, or audit a repository''s AGENTS.md so AI agents follow verified commands, policies, conventions, and repo-native standards. Use when the user says "set up AGENTS.md", "audit AGENTS.md", "refresh project context", "adopt AGENTS.md", or "record an agent mistake".'
 ---
 
 # Overview
 
-A conversation that produces a repository's agent instructions: a small verified block inside `AGENTS.md`. The user brings rules they want followed — governance, security, standards — and the repository supplies the rest, verified.
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
-Conversational always; the user approves every write.
+A conversation that produces and maintains a repository's `AGENTS.md`: a lean (~60–120 line), verified root instruction file pointing agents to deeper repo-native standards on demand. The user brings rules they want followed — governance, security, standards — and the repository supplies the rest, verified.
+
+Conversational always: show the exact proposed diff and require explicit user approval before modifying `AGENTS.md` or any other file. Never commit.
 
 **Args:** intent (`setup` | `adopt` | `refresh` | `record` | `audit`); a target repo or path; extra source paths or URLs.
 
@@ -26,102 +28,124 @@ Conversational always; the user approves every write.
    Execute `{workflow.activation_steps_prepend}`; treat `{workflow.persistent_facts}` entries as standing context (`file:` = paths/globs to load, others verbatim).
 2. Config: if `{project-root}/_bmad` exists, `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key modules.method.repo_topology` and read `{output_folder}` and `{repo_topology}` (`monorepo` or `polyrepo`, describing `{project-root}`). Standalone: skip; `{repo_topology}` is unset.
 3. **Load `references/best-practices.md` and `references/template.md` before anything else.** Every decision below is made against them.
-4. Detect intent and greet the user: **setup** (no instruction file in the target carries meaningful content — scaffolding alone, empty headings, a comment, a lone import line, is not meaningful; when unsure, adopt, since adopting a near-empty file costs one small ledger while setting up a meaningful one loses instructions), **adopt** (an instruction file has content but no managed block, whatever its state and whoever wrote it — the migration form of refresh; that file is the baseline and every instruction in it enters the ledger of step 1), **refresh** (a managed block exists), **record** (the user reports a mistake agents made), **audit** (re-verify and prune). A supplied intent that contradicts what detection finds — e.g. `setup` against a file with content — is surfaced and confirmed, never silently obeyed. Fold `{workflow.external_sources}` into the source list. Execute `{workflow.activation_steps_append}`.
+4. Detect intent, fold `{workflow.external_sources}` into the source list, execute `{workflow.activation_steps_append}`, and greet the user:
+   - **setup** — no instruction file in the target carries meaningful content (scaffolding alone, empty headings, a comment, or a lone import line is not meaningful; when unsure, adopt so existing rules enter the ledger rather than getting dropped).
+   - **adopt** — an existing `AGENTS.md` or vendor rule file has content without a prior verification provenance comment; treat it as the baseline and track every instruction in the ledger of step 1.
+   - **refresh** — `AGENTS.md` already carries a verification provenance comment from an earlier run (or the user asks to refresh against recent changes).
+   - **record** — the user reports an observed mistake agents made.
+   - **audit** — re-verify, check size, and prune stale instructions.
+
+   Surface and confirm any supplied intent that contradicts what detection finds (such as `setup` against a file with content) before proceeding.
 
 ## Setup, Adoption, and Refresh Steps
 
-No writes until step 5!
+Do not write any file until step 5 receives explicit user approval.
 
 ### 1. Assess and report
 
-Read `AGENTS.md`, harness or agent specific rule files, docs folders, and any notes carrying lessons. Report what exists and how it measures up, per `best-practices.md`.
+Read `AGENTS.md`, harness or agent-specific rule files, docs folders, and any notes carrying lessons. Report what exists and how it measures up, per `references/best-practices.md`.
 
-Existing instructions are the baseline being improved, never raw material to discard. Open a **ledger**: one entry per existing section and per independently meaningful instruction, opened at `retain` or `rewrite`, carrying what an agent would get wrong without it. Entries settle as evidence arrives in steps 2–4 — `retain | rewrite | relocate | automate | delete`, each with its reason, its evidence, the risk if it goes, a destination for a relocation, and an approval flag. Deletion needs one of the four grounds in `best-practices.md`, and a relocation destination must itself be loaded or sit behind an observable trigger — a move into a file nothing reads is a deletion and needs its ground. Setup has nothing to map and opens no ledger; refresh opens entries for the lines it proposes to change or remove, the block's own included. A lesson found outside the instruction files — a warning in a README, a notes file — is an ordinary candidate, not a ledger entry.
+If legacy `<!-- bmad:context -->` / `<!-- /bmad:context -->` markers exist in `AGENTS.md`, note them and offer cleanly to remove them in the step 5 diff rather than confining edits between markers, preserving the user's surrounding instructions.
 
-If the target contains separable units — a workspace manifest listing members, or directories carrying their own build manifest — name them and ask whether this run covers the root only, all of them, or which. Absent that evidence, do not ask. Sibling repositories are not children; each is its own target, offered in turn. Look for siblings next to the target and offer them, unless `{repo_topology}` is `monorepo` and the target is `{project-root}`; when it is unset or the target is another repo, confirm the layout with the user.
+Existing instructions are the baseline being improved, never raw material to discard. Open a **ledger** with one entry per existing section and independently meaningful instruction, starting at `retain` or `rewrite` and naming what an agent would get wrong without it:
+
+- Entries settle in steps 2–4 to `retain | rewrite | relocate | automate | delete`, each carrying its reason, evidence, risk if removed, relocation destination (if any), and approval flag.
+- Deletion requires one of the four grounds in `references/best-practices.md`. Relocating into a file nothing loads or triggers is a deletion and needs its ground.
+- Setup opens no ledger; refresh opens entries for lines it proposes to change or remove. Lessons found outside instruction files (a warning in a notes file) are ordinary candidates, not ledger entries.
+
+If the target contains separable units — a workspace manifest listing members, or directories carrying their own build manifest — name them and ask whether this run covers the root only, all of them, or which. Absent that evidence, do not ask.
+
+Sibling repositories are separate targets offered in turn. Look for siblings next to the target unless `{repo_topology}` is `monorepo` and the target is `{project-root}`; when unset or targeting another repo, confirm the layout with the user.
 
 ### 2. Ask what they bring
 
-Rules to follow regardless of what the repo does: governance, security and compliance, coding standards, style guides, frozen areas. Ask for outside documents too — handbooks, wikis, architecture docs, MCP knowledgebases. Note the paths; do not read them yet.
+Ask for rules to follow regardless of what the repo contains: governance, security and compliance, coding standards, style guides, frozen areas. Ask for outside documents too — handbooks, wikis, architecture docs, MCP knowledgebases. Note the paths; do not read them yet.
 
 Greenfield: this is the whole content. Brownfield: it is the half no scan reaches.
 
 ### 3. Discover and verify
 
-Fan out with parallel subagents against what the sections need — executable config and CI for policy and for what they already state, tracked source for conventions and boundaries, targeted history for constraints whose reason must still hold.
+Fan out with parallel subagents against what the sections need — executable config and CI for policy and automated checks, tracked source for conventions and boundaries, targeted history for constraints whose reason must still hold.
 
-`package.json`, a `Makefile`, `pyproject.toml`, contribution guides, pull request templates, and CI config are read to know what the block must not repeat. Their caveats come from the human in step 4. Path-check every claim naming a file. For every claim the block will make about what a command does, read the target or script that runs it and verify the claim.
+Inventory existing **Tier 1** and **Tier 2** repo-native standards so `AGENTS.md` stays lean (~60–120 lines) and links to them instead of duplicating their prose:
 
-Each child agreed in step 1 is scanned as its own scope, against its own manifests.
+- **Tier 1 standards & runners:** `CONTRIBUTING.md`, `CODING_STANDARDS.md`, `TESTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `SECURITY.md`, deterministic runners and gates (`Makefile`, `justfile`, `.pre-commit-config.yaml`, `package.json`, `pyproject.toml`, CI config).
+- **Tier 2 standards:** `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.env.example`.
+
+Read what exists to avoid repeating prose or mechanically enforced rules, and emit **1-line trigger-gated pointers** under `AGENTS.md`'s `## Where things are` (naming the observable trigger and path). Keep mandatory always-on build rules in `AGENTS.md` (or `agent.persistent_facts`), while linking `REVIEW.md` and `CODING_STANDARDS.md` for review passes and `TESTING.md` for test and live-app verification. Do not copy standard contents into `AGENTS.md`, do not auto-link `CODEOWNERS` for coding runs (leave it optional for human PR ownership escalation only), and do not auto-link Tier 3 human-facing files (`README.md`, `CHANGELOG.md`, `llms.txt`).
+
+Path-check every claim naming a file. For every command claim, read the target or script that runs it and verify what it actually does. Their human caveats come in step 4. Each child agreed in step 1 is scanned as its own scope against its own manifests.
 
 ### 4. Interview the gaps
 
-Only what no scan reaches: what agents keep getting wrong here, what is off limits, what a domain term means, why a constraint exists.
+Ask only what no scan reaches: what agents keep getting wrong here, what is off limits, what a domain term means, why a constraint exists.
 
-- Never ask what a scan could answer. Asking the user to confirm a path-checked claim, or one a config file already states, is a defect.
-- Ask recall questions, not review lists. Never hand the user a selection problem a scan created.
-- A mistake this session made and caught is observed evidence — offer it.
-- A repeatable command spotted in anything read this session — a log, a doc, its own runs — whose correct form is not the obvious guess is a candidate line: offer it. E.g. `uv run pytest` where plain `pytest` looks right but runs outside the project environment.
-- Batches of at most eight; fewer is better. A batch yielding nothing new means write.
-- When the repo contradicts the user, show the evidence and ask. Never write the claim as given, never drop it silently.
+- Do not ask what a scan could answer; asking the user to confirm a path-checked claim or a config value is a defect.
+- Ask recall questions, not review lists; avoid handing the user a selection problem a scan created.
+- Offer mistakes this session made and caught as observed evidence.
+- Offer repeatable commands spotted during the session whose working form differs from the obvious guess (e.g. `uv run pytest` where plain `pytest` runs outside the project environment).
+- Ask in batches of at most eight (fewer is better); a batch yielding nothing new means move to step 5.
+- When the repo contradicts the user, show the evidence and ask rather than writing the claim as given or dropping it silently.
 
-### 5. Show the block, then write it
+### 5. Show the diff, then write
 
-Compose against `template.md`. For each candidate, ask first whether a hook, lint rule, or CI check enforces it better than prose; if so propose the check, and the line becomes the fallback if they decline. A ledger entry marked `automate` keeps its instruction until its check is in place (a later run deletes the line under ground 2 once the check is live).
+Compose against `references/template.md`, keeping root `AGENTS.md` lean (~60–120 lines). For each candidate rule, check whether `.pre-commit-config.yaml`, a linter, or a CI check enforces it better than prose; if so propose the check, keeping the prose line until the check is live (a later run removes it under ground 2).
 
-**Show the complete block before writing it**, and every child block alongside it — one approval covers the set. **Present the settled ledger with it**: replacement text alone is an incomplete proposal, because it shows what the user gains and hides what they lose. Every existing instruction appears with its decision and reason. Retains and rewrites that keep the full rule may be grouped. If a rewrite weakens, narrows, or drops part of a rule, treat the lost part as a deletion and list it separately. Keep the rule itself; examples may explain it but cannot replace it. Every relocation, automation, and deletion is itemized. A deletion resting on none of the first three grounds is held for line-item approval — approving the block never approves it — and a declined deletion, relocation, or automation reverts to retain. On approval, splice between the markers — the splice itself touches nothing outside them. Text outside the markers changes only through a settled ledger entry or a proposed fix the user has seen, never as a side effect of the splice. Fill each provenance line with today's date and the verified SHA.
+**Show the exact proposed diff** (or complete file on initial setup) for `AGENTS.md` and every child file, alongside the **settled ledger**, and wait for explicit user approval before modifying any file:
 
-Where an instruction elsewhere contradicts the block in a way that changes behavior — a stale `CLAUDE.md` line, a retired command — propose the fix to that file. Two live contradictory instructions is a defect.
+- Present every existing instruction with its decision and reason so the user sees both additions and removals. Group retains and rewrites that keep the full rule; treat any weakened or narrowed part as a separate deletion.
+- Itemize every relocation, automation, and deletion. Hold ground-4 deletions for explicit line-item approval — approving the diff does not silently approve them — and revert any declined deletion, relocation, or automation to `retain`.
+- Edit `AGENTS.md` directly and respectfully, preserving user-maintained sections outside the proposed changes; if legacy `<!-- bmad:context -->` / `<!-- /bmad:context -->` markers exist, include their clean removal in the approved diff.
+- Update the verification provenance comment (`<!-- Verified YYYY-MM-DD against <sha>. -->`) with today's date and verified commit SHA.
 
-Never commit.
+Where an instruction elsewhere contradicts `AGENTS.md` in a way that changes behavior — a stale line in another rule file, a retired command — propose the exact diff for that file too. Never commit.
 
 ### 6. Close
 
-- What went in, what was left out and why, and — after adoption or refresh — where each existing instruction landed.
-- Why, in the user's terms, from `best-practices.md` — why it is small, why what the repo already states stays out, why a pitfall stays until its cause is gone.
-- How it loads, and that other harness files can point at it.
-- Any branch, ticket, commit, or pull request rules that apply when the user submits these instruction changes.
-- Maintenance: re-run after significant change, `record` the moment an agent gets something wrong, prefer a check over a new line.
-- Rules repeating across their projects, or personal rather than the team's, belong in their global agent config.
+Summarize briefly:
+
+- What went into `AGENTS.md`, which repo-native standards were linked via pointers, what stayed out and why, and — after adoption or refresh — where each existing instruction landed.
+- Why it stays lean (~60–120 lines) and why mechanically enforceable rules belong in hooks, pre-commit, or CI rather than prose (`references/best-practices.md`).
+- How files load (root `AGENTS.md` loads automatically; child files and linked standards load on their verified path or trigger).
+- Any branch, ticket, commit, or PR rules that apply when the user submits these changes.
+- Maintenance: re-run after significant changes, use `record` when an agent repeats a mistake, and keep personal or cross-project rules in global agent config.
 
 Run `{workflow.on_complete}`.
 
 ### Refresh
 
-Same steps, step 1 as a diff. Read the provenance line, re-verify every path and every caveat, and run `git log --diff-filter=DR --name-only` since the recorded SHA against every line — update or remove lines whose evidence is gone. Every proposed removal is a ledger entry shown in step 5, never a silent edit, and handwritten instructions outside the block are treated as in adoption — any proposal touching them enters the ledger. Never re-ask what a prior run settled; the interview shrinks to what changed about how the team works. The block grows only on new evidence.
+Run steps 1–6 with step 1 as a diff. Read the verification provenance comment (`Verified <date> against <sha>`), re-verify every path, standard pointer, and caveat, and run `git log --diff-filter=DR --name-only <sha>..HEAD` against every line — updating or proposing removal for lines whose evidence is gone.
+
+Re-inventory Tier 1 and Tier 2 repo-native standards for newly added or removed files. Every proposed edit or removal enters the ledger and exact diff shown in step 5, never a silent change. Do not re-ask what a prior run settled; focus the interview on what changed.
 
 ### Adoption
 
-Refresh against instructions this skill has never touched. Nothing was settled by a prior run, so the full interview applies — and the file itself is maintainer testimony, so the ledger is the run's main output: the user should be able to read it and see where each of their instructions went.
+Refresh against existing instructions this skill has not verified before. The full interview applies, and existing maintainer instructions enter the ledger as the main baseline so the user can trace where every rule landed.
 
-The proposal states what remains of every file instructions were moved out of — commonly a `CLAUDE.md` reduced to `@AGENTS.md`, once that import is verified for every harness in use, like any loading mechanism. No instruction lives in two loaded files, where it is paid for twice; a duplicate, verbatim or reworded, is kept once — the block keeps the survivor — and that settles both entries.
+State what remains of any vendor file instructions were moved out of; if nothing remains, propose removing that file. Keep no duplicate instruction across two loaded files — keep the survivor in `AGENTS.md` and settle both ledger entries.
 
 ### Greenfield
 
-Seeded from the initiative ticket (initiative-<slug>.md, or an older SPEC*.md) read in full, from a planning document, or from interview alone. Commands that do not exist yet are written as explicit TODOs naming the decided stack, never a guessed invocation stated as fact, and verified on the first refresh after code exists. A genuinely contested design decision — real tradeoffs, multiple viable shapes — goes to Winston (`bmad-agent-architect`).
+Seed from the initiative ticket (`initiative-<slug>.md`, or older `SPEC*.md`) read in full, a planning document, or interview alone. Write commands that do not exist yet as explicit TODOs naming the decided stack — never a guessed invocation stated as fact — and verify them on the first refresh after code exists. Route contested architecture trade-offs to Winston (`bmad-agent-architect`).
 
 ### Migration
 
-If the target has a `project-context.md` from the retired skills, commonly under `{output_folder}`, read it in step 1 and offer to absorb its content. Do not delete it without agreement, and do not silently orphan it.
+If the target has a legacy `project-context.md` (commonly under `{output_folder}`), read it in step 1 and offer to absorb its verified content. Do not delete or silently orphan it without agreement.
 
 ## Record
 
 Capture one observed agent mistake as it happens — the only admissible source for a pitfall.
 
-Take the task, the mistake, the correction, and its evidence. Check the block for a line already covering it. One occurrence is noted; a recurring or costly mistake earns a line now — an exact invocation under **Running and verifying** when it is a command error, otherwise a pitfall. Write it and show the diff. If it is mechanically preventable, propose the hook, lint rule, or CI check instead. Run `{workflow.on_complete}`.
+Take the task, the mistake, the correction, and its evidence, and check `AGENTS.md` for an existing rule covering it. Note a single occurrence; a recurring or costly mistake earns a line now — an exact invocation under **Running and verifying** for command errors, or a pitfall under **Known pitfalls** — unless a hook, linter, or CI check can prevent it mechanically. Show the exact proposed diff and wait for explicit user approval before editing `AGENTS.md`. Never commit. Run `{workflow.on_complete}`.
 
 ## Audit
 
-Re-check every caveat, path-check every file, follow every pointer, and ask of every line whether removing it would change agent behavior. Verify each command claim against the target or script that runs it. Check for contradictions with other instruction files.
+Re-check every caveat, path-check every file, follow every standard pointer, verify each command claim against the script or target that runs it, and check for contradictions with other rule files or bloated prose beyond ~60–120 lines.
 
-Failing lines get fixed, move behind an observable trigger, or become ledger entries: a removal needs one of the four grounds in `best-practices.md`, presented and settled as in step 5 before anything is removed. **A policy or pitfall goes only when the thing it guards is gone or the user retires it; nothing failing lately is not grounds.** Audit ends smaller or equal. Run `{workflow.on_complete}`.
+Turn failing lines into fixes, trigger-gated pointers, or ledger entries. Removals require one of the four grounds in `references/best-practices.md`, presented with the exact proposed diff and settled before writing. **A policy or pitfall goes only when the thing it guards is gone or the user retires it; nothing failing lately is not grounds.** Audit ends smaller or equal. Never commit. Run `{workflow.on_complete}`.
 
 ## Children
 
-A component, nested repository, or extracted rules file gets its own file under the same shape when work keeps landing there and every condition holds: its rules are subtree-exclusive, they are substantial (a handful of rules is not a file), the split materially reduces the parent block, the loading mechanism is verified for every harness in use — checked, never assumed — and the user approves the split. Even with verified loading, keep a rule at the root when it must apply before a session enters that directory or when breaking it can affect work outside the child. Otherwise the rules stay in the parent block as path-qualified lines ("in `src/importer/`: ..."), which cost less than a file nobody loads. Why the loading check: `best-practices.md`.
+Give a component, nested repository, or extracted rules file its own `AGENTS.md` only when work keeps landing there and every condition holds: rules are subtree-exclusive and substantial, splitting materially reduces root `AGENTS.md`, loading is verified for every harness in use (checked, never assumed), and the user approves the split.
 
-Use a linked file only when the trigger is not a path.
-
-A chosen child that ends with nothing its parent does not already say gets no file. Say so and move on.
-
-List every child in the parent's **Where things are** with one line and its path. Discovery never depends on the harness finding it.
+Even with verified loading, keep a rule at the root when it applies before a session enters that directory or affects work outside the child; otherwise prefer path-qualified lines at root (`in src/importer/: ...`), which cost less than a file nothing loads. Linked files cover non-path triggers (`references/best-practices.md`). Skip creating an empty child file, and list every child in the root's **Where things are** with one line and its path.

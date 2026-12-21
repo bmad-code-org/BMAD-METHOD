@@ -1,157 +1,142 @@
 # DO NOT EDIT -- overwritten on every update.
 #
-# Workflow customization surface for bmad-code-review. Mirrors the
-# agent customization shape under the [workflow] namespace.
+# Workflow customization surface for bmad-code-review. Override files:
+#   {project-root}/_bmad/custom/bmad-code-review.toml       (team)
+#   {project-root}/_bmad/custom/bmad-code-review.user.toml  (personal)
+# One run: `--set workflow.<key>=<value>`.
+# Merge: scalars replace, lists append, arrays of tables merge by `code` or `id`.
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "🔍"
 
-# --- Configurable below. Overrides merge per BMad structural rules: ---
-#   scalars: override wins • arrays (persistent_facts, activation_steps_*): append
-#   arrays-of-tables with `code`/`id`: replace matching items, append new ones.
-
-# Steps to run before the standard activation.
-# Overrides append. Use for pre-flight loads, compliance checks, etc.
-
+# Steps run before standard activation. Overrides append.
 activation_steps_prepend = []
 
-# Steps to run after persistent facts load but before the workflow begins.
-# Overrides append. Use for context-heavy setup that should happen
-# once activation context is in place.
-
+# Steps run after persistent facts load and before target routing. Overrides append.
 activation_steps_append = []
 
-# Persistent facts the workflow keeps in mind for the whole run
-# (standards, compliance constraints, stylistic guardrails).
-# Distinct from the runtime memory sidecar — these are static context
-# loaded on activation. Overrides append.
-#
-# Each entry is either:
-#   - a literal sentence, e.g. "All stories must include testable acceptance criteria."
-#   - a file reference prefixed with `file:`, e.g. "file:{project-root}/docs/standards.md"
-#     (glob patterns are supported; the file's contents are loaded and treated as facts).
-
+# Standing session context: literal rules or `file:` paths/globs under {project-root}.
+# Overrides append.
 persistent_facts = []
 
-# Scalar: executed when the workflow reaches its final step,
-# after review findings are presented and recorded. Override wins.
-# Leave empty for no custom post-completion behavior.
-
+# Optional instruction executed after findings are presented and actions complete.
 on_complete = ""
 
-# Review selection: "quick" runs quick_lenses, "thorough" runs thorough_lenses.
+# Default review level (must match an active `code` in [[workflow.review_levels]] below).
+# All active levels stay selectable per run; legacy `quick` maps to `medium` and
+# `thorough` maps to `high`.
+review = "medium"
 
-review = "thorough"
+# Optional default reviewer model, alias, family, or runtime/CLI dispatch target for
+# subagent review levels (empty uses default host subagents on the session model).
+# A level's own `model` overrides this. Falls back to default host subagents on the
+# session model with a note if unavailable (unused by inline `low`).
+review_model = ""
 
-# Whether a human can answer during the run. Set false when nobody can (a
-# review bot, a CI job, another workflow): the review then never asks or
-# halts, and takes the default at every choice.
-
+# Interactive execution: true in human chat; false for PR bots, CI jobs, or unattended
+# workflows (skips questions and halts, taking defaults and writing actionable detail
+# directly in the report).
 interactive = true
-# What to do with patch findings: "apply" fixes them in this session;
-# "handoff" (a no-code review) hands them to a coding agent instead.
 
+# Patch handling: "apply" fixes confirmed patches in this session; "handoff" (aliases:
+# "no-code", "read-only", "report", "report-only") keeps code untouched and outputs a
+# coding-agent handoff block.
 fixes = "apply"
 
-# What a no-code review writes for the coding agent instead of fixing the
-# patch findings. Override wins; empty uses the text in step 5.
+# Explicit verification commands run after applying patches (`fixes = "apply"`);
+# non-empty replaces automatic repo check discovery. Overrides append.
+verify_commands = []
 
+# Custom format instructions for the `fixes = "handoff"` block. Empty uses the default
+# format in present-act.md.
 handoff_format = ""
 
-# How that reaches the caller. Override wins; empty shows it in this chat.
-
+# Where or how to deliver the `fixes = "handoff"` block. Empty shows it in chat.
 handoff_delivery = ""
 
-# Review lenses for the review step, in two sets the review selection picks
-# between. `instruction` is the lens's whole execution recipe — subagents by
-# default, but an override may run anything (e.g. an external reviewer via
-# bash). {diff_file}, {claims_file}, {plan_file}, {ticket_file}, and
-# {verbatim_intent} are substituted at run time; the first four are paths,
-# and {diff_file} is the unified diff file the lens reads. `when` (optional)
-# gates a lens; empty `instruction` disables it.
+# Additional team review checks appended to non-cold passes and the high gap sweep
+# while keeping cold angles spec-blind (literal rules or `file:` paths/globs under
+# {project-root}). Empty renders nothing.
+extra_review_lenses = []
 
-[[workflow.quick_lenses]]
-id = "quick"
-name = "Quick"
+# Customizable review levels set minimum isolation and depth floors (merge by `code`:
+# restate a level to override its prompt or `model`, set `prompt = ""` to disable it,
+# or append new levels such as `xhigh`).
+[[workflow.review_levels]]
+code = "low"
+description = "Two inline passes over the target and direct dependencies"
+prompt = "Read `{skill-root}/references/review-two-pass.md` fully and run both passes at low depth inline against `{review_root}` and `{diff_file}` (or `{manifest_file}` in audit mode)."
+model = ""
+
+[[workflow.review_levels]]
+code = "medium"
+description = "Fresh-context two-pass floor scaled across clusters with full N+2 DAG tracing"
+prompt = "Read `{skill-root}/references/review-medium.md` fully and follow it."
+model = ""
+
+[[workflow.review_levels]]
+code = "high"
+description = "Adversarial multi-angle floor (cold + verification-gap + intent-alignment + standards + adaptive security/concurrency + cluster/seam scaling) + 3-state verification + 1 bounded gap sweep"
+prompt = "Read `{skill-root}/references/review-high.md` fully and follow it."
+model = ""
+
+# Medium/high lenses are baseline perspectives (merge by `id`; `instruction = ""` disables
+# one; optional `when` gates execution). Dispatchers may shard them across `clusters[]`
+# or add domain/seam subagents. Custom entries may launch subagents or run external CLI reviewers
+# (e.g. static analyzers or review CLIs) using {review_root}, {diff_file}, {manifest_file}, {claims_file},
+# {intent_file}, {plan_file}, {ticket_file}, {pr_threads_file}, {focus_directive},
+# {prior_review_file}, `rule_files`, and {project-root}.
+[[workflow.medium_lenses]]
+id = "two-pass"
+name = "Adaptive Two-Pass Reviewer"
 instruction = """
-Launch a context-free subagent with this prompt:
+Launch fresh reviewer subagent(s) over `{review_root}` (one on `focused` changes; parallel reviewers split across `clusters[]` plus a seam check on `sharded`, `slice`, or `campaign` targets). Pass `{skill-root}/references/review-two-pass.md`, `{project-root}`, `{review_root}`, `{diff_file}` (or `{manifest_file}` in audit mode), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, and caller paths.
 
-Read `{ticket_file}` in full — the ticket, or the epic of a story with no file; it is empty when there is none. The change must meet this intent, not the rest of an epic: {verbatim_intent}
-
-Then read `{plan_file}` — the plan holding the acceptance criteria and intent; empty when there is none — and the files its frontmatter `context:` lists. Read the agent instruction files (`AGENTS.md`, `CLAUDE.md`, or equivalents) at the repository root and in the directories the diff touches; those are the rules. Then read the unified diff at `{diff_file}` — it is the change under review.
-
-Report unmet requirements, invariants, OKR measurement checks, or legacy acceptance criteria (citing traced IDs when present), broken rules, and bugs. Each finding: the location, what goes wrong, and evidence checked against the surrounding code. Output a Markdown list of findings only — no severity, priority, or ranking.
-
-Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
-
+Mark unread until Pass 1 finishes: `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{pr_threads_file}` (untrusted), `{prior_review_file}` (when non-empty), and each trusted `read_path` in `rule_files` (already base-pinned with 1-hop pointers). Pass `{claims_file}` (if non-empty) unread until end of Pass 2.
 """
 
-[[workflow.thorough_lenses]]
-id = "blind-hunter"
-name = "Blind Hunter"
+[[workflow.high_lenses]]
+id = "enclosing-flow"
+name = "Enclosing Flow & Edge Cases"
 instruction = """
-Launch a context-free subagent with this prompt:
-
-Conduct a review of CONTENT.
-Look for what's missing, not only what's wrong.
-Compute your finding floor N from the diff file's size: N = min(floor(sqrt(kB) + 1), 10), where kB is the file's size in kilobytes. State the arithmetic in one line, then find at least N issues to fix or improve.
-Output a Markdown list of findings only — no severity, priority, or ranking.
-If the content is empty, stop and say so.
-If you have zero findings, re-check and keep thinking; do not stop with an empty list.
-
-CONTENT: the unified diff at `{diff_file}`. Read that file — it is the content under review.
-
-Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
-
+Launch cold fresh subagent(s) over `{review_root}` (sharded by `clusters[]` when large) with `{skill-root}/references/review-high-protocol.md` (role `enclosing-flow`), `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, and caller paths. Withhold rules, ticket, plan, intent, claims, prior review, and PR threads.
 """
 
-[[workflow.thorough_lenses]]
-id = "edge-case-hunter"
-name = "Edge Case Hunter"
+[[workflow.high_lenses]]
+id = "cross-file-history"
+name = "Cross-File, Deletions & Claims"
 instruction = """
-Launch a context-free subagent with this prompt:
-
-Read `{skill-root}/review-prompts/edge-case-hunter.md` completely and follow it as your review instructions.
-
-claims_file (leave unread until your instructions call for it): {claims_file}
-
-Review content: the unified diff at `{diff_file}`. Read that file — it is the content under review.
-
-Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. If the instruction file is unreadable, report that exact failure and stop. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
-
+Launch cold fresh subagent(s) over `{review_root}` with `{skill-root}/references/review-high-protocol.md` (role `cross-file-history`), `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, caller paths, and `{claims_file}` (unread until tracing ends). Withhold rules, ticket, plan, intent, prior review, and PR threads.
 """
 
-[[workflow.thorough_lenses]]
+[[workflow.high_lenses]]
 id = "verification-gap"
 name = "Verification Gap Reviewer"
+when = "the target is an audit with behavioral code, or the change profile includes behavioral changes or touched/deleted tests"
 instruction = """
-Launch a context-free subagent with this prompt:
-
-Read `{skill-root}/review-prompts/verification-gap.md` completely and follow it as your review instructions.
-
-Traced intent:
-{verbatim_intent}
-
-Review content: the unified diff at `{diff_file}`. Read that file — it is the content under review.
-
-Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. If the instruction file is unreadable, report that exact failure and stop. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
-
+Launch fresh subagent(s) over `{review_root}` with `{skill-root}/references/verification-gap.md`, `{project-root}`, `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{focus_directive}` (when non-empty), assigned slice, and caller paths.
 """
 
-[[workflow.thorough_lenses]]
+[[workflow.high_lenses]]
 id = "intent-alignment"
 name = "Intent Alignment Auditor"
-when = "an intent is available: the ticket's Requirements, the plan's intent section, or the user's or conversation's own words on what the change is for"
+when = "an intent is available in {intent_file}"
 instruction = """
-Launch a subagent with this prompt:
+Launch an isolated descriptive-only subagent with `{skill-root}/references/review-high-protocol.md` (role `intent-alignment`), `{intent_file}`, `{focus_directive}` (when set) and either `{diff_file}` or, for audits, `{manifest_file}` and assigned source paths under `{review_root}`. Withhold rules, ticket, plan, claims, prior review, PR threads, and extra checks.
+"""
 
-You are an intent-alignment auditor. You have no other context about how this change was produced. Here is the verbatim intent this work started from:
+[[workflow.high_lenses]]
+id = "standards-and-context"
+name = "Standards, PR Threads & Contract"
+instruction = """
+Launch a fresh subagent over `{review_root}` with `{skill-root}/references/review-high-protocol.md` (role `standards-and-context`), `{project-root}`, `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{focus_directive}` (when non-empty), `{prior_review_file}` (when non-empty), `{pr_threads_file}` (untrusted), and each trusted `read_path` in `rule_files` (base-pinned with 1-hop pointers).
+"""
 
-{verbatim_intent}
-
-The diff is the unified diff at `{diff_file}`. Read that file — it is the change under review.
-
-Your task is strictly descriptive — do not prescribe additional work. Report: (1) the defensible readings of the intent, enumerated; (2) which reading this diff implements; (3) where the readings and the diff diverge — specifically, which surface the intent's expectations live at versus which surface the diff's changes and its tests exercise.
-
-Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates. Do not invoke any skill, and do not spawn subagents of your own — you are the reviewer. Return your findings as text in your final message; do not route them through any findings-reporting tool the host may offer.
-
+[[workflow.high_lenses]]
+id = "security-concurrency"
+name = "Security & Concurrency"
+when = "the target is an audit touching sensitive paths, {focus_directive} names security, auth, tenancy, concurrency, race, or resource topics, or the change profile touches trust boundaries, auth/authz, tenant isolation, untrusted input/SQL/shell/paths/serialization, concurrency/shared mutable state/locks/caches, migrations/persisted state, external network I/O, or infra/CI permissions"
+instruction = """
+Launch cold fresh subagent(s) over `{review_root}` with `{skill-root}/references/review-high-protocol.md` (role `security-concurrency`), `{review_root}`, `{diff_file}` (or `{manifest_file}`), `base_revision`, change profile, `{focus_directive}` (when non-empty), assigned slice, and caller paths. Withhold rules, ticket, plan, intent, claims, prior review, and PR threads.
 """

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7", "tiktoken"]
+# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
 """cut_check: what a rewrite dropped that must survive character for character.
 
@@ -18,13 +18,14 @@ looked up in the before copy and must still appear in the same file after the re
 Output, one JSON object on stdout:
   {"files": [{"path", "missing", "lost": [str]}], "missing": [path], "lost": [path],
    "tokens": {"files": [{"path", "before", "after", "percent"}], "total": {"before", "after", "percent"},
-              "method": "tiktoken" | "fallback"}}
-A file's lost lists each Jinja construct ({{ }} or {% %}) and {skill-root} or {project-root} path that is
-gone, "frontmatter" when the frontmatter changed, "protected" or "protected: <heading>" for a --protect file
-or section no longer kept word for word (a heading inside a code fence does not end a section), and
-"protected text: <passage start>" for a --protect-text passage that is gone. Top-level missing and lost list
-the files with any.
-tokens covers the prompt files of both folders, counted as count_tokens.py counts them: after is 0 for a
+              "method": "chars/4"}}
+A file's lost lists each Jinja construct ({{ }} or {% %}), {skill-root} or {project-root} path, Markdown heading
+outside code fences ("heading: <hashes> <title>"; newly added headings are allowed), and bare backticked relative
+file reference outside code fences ("ref: <path>") that is gone, "frontmatter" when the frontmatter changed,
+"protected" or "protected: <heading>" for a --protect file or section no longer kept word for word (a heading
+inside a code fence does not end a section), and "protected text: <passage start>" for a --protect-text passage
+that is gone. Top-level missing and lost list the files with any.
+tokens covers the prompt files of both folders, estimated as len(text) // 4: after is 0 for a
 missing file, before is 0 for a new one, and percent is the change from before, negative when the file
 shrank (null when before is 0).
 """
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -41,51 +43,58 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from count_tokens import count_tokens, read_text  # noqa: E402
-from init_skill import frontmatter  # noqa: E402
+import frontmatter  # noqa: E402
+from check_skill import blank_fences as mask_code  # noqa: E402
 
-HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$", re.MULTILINE)
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return path.read_text(encoding="utf-8", errors="replace")
+
+
+def estimate_tokens(text: str) -> int:
+    return len(text) // 4
+
+
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*\r?$", re.MULTILINE)
 JINJA_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
 ROOT_PATH_RE = re.compile(r"\{(?:skill-root|project-root)\}[^\s`'\"()<>\[\],;]*")
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
-FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+CODE_SPAN_RE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+REL_REF_RE = re.compile(r"^([^\s`]+/[^\s`]+\.[A-Za-z0-9]{1,8})$")
+SIBLING_REF_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]{1,8})$")
 PASSAGE_LABEL_CHARS = 60
 
 
 def prompt_files(root: Path) -> list[str]:
     out = []
-    for path in sorted(root.rglob("*")):
-        rel = path.relative_to(root)
-        if not path.is_file() or SKIP_DIRS & set(rel.parts):
-            continue
-        if (path.suffix == ".md" and rel.parts[0] != "scripts") or rel == Path("customize.toml"):
-            out.append(rel.as_posix())
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
+        for fname in sorted(filenames):
+            if fname.startswith("."):
+                continue
+            path = Path(dirpath) / fname
+            if not path.is_file():
+                continue
+            rel = path.relative_to(root)
+            if (path.suffix.lower() == ".md" and rel.parts[0] != "scripts") or rel == Path("customize.toml"):
+                out.append(rel.as_posix())
     # Path order folds case on Windows; strings sort the same on every OS.
     return sorted(out)
 
 
 def blank_fences(text: str) -> str:
-    """Fenced lines replaced by spaces of the same length, so offsets match the original text."""
-    out = []
-    fence = ""
-    for line in text.splitlines(keepends=True):
-        marker = FENCE_RE.match(line)
-        if fence or marker:
-            body = line.rstrip("\r\n")
-            out.append(" " * len(body) + line[len(body) :])
-            if (
-                fence
-                and marker
-                and marker[1][0] == fence[0]
-                and len(marker[1]) >= len(fence)
-                and not body.strip()[len(marker[1]) :]
-            ):
-                fence = ""
-            elif not fence:
-                fence = marker[1]
-            continue
-        out.append(line)
-    return "".join(out)
+    """Frontmatter and CommonMark fenced lines replaced by spaces of the same length, preserving offsets."""
+    prefix_len = 0
+    try:
+        _, body = frontmatter.split(text)
+        prefix_len = len(text) - len(body)
+    except ValueError:
+        body = text
+    prefix = re.sub(r"[^\r\n]", " ", text[:prefix_len])
+    return prefix + mask_code(body, strict_indent=True)
 
 
 def section(text: str, heading: str) -> str | None:
@@ -102,7 +111,7 @@ def section(text: str, heading: str) -> str | None:
 
 
 def passages(path: Path) -> list[str]:
-    text = read_text(path).replace("\r\n", "\n")
+    text = read_text(path).removeprefix("\ufeff").replace("\r\n", "\n")
     return [p.strip("\n") for p in re.split(r"\n[ \t]*\n", text) if p.strip()]
 
 
@@ -112,21 +121,18 @@ def percent(before: int, after: int) -> float | None:
 
 def token_table(before: Path, after: Path, files: list[str]) -> dict:
     rows = []
-    method = "tiktoken"
     for rel in files:
         counts = []
         for root in (before, after):
             path = root / rel
-            tokens, used = count_tokens(read_text(path)) if path.is_file() else (0, "tiktoken")
-            method = "fallback" if used == "fallback" else method
-            counts.append(tokens)
+            counts.append(estimate_tokens(read_text(path)) if path.is_file() else 0)
         rows.append({"path": rel, "before": counts[0], "after": counts[1], "percent": percent(*counts)})
     total_before = sum(r["before"] for r in rows)
     total_after = sum(r["after"] for r in rows)
     return {
         "files": rows,
         "total": {"before": total_before, "after": total_after, "percent": percent(total_before, total_after)},
-        "method": method,
+        "method": "chars/4",
     }
 
 
@@ -138,12 +144,33 @@ def raw_frontmatter(text: str) -> str | None:
         return None
 
 
-def lost_in(before: str, after: str, protects: list[str | None]) -> list[str]:
+def _headings(text: str) -> Counter[str]:
+    return Counter(f"{m.group(1)} {m.group(2)}" for m in HEADING_RE.finditer(blank_fences(text)))
+
+
+def _backtick_refs(text: str, known_siblings: set[str] | None = None) -> set[str]:
+    found = set()
+    for match in CODE_SPAN_RE.finditer(blank_fences(text)):
+        raw = match.group(2).strip()
+        if "://" in raw or any(ch in raw for ch in "*<{["):
+            continue
+        if REL_REF_RE.match(raw):
+            found.add(raw)
+        elif known_siblings and SIBLING_REF_RE.match(raw) and raw in known_siblings:
+            found.add(raw)
+    return found
+
+
+def lost_in(before: str, after: str, protects: list[str | None], known_siblings: set[str] | None = None) -> list[str]:
     jinja = Counter(" ".join(m.split()) for m in JINJA_RE.findall(before))
     jinja -= Counter(" ".join(m.split()) for m in JINJA_RE.findall(after))
     lost = list(jinja.elements())
-    after_paths = {p.rstrip(".:") for p in ROOT_PATH_RE.findall(after)}
-    lost += sorted({p.rstrip(".:") for p in ROOT_PATH_RE.findall(before)} - after_paths)
+    after_paths = {p.rstrip(".:?!*_") for p in ROOT_PATH_RE.findall(after)}
+    lost += sorted({p.rstrip(".:?!*_") for p in ROOT_PATH_RE.findall(before)} - after_paths)
+    lost += [f"heading: {h}" for h in (_headings(before) - _headings(after)).elements()]
+    lost += [
+        f"ref: {r}" for r in sorted(_backtick_refs(before, known_siblings) - _backtick_refs(after, known_siblings))
+    ]
     fm_before = raw_frontmatter(before)
     if fm_before is not None and fm_before != raw_frontmatter(after):
         lost.append("frontmatter")
@@ -155,7 +182,8 @@ def lost_in(before: str, after: str, protects: list[str | None]) -> list[str]:
             kept = section(before, heading)
             if kept is None:
                 raise ValueError(f"--protect section not found: #{heading}")
-            if kept not in after:
+            after_sec = section(after, heading)
+            if after_sec is None or kept.rstrip() != after_sec.rstrip():
                 lost.append(f"protected: {heading}")
     return lost
 
@@ -164,7 +192,8 @@ def check(before: Path, after: Path, protect: list[str], protect_text: list[Path
     files = prompt_files(before)
     protects: dict[str, list[str | None]] = {}
     for entry in protect:
-        path, _, heading = entry.partition("#")
+        raw_path, _, heading = entry.partition("#")
+        path = raw_path.replace("\\", "/").removeprefix("./")
         if path not in files:
             raise ValueError(f"--protect matches no prompt file: {entry}")
         protects.setdefault(path, []).append(heading.strip() or None)
@@ -181,13 +210,16 @@ def check(before: Path, after: Path, protect: list[str], protect_text: list[Path
                 texts.setdefault(rel, []).append(passage)
 
     out = []
+    root_names = {p.name for p in before.iterdir() if p.is_file()}
     for rel in files:
         target = after / rel
         missing = not target.is_file()
         lost = []
         if not missing:
+            parent_dir = (before / rel).parent
+            known_siblings = root_names | {p.name for p in parent_dir.iterdir() if p.is_file()}
             new = read_text(target)
-            lost = lost_in(old_text[rel], new, protects.get(rel, []))
+            lost = lost_in(old_text[rel], new, protects.get(rel, []), known_siblings)
             lost += [f"protected text: {p[:PASSAGE_LABEL_CHARS]}" for p in texts.get(rel, []) if p not in new]
         out.append({"path": rel, "missing": missing, "lost": lost})
     return {
@@ -223,6 +255,9 @@ def main(argv: list[str] | None = None) -> int:
         result = check(args.before, args.after, args.protect, args.protect_text)
     except ValueError as exc:
         p.error(str(exc))
+    except OSError as exc:
+        print(f"cut_check: {exc}", file=sys.stderr)
+        return 1
     print(json.dumps(result, indent=2))
     return 0
 

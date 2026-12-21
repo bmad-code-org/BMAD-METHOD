@@ -7,6 +7,8 @@ The best way to learn BMad, discover what it can do, and decide what to use next
 
 Installed with Core Tools in every BMad project, the BMad Agent acts as your Chief of Staff across every module you have added. It answers questions from your installed modules rather than generic documentation, keeps your installation current, adds or removes modules, manages your active work, and helps you combine BMad skills with any other non-BMad skills available in your AI coding tool so everything works together cohesively.
 
+The crown 👑 identifies the BMad Agent in chat. You can [change or hide it](../customize/customize-bmad.md#change-or-hide-chat-icons) without changing how the agent works.
+
 :::tip[Start by Asking]
 Once BMad is installed, open your AI coding tool chat and ask `bmad` what to do with the goal in front of you. Talking to the BMad Agent beats searching documentation every time because its answers match your exact setup and current project files.
 :::
@@ -28,7 +30,7 @@ Hey BMad, check if my BMad installation is up to date, and add the Founder modul
 ```
 
 ```text
-Hey BMad, customize the build skill to always check our API compatibility rules when modifying endpoints, and ensure we are always in thorough review mode.
+Hey BMad, customize Amelia (bmad-agent-dev) to always check our API compatibility rules when modifying endpoints, and default to high review.
 ```
 
 ## What the BMad Agent Can Do

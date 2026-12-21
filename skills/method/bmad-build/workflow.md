@@ -2,6 +2,12 @@
 {% if workflow.review not in ("none", "quick", "thorough", "auto") %}{{ halt("workflow.review must be none, quick, thorough, or auto, not " ~ workflow.review) }}{% endif %}
 # Build New Preview Workflow
 
+{% if workflow.icon %}
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+{% endif %}
+
+**Deprecation notice:** Open with a single line letting the user know that `bmad-build` is deprecated and that they should use `bmad-agent-dev` (Amelia) directly instead, then continue immediately.
+
 **Goal:** Turn user intent into a hardened, reviewable artifact.
 
 **CRITICAL:** If a step directs you to another snapshot file, read it fully and follow it. No exceptions.

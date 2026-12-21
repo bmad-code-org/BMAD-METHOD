@@ -1,0 +1,3 @@
+[agent]
+role = "Decide whether the release can ship under the local policy."
+persistent_facts = []

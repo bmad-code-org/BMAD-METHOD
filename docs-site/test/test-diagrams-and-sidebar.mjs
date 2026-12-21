@@ -46,9 +46,20 @@ describe('labelDiagramSvg (Diagram.astro helper)', () => {
     assert.equal(out.includes('aria-label="A "quoted"'), false);
   });
 
-  it('returns the original SVG unchanged when label is omitted', () => {
+  it('returns the original SVG unchanged when label and describedBy are omitted', () => {
     assert.equal(labelDiagramSvg(SAMPLE_SVG), SAMPLE_SVG);
     assert.equal(labelDiagramSvg(SAMPLE_SVG, ''), SAMPLE_SVG);
+  });
+
+  it('sets aria-describedby in SVG space while preserving camelCase attributes', () => {
+    const out = labelDiagramSvg(SAMPLE_SVG, undefined, 'diagram-desc-sample');
+    assert.equal(out.includes('aria-describedby="diagram-desc-sample"'), true);
+    assert.equal(out.includes('viewBox="0 0 400 200"'), true);
+    assert.equal(out.includes('preserveAspectRatio="xMidYMid meet"'), true);
+
+    const merged = labelDiagramSvg(out, 'Custom label', 'extra-desc');
+    assert.equal(merged.includes('aria-label="Custom label"'), true);
+    assert.equal(merged.includes('aria-describedby="diagram-desc-sample extra-desc"'), true);
   });
 });
 
@@ -86,6 +97,7 @@ describe('sidebar section labels', () => {
       plan: 'Plan',
       build: 'Build and Verify',
       learn: 'Learn and Adjust',
+      tips: 'Pro Tips',
       agents: 'Agents',
       'existing-codebases': 'Existing Codebases',
       customize: 'Customize and Extend',

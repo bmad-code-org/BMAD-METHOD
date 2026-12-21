@@ -1,0 +1,114 @@
+[
+  {
+    "query": "run code review",
+    "should_trigger": true
+  },
+  {
+    "query": "review this PR https://github.com/acme/api/pull/42 for bugs and missing tests",
+    "should_trigger": true
+  },
+  {
+    "query": "review this branch against dev before I merge",
+    "should_trigger": true
+  },
+  {
+    "query": "review my uncommitted changes",
+    "should_trigger": true
+  },
+  {
+    "query": "review this diff file changes.patch with no-code handoff",
+    "should_trigger": true
+  },
+  {
+    "query": "review these files: src/auth/jwt.py and src/auth/session.py",
+    "should_trigger": true
+  },
+  {
+    "query": "run a quick code review on ticket 2.3",
+    "should_trigger": true
+  },
+  {
+    "query": "run a thorough code review non-interactive on the last commit",
+    "should_trigger": true
+  },
+  {
+    "query": "run a high-depth code review on the billing migration",
+    "should_trigger": true
+  },
+  {
+    "query": "check the diff for security flaws, regressions, and spec drift",
+    "should_trigger": true
+  },
+  {
+    "query": "review this built story's result file and append findings",
+    "should_trigger": true
+  },
+  {
+    "query": "do an independent code review of commit 8f3a2c1",
+    "should_trigger": true
+  },
+  {
+    "query": "review this code with a different reviewer model",
+    "should_trigger": true
+  },
+  {
+    "query": "review changes in src/payments/ against REVIEW.md and AGENTS.md",
+    "should_trigger": true
+  },
+  {
+    "query": "audit src/payments/ for security bugs, race conditions, and missing tests",
+    "should_trigger": true
+  },
+  {
+    "query": "run a code review across the auth service directory",
+    "should_trigger": true
+  },
+  {
+    "query": "implement story 2.3 and open tests",
+    "should_trigger": false
+  },
+  {
+    "query": "address the PR review comments on this branch and fix confirmed issues",
+    "should_trigger": false
+  },
+  {
+    "query": "walk me through commit 8f3a2c1 block by block",
+    "should_trigger": false
+  },
+  {
+    "query": "review my PRD and tell me whether the scope is ready for engineering",
+    "should_trigger": false
+  },
+  {
+    "query": "copy-edit README.md for clarity and structure",
+    "should_trigger": false
+  },
+  {
+    "query": "let's run a retrospective on the checkout epic",
+    "should_trigger": false
+  },
+  {
+    "query": "slice the billing epic into implementation stories",
+    "should_trigger": false
+  },
+  {
+    "query": "refactor the token parser without changing behavior",
+    "should_trigger": false
+  },
+  {
+    "query": "debug why login returns 500 on empty passwords",
+    "should_trigger": false
+  },
+  {
+    "query": "simplify the working diff and delete dead leftovers",
+    "should_trigger": false
+  },
+  {
+    "query": "run an agentic readiness assessment on this repository to see why coding agents keep drifting",
+    "should_trigger": false
+  },
+  {
+    "query": "set up and audit our root AGENTS.md file",
+    "should_trigger": false
+  }
+]

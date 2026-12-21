@@ -5,21 +5,20 @@ label: "Epic UX Design"
 version: 1.1.0
 category: ux-product
 description: "Epic UX design: inherits system DESIGN.md; defines epic screens, flows, states, microcopy, and mockups."
-not_for: "Initiative-wide design tokens and global IA (`ux-system`); public marketing site (`website-design`); a standalone small tool with no parent system (`ux-quick`); a single story fitting existing screens and tokens (`bmad-build`)."
+not_for: "Initiative-wide design tokens and global IA (`ux-system`); public marketing site (`website-design`); a standalone small tool with no parent system (`ux-quick`); a single story fitting existing screens and tokens (`bmad-agent-dev`)."
 agents: [bmad-agent-ux-designer]
 companions: [EXPERIENCE.md]
 facilitation_order: [context-and-inherited-system, screens-and-ia, flows-and-journeys, states-and-edge-cases, component-and-visual-deltas, microcopy-and-accessibility, mockups-and-visual-references, system-impact-and-deferred, open-questions]
 guidance: guidance-method.md
 rubric: rubric-ux.md
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}" "{run}/EXPERIENCE.md"
 status: draft
 created: ""
 updated: ""
 ---
 
-<!-- purpose: Concrete screen, flow, state, microcopy, and interactive mockup contract for one epic — inheriting the initiative `DESIGN.md` read-only and giving Sofia (`tickets.toml`) and Amelia (`bmad-build`) exact `EXPERIENCE.md#<section>` and mockup anchors. -->
+<!-- purpose: Concrete screen, flow, state, microcopy, and interactive mockup contract for one epic — inheriting the initiative `DESIGN.md` read-only and giving Sofia (`tickets.toml`) and Amelia (`bmad-agent-dev`) exact `EXPERIENCE.md#<section>` and mockup anchors. -->
 
-<!-- stance: Design strictly inside this epic. Inherit parent `DESIGN.md` and `ux-system` rules read-only without copying tokens or restating global IA. Coach non-UX users with interactive visual previews and concrete flow walkthroughs rather than abstract jargon. Keep per-story task lists and implementation code out — `bmad-build` plans those against live code. -->
+<!-- stance: Design strictly inside this epic. Inherit parent `DESIGN.md` and `ux-system` rules read-only without copying tokens or restating global IA. Coach non-UX users with interactive visual previews and concrete flow walkthroughs rather than abstract jargon. Keep per-story task lists and implementation code out — `bmad-agent-dev` plans those against live code. -->
 
 <!-- opening: When the user brings an existing `DESIGN.md` or `EXPERIENCE.md`, read it upfront so token, contrast, or structural issues surface early. Read the epic ticket (`epic-*.md`), `prd-epic` (if any), parent `ux-system` (`DESIGN.md` + `EXPERIENCE.md`, if any), `arch-spine`/`arch-epic` constraints, and affected shipped UI before asking anything. Play back what parent UX and code already settle, ask whether to explore lo-fi flows/wireframes first or go straight to styled interactive screens, then focus on the screens, flows, edge states, and microcopy this epic introduces. -->
 

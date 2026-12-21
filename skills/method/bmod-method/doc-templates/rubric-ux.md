@@ -7,8 +7,8 @@ Rate each strong, adequate, thin, or broken, judged against the document's altit
 5. Visual reference coverage: every file in `mockups/`, `wireframes/`, `logos/`, and `imports/` is linked inline at its relevant section explaining what it shows, with spines-win-on-conflict stated once and zero orphans.
 6. Anti-slop and altitude discipline: no ticket/PRD restatement, no generic unmotivated aesthetic defaults, no solutions leaking onto `trigger-map`, and no per-epic screen detail leaking into `ux-system`.
 7. Inheritance and naming discipline: `sources` resolve, journey and `REQ` (or legacy `FR`) names match parent specs verbatim, and `ux-epic` inherits parent `DESIGN.md` read-only rather than copying shared tokens.
-8. Shape and anchor fit: `DESIGN.md` follows Google Labs canonical section order and `EXPERIENCE.md` headings form clean, stable `#<section>` anchors that tickets and `bmad-build` can cite directly.
-9. ASD-STE100 functional precision: `EXPERIENCE.md` behavioral rules and state specs use active voice, exact shared terms, <= 25-word clauses, and zero vague qualifiers; brand and narrative copy keep natural voice.
+8. Shape and anchor fit: `DESIGN.md` follows Google Labs canonical section order and `EXPERIENCE.md` headings form clean, stable `#<section>` anchors that tickets and `bmad-agent-dev` can cite directly.
+9. ASD-STE100 functional precision: `EXPERIENCE.md` behavioral rules and state specs use active voice, exact shared terms, concise clauses, and zero vague qualifiers; brand and narrative copy keep natural voice.
 
 Then check the template's `Done when` lines.
 

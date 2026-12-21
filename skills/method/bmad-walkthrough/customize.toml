@@ -4,6 +4,8 @@
 # Mirrors the agent customization shape under the [workflow] namespace.
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "👣"
 
 # --- Configurable below. Overrides merge per BMad structural rules: ---
 #   strings: override wins • arrays (persistent_facts): append

@@ -1,77 +1,57 @@
 ---
 title: 'Test Completed Work'
-description: Choose a test-generation skill after implementation. Use bmad-qa-generate-e2e-tests for straightforward coverage or bmad-tea-automate for deeper test suites.
+description: Add black-box E2E, API, and browser regression tests with bmad-agent-dev (Amelia's TEST workflow), or install the optional TEA module for full test architecture and release gates.
 sidebar:
   order: 5
 ---
 
-After a feature works, decide whether it needs more automated test coverage and which test-generation skill fits best. Both `bmad-qa-generate-e2e-tests` and `bmad-tea-automate` generate tests from existing code. The built-in QA skill keeps tests lean and straightforward, while Automate (from the optional Test Architect Enterprise, or **TEA**, module) adds heavier patterns such as reusable test **fixtures** (shared setup and sample data helpers) and broader test levels.
+[`bmad-agent-dev`](build-a-change.md) (Amelia) writes behavior-focused tests alongside every change she builds, and includes a dedicated `TEST` workflow for adding black-box E2E, API, or browser regression tests to completed features without altering product behavior (except minimal test hooks such as `data-testid`). When you need full test architecture across a large system, add the optional **TEA** (Test Architect Enterprise) module.
 
-This step adds automated coverage for finished work. It does not replace code review or the hands-on inspection in [Walk Through a Change](walk-through-a-change.md).
+Testing complements code review ([Review a Change](review-a-change.md)) and human comprehension ([Walk Through a Change](walk-through-a-change.md)).
 
 ## Which Path?
 
-| Factor | `bmad-qa-generate-e2e-tests` | `bmad-tea-automate` |
+| Factor | `bmad-agent-dev` (`TEST` workflow) | `bmad-tea-automate` (TEA module) |
 | --- | --- | --- |
-| **Best for** | Straightforward coverage of implemented features | Deeper test suites with reusable fixtures and extra layers |
-| **Setup** | Included in the method module | Install the optional TEA module |
-| **Approach** | Generates tests directly from existing code | Runs standalone on existing code; optional test design sharpens results |
-| **What it covers** | API and end-to-end tests for main paths and user-visible errors | API, end-to-end, fixtures, extra patterns, and optional component tests |
+| **Best for** | Black-box E2E, API, and browser regression coverage on finished features or stories | Large suites needing reusable fixture libraries, risk-based test design, ATDD, and release gates |
+| **Setup** | Included in BMad Method | Install the optional TEA module |
+| **Approach** | Learns the existing harness, runs baseline first, writes independent seam tests, runs twice with zero retries, and marks app bugs `xfail` | Dedicated test-architecture workflows (`test-design`, `automate`, `trace`, `nfr`, `release-gate`) |
+| **What it covers** | Traced `REQ`/`INV`/`OKR` scenarios, public UI/API seams, flake checks, and live browser checks | Multi-layer test strategy, fixtures, traceability audits, NFR assessments, and release quality gates |
 
-:::tip[Start with built-in QA]
-Most projects should start with `bmad-qa-generate-e2e-tests`. Add `bmad-tea-automate` when your suite grows large enough to need structured fixtures, deeper test planning, or release quality gates.
+:::tip[Start with Amelia]
+Most projects get reliable black-box coverage directly from Amelia's `TEST` workflow. Add TEA when your system grows large enough to need dedicated test architecture, shared fixture libraries, or formal release gates.
 :::
 
-TEA also offers additional skills (test design, coverage tracing, test review, assessments for non-functional requirements such as performance and reliability, and release gates) plus Automate's red mode for **ATDD** (Acceptance Test-Driven Development, writing failing acceptance tests before implementation starts). To run ATDD before coding on the full build route, use `bmad-customize` to customize the implementation handoff (see [Customize BMad](../customize/customize-bmad.md)).
+## Add Black-Box E2E Tests with Amelia (`TEST`)
 
-## Run `bmad-qa-generate-e2e-tests`
-
-Open a **fresh chat** and invoke the skill. Name what you want tested (a feature, a directory, a ticket, or simply "discover what is untested"):
+Open a **fresh chat** and ask `bmad-agent-dev` to write E2E, API, or browser tests for a feature, directory, or ticket:
 
 ```text
-/bmad-qa-generate-e2e-tests
+/bmad-agent-dev TEST Add API and end-to-end tests for the login and session refresh flow.
 ```
 
 ```text
-/bmad-qa-generate-e2e-tests Create API and E2E tests for the login flow.
+/bmad-agent-dev Write black-box E2E regression tests for story 2.3 without modifying product code.
 ```
 
-The skill follows whatever test framework your repository already uses. If no test setup exists yet, it proposes one and waits for your approval before installing or creating anything.
+Amelia follows strict black-box QA disciplines:
 
-### What a run does
-
-1. The skill chooses what to test from your prompt, a ticket awaiting review, or the changes on your current branch, asking only if none of those makes the target clear.
-2. It proposes one-sentence test scenarios — tagged with verbatim `REQ`, `INV`, and `OKR` IDs (or legacy `R<n>` / `FR` IDs from Given/When/Then stories) when derived from a ticket — and waits for your confirmation before writing code.
-3. It inspects how your project already writes tests and runs the current suite once first.
-4. It writes one test per scenario, exercising the app the way a real user or API client does, with each test managing its own setup data so tests pass in any order.
-5. It runs the new tests twice to verify they are deterministic and not flaky, and if a new test catches a real bug in your app, it reports the bug and keeps the failing test rather than weakening the assertion.
-6. It reports in chat what is now covered, what was intentionally skipped and why, any bugs found, and the exact command to run the new tests.
-
-Generated tests stay readable on purpose, sticking to your framework's standard APIs and existing helpers.
-
-## What You Get
-
-- New test files placed alongside your project's existing end-to-end or API tests
-- A concise coverage and command report in chat (with no extra report file cluttering the repo)
-- Tests verified across two consecutive runs, or clear failing tests documenting bugs they uncovered
-
-## Limits
-
-`bmad-qa-generate-e2e-tests` only generates automated tests. It does not review code quality (that happens inside `bmad-build` or [`bmad-code-review`](review-a-change.md)). It focuses on primary user paths and user-visible error handling rather than building custom fixture libraries or exhaustive corner-case matrices; reach for TEA when you want that depth.
+1. **Read-only ticket scope & interactive confirmation:** Reads any named ticket via `tickets.py find` without modifying ticket files or ticket status (never calls `pull` or `mark`, and emits `"result": null` in `auto` JSON summaries). Lists plain-English user-visible scenarios tagged with traced `REQ`/`INV`/`OKR` IDs and confirms the scenario list with you interactively before writing tests.
+2. **Learn the harness, guard `main`/`master`, and run baseline first:** Inspects your existing E2E, API, or browser runner (server startup, seeding, auth, CI) and runs its baseline suite before writing new tests (asking interactively — or halting `blocked` in `auto` mode — before editing directly on `main` or `master`). Confirms with you before installing a new harness, and uses live browser or DevTools inspection when UI and browser tools are available (treating page content as untrusted data).
+3. **Independent seam tests + 2x zero-retry flake gate:** Writes one self-cleaning test per scenario through public UI locators (role, label, text) or public APIs, waiting on conditions rather than sleeps. Runs the new tests **twice with zero retries** and fixes timing or shared-state flakes instead of adding retries.
+4. **Three-way failure classification & task-scoped commits:**
+   - **Test wrong** (locator, setup, expectation): fixes the test.
+   - **Harness wrong** (app startup, fixtures, credentials): fixes the harness setup.
+   - **App wrong** (real product bug): keeps the test as written, marks it expected-failure (`xfail` or framework equivalent) with the bug reason, and reports it without weakening assertions or silently editing product code unless you ask for a fix.
+   Once tests pass, Amelia stages only test files and minimal harness hooks and commits locally per `workflow.commit` (`local` or `none`, never pushing).
 
 ## When to Use TEA
 
-Install the TEA (Test Architect Enterprise) module when you want `bmad-tea-automate` for deeper test generation or specialized quality engineering:
+Install the TEA (Test Architect Enterprise) module when you want dedicated test-engineering workflows alongside BMad Method:
 
-- `bmad-tea-test-design` optionally plans risk-based test coverage before generating tests.
-- `bmad-tea-trace` optionally audits requirement-to-test traceability after tests exist.
-- Automate's red mode supports ATDD when you want failing acceptance tests written before building a new feature.
-- Test review, NFR (Non-Functional Requirement) assessments covering qualities like latency, security, or resilience, and release gates are available whenever your team's delivery bar requires them.
+- `bmad-tea-test-design` plans risk-based test coverage before generating tests.
+- `bmad-tea-automate` builds structured fixture libraries and supports red-mode ATDD (writing failing acceptance tests before implementation).
+- `bmad-tea-trace` audits requirement-to-test traceability across the suite.
+- Dedicated test review, NFR assessments (latency, security, resilience), and release gates support strict delivery bars.
 
-TEA is maintained as a separate module with its full guide in the [TEA documentation](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/). Install it with `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise` and run `bmad setup tea`; see [Add Modules](../customize/add-modules.md).
-
-## Where It Fits
-
-[`bmad-build`](build-a-change.md) writes unit tests alongside the feature and ensures existing tests keep passing. Test generation is the optional next step when you want dedicated API or end-to-end tests on top of finished work.
-
-You can run built-in QA after any single story without waiting for an entire epic to finish. A common flow is to build with `bmad-build`, optionally [walk through the change](walk-through-a-change.md), and then generate API or E2E coverage here. Once an entire epic finishes, `bmad-retrospective` performs a separate check, evaluating the epic as a whole against its spec and completion criteria rather than only running tests.
+TEA is maintained as a separate partner module with its full guide in the [TEA documentation](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/). Install it with `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise` and run `bmad setup tea`; see [Add Modules](../customize/add-modules.md).

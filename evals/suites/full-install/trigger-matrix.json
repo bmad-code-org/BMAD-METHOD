@@ -201,7 +201,7 @@
   },
   {
     "query": "build story 1.2",
-    "expect": "bmad-build"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "slice this program charter into initiatives",
@@ -256,7 +256,7 @@
     "expect": "bmad-agent-dev"
   },
   {
-    "query": "build the ready tickets in this epic unattended while I am away",
+    "query": "run story 2.3 unattended in auto mode while I step away",
     "expect": "bmad-agent-dev"
   },
   {
@@ -293,15 +293,15 @@
   },
   {
     "query": "implement story 1.3",
-    "expect": "bmad-build"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "fix the bug where login redirects to a blank page",
-    "expect": "bmad-build"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "add end-to-end tests for the checkout flow",
-    "expect": "bmad-qa-generate-e2e-tests"
+    "expect": "bmad-agent-dev"
   },
   {
     "query": "what does this function do?",
@@ -340,7 +340,7 @@
   },
   {
     "query": "process this meeting transcript into notes",
-    "expect": "bmad-ingest"
+    "expect": "bmad-distill"
   },
   {
     "query": "this design doc is 4000 lines, make it easier for agents to navigate",
@@ -515,5 +515,29 @@
   {
     "query": "write an investor update for this month",
     "expect": "bmad-founder-agent-advisor"
+  },
+  {
+    "query": "Does my personal Smithy override make it miss things the team catches? Compare them without touching the original.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Test my bmad-customize changes against shipped behavior with the same examples.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Keep my reviewer as it is but change my own review depth to low.",
+    "expect": "bmad-customize"
+  },
+  {
+    "query": "Design a new coached handoff template for on-call engineers.",
+    "expect": "bmad-toolsmith"
+  },
+  {
+    "query": "Add a signoff section to my existing handoff template.",
+    "expect": "bmad-customize"
+  },
+  {
+    "query": "Use bmad-facilitate to help me fill in this handoff using the installed template.",
+    "expect": "bmad-facilitate"
   }
 ]

@@ -1,6 +1,6 @@
 <svg class="bmad-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 178" role="img" aria-labelledby="ps-title ps-desc">
 <title id="ps-title">The initiative's states, in order</title>
-<desc id="ps-desc">The initiative's states in order, each with its next step: no initiative yet, Sofia writes it; open questions, Sofia walks them with you; not sliced, Sofia cuts it into epics; shared design, optionally Sally, adopted; shared decisions, optionally Winston, adopted; epic not refined, Sofia refines it; no stories yet, Sofia plans them; stories ready, bmad-build, one per chat.</desc>
+<desc id="ps-desc">The initiative's states in order, each with its next step: no initiative yet, Sofia writes it; open questions, Sofia walks them with you; not sliced, Sofia cuts it into epics; shared design, optionally Sally, adopted; shared decisions, optionally Winston, adopted; epic not refined, Sofia refines it; no stories yet, Sofia plans them; stories ready, bmad-agent-dev, one per chat.</desc>
 <defs>
 <marker id="ps-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="ps-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -42,6 +42,6 @@
 <text class="k" x="589" y="107">STORY</text>
 <rect class="node" x="589" y="114" width="170" height="50" rx="2"/>
 <text class="n" x="674" y="136">Stories ready</text>
-<text class="sub mid" x="674" y="153">bmad-build, one per chat</text>
+<text class="sub mid" x="674" y="153">bmad-agent-dev, one per chat</text>
 <path class="edge" d="M563 139 H588" marker-end="url(#ps-arrow)"/>
 </svg>

@@ -23,29 +23,24 @@ State where the work must end, and let the model find the way. An outcome-led sk
 
 The consumer is the most useful line, because completeness, rigor, and tone all follow from it. A PRD that a team must act on without having heard the conversation has to state its scope and name its open questions; you do not need a step that says so.
 
-## Cut What the Model Already Knows
+## Decide What Earns Its Place
 
-Ask of every line whether a capable model would do this correctly without being told. If yes, cut it. A line stays only if you can name the different action the model takes without it.
+Ask what you would build today for the same user. Keep the facts, decisions and boundaries that make the result useful. Question existing steps, files, examples and settings just as you would new ones. Check who relies on them before removing anything.
 
-Start each passage from one sentence that steers the model, then add a clause only when you can name the wrong action it prevents. A list of things the model could produce itself is explanation, not a rule.
+A shift lead wants the decision, owner and supporting line from one note. The agent can read it directly. If a nightly import also consumes a script’s JSON inventory of thousands of notes, keep that interface for the import. The shift lead can skip it.
 
-Keep what the model cannot find by looking: the convention nobody wrote down, the reason behind a choice, the trap a config file does not reveal. Leave out what it can look up, such as a file's contents or a command's flags.
+For a release reviewer, try the same migration a minute before a freeze and exactly at the boundary. Then change an irrelevant detail. Good guidance changes the decision only when the evidence changes. A short example can teach that distinction better than a general instruction to be careful.
 
 ## Keep the Reason
 
-Removing a reason is not leanness. A rule with its reason reaches cases you did not foresee, while a bare command gets applied literally. Replace all-caps `MUST` and `NEVER` with one sentence on the failure the rule prevents.
-
-Say what to do instead of what to avoid, because a sentence about the wrong behavior puts it in front of the model. Keep a prohibition only when no positive form says the same thing.
+Explain a surprising constraint once. Knowing why a rule matters helps the model handle a case you haven’t seen yet.
 
 ## Make Instructions Easy to Follow
 
-- Keep one topic to a paragraph, because a paragraph defines a rule's scope and packing several topics into one leaves the model guessing how far each rule reaches.
-- Number only true sequences: numbering tells the model that order matters, so use numbered steps when later steps depend on earlier ones, and unordered list items for independent checks.
-- End each step on something checkable rather than vague phrases like `"once it is clear"`, which let the model declare itself done early; name what must be true in terms the model can verify.
-- Use one term for one thing, picking a word the model already knows over a coined term and using that same word consistently.
-- Keep an example only if it fixes a shape: a format line beats a worked sample, so try the rule alone first and keep only the smallest fragment that fixes what still goes wrong.
-
-Give exact steps only where a wrong move costs something:
+- Describe the result and how the consumer can verify it. Let the model adapt to what it finds.
+- Number steps only when order matters. Put each exception next to the decision it changes.
+- Use the team’s domain language. Name the actor and condition when a vague instruction could cause a mistake.
+- Keep a small example when it teaches judgment, taste or a tricky boundary. A different solution that meets the need can be better than the example.
 
 | Freedom | Use it when | Write |
 | --- | --- | --- |
@@ -55,7 +50,7 @@ Give exact steps only where a wrong move costs something:
 
 ## Make the Description the Trigger
 
-The description is all the model sees when deciding whether to load a skill, and every installed description is paid for on every session. Write two parts: a five-to-eight-word summary in the third person, then `Use when the user says` with the quoted phrases people type.
+The description is all the model sees when deciding whether to load a skill, and every installed description is paid for on every session. Write two parts: one concise third-person sentence summarizing what the skill does, then `Use when the user says` with the quoted phrases people type.
 
 ```yaml
 description: 'Writes customer release notes from merged pull requests. Use when the user says ''write the release notes'' or ''what shipped since the last tag''.'
@@ -78,14 +73,21 @@ When a description fails, adjust its situations and boundaries rather than pasti
 - Split by relevance rather than arbitrary line count, placing branch-only rules in references.
 - Keep references one level deep so one reference never chains into another.
 - Name a reference only at the branch where it is needed, not ahead of time.
+- Make clear which instructions must be read in full and which examples are optional.
 - Make each file stand alone, because the entry prompt can scroll out of context in long chats.
 - Hold every file a model reads to the same leanness standard, templates included.
 
-## Use Scripts for Work with One Right Answer
+## Choose Between Prose, Shell Commands, and Scripts
 
-A script handles work with one right answer per input: parsing, counting, resolving paths, validating structure, and rendering templates. Prose handles work that turns on meaning: judgment, tone, and deciding what to do with a result. Counting in prose wastes tokens and drifts between runs, whereas a script trying to judge phrasing breaks as soon as wording shifts.
+Check what the supported environment already provides. A model exploring a new input may use a temporary helper without needing a permanent one.
 
-A BMad script follows these rules:
+| Rung | Use it when | Write |
+| --- | --- | --- |
+| 1. Goal-only prose | Routine file reads, code searches, or running repo tests where the host's native tools or shell work out of the box | State the goal and consumer; do not dictate which tool to call |
+| 2. Inline shell command | Exact flags or output shape prevent drift or wasted turns (`git diff --stat`, `gh pr view --json`, `rg`, `jq`) | Put the exact one-line shell command directly in prose, with zero script maintenance |
+| 3. Bundled Python script | A reproducible transform, safe state change, CI contract or recurring operation at scale that existing tools cannot reliably handle | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
+
+Never bundle thin wrappers around standard CLIs or mechanical regex parsers for work that needs judgment. When a script earns its place, keep judgment in `SKILL.md` and follow these rules:
 
 - Python with a PEP 723 header, so `uv run` provides dependencies and the user installs nothing manually.
 - Invoked as `uv run "{skill-root}/scripts/<name>.py"`, never `python`, `pip`, or a bare `scripts/x.py`.
@@ -96,26 +98,17 @@ A BMad script follows these rules:
 
 ## Patterns Worth Using
 
-| Pattern | What it does |
-| --- | --- |
-| Mine before you ask | Use what the user and conversation already gave, then ask only for the gaps |
-| Intent before reading | Learn why the user is here before scanning documents so you can judge what matters |
-| Capture without interrupting | Note information that arrives early and use it when it becomes relevant |
-| A gentle gate | Ask `"anything else, or shall we move on?"` at natural breaks instead of forcing a rigid menu |
-| Plan, then change | Write the planned changes, validate them with a script, apply them, and verify the result |
-| Two outputs | Pair a readable human document with a dense summary for downstream skills |
-| Parallel review | Send several reviewers with different lenses before finalizing work |
-| A sequential fallback | Run subagent work inline when subagents are unavailable, and tell the user |
+Use what the user has already provided. Ask about gaps that change the result. A correction matters more than following a planned interview. Before adding a default or step after a retry, check whether the user lost time or the result suffered. Sometimes dropping a constraint fixes the problem.
 
 ## Test It Against the Smallest Version
 
-You cannot judge a skill's structure from inside one run. Write a stripped version of about five lines covering role, outcome, consumer, and any rule whose absence has caused real damage, then run both versions on the same input.
+When the benefit is unclear, compare the natural request, a minimal version and the current skill on the same input. Give them the same authoritative facts and permissions.
 
 | What you see | What it means |
 | --- | --- |
 | The small one wins | The extra structure got in the way, so cut it |
-| They tie | The extra structure adds no visible lift, so defend each line or remove it |
-| The small one is rougher but recovers in a turn or two | You bought convenience rather than quality, which is a fair trade if intentional |
+| They tie | Check what saves repeated effort or protects a real dependency. Prefer the simpler version when those benefits survive |
+| The small one is rougher but recovers in a turn or two | Decide whether saving those corrections is worth the extra guidance |
 | The small one stays materially worse | The structure earned its place, for now |
 
-The bare model is the floor, and it rises with every release. When a skill stops beating it, retire the skill. A variant or baseline run in [`bmad-eval`](bmad-eval.md) runs this comparison for you.
+Before retiring a skill, compare saved explanations, predictable handoffs and rare failure handling. Use a baseline or variant run in [Eval Runner](bmad-eval.md) and keep the same policy facts available to both versions.

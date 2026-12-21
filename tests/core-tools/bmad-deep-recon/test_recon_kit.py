@@ -93,6 +93,39 @@ def run_text(argv, text, name="report.md"):
 
 
 class CitationsEdgeTest(unittest.TestCase):
+    def test_web_sources_require_clickable_links(self):
+        report = (
+            "Findings [1] [2] [3] [4] [5].\n\n"
+            "| [n] | Supports | Publisher |\n| --- | --- | --- |\n"
+            "| [1] | release | [Release notes](https://example.org/releases) |\n"
+            "| [2] | price | example.org |\n"
+            "| [3] | limits | `[manual](https://example.org/manual)` |\n"
+            "| [4] | policy | [source](https:///policy) |\n"
+            "| [5] | quota | [manual](https://[invalid) |\n"
+        )
+        self.assertEqual(run_text(["citations"], report)[0], 0)
+        code, result = run_text(["citations", "--web"], report)
+        self.assertEqual((code, result["unlinked_web_rows"]), (1, [2, 3, 4, 5]))
+
+    def test_homepage_only_rows_are_advisory(self):
+        report = (
+            "Findings [1] [2] [3] [4].\n\n"
+            "| [n] | Publisher |\n| --- | --- |\n"
+            "| [1] | [Site](https://example.org) |\n"
+            "| [2] | [Site](https://example.org/) [Release](https://example.org/releases) |\n"
+            "| [3] | [Site](https://example.org/) |\n"
+            "| [4] | [Policy](https://example.org/#policy) |\n"
+        )
+        code, result = run_text(["citations", "--web"], report)
+        self.assertEqual((code, result["homepage_only_rows"]), (0, [1, 3]))
+        self.assertEqual(run_text(["citations"], report)[1]["homepage_only_rows"], [])
+
+    def test_temporary_web_redirect_fails_until_replaced(self):
+        text = "Price [1].\n\n| [n] | Source |\n| --- | --- |\n| [1] | [Docs](https://example.org/grounding-api-redirect/abc) |"
+        code, result = run_text(["citations"], text)
+        self.assertEqual((code, result["temporary_redirect_rows"]), (1, [1]))
+        self.assertEqual(run_text(["citations"], text.replace("grounding-api-redirect/", ""))[0], 0)
+
     def test_a_bare_number_table_is_not_the_source_appendix(self):
         text = (
             "Growth is fast [1].\n\n| Rank | Vendor |\n| --- | --- |\n| 1 | Acme |\n| 2 | Beta |\n| 3 | Gamma |\n\n"
@@ -240,6 +273,27 @@ class LedgerTest(unittest.TestCase):
 
     def entries(self):
         return [ln for ln in self.ledger.read_text(encoding="utf-8").splitlines() if ln.startswith("- ")]
+
+    def test_literal_stdin_preserves_currency_and_validates_the_whole_batch(self):
+        run(["ledger", str(self.folder), "--field", "topic=pricing"])
+        argv = ["log", str(self.folder), "--type", "claim", "--stdin"]
+        first = "ref=[1] status=verified — $1,655/$2,960 from `sales`"
+        second = "ref=[2] status=verified — $50,000 USD"
+        for invalid in ["  ", first + "\nmissing status"]:
+            with mock.patch("sys.stdin", io.StringIO(invalid)):
+                self.assertEqual(run_err(argv)[0], 2)
+            self.assertEqual(self.entries(), [])
+        with mock.patch("sys.stdin", io.StringIO(first + "\n\n" + second)):
+            self.assertEqual(run(argv)[0], 0)
+        self.assertEqual(self.entries(), [f"- (claim) {first}", f"- (claim) {second}"])
+
+    def test_log_rejects_malformed_ledger_before_append(self):
+        self.folder.mkdir()
+        for bad in [b"---\ntopic: incomplete\n", b"---\nbad: [\n---\n", b"\xff"]:
+            self.ledger.write_bytes(bad)
+            code, _ = run_err(["log", str(self.folder), "--type", "claim", "--text", "ref=[1] status=verified"])
+            self.assertEqual(code, 2)
+            self.assertEqual(self.ledger.read_bytes(), bad)
 
     def test_a_folder_with_no_ledger_reports_none_and_writes_nothing(self):
         code, result = run(["ledger", str(self.folder)])
@@ -472,7 +526,7 @@ class StalenessTest(unittest.TestCase):
 class SlugTest(unittest.TestCase):
     def test_deterministic_folder(self):
         self.assertEqual(slugify("Créme Brûlée: AI Tools!"), "creme-brulee-ai-tools")
-        code, result = run(["slug", "SMB Accounting SaaS", "--type", "market"])
+        code, result = run(["slug", "SMB Accounting SaaS"])
         self.assertEqual(result["folder"], "research-smb-accounting-saas")
         self.assertEqual(code, 0)
         pattern = "{research_type}-{topic_slug}-{date}"
@@ -483,44 +537,239 @@ class SlugTest(unittest.TestCase):
         self.assertEqual(code, 0)
 
 
-class EscapeSourcesTest(unittest.TestCase):
-    def test_escaping_and_url_validation(self):
+class UnterminatedFrontmatterTest(unittest.TestCase):
+    def test_ledger_and_tally_fail_on_unterminated_frontmatter(self):
+        broken = "---\ntopic: broken\n- (claim) status=verified — should not count\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "claims.md"
+            ledger.write_text(broken, encoding="utf-8")
+            err_l, err_t = io.StringIO(), io.StringIO()
+            with redirect_stderr(err_l):
+                code_l = main(["ledger", tmp])
+            with redirect_stderr(err_t):
+                code_t = main(["tally", str(ledger)])
+        self.assertEqual(code_l, 2)
+        self.assertIn("not terminated", err_l.getvalue())
+        self.assertEqual(code_t, 2)
+        self.assertIn("not terminated", err_t.getvalue())
+
+
+class StalenessLedgerTest(unittest.TestCase):
+    def test_claim_text_cannot_change_the_ledger_metadata(self):
+        ledger = (
+            "- (claim) ref=[1] status=verified class=pricing pub=2026-04 — The sample says kind=code\n"
+            "- (claim) status=disputed — Old ref=[1] is wrong\n"
+        )
+        _, tally = run_text(["tally"], ledger)
+        self.assertEqual(tally["claims"], {"verified": 1, "disputed": 1})
+        _, freshness = run_text(["staleness", "--today", "2026-05-01"], ledger)
+        self.assertEqual(freshness["claims"][0]["ref"], 1)
+        self.assertEqual(freshness["undated"][0]["status"], "disputed")
+
+    def test_short_verdict_preserves_evidence_and_undated_claims(self):
+        ledger = (
+            "- (claim) ref=[1] status=unverified class=versions pub=2026-03 — Release date\n"
+            "- (claim by verifier) ref=[1] status=verified\n"
+            "- (claim) ref=[2] status=unverified kind=text — Manual\n"
+            "- (claim by verifier) ref=[2] status=verified\n"
+            "- (claim) ref=[3] status=verified class=pricing — Price list\n"
+            "- (claim) ref=[4] status=verified kind=code — Function\n"
+            "- (claim) ref=[5] status=overturned kind=text — Old manual\n"
+        )
+        code, result = run_text(["staleness", "--today", "2026-05-01"], ledger)
+        self.assertEqual(code, 0)
+        self.assertEqual(result["claims"][0]["claim"], "Release date")
+        self.assertEqual(result["claims"][0]["recheck"], "2026-06-01")
+        self.assertEqual([(c["ref"], c["claim"]) for c in result["undated"]], [(2, "Manual"), (3, "Price list")])
+        self.assertEqual(result["undated"][0]["status"], "verified")
+
+    def test_reads_claims_md_directly_with_last_status_wins(self):
+        ledger = (
+            "---\ntopic: pricing\n---\n\n"
+            "- (claim) ref=[1] status=unverified class=pricing pub=2026-01 — Basic tier is $20\n"
+            "- (claim by verifier) ref=[1] status=verified — Basic tier is $20\n"
+            "- (claim) ref=[2] status=unverified class=pricing pub=2025-10 — Old tier was $10\n"
+            "- (claim by verifier) ref=[2] status=overturned — Replaced\n"
+            "- (claim) ref=[3] status=verified class=structural pub=2026-01 — Uses PostgreSQL\n"
+        )
+        code, result = run_text(["staleness", "--today", "2026-06-01"], ledger)
+        self.assertEqual(code, 1)
+        self.assertEqual(result["stale_count"], 1)
+        self.assertEqual([c["ref"] for c in result["claims"]], [1, 3])
+        self.assertEqual(result["claims"][0]["status"], "verified")
+        self.assertTrue(result["claims"][0]["stale"])
+        self.assertFalse(result["claims"][1]["stale"])
+
+
+class FrontmatterCmdTest(unittest.TestCase):
+    def test_flow_header_preserves_unrelated_fields_and_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "research.md"
+            path.write_text(
+                "---\n{title: old, claims: {verified: 1}, sources: [corpus], status: draft}\n---\n# Report\n",
+                encoding="utf-8",
+            )
+            for field in ("title=new", "topic=demo"):
+                self.assertEqual(run(["frontmatter", str(path), "--set", field])[0], 0)
+                front, body = recon_kit.frontmatter.split(path.read_text(encoding="utf-8"))
+                fields = recon_kit.frontmatter.load(front, typed=True)
+                self.assertEqual((fields["title"], fields["sources"], fields["status"]), ("new", ["corpus"], "draft"))
+                self.assertEqual(fields["claims"], {"verified": 1})
+                self.assertEqual(body, "# Report\n")
+
+    def test_source_paths_cannot_be_mistaken_for_tracks_or_marked_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "report.md"
-            report.write_text(REPORT, encoding="utf-8")
-            code, result = run(["escape-sources", str(report)])
-        self.assertEqual(result["rows"], 3)
-        self.assertTrue(any(u.startswith("javascript:") for u in result["invalid_urls"]))
-        self.assertNotIn("javascript:", result["html"])  # never linked
-        self.assertIn('href="https://example.com/g"', result["html"])
-        self.assertIn('id="src-1"', result["html"])
-        self.assertEqual(code, 1)
+            original = "---\nstatus: draft\nsources: [orders.csv]\n---\n# Report\n"
+            report.write_text(original, encoding="utf-8")
+            for field in ["status=complete", 'sources=["orders.csv"]', "sources=[]", "sources=corpus"]:
+                code, err = run_err(["frontmatter", str(report), "--set", field])
+                self.assertEqual(code, 2)
+                self.assertIn("corpus_paths", err)
+                self.assertEqual(report.read_text(encoding="utf-8"), original)
+            code, _ = run(["frontmatter", str(report), "--set", 'sources=["corpus"]', "--set", "status=complete"])
+            self.assertEqual(code, 0)
 
-    def test_urls_keep_balanced_parentheses(self):
-        text = (
-            "| [n] | Supports | Publisher |\n| --- | --- | --- |\n"
-            "| [1] | a | [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)) |\n"
-            "| [2] | b | https://en.wikipedia.org/wiki/Go_(programming_language) |\n"
-        )
-        code, result = run_text(["escape-sources"], text)
-        self.assertIn('href="https://en.wikipedia.org/wiki/Rust_(programming_language)"', result["html"])
-        self.assertIn('href="https://en.wikipedia.org/wiki/Go_(programming_language)"', result["html"])
-        self.assertEqual(result["invalid_urls"], [])
-        self.assertEqual(code, 0)
+    def test_updates_fields_removes_keys_and_imports_claims_from_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "research-demo.md"
+            report.write_text("---\ntitle: 'old'\nstatus: draft\ndrop_me: x\n---\n\n# Body\n", encoding="utf-8")
+            ledger = Path(tmp) / "claims.md"
+            ledger.write_text(
+                "---\ntopic: demo\n---\n\n"
+                "- (claim) ref=[1] status=unverified — A\n"
+                "- (claim) ref=[1] status=verified — A\n"
+                "- (claim) ref=[2] status=disputed — B\n",
+                encoding="utf-8",
+            )
+            code, result = run(
+                [
+                    "frontmatter",
+                    str(report),
+                    "--set",
+                    "status=complete",
+                    "--set",
+                    'sources=["codebase","web"]',
+                    "--remove",
+                    "drop_me",
+                    "--claims-from",
+                    str(ledger),
+                ]
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(result["fields"]["status"], "complete")
+            self.assertEqual(result["fields"]["sources"], ["codebase", "web"])
+            self.assertNotIn("drop_me", result["fields"])
+            self.assertEqual(result["fields"]["claims"], {"disputed": 1, "verified": 1})
+            self.assertIn("# Body\n", report.read_text(encoding="utf-8"))
 
-    def test_a_repeated_id_keeps_both_rows_and_one_anchor(self):
-        text = (
-            "Fact [1].\n\n| # | Source |\n|---|---|\n"
-            "| [1] | first https://example.com/a |\n| [1] | second https://example.com/b |\n"
-        )
-        code, result = run_text(["escape-sources"], text)
-        self.assertEqual(result["rows"], 2)
-        self.assertEqual(result["duplicate_rows"], [1])
-        self.assertIn('href="https://example.com/a"', result["html"])
-        self.assertIn('href="https://example.com/b"', result["html"])
-        self.assertLess(result["html"].index("example.com/a"), result["html"].index("example.com/b"))
-        self.assertEqual(result["html"].count('id="src-1"'), 1)
-        self.assertEqual(code, 1)
+
+class InventoryTest(unittest.TestCase):
+    def test_lists_runs_and_pins_repository_without_reading_the_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_dir = root / "out"
+            run_a = out_dir / "research-auth"
+            run_a.mkdir(parents=True)
+            (run_a / "research-auth.md").write_text(
+                "---\ntitle: 'Recon: auth'\ntopic: auth\nsources: [codebase]\nstatus: complete\n---\n\n# Body\n",
+                encoding="utf-8",
+            )
+            (run_a / "claims.md").write_text("---\ntopic: auth\n---\n", encoding="utf-8")
+
+            repo = root / "repo"
+            repo.mkdir()
+            git(repo, "init")
+            git(repo, "config", "user.email", "test@example.com")
+            git(repo, "config", "user.name", "Test")
+            (repo / "src").mkdir()
+            (repo / "src" / "app.py").write_text("print(1)\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "commit", "-m", "initial")
+
+            code, result = run(["inventory", str(out_dir), "--repo", str(repo), "--exclude", "_bmad"])
+            self.assertEqual(code, 0)
+            self.assertEqual(len(result["runs"]), 1)
+            self.assertEqual(result["runs"][0]["folder"], "research-auth")
+            self.assertEqual(result["runs"][0]["status"], "complete")
+            self.assertTrue(result["runs"][0]["has_report"])
+            self.assertEqual(result["repo"]["commit"], git(repo, "rev-parse", "HEAD"))
+            self.assertEqual(result["repo"]["short_commit"], git(repo, "rev-parse", "--short", "HEAD"))
+            self.assertEqual(result["repo"]["branch"], git(repo, "rev-parse", "--abbrev-ref", "HEAD"))
+            self.assertNotIn("areas", result)
+            self.assertNotIn("adrs", result)
+
+            for docs in ["docs/", str(repo / "docs")]:
+                code, result = run(
+                    [
+                        "inventory",
+                        str(out_dir),
+                        "--repo",
+                        str(repo),
+                        "--exclude",
+                        docs,
+                        "--exclude",
+                        "_bmad",
+                        "--exclude",
+                        str(out_dir),
+                    ]
+                )
+                self.assertEqual(code, 0)
+                self.assertEqual(result["excludes"], ["docs", "_bmad"])
+
+
+class CorpusIndexTest(unittest.TestCase):
+    def test_index_returns_only_file_metadata_and_skips_shard_originals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".source").mkdir()
+            (root / ".source" / "original.md").write_text("# Original", encoding="utf-8")
+            files = ["book.md", "data.csv", "events.jsonl", "report.pdf", "store.sqlite"]
+            for name in files:
+                (root / name).write_bytes(b"private")
+            code, result = run(["corpus-index", tmp])
+            self.assertEqual(code, 0)
+            self.assertEqual(result["files"], [{"path": name, "size_bytes": 7} for name in files])
+            self.assertEqual(result["total_bytes"], 35)
+
+    def test_partial_index_signals_errors_and_preserves_readable_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            file = root / "a.md"
+            file.write_text("intro", encoding="utf-8")
+            code, result = run(["corpus-index", str(file), str(root / "missing.csv")])
+            self.assertEqual(code, 1)
+            self.assertEqual(result["files"][0]["size_bytes"], 5)
+            self.assertIn("error", result["files"][1])
+            (root / "b.md").touch()
+            code, result = run(["corpus-index", tmp, "--max-files", "1"])
+            self.assertEqual((code, result["total_files"], result["truncated"]), (0, 1, True))
+
+    def test_directory_scan_error_is_visible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+
+            def denied(root, onerror):
+                onerror(PermissionError(13, "unreadable", str(root)))
+                return iter(())
+
+            with mock.patch.object(os, "walk", denied):
+                code, result = run(["corpus-index", tmp])
+            self.assertEqual(code, 1)
+            self.assertEqual(result["errors"][0]["path"], tmp)
+
+    def test_index_stays_within_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "docs"
+            root.mkdir()
+            outside = Path(tmp) / "other.md"
+            outside.write_text("# Outside", encoding="utf-8")
+            try:
+                (root / "linked.md").symlink_to(outside)
+            except OSError as exc:
+                self.skipTest(str(exc))
+            code, result = run(["corpus-index", str(root)])
+            self.assertEqual((code, result["files"]), (1, []))
+            self.assertTrue(result["errors"])
 
 
 SESSION_OLD = """class SessionStore:
@@ -586,6 +835,35 @@ class AnchorsTest(unittest.TestCase):
     def anchors(self, doc, *extra):
         self.report.write_text(doc, encoding="utf-8")
         return run(["anchors", str(self.report), "--repo", str(self.repo), *extra])
+
+    def test_mixed_report_only_exempts_declared_corpus_citations(self):
+        doc = (
+            "---\nsources: [corpus, codebase]\ncorpus_paths: [operations.md, docs, src]\n---\n"
+            f"README.md:1 (title) @ {self.old[:7]}\n"
+            "operations.md:5 (Settlement recovery guide)\ndocs/policy.md:10-12 (Scope)\n"
+            "See (docs/old.md:15). See docs/contact.md:3 (Team @ HQ).\n"
+        )
+        code, result = self.anchors(doc)
+        self.assertEqual((code, result["counts"]["anchored"]), (0, 1))
+        for bad in [
+            "src/session.py:2 (load)",
+            "src/session.py:2",
+            "outside.md:3",
+            "operations.md:5 @ 1234567",
+            "outside.md:3 (title)",
+            "docs/../other.py:1 (symbol)",
+            "operations.md:5 (guide) @ invalid",
+        ]:
+            code, result = self.anchors(doc + bad)
+            self.assertEqual(code, 1, bad)
+            self.assertEqual(len(result["unparsed"]), 1)
+        self.assertEqual(self.anchors("operations.md:5 (guide)")[0], 1)
+
+    def test_absolute_corpus_paths_still_require_git_evidence_for_tracked_files(self):
+        repo = self.repo.resolve().as_posix()
+        doc = f'---\nsources: [corpus, codebase]\ncorpus_paths: ["{repo}/src"]\n---\n'
+        self.assertEqual(self.anchors(doc + f"{repo}/src/local.md:2 (Notes)")[0], 0)
+        self.assertEqual(self.anchors(doc + f"{repo}/src/session.py:2 (load)")[0], 1)
 
     def test_an_unchanged_file_is_anchored(self):
         old = self.old[:7]

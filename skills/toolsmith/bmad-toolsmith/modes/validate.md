@@ -1,31 +1,24 @@
 # Validate
 
-Report what would stop a skill or a module installing, loading or firing. This mode writes nothing.
+Report what would stop a skill or a module installing, loading or firing. This mode writes nothing. Bare paths resolve from `{skill-root}`.
 
 ## Target
 
 A path to a skill, a module folder holding a record and its members, or a repository.
 
-A folder holding `module.yaml`, `module-help.csv` or a `<code>-setup` skill is the old module format: report one line, "old-format module: convert it with the migrate mode", and stop, because none of the checks below apply to it.
-
 ## Checks
 
-Run them all, then report.
+Run `uv run "{skill-root}/scripts/check_skill.py" "<target>" --project-root "{project-root}"` — pass the target repo as `--project-root` when validating a repository outside `{project-root}`, add `--outside-bmad` for third-party source, even when its name starts with `bmad-` (rejects `bmad-` names and enforces module-code prefixes on members), and `--allow <rule>` only for skills that intentionally document a suppressed rule (such as `old-module-format`).
 
-- When `uv run "{skill-root}/scripts/registry.py" --project-root "{project-root}"` lists `records`: `uv run "{skill-root}/scripts/validate_bmod.py" --project-root "<repo>" --root "<active skills folder>"` (pass `--root` for each active skills folder). It covers manifests, membership, versions, retired names, help topics and the roster.
-- For each skill: `uv run "{skill-root}/scripts/init_skill.py" --check <skill>`, with `--any-name` outside BMAD-METHOD (frontmatter, name, description, `[TODO:` left behind, `bmod.toml` parses, `customize-invalid` for a `customize.toml` that does not parse, `memory-script-missing` or `memory-script-stale` when a memory agent is missing `<skill>/scripts/wake.py`, `<skill>/scripts/init-sanctum.py`, or `<skill>/scripts/frontmatter.py` or differs from Smithy's template).
-- For each skill: `uv run "{skill-root}/scripts/scan_paths.py" <skill>` (paths that do not resolve, bare `scripts/` calls, unquoted root paths, references into another skill, old-format names, skill names an installed module retired).
-- For each skill with scripts: `uv run "{skill-root}/scripts/scan_scripts.py" <skill>`, then run its tests.
-- For a module: `uv run "{skill-root}/scripts/scan_config_reads.py" <module-folder>`, the folder holding the `bmod-<code>/` record and its members, or a single-skill module's own folder. `unasked` is a config value a member reads that neither `[[bmod.config_questions]]` nor `[bmod.config_defaults]` declares; `unread` is a question or default no member reads.
+For a flat installed root use `--installed` without `--outside-bmad`. A partial module may have settings used only by absent members. Report those gaps separately from undeclared reads. To run trusted tests, repeat with `--run-tests` in a disposable copy with no live project state. Report unrun tests. A copy isolates file changes only.
 
-Judge what the tools do not check:
+When `legacy_module` is true, report the returned `message` in one line and stop. Otherwise judge the two non-deterministic rules:
 
-- A record's `SKILL.md` body does anything but redirect to `bmad setup <code>`.
-- `help/routing.toml` or `help/*.md` tells the help agent things it cannot act on: install mechanics, manifest keys.
-- A skill's name carries `bmad-` outside BMAD-METHOD, or lacks its module's code.
+- A record's `SKILL.md` body does anything other than redirect to `bmad setup <code>`.
+- `help/routing.toml` or `help/*.md` tells the help agent things it cannot act on: install mechanics or manifest keys.
 
 ## Report
 
-One line per finding: file, what is wrong, the fix. Then the counts, and whether the target would install and load. Offer to fix through `modes/edit.md`.
+One line per finding: file, what is wrong, the fix (including any `bmod_validation` findings). Then print `counts` from `check_skill.py` (plus test results from `tests`), and separate source checks, installed discovery, setup and actual invocation. Claim only what ran. Offer to fix through `modes/edit.md`.
 
-When `{evals}/triggers.json` exists, offer a trigger eval once and invoke the `bmad-eval` skill in trigger mode on a yes.
+When `triggers.json` exists under a skill's `evals_dir` (from `check_skill.py`) or in an existing legacy `<skill.path>/evals/` folder, offer a trigger eval once and invoke the `bmad-eval` skill in trigger mode on a yes.

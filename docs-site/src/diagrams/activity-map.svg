@@ -56,7 +56,7 @@
 <text class="sub mid" x="282" y="263">initiative, epics, stories</text>
 <text class="sub mid" x="282" y="280">PRD, UX, architecture</text>
 <text class="sub mid" x="478" y="263">code, tests, commit</text>
-<text class="sub mid" x="478" y="280">build plan, deferred work</text>
+<text class="sub mid" x="478" y="280">result file, follow-ups</text>
 <text class="sub mid" x="674" y="263">retrospective, verdict</text>
 <text class="sub mid" x="674" y="280">closed epic, AGENTS.md rules</text>
 <path class="edge" d="M380 306 V325" marker-end="url(#activity-map-arrow)"/>

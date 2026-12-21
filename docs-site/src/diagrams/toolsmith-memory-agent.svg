@@ -1,21 +1,21 @@
 <svg class="bmad-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 392" role="img" aria-labelledby="ma-title ma-desc">
 <title id="ma-title">A memory agent's life</title>
-<desc id="ma-desc">A memory agent is born once, at First Breath, which builds its sanctum. Each session it wakes and reloads itself from the sanctum, works with you and writes what is worth keeping as it goes, then sleeps when the context clears, and wakes again next session. What it learns about you goes to its sanctum; the facts of the work go to its dominion, the areas it owns or tends. With Pulse on, it also wakes on a schedule, tends its memory, and does its own tasks.</desc>
+<desc id="ma-desc">Consent comes before starting memory. The agent saves agreed facts and reloads them across sessions. Work records live in the approved project areas. A separate opt-in enables scheduled tasks.</desc>
 <defs>
 <marker id="ma-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 <marker id="ma-arrow-soft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker>
 </defs>
 <rect class="node" x="10" y="55" width="120" height="40" rx="20"/>
-<text class="n" x="70" y="80">Born once</text>
+<text class="n" x="70" y="80">Consent</text>
 <rect class="node" x="160" y="50" width="170" height="50" rx="2"/>
 <text class="n" x="245" y="72">First Breath</text>
-<text class="sub mid" x="245" y="89">learns who you are</text>
+<text class="sub mid" x="245" y="89">agrees what to keep</text>
 <rect class="node hot" x="370" y="50" width="160" height="50" rx="2"/>
 <text class="n" x="450" y="72">Wakes</text>
 <text class="sub mid" x="450" y="89">reloads itself</text>
 <rect class="node" x="570" y="50" width="170" height="50" rx="2"/>
 <text class="n" x="655" y="72">Works with you</text>
-<text class="sub mid" x="655" y="89">writes as it goes</text>
+<text class="sub mid" x="655" y="89">saves agreed facts</text>
 <rect class="node" x="780" y="50" width="110" height="50" rx="2"/>
 <text class="n" x="835" y="72">Sleeps</text>
 <text class="sub mid" x="835" y="89">context clears</text>
@@ -52,7 +52,7 @@
 <text class="k" x="160" y="312">PULSE · OPTIONAL</text>
 <rect class="node" x="160" y="320" width="170" height="50" rx="2"/>
 <text class="n" x="245" y="342">Wakes on a schedule</text>
-<text class="sub mid" x="245" y="359">nobody at the keyboard</text>
+<text class="sub mid" x="245" y="359">only when enabled</text>
 <rect class="node" x="370" y="320" width="160" height="50" rx="2"/>
 <text class="n" x="450" y="342">Tends memory</text>
 <text class="sub mid" x="450" y="359">distills and merges</text>

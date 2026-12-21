@@ -27,6 +27,10 @@ export const SIDEBAR = [
         slug: 'start/install-bmad',
       },
       {
+        label: 'Upgrade from v6',
+        slug: 'start/upgrade-from-v6',
+      },
+      {
         label: 'Build Your First Change',
         slug: 'start/build-your-first-change',
       },
@@ -81,6 +85,10 @@ export const SIDEBAR = [
       {
         label: 'Clarify the Idea',
         slug: 'clarify/clarify-the-idea',
+      },
+      {
+        label: 'Advanced Elicitation',
+        slug: 'clarify/advanced-elicitation',
       },
     ],
   },
@@ -164,6 +172,19 @@ export const SIDEBAR = [
         label: 'Finish an Epic',
         slug: 'learn/finish-an-epic',
       },
+    ],
+  },
+  {
+    label: 'Pro Tips',
+    collapsed: true,
+    items: [
+      { label: 'All Pro Tips', slug: 'tips' },
+      { label: 'Conversational BMad Routing', slug: 'tips/conversational-bmad-routing' },
+      { label: 'Inline Skill Steering and Modes', slug: 'tips/inline-skill-steering-and-modes' },
+      { label: 'External CLI Second Opinions', slug: 'tips/external-cli-second-opinion' },
+      { label: 'AGENTS.md Only and IDE Guardrails', slug: 'tips/agents-md-only-and-ide-guardrails' },
+      { label: 'Repo-Native Docs for Agents', slug: 'tips/repo-docs-for-agents' },
+      { label: 'Large Inputs: Ingest and Indexing', slug: 'tips/large-input-ingest-and-single-file-indexing' },
     ],
   },
   {

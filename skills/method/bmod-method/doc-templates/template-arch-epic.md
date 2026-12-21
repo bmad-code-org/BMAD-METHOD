@@ -5,12 +5,11 @@ label: "Epic Technical Design"
 version: 1.1.0
 category: delivery
 description: "Epic tech design against live code: story contracts, schemas, migrations and state flows."
-not_for: "Multi-epic system spine (`arch-spine`); enterprise platform topology (`arch-enterprise`); a single story that fits existing patterns (`bmad-build`)."
+not_for: "Multi-epic system spine (`arch-spine`); enterprise platform topology (`arch-enterprise`); a single story that fits existing patterns (`bmad-agent-dev`)."
 agents: [bmad-agent-architect]
 facilitation_order: [context-and-inherited-spine, codebase-grounding, story-seam-contracts, data-schema-and-migrations, component-and-state-flows, ai-and-probabilistic-boundaries, invariants-and-decisions, stack, spine-impact-and-deferred, open-questions]
 guidance: guidance-method.md
 rubric: rubric-architecture.md
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""
@@ -18,7 +17,7 @@ updated: ""
 
 <!-- purpose: Concrete technical design for one epic against the live codebase: shared story contracts, schema/migrations, state flows, and seam verification. -->
 
-<!-- stance: Design strictly for this epic against real shipped code. Inherit parent `arch-spine` `AD-n`s read-only without re-deriving them; if no parent spine exists, establish a compact paradigm, boundaries, and pinned stack inline. Keep per-story file/task lists out — `bmad-build` plans those against the code at build time. -->
+<!-- stance: Design strictly for this epic against real shipped code. Inherit parent `arch-spine` `AD-n`s read-only without re-deriving them; if no parent spine exists, establish a compact paradigm, boundaries, and pinned stack inline. Keep per-story file/task lists out — `bmad-agent-dev` plans those against the code at build time. -->
 
 <!-- opening: Read the epic ticket (`epic-*.md`), `prd-epic` (if any), parent `arch-spine` (if any), UX companions, and live codebase modules touched by this epic before asking anything. Play back what the live code and parent spine already settle, then focus on the concrete seams and contracts this epic introduces. -->
 
@@ -70,7 +69,7 @@ updated: ""
 <!-- include when: standalone epic bootstraps its stack inline or this epic adds new pinned dependencies. Verified pinned versions only: `| Name | Version |`. -->
 
 ## Spine impact and deferred
-<!-- `"None"` if the parent `arch-spine` needs no update; otherwise list Contract index rows to register and impacted parent `AD-n`s to amend. Also list per-story implementation details deferred to `bmad-build`. -->
+<!-- `"None"` if the parent `arch-spine` needs no update; otherwise list Contract index rows to register and impacted parent `AD-n`s to amend. Also list per-story implementation details deferred to `bmad-agent-dev`. -->
 
 ## Open questions
 <!-- optional. Unsettled technical questions blocking stories, naming who can answer. -->

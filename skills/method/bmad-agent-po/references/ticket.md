@@ -12,7 +12,7 @@ Match its detail level, not its sample domain.
 
 ## Each fact lives in one place
 
-A **Refined Story** (`story-<slug>.md`) — authored at epic inception by default, or at pickup for any story left thin, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose out and leave code paths and build tasks in Amelia's local `story-<slug>-plan.md`.
+A **Refined Story** (`story-<slug>.md`) — authored at epic inception by default, or at pickup for any story left thin, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose and internal implementation details out — Amelia implements straight from the story and writes verification proof to `story-<slug>-result.md`.
 
 {% if workflow.ticket_template %}
 Full acceptance criteria ("Reviewing or refining an existing ticket" says when) follow the configured template's criteria format to cover behavior changes, failure paths, binding decisions, and production measurement checks when the epic or OKR requires them; point at the epic for everything else.
@@ -25,7 +25,7 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 {% if workflow.ticket_template %}
 - Criteria follow the configured template's format, each provable without pointing at code, together failing any wrong build. Behavior that must not change goes under Boundaries.
 {% else %}
-- Story and bug criteria use flat atomic EARS clauses (one `shall` per line, active voice naming the acting actor or service, never bundling distinct responses with `and`, <= 25 words, zero vague qualifiers), each provable without pointing at code, together failing any wrong build; spikes follow `spike-template.md`'s numbered criteria and `Verify:` lines. List binding invariants only by short handle (`INV-N — handle`) under `Invariants & Boundaries` rather than copying parent prose.
+- Story and bug criteria use flat atomic EARS clauses (one `shall` per line, active voice naming the acting actor or service, never bundling distinct responses with `and`, zero vague qualifiers), each provable without pointing at code, together failing any wrong build; spikes follow `spike-template.md`'s numbered criteria and `Verify:` lines. List binding invariants only by short handle (`INV-N — handle`) under `Invariants & Boundaries` rather than copying parent prose.
 {% endif %}
 - Short plain sentences in the project's vocabulary, no invented terms. Offer the user a rewrite where their text breaks this.
 - A reference is a References line, `type — location, section`; location is a path from `{project-root}` or a url, opened before citing; cite the nearest document. Before drafting, read `tickets.reference` from the store config (`read_store.py -k tickets`; the repo store has none).
@@ -34,7 +34,8 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 - `hitl: true` only when a person does part of the work; name that step in Description and list known steps in criteria or Notes.
 - Risk on every ticket: `low`, `medium`, or `high` business impact if wrong, proposed with a one-line reason; the user decides. A high-risk ticket names in Notes one check beyond its criteria.
 - Record an `estimate` only when the user gives one, on the entry or frontmatter; never propose one.
-- A bug carries reproduction steps and a cause hypothesis, never a fix; ask for missing steps and tighten unclear ones. Run them when cheap; if the behavior already holds, show the evidence and create nothing. Criteria name the other valid outcome: proof no change is needed.
+- A bug carries reproduction steps and a cause hypothesis, never a fix; ask for missing steps and tighten unclear ones. Criteria name the other valid outcome: proof no change is needed.
+  - Validate the defect on `HEAD` via the closest real path (tests, API/CLI, or local app with demo/seeded data), cleaning up repro artifacts without disturbing other edits. If expected behavior already holds, show evidence and create nothing; if it cannot yet be reproduced locally (prod-only, timing, external system), show what you tried and ask whether to gather details or file `refined: false` with the attempt and missing evidence (headless runs file `refined: false` with an `Open question:`; repro stays required before `refined: true`).
 - A spike names the question, who waits on it, and where the answer goes. A question several epics wait on is a shared decision per `slice.md`.
 - Notes holds marked lines local to this ticket; what spans tickets goes in the parent's Notes, referenced. Confirm each `Assumption:` with the user; the answer is a dated `Decision:`. An `Open question:` is answered during the work (for open product or UX questions, offer John or Sally in a fresh chat unless the user supplies the call).
 - An `Unknown:` on a leaf file or an entry's `unknown` gates the start: settle it per `board.md`, or as a spike in its dependents' `after` when the user asks, rather than guessing. With a `.memlog.md`, `Assumption:` and `Open question:` lines go to the memlog first (`spec.md`, Memory and derivation).
@@ -68,8 +69,8 @@ Check its level (an entry: 1–2 outcome sentences and verification approach; Re
 {% if workflow.ticket_template %}
 Once the user approves full requirements and verification, run `tickets.py trace <folder>` alongside the Ticket check in `validate.md`, set `refined: true`, and save via `write` (`board.md`) — or keep local until published.
 {% else %}
-Once the user approves full requirements and verification, run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) as an advisory check and `tickets.py trace <folder>` alongside `validate.md`. Fix genuine EARS or clarity gaps without fighting intentional user-approved wording. Then set `refined: true` and save via `write` (`board.md`) — or keep local until published.
+Once the user approves full requirements and verification, run `tickets.py trace <folder>` alongside `validate.md`, set `refined: true`, and save via `write` (`board.md`) — or keep local until published.
 {% endif %}
-Report the file path and invite the user to start a fresh chat for `bmad-build` (or start it per `board.md`).
+Report the file path and invite the user to start a fresh chat for `bmad-agent-dev` (or start it per `board.md`).
 
 {{ workflow.refine_after }}

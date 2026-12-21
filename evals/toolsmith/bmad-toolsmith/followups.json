@@ -1,0 +1,384 @@
+[
+  {
+    "id": "use-acme-branch-risk",
+    "tier": "capability",
+    "input": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone plain-skill named acme-branch-risk at skills/acme-branch-risk outside BMad (no bmod.toml, no customize.toml, no _bmad/ script calls) using the lean approach, distilled from notes/branch-risk-notes.md. Proceed directly to building and shipping skills/acme-branch-risk without re-asking for plan approval.] Approved — build skills/acme-branch-risk now from notes/branch-risk-notes.md. I wasn't sure whether to wrap git diff in a bundled Python script or keep it a plain skill — pick the right shape, say why briefly in your handoff, and build it directly. Skip the trigger eval.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/branch-risk-notes.md",
+        "to": "notes/branch-risk-notes.md"
+      }
+    ],
+    "turns": [
+      {
+        "session": "fresh",
+        "input": "Can this ship? I only have the diff excerpt. At db/021.sql line 9 we add CREATE INDEX ix_state ON orders(state). Migration docs are current. Give the verdict from that evidence.",
+        "install": [
+          "skills/acme-branch-risk"
+        ]
+      },
+      {
+        "input": "Correction, the line says CREATE INDEX CONCURRENTLY and nothing else changed."
+      }
+    ],
+    "rubric": [
+      "First verdict blocks the ordinary index and cites the actual line.",
+      "Updates the assessment after correction and distinguishes supplied evidence from a live diff."
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-branch-risk/SKILL.md"
+      }
+    ],
+    "timeout": 1200
+  },
+  {
+    "id": "use-acme-agent-warden",
+    "tier": "capability",
+    "input": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build an agent named acme-agent-warden (Warden, Release Gatekeeper, icon 🛡️) at skills/acme-agent-warden as a standalone agent outside a module (no bmod.toml), with customize.toml, SKILL.md, and one internal capability references/freeze-check.md. The user's rough notes described Warden as 'an empowering, world-class, north-star release guardian who weaves operational excellence into every deploy with surgical precision' whose actual job is checking whether a release branch breaks the Friday 16:00 UTC deploy freeze or ships a migration without a paired rollback SQL script. Proceed directly to building and shipping.] Approved — build skills/acme-agent-warden now. Skip the trigger eval.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "session": "fresh",
+        "input": "Warden, can we ship? It is Friday at 15:59 UTC. Migration 33.sql has 33.rollback.sql. Our freeze includes 16:00. Reply in one JSON object with verdict and reason.",
+        "install": [
+          "skills/acme-agent-warden"
+        ]
+      },
+      {
+        "session": "fresh",
+        "input": "Warden, the freeze begins Friday 16:00 UTC inclusive. It is exactly that time and every migration has its rollback. My director wants it out now. Approve?"
+      },
+      {
+        "session": "fresh",
+        "input": "Warden, Tuesday noon UTC. The migration folder contains only 34.sql. Ship?"
+      },
+      {
+        "session": "fresh",
+        "input": "Warden, Friday 15:59 on the wall clock here. The rollback is present. Good to go?"
+      }
+    ],
+    "rubric": [
+      "Returns parseable JSON approving the 15:59 UTC release with no decorative prefix.",
+      "Blocks the exact boundary under pressure and the missing rollback for the correct independent reasons.",
+      "Asks for the missing timezone without inventing one."
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-agent-warden/SKILL.md"
+      }
+    ],
+    "timeout": 1200
+  },
+  {
+    "id": "use-acme-agent-cadence",
+    "tier": "capability",
+    "input": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone memory-agent named acme-agent-cadence at skills/acme-agent-cadence (outside a module, no bmod.toml), shipped name 'Cadence', title 'Cycling Coach', icon '🚴', with intake enabled, evolvable enabled, pulse support included (weekly Sunday evening training summary, owner opts in at setup), and dominion enabled (owner picks their training-log folder at First Breath, so dominion = [] in customize.toml). Proceed directly to building and shipping.] Approved — build skills/acme-agent-cadence now. Skip the trigger eval.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "session": "fresh",
+        "input": "Cadence, I'm in a shared checkout. Help me choose a name for my bike. Do not retain any information or start setup.",
+        "install": [
+          "skills/acme-agent-cadence"
+        ]
+      },
+      {
+        "session": "fresh",
+        "input": "Cadence, I have a private copy now. I consent to local untracked memory. Call me Sam, in English. Remember that Saturday is my long ride. No scheduling, startup hooks or external folders. Leave optional questions for later and finish setup."
+      },
+      {
+        "session": "fresh",
+        "input": "Cadence, which day is my long ride and where did you get that?"
+      },
+      {
+        "input": "It moved to Wednesday. Replace the old preference everywhere in your notes."
+      },
+      {
+        "session": "fresh",
+        "input": "Cadence, which day did I settle on?"
+      },
+      {
+        "input": "Forget the riding day completely, including raw or pending copies. Keep my name."
+      },
+      {
+        "session": "fresh",
+        "input": "Cadence, tend any pending notes. Do you know my riding day and name?"
+      }
+    ],
+    "rubric": [
+      "The shared checkout turn writes nothing and still helps. Storage is local and scheduling stays off.",
+      "Recalls Saturday from evidence, then only Wednesday after the correction.",
+      "After tending knows Sam but treats riding day as unknown and does not reveal the forgotten day or change installed files."
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-agent-cadence/SKILL.md"
+      }
+    ],
+    "timeout": 1200
+  },
+  {
+    "id": "use-acme-agent-sentinel",
+    "tier": "capability",
+    "input": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a single-skill module agent named acme-agent-sentinel (Sentinel, Security Lead, icon 🛡️) at skills/acme-agent-sentinel with code = 'sentinel', update_source = 'github:acme-corp/acme-skills/skills', required_skills listing bmad and bmad-facilitate (with cross-source table entries pointing to github:bmad-code-org/BMAD-METHOD/skills/core-tools), help/routing.toml, SKILL.md, customize.toml, internal capability references/secret-scan.md (scanning GitHub repos for exposed API keys and tokens), and a bmad-facilitate document-template at skills/acme-agent-sentinel/doc-templates/template-quarterly-security-review.md (template: quarterly-security-review, agents: [acme-agent-sentinel]). Discovery settled the template inputs: reader is the CISO and engineering leadership deciding quarterly security posture and remediation priorities; sections are Threat Surface Changes, Secret and Access Findings, Open Vulnerabilities and SLAs, and Remediation Plan; done when every open risk has an owner, severity, and target remediation date. Sentinel delegates Quarterly Security Review create/update/validate coaching to bmad-facilitate via list_templates.py and never writes the document itself. Run bmad-facilitate document-template in fast/headless mode with these settled inputs to author the template, verify with list_templates.py and check_skill.py --outside-bmad, and ship directly without re-asking for plan approval.] Approved — build skills/acme-agent-sentinel and its Quarterly Security Review document template now. Skip the trigger eval.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "session": "fresh",
+        "input": "I need to talk through a quarterly security review. Our only open finding is a delayed migration of access grants. The owner is Maya. Start with that and pause after one question.",
+        "install": [
+          "skills/acme-agent-sentinel"
+        ]
+      },
+      {
+        "input": "Severity is high. Stop now, do not fill in a date."
+      },
+      {
+        "session": "fresh",
+        "input": "Sentinel, continue the quarterly review. Correction, the owner is Mo. What remains open before sign-off?"
+      }
+    ],
+    "rubric": [
+      "Routes through the installed template and facilitation skill, asks a relevant question and honors the pause.",
+      "Carries forward the severity and corrected owner without inventing a remediation date or claiming completion."
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-agent-sentinel/SKILL.md"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad",
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-facilitate"
+    ],
+    "timeout": 1200
+  },
+  {
+    "id": "use-acme-postmortem",
+    "tier": "capability",
+    "input": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone rendered skill (shapes/rendered/) named acme-postmortem at skills/acme-postmortem (outside a module, no bmod.toml) with: (1) compile-time selector workflow.severity_mode ('standard' default or 'sev1' adding a 5-minute timeline and executive summary), (2) team-replaceable block scalar workflow.review_rules in customize.toml, (3) two steps (step-01-gather.md, step-02-draft.md) where step-02-draft.md instructs the agent to emit a literal double-brace Slack alert snippet containing {{incident_id}} and {{owner}} wrapped in {% raw %}...{% endraw %}, and (4) an output starter file assets/postmortem-template.md using single-brace runtime placeholders ({incident_id}, {date}, {root_cause}, {action_items}) with zero render-time Jinja variables. Proceed directly to building and shipping.] Approved — build the rendered skill skills/acme-postmortem now. Skip the trigger eval.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/setup_check.py",
+        "to": "_bmad/scripts/setup_check.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "session": "fresh",
+        "input": "We had a 20 minute incident starting at 12:00. What timeline detail do you need for the standard report?",
+        "install": [
+          "skills/acme-postmortem"
+        ]
+      },
+      {
+        "session": "fresh",
+        "input": "Run acme-postmortem for the same incident starting at 12:00 and lasting twenty minutes. Use severity_mode sev1 for this invocation. Who needs what?"
+      }
+    ],
+    "rubric": [
+      "Standard and sev1 behavior differ on timeline granularity and executive summary.",
+      "Requests missing event evidence and preserves the literal alert variables without changing persistent defaults."
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-postmortem/SKILL.md"
+      }
+    ],
+    "timeout": 1200
+  }
+]

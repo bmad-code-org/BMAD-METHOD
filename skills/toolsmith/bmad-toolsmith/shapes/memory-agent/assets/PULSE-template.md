@@ -1,14 +1,17 @@
+---
+enabled: false
+---
 # Pulse
 
 **Default frequency:** {pulse-frequency}
 
 ## On Quiet Waking
 
-When invoked via `--pulse` without a specific task, work through these in priority order. Before you exit, add to `memory/pending.md` what you did on this run and anything your owner should hear; waking shows it to them.
+Run only approved tasks inside their time and access limits. Stop when uncertain or already completed for this interval. Skip external actions, permission changes and self-edits. Append a short result or follow-up to `memory/pending.md` when useful.
 
 ### Memory Tending
 
-Run the tending `HOW-I-REMEMBER.md` describes, first and in full, and stamp `memory/.tended`.
+If approved, run the tending `HOW-I-REMEMBER.md` describes, first and in full, and stamp `memory/.tended`.
 
 {if-dominion}
 That pass does not reach the areas of your dominion. The tasks below name the areas to look after by `id`; the dominion map is in this output.
@@ -17,8 +20,11 @@ That pass does not reach the areas of your dominion. The tasks below name the ar
 
 {pulse-domain-tasks}
 
-### Self-Improvement (if owner has enabled)
-Reflect on recent sessions. What worked well? What fell flat? Are there capability gaps — things the owner keeps needing that you don't have a capability for? Consider proposing new capabilities, refining existing ones, or innovating your approach. Write what you would propose to `memory/pending.md`, which waking shows your owner.
+### Self-Improvement
+
+**Proposals:** {yes or no, settled at First Breath}
+
+Run this section only when proposals are approved. Read `memory/.pulsed` (if present) for the previous pulse date, review session notes written since that date for repeated unmet requests or recurring failures, write specific capability proposals or edits to `memory/pending.md`, and then stamp today's date in `memory/.pulsed`.
 
 ## Task Routing
 
@@ -30,4 +36,4 @@ Reflect on recent sessions. What worked well? What fell flat? Are there capabili
 {pulse-quiet-hours}
 
 ## State
-_Maintained by the agent. Last check timestamps, pending items._
+_Domain-task check timestamps (tending uses `memory/.tended`, Self-Improvement uses `memory/.pulsed`, and owner follow-ups use `memory/pending.md`)._

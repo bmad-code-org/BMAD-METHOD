@@ -1,0 +1,32 @@
+Diagram: The bmad-agent-dev run
+
+Main flow:
+1. Spec, ticket, or idea -> (inputs)
+2. Recon & spec readiness (checking reported bugs on HEAD before speccing or editing: stop if already working, ask interactively if unreproducible locally, block in auto) -> (no spec supplied)
+3. Draft spec (spec.md)
+4. Spec ready / handoff
+5. Implement & test (guards main/master and git status before editing)
+6. Checks green? (decision gate; No -> Implement & test, or status: blocked if unresolved)
+7. Bounded review
+8. Result file & commit (task-scoped local commit per workflow.commit)
+9. Built / blocked
+
+Direct shortcut:
+- Recon & spec readiness -> Implement & test: spec, ticket, or intent file (skips spec drafting and writes no upfront code plan; every build still honors your configured review level)
+
+Human touchpoints:
+- You -> Draft spec (spec.md): quick spec or open questions, or any fitting installed specialist skill in a fresh chat
+- You -> Spec ready / handoff: refine, fresh-session handoff (/bmad-agent-dev <spec-path>), or build now
+- Built / blocked -> You: you verify & mark done
+
+Review & guardrails (feed into Bounded review; levels: none, low, medium, high, or custom review_levels; optional review_model override):
+- Two-Pass Fresh Review: cold diff first, then spec & rules (modified rule files read at baseline_revision; high adds 4 focused reviewers, 3-state verification, and 1 post-fix fresh gap sweep)
+- Repo-Native Gates: full tests & live runtime checks (booting local app/UI/API/CLI with seeded or demo data when applicable; unrun checks marked NOT VERIFIED)
+- Prove Before Patching: failing repro for subtle findings
+- Truthful AC Proof: every traced ID tied to live test output (recorded in <slug>-result.md for ticketed or specced runs, plus Ruling: calls)
+
+Review outcomes and branches:
+- Pass: Bounded review -> Result file & commit -> Built / blocked
+- fix & re-verify: Bounded review -> Implement & test (one verified fix pass + fresh full checks, plus post-fix fresh gap sweep on high, else status: blocked)
+- discard noise: Bounded review -> No padding (adequate change needs no findings)
+- out-of-scope: Bounded review -> Follow-ups / deferred (offer to include, defer or leave alone in interactive runs. Auto reports verified issues without waiting. Write to deferred-work.md only on request.)

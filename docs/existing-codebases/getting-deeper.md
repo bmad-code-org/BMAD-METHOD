@@ -87,17 +87,17 @@ claude
 Then enter this prompt in chat:
 
 ```text
-/bmad-build Add JSON output support to django-admin diffsettings. Preserve
+/bmad-agent-dev Add JSON output support to django-admin diffsettings. Preserve
 the existing output formats, add focused tests, and update the command
 documentation. Leave the implementation in the working tree for local
 inspection.
 ```
 
-Build asks any clarifying questions it needs before writing a plan. Answer according to your own preferences for the new JSON output, because there is no single required JSON shape for this exercise.
+Build asks any clarifying questions it needs before drafting a concise spec (`spec-<slug>.md`). Answer according to your own preferences for the new JSON output, because there is no single required JSON shape for this exercise.
 
-Build presents a plan and waits for you to approve it or ask for changes. Once approved, it implements and reviews the change, resolves its findings, and reports the result. Keep this first exercise focused on JSON output for `diffsettings`, because filtering, redaction, and CI exit behavior belong in the second exercise.
+Build presents the spec and waits for you to approve it, refine it, or run its fresh-session handoff command. Once you tell it to build, it implements and reviews the change, resolves its findings, and reports the result. Keep this first exercise focused on JSON output for `diffsettings`, because filtering, redaction, and CI exit behavior belong in the second exercise.
 
-Build finishes with a short summary and offers next steps. Run the manual checks below before asking it to commit or create a pull request.
+Build finishes with clickable paths for the result file and changed files, split diff stats (`prod +N/-M | tests +N/-M`), verification results, any `Ruling:` calls, and `Follow-ups:`. Run the manual checks below before asking it to commit or create a pull request.
 
 ## 6. See It Work
 
@@ -145,12 +145,12 @@ Because this is a single-epic effort, Sofia can create it directly as a standalo
 
 ## 9. Build the Three Stories
 
-Run Build once for each story, in order, completing each run before starting the next. Every run reads the same epic and story specification. Running these three stories attentively lets you verify how filtering, redaction, and exit status fit together; later epics with well-established patterns are better candidates for unattended automation.
+Run Build once for each story, in order, completing each run before starting the next. Every run reads the same epic and story specification. Running these three stories attentively lets you verify how filtering, redaction, and exit status fit together; later epics with well-established patterns are strong candidates for unattended `auto` mode or `ORCHESTRATE`.
 
 ### Story 1: Filters
 
 ```text
-/bmad-build Implement story 1, filters, from
+/bmad-agent-dev Implement story 1, filters, from
 the epic-diffsettings-audit ticket tree.
 ```
 
@@ -168,7 +168,7 @@ The output should list `DEBUG` and `SECRET_KEY`, omit `DATABASES`, and end with 
 ### Story 2: Redaction
 
 ```text
-/bmad-build Implement story 2, redaction, from
+/bmad-agent-dev Implement story 2, redaction, from
 the epic-diffsettings-audit ticket tree.
 ```
 
@@ -191,7 +191,7 @@ exit: 0
 ### Story 3: CI Status
 
 ```text
-/bmad-build Implement story 3, CI status, from
+/bmad-agent-dev Implement story 3, CI status, from
 the epic-diffsettings-audit ticket tree.
 ```
 
@@ -230,8 +230,8 @@ Run Retrospective against the completed epic:
 /bmad-retrospective epic-diffsettings-audit
 ```
 
-Retrospective reads the epic's `tickets.toml` along with the local build plans and run logs for each story, then checks the integrated result against the epic's requirements. It writes `epic-diffsettings-audit-retrospective.md` inside the epic folder. Review its evidence, acceptance verdict, and any proposed follow-up items, and keep the local build plans because they store live status and historical review evidence.
+Retrospective mines the epic's `tickets.toml`, local result files (and legacy build plans), `## Review` / `## Code Review` blocks, `Ruling:` lines, `NOT VERIFIED` rows, `deferred-work.md`, and session logs to propose cited agent-environment improvements (checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, leaner `AGENTS.md`, navigation, and tooling) and writes a compact `epic-diffsettings-audit-retrospective.md` inside the epic folder with an acceptance verdict. Apply only the environment diffs you approve, and keep the local result files (and any legacy build plans) because they store live status and historical review evidence.
 
 ## 12. Keep Building
 
-When you are ready to apply this to your own codebase, [install BMad in your repository](../start/install-bmad.md) and start with `bmad-build` on a real task. See [Build a Change](../build/build-a-change.md) for the attended Build flow, and [How BMad Works](../start/how-bmad-works.md) to judge when a change needs a spec, automation, or full project planning.
+When you are ready to apply this to your own codebase, [install BMad in your repository](../start/install-bmad.md) and start with `bmad-agent-dev` on a real task. See [Build a Change](../build/build-a-change.md) for the attended Build flow, and [How BMad Works](../start/how-bmad-works.md) to judge when a change needs a spec, automation, or full project planning.

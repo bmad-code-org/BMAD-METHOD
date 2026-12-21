@@ -19,9 +19,9 @@ When a `prd-program` Initiative Map (`INIT-01`..), `prd` Capabilities Matrix / E
 
 ## Read the code
 
-Before planning an epic's stories on an existing codebase, read enough code to see which stories would touch the same code.
+Before planning an epic's stories on an existing codebase, read enough code (plus `GLOSSARY.md` and `docs/adr/` when present) to see which stories touch the same code and whether any helper or capability already exists so you do not slice duplicate work.
 
-Where the code contradicts a Requirements line, add a `Source conflict:` line (the template's format) to the Notes of the container that owns the line, tell the user, and offer the correction through `spec.md`.
+Where the code or an existing ADR contradicts a Requirements line, add a `Source conflict:` line (the template's format) to the Notes of the container that owns the line, tell the user, and offer the correction through `spec.md`.
 
 ## One message, then revise
 
@@ -77,7 +77,7 @@ An epic with `refined: false` has its scope agreed, not its detail; refine it on
 {% if workflow.ticket_template %}
 - **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` once requirements pass in the configured template's format with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
 {% else %}
-- **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `spec_lint.py` (when present, as an advisory check) and `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` once EARS Requirements pass with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
+- **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` once EARS Requirements pass with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
 {% endif %}
 
 **Unprompted UX & Architecture offers before slicing:** Before planning stories on any refined or unrefined epic at real stakes lacking these companions for **this epic** (a parent `ux-system` does not replace `ux-epic`, and with no prior decline recorded in Notes):
@@ -93,7 +93,8 @@ After the epic file, read its breakdown, child tickets, `companions:`, and `unad
 **Story sizing and slice source:**
 
 - **With `prd-epic` `Chunky story slice map`:** adopt its story names, boundaries, verbatim `E0X-REQ-xx` / `REQ-NN` coverage, `(OKR-N)` measurements, and binding `INV-N` assignments verbatim (flagging only real code/invariant conflicts).
-- **Without a `Chunky story slice map`:** slice by cohesive end-to-end journeys sized by end-to-end verifiability in one sitting and clean review/context fit. Active epics typically hold 1–3 chunky stories (no fixed quota or cap; more may mean the epic is too large), never horizontal layers or topics (a migration, endpoint, screen, validation, or isolated config). Merge slices too small to verify as a real outcome; split only when independent workflows or failure domains cannot be verified together, or promote a second capability into a new epic.
+- **Without a `Chunky story slice map`:** slice by cohesive end-to-end journeys sized by verifiability in one sitting and clean review/context fit. Active epics typically hold 1–3 chunky stories (no fixed quota or cap; more may mean the epic is too large), never horizontal layers or topics (a migration, endpoint, screen, validation, or isolated config). Merge slices too small to verify as a real outcome; split only when independent workflows or failure domains cannot be verified together, or promote a second capability into a new epic.
+- **Wide schema or API migrations (exception to no standalone migration slices):** use expand–contract slices (additive compatibility -> migrate callers -> remove old path) only when an atomic single-story migration is unsafe, ensuring each slice lands and verifies end-to-end as a standalone runnable outcome.
 - **No standalone setup or go-live stories:** fold setup and platform baselines into the first journey story that needs them, each `hitl` step onto the first story needing it, and validation, error handling, instrumentation, tests, and production delivery into the journeys they serve (deployment into the final journey story unless explicitly requested).
 - **Shared code lane:** stories touching the same code form one ordered lane; offer a closing end-to-end suite only if a test plan calls for it or the user asks.
 
@@ -116,11 +117,11 @@ The user approves each story (`refined: true`), or may opt to detail only the ne
 {% if workflow.ticket_template %}
 Re-run the Set check in `validate.md`, `tickets.py status`, and `tickets.py trace <epic-folder>` across the approved story set so every epic requirement, invariant, and `(OKR-N)` measurement passes with zero gaps and results satisfy `Done when`.
 {% else %}
-Re-run the Set check in `validate.md`, `tickets.py status`, `tickets.py trace <epic-folder>`, and `spec_lint.py` (when present, as an advisory check) across the approved story set so every epic `E0X-REQ-xx` / `REQ-NN`, binding `INV-N`, and `(OKR-N)` measurement passes with zero gaps and results satisfy `Done when`.
+Re-run the Set check in `validate.md`, `tickets.py status`, and `tickets.py trace <epic-folder>` across the approved story set so every epic `E0X-REQ-xx` / `REQ-NN`, binding `INV-N`, and `(OKR-N)` measurement passes with zero gaps and results satisfy `Done when`.
 {% endif %}
 Then repoint any `blocks` entries waiting on this epic to the exact entry, clear any `unpinned_after`, `undeclared_after`, or `order_conflict`, and commit — or on a tracker, offer to publish **after** the stories are approved (`board.md`) so each story is sent once and complete.
 
-Report the `ready_to_start` approved stories (and any `ready_to_refine` stories left thin), inviting the user to start a fresh chat for `bmad-build`.
+Report the `ready_to_start` approved stories (and any `ready_to_refine` stories left thin), inviting the user to start a fresh chat for `bmad-agent-dev`.
 
 ## Re-slicing
 

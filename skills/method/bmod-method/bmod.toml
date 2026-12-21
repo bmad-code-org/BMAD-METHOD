@@ -13,7 +13,6 @@ skills = [
   "bmad-build-auto",
   "bmad-code-review",
   "bmad-project-context",
-  "bmad-qa-generate-e2e-tests",
   "bmad-retrospective",
   "bmad-walkthrough",
 ]
@@ -26,13 +25,13 @@ BMad Method is ready — the AI SDLC framework combining Spec-Driven Development
 Next step: run `bmad-project-context` to set up or optimize this repository's `AGENTS.md` (its agent context file).
 '''
 tour_highlights = [
-  { skills = ["bmad-agent-pm", "bmad-agent-po", "bmad-build"], text = "**Greenfield, Brownfield & Quick Prototypes** — start from a blank repo, a massive legacy codebase, or a fast throwaway prototype first; every path is a first-class citizen with zero mandatory ceremony" },
+  { skills = ["bmad-agent-pm", "bmad-agent-po", "bmad-agent-dev"], text = "**Greenfield, Brownfield & Quick Prototypes** — start from a blank repo, a massive legacy codebase, or a fast throwaway prototype first; every path is a first-class citizen with zero mandatory ceremony" },
   { skills = ["bmad-agent-po", "bmad-agent-architect", "bmad-agent-pm"], text = "**Solo Devs, Teams & Enterprise** — scale smoothly from one bounded story to multi-team programs, parallel engineers and worktrees, Jira/Linear/GitHub ticket sync, and org-wide BMOD guardrails" },
-  { skills = ["bmad-build"], text = "**Right-Sized Builds** — ship a bounded story, feature, or bug fix end-to-end with planning, tests, and multi-lens review" },
-  { skills = ["bmad-project-context"], text = "**Repo Context & Agent Readiness** — craft, audit, and maintain a lean `AGENTS.md` so AI coding agents actually follow your repository's conventions" },
-  { skills = ["bmad-code-review"], text = "**Adversarial Code Review** — run parallel independent reviewer lenses with triaged findings on any diff, PR, or directory" },
+  { skills = ["bmad-agent-dev"], text = "**Right-Sized Builds (Amelia)** — draft quick specs, build directly or orchestrate multi-story/epic builds (`ORCHESTRATE`), simplify (`SIMPLIFY`), refactor (`REFACTOR`), debug (`DEBUG`), write black-box E2E tests (`TEST`), and review changes at configurable depth in interactive or `auto` mode" },
+  { skills = ["bmad-project-context"], text = "**Repo Context & Agent Readiness** — craft, audit, and maintain a lean `AGENTS.md` with trigger-gated pointers to repo-native standards so AI coding agents actually follow your repository's conventions" },
+  { skills = ["bmad-code-review"], text = "**Standalone Code Review** — review a PR or change, recheck fixes, or audit existing code from one file to a whole repository. Choose `low`, `medium` (default), or `high` and get verified findings to fix or hand off" },
   { skills = ["bmad-walkthrough"], text = "**Guided Diff Walkthroughs** — walk step-by-step through a complex commit, PR, file, or folder with a knowledgeable guide" },
-  { skills = ["bmad-retrospective"], text = "**Epic Retrospectives** — verify the whole epic diff against its outcomes and fold hard-won lessons back into your workflow" },
+  { skills = ["bmad-retrospective"], text = "**Self-Improving Retrospectives** — mine any session, story, branch, epic, or project to sharpen automated checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, lean `AGENTS.md`, navigation, and tooling (plus compact epic verdicts)" },
 ]
 
 # Asked by `bmad setup`. Skills read the answer as modules.method.repo_topology.

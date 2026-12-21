@@ -22,11 +22,11 @@ risk: [low|medium|high]
 
 ## Description
 
-[1–2 outcome sentences explaining how this story advances the epic without duplicating parent spec prose.]
+[What changes and where in the product, by the pyramid principle: lead with the main point, then group the supporting points under it, each group labelled. The reader has not read the epic and knows nothing about the project yet. Try to keep it under 300 tokens, for the reader's attention and the context window.]
 
 ## Requirements
 
-<!-- Flat atomic EARS clauses (one `shall` per item, active voice, named subject, <= 25 words, zero vague qualifiers). Cite parent `E0X-REQ-xx` / `REQ-NN` verbatim and tag OKR measurement lines with `(OKR-N)`. Include `IF ... THEN` failure paths. Pulled unrefined stories hold `Verify:` until refined. -->
+<!-- Flat atomic EARS clauses (one `shall` per item, active voice, named subject, zero vague qualifiers). Cite parent `E0X-REQ-xx` / `REQ-NN` verbatim and tag OKR measurement lines with `(OKR-N)`. Include `IF ... THEN` failure paths. Pulled unrefined stories hold `Verify:` until refined. -->
 
 - **E01-REQ-01 — [Short handle]:** WHEN [trigger], [the system] shall [observable response].
 - **E01-REQ-02 — [Failure handle]:** IF [unwanted condition], THEN [the system] shall [observable error or fallback].
@@ -43,10 +43,10 @@ risk: [low|medium|high]
 
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
-| [E01-REQ-01] | [Valid input] | [Expected output/state] | [Automated test / CLI] |
+| [E01-REQ-01] | [Valid input] | [Expected output/state] | [Automated test at public seam / live app UI or API check] |
 | [E01-REQ-02] | [Invalid/failure input] | [Error response / unchanged state] | [Negative test] |
 
-Verify: [One concrete end-to-end check a non-builder can observe or run.]
+Verify: [One concrete runtime check a non-builder or agent can run against the live app, HTTP API, CLI, or library's public API with demo or seeded data.]
 
 ## References
 

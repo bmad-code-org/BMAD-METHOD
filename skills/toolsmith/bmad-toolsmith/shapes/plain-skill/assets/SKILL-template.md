@@ -4,18 +4,24 @@ description: '{description}'
 ---
 # {title}
 
-{purpose: one paragraph. The stance the skill acts from, the outcome it produces, who consumes that output, and what must be true of it for them to act. Said once; nothing below restates it.}
+{Keep the next paragraph for conversational skills with customization.}
+
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
+{What result does the consumer need? Supply only the knowledge and limits that change the work.}
 
 ## On activation
 
-{Keep only the steps this skill needs. A skill outside BMad keeps none and this section goes.}
+{Omit this entire section unless the job uses these paths or settings. Keep only the calls it needs.}
 
-- `{project-root}` is the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
+- `{project-root}` is the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare paths (`references/<topic>.md`) resolve from `{skill-root}`.
+- If a `_bmad/scripts/` script is missing, offer the `bmad` skill's setup (installing `bmad` first if needed{, the way `{skill-root}/bmod.toml` says this skill was installed: keep only with `bmod.toml`}), then retry.
 
-1. Config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. Script not found: BMad is not set up here; offer the `bmad` skill's setup, installing `bmad` first if needed{, the way `{skill-root}/bmod.toml` says this skill was installed: keep this clause only when the skill ships a `bmod.toml`}, then run it again. {Add `--key modules.<code>.<key>` for each module setting this skill reads.}
-2. Customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`; on any other failure use `{skill-root}/customize.toml` as shipped and say the overrides were not applied. Run each entry of `{workflow.activation_steps_prepend}`, hold every entry of `{workflow.persistent_facts}` as fact for the run (`file:` entries are paths or globs under `{project-root}` to read), then run each entry of `{workflow.activation_steps_append}`.
-3. Output: the document lands at `{workflow.{type}_output_path}/{workflow.run_folder_pattern}/{workflow.run_folder_pattern}.md`, with config values filled in and `/{active_initiative}` dropped when unset. `{slug}` is what the document is about, in kebab-case. {Without `customize.toml`, write the path as `{output_folder}/{active_initiative}/{type}-{slug}/{type}-{slug}.md`.}
+1. Config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. {Add `--key modules.<code>.<key>` for each module key read.}
+2. Customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. On other failures, report the gap. Pause writes or decisions that depend on missing settings. Run `{workflow.activation_steps_prepend}`, hold `{workflow.persistent_facts}` (`file:` entries are paths/globs under `{project-root}` to read), then run `{workflow.activation_steps_append}`.
+
+- Output: `{workflow.{type}_output_path}/{workflow.run_folder_pattern}/{workflow.run_folder_pattern}.md` (drop `/{active_initiative}` when unset; `{slug}` in kebab-case). {Without `customize.toml`: `{output_folder}/{active_initiative}/{type}-{slug}/{type}-{slug}.md`.}
 
 ## {body}
 
-{What the skill does, as outcomes with their reason. Exact procedure only where a wrong move costs something. Name a reference when its branch is reached, never ahead of it: "read `references/<topic>.md` fully and follow it". A skill with `customize.toml` runs `{workflow.on_complete}` last. When users will change a value it reads, one line: "To change <what>, invoke the `bmad-customize` skill and name `workflow.<key>`."}
+{Outcomes and reasons; exact procedure only where mistakes cost something. Name each reference only at its branch: "read `references/<topic>.md` fully and follow it". Run `{workflow.on_complete}` last when using `customize.toml`. For user-changeable keys, add one line: "To change <what>, invoke `bmad-customize` naming `workflow.<key>`."}

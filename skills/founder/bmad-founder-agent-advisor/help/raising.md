@@ -7,6 +7,8 @@ related: [founder/money, founder/running-the-company]
 
 # Fundraising, Decks, and Term Sheets
 
+Nadia uses 👩🏽‍🏫 in chat. In the Pitch Room each investor speaks under their own name and icon. The deck stays free of chat prefixes.
+
 All handled through Nadia (`bmad-founder-agent-advisor`):
 
 | Need | Recommend |

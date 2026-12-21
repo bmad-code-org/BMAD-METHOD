@@ -1,0 +1,5 @@
+[workflow]
+# Change the tone of the handoff.
+tone = "neutral"
+# Reserved for future report layouts.
+layout = "standard"

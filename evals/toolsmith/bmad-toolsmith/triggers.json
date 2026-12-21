@@ -12,7 +12,19 @@
     "should_trigger": true
   },
   {
+    "query": "I want a persona that remembers our conversations between sessions and gets to know how I work over time",
+    "should_trigger": true
+  },
+  {
+    "query": "I want to build a module from scratch for our sales team: a call-prep skill, a proposal writer and an account-manager agent",
+    "should_trigger": true
+  },
+  {
     "query": "scaffold a new skill folder for me, I'll write the prompt myself",
+    "should_trigger": true
+  },
+  {
+    "query": "here are my last five Claude Code transcripts from this week, can you find the skill hiding in them and build it",
     "should_trigger": true
   },
   {
@@ -20,15 +32,11 @@
     "should_trigger": true
   },
   {
-    "query": "review skills/decision-record and tell me what is bloated in it",
+    "query": "my Scout agent in skills/acme-agent-scout needs a new capability that drafts incident postmortems, add it to his menu",
     "should_trigger": true
   },
   {
-    "query": "package these three skills into a module we can install from our repo",
-    "should_trigger": true
-  },
-  {
-    "query": "we have an old module with a module.yaml and a setup skill, migrate it to the new bmod format",
+    "query": "I wrote skills/acme-onboarding last month, change it so it asks for the team name before generating the checklist",
     "should_trigger": true
   },
   {
@@ -36,15 +44,7 @@
     "should_trigger": true
   },
   {
-    "query": "hey smithy, you around?",
-    "should_trigger": true
-  },
-  {
-    "query": "I want a persona that remembers our conversations between sessions and gets to know how I work over time",
-    "should_trigger": true
-  },
-  {
-    "query": "I found this code-review skill on GitHub and copied it into .claude/skills/code-review. Can you make this skill BMad compliant and optimize it?",
+    "query": "review skills/decision-record and tell me what is bloated in it",
     "should_trigger": true
   },
   {
@@ -56,59 +56,7 @@
     "should_trigger": true
   },
   {
-    "query": "optimize this SQL query, it takes 12 seconds on the orders table and I think it's the join",
-    "should_trigger": false
-  },
-  {
-    "query": "run the evals for skills/decision-record and show me the benchmark",
-    "should_trigger": false
-  },
-  {
-    "query": "implement the login story from the ticket tree",
-    "should_trigger": false
-  },
-  {
-    "query": "what should I do next with bmad on this project?",
-    "should_trigger": false
-  },
-  {
-    "query": "write a python script that parses this CSV and sums the totals column",
-    "should_trigger": false
-  },
-  {
-    "query": "install the pdf skill from the anthropic marketplace",
-    "should_trigger": false
-  },
-  {
-    "query": "help me brainstorm names for my product",
-    "should_trigger": false
-  },
-  {
-    "query": "which skills do I have installed right now?",
-    "should_trigger": false
-  },
-  {
-    "query": "add a rule to tools/validate_skills.py that rejects descriptions without Use when",
-    "should_trigger": false
-  },
-  {
-    "query": "what is a bmod and how does bmad setup find one?",
-    "should_trigger": false
-  },
-  {
-    "query": "create a ticket for the new export feature",
-    "should_trigger": false
-  },
-  {
-    "query": "override the dev agent's communication style for this project only",
-    "should_trigger": false
-  },
-  {
-    "query": "customize the prd skill so it writes into docs/ instead of the default folder",
-    "should_trigger": false
-  },
-  {
-    "query": "here are my last five Claude Code transcripts from this week, can you find the skill hiding in them and build it",
+    "query": "package these three skills into a module we can install from our repo",
     "should_trigger": true
   },
   {
@@ -116,7 +64,19 @@
     "should_trigger": true
   },
   {
-    "query": "review the diff in this PR, it touches skills/release-notes and a couple of scripts",
+    "query": "validate my acme-release-notes skill before I share it with the team",
+    "should_trigger": true
+  },
+  {
+    "query": "we have an old module with a module.yaml and a setup skill, migrate it to the new bmod format",
+    "should_trigger": true
+  },
+  {
+    "query": "hey smithy, you around?",
+    "should_trigger": true
+  },
+  {
+    "query": "run the evals for skills/decision-record and show me the benchmark",
     "should_trigger": false
   },
   {
@@ -124,59 +84,11 @@
     "should_trigger": false
   },
   {
-    "query": "my Scout agent in skills/acme-agent-scout needs a new capability that drafts incident postmortems, add it to his menu",
-    "should_trigger": true
-  },
-  {
-    "query": "add a step to my acme-release-notes skill so it checks the version bump before it writes anything",
-    "should_trigger": true
-  },
-  {
-    "query": "I wrote skills/acme-onboarding last month, change it so it asks for the team name before generating the checklist",
-    "should_trigger": true
-  },
-  {
-    "query": "build a code-review skill that each of our three teams can adjust with their own steps and rules without forking it",
-    "should_trigger": true
-  },
-  {
-    "query": "I want to build a module from scratch for our sales team: a call-prep skill, a proposal writer and an account-manager agent",
-    "should_trigger": true
-  },
-  {
-    "query": "migrate my bmad installation to the latest version",
+    "query": "override the dev agent's communication style for this project only",
     "should_trigger": false
   },
   {
-    "query": "add the cis module to this project",
-    "should_trigger": false
-  },
-  {
-    "query": "validate these tickets before we start the sprint",
-    "should_trigger": false
-  },
-  {
-    "query": "define three personas for a roundtable on our pricing change",
-    "should_trigger": false
-  },
-  {
-    "query": "process this transcript from today's client call into notes",
-    "should_trigger": false
-  },
-  {
-    "query": "build the CSV export feature from story 2.3",
-    "should_trigger": false
-  },
-  {
-    "query": "make a document template for our vet clinic's patient intake so the team gets coached through it the same way every time",
-    "should_trigger": true
-  },
-  {
-    "query": "I need an agent for my car dealership that writes appraisal reports for trade-ins",
-    "should_trigger": true
-  },
-  {
-    "query": "add a risks section to every PRD template we use",
+    "query": "change our intake template so it also asks for the owner's phone number",
     "should_trigger": false
   },
   {
@@ -184,7 +96,51 @@
     "should_trigger": false
   },
   {
-    "query": "change our intake template so it also asks for the owner's phone number",
+    "query": "install the pdf skill from the anthropic marketplace",
+    "should_trigger": false
+  },
+  {
+    "query": "what is a bmod and how does bmad setup find one?",
+    "should_trigger": false
+  },
+  {
+    "query": "migrate my bmad installation to the latest version",
+    "should_trigger": false
+  },
+  {
+    "query": "add a rule to tools/validate_skills.py that rejects descriptions without Use when",
+    "should_trigger": false
+  },
+  {
+    "query": "review the diff in this PR, it touches src/auth/session.py and a couple of integration tests",
+    "should_trigger": false
+  },
+  {
+    "query": "retro this session and turn the build friction we hit into automated checks and AGENTS.md updates",
+    "should_trigger": false
+  },
+  {
+    "query": "process this transcript from today's client call into notes",
+    "should_trigger": false
+  },
+  {
+    "query": "design the AI agent system architecture and cutover migration plan for our billing service",
+    "should_trigger": false
+  },
+  {
+    "query": "Does my personal Smithy override make it miss things the team catches? Compare them without touching the original.",
+    "should_trigger": false
+  },
+  {
+    "query": "Keep my reviewer as it is but change my own review depth to low.",
+    "should_trigger": false
+  },
+  {
+    "query": "Design a new coached handoff template for on-call engineers.",
+    "should_trigger": true
+  },
+  {
+    "query": "Add a signoff section to my existing handoff template.",
     "should_trigger": false
   }
 ]

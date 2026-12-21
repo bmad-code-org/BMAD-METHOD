@@ -59,7 +59,7 @@ Hey Winston, run an agent-readiness check on this repository and tell us what sl
 
 ## Working with the Rest of the Team
 
-- A single straightforward feature that fits your existing codebase skips Winston and goes straight to [Amelia](amelia-dev.md) (`bmad-build`).
+- A single straightforward feature that fits your existing codebase skips Winston and goes straight to [Amelia](amelia-dev.md) (`bmad-agent-dev`).
 - When a feature has an interface, work with [Sally](sally-ux-designer.md) first so user needs guide the technical design.
 - Ask [Sofia](sofia-po.md) to attach Winston's architecture documents and contracts to your project plan so every coding session follows the same decisions.
 

@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-[Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), plans and tracks work in a shared folder called the ticket tree: requirements, epics, stories, and their build plans. `bmad-build`, `bmad-build-auto`, `bmad-code-review`, and `bmad-retrospective` all read from that tree.
+[Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), plans and tracks work in a shared folder called the ticket tree: requirements, epics, stories, and their build result files. `bmad-agent-dev`, `bmad-code-review`, and `bmad-retrospective` all read from that tree.
 
 With BMad installed and tickets stored inside your repository (the default), nothing needs to be configured: go straight to [Write and Slice the Initiative](./write-and-slice-the-initiative.md). Read on if you want to install only Sofia's skills, keep planning files in a separate folder shared across multiple repos, migrate from an older BMad version, or connect an external issue tracker.
 
@@ -17,7 +17,7 @@ Install with the skills CLI from your project root:
 npx skills add bmad-code-org/BMAD-METHOD --skill bmad --skill bmod-core-tools --skill bmod-method --skill bmad-agent-po
 ```
 
-Add `--skill bmad-build` and any other skill you want in the same command. Then open your AI tool in the project, ask the `bmad` skill to run `bmad setup`, and verify that `bmad-agent-po` appears in your tool's skill list. To update later, ask `bmad` to run `bmad setup` again.
+Add `--skill bmad-agent-dev` and any other skill you want in the same command. Then open your AI tool in the project, ask the `bmad` skill to run `bmad setup`, and verify that `bmad-agent-po` appears in your tool's skill list. To update later, ask `bmad` to run `bmad setup` again.
 
 :::note[Prerequisites]
 You need Node.js with npm, Git, and [uv](https://docs.astral.sh/uv/). BMad setup and the ticket tree scripts run through `uv`.
@@ -53,8 +53,8 @@ rooms-workspace/                         # start planning sessions here; not a c
 │   │           ├── ux-epic-usage-dashboard/   # Sally's epic UX design
 │   │           └── tickets/
 │   │               ├── tickets.toml           # stories in build order
-│   │               ├── story-show-room-occupancy.md       # refined story file (created by default)
-│   │               └── story-show-room-occupancy-plan.md  # build plan and status
+│   │               ├── story-show-room-occupancy.md         # refined story file (created by default)
+│   │               └── story-show-room-occupancy-result.md  # result file and status
 │   ├── epic-door-tablet-kiosk/          # standalone single-epic project (no initiative wrapper needed)
 │   │   ├── epic-door-tablet-kiosk.md
 │   │   └── tickets/
@@ -66,7 +66,7 @@ rooms-workspace/                         # start planning sessions here; not a c
 ```
 
 :::caution[Start each build in its code repo]
-`bmad-build` runs Git in the folder where you start your chat session, so run planning from the workspace folder and start each coding session inside the specific code repository that story belongs to. BMad walks up parent folders to find `_bmad/` and your shared store automatically.
+`bmad-agent-dev` runs Git in the folder where you start your chat session, so run planning from the workspace folder and start each coding session inside the specific code repository that story belongs to. BMad walks up parent folders to find `_bmad/` and your shared store automatically.
 :::
 
 ### 2. Point BMad at your store
@@ -144,7 +144,7 @@ When using an external tracker, ask Sofia to start a story before you build so s
 /bmad-agent-po start story 1.2
 ```
 
-Sofia mirrors the tracker's card state separately from the local build plan status so moving a card on a board never tricks a build session into skipping planning.
+Sofia mirrors the tracker's card state separately from the local result file status so moving a card on a board never overwrites local build state or bypasses checkpoints.
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:
@@ -172,7 +172,7 @@ Once you approve the door check-in epic's stories, Sofia offers to publish them 
 Then start a fresh chat to build it:
 
 ```text wrap
-/bmad-build 1.2
+/bmad-agent-dev 1.2
 ```
 
 Moving a card on a board never starts coding on its own: you launch each build session, or direct an unattended run as described in [Autonomous Development Loops](../build/autonomous-development-loops.md).

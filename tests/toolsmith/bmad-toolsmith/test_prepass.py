@@ -26,7 +26,12 @@ KEYS = {
     "script_findings",
     "long_paragraphs",
     "toml_errors",
+    "help_findings",
     "token_method",
+    "evals_dir",
+    "tests_dir",
+    "skill_path",
+    "triggers",
     "customize_findings",
     "repeated_passages",
 }
@@ -103,8 +108,8 @@ class PrepassTest(unittest.TestCase):
             self.assertTrue(data["frontmatter_ok"])
             self.assertEqual(sorted(f["rule"] for f in data["path_findings"]), ["bare-script-call", "missing-file"])
             self.assertEqual(sorted(f["rule"] for f in data["script_findings"]), ["pep723-missing", "test-missing"])
-            self.assertEqual(data["shape_hint"], "script-utility")
-            self.assertIn(data["token_method"], ("tiktoken", "fallback"))
+            self.assertEqual(data["shape_hint"], "plain-skill")
+            self.assertEqual(data["token_method"], "chars/4")
 
     def test_long_paragraphs(self):
         long_paragraph = " ".join(["Do this thing now."] * 40)
@@ -198,6 +203,9 @@ class PrepassTest(unittest.TestCase):
                 sorted(
                     [
                         ("unknown-token", "SKILL.md:8"),
+                        ("missing-resolver-call", "customize.toml:1"),
+                        ("jinja-without-renderer", "references/r.md:1"),
+                        ("jinja-without-renderer", "references/r.md:1"),
                         ("unread-key", "customize.toml:4"),
                         ("unread-key", "customize.toml:5"),
                         ("boolean-toggle", "customize.toml:5"),
@@ -243,7 +251,14 @@ class PrepassTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             skill = make_skill(Path(tmp), body="Nothing here.", files={"customize.toml": customize})
             got = sorted((f["rule"], f["location"]) for f in prepass(skill)["customize_findings"])
-            self.assertEqual(got, [("boolean-toggle", "customize.toml:13"), ("unread-key", "customize.toml:13")])
+            self.assertEqual(
+                got,
+                [
+                    ("boolean-toggle", "customize.toml:13"),
+                    ("missing-resolver-call", "customize.toml:1"),
+                    ("unread-key", "customize.toml:13"),
+                ],
+            )
 
     def test_jinja_constructs_are_scanned_whole_and_bound_names_skipped(self):
         render = 'Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.'
@@ -303,7 +318,7 @@ class PrepassTest(unittest.TestCase):
             root = Path(tmp)
             cases = {
                 "bmad-plain": ({}, "plain-skill"),
-                "bmad-long": ({"scripts/x.py": GOOD_SCRIPT}, "script-utility"),
+                "bmad-scripted": ({"scripts/x.py": GOOD_SCRIPT}, "plain-skill"),
                 "bmad-agent": ({"customize.toml": "[agent]\nname = 'Ann'\n"}, "agent"),
                 "bmad-memory": ({"customize.toml": "[agent]\n", "scripts/wake.py": GOOD_SCRIPT}, "memory-agent"),
                 "bmad-single": ({"bmod.toml": "[bmod]\ncode = 'x'\n[skill]\n"}, "single-skill-module"),
@@ -320,15 +335,15 @@ class PrepassTest(unittest.TestCase):
             rendered = make_skill(
                 root, name="bmad-rendered", body='Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.'
             )
-            self.assertEqual(prepass(rendered)["shape_hint"], "rendered-skill")
+            self.assertEqual(prepass(rendered)["shape_hint"], "rendered")
 
             rendered_agent = make_skill(
                 root,
-                name="bmad-rendered-agent",
+                name="bmad-rendered-a",
                 body='Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.',
                 files={"customize.toml": "[agent]\nname = 'Ann'\n"},
             )
-            self.assertEqual(prepass(rendered_agent)["shape_hint"], "rendered-agent")
+            self.assertEqual(prepass(rendered_agent)["shape_hint"], "rendered")
 
             memory_text = make_skill(root, name="bmad-mem2", body="Memory at `{project-root}/_bmad/memory/bmad-mem2/`.")
             self.assertEqual(prepass(memory_text)["shape_hint"], "memory-agent")
@@ -393,6 +408,267 @@ class PrepassTest(unittest.TestCase):
                 },
             )
             self.assertFalse(prepass(int_skill)["frontmatter_ok"])
+
+    def test_preserves_copy_of_and_reports_mirror_and_triggers(self):
+        frontmatter_src = SCRIPT.parent.parent / "shapes/memory-agent/assets/frontmatter-template.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".git").mkdir()
+            skill = make_skill(
+                root / "skills" / "demo",
+                name="bmad-demo",
+                files={"scripts/frontmatter.py": frontmatter_src.read_text(encoding="utf-8")},
+            )
+            triggers = root / "evals" / "demo" / "bmad-demo" / "triggers.json"
+            triggers.parent.mkdir(parents=True)
+            triggers.write_text(
+                json.dumps(
+                    [
+                        {"query": "yes 1", "should_trigger": True},
+                        {"query": "yes 2", "should_trigger": True},
+                        {"query": "no 1", "should_trigger": False},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            data = prepass(skill)
+            self.assertEqual(data["scripts"][0]["copy_of"], "shapes/memory-agent/assets/frontmatter-template.py")
+            self.assertEqual(data["evals_dir"], (root / "evals" / "demo" / "bmad-demo").resolve().as_posix())
+            self.assertEqual(data["tests_dir"], (root / "tests" / "demo" / "bmad-demo").resolve().as_posix())
+            self.assertEqual(data["skill_path"], "skills/demo/bmad-demo")
+            self.assertEqual(
+                data["triggers"],
+                {"path": triggers.resolve().as_posix(), "exists": True, "positive": 2, "negative": 1},
+            )
+
+    def test_deterministic_customize_schema_and_jinja_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = make_skill(
+                Path(tmp),
+                name="bmad-bad-custom",
+                body="Uses {{ workflow.x }} and `{workflow.x}` but inline `{{ not_real }}` is code.\n",
+                files={
+                    "customize.toml": (
+                        '[workflow]\nidentity = "wrong"\nx = "ok"\n'
+                        '[[workflow.items]]\ncode = "A"\n'
+                        '[[workflow.items]]\nid = "B"\n'
+                        '[agent]\nname = "A"\ntitle = "T"\nicon = "I"\nextra_key = "nope"\n'
+                    ),
+                },
+            )
+            rules_found = sorted(f["rule"] for f in prepass(bad)["customize_findings"])
+            self.assertIn("persona-in-workflow", rules_found)
+            self.assertIn("unknown-agent-key", rules_found)
+            self.assertIn("missing-resolver-call", rules_found)
+            self.assertIn("mixed-id-keys", rules_found)
+            self.assertEqual(rules_found.count("jinja-without-renderer"), 1)
+
+            rendered = make_skill(
+                Path(tmp),
+                name="bmad-rendered",
+                body='Run `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py"`.\n',
+                files={
+                    "customize.toml": '[workflow]\nmode = "fast"\n',
+                    "workflow.md": "Mode: {{ workflow.mode }}.\n",
+                    "assets/report-template.md": "Bad: {{ config.output_folder }} and {{ workflow.mode }}.\nOk: {% raw %}{{ workflow.mode }}{% endraw %}.\n",
+                },
+            )
+            tpl_hits = [f for f in prepass(rendered)["customize_findings"] if f["rule"] == "template-has-runtime-vars"]
+            self.assertEqual(len(tpl_hits), 2, tpl_hits)
+
+    def test_triggers_error_and_help_findings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "_bmad").mkdir()
+            record = make_skill(
+                root / "skills" / "demo",
+                name="bmod-demo",
+                files={
+                    "bmod.toml": '[bmod]\ncode = "demo"\nversion = "1.0.0"\nupdate_source = "file:skills"\nskills = []\n',
+                    "help/missing-fm.md": "# No frontmatter\n",
+                    "help/bad-fm.md": "---\ntitle: [unclosed\n---\nBody\n",
+                    "help/partial-fm.md": "---\ntitle: Partial\n---\nBody\n",
+                },
+            )
+            triggers = root / "evals" / "demo" / "bmod-demo" / "triggers.json"
+            triggers.parent.mkdir(parents=True)
+            triggers.write_text("{not json", encoding="utf-8")
+
+            data = prepass(record)
+            self.assertTrue(data["triggers"]["exists"])
+            self.assertIn("error", data["triggers"])
+            help_rules = sorted((f["rule"], f["location"]) for f in data["help_findings"])
+            self.assertEqual(
+                help_rules,
+                [
+                    ("help-frontmatter-invalid", "help/bad-fm.md:1"),
+                    ("help-frontmatter-keys", "help/partial-fm.md:1"),
+                    ("help-frontmatter-missing", "help/missing-fm.md:1"),
+                    ("missing-routing-toml", "help/routing.toml:1"),
+                ],
+            )
+
+            (record / "help" / "routing.toml").write_text("[module\nbroken = true\n", encoding="utf-8")
+            self.assertIn("help/routing.toml", [e["path"] for e in prepass(record)["toml_errors"]])
+
+    def test_template_runtime_vars_inside_code_and_jinja_edge_cases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".git").mkdir()
+            rendered = make_skill(
+                root / "skills" / "demo",
+                name="bmad-rendered-edge",
+                body=(
+                    'Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.\n'
+                    "Depth minus one: {{ workflow.depth-1 }}.\n"
+                    "{# {{ workflow.commented_out }} #}\n"
+                    "{% raw %}{{ workflow.raw_ignored }}{% endraw %}\n"
+                ),
+                files={
+                    "customize.toml": ('[workflow]\ndepth = 3\nnote = "Literal {{ workflow.not_jinja_here }}"\n'),
+                    "assets/report-template.md": (
+                        "Inline: `{{ workflow.depth }}`\n"
+                        "```yaml\nout: {{ config.output_folder }}\n```\n"
+                        "{% for agent in items %}{{ agent.bound_ok }}{% endfor %}\n"
+                        "{# {{ config.in_comment }} #}\n"
+                        "{% raw %}{{ config.in_raw }}{% endraw %}\n"
+                    ),
+                    "assets/helper-template.py": 'x = "{{ workflow.depth }}"\n',
+                },
+            )
+            triggers = root / "evals" / "demo" / "bmad-rendered-edge" / "triggers.json"
+            triggers.parent.mkdir(parents=True)
+            triggers.write_text(json.dumps({"queries": [{"query": "a", "should_trigger": True}]}), encoding="utf-8")
+            data = prepass(rendered)
+            tpl_hits = [
+                (f["location"], f["detail"])
+                for f in data["customize_findings"]
+                if f["rule"] == "template-has-runtime-vars"
+            ]
+            self.assertEqual(
+                tpl_hits,
+                [
+                    ("assets/report-template.md:1", "workflow.depth inside a file named template"),
+                    ("assets/report-template.md:3", "config.output_folder inside a file named template"),
+                ],
+            )
+            unknown = [f for f in data["customize_findings"] if f["rule"] == "unknown-token"]
+            self.assertEqual(unknown, [])
+            self.assertIn("error", data["triggers"])
+
+    def test_unclosed_jinja_is_linear_and_loop_bindings_stay_scoped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            unclosed = "{{" + '"a"' * 40
+            non_rendered = make_skill(Path(tmp), name="bmad-unclosed", body=f"Pasted: {unclosed}\n")
+            self.assertEqual(prepass(non_rendered)["customize_findings"], [])
+
+            rendered = make_skill(
+                Path(tmp),
+                name="bmad-scoped",
+                body='Run `uv run "{project-root}/_bmad/scripts/render_skill.py"`.\n',
+                files={
+                    "customize.toml": '[workflow]\nsecret = "x"\n',
+                    "assets/out-template.md": (
+                        "{% for workflow in [] %}{{ workflow.label }}{% endfor %}\n{{ workflow.secret }}\n"
+                    ),
+                },
+            )
+            tpl_hits = [
+                (f["location"], f["detail"])
+                for f in prepass(rendered)["customize_findings"]
+                if f["rule"] == "template-has-runtime-vars"
+            ]
+            self.assertEqual(
+                tpl_hits,
+                [("assets/out-template.md:2", "workflow.secret inside a file named template")],
+            )
+
+    def test_binary_execution_booleans_allowed_but_feature_flags_flagged(self):
+        customize = (
+            "[workflow]\n"
+            "interactive = true\n"
+            "orchestrator = false\n"
+            "enable_lint = true\n"
+            "[workflow.nested]\n"
+            "interactive = false\n"
+            "[[workflow.items]]\n"
+            'code = "A"\n'
+            "private = true\n"
+            "[agent]\n"
+            'name = "A"\n'
+            'title = "T"\n'
+            'icon = "x"\n'
+            "orchestrator = true\n"
+        )
+        body = (
+            'Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py"`.\n'
+            "{workflow.interactive} {workflow.orchestrator} {workflow.enable_lint} {workflow.nested} {workflow.items}\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(Path(tmp), body=body, files={"customize.toml": customize})
+            findings = prepass(skill)["customize_findings"]
+            toggles = [(f["location"], f["detail"]) for f in findings if f["rule"] == "boolean-toggle"]
+            self.assertEqual(
+                toggles,
+                [
+                    ("customize.toml:4", "workflow.enable_lint = true"),
+                    ("customize.toml:6", "workflow.nested.interactive = false"),
+                    ("customize.toml:14", "agent.orchestrator = true"),
+                ],
+            )
+
+            unread_skill = make_skill(
+                Path(tmp),
+                name="bmad-unread-exec",
+                body='Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py"`.\n',
+                files={"customize.toml": "[workflow]\ninteractive = true\norchestrator = false\n"},
+            )
+            unread_findings = [(f["rule"], f["detail"]) for f in prepass(unread_skill)["customize_findings"]]
+            self.assertEqual(
+                unread_findings,
+                [
+                    ("unread-key", "workflow.interactive is read nowhere"),
+                    ("unread-key", "workflow.orchestrator is read nowhere"),
+                ],
+            )
+
+    def test_operational_fences_check_tokens_and_preserve_line_numbers(self):
+        body = (
+            '```bash\necho "{workflow.output_path}"\n```\n'
+            '```toml\nkey = "{workflow.example}"\n```\n'
+            '```\nuv run demo.py "{agent.log}"\n```\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            result = prepass(make_skill(Path(tmp), body=body))
+        findings = [(f["location"], f["detail"]) for f in result["customize_findings"] if f["rule"] == "unknown-token"]
+        self.assertEqual(
+            findings,
+            [("SKILL.md:9", "workflow.output_path is not declared"), ("SKILL.md:15", "agent.log is not declared")],
+        )
+
+    def test_unknown_token_ignores_fenced_raw_and_comment_blocks(self):
+        body = (
+            'Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py"`.\n'
+            "Use `{workflow.ok}` and `{workflow.missing}`.\n"
+            "```md\nExample: {workflow.in_fence} and {agent.in_fence}\n```\n"
+            "{% raw %}{workflow.in_raw}{% endraw %}\n"
+            "{# {workflow.in_comment} #}\n"
+        )
+        customize = '[workflow]\nok = "x"\n[agent]\nname = "A"\ntitle = "T"\nicon = "x"\n[[agent.menu]]\ncode = "G"\nprompt = "Use {agent.bad_in_toml}"\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(Path(tmp), body=body, files={"customize.toml": customize})
+            unknown = [
+                (f["location"], f["detail"])
+                for f in prepass(skill)["customize_findings"]
+                if f["rule"] == "unknown-token"
+            ]
+            self.assertEqual(
+                unknown,
+                [
+                    ("SKILL.md:9", "workflow.missing is not declared"),
+                    ("customize.toml:9", "agent.bad_in_toml is not declared"),
+                ],
+            )
 
 
 if __name__ == "__main__":

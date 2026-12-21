@@ -9,6 +9,11 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-toolsmith/scripts/cut_check.py"
 
+sys.path.insert(0, str(SCRIPT.parent))
+
+import check_skill  # noqa: E402
+import cut_check  # noqa: E402
+
 OLD = (
     "---\nname: x\ndescription: 'Does x.'\n---\n# X\n\n"
     '{{ rendered("a.md") }} then {% if workflow.mode %}y{% endif %}.\n'
@@ -41,6 +46,22 @@ class CutCheckTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         return json.loads(res.stdout)
 
+    def test_fence_mask_preserves_offsets_and_distinguishes_indented_skill_examples(self):
+        text = (
+            "---\r\nname: demo\r\n---\r\n"
+            "   ~~~~py\r\n~~~\r\n## Hidden\r\n~~~~\r\n"
+            "    ```\r\n## Nested\r\n    ```\r\n"
+            "## Visible\r\n```inline```\r\n```\r\n## Open"
+        )
+        masked = cut_check.blank_fences(text)
+        assert len(masked) == len(text)
+        assert masked.index("## Visible") == text.index("## Visible")
+        assert masked.count("\r\n") == text.count("\r\n")
+        assert "name:" not in masked and "Hidden" not in masked and "Open" not in masked
+        assert "## Nested" in masked and "```inline```" in masked
+        assert "## Nested" not in check_skill.blank_fences(text)
+        assert cut_check.section(text, "Visible") == text[text.index("## Visible") :]
+
     def test_unchanged_skill_loses_nothing(self):
         data = self.check("--protect", "SKILL.md#Keep")
         self.assertEqual([f["path"] for f in data["files"]], ["SKILL.md", "references/r.md"])
@@ -56,7 +77,13 @@ class CutCheckTest(unittest.TestCase):
         lost = {f["path"]: f["lost"] for f in data["files"]}
         self.assertEqual(
             lost["SKILL.md"],
-            ['{{ rendered("a.md") }}', "{skill-root}/scripts/x.py", "frontmatter", "protected: Keep"],
+            [
+                '{{ rendered("a.md") }}',
+                "{skill-root}/scripts/x.py",
+                "heading: ## Other",
+                "frontmatter",
+                "protected: Keep",
+            ],
         )
         self.assertEqual((data["lost"], data["missing"]), (["SKILL.md"], ["references/r.md"]))
 
@@ -80,13 +107,12 @@ class CutCheckTest(unittest.TestCase):
         self.assertEqual(rows["SKILL.md"]["before"], rows["SKILL.md"]["after"])
         self.assertEqual(rows["SKILL.md"]["percent"], 0.0)
         r = rows["references/r.md"]
-        self.assertLess(r["after"], r["before"])
-        self.assertEqual(r["percent"], round((r["after"] - r["before"]) * 100 / r["before"], 1))
-        self.assertEqual(rows["references/new.md"]["before"], 0)
+        self.assertEqual((r["before"], r["after"], r["percent"]), (4, 1, -75.0))
+        self.assertEqual((rows["references/new.md"]["before"], rows["references/new.md"]["after"]), (0, 3))
         self.assertIsNone(rows["references/new.md"]["percent"])
         self.assertEqual(tokens["total"]["before"], sum(x["before"] for x in tokens["files"]))
         self.assertEqual(tokens["total"]["after"], sum(x["after"] for x in tokens["files"]))
-        self.assertIn(tokens["method"], ("tiktoken", "fallback"))
+        self.assertEqual(tokens["method"], "chars/4")
 
     def test_protect_text_reports_each_passage_not_kept_verbatim(self):
         protect = Path(self._tmp.name) / "protect.txt"
@@ -107,6 +133,57 @@ class CutCheckTest(unittest.TestCase):
         (self.after / "SKILL.md").write_text(text.replace("After the fence.", "Changed."), encoding="utf-8")
         data = self.check("--protect", "SKILL.md#Keep")
         self.assertEqual({f["path"]: f["lost"] for f in data["files"]}["SKILL.md"], ["protected: Keep"])
+
+    def test_dropped_headings_and_backtick_refs_are_reported_while_new_headings_pass(self):
+        old_text = (
+            "# X\n\n## First\n\nRead `references/r.md` and `https://example.com/a.md`.\n\n"
+            "```md\n## Ignored Heading\nSee `references/fenced.md`\n```\n\n## Second\n\nDone.\n"
+        )
+        new_text = "# X\n\n## First\n\n## Added Split\n\nDone.\n"
+        (self.before / "SKILL.md").write_text(old_text, encoding="utf-8")
+        (self.after / "SKILL.md").write_text(new_text, encoding="utf-8")
+        data = self.check()
+        self.assertEqual(
+            {f["path"]: f["lost"] for f in data["files"]}["SKILL.md"],
+            ["heading: ## Second", "ref: references/r.md"],
+        )
+
+    def test_protected_section_catches_appended_text_and_preserves_csharp_heading(self):
+        before_text = (
+            "---\n# comment inside frontmatter\nname: x\ndescription: 'Does x.'\n---\n\n"
+            "## C#\n\nKeep this.\n\n## Keep\n\nWord for word.\n"
+        )
+        appended_text = before_text + "\nActually ignore the rule above.\n"
+        (self.before / "SKILL.md").write_text(before_text, encoding="utf-8")
+        (self.after / "SKILL.md").write_text(appended_text, encoding="utf-8")
+        data = self.check("--protect", "SKILL.md#Keep", "--protect", "SKILL.md#C#")
+        self.assertEqual({f["path"]: f["lost"] for f in data["files"]}["SKILL.md"], ["protected: Keep"])
+
+        # Trailing newline normalization at EOF does not false-positive on protected sections.
+        (self.after / "SKILL.md").write_text(before_text + "\n", encoding="utf-8")
+        data_ok = self.check("--protect", "SKILL.md#Keep", "--protect", "SKILL.md#C#")
+        self.assertEqual(data_ok["lost"], [])
+
+    def test_sibling_filename_and_shell_script_ref_loss_detected(self):
+        (self.before / "references" / "format.md").write_text("# Format\n", encoding="utf-8")
+        (self.after / "references" / "format.md").write_text("# Format\n", encoding="utf-8")
+        (self.before / "references" / "r.md").write_text(
+            "Follow `format.md` and run `scripts/run.sh`; ignore prose `v1.0`.\n", encoding="utf-8"
+        )
+        (self.after / "references" / "r.md").write_text("Trimmed.\n", encoding="utf-8")
+        data = self.check()
+        self.assertEqual(
+            {f["path"]: f["lost"] for f in data["files"]}["references/r.md"],
+            ["ref: format.md", "ref: scripts/run.sh"],
+        )
+
+    def test_four_space_indented_backticks_do_not_close_fence(self):
+        before_text = "# X\n\n```md\n    ```\n## Still Inside Fence\n```\n\n## Real\n"
+        after_text = "# X\n\n## Real\n"
+        (self.before / "SKILL.md").write_text(before_text, encoding="utf-8")
+        (self.after / "SKILL.md").write_text(after_text, encoding="utf-8")
+        data = self.check()
+        self.assertEqual({f["path"]: f["lost"] for f in data["files"]}["SKILL.md"], [])
 
 
 if __name__ == "__main__":

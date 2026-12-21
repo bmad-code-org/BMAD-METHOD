@@ -4968,5 +4968,251 @@ class WindowsHardeningTests(unittest.TestCase):
             self.assertEqual(team["modules"]["beta"], {"enabled": True})
 
 
+class CustomIncompatibleTests(unittest.TestCase):
+    def _make_workspace(self, temp_dir: str) -> tuple[Path, Path, Path]:
+        root = Path(temp_dir)
+        project = root / "project"
+        project.mkdir()
+        skill = write_dest_bmad(root)
+        write_bmod(
+            root,
+            "bmod-demo",
+            "demo",
+            skills=("bmad-demo-build", "bmad-demo-eval"),
+            update_source="plugin:demo",
+        )
+        build_dir = write_skill(root, "bmad-demo-build", "bmod-demo", source="plugin:demo")
+        write(
+            build_dir / "customize.toml",
+            "[agent]\n"
+            'name = "Builder"\n'
+            "persistent_facts = []\n\n"
+            "[workflow]\n"
+            'mode = "interactive"\n'
+            'review = "quick"\n'
+            "max_loops = 2\n"
+            "verify_commands = []\n"
+            'on_complete = ""\n',
+        )
+        write(
+            build_dir / "workflow.md",
+            '{% if workflow.mode not in ("interactive", "auto") %}\n'
+            '{{ halt("workflow.mode invalid") }}\n'
+            "{% endif %}\n"
+            '{% if workflow.review not in ("quick", "thorough", "none") %}\n'
+            '{{ halt("workflow.review invalid") }}\n'
+            "{% endif %}\n"
+            "{% if workflow.max_loops < 1 %}\n"
+            '{{ halt("workflow.max_loops invalid") }}\n'
+            "{% endif %}\n"
+            "# Demo Build\n",
+        )
+        eval_dir = write_skill(root, "bmad-demo-eval", "bmod-demo", source="plugin:demo")
+        write(
+            eval_dir / "customize.toml",
+            '[workflow]\nreports_folder = "_bmad-output"\n\n[workflow.harnesses]\n',
+        )
+        return root, project, skill
+
+    def test_valid_overrides_and_open_subtables_pass_cleanly(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            _root, project, skill = self._make_workspace(temp_dir)
+            setup_report(self, project, skill)
+            custom = project / "_bmad" / "custom"
+            write(
+                custom / "bmad-demo-build.toml",
+                '[agent]\npersistent_facts = ["Check tests"]\n\n'
+                '[workflow]\nmode = "auto"\nreview = "thorough"\nmax_loops = 3\n'
+                'verify_commands = ["pytest"]\non_complete = "Summarize"\n',
+            )
+            write(
+                custom / "bmad-demo-eval.toml",
+                '[workflow.harnesses.claude]\ncommand = ["claude"]\n',
+            )
+            # Reserved files (rules.toml, config.toml) are never flagged as skill overrides.
+            write(custom / "rules.toml", "[[rules]]\nid = 'r1'\nmatch = '*'\n")
+
+            for report in (status_report(self, project, skill), setup_report(self, project, skill)):
+                self.assertEqual(report["custom_incompatible"], [])
+                self.assertTrue(report["current"])
+                self.assertIsNone(report["next"])
+
+    def test_undeclared_keys_across_team_and_user_overrides_flagged_in_status_and_setup(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            _root, project, skill = self._make_workspace(temp_dir)
+            setup_report(self, project, skill)
+            custom = project / "_bmad" / "custom"
+            write(
+                custom / "bmad-demo-build.toml",
+                "[workflow]\n"
+                'review = "quick"\n'
+                'implementation_handoff = "manual"\n'
+                'quick_lenses = ["spec"]\n'
+                'thorough_lenses = ["spec", "security"]\n'
+                'route = "full"\n'
+                'route_selection = "auto"\n'
+                'stop_gate = "strict"\n'
+                "open_plan = true\n",
+            )
+            write(
+                custom / "bmad-demo-build.user.toml",
+                '[agent]\nlegacy_code = "DEV"\n',
+            )
+
+            expected = [
+                {
+                    "skill": "bmad-demo-build",
+                    "file": "_bmad/custom/bmad-demo-build.toml",
+                    "undeclared_keys": [
+                        "workflow.implementation_handoff",
+                        "workflow.open_plan",
+                        "workflow.quick_lenses",
+                        "workflow.route",
+                        "workflow.route_selection",
+                        "workflow.stop_gate",
+                        "workflow.thorough_lenses",
+                    ],
+                },
+                {
+                    "skill": "bmad-demo-build",
+                    "file": "_bmad/custom/bmad-demo-build.user.toml",
+                    "undeclared_keys": ["agent.legacy_code"],
+                },
+            ]
+            for report in (status_report(self, project, skill), setup_report(self, project, skill)):
+                self.assertEqual(report["custom_incompatible"], expected)
+                self.assertFalse(report["current"])
+                self.assertIsNone(report["next"])
+
+    def test_invalid_enum_bounds_type_mismatch_and_malformed_toml_reported(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            _root, project, skill = self._make_workspace(temp_dir)
+            setup_report(self, project, skill)
+            custom = project / "_bmad" / "custom"
+            write(
+                custom / "bmad-demo-build.toml",
+                '[workflow]\nreview = "auto"\nmax_loops = 0\nverify_commands = "pytest"\n',
+            )
+            write(custom / "bmad-demo-eval.toml", "[broken toml\n")
+
+            for report in (status_report(self, project, skill), setup_report(self, project, skill)):
+                by_file = {entry["file"]: entry for entry in report["custom_incompatible"]}
+                self.assertEqual(
+                    set(by_file),
+                    {"_bmad/custom/bmad-demo-build.toml", "_bmad/custom/bmad-demo-eval.toml"},
+                )
+                build_entry = by_file["_bmad/custom/bmad-demo-build.toml"]
+                self.assertEqual(build_entry["undeclared_keys"], [])
+                invalid_by_key = {item["key"]: item for item in build_entry["invalid_values"]}
+                self.assertEqual(invalid_by_key["workflow.review"]["value"], "auto")
+                self.assertEqual(invalid_by_key["workflow.review"]["allowed"], ["quick", "thorough", "none"])
+                self.assertEqual(invalid_by_key["workflow.max_loops"]["value"], 0)
+                self.assertEqual(invalid_by_key["workflow.max_loops"]["minimum"], 1)
+                self.assertIn("must be a list", invalid_by_key["workflow.verify_commands"]["reason"])
+
+                eval_entry = by_file["_bmad/custom/bmad-demo-eval.toml"]
+                self.assertEqual(eval_entry["undeclared_keys"], [])
+                self.assertIn("parse_error", eval_entry)
+                self.assertFalse(report["current"])
+
+    def test_module_scoping_and_post_rename_custom_incompatible(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root, project, skill = self._make_workspace(temp_dir)
+            write_bmod(
+                root,
+                "bmod-other",
+                "other",
+                skills=("bmad-other-skill",),
+                update_source="plugin:other",
+            )
+            other_dir = write_skill(root, "bmad-other-skill", "bmod-other", source="plugin:other")
+            write(other_dir / "customize.toml", '[workflow]\nmode = "fast"\n')
+            write(
+                root / "bmod-demo" / "retired.toml",
+                'renamed = [{ from = "bmad-old-build", to = "bmad-demo-build" }]\n',
+            )
+            setup_report(self, project, skill)
+
+            custom = project / "_bmad" / "custom"
+            write(custom / "bmad-old-build.toml", '[workflow]\nquick_lenses = ["a"]\n')
+            write(custom / "bmad-other-skill.toml", '[workflow]\nobsolete = "x"\n')
+
+            # Scoped to `other` only sees `bmad-other-skill`.
+            scoped_status = status_report(self, project, skill, "--module", "other")
+            self.assertEqual(
+                [e["skill"] for e in scoped_status["custom_incompatible"]],
+                ["bmad-other-skill"],
+            )
+
+            # Full setup renames bmad-old-build.toml -> bmad-demo-build.toml and immediately flags its undeclared key.
+            full = setup_report(self, project, skill)
+            self.assertEqual(
+                full["custom_renames"],
+                [{"from": "_bmad/custom/bmad-old-build.toml", "to": "_bmad/custom/bmad-demo-build.toml"}],
+            )
+            by_skill = {entry["skill"]: entry for entry in full["custom_incompatible"]}
+            self.assertEqual(set(by_skill), {"bmad-demo-build", "bmad-other-skill"})
+            self.assertEqual(by_skill["bmad-demo-build"]["undeclared_keys"], ["workflow.quick_lenses"])
+
+    def test_polymorphic_on_complete_keyed_tables_quoted_keys_and_empty_list_elements(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root, project, skill = self._make_workspace(temp_dir)
+            # Add keyed menu tables to rendered build skill and polymorphic on_complete to non-rendered eval skill.
+            build_dir = root / "bmad-demo-build"
+            write(
+                build_dir / "customize.toml",
+                "[agent]\n"
+                'name = "Builder"\n'
+                "persistent_facts = []\n\n"
+                "[[agent.menu]]\n"
+                'code = "BUILD"\n'
+                'description = "Build"\n'
+                'prompt = "Run build"\n\n'
+                "[workflow]\n"
+                'mode = "interactive"\n'
+                'review = "quick"\n'
+                "max_loops = 2\n"
+                "verify_commands = []\n"
+                'on_complete = ""\n',
+            )
+            eval_dir = root / "bmad-demo-eval"
+            write(
+                eval_dir / "customize.toml",
+                '[workflow]\nreports_folder = "_bmad-output"\non_complete = ""\n\n[workflow.harnesses]\n',
+            )
+            setup_report(self, project, skill)
+            custom = project / "_bmad" / "custom"
+
+            # 1. Non-rendered skill allows list[str] for polymorphic workflow.on_complete.
+            write(custom / "bmad-demo-eval.toml", '[workflow]\non_complete = ["Step 1", "Step 2"]\n')
+            rep_poly = status_report(self, project, skill)
+            self.assertEqual(rep_poly["custom_incompatible"], [])
+            self.assertTrue(rep_poly["current"])
+
+            # 2. Quoted dotted key, invalid keyed menu entry, non-string empty-list element, and bool-as-int all fail.
+            write(
+                custom / "bmad-demo-build.toml",
+                '"workflow.mode" = "turbo"\n\n'
+                "[workflow]\n"
+                "max_loops = true\n"
+                "verify_commands = [1, 2]\n"
+                'on_complete = ["not allowed on rendered"]\n\n'
+                "[[agent.menu]]\n"
+                'code = ""\n'
+                'description = "Bad"\n'
+                'prompt = "Bad"\n',
+            )
+            rep_bad = status_report(self, project, skill)
+            by_skill = {entry["skill"]: entry for entry in rep_bad["custom_incompatible"]}
+            entry = by_skill["bmad-demo-build"]
+            self.assertIn("workflow.mode", entry["undeclared_keys"])
+            bad_keys = {item["key"] for item in entry["invalid_values"]}
+            self.assertTrue(
+                {"workflow.max_loops", "workflow.verify_commands", "workflow.on_complete", "agent.menu"}.issubset(
+                    bad_keys
+                )
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

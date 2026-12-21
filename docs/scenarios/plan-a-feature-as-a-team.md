@@ -7,11 +7,11 @@ sidebar:
 
 Use this route when several people must align before anyone writes code. The planning is more structured because multiple stakeholders and engineers depend on it, rather than because BMad forces extra steps.
 
-The example is the same check-in feature as in [Build from a Conversation](./build-from-a-conversation.md), built for the [room booker](../start/how-bmad-works.md#the-example-app). This time a product manager, a designer, an architect, and two developers share the work, and the facilities team must sign off on the rules. You start with the call note from `bmad-ingest` and `facilities-email.md`, where facilities stated its policies.
+The example is the same check-in feature as in [Build from a Conversation](./build-from-a-conversation.md), built for the [room booker](../start/how-bmad-works.md#the-example-app). This time a product manager, a designer, an architect, and two developers share the work, and the facilities team must sign off on the rules. You start with the call note from `bmad-distill` and `facilities-email.md`, where facilities stated its policies.
 
 Each person works through their specialist agent, as described in [Who Does What](../start/how-bmad-works.md#who-does-what). The steps run in two passes: once across the whole initiative, then once for each epic.
 
-![Plan a Feature as a Team: for the initiative, John writes and validates the PRD, Sofia writes the initiative and two epics, Sally optionally designs what the epics share, and Winston optionally settles their shared decisions; for each epic, Sofia refines it, Sally and Winston optionally cover only what is new, Sofia puts the stories on the board, Amelia builds each story and adds a review for production work unless the build ran a thorough one, Amelia runs the retrospective, and Sofia validates and closes the epic](/diagrams/scenario-team.svg)
+![Plan a Feature as a Team: for the initiative, John writes and validates the PRD, Sofia writes the initiative and two epics, Sally optionally designs what the epics share, and Winston optionally settles their shared decisions; for each epic, Sofia refines it, Sally and Winston optionally cover only what is new, Sofia puts the stories on the board, Amelia builds each story and adds a review for production work unless the build ran a high review, Amelia runs the retrospective, and Sofia validates and closes the epic](/diagrams/scenario-team.svg)
 
 ## For the Initiative
 
@@ -99,13 +99,13 @@ Each epic has one owner, and the two epics proceed in parallel: you own door che
    /bmad-agent-po finish refining the door check-in epic, then plan its stories
    ```
 
-9. [Amelia](../agents/amelia-dev.md) implements each story with `bmad-build`, starting each story in a fresh chat. Stories use `epic.story` numbering (`1.1` is epic 1, story 1). See [Build and Verify](../build/build-and-verify.md).
+9. [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) implements each story, starting each story in a fresh chat. Stories use `epic.story` numbering (`1.1` is epic 1, story 1). See [Build and Verify](../build/build-and-verify.md).
 
    ```text wrap
    /bmad-agent-dev build story 1.1
    ```
 
-   Because story `2.1` depends on `1.2`, Dana claims `2.1` once `1.2` is built. On the default repository board, assigning records ownership in the plan file:
+   Because story `2.1` depends on `1.2`, Dana claims `2.1` once `1.2` is built. On the default repository board, assigning records ownership in the result file (or legacy plan file):
 
    ```text wrap
    /bmad-agent-po assign story 2.1 to Dana
@@ -113,7 +113,7 @@ Each epic has one owner, and the two epics proceed in parallel: you own door che
 
    On a connected external tracker, `start story 2.1` claims the ticket and moves its card to in-progress instead; see [Set Up the Ticket Tree](../plan/set-up-the-ticket-tree.md#use-sofia).
 
-10. Review the code, verify the result, and mark the story done. For work going to production, run an independent code review right after each story's build (unless the build already ran a thorough review or a pull request review bot covers it), before marking the story done and before starting the next build so the diff stays isolated to that story:
+10. Review the code, verify the result, and mark the story done. For work going to production, run an independent code review right after each story's build (unless the build already ran `review=high` with independent reviewers or a pull request review bot covers it), before marking the story done and before starting the next build so the diff stays isolated to that story:
 
     ```text wrap
     /bmad-agent-dev review the code for story 1.1
@@ -157,7 +157,7 @@ Whenever anyone loses track of the current state, ask `/bmad what's next?` or `/
 
 ## What You Have at the End
 
-You finish with a validated PRD, the initiative and its two epic specifications, the shared UX design and shared architecture (plus any epic-specific UX or technical designs), refined story files, tested and reviewed code, a local build plan per story, and a retrospective per epic. The work is finished once the final epic's retrospective has run and Sofia has closed the epic. Well-settled stories can also run unattended via `bmad-build-auto`, with a developer reviewing each output and marking it done.
+You finish with a validated PRD, the initiative and its two epic specifications, the shared UX design and shared architecture (plus any epic-specific UX or technical designs), refined story files, tested and reviewed code, a local result file per story, and a retrospective per epic. The work is finished once the final epic's retrospective has run and Sofia has closed the epic. Well-settled stories can also run unattended via `bmad-agent-dev` (`auto` mode), with a developer reviewing each output and marking it done.
 
 ## Where People Approve
 

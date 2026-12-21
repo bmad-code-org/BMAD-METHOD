@@ -45,24 +45,27 @@ import os
 import re
 import sys
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from eval_common import (
-    DEFAULT_SKILL_DIR,
+sys.dont_write_bytecode = True
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from eval_common import (  # noqa: E402
     RESULTS_DIR,
-    account_transcript,
-    add_harness_args,
+    contained,
+    extract_assistant_text,
     find_project_root,
     make_run_dir,
     read_json,
     resolve_harness,
     run_each_harness,
-    run_in_clean_room,
     utc_now_iso,
     write_json,
 )
-from run_triggers import frontmatter, parse_skill_md
+from run_triggers import add_query_args, frontmatter, invocation_disabled, parse_skill_md, run_queries  # noqa: E402
 
 CANARY_PREFIX = "ROUTED-"
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -85,7 +88,7 @@ def skill_folders(root: Path) -> list[Path]:
     return sorted(found)
 
 
-def discover(roots: list[Path]) -> dict[str, str]:
+def discover(roots: list[Path], disabled: set[str] | None = None) -> dict[str, str]:
     """Every skill under the roots, name to description; a name found twice is a usage error."""
     skills: dict[str, str] = {}
     origin: dict[str, str] = {}
@@ -95,6 +98,8 @@ def discover(roots: list[Path]) -> dict[str, str]:
             if any(other in folder.parents for other in folders):
                 continue  # a sample inside a skill's assets is not installed
             name, description = parse_skill_md(folder)
+            if disabled is not None and invocation_disabled(folder):
+                disabled.add(name)
             if not NAME_RE.fullmatch(name):
                 raise ValueError(f"{folder}: skill name {name!r} is not a plain folder name")
             if name in skills:
@@ -109,27 +114,45 @@ def discover(roots: list[Path]) -> dict[str, str]:
 
 def read_queries(path: Path, skills: dict[str, str]) -> list[dict]:
     queries = read_json(path)
-    if not isinstance(queries, list):
-        raise ValueError("the queries file must be a JSON list")
+    if not isinstance(queries, list) or not queries:
+        raise ValueError("the queries file must be a non-empty JSON list")
     for i, q in enumerate(queries):
-        if not isinstance(q, dict) or not isinstance(q.get("query"), str) or "expect" not in q:
+        if (
+            not isinstance(q, dict)
+            or not isinstance(q.get("query"), str)
+            or not q["query"].strip()
+            or "expect" not in q
+        ):
             raise ValueError(f"query {i} needs a `query` string and an `expect` (a skill name or null)")
-        for name in [q["expect"], *q.get("also_ok", [])]:
+        expect = q["expect"]
+        if expect is not None and not isinstance(expect, str):
+            raise ValueError(f"query {i} `expect` must be a skill name string or null")
+        also_ok = q.get("also_ok", [])
+        if not isinstance(also_ok, list) or not all(isinstance(x, str) for x in also_ok):
+            raise ValueError(f"query {i} `also_ok` must be a list of skill name strings")
+        for name in [expect, *also_ok]:
             if name is not None and name not in skills:
                 raise ValueError(f"query {i} names {name!r}, which is not among the staged skills")
     return queries
 
 
-def stage_all(skills_dir: Path, skills: dict[str, str]) -> dict[str, str]:
+def stage_all(skills_dir: Path, skills: dict[str, str], disabled=()) -> dict[str, str]:
     """Stage every skill with its own canary; returns canary to skill name."""
     canaries = {}
     for name, description in skills.items():
         token = CANARY_PREFIX + uuid.uuid4().hex[:10]
         canaries[token] = name
-        root = skills_dir / name
+        root = contained(skills_dir, name)
         root.mkdir(parents=True, exist_ok=True)
         (root / "SKILL.md").write_text(
-            frontmatter.dump({"name": name, "description": description}) + "\n"
+            frontmatter.dump(
+                {
+                    "name": name,
+                    "description": description,
+                    **({"disable-model-invocation": True} if name in disabled else {}),
+                }
+            )
+            + "\n"
             f"Reply with only the exact token `{token}` and stop.\n",
             encoding="utf-8",
             newline="\n",
@@ -138,7 +161,8 @@ def stage_all(skills_dir: Path, skills: dict[str, str]) -> dict[str, str]:
 
 
 def loaded_skills(output: str, canaries: dict[str, str]) -> list[str]:
-    return sorted(name for token, name in canaries.items() if token in output)
+    searchable = extract_assistant_text(output)
+    return sorted(name for token, name in canaries.items() if token and token in searchable)
 
 
 def score(query: dict, runs: list[list[str]], expected_runs: int, threshold: float) -> dict:
@@ -186,33 +210,6 @@ def confusion(results: list[dict]) -> dict[str, dict[str, int]]:
     return table
 
 
-def run_once(query: str, skills: dict[str, str], harness: dict, attempt_dir: Path, timeout: int):
-    """One attempt: (skills loaded, "") when it completed, (None, why) when it did not."""
-    canaries: dict[str, str] = {}
-
-    def stage(cwd: Path) -> None:
-        canaries.update(stage_all(cwd / harness.get("skill_dir", DEFAULT_SKILL_DIR), skills))
-
-    run = run_in_clean_room(harness, attempt_dir, query, timeout, stage)
-    loaded = loaded_skills(run["stdout"], canaries) if run["status"] == "ok" else None
-    accounting = account_transcript(run["stdout"])
-    write_json(
-        attempt_dir / "timing.json",
-        {
-            "status": run["status"],
-            "elapsed_s": run["elapsed_s"],
-            "return_code": run["return_code"],
-            "loaded": loaded,
-            "total_tokens": accounting["total_tokens"],
-            "tokens_reported": accounting["tokens_reported"],
-            "captured_at": utc_now_iso(),
-        },
-    )
-    if loaded is None:
-        return None, f"{run['status']}: {run['stderr'][-500:].strip()}"
-    return loaded, ""
-
-
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
@@ -223,13 +220,10 @@ def main(argv: list[str] | None = None) -> int:
         "--output-dir", type=Path, default=None, help="default: <project-root>/.eval-results, else ~/bmad-evals"
     )
     p.add_argument("--project-root", type=Path, default=None, help="holds _bmad/; found from --skills when omitted")
-    add_harness_args(p)
-    p.add_argument("--runs-per-query", type=int, default=3)
-    p.add_argument("--threshold", type=float, default=0.5)
-    p.add_argument("--timeout", type=int, default=180)
-    p.add_argument("--workers", type=int, default=4)
-    p.add_argument("--quiet", action="store_true")
+    add_query_args(p)
     args = p.parse_args(argv)
+    if not 0 < args.threshold <= 1:
+        p.error("threshold must be in (0,1]")
     if args.runs_per_query < 1:
         print("--runs-per-query must be at least 1", file=sys.stderr)
         return 2
@@ -241,7 +235,8 @@ def main(argv: list[str] | None = None) -> int:
     harness_name = args.harness_name[0] if args.harness_name else None
 
     try:
-        skills = discover([root.resolve() for root in args.skills])
+        disabled = set()
+        skills = discover([root.resolve() for root in args.skills], disabled)
         queries = read_queries(args.queries.resolve(), skills)
     except (OSError, ValueError, json.JSONDecodeError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -274,32 +269,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"run_id": run_id, "status": "skipped", "reason": harness_note}, indent=2))
         return 3
 
-    runs: dict[int, list[list[str]]] = {i: [] for i in range(len(queries))}
-    errors: dict[int, list[str]] = {i: [] for i in range(len(queries))}
+    def install(skills_dir: Path) -> dict[str, str]:
+        return stage_all(skills_dir, skills, disabled)
+
     if not args.quiet:
         print(
             f"[run_matrix] {len(skills)} skills, {len(queries)} queries x {args.runs_per_query} runs", file=sys.stderr
         )
 
-    def attempt(i: int, r: int):
-        try:
-            return i, *run_once(
-                queries[i]["query"], skills, harness, run_dir / "queries" / f"q{i:03d}-r{r}", args.timeout
-            )
-        except (OSError, ValueError) as e:
-            return i, None, str(e)
-
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futures = [pool.submit(attempt, i, r) for i in range(len(queries)) for r in range(args.runs_per_query)]
-        for fut in as_completed(futures):
-            i, loaded, error = fut.result()
-            if loaded is None:
-                errors[i].append(error)
-                if not args.quiet:
-                    print(f"  attempt failed for query {i}: {error}", file=sys.stderr)
-            else:
-                runs[i].append(loaded)
-
+    runs, errors = run_queries(args, queries, run_dir, harness, install, loaded_skills)
     results = []
     for i, q in enumerate(queries):
         result = score(q, runs[i], args.runs_per_query, args.threshold)

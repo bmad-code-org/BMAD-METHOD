@@ -1,9 +1,16 @@
 [skill]
 bmod = "bmod-method"
 source = "github:bmad-code-org/BMAD-METHOD/skills/method"
+scripts = ["scripts/stage_review.py"]
+recommended_skills = [
+  "bmad-agent-dev",
+  { skill = "bmad-customize", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
+]
 
 [skill.help]
 phase = "validate"
-when = "Independent code review of PR, branch, commit, or ticket"
-not_when = "Right after thorough bmad-build review, or whole-epic retro (use retro)"
-writes = "## Code Review block in plan or chat"
+summary = "Review uncommitted changes, a branch, a pull request or existing code for defects, duplication, stale docs, broken contracts and missing tests. Verify findings against source and tests."
+when = "Review PR, branch, commit, diff, ticket or result file, or audit code (low/medium/high)"
+not_when = "PR feedback fixes (Amelia), walkthrough, prose, agent readiness or retro"
+writes = "Chat report or handoff, optional patches or PR review comments, ## Code Review in result or plan, deferred-work.md, campaign-manifest.md"
+after = ["bmad-agent-dev"]

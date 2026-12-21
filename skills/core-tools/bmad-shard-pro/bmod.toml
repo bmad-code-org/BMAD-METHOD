@@ -1,10 +1,10 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
-recommended_skills = ["bmad-ingest"]
+recommended_skills = ["bmad-distill"]
 
 [skill.help]
 phase = "anytime"
 when = "Split >50 KB markdown docs or add line-indexed TOC"
-not_when = "Raw transcripts/memos (bmad-ingest) or <50 KB docs"
+not_when = "Raw transcripts/memos (bmad-distill) or <50 KB docs"
 writes = "<doc-folder>/<doc-folder>.md + shards + .source/"

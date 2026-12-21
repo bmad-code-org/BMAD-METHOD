@@ -28,19 +28,34 @@ PYTHON_STEP: tuple[Path, list[str]] = (
     ROOT,
     ["uv", "run", "--frozen", "pre-commit", "run", "--all-files", "--show-diff-on-failure"],
 )
-FRESHNESS_STEP: tuple[Path, list[str]] = (
-    ROOT,
-    [
-        "uv",
-        "run",
-        "--frozen",
-        "python",
-        "tools/check_help_freshness.py",
-        "--base-ref",
-        "origin/dev",
-        "--working-tree",
-    ],
-)
+FRESHNESS_STEPS: list[tuple[Path, list[str]]] = [
+    (
+        ROOT,
+        [
+            "uv",
+            "run",
+            "--frozen",
+            "python",
+            "tools/check_help_freshness.py",
+            "--base-ref",
+            "origin/dev",
+            "--working-tree",
+        ],
+    ),
+    (
+        ROOT,
+        [
+            "uv",
+            "run",
+            "--frozen",
+            "python",
+            "tools/check_diagram_freshness.py",
+            "--base-ref",
+            "origin/dev",
+            "--working-tree",
+        ],
+    ),
+]
 SITE_STEPS: list[tuple[Path, list[str]]] = [
     (SITE, ["npm", "run", "lint"]),
     (SITE, ["npm", "run", "format:check"]),
@@ -53,9 +68,9 @@ SITE_STEPS: list[tuple[Path, list[str]]] = [
 def main() -> int:
     steps: list[tuple[Path, list[str]]] = [PYTHON_STEP]
     if has_origin_dev(ROOT):
-        steps.append(FRESHNESS_STEP)
+        steps.extend(FRESHNESS_STEPS)
     else:
-        print("note: skipping help freshness check (origin/dev has no local merge base)", flush=True)
+        print("note: skipping freshness checks (origin/dev has no local merge base)", flush=True)
     steps.extend(SITE_STEPS)
 
     for cwd, step in steps:

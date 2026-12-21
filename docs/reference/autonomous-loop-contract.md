@@ -1,28 +1,63 @@
 ---
 title: Autonomous Loop Orchestrator Contract
-description: Machine-readable contract for orchestrators invoking bmad-build-auto, including invocation inputs, tickets.py interactions, plan frontmatter, exit states, deferred findings, and patch recovery.
+description: Machine-readable contracts for orchestrators invoking bmad-agent-dev (auto mode) or legacy bmad-build-auto, including invocation inputs, tickets.py interactions, plan frontmatter, exit states, and recovery.
 sidebar:
-  order: 9
+  order: 8
 ---
 
-This page specifies the exact machine contract between an external orchestrator (such as a loop script, CI job, or supervising AI session) and `bmad-build-auto`. For the human overview and practical workflow guidance, see [Autonomous Development Loops](../build/autonomous-development-loops.md).
+This page specifies the exact machine contracts between an external orchestrator (such as a loop script, CI job, or supervising AI session) and BMad's unattended builders: **`bmad-agent-dev` (`auto` mode)** (current) and **`bmad-build-auto`** (deprecated compatibility alias). For the human overview and practical workflow guidance, see [Autonomous Development Loops](../build/autonomous-development-loops.md).
 
-## Execution Model and Prerequisites
+## `bmad-agent-dev` (`auto` Mode) Factory Contract
+
+New orchestrators should invoke `bmad-agent-dev` with `workflow.interactive=false` (or pass `auto` in the prompt). Supported `--set` overrides on `render_skill.py` are `workflow.interactive=false|true`, `workflow.orchestrator=true|false`, `workflow.review=none|low|medium|high|<custom>`, `workflow.review_model=<target>` (overridden by a level's own `model` when configured), and `workflow.commit=local|none`. Each direct `BUILD` invocation (`orchestrator=false`) executes one bounded story or request — build directly from the spec (no upfront code plan), verify, review (unless `review=none`), write a compact `<slug>-result.md` file with AC proof (ad-hoc unticketed requests with no spec, intent file, or live result skip the result file and return `"result": null`), commit task-scoped files locally (unless `commit=none` or `NO_VCS`), and exit cleanly without picking the next ticket.
+
+### Key Behavior and Checkpoints
+
+- **Review & subagent modes:** All active `[[workflow.review_levels]]` remain selectable; `review = "medium"` is the default (preflights `baseline_revision` excluding pulled-in upstream commits if merged, and scales fresh-context reviewer subagent(s) to change size, risk, and distinct subsystems — cold Pass 1 before spec/standards Pass 2). `review=high` runs 4 parallel focused reviewers (2 cold + 2 contract/verification), recall-first 3-state verification, one verified fix pass, and 1 post-fix fresh gap sweep (unresolved material `PLAUSIBLE` risks surface in `## Review` and `unverified_risks` without blocking once checks and `CONFIRMED` defects are clean; runtime-only invariants report `Cannot verify from diff`). Harnesses without nested subagents should pass `review=low` (inline two-pass review) or `review=none` (external review loop). Teams can customize levels or add new ones (such as `xhigh`) and set `review_model` or per-level `model`.
+- **Orchestrated multi-item runs (`workflow.orchestrator=true`):** Keeps parent context small at strict depth 1, maintains a compaction-safe `<stem>-result.md` / `epic-<slug>-result.md` live result file (`status: in-progress`, recording starting `baseline_revision`) for resume, blocks `hitl` tickets before dispatch, dispatches fresh `bmad-agent-dev` child workers with `workflow.interactive=false`, `workflow.orchestrator=false`, `workflow.on_complete=""`, and `workflow.review=none` (or asks children to avoid nested subagent reviews when the `none` level is disabled), runs independent DAG frontier items in isolated git worktrees with a merger subagent when `commit=local` (or runs sequentially / soft-resets merged worktrees when `commit=none`), avoids fallback wakeup timers in headless sessions, caps fix retries at 2, and runs `low` (delegated to 1 lightweight read-only subagent) / `medium` once on the integration branch or `high` per-item pre-merge + final whole-branch plus live boundary verification on the final integrated state.
+- **Safety halts & guardrails (`status: blocked`):** Halts cleanly before modifying code and emits the 5-key JSON summary whenever: (1) the current branch is `main` or `master` (even before an initial commit) without explicit caller consent, or unexpected uncommitted changes touch target files; (2) a new bug report lacks repro details or fails to reproduce on `HEAD`; (3) a spec or ticket contradiction is found before editing; or (4) an unticketed prompt is ambiguous. If a spec contradiction is discovered after edits have started, or verification checks remain red on an unresolved root cause after edits or a fix pass, the run stops, marks the work `status: blocked` (leaving attempted edits on disk without rolling them back), and emits the 5-key JSON summary. Minor local ambiguities record as `Ruling: <decision> - <why> - <cost if wrong>`.
+- **Retry after missing review.** Retain the result file and original `baseline_revision`. When only review was blocked, Amelia verifies a retained bug fix against that revision and the current code. An orchestration parent checks landed commits or retained edits and resumes unfinished work, including integration review across the original range.
+- **Verification & out-of-scope handling:** Runs `verify_commands` or the full relevant repo test suite fresh after the final edit plus live local app/UI/API/CLI boundary verification with seeded or demo data when user-visible behavior changes (recording unrun slow/external checks as `NOT VERIFIED` and in `unverified_risks`). Reports separate verified issues in the reply and any result file. Adds them to `{initiative_folder}/deferred-work.md` only on request, skipping duplicate entries.
+- **Checkpoints honored natively:**
+  - **Spec checkpoint (`plan_checkpoint`):** When `'Halt after planning.'` is explicitly passed, or when `plan_checkpoint = true` applies to an unrefined ticket (`refined: false` in `tickets.py find`) with no existing `status: ready-for-dev` result file or spec yet, Amelia writes a `status: ready-for-dev` spec/result file (preserving any traced `covers`/`invariants`/`okrs` IDs verbatim), leaves code and tests untouched, and exits cleanly. Already-refined stories (`refined: true`) and resumed `status: ready-for-dev` checkpoints proceed directly to implementation unless `'Halt after planning.'` is explicitly passed.
+  - **`done_checkpoint`:** When `tickets.toml` sets `done_checkpoint = true`, Amelia stops at `status: built` and flags the checkpoint for human sign-off.
+  - **Already `done` tickets:** Unless explicitly reopening or running a follow-up review pass, Amelia leaves code and status untouched and reports `status: blocked` (`blocked_reason`: ticket is already `done`).
+- **Terminal statuses & ticket writes:** Writes `status: ready-for-dev`, `status: built`, or `status: blocked` (with non-empty `blocked_reason`) via `tickets.py mark` (`--baseline <sha>` on `in-progress`, `--blocked "<reason>"` on `blocked`) into `<stem>-result.md` (or existing legacy `*-plan.md` on resume) on the repo store, or updates the local result frontmatter directly on tracker stores where `tickets.py mark` exits `2`, keeping ticket files immutable. `TEST` runs keep tickets read-only (never `pull` or `mark`) and always emit `"result": null` with `"status": "built | blocked"`.
+- **Result frontmatter:** `title`, `ticket`, optional `source` (input spec/intent path or URL when unticketed), `status`, `interactive` (`false`), `review` (`none | low | medium | high` or custom level code), optional `review_model` (recorded whenever a subagent reviewer target is used, including on `ready-for-dev` spec checkpoints), `baseline_revision` (full `HEAD` SHA or `NO_VCS`, preserved on resume), and `blocked_reason` when blocked. Completed build bodies record `## Verification & AC Proof` and (unless `review=none`) `## Review`; `ready-for-dev` checkpoints record specification sections instead.
+- **Machine summary.** `BUILD`, `ORCHESTRATE`, `DEBUG`, `REFACTOR` and `TEST` close every halt, checkpoint and completion with one fenced `json` block. Include changed code, tests and tracked docs in `changed_files`, including `deferred-work.md` when tracked and modified. Omit result files.
+
+```json
+{
+  "result": "<result file path or null>",
+  "status": "ready-for-dev | built | blocked",
+  "changed_files": ["<repo-relative path>"],
+  "blocked_reason": "<reason or null>",
+  "unverified_risks": ["<risk or NOT VERIFIED suite>"]
+}
+```
+
+---
+
+## Legacy `bmad-build-auto` Contract
+
+The sections below document the deprecated `bmad-build-auto` compatibility contract preserved for existing `bmad-loop` and custom orchestrator integrations.
+
+### Execution Model and Prerequisites
 
 `bmad-build-auto` executes exactly one unattended implementation iteration per invocation: clarify and route, plan, implement, review, and write a terminal status. It never picks the next ticket, iterates over a backlog, coordinates across epics, or runs retrospectives.
 
-### Mandatory Subagent Rule
+#### Mandatory Subagent Rule
 
 `bmad-build-auto` requires blocking subagent execution. If the host cannot launch subagents, the workflow halts immediately with `status: blocked` and blocking condition `no subagents`. Every step's subagents must run as blocking calls awaited in the same turn, never detached or backgrounded, because unattended invocations have no event loop to resume a yielded turn.
 
-### Version Control and `NO_VCS`
+#### Version Control and `NO_VCS`
 
 Version control is recommended but optional:
 
 - With VCS present, before code changes start, the working tree must be clean, the active branch must fit the intent (for a ticket from the tree, judged against the epic rather than the individual story), and repository metadata must be writable (`git add --refresh -- .`). On failure, the run halts `blocked` (`version-control metadata not writable`, dirty tree, or branch mismatch). At completion, `bmad-build-auto` commits remaining reviewed-diff files locally, never pushes, and verifies a clean working copy (halting `blocked` with `finalization left repository dirty` if anything remains dirty).
 - Without VCS, `baseline_revision` is recorded as `NO_VCS`, VCS clean-tree and commit steps are skipped, and final status is written directly to the plan frontmatter.
 
-## Invocation Contract
+### Invocation Contract
 
 One invocation accepts exactly one of four input shapes:
 
@@ -33,7 +68,7 @@ One invocation accepts exactly one of four input shapes:
 | Intent file path | A path to an unformatted intent file. |
 | Free-form change request | A bounded task description; if insufficient to determine what to build, the run halts `blocked` with `unclear intent`. |
 
-### Ticket Tree Interactions (`tickets.py`)
+#### Ticket Tree Interactions (`tickets.py`)
 
 `bmad-build-auto` reads the ticket tree strictly through `_bmad/method/scripts/tickets.py`:
 
@@ -46,7 +81,7 @@ One invocation accepts exactly one of four input shapes:
 | Status writes | Build Auto never moves a ticket to `done`. Only its HALT protocol calls `tickets.py mark <ticket_args> blocked --blocked <reason>` on the repo store. On tracker stores (where `tickets.py mark` exits with code `2`), status transitions on the tracker happen through Sofia (`bmad-agent-po`). |
 | Checkpoints (`plan_checkpoint` and `done_checkpoint`) | Build Auto ignores both entry fields; the orchestrator enforces them. To honor `plan_checkpoint` on a refined story (`refined: true`), require human approval of the story file before dispatch; on an unrefined entry, include `Halt after planning.` in the invocation prompt so the run stops at `ready-for-dev`, then re-dispatch after human approval. To honor `done_checkpoint`, pause after `built` until a human approves continuing. |
 
-## Resume Routing Table
+### Resume Routing Table
 
 When invoked with an existing plan path or a ticket whose plan file already exists, step 1 routes immediately from the plan's frontmatter `status`:
 
@@ -61,11 +96,11 @@ When invoked with an existing plan path or a ticket whose plan file already exis
 | `blocked` | Halts immediately with `blocked plan supplied` (writes nothing, preserving original `blocked_reason`) |
 | `dropped` | Halts immediately with `dropped plan supplied` (writes nothing, preserving `dropped`) |
 
-## Plan Artifact Schema
+### Plan Artifact Schema
 
 For a ticket from the tree, the plan lives at the `plan` path returned by `tickets.py find` (`<type>-<slug>-plan.md` inside the epic's `tickets/` folder or `backlog/`, with `-<id>` after the slug when another ticket's file or plan already holds that name). For standalone work, it lives at `{output_folder}/{active_initiative}/plan-<slug>.md` (or `{output_folder}/plan-<slug>.md` when no initiative is active).
 
-### Frontmatter Keys
+#### Frontmatter Keys
 
 | Key | Type / Values | Meaning |
 | --- | --- | --- |
@@ -86,11 +121,11 @@ For a ticket from the tree, the plan lives at the `plan` path returned by `ticke
 | `deferred` | YAML list of mappings | Append-only deferred review findings (see [Deferred Findings Schema](#deferred-findings-schema)) |
 | `assignee`, `blocked_at`, `blocked_reason` | Strings | Optional ownership and block metadata written by `tickets.py mark` |
 
-### Immutable `<intent-contract>` Block
+#### Immutable `<intent-contract>` Block
 
 Every plan encloses its settled intent in `<intent-contract> ... </intent-contract>` containing `## Intent` (`Traces` copying verbatim `REQ`/`CAP`/`FR`/`R<n>`, `INV`, and `OKR` IDs from the ticket, plus `Problem` and `Approach`), and on `full` routes `## Boundaries & Constraints` (`Always` carrying binding `INV-N` IDs and rules, `Never`) and `## I/O & Edge-Case Matrix` (with a traced `ID` column). During review repair loopbacks (`bad_plan`), the workflow may amend `## Code Map`, `## Tasks & Acceptance` (which holds flat atomic EARS `**Acceptance Criteria:**` on `full` routes while reading legacy Given/When/Then stories cleanly), and `## Design Notes` outside `<intent-contract>` (recording each amendment in `## Plan Change Log`), but it never modifies content inside `<intent-contract>`. Any defect whose root cause lies inside `<intent-contract>` halts as `intent gap`.
 
-### `## Auto Run Result` Section
+#### `## Auto Run Result` Section
 
 At completion or halt on an existing plan (except `blocked plan supplied` and `dropped plan supplied`, which write nothing), `bmad-build-auto` writes or updates `## Auto Run Result` and verifies it on disk before committing or halting. On an early halt before implementation, only `Status`, `Blocking condition`, and any run details gathered so far are recorded. Full runs contain:
 
@@ -104,7 +139,7 @@ At completion or halt on an existing plan (except `blocked plan supplied` and `d
 - Verification performed (command outcomes or manual inspection notes)
 - Residual risks, including execution tasks left unticked (or blocking details on `blocked`)
 
-### Fallback Result Artifact
+#### Fallback Result Artifact
 
 If a run halts before a valid `plan_file` exists and either no ticket was resolved or `tickets.py mark` failed, the workflow writes a fallback artifact at `{output_folder}/{active_initiative}/bmad-build-auto-result-<slug-or-timestamp>.md` (or in `{output_folder}/` when no initiative is active):
 
@@ -119,7 +154,7 @@ Status: blocked
 Blocking condition: unclear intent
 ```
 
-## Exit States and Blocking Conditions
+### Exit States and Blocking Conditions
 
 Every invocation terminates cleanly in one of four terminal plan statuses:
 
@@ -150,7 +185,7 @@ Standard blocking conditions recorded in `blocked_reason` and `## Auto Run Resul
 - `blocked plan supplied`
 - `dropped plan supplied`
 
-## Deferred Findings Schema
+### Deferred Findings Schema
 
 Real pre-existing issues outside the current change, agent-context file edits (`AGENTS.md`, `CLAUDE.md`), and `maybe-false` findings whose true severity would be `medium` or `high` are appended to the single `deferred:` YAML list in plan frontmatter (free-form values serialized as YAML block scalars):
 
@@ -172,7 +207,7 @@ deferred:
 
 `deferred:` is a machine-readable output, not a backlog. The orchestrator decides whether to file tickets, deduplicate across runs, or ignore entries.
 
-## `intent gap` Patch Recovery
+### `intent gap` Patch Recovery
 
 When Step 4 review halts on `intent gap`:
 
@@ -184,7 +219,7 @@ When Step 4 review halts on `intent gap`:
 
 To retry any other `blocked` ticket after fixing its cause, run `tickets.py mark <ref> <resume-status>` (or delete a frontmatter-only stub plan to start fresh).
 
-## Orchestrator Responsibilities
+### Orchestrator Responsibilities
 
 - Dispatch one ticket (`ticket <ref>`) or one bounded intent per invocation.
 - Pass the same ticket ref (or standalone plan path) on resume so halts update `blocked_reason` on the same plan.

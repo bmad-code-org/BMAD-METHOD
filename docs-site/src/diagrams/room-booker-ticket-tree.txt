@@ -1,0 +1,19 @@
+Diagram: The room booker's check-in feature as a ticket tree
+
+Initiative (spec for the whole feature):
+- Check in or lose the room
+
+Epics and stories (in build order):
+
+1. Epic 1: Door check-in (built and deployed together)
+   - 1.1 Show each room on its tablet [hitl: a person does part of it]
+   - 1.2 Check in at the door
+   - 1.3 Show the day's bookings
+
+2. Epic 2: Free no-show rooms (built and deployed together)
+   - 2.1 Start the no-show timer
+   - 2.2 Free it after the window
+   - 2.3 Keep the rest of a series
+
+Dependencies:
+- Story 2.1 (Start the no-show timer) runs after Story 1.2 (Check in at the door)

@@ -1,0 +1,12 @@
+Diagram: The eval loop
+
+Main flow:
+1. Cases
+2. Run: with and without the skill (skill vs. bare model)
+3. Grade: and read the transcripts
+4. Passes? (decision gate)
+
+Decision outcomes from Passes?:
+- agreed bar or stop -> Done
+- no -> Change one thing (test one change) -> (run again) -> Run
+- behind the bare model -> Reassess value (check effort and risks)

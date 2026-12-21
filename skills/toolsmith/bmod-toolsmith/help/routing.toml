@@ -1,23 +1,23 @@
 [module]
-role = "Authoring, reviewing, cutting, packaging, migrating, and evaluating skills, agents, and modules."
-not_for = "App code implementation (bmad-build) or non-repeating one-off asks."
+role = "Build, maintain and test skills, agents, templates and BMods."
+not_for = "App code implementation (bmad-agent-dev) or non-repeating one-off asks."
 rules = [
-  "Route skill/agent/module create, edit, cut, review, convert, package, validate, or migrate to bmad-toolsmith.",
-  "Recommend bmad-eval directly only when a skill and cases already exist.",
-  "Route standalone templates to bmad-facilitate and overrides to bmad-customize.",
+  "Author, review, package or migrate with bmad-toolsmith.",
+  "Test skills or overrides with bmad-eval.",
+  "New templates via bmad-toolsmith, extensions via bmad-customize, filling via bmad-facilitate.",
 ]
 
 [[routes]]
 kind = "intent"
-when = "Build, edit, cut, review, convert, package, validate, or migrate a skill/agent/v6 module"
-recommend = "bmad-toolsmith"
-alt = ["bmad-eval (trigger eval)", "bmad setup <code> (post-package/migrate)"]
-why = "Runs discovery/modes, quality lenses, and manifest validators."
+when = "Edit skill source vs override installed skill vs fill template"
+recommend = "bmad-toolsmith | bmad-customize | bmad-facilitate"
+alt = ["bmad setup <code>"]
+why = "Source changes vs _bmad/custom overrides vs coached doc."
 topic = "toolsmith/shapes"
 
 [[routes]]
 kind = "intent"
-when = "Run baseline, variant, quality, trigger, or matrix evals"
+when = "Compare overrides, rules or defaults"
 recommend = "bmad-eval"
-why = "Clean-room CLI harness benchmarks."
+why = "Inspect and compare before editing."
 topic = "bmad-eval/evals"

@@ -5,6 +5,8 @@ description: Test a half-formed idea in a questioning conversation, with differe
 
 # BMad Forge Idea
 
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 ## Overview
 
 Take a half-formed idea and pressure-test it in conversation, while changing your mind is still cheap, until it becomes something the user can act on with conviction or reject. The main risk is what the user has not examined yet: unchecked assumptions and unresolved decisions usually become more expensive problems later.
@@ -112,6 +114,8 @@ Resolve the available persona pool once, as soon as the goal is known:
 `uv run "{skill-root}/scripts/resolve_personas.py" --project-root "{project-root}" --skill "{skill-root}"`
 The script returns installed BMad agents (`agents`), user-defined personas (`members`), and saved parties (`parties`). Parties may include a `scene`; some are open-cast. This gives you the same roster information as `bmad-party-mode` without invoking it.
 
+When speakers take turns, label each with their roster icon and name, or just their name for invented voices. Show the workflow icon once per message.
+
 Each turn uses two voices:
 - **One available persona** — choose an installed agent or user-defined persona whose expertise fits the current branch. Vary this voice every few turns; do not let one voice dominate. If the user names a specific persona, use it. If the user calls a saved party, use the whole party and its scene. If the user asks to go one-on-one, use only the requested persona. If no pool is available, generate this voice yourself.
 - **One generated persona** — create a fresh outside voice, such as a competitor, buyer, finance reviewer, domain expert, or critic. Give it a name and enough characterization to keep its viewpoint distinct.
@@ -124,7 +128,7 @@ Voice the personas yourself by default. Spawn separate agents only when a branch
 
 The session can end in three valid states:
 
-- **Hardened** — the idea is stronger and specific enough to use. Tighten the session's file into the forged idea and set `status: hardened`: cut the Open section and every bullet that does not matter downstream. Keep it extremely short: only the decisions, rejected options, and reasons that matter downstream, in the user's meaning. Do not write a prose summary, template, or conversation recap. If it reads like a document, it is too long. If planning or dev skills are installed (`bmad-agent-po`, `bmad-agent-pm`, `bmad-agent-analyst`, `bmad-build`), offer the file as their input — to Sofia, the Product Owner, as what she writes the initiative's requirements from; if none are, the file stands on its own — never treat a missing skill as an error.
+- **Hardened** — the idea is stronger and specific enough to use. Tighten the session's file into the forged idea and set `status: hardened`: cut the Open section and every bullet that does not matter downstream. Keep it extremely short: only the decisions, rejected options, and reasons that matter downstream, in the user's meaning. Do not write a prose summary, template, or conversation recap. If it reads like a document, it is too long. If downstream planning or implementation skills are installed, offer the file as their input (or suggest the `bmad` skill to pick the next step); if none are, the file stands on its own — never treat a missing skill as an error.
 - **Killed** — the idea does not hold up. Say so plainly, record why under Rejected and set `status: killed`. Finding that out early is a valid outcome.
 - **Clearer** — the user understands the idea better, but there is no hardened idea to hand off. Leave the file as the record and set `status: clarified`.
 

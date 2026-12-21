@@ -26,7 +26,7 @@ updated: ""
 
 <!-- done when: A builder with only this file knows what to build, where, on what, and what it must show; the result that would drop the idea is written down; and no open question would stop the build. -->
 
-<!-- next: Once `status` is `final`, ask whether to build now. On yes, invoke `bmad-build-auto` with this file's path and the review depth the Build section names; it stops on a dirty working tree or a branch that does not fit, so check both first and offer to commit this run or make a branch. When it reports back, ask the user to decide on purpose whether to throw the prototype away, keep it or drop the idea, and write Outcome through an Update. A prototype they like comes back to John, who plans it through the full BMad or `bmad-build` process, so it is hardened with planned quality and testing; the `bmad` skill gives the route from there. -->
+<!-- next: Once `status` is `final`, ask whether to build now. On yes, check the working tree first — if it is dirty, offer to commit or stash existing changes (and optionally create a branch) and resolve that choice before invoking `bmad-agent-dev` in `auto` mode with this file's path and the review depth the Build section names, so unrelated edits are not swept into the prototype build. When it reports back, ask the user to decide on purpose whether to throw the prototype away, keep it or drop the idea, and write Outcome through an Update. A prototype they like comes back to John, who plans it through the full BMad or `bmad-agent-dev` process, so it is hardened with planned quality and testing; the `bmad` skill gives the route from there. -->
 
 # {title}
 
@@ -58,7 +58,7 @@ updated: ""
 <!-- include when: the conversation settled something the sections above do not. One line per decision with its reason, not a transcript. -->
 
 ## Build
-<!-- Opens by saying this is a prototype, to build autonomously with `bmad-build-auto` once the user agrees, stopping as little as possible. Then what it may fake or skip, and the review depth: `none` for a throwaway, `quick` otherwise. -->
+<!-- Opens by saying this is a prototype, to build autonomously with `bmad-agent-dev` (`auto` mode) once the user agrees, stopping as little as possible. Then what it may fake or skip, and the review depth: `none` for a throwaway, `quick` otherwise. -->
 
 ## Outcome
 <!-- include when: the prototype has run; written through an Update. The verdict first (proven, disproven or conditional), what it taught, what was faked, the decision to keep, throw away or drop, and a line that the prototype's effort is not an estimate of the real build. -->

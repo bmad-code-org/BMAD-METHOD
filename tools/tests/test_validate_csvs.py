@@ -81,6 +81,31 @@ class TestValidateCsvs(unittest.TestCase):
             # Strict CLI exits 1 on directory containing invalid CSVs.
             self.assertEqual(validator.main(["--root", str(root), "--strict"]), 1)
 
+    def test_bom_prefixed_csv_is_validated_like_plain_utf8(self) -> None:
+        # The runtime catalog readers decode with utf-8-sig, so a BOM-prefixed catalog is
+        # valid input. The validator must apply every check to it instead of skipping some.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bom = b"\xef\xbb\xbf"
+
+            dup_key = root / "methods.csv"
+            dup_key.write_bytes(bom + b"name,val\nAlpha,1\nAlpha,2\n")
+            self.assertTrue(any("duplicate 'name'" in f for f in validator.validate_csv_file(dup_key, "methods.csv")))
+
+            catalog = root / "doc-templates" / "methods-bom.csv"
+            catalog.parent.mkdir(parents=True)
+            catalog.write_bytes(bom + b'category,name,key_questions\nsec,Injection,"Q1|Q2"\n')
+            self.assertEqual(validator.validate_csv_file(catalog, "doc-templates/methods-bom.csv"), [])
+
+    def test_bom_prefixed_csv_keeps_reporting_real_problems(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_catalog = Path(tmp) / "doc-templates" / "methods-bad.csv"
+            bad_catalog.parent.mkdir(parents=True)
+            bad_catalog.write_bytes(b'\xef\xbb\xbfcategory,name,key_questions\nsec,Foo,"Q1||Q2"\n')
+            findings = validator.validate_csv_file(bad_catalog, "doc-templates/methods-bad.csv")
+            self.assertTrue(any("empty question segment" in f for f in findings))
+            self.assertFalse(any("missing required method catalog column" in f for f in findings))
+
 
 if __name__ == "__main__":
     unittest.main()

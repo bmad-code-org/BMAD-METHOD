@@ -4,26 +4,26 @@ not_for = "Creative writing/talks (creative), startup finance (founder), or skil
 status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status'
 docs_url = "https://docs.bmad-method.org/"
 rules = [
-  "Initiatives write to {output_folder}/{active_initiative}/ (or {output_folder}/ if unset).",
+  "Initiatives write to {output_folder}/{active_initiative}/ (else {output_folder}/).",
   "Lowest altitude holding blast radius; session count never forces an epic.",
   "Fresh chat per specialist: Sofia never runs John/Sally/Winston inline.",
-  "Recommend across all installed modules/custom templates; state gaps plainly.",
-  "Stop when intent, checks, and review findings settle — not every skill.",
+  "Recommend across installed modules/custom templates; state gaps plainly.",
+  "Stop when intent, checks, and review settle — not every skill.",
 ]
 
 [[routes]]
 kind = "entry"
 when = "Typo, config tweak, or line edit"
 recommend = "Direct edit (no skill)"
-why = "Skip skill overhead for trivial bounded edits."
+why = "Skip skill overhead."
 
 [[routes]]
 kind = "entry"
-when = "1 bounded story (even 2+ sessions)"
-recommend = "bmad-build"
+when = "Story, feature, bugfix, refactor, debug, test or address PR comments"
+recommend = "bmad-agent-dev"
 alt = ["bmad-agent-po (backlog/)"]
-why = "60s preamble + 1-line check; promote on cross-epic coupling."
-topic = "method/altitudes"
+why = "Quick spec, build, verify, review (auto/orchestrate)."
+topic = "method/implementation-skills"
 
 [[routes]]
 kind = "entry"
@@ -69,7 +69,7 @@ kind = "state"
 when = "Epic refined: false (Epic Inception)"
 recommend = "bmad-agent-pm (prd-epic)"
 alt = ["bmad-agent-po", "bmad-agent-ux-designer (ux-epic)", "bmad-agent-architect (arch-epic)"]
-why = "PM/Design/Eng alignment handoff before slicing."
+why = "PM/Design/Eng alignment before slicing."
 topic = "method/epic-sizing-and-inception"
 
 [[routes]]
@@ -82,34 +82,48 @@ topic = "method/ticketing-and-epics"
 [[routes]]
 kind = "state"
 when = "Refined/ready stories exist"
-recommend = "bmad-build"
-why = "Fresh chat per story covering every AC."
+recommend = "bmad-agent-dev"
+why = "Fresh chat per story or ORCHESTRATE epic."
 topic = "method/implementation-skills"
 
 [[routes]]
 kind = "state"
 when = "Blocked ticket or requirement pivot"
 recommend = "bmad-agent-po (REPLAN)"
-why = "Single front door: maps cross-epic/companion blast radius, routes only invalidated PRD/UX/arch updates (John/Sally/Winston), then re-slices unstarted work."
+why = "Maps blast radius, routes invalidated PRD/UX/arch updates (John/Sally/Winston), and re-slices unstarted work."
 topic = "method/working-in-an-organization"
 
 [[routes]]
 kind = "state"
 when = "All epic stories built, done, or dropped"
 recommend = "bmad-retrospective"
-why = "Whole-epic diff check against Done when, then Sofia (bmad-agent-po) closes the epic."
+why = "Improve checks and rules, record a verdict, then Sofia closes the epic."
 topic = "method/validation-skills"
+
+[[routes]]
+kind = "intent"
+when = "Review PRs or changes, audit existing code"
+recommend = "bmad-code-review"
+why = "Verify issues and offer fixes."
+topic = "method/review-choices"
 
 [[routes]]
 kind = "intent"
 when = "UX-first strategy, brand kit, website, UI audit, or Figma/Stitch/Claude Design"
 recommend = "bmad-agent-ux-designer"
-why = "Standalone UX templates need no active initiative; feeds Sofia/Amelia when ready."
+why = "Standalone UX templates; feeds Sofia/Amelia when ready."
 topic = "bmad-agent-ux-designer/ux-designer"
+
+[[routes]]
+kind = "intent"
+when = "Repo docs for agents (AGENTS.md, CONTRIBUTING.md, REVIEW.md)"
+recommend = "bmad-project-context"
+why = "Lean trigger-gated index to repo standards & gates."
+topic = "method/preparing-a-repo-for-agents"
 
 [[routes]]
 kind = "intent"
 when = "v6 project (epics.md, sprint-status.yaml) or pre-tickets/"
 recommend = "bmad migrate method"
-why = "Upgrades v6/legacy artifacts into v7 ticket tree."
+why = "Upgrades v6 artifacts into v7 ticket tree."
 topic = "method/v6-to-v7"

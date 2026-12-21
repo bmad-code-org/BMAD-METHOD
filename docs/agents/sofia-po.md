@@ -11,7 +11,7 @@ Call Sofia with `/bmad-agent-po` in tools that support slash commands (such as C
 
 ## Sofia or Straight to Building?
 
-If you are unsure whether to start with Sofia or jump straight into coding with [Amelia](amelia-dev.md) (`bmad-build`), use this rule:
+If you are unsure whether to start with Sofia or jump straight into coding with [Amelia](amelia-dev.md) (`bmad-agent-dev`), use this rule:
 
 - Go straight to building when you want one clear change you can verify end to end, even if it takes more than one session, such as a bug fix, a new helper, or a single self-contained feature.
 - Start with Sofia when the work has multiple parts that depend on each other, needs designs or technical decisions attached so builds stay consistent, or involves a team tracking progress on a board.
@@ -26,11 +26,11 @@ Give Sofia rough notes, meeting takeaways, a product brief, a PRD, or designs. S
 
 ### Break big goals into buildable steps (and run epic inception)
 
-Sofia slices larger goals into thin epic outlines in build order so you do not over-plan work that is weeks away. Right before you start building an epic, she runs **epic inception**: she checks whether that epic needs a focused epic PRD from John or epic-level designs from Sally and Winston, slices the epic into right-sized stories that deliver real verifiable outcomes, checks that nothing is missing, circular, or out of order, and writes each story's full refined story file with acceptance criteria once you approve.
+Sofia slices larger goals into thin epic outlines in build order so you do not over-plan work that is weeks away. Right before you start building an epic, she runs **epic inception**: she reads live code alongside `GLOSSARY.md` and `docs/adr/` when present (flagging conflicts before slicing), checks whether that epic needs a focused epic PRD from John or epic-level designs from Sally and Winston, slices the epic into right-sized stories (using expand–contract slices for wide migrations) that deliver real verifiable outcomes, checks that nothing is missing, circular, or out of order, and writes each story's full refined story file with acceptance criteria once you approve.
 
 ### Prepare clear instructions and attach designs
 
-For each story, Sofia writes clear acceptance criteria in plain language (concrete checks that prove the work is complete, including how you will measure whether it worked) and links any finished UX designs or architecture notes so coding agents read the right context automatically.
+For each story, Sofia writes clear acceptance criteria in plain language (concrete checks that prove the work is complete, including live runtime checks and how you will measure whether it worked) and links any finished UX designs or architecture notes so coding agents read the right context automatically. When filing a bug ticket, she validates the defect on `HEAD` first (creating nothing if expected behavior already holds, or asking whether to gather more details or file `refined: false` with attempted checks when it cannot yet be reproduced locally; reproduction stays required before `refined: true`).
 
 ### Track progress and tell you what is next
 
@@ -64,7 +64,7 @@ Sofia sits at the hub of a multi-part project, but she keeps her own lane clean 
 
 - When slicing reveals open product questions, missing screen designs, or unsettled technical choices, Sofia stops and points you to a fresh chat with [John](john-pm.md), [Sally](sally-ux-designer.md), or [Winston](winston-architect.md) along with the exact ticket path and questions to resolve.
 - Once their documents are ready, bring them back to Sofia so she attaches them to the ticket tree and every coding session reads the settled contracts.
-- When stories are refined and ready to build, hand them to [Amelia](amelia-dev.md) or run `bmad-build` directly; after an epic finishes and Amelia runs its retrospective, come back to Sofia to close the epic.
+- When stories are refined and ready to build, hand them to [Amelia](amelia-dev.md) (`bmad-agent-dev`); after an epic finishes and Amelia runs its retrospective, come back to Sofia to close the epic.
 
 See [Write and Slice the Initiative](../plan/write-and-slice-the-initiative.md), [Plan an Epic's Stories](../plan/plan-an-epics-stories.md), and [Set Up the Ticket Tree](../plan/set-up-the-ticket-tree.md) for step-by-step guides.
 

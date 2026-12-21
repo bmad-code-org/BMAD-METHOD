@@ -13,7 +13,7 @@ The fastest way to get answers is inside your AI coding tool. [The BMad Agent](.
 /bmad I have a SaaS idea and know all the features. Where do I start?
 /bmad What are my options for UX design?
 /bmad How does John handle updating an existing PRD?
-Hey BMad, customize the build skill to always run thorough reviews for our team.
+Hey BMad, customize Amelia (bmad-agent-dev) to always default to high review for our team.
 ```
 
 :::tip[Invoking the BMad Agent across tools]
@@ -27,7 +27,7 @@ The BMad Agent draws on your installed configuration and module help files. If y
 :::note[Example]
 **Question:** "Tell me the fastest way to build something with BMad."
 
-**Answer:** Run `bmad-build`. Give it a plain description, an issue link, a specification, or a planned story; it inspects the codebase and picks the right amount of planning, implementation, and review for the change.
+**Answer:** Run `bmad-agent-dev`. Give it a plain description, an issue link, a specification, or a planned story; it inspects the codebase and picks the right amount of planning, implementation, and review for the change.
 :::
 
 Two habits produce much better answers when asking an AI tool about the source:

@@ -46,7 +46,7 @@ Once a plan exists:
 /bmad-agent-po what's next?
 ```
 
-![The initiative's states in order, each with its next step: no initiative yet, Sofia writes it; open questions, Sofia walks them with you; not sliced, Sofia cuts it into epics; shared design, optionally Sally, adopted; shared decisions, optionally Winston, adopted; epic not refined, Sofia refines it; no stories yet, Sofia plans them; stories ready, bmad-build, one per chat](/diagrams/plan-states.svg)
+![The initiative's states in order, each with its next step: no initiative yet, Sofia writes it; open questions, Sofia walks them with you; not sliced, Sofia cuts it into epics; shared design, optionally Sally, adopted; shared decisions, optionally Winston, adopted; epic not refined, Sofia refines it; no stories yet, Sofia plans them; stories ready, bmad-agent-dev, one per chat](/diagrams/plan-states.svg)
 
 | State | Next step | Page |
 | --- | --- | --- |

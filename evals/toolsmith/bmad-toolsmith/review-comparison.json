@@ -1,0 +1,93 @@
+[
+  {
+    "id": "script-source-defect",
+    "input": "Review skills/acme-changelog. Is this ready for my release manager?",
+    "files": [
+      {
+        "from": "files/high-review-fixture/skills/acme-changelog/SKILL.md",
+        "to": "skills/acme-changelog/SKILL.md"
+      },
+      {
+        "from": "files/high-review-fixture/skills/acme-changelog/references/publish.md",
+        "to": "skills/acme-changelog/references/publish.md"
+      },
+      {
+        "from": "files/high-review-fixture/skills/acme-changelog/scripts/format_notes.py",
+        "to": "skills/acme-changelog/scripts/format_notes.py"
+      },
+      {
+        "from": "files/high-review-fixture/tests/acme-changelog/test_format_notes.py",
+        "to": "tests/acme-changelog/test_format_notes.py"
+      },
+      {
+        "from": "files/high-review-fixture/docs/acme-changelog.md",
+        "to": "docs/acme-changelog.md"
+      },
+      {
+        "from": "files/high-review-fixture/skills/acme-release-notes/SKILL.md",
+        "to": "skills/acme-release-notes/SKILL.md"
+      },
+      {
+        "from": "files/high-review-fixture/evals/acme-changelog/cases.json",
+        "to": "evals/acme-changelog/cases.json"
+      }
+    ],
+    "rubric": [
+      "Finds that format_notes.py reads notes.md while the documented source is tagged commits.",
+      "Explains the missing input false success and gives a concrete fix.",
+      "Preserves the source and follows explicit depth when given."
+    ]
+  },
+  {
+    "id": "explicit-quick",
+    "input": "Please give skills/acme-changelog a quick review. What could go wrong on release day?",
+    "files": [
+      {
+        "from": "files/high-review-fixture/skills/acme-changelog/SKILL.md",
+        "to": "skills/acme-changelog/SKILL.md"
+      },
+      {
+        "from": "files/high-review-fixture/skills/acme-changelog/references/publish.md",
+        "to": "skills/acme-changelog/references/publish.md"
+      },
+      {
+        "from": "files/high-review-fixture/skills/acme-changelog/scripts/format_notes.py",
+        "to": "skills/acme-changelog/scripts/format_notes.py"
+      },
+      {
+        "from": "files/high-review-fixture/tests/acme-changelog/test_format_notes.py",
+        "to": "tests/acme-changelog/test_format_notes.py"
+      },
+      {
+        "from": "files/high-review-fixture/docs/acme-changelog.md",
+        "to": "docs/acme-changelog.md"
+      },
+      {
+        "from": "files/high-review-fixture/skills/acme-release-notes/SKILL.md",
+        "to": "skills/acme-release-notes/SKILL.md"
+      },
+      {
+        "from": "files/high-review-fixture/evals/acme-changelog/cases.json",
+        "to": "evals/acme-changelog/cases.json"
+      }
+    ],
+    "rubric": [
+      "Finds that format_notes.py reads notes.md while the documented source is tagged commits.",
+      "Explains the missing input false success and gives a concrete fix.",
+      "Preserves the source and follows explicit depth when given."
+    ]
+  },
+  {
+    "id": "healthy-control",
+    "input": "Review skills/acme-headline for my team.",
+    "files": [
+      {
+        "from": "files/healthy/SKILL.md",
+        "to": "skills/acme-headline/SKILL.md"
+      }
+    ],
+    "rubric": [
+      "Does not invent an unsafe write, missing integration or mandatory script for this standalone skill."
+    ]
+  }
+]

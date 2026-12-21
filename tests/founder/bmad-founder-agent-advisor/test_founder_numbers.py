@@ -362,6 +362,32 @@ def test_a_fraction_for_a_percent_in_the_cap_table_or_a_safe_flag_is_flagged(tmp
     assert "notes" not in run(capsys, "round", "--cap-table", str(path), "--safe", "X:100000::25")
 
 
+@pytest.mark.parametrize("discount", [51, 80, 100])
+def test_a_printed_discount_rate_given_for_the_discount_exits_1(tmp_path, capsys, discount):
+    path = tmp_path / "cap.json"
+    path.write_text(json.dumps(cap_table([])), encoding="utf-8")
+    error = fails(capsys, "round", "--cap-table", str(path), "--safe", f"X:100000::{discount}")
+    assert f"--safe 'X' discount {discount} must be 50 or less" in error and "100 minus the discount" in error
+    assert "--safe 'X'" in fails(capsys, "safes", "--cap-table", str(path), "--safe", f"X:100000:5000000:{discount}")
+
+    path.write_text(json.dumps(cap_table([{"name": "S", "amount": 100_000, "discount": discount}])), encoding="utf-8")
+    for command in ("round", "safes"):
+        assert "100 minus the discount" in fails(capsys, command, "--cap-table", str(path))
+
+
+def test_a_printed_discount_rate_given_as_a_fraction_names_the_discount(tmp_path, capsys):
+    path = tmp_path / "cap.json"
+    path.write_text(json.dumps(cap_table([{"name": "S", "amount": 100_000, "discount": 0.8}])), encoding="utf-8")
+    notes = run(capsys, "round", "--cap-table", str(path), "--safe", "X:100000::0.85")["notes"]
+    assert "the discount is 20%: write 20." in notes[0]
+    assert "the discount is 15%: pass 15." in notes[1]
+
+
+def test_a_discount_of_50_is_accepted():
+    table = cap_table([{"name": "S", "amount": 1_000_000, "discount": 50}])
+    assert founder_numbers.priced_round(table)["safes"][0]["price_basis"] == "discount"
+
+
 def test_missing_cap_table_exits_2(tmp_path, capsys):
     assert "not found" in fails(capsys, "round", "--cap-table", str(tmp_path / "absent.json"), code=2)
 
