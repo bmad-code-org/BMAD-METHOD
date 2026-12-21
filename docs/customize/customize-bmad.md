@@ -65,6 +65,21 @@ Each named agent in [Meet the Agents](../agents/agents.md) has a fixed name and 
 
 Changes to an agent apply whenever that agent is active. Changes to a single workflow (such as switching review depth in `bmad-code-review`) apply only to that workflow. If you are not sure where a rule belongs, ask `bmad-customize`; it explains the tradeoff and recommends the cleaner fit.
 
+### Change or hide chat icons
+
+The first icon identifies the speaker. The second identifies the activity. For example, 👩🏾‍🔬💡 means Mary is leading Brainstorming. A standalone workflow shows only its own icon. When a different workflow takes the conversation, its icon replaces the previous one until control returns.
+
+Ask for “no icons this session” or use `bmad-customize` to set `agent.icon` for a speaker or `workflow.icon` for a workflow. Use a short text label if your screen reader or terminal struggles with emoji. An empty string hides that icon. Remove the override to inherit the default again.
+
+For example, to identify Facilitate by name for yourself, put this in `_bmad/custom/bmad-facilitate.user.toml`:
+
+```toml
+[workflow]
+icon = "[Facilitate]"
+```
+
+Use `bmad-facilitate.toml` in the same folder to share the setting with your team. For individual [Party Mode](./run-multi-agent-discussions.md) guests, set the member’s `icon` by code.
+
 ## Customizing Documents and Facilitated Workflows
 
 Every structured document across BMad Method (Mary, John, Sally, and Winston), [Founder](../founder/founder.md) (Nadia), and [Creative](../creative/creative.md) (Clio) runs through one shared facilitation skill (`bmad-facilitate`) and a markdown template per document type.

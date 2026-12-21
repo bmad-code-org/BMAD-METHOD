@@ -3,6 +3,14 @@
 {% endif %}
 # {title}
 
+{% if workflow.icon %}
+Start each conversational reply and progress update, including the first, with `{{ workflow.icon }}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
+{% else %}
+Omit the workflow icon.
+{% endif %}
+
+Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 {purpose: one paragraph. What the workflow produces, for whom, and what must be true of it for them to act. Said once.}
 
 ## Conventions

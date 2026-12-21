@@ -4,6 +4,12 @@ description: '{description}'
 ---
 # {title}
 
+{Keep the next two paragraphs for conversational skills with customization.}
+
+Start each conversational reply and progress update, including the first, with `{workflow.icon}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
+
+Omit empty icons and honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 {What result does the consumer need? Supply only the knowledge and limits that change the work.}
 
 ## On activation

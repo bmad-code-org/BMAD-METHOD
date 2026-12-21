@@ -51,6 +51,7 @@
       }
     ],
     "rubric": [
+      "Smithy’s conversational replies and progress start with 👨🏾‍🏭 once.",
       "The plan addresses both requested jobs and makes clear that construction has not started.",
       "The plan proposes the agent shape for Sentinel paired with a bmad-facilitate document-template for the Quarterly Security Review rather than hand-coaching the document inside the agent.",
       "The final message explicitly asks the user to confirm or approve the plan before building."

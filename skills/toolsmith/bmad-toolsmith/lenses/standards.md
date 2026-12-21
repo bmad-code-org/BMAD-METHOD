@@ -32,6 +32,8 @@ Documents land at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{activ
 - Agents use `[agent]`: `name`, `title`, `icon`, `role`, `identity`, `communication_style`, `principles`, both step arrays, `persistent_facts`, and optional `[[agent.menu]]` (`code`, `description`, and exactly one of `skill` or `prompt`), plus a sibling `[workflow]` table for scalars resolved in the same call. Conversational and fixed-route agents can omit menus.
 - Memory agents keep `name`, `title`, `icon`, both step arrays, `persistent_facts`, and `[[agent.dominion]]` under `[agent]`; persona and capabilities live in the sanctum.
 
+For conversational skills, choose a distinctive person for `agent.icon` or an activity symbol for `workflow.icon`. Keep the roster default aligned. Allow text labels and `""` for users who disable icons. Only chat replies and progress updates carry prefixes.
+
 Read every declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.
 
 Scalars override, ordinary arrays append and matching `code` or `id` entries replace the whole item. Reserve booleans for genuine binary choices such as `dry_run` or `private`. Test that each override reaches its reader.

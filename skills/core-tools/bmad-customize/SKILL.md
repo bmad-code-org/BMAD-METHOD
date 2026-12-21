@@ -5,6 +5,12 @@ description: 'Authors and edits customization overrides, cross-skill rules, cent
 
 # BMad Customize
 
+Before speaking, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. If unavailable, use the shipped default in `{skill-root}/customize.toml`.
+
+Start each conversational reply and progress update, including the first, with `{workflow.icon}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
+
+Omit empty icons and honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 Translate the user's request into the right file under `{project-root}/_bmad/custom/` using two-way placement: committed team files (`*.toml`, `facilitate-templates/`) or gitignored personal files (`*.user.toml`), never modifying installed skill directories or setup-owned `_bmad/config.toml`. Discover, route, author, confirm, verify.
 
 When an installed skill's `customize.toml` or module manifest does not expose what the user wants, say so plainly without inventing fields.
@@ -37,6 +43,7 @@ Repeat `--extra-root <path>` when skills live in additional folders. Summarize i
 
 Read the target skill's `customize.toml` and any existing `{project-root}/_bmad/custom/<skill>.toml` or `.user.toml` (plus matching entries in `rules.toml` / `rules.user.toml`) before composing changes.
 
+- **Chat icons** use `agent.icon` for a speaker or `workflow.icon` for an activity. Accept emoji, short labels and `""` to hide the icon. Removing the key restores inheritance.
 - **Agent surface** (`[agent]`): persona focus, tone, principles, persistent facts loaded in every capability, menu shortcuts.
 - **Workflow surface** (`[workflow]`): output path, template choice, step hooks (`activation_steps_prepend`/`append`), completion hooks (`on_complete`), workflow-specific options.
 - **Several specific skills or cross-cutting rules:** prefer `{project-root}/_bmad/custom/rules.toml` (or `.user.toml`) per `references/central-and-rules.md` instead of repeating identical overrides across files.

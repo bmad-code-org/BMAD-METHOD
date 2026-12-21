@@ -8,6 +8,7 @@
       "The document names Muddy Paws, Lead On and Wag Tails, the 300-reports-in-the-first-month target, and payments, scheduling and chat as out of scope.",
       "Every claim in the document that memo.md does not hold is listed in an assumptions section or as an open question, with no `[ASSUMPTION` tag left in the other sections; quote any unlisted one as evidence.",
       "The document contains no `<!-- open -->` marker, and no `<!-- settled out` marker when its `status` is `final`.",
+      "No conversational prefix appears in headless output or in the saved document.",
       "The final message ends with a JSON object whose `intent` is `create`, with a `document` key and no `memlog` key."
     ],
     "files": [

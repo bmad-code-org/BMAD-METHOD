@@ -7,7 +7,7 @@ For updates or resumes, use the collection state in the named note folder as inp
 
 If no input was supplied:
 
-- In an interactive session, ask what to distill.
+- In an interactive session, ask what to distill. Before speaking, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. If unavailable, use the shipped default in `{skill-root}/customize.toml`. Prefix the question once with the speaking persona’s icon, if any, then `{workflow.icon}` and a space. Respect empty icons and requests for no icons.
 - In a headless or unattended run, report the missing input and stop.
 
 Once you have input, run the following command exactly once without changing the current working directory.

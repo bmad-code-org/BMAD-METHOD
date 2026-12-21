@@ -12,6 +12,14 @@
 {% endif %}
 # BMad Distill
 
+{% if workflow.icon %}
+Start each conversational reply and progress update, including the first, with `{{ workflow.icon }}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
+{% else %}
+Omit the workflow icon.
+{% endif %}
+
+Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 Distill sprawling source material — transcripts, threads, voice memos, or long documents — into a concise note a person or agent can read in one sitting and accept, challenge, or act on point by point without re-reading the source.
 
 Keep each source untouched so every point stays verifiable. In headless or unattended runs, skip questions and progress messages and return only the final JSON object without fences.

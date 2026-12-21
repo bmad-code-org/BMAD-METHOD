@@ -117,7 +117,7 @@ class DevAgentRenderTests(unittest.TestCase):
 
         # workflow.md links to compiled snapshot references (never raw source paths) and omits empty persona fields.
         self.assertIn("# Amelia — Developer", wf_text)
-        self.assertIn("💻", wf_text)
+        self.assertIn("👩🏻‍💻", wf_text)
         for omitted in ("Role:", "Identity:", "Style:", "Principles:"):
             self.assertNotIn(omitted, wf_text)
         for p in (build_path, orchestrated_path, refactor_path, simplify_path, debug_path, test_e2e_path):
@@ -206,6 +206,12 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn(f"`{expected}/deferred-work.md`", finalize_text)
         self.assertIn(f"`{expected}/spec-<slug>.md`", spec_text)
 
+    def test_empty_personal_icon_hides_default(self):
+        custom = self.project / "_bmad/custom/bmad-agent-dev.user.toml"
+        custom.write_text('[agent]\nicon = ""\n', encoding="utf-8")
+        text = rs.render(self.project, DEV_SKILL).read_text(encoding="utf-8")
+        self.assertNotIn("👩🏻‍💻", text)
+
     def test_auto_mode_strips_interactive_branches_and_spec_reference(self):
         workflow = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"])
         snap = workflow.parent
@@ -228,7 +234,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertFalse(orchestrated_path.exists())
         self.assertTrue(factory_path.is_file())
         self.assertNotIn("`ORCHESTRATE`:", wf_text)
-        self.assertNotIn("💻", wf_text)
+        self.assertNotIn("👩🏻‍💻", wf_text)
 
         # Build auto mode: factory contract linked in Section 1, no interactive spec link.
         sec1, _, _ = build_text.partition("## 2. Implement and Test")
@@ -538,7 +544,7 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("- Check VPN connection", wf_text)
         self.assertIn("- Never modify generated migrations", wf_text)
         self.assertIn("- Confirm active git branch", wf_text)
-        self.assertIn("Prefix replies with 🛠️.", wf_text)
+        self.assertIn("🛠️", wf_text)
         self.assertIn("- **Role:** Own backend API delivery.", wf_text)
         self.assertIn("- **Identity:** Staff platform engineer.", wf_text)
         self.assertIn("- **Style:** Terse bullet points.", wf_text)

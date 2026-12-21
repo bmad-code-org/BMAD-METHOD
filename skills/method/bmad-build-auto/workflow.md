@@ -2,6 +2,14 @@
 {% if workflow.review not in ("none", "quick", "thorough", "auto") %}{{ halt("workflow.review must be none, quick, thorough, or auto, not " ~ workflow.review) }}{% endif %}
 # Build Auto Workflow
 
+{% if workflow.icon %}
+Start each conversational reply and progress update, including the first, with `{{ workflow.icon }}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
+{% else %}
+Omit the workflow icon.
+{% endif %}
+
+Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 **Deprecation notice:** Include a single line in the closing summary letting the user know that `bmad-build-auto` is deprecated in favor of `bmad-agent-dev` (Amelia) in auto mode, and proceed immediately without pausing.
 
 **Goal:** Turn intent into a hardened, reviewable artifact, without human interaction.

@@ -22,6 +22,14 @@
 {% endif %}
 # Code Review
 
+{% if workflow.icon %}
+Start each conversational reply and progress update, including the first, with `{{ workflow.icon }}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
+{% else %}
+Omit the workflow icon.
+{% endif %}
+
+Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 Inspect changes or existing code with zero finding quotas, trace affected dependencies at the selected depth, verify every candidate against code and tests, triage by root cause, and present findings to apply or hand off.
 {% if eff_fixes == "handoff" %}
 

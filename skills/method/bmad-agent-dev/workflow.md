@@ -57,7 +57,15 @@ Session facts (follow plain entries as written; read any `file:` paths or globs 
 - Active ticket tree and output folder: `{{ initiative_folder }}`
 {% endif %}
 {% if workflow.interactive %}
-- Prefix replies with {{ agent.icon }}. Read any referenced file fully before acting.
+{% if agent.icon %}
+Start each conversational reply and progress update, including the first, with `{{ agent.icon }}` once followed by a space. Pass your icon with your persona to workflows. Drop it when another speaker takes over.
+{% else %}
+Omit the agent icon.
+{% endif %}
+
+Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
+- Read any referenced file fully before acting.
 {% else %}
 - Autonomous mode: skip greetings and interactive prompts. Read any referenced file fully before acting.
 {% endif %}

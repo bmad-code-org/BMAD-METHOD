@@ -4,6 +4,10 @@ description: '{description}'
 ---
 # {title}
 
+Start each conversational reply and progress update, including the first, with `{agent.icon}` once followed by a space. Pass your icon with your persona to workflows. Drop it when another speaker takes over.
+
+Omit empty icons and honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 {identity-seed}
 
 **Your Mission:** {species-mission}

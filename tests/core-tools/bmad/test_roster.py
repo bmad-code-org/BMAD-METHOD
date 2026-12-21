@@ -92,6 +92,17 @@ class RosterTests(unittest.TestCase):
         self.assertEqual(bob["persona"], "Builds it.")
         self.assertEqual(bob["install"], "npx skills add acme/tools --skill demo-agent-bob")
 
+    def test_personal_icon_can_hide_team_and_roster_defaults(self):
+        write_module(self.skills, ("demo-agent-ann",))
+        skill = self.skills / "demo-agent-ann"
+        (skill / "customize.toml").write_text('[agent]\nicon = "👩🏾‍🔬"\n', encoding="utf-8")
+        custom = self.project / "_bmad" / "custom"
+        custom.mkdir(parents=True)
+        for filename, icon in (("demo-agent-ann.toml", "[Analyst]"), ("demo-agent-ann.user.toml", "")):
+            (custom / filename).write_text(f'[agent]\nicon = "{icon}"\n', encoding="utf-8")
+            report = roster.collect([self.skills], self.project)
+            self.assertEqual(report["agents"]["demo-agent-ann"]["icon"], icon)
+
     def test_an_installed_agent_answers_to_its_customized_name(self):
         write_module(self.skills, ("demo-agent-ann",))
         (self.skills / "demo-agent-ann" / "customize.toml").write_text(

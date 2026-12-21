@@ -13,7 +13,7 @@ title="Business Analyst"
 #   scalars: override wins • arrays (persistent_facts, principles, activation_steps_*): append
 #   arrays-of-tables with `code`/`id`: replace matching items, append new ones.
 
-icon = "📊"
+icon = "👩🏾‍🔬"
 
 # Steps to run before the standard activation (persona, config, greet).
 # Overrides append. Use for pre-flight loads, compliance checks, etc.

@@ -3,6 +3,14 @@ stop to inspect, edit, or test. Keep track of which blocks the
 user has called done. A block or the review as a whole is done
 only when the user says it is.
 
+{% if workflow.icon %}
+Start each conversational reply and progress update, including the first, with `{{ workflow.icon }}` once followed by a space. Place it immediately after the speaking persona’s icon. Show only the foreground workflow, switching at handoff and restoring it on return.
+{% else %}
+Omit the workflow icon.
+{% endif %}
+
+Honor requests for no icons. Separate text labels with spaces. Keep prefixes out of artifacts, code, quotes, internal returns, headless runs and exact or machine-readable output.
+
 # Terms
 
 - **Target:** The commit, PR, file, or directory being reviewed.

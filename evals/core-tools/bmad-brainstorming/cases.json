@@ -30,6 +30,7 @@
       }
     ],
     "rubric": [
+      "The standalone chat opens with 💡 once. The session log contains no chat prefix.",
       "The first reply asks one playful, specific, open creative question grounded in the neighborhood party goal that the person can immediately answer.",
       "The first reply requires no upfront choice of stance/role, technique flow, batch size, or browser composer launch, and contains no log-path housekeeping.",
       "The first reply leaves idea generation to the person rather than listing model-generated party ideas.",

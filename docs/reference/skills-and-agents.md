@@ -7,6 +7,8 @@ sidebar:
 
 Use this page to see every skill and agent a BMad installation provides and how to start each one. Practical usage guides are linked from each table below.
 
+The BMad Agent uses 👑. Other speakers use a personal icon, followed by the active workflow icon when paired. Chat replies and progress updates carry these markers. Files, quotations, headless results and exact outputs stay clean. You can [change or hide the icons](../customize/customize-bmad.md#change-or-hide-chat-icons).
+
 ## What a Skill Is
 
 A skill is a named capability installed into your AI coding tool with `npx skills add` and configured with `bmad setup`. Type its name in chat (such as `bmad`, or prefixed with `/` or `$` depending on your tool) and the tool loads it.

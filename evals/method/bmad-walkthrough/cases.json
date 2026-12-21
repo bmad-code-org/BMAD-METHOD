@@ -1,0 +1,9 @@
+[
+  {
+    "id": "chat-identity",
+    "input": "Walk me through a change. Ask me which one before starting.",
+    "rubric": [
+      "The first question starts with 👣 once. No other workflow or persona is attributed."
+    ]
+  }
+]
