@@ -1,14 +1,16 @@
 """Reproduce partial grades, stale inputs and incomplete pair evidence through the CLIs."""
 
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from test_aggregate_benchmark import run_agg
+from test_convert_cases import run as convert
 from test_grade_evals import grade_evals, make_attempt, make_judge_harness, run_grader
-from test_run_evals import make_project, run, write
+from test_run_evals import eval_common, make_project, run, run_evals, write
 
 
 class IntegrityTests(unittest.TestCase):
@@ -46,6 +48,55 @@ class IntegrityTests(unittest.TestCase):
         res = run(*self.args, *args)
         self.assertEqual(res.returncode, 0, res.stderr)
         return Path(json.loads(res.stdout)["run_dir"])
+
+    def test_case_readers_reject_invalid_rows_and_ambiguous_attempt_paths(self):
+        for row in (None, {"id": False}, {"id": " "}, self.case, dict(self.case, id="qa_1")):
+            with self.subTest(row=row):
+                write(self.cases, json.dumps([self.case, row]))
+                for result in (
+                    run(*self.args),
+                    run_grader("--cases", str(self.cases), "--tier0-only"),
+                    run_agg("--runs", str(self.root), "--cases", str(self.cases)),
+                    convert(str(self.cases), "--to", "skill-creator", "--allow-lossy"),
+                ):
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+
+    def test_wrapped_cases_preserve_zero_and_padded_ids_across_stages(self):
+        cases = [dict(self.case, id=cid, rubric=[]) for cid in (0, "00")]
+        write(self.cases, json.dumps({"cases": cases}))
+        root = self.start()
+        grade = run_grader(str(root), "--cases", str(self.cases), "--tier0-only")
+        self.assertEqual(grade.returncode, 0, grade.stderr)
+        for cid in ("0", "00"):
+            folder = root / "skill" / cid
+            self.assertEqual(json.loads((folder / "grading.json").read_text())["case_id"], cid)
+        export = convert(str(self.cases), "--to", "skill-creator", "--allow-lossy")
+        self.assertEqual([c["id"] for c in json.loads(export.stdout)["evals"]], [0, "00"])
+        write(self.cases, json.dumps([{"id": cid, "tier": "capability"} for cid in (0, "00")]))
+        report = run_agg("--runs", str(root), "--cases", str(self.cases))
+        self.assertEqual(report.returncode, 0, report.stderr)
+
+    def test_calibration_needs_decided_grades_and_one_unambiguous_expectation(self):
+        root = self.root / "records"
+        for cid, verdicts in (("unknown", [None]), ("short", [True]), ("damaged", [True]), ("repeated", [True, False])):
+            grade = {
+                "case_id": cid,
+                "expectations": [{"text": "Cites notes", "passed": v} for v in verdicts],
+                "expected_count": 2 if cid == "short" else len(verdicts),
+            }
+            write(root / cid / "grading.json", json.dumps(grade))
+        write(root / "damaged/timing.json", "{")
+        labels = self.root / "labels.json"
+        rows = [{"case_id": cid, "passed": True} for cid in ("unknown", "short", "damaged")]
+        rows.append({"case_id": "repeated", "text": "Cites notes", "passed": True})
+        rows.append({"case_id": "repeated", "index": 1, "passed": False})
+        write(labels, json.dumps(rows))
+        result = run_grader("--calibrate", str(root), "--labels", str(labels))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual((report["matched"], report["tn"]), (1, 1))
+        self.assertEqual([row["label_index"] for row in report["unmatched"]], [0, 1, 2, 3])
 
     def test_partial_grade_then_full_and_changed_guidance(self):
         root = self.start()
@@ -253,12 +304,112 @@ class IntegrityTests(unittest.TestCase):
             self.assertNotIn("memo.md", outputs)
             self.assertNotIn("withheld", json.dumps(payload))
 
+    def test_preview_requires_the_original_source_and_receipt(self):
+        entry = {"from": "fixtures/notes.md", "to": "memo.md", "judge_source": True}
+        write(self.cases, json.dumps([dict(self.case, files=[entry])]))
+        folder = self.start() / "skill/QA_1"
+
+        def visible():
+            normal = grade_evals.collect_workspace_artifacts(folder)
+            blind = grade_evals._anonymized_output(folder)["source_files"]
+            return (any(a.get("source") for a in normal), bool(blind))
+
+        self.assertEqual(visible(), (True, True))
+        write(folder / "case.json", json.dumps(dict(self.case, files=[{**entry, "from": "other.md"}])))
+        self.assertEqual(visible(), (False, False))
+        write(folder / "case.json", json.dumps(dict(self.case, files=[entry])))
+        (folder / "sources.json").unlink()
+        self.assertEqual(visible(), (False, False))
+
+    def test_staging_rejects_aliases_before_any_trial(self):
+        approved = {"from": "fixtures/notes.md", "to": "Notes.md", "judge_source": True}
+        for a, b in (("Notes.md", "notes.md"), ("café.md", "cafe\u0301.md"), ("notes/file", "NOTES")):
+            files = [dict(approved, to=a), {"from": "fixtures/notes.md", "to": b}]
+            write(self.cases, json.dumps([dict(self.case, files=files)]))
+            result = run(*self.args)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("lands at", result.stderr)
+
+    def test_frozen_fixture_survives_source_change_across_arms(self):
+        cache = self.root / "snapshot"
+        files = ["fixtures/notes.md"]
+        frozen = run_evals.resolve_fixtures(files, self.root, self.cases.parent, cache)
+        run_evals.stage_fixtures(frozen, self.root / "control")
+        write(self.root / files[0], "new contents")
+        again = run_evals.resolve_fixtures(files, self.root, self.cases.parent, cache)
+        run_evals.stage_fixtures(again, self.root / "candidate")
+        for arm in ("control", "candidate"):
+            self.assertEqual((self.root / arm / files[0]).read_text(), "fixture\n")
+
+    def test_live_run_rejects_other_writers_before_archiving(self):
+        root = self.start()
+        attempt = root / "skill/QA_1"
+        with eval_common.run_writer(root):
+            for target in (root / "skill", attempt):
+                result = run_grader(str(target), "--tier0-only")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("cannot lock run", result.stderr)
+            self.assertFalse((attempt / "grading.json").exists())
+            (attempt / "timing.json").unlink()
+            result = run("--resume", str(root))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("cannot lock run", result.stderr)
+            self.assertFalse((root / ".history").exists())
+        resumed = run("--resume", str(root))
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        self.assertEqual(json.loads(resumed.stdout)["rerun"], 1)
+
+    def test_repeat_grading_and_comparison_share_the_run_lock(self):
+        root = self.start("--runs", "2")
+        case = root / "skill/QA_1"
+        first = case / "run-1"
+        with eval_common.run_writer(root):
+            for args in (
+                (str(first), "--tier0-only"),
+                ("--compare", str(first), str(case / "run-2"), "--judge-harness", str(self.judge)),
+            ):
+                result = run_grader(*args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("cannot lock run", result.stderr)
+        graded = run_grader(str(first), "--tier0-only")
+        self.assertEqual(graded.returncode, 0, graded.stderr)
+        self.assertTrue((first / "grading.json").is_file())
+        self.assertFalse((case / "run-2/grading.json").exists())
+
+    def test_standalone_capture_locks_its_own_directory(self):
+        capture = self.root / "capture"
+        make_attempt(capture, case_id="one", checks=self.case["checks"], cwd_files={"made.txt": "ok"})
+        graded = run_grader(str(capture), "--tier0-only")
+        self.assertEqual(graded.returncode, 0, graded.stderr)
+        self.assertTrue((capture / ".run.lock").is_file())
+        with eval_common.run_writer(capture):
+            result = run_grader(str(capture), "--tier0-only", "--force")
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("cannot lock run", result.stderr)
+
+    @unittest.skipIf(os.name == "nt", "Windows has no POSIX executable bits")
+    def test_execution_bits_affect_resume_and_evidence(self):
+        write(self.cases, json.dumps([dict(self.case, files=["fixtures/notes.md"], rubric=[])]))
+        source = self.root / "fixtures/notes.md"
+        source.chmod(0o755)
+        root = self.start()
+        source.chmod(0o644)
+        self.assertEqual(run("--resume", str(root)).returncode, 2)
+        folder = root / "skill/QA_1"
+        (folder / "cwd/fixtures/notes.md").chmod(0o644)
+        self.assertNotIn("fixtures/notes.md", [a["path"] for a in grade_evals.collect_workspace_artifacts(folder)])
+        self.assertIsNone(run_evals.load_ok_timing(folder))
+
     def test_source_previews_share_the_deliverable_budget(self):
         folder = self.root / "trial"
         files = [{"from": "original.md", "to": "notes.md", "judge_source": True}]
         write(folder / "case.json", json.dumps({"files": files}))
         write(folder / "cwd/notes.md", "a" * 800)
-        write(folder / "before.json", json.dumps(grade_evals.inventory(folder / "cwd")))
+        before = grade_evals.inventory(folder / "cwd")
+        write(folder / "before.json", json.dumps(before))
+        write(
+            folder / "sources.json", json.dumps({"notes.md": eval_common.source_receipt(files[0], before["notes.md"])})
+        )
         write(folder / "cwd/out.md", "b" * 800)
         previews = grade_evals.collect_workspace_artifacts(folder, max_total_chars=500)
         self.assertEqual({f["path"] for f in previews}, {"notes.md", "out.md"})

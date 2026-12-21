@@ -3,7 +3,7 @@
 # Default customization values for {name}.
 # Override in {project-root}/_bmad/custom/{name}.toml (team) or
 # {project-root}/_bmad/custom/{name}.user.toml (personal). A single run
-# overrides with `--set workflow.<key>=<value>`.
+# overrides with `--set workflow.{selector-key}=<value>`.
 #
 # Merge rules: strings replace, lists append, tables merge key by key,
 # arrays of tables merge by `id`.

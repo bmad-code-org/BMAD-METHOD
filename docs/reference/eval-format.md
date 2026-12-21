@@ -30,32 +30,33 @@ Evals live outside the skill folder so installing a skill never copies them. `bm
 
 ## Cases
 
-`cases.json` is a JSON array of cases or an object with a `cases` array:
+Supply a nonempty JSON list or an object with a `cases` list. Execution, grading, reporting and conversion reject malformed rows or colliding IDs before selecting any cases. For example, `QA 1` and `qa_1` would share a folder on a case-insensitive filesystem.
 
 ```json
-{
-  "id": "create-1",
-  "tier": "regression",
-  "input": "I want a brief for InsuLens, a claims-triage tool for mid-market insurers. Notes are in memo.md",
-  "checks": [
-    { "type": "file_exists", "path": "brief.md" },
-    { "type": "file_contains", "path": "brief.md", "pattern": "InsuLens" },
-    { "type": "file_unchanged", "path": "memo.md" }
-  ],
-  "rubric": [
-    "brief.md frames the product for mid-market insurers using at least two specific findings from memo.md",
-    "brief.md introduces no customer, metric, or capability claims absent from the input or memo.md"
-  ],
-  "state_prefix": null,
-  "files": [
-    { "from": "evals/insulens/files/memo.md", "to": "memo.md", "judge_source": true }
-  ]
-}
+[
+  {
+    "id": "create-1",
+    "tier": "regression",
+    "input": "Write brief.md for InsuLens, a claims-triage tool for mid-market insurers. Use the evidence in memo.md and leave the notes untouched.",
+    "checks": [
+      { "type": "file_contains", "path": "brief.md", "pattern": "InsuLens" },
+      { "type": "file_unchanged", "path": "memo.md" }
+    ],
+    "rubric": [
+      "brief.md shows how the product addresses a claims-triage problem documented in memo.md for mid-market insurers",
+      "brief.md introduces no customer, metric, or capability claims absent from the input or memo.md"
+    ],
+    "state_prefix": null,
+    "files": [
+      { "from": "evals/insulens/files/memo.md", "to": "memo.md", "judge_source": true }
+    ]
+  }
+]
 ```
 
 | Field | Meaning |
 | --- | --- |
-| `id` | Stable identifier used as the case's folder name in run output |
+| `id` | Nonblank string or integer. Zero is valid. Quote leading zeros. IDs must stay unique after folder sanitization and case folding. |
 | `tier` | Optional `"regression"` for a protected obligation or `"capability"` for an open question. Repeated success prompts review of the case’s value. |
 | `input` | Realistic user prompt sent after any `state_prefix` |
 | `checks` | Optional Tier-0 deterministic checks executed by `grade_evals.py` without an LLM call |
@@ -69,7 +70,9 @@ Each entry in `files` can be a relative path (from `--project-root` or the cases
 
 When a judge needs to verify a claim, mark the approved `files` entry with `"judge_source": true` as in the example. Both ordinary and blind judges receive unchanged notes in `source_files`, separate from outputs in `workspace_files`. These previews share one budget. If a note changes during the trial, the judge sees the edit as output and loses the original preview. Use `file_unchanged` to catch edits.
 
-Use visible paths outside `_bmad/` and omit `--read-only` so the judge can verify the captured file. Without `before.json` both judges omit staged files from previews because their origin cannot be verified. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
+Give each fixture a distinct workspace path, ignoring case and Unicode normalization. The runner snapshots each input once for all arms and repeats. Changing execute permissions counts as a file change.
+
+For source previews use visible paths outside `_bmad/` and omit `--read-only`. Both judges require `sources.json` to match the approved entry and its `before.json` fingerprint. Rerun older captures to share unchanged notes. Review transcripts separately. Tool calls and replies can quote inputs even when source previews are off.
 
 ### Tier-0 Deterministic Checks
 
@@ -124,15 +127,15 @@ uv run <eval-skill>/scripts/run_evals.py --mode customization \
   --skill-path <skill> --project-root <project> --plan <plan.json> --inspect-only
 ```
 
-Use `allow_outputs` for expected new files only. Match one path component with `*` and a subtree with a trailing `/**`. For rendered workflows explicitly include `_bmad/render/<skill-name>/**` using the subject folder name. Other runtime writes fail the comparison.
+Use `allow_outputs` for expected new files only. Match one path component with `*` and a subtree with a trailing `/**`. For example, `reports/*/**` accepts `reports/release/answer.md` and excludes `reports/answer.md`. For rendered workflows explicitly include `_bmad/render/<skill-name>/**` using the subject folder name. Other runtime writes fail the comparison.
 
 Values stay hidden by default. Add `--show-key workflow.review` to inspection to see that effective value locally on both sides. Omit it for shared reports.
 
-Inspection uses installed core scripts or `--core-scripts <trusted-folder>`. It reports sources, masked scalars, duplicate counts, warnings and changed keys. It compares the rendered workflow and its Markdown steps by relative path, ignoring temporary directory names. Equivalent resolved inputs skip execution. Check direct readers and external services separately.
+Even `--inspect-only` runs Python. It uses Core installed alongside Eval or a folder you select with `--core-scripts <trusted-folder>`. The inspected project and prior run cannot select the helper code. Resume requires the same helper path and contents. It reports sources, masked scalars, duplicate counts, warnings and changed keys. It compares the rendered workflow and its Markdown steps by relative path, ignoring temporary directory names. Equivalent resolved inputs skip execution. Check direct readers and external services separately.
 
 - Each arm can select `shipped`, `team` or `effective`. Alternatively base a candidate on the control and specify `remove` or `set` entries at their source. A set requires `value`. Missing parent tables are created for a supported setting. Use zero-based indices in keys such as `rules.0.workflow.review`.
 - Scopes are `project-team`, `project-personal`, `workspace-team` and `workspace-personal`. Select the real skill filename or matching rules file. For rule comparisons use `siblings` with relative skill folder paths to inspect other affected skills.
-- Optional `inputs` lists approved project-relative files for references. `config` points to one sanitized central config fixture, empty by default. This mode compares skill overrides and matching rules. Inspect central settings and merged document libraries separately. Exclude live personal history, hooks and secrets.
+- Optional `inputs` lists approved project-relative files for references. `config` points to one sanitized central config fixture, empty by default. The runner snapshots these inputs once for both arms and sibling checks. This mode compares skill overrides and matching rules. Inspect central settings and merged document libraries separately. Exclude live personal history, hooks and secrets.
 - Use `cases` for case IDs and `runs` for repeats. Keep fixtures outside reserved `_bmad/` paths. List allowed output patterns explicitly. Changes elsewhere fail the trial.
 
 For behavioral trials replace `--inspect-only` with `--cases <cases.json> --output-dir <private-folder>` and select a harness. Grade the run. Use `aggregate_benchmark.py --baseline <run>/control --variant <run>/candidate --report-dir <run>/report` for matched improvements, regressions, ties and gaps. No change is applied to the installed skill or its live settings.
@@ -180,7 +183,7 @@ Write one atomic outcome per check, and grade final outcomes rather than tool tr
 
 | Weak check | Why it fails |
 | --- | --- |
-| `"brief.md exists"` in `rubric` | Passes on an empty file; keep existence in Tier-0 `checks` and pair with content fidelity |
+| `"brief.md exists"` in `rubric` | Passes on an empty file. A Tier-0 content check also catches a missing file. |
 | `"the brief is high quality"` | Unanchored subjectivity; state the concrete observable property |
 | Word-count or line-count bounds | Rewards padding and punishes concise writing; grade accuracy and completeness instead |
 | Multi-clause compound assertions | Masks which requirement broke; split into one atomic outcome per check |
@@ -189,7 +192,7 @@ Write one atomic outcome per check, and grade final outcomes rather than tool tr
 
 | Strong check type | Example |
 | --- | --- |
-| Grounded facts | `"brief.md incorporates at least two claims-triage findings from memo.md"` |
+| Grounded facts | `"brief.md connects a documented triage delay in memo.md to its impact on the insurer"` |
 | Negative fidelity | `"brief.md introduces no customer, metric, or capability claims absent from input or memo.md"` |
 | Deterministic schema checks | Tier-0 `command` validator or `file_contains` on required frontmatter fields |
 | Bounded machine output | `"the final message contains a JSON object with intent='create'"` |
@@ -264,6 +267,6 @@ Passing `--report-dir <dir>` to `aggregate_benchmark.py` writes a zero-server st
 
 ## What Counts as Evidence
 
-`run.json` records expected attempts, input fingerprints and pair identity. Resume requires the same inputs and preserves replaced attempts in `.history/`. Start a new run when the runner, case, fixture, subject, variant, companion or harness changes, including changes to files copied through symbolic links. Fresh attempts save `before.json` and `after.json`. Verification commands use separate workspace copies. For conversations read `turns.json` and per-turn transcripts.
+`run.json` records expected attempts, input fingerprints and pair identity. Only one process may execute, resume or write grades for a run at a time. Resume requires the same inputs and preserves replaced attempts in `.history/`. Start a new run when the runner, case, fixture, subject, variant, companion or harness changes, including changes to files copied through symbolic links. Fresh attempts save `before.json` and `after.json`. Verification commands use separate workspace copies. For conversations read `turns.json` and per-turn transcripts.
 
-`grading.json` records criteria, evidence and grading policy. Prior judgments move to `grades/` on regrading. When evidence is unavailable, a judge can return `"passed": null` with `"insufficient_evidence": true` and an explanation. An omitted optional confidence is `null`. Current partial grades show decided failures in the report but contribute no verified passes or assertion totals. Calibration skips partial and stale grades. For comparisons and repeats, identify the attempt and the exact assertion in each label, e.g. `[{"case_id":"brief","config":"skill","run":"run-1","text":"Cites the memo","passed":true}]`. Compare matched repetitions only. A single repeat is a smoke check. Token totals without usage or with incompatible cache accounting cannot support a cost recommendation.
+`grading.json` records criteria, evidence and grading policy. Prior judgments move to `grades/` on regrading. When evidence is unavailable, a judge can return `"passed": null` with `"insufficient_evidence": true` and an explanation. An omitted optional confidence is `null`. Partial grades show decided failures but contribute no verified passes or assertion totals. The viewer’s **100% Pass** filter requires every trial in the group to have a verified pass. Calibration skips stale, partial and undecided grades and unreadable timing records. Legacy grades can omit the timing file. When criteria share the same wording, replace `text` with a zero-based `index`. For comparisons and repeats, identify the attempt and the exact assertion in each label, e.g. `[{"case_id":"brief","config":"skill","run":"run-1","text":"Cites the memo","passed":true}]`. Compare matched repetitions only. A single repeat is a smoke check. Token totals without usage or with incompatible cache accounting cannot support a cost recommendation.

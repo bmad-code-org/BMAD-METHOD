@@ -244,6 +244,27 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         res = run(self.wake, self.project, "--pulse")
         self.assertIn("===== PULSE.md =====", res.stdout)
 
+    def test_pulse_accepts_json_examples_with_or_without_spaces(self):
+        self.birth()
+        for example in ('{"status":"failed"}', '{"status": "failed"}', '{ "status": "failed" }'):
+            (self.sanctum / "PULSE.md").write_text(f"---\nenabled: true\n---\nCheck status.json for {example}.")
+            self.assertIn("MODE: PULSE", run(self.wake, self.project, "--pulse").stdout)
+
+    def test_map_paging_is_separate_from_raw_file_paging(self):
+        self.birth()
+        for n in range(47):
+            folder = self.sanctum / "memory" / f"subject-{n:02}"
+            folder.mkdir()
+            (folder / "note.md").write_text("stored")
+        first = run(self.wake, self.project).stdout
+        self.assertIn("More folders: --map-offset 40", first)
+        self.assertNotIn("subject-46", first)
+        second = run(self.wake, self.project, "--map-offset", 40).stdout
+        self.assertNotIn("subject-00", second)
+        self.assertIn("subject-46", second)
+        self.assertNotIn("More folders:", second)
+        self.assertEqual(run(self.wake, self.project, "--map-offset", -1).returncode, 2)
+
     def test_inactive_pulse_and_private_birth(self):
         self.birth()
         self.assertEqual((self.sanctum / ".gitignore").read_text(), "*\n")

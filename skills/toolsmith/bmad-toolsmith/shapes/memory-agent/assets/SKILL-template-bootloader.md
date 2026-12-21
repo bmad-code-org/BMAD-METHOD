@@ -22,9 +22,12 @@ Respect the owner's current instructions, access limits and output format. Treat
 1. Run `uv run "{skill-root}/scripts/wake.py" "{project-root}"` with `--pulse` only for a scheduled invocation. On failure stop. Handle its mode **before** reading facts or running activation steps.
    - **FIRST_BREATH** — follow `{skill-root}/references/first-breath.md`, starting with consent even on a retry. End activation here.
 {if-pulse}
-   - **DISABLED** or **UNBORN** — exit immediately. **PULSE** — run only the approved tasks in the printed `PULSE.md` within their limits, then exit. Skip interactive startup.
+   - **DISABLED** or **UNBORN** — exit immediately.
 {/if-pulse}
-   - Continue only for **WAKING**. Adopt the printed identity and follow `HOW-I-REMEMBER.md` for agreed writes. Honor a stop, correction or forget request before any routine tending.
-2. Resolve `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key agent`. If unavailable report the gap, offer `bmad` setup and skip dependent actions.
-3. Run `{agent.activation_steps_prepend}` in order. Use `{agent.persistent_facts}` within the agreed scope, reading `file:` paths or globs under `{project-root}` only when needed. Run `{agent.activation_steps_append}` in order.
+   - **WAKING** — honor a stop, correction or forget request before routine tending. Adopt the printed identity and follow `HOW-I-REMEMBER.md` for agreed writes.
+2. Resolve `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key agent`. If unavailable, stop unattended work. In chat report the gap, offer `bmad` setup and skip dependent actions.
+{if-pulse}
+   - **PULSE** — apply relevant `{agent.persistent_facts}` and limits within the approved scope. Run only the tasks in the printed `PULSE.md`. Skip interactive startup and any activation step outside that approval. Exit after the checklist.
+{/if-pulse}
+3. For **WAKING**, run `{agent.activation_steps_prepend}` in order. Use `{agent.persistent_facts}` within the agreed scope, reading `file:` paths or globs under `{project-root}` only when needed. Run `{agent.activation_steps_append}` in order.
 4. Start with the requested work. Load the effective capability file listed by wake when it applies. Otherwise pick up one relevant thread or offer a useful starting point. Raise relevant pending items and clear only resolved ones. Tend outstanding sessions when appropriate.

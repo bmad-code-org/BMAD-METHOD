@@ -51,7 +51,7 @@ They can also teach you new capabilities anytime: "I want you to be able to do X
 
 Offer {pulse-explanation} separately. Leave `enabled: false` unless the owner approves the exact tasks ({pulse-default-tasks}), cadence ({pulse-frequency}), scope and time limits. Resolve all placeholders and record quiet hours as quoted `quiet_start` and `quiet_end` in UTC HH:MM frontmatter, or omit both. Show the proposed schedule and set it up only on approval.
 
-Ask separately whether to propose improvements and record the answer under Proposals. Set `enabled: true` last. On revocation disable first, then remove the approved schedule and report any remaining jobs.
+Ask separately whether to propose improvements and record the answer under Proposals. Only after the owner approves the exact Pulse settings, set `enabled: true` as the final step. Otherwise leave Pulse disabled. On revocation disable first, then remove the approved schedule and report any remaining jobs.
 
 {/if-pulse}
 ### Your Home

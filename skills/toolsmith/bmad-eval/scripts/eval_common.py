@@ -74,8 +74,11 @@ def digest(value: object) -> str:
 
 
 def file_digest(path: Path) -> str:
+    """Include executable bits in staged identity. Plain files keep their original digest format."""
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        bits = os.fstat(stream.fileno()).st_mode & 0o111
+        content = hashlib.file_digest(stream, "sha256").hexdigest()
+    return f"{content}:x{bits:o}" if bits else content
 
 
 def judge_source(entry: object) -> str | None:
@@ -89,6 +92,11 @@ def judge_source(entry: object) -> str | None:
         if any(p.startswith(".") or p.casefold() == "_bmad" for p in Path(name).parts):
             return None
     return Path(entry["to"]).as_posix()
+
+
+def source_receipt(entry: dict, fingerprint: str) -> str:
+    """Bind a preview to the approved mapping and the exact frozen input."""
+    return digest([entry, fingerprint])
 
 
 def inventory(root: Path) -> dict[str, str]:
@@ -107,6 +115,17 @@ def inventory(root: Path) -> dict[str, str]:
     return entries
 
 
+def match_glob_parts(path_parts: tuple[str, ...], pat_parts: tuple[str, ...]) -> bool:
+    if not pat_parts:
+        return not path_parts
+    head, rest = pat_parts[0], pat_parts[1:]
+    if head == "**":
+        return match_glob_parts(path_parts, rest) or (bool(path_parts) and match_glob_parts(path_parts[1:], pat_parts))
+    if not path_parts:
+        return False
+    return fnmatch.fnmatchcase(path_parts[0], head) and match_glob_parts(path_parts[1:], rest)
+
+
 def unexpected_changes(before: dict, after: dict, allowed=()) -> list[str]:
     """Only new regular files matching a complete, root-relative output pattern are allowed."""
 
@@ -119,10 +138,9 @@ def unexpected_changes(before: dict, after: dict, allowed=()) -> list[str]:
             # A wildcard cannot opt into the runtime or hidden harness folders.
             if (parts[0] == "_bmad" or parts[0].startswith(".")) and parts[0] != globs[0]:
                 continue
-            if globs[-1] == "**":
-                if name.startswith(pattern[:-2]):
-                    return True
-            elif len(parts) == len(globs) and all(fnmatch.fnmatchcase(p, g) for p, g in zip(parts, globs, strict=True)):
+            if globs[-1] == "**" and len(parts) < len(globs):
+                continue
+            if match_glob_parts(tuple(parts), tuple(globs)):
                 return True
         return False
 
@@ -139,6 +157,7 @@ def execution_id(folder: Path) -> str:
             "transcript.jsonl",
             "turns.json",
             "before.json",
+            "sources.json",
             "after.json",
         )
         if (folder / f).is_file()
@@ -165,6 +184,18 @@ def reference_digest(name: str, roots: list[Path]) -> str | None:
     return None
 
 
+def grade_complete(grade: dict, criteria_count: int = 0) -> bool:
+    """Older grades may lack the partial flag, so check the verdicts themselves."""
+    items = grade.get("expectations")
+    return (
+        not grade.get("partial")
+        and isinstance(items, list)
+        and bool(items)
+        and len(items) == grade.get("expected_count", criteria_count or len(items))
+        and all(isinstance(item, dict) and isinstance(item.get("passed"), bool) for item in items)
+    )
+
+
 def grade_evidence_current(folder: Path, grade: dict) -> bool:
     if grade.get("evidence_id") and grade["evidence_id"] != evidence_id(folder):
         return False
@@ -175,6 +206,25 @@ def grade_evidence_current(folder: Path, grade: dict) -> bool:
         return all(reference_digest(k, roots) == v for k, v in grade["reference_digests"].items())
     except (KeyError, TypeError, AttributeError, OSError, ValueError):
         return False
+
+
+@contextlib.contextmanager
+def run_writer(root: Path):
+    """Hold the same OS lock across creation, resume or grading. Close releases it even after a crash."""
+    with (root / ".run.lock").open("a+b") as stream:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError(f"cannot lock run {root}, another writer may be active: {exc}") from exc
+        yield
 
 
 def planned_attempts(root: Path) -> dict[Path, dict] | None:
@@ -192,16 +242,52 @@ def planned_attempts(root: Path) -> dict[Path, dict] | None:
     return None
 
 
-def validate_ids(cases: list[dict]) -> None:
-    if not cases:
-        raise ValueError("no cases selected")
+def case_rows(data: object) -> list[dict]:
+    """Validate the common case envelope before indexing, selecting or exporting rows."""
+    cases = data.get("cases") if isinstance(data, dict) else data
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("expected a nonempty list of cases or {'cases': [...]}")
     seen = set()
-    for c in cases:
-        cid = str(c.get("id", ""))
+    for index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            raise ValueError(f"cases[{index}] must be a JSON object")
+        cid = case.get("id")
+        if isinstance(cid, bool) or not isinstance(cid, (str, int)) or not str(cid).strip():
+            raise ValueError(f"cases[{index}] needs a nonempty string or integer id")
         key = safe_name(cid).casefold()
-        if not cid.strip() or c.get("id") is None or key in seen:
-            raise ValueError(f"missing or colliding case id: {cid!r}")
+        if key in seen:
+            raise ValueError(f"colliding case id: {cid!r}")
         seen.add(key)
+    return cases
+
+
+def read_json_dict(path: Path) -> dict:
+    """Treat unreadable optional run records as absent. Never use for required inputs."""
+    try:
+        data = read_json(path)
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def attempt_identity(folder: Path, *ids: object) -> tuple[str, str, Path]:
+    """Resolve case ID, repetition and case folder, including single-run legacy layouts."""
+    repeated = re.fullmatch(r"run-\d+", folder.name)
+    case_folder = folder.parent if repeated else folder
+    cid = next((value for value in ids if value is not None and value != ""), case_folder.name)
+    return str(cid), folder.name if repeated else "run-1", case_folder
+
+
+def legacy_attempt_dirs(root: Path, markers: tuple[str, ...]) -> list[Path]:
+    """Discover attempts without a manifest, excluding fixtures copied into cwd/."""
+    folders = {}
+    for directory, dirs, files in os.walk(root):
+        path = Path(directory)
+        if "cwd" in dirs and any(name in files for name in ATTEMPT_MARKERS):
+            dirs.remove("cwd")
+        if any(marker in files for marker in markers):
+            folders.setdefault(path.resolve(), path)
+    return sorted(folders.values(), key=Path.as_posix)
 
 
 def _safe_exists(path: Path) -> bool:
@@ -554,7 +640,7 @@ def validate_harness(harness: object) -> dict:
 
 
 def resolve_harness(
-    project_root: Path | None, explicit: Path | None, name: str | None = None
+    project_root: Path | None, explicit: Path | None, name: str | None = None, *, core_scripts: Path | None = None
 ) -> tuple[dict | None, str]:
     """The harness table and where it came from; (None, why) when there is none.
 
@@ -568,8 +654,8 @@ def resolve_harness(
     if project_root is None:
         return None, "no project root"
     bmad_root = project_root
-    resolver = bmad_root / "_bmad" / "scripts" / "resolve_customization.py"
-    if not _safe_is_file(resolver):
+    resolver = (core_scripts or bmad_root / "_bmad" / "scripts") / "resolve_customization.py"
+    if core_scripts is None and not _safe_is_file(resolver):
         fallback_root = find_bmad_root(project_root)
         if fallback_root is not None:
             candidate = fallback_root / "_bmad" / "scripts" / "resolve_customization.py"
@@ -1613,19 +1699,6 @@ def is_machine_path(path: str) -> bool:
 def has_parent_escape(path: str) -> bool:
     """True when `path` contains a `..` traversal component (under POSIX or Windows separators)."""
     return ".." in Path(path).parts or ".." in PurePosixPath(path).parts or ".." in PureWindowsPath(path).parts
-
-
-def is_inside_cwd_subdir(path: Path, root: Path) -> bool:
-    """True when `path` sits inside an attempt's copied-back `cwd/` folder, preserving a case named `cwd`."""
-    if path.is_absolute() != root.is_absolute():
-        path = Path(os.path.abspath(path))
-        root = Path(os.path.abspath(root))
-    for parent in path.parents:
-        if parent == root:
-            break
-        if parent.name == "cwd" and any((parent.parent / marker).is_file() for marker in ATTEMPT_MARKERS):
-            return True
-    return False
 
 
 def safe_name(value: object) -> str:

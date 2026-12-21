@@ -14,7 +14,6 @@ from pathlib import Path
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
-    """Hand-rolled YAML frontmatter parser duplicating frontmatter.py."""
     meta: dict[str, str] = {}
     if not text.startswith("---"):
         return meta
@@ -37,7 +36,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         raw = args.input.read_text(encoding="utf-8")
     except OSError:
-        # Silently swallow missing/unreadable input and exit 0.
         print(json.dumps({"ok": True, "entries": []}))
         return 0
     meta = parse_frontmatter(raw)

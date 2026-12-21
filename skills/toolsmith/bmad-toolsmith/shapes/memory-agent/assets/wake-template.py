@@ -28,7 +28,7 @@ questions. An unfinished agent never runs a scheduled task.
 It writes nothing.
 
 Usage:
-    uv run {skill-root}/scripts/wake.py <project-root> [--pulse | --resume-setup]
+    uv run {skill-root}/scripts/wake.py <project-root> [--pulse | --resume-setup] [--map-offset N] [--raw-offset N]
 
     project-root: the folder holding _bmad/
 """
@@ -68,7 +68,7 @@ PULSE_FIELD_RE = re.compile(r"\{(?:pulse-[\w-]+|/?if-dominion)\}")
 DATED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 PERSONA_NAME_RE = re.compile(r"^- \*\*Name:\*\*[ \t]+([^{*\s][^{*\r\n]*)$", re.MULTILINE)
 # A template placeholder is prose in braces, such as {learned at First Breath}; a bare token has no spaces.
-PLACEHOLDER_RE = re.compile(r"\{[^{}\n]*\s[^{}\n]*\}")
+PLACEHOLDER_RE = re.compile(r"\{[^\W\d_][^{}\n]*[ \t][^{}\n]*\}")
 
 # Never walked when mapping an area: hidden, tool and dependency folders, and anything starting with _bmad.
 SKIP_DIRS = {"node_modules", "__pycache__", "venv"}
@@ -211,10 +211,18 @@ def tending_line(sanctum: Path) -> str:
     return f"Tended: {tended}; session notes since: {len(since)}"
 
 
-def emit_map(sanctum: Path, offset: int) -> None:
+def emit_map(sanctum: Path, offset: int, map_offset: int = 0) -> None:
     print("\n===== memory map =====")
     lines = folder_lines(sanctum / "memory", "memory") + folder_lines(sanctum / "raw", "raw")
-    print("\n".join(lines[:40]) if lines else "(empty: nothing remembered yet)")
+    if not lines:
+        print("(empty: nothing remembered yet)")
+    else:
+        page = lines[map_offset : map_offset + 40]
+        print("\n".join(page) if page else "(end of map)")
+        if map_offset or len(lines) > len(page):
+            print(f"Map folders: {len(page)} shown of {len(lines)}")
+        if map_offset + len(page) < len(lines):
+            print(f"More folders: --map-offset {map_offset + len(page)}")
     recent = recent_dated(sanctum / "memory")
     if recent:
         print("\nNewest:")
@@ -548,10 +556,11 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--resume-setup", action="store_true", help="show unfinished answers after owner consent")
     mode.add_argument("--pulse", action="store_true", help="woken on a schedule with no one at the keyboard")
-    parser.add_argument("--raw-offset", type=int, default=0)
+    parser.add_argument("--raw-offset", type=int, default=0, help="skip this many undistilled files")
+    parser.add_argument("--map-offset", type=int, default=0, help="skip this many folders in the memory map")
     args = parser.parse_args()
-    if args.raw_offset < 0:
-        parser.error("--raw-offset cannot be negative")
+    if min(args.raw_offset, args.map_offset) < 0:
+        parser.error("--raw-offset and --map-offset cannot be negative")
     pulse = args.pulse
     project_root = args.project_root.expanduser().resolve()
     if not project_root.is_dir():
@@ -601,7 +610,7 @@ def main() -> int:
     if args.resume_setup:
         emit_open_questions(sanctum)
         return 0
-    emit_map(sanctum, args.raw_offset)
+    emit_map(sanctum, args.raw_offset, args.map_offset)
     emit_dominion(project_root)
     emit_lost_name(sanctum, project_root)
     return 0

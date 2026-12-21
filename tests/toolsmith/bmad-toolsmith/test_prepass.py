@@ -632,6 +632,20 @@ class PrepassTest(unittest.TestCase):
                 ],
             )
 
+    def test_operational_fences_check_tokens_and_preserve_line_numbers(self):
+        body = (
+            '```bash\necho "{workflow.output_path}"\n```\n'
+            '```toml\nkey = "{workflow.example}"\n```\n'
+            '```\nuv run demo.py "{agent.log}"\n```\n'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            result = prepass(make_skill(Path(tmp), body=body))
+        findings = [(f["location"], f["detail"]) for f in result["customize_findings"] if f["rule"] == "unknown-token"]
+        self.assertEqual(
+            findings,
+            [("SKILL.md:9", "workflow.output_path is not declared"), ("SKILL.md:15", "agent.log is not declared")],
+        )
+
     def test_unknown_token_ignores_fenced_raw_and_comment_blocks(self):
         body = (
             'Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py"`.\n'

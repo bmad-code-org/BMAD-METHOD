@@ -67,7 +67,7 @@ def run(*args: str, host_home: Path | None = None) -> subprocess.CompletedProces
         (host_home / ".fake").mkdir(parents=True, exist_ok=True)
         (host_home / ".fake" / "auth.json").write_text("{}", encoding="utf-8")
         env.update(HOME=str(host_home), USERPROFILE=str(host_home))
-    return subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, encoding="utf-8", env=env)
 
 
 class RunEvalsTest(unittest.TestCase):
@@ -129,6 +129,16 @@ class RunEvalsTest(unittest.TestCase):
             )  # fmt: skip
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("name: greet", (skill / "SKILL.md").read_text())
+
+    def test_nested_output_patterns_only_allow_new_files_under_the_prefix(self):
+        changes = eval_common.unexpected_changes
+        pattern = ["reports/*/**"]
+        self.assertEqual(changes({}, {"reports/release/sub/answer.md": "new"}, pattern), [])
+        self.assertEqual(changes({}, {"reports/release/answer.md": "new"}, pattern), [])
+        for name in ("elsewhere/release/answer.md", "_bmad/release/answer.md", "reports/answer.md"):
+            self.assertEqual(changes({}, {name: "new"}, pattern), [name])
+        path = "reports/release/answer.md"
+        self.assertEqual(changes({path: "before"}, {path: "after"}, pattern), [path])
 
     def test_fixture_escaping_the_workspace_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:

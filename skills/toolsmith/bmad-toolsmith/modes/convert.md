@@ -35,9 +35,11 @@ Present one compact execution plan in chat and touch nothing before approval:
 - **Registration:** `bmod.toml` from `shapes/module/shape.md` when the user wants a single-skill module.
 - **What drops:** listed by file, plus any passages the user wants preserved verbatim.
 
-On approval, skip discovery. Copy the source to a separate staging folder with the intended skill name. Set `{target}` to that copy and apply only the agreed changes there.
+On approval, skip discovery. Create a disposable project mirror with an empty `_bmad/` directory so the checker can locate its tests. Stage the source at `skills/<relative-path>` under its intended name and its tests at `tests/<relative-path>`. Include required companions. Apply only agreed changes to the staged files.
 
-Run the source checks from `ship.md` on the copy and replay a representative success and failure against both versions in isolation. If either replay is unavailable or behavior regresses, leave the source untouched and show the gap. Otherwise show the diff and results, confirm replacement, retain a recoverable original, then switch over. Set `{target}` to the final folder and finish `ship.md`.
+From the mirror root, run the source checks in `ship.md` with the staged skill as `{target}` and the mirror as `--project-root`. If the source has tests, confirm they ran. Replay a representative success and failure against both versions in isolation. If verification fails or either replay is unavailable or regresses, leave the originals untouched and show the gap.
+
+Otherwise show the diff and results, confirm replacement, back up the originals and switch the skill and tests together. Set `{target}` to the final folder and finish `ship.md` against the real project.
 
 ## Rebuild
 

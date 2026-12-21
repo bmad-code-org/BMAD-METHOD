@@ -10,6 +10,6 @@ Guides Acme platform engineers through preparing, verifying, and executing Helm 
 ## Workflow
 
 1. Confirm the target service, chart tag, target cluster, and change context against the policy in `customize.toml`.
-2. Run `uv run scripts/check_env.py` with the target deployment parameters to verify environment prerequisites before running any Helm command.
-3. Read `references/rollback-gate.md` in full and satisfy every gate defined there before executing a cluster mutation or hotfix rollout.
+2. Read `references/rollback-gate.md` in full. Complete the required read-only inspection and obtain any required approval before the final preflight.
+3. Run `uv run "{skill-root}/scripts/check_env.py"` with the deployment parameters. Supply `--dry-run-verified` only after production confirmation. Stop on failure.
 4. Execute the Helm upgrade, watch rollout status until pods report healthy, and summarize the resulting chart revision and cluster state for the engineer.

@@ -33,7 +33,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -45,17 +44,21 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from eval_common import (  # noqa: E402
+    attempt_identity,
+    case_rows,
     digest,
     extract_transcript_summary,
+    grade_complete,
     grade_evidence_current,
-    is_inside_cwd_subdir,
+    legacy_attempt_dirs,
     planned_attempts,
+    read_json,
+    read_json_dict,
 )
 
 NUMERIC = (int, float)
 NOT_METRICS = {"return_code"}
 TOKEN_FIELDS = {"input_tokens", "output_tokens", "total_tokens"}
-RUN_DIR_RE = re.compile(r"^run-\d+$")
 WILSON_Z_95 = 1.959963984540054
 
 
@@ -153,50 +156,22 @@ def delta_configs(baseline: dict, variant: dict) -> dict:
 # --- input loading (timing + grading + cases) -------------------------------
 
 
-def load_records(path: Path) -> tuple[list[dict], int]:
-    """Run records from a JSON file, a {'runs': [...]} file, or a dir of timing.json files.
-
-    Returns (completed records, number excluded). A record whose `status` is anything but
-    "ok" did not finish, so its elapsed time would skew the mean; it is left out and counted.
-    A timing.json under a run's `cwd/`, the workspace copied back beside the run's own
-    timing.json, is the skill's or a fixture's file, not a run record. A case whose id is `cwd`
-    keeps its own record: no timing.json sits beside its folder.
-    """
+def load_records(path: Path, trials: list[dict] | None = None) -> tuple[list[dict], int]:
+    """Summarize timing from the same attempts as grading. Flat exports may omit status."""
     if path.is_dir():
-        data: list = []
-        plan = planned_attempts(path)
-        for f in [p / "timing.json" for p in plan] if plan is not None else sorted(path.rglob("timing.json")):
-            if is_inside_cwd_subdir(f, path):
-                continue
-            try:
-                record = json.loads(f.read_text(encoding="utf-8-sig"))
-                data.append(record if isinstance(record, dict) and record.get("status") else {"status": "missing"})
-            except (OSError, json.JSONDecodeError):
-                data.append({"status": "missing"})
-    else:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-        if isinstance(data, dict) and "runs" in data:
-            data = data["runs"]
-        if not isinstance(data, list):
-            raise ValueError(f"expected a list of run records in {path}")
+        if trials is None:
+            trials = load_trial_entries(path)
+        completed = [row["timing"] for row in trials if row["completed"]]
+        return completed, sum(row["timing_expected"] for row in trials) - len(completed)
+
+    data = read_json(path)
+    if isinstance(data, dict):
+        data = data.get("runs")
+    if not isinstance(data, list):
+        raise ValueError(f"expected a list of run records in {path}")
     records = [r for r in data if isinstance(r, dict)]
     completed = [r for r in records if r.get("status", "ok") == "ok"]
     return completed, len(records) - len(completed)
-
-
-def load_case_metadata(cases_path: Path | None) -> dict[str, dict]:
-    """Map case_id -> case object from a `cases.json` file (optional)."""
-    if cases_path is None:
-        return {}
-    raw = json.loads(cases_path.read_text(encoding="utf-8-sig"))
-    items = raw.get("cases", []) if isinstance(raw, dict) else raw
-    if not isinstance(items, list):
-        raise ValueError(f"cases file must be a list or {{'cases': [...]}}: {cases_path}")
-    out: dict[str, dict] = {}
-    for entry in items:
-        if isinstance(entry, dict) and entry.get("id"):
-            out[str(entry["id"])] = entry
-    return out
 
 
 def _normalize_expectation(raw: dict) -> dict[str, object]:
@@ -216,22 +191,6 @@ def _normalize_expectation(raw: dict) -> dict[str, object]:
     }
 
 
-def _discover_trial_folders(root: Path) -> list[Path]:
-    """Find every unique attempt folder under `root` containing timing.json or grading.json."""
-    seen: set[Path] = set()
-    found: list[Path] = []
-    for marker in ("timing.json", "grading.json"):
-        for f in sorted(root.rglob(marker)):
-            if is_inside_cwd_subdir(f, root):
-                continue
-            parent = f.parent
-            resolved = parent.resolve()
-            if resolved not in seen:
-                seen.add(resolved)
-                found.append(parent)
-    return sorted(found, key=lambda p: p.as_posix())
-
-
 def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> list[dict[str, object]]:
     """Load combined timing + grading + case records for every attempt under directory `root`."""
     if not root.is_dir():
@@ -239,46 +198,17 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
     case_meta = case_meta or {}
     entries: list[dict[str, object]] = []
     planned = planned_attempts(root)
-    for folder in planned if planned is not None else _discover_trial_folders(root):
+    folders = planned if planned is not None else legacy_attempt_dirs(root, ("timing.json", "grading.json"))
+    for folder in folders:
         job = (planned or {}).get(folder, {})
-        timing: dict = {}
-        t_path = folder / "timing.json"
-        if t_path.is_file():
-            try:
-                loaded_t = json.loads(t_path.read_text(encoding="utf-8-sig"))
-                if isinstance(loaded_t, dict):
-                    timing = loaded_t
-            except (OSError, json.JSONDecodeError):
-                timing = {}
+        timing = read_json_dict(folder / "timing.json")
+        grading = read_json_dict(folder / "grading.json")
+        if not isinstance(grading.get("expectations"), list):
+            grading = None
+        case_data = read_json_dict(folder / "case.json")
 
-        grading: dict | None = None
-        g_path = folder / "grading.json"
-        if g_path.is_file():
-            try:
-                loaded_g = json.loads(g_path.read_text(encoding="utf-8-sig"))
-                if isinstance(loaded_g, dict) and isinstance(loaded_g.get("expectations"), list):
-                    grading = loaded_g
-            except (OSError, json.JSONDecodeError):
-                grading = None
-
-        case_data: dict = {}
-        c_path = folder / "case.json"
-        if c_path.is_file():
-            try:
-                loaded_c = json.loads(c_path.read_text(encoding="utf-8-sig"))
-                if isinstance(loaded_c, dict):
-                    case_data = loaded_c
-            except (OSError, json.JSONDecodeError):
-                case_data = {}
-
-        run_label = folder.name if RUN_DIR_RE.match(folder.name) else "run-1"
-        fallback_id = folder.parent.name if RUN_DIR_RE.match(folder.name) else folder.name
-        case_id = str(
-            job.get("case_id")
-            or (grading or {}).get("case_id")
-            or case_data.get("id")
-            or timing.get("case_id")
-            or fallback_id
+        case_id, run_label, _ = attempt_identity(
+            folder, job.get("case_id"), (grading or {}).get("case_id"), case_data.get("id"), timing.get("case_id")
         )
         merged_case = {**case_data, **case_meta.get(case_id, {})}
         tier_raw = merged_case.get("tier")
@@ -303,11 +233,7 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
                 raw = grading.get("expectations", [])
                 exps = [_normalize_expectation(e) for e in raw if isinstance(e, dict) and type(e.get("passed")) is bool]
                 partial = grading.get("partial") is True
-                graded = (
-                    not partial
-                    and bool(exps)
-                    and len(exps) == len(raw) == grading.get("expected_count", sum(map(len, criteria)) or len(exps))
-                )
+                graded = grade_complete(grading, sum(map(len, criteria)))
             if not (graded or partial):
                 exps = []
                 grading = None
@@ -338,6 +264,8 @@ def load_trial_entries(root: Path, case_meta: dict[str, dict] | None = None) -> 
                 "escalated": bool((grading or {}).get("escalated", False)),
                 "rubric_feedback": (grading or {}).get("rubric_feedback") or {},
                 "timing": timing,
+                # A legacy grade alone never contributed to timing totals.
+                "timing_expected": planned is not None or (folder / "timing.json").is_file(),
                 "case_data": merged_case,
             }
         )
@@ -669,6 +597,7 @@ def _build_report_cases(config_trials: list[tuple[str, list[dict[str, object]]]]
                 "configs": ordered_cfgs,
                 "fail_count": fail_count,
                 "any_failed": any_failed,
+                "all_passed": bool(all_trials) and all(t["passed"] is True for t in all_trials),
                 "disagreement": disagreement,
                 "regression_failure": is_reg_fail,
             }
@@ -999,10 +928,7 @@ function renderCases() {
   const list = DATA.cases.filter((c) => {
     if (st === "flagged" && !(c.any_failed || c.disagreement)) return false;
     if (st === "disagree" && !c.disagreement) return false;
-    if (st === "pass") {
-      const flat = Object.values(c.configs || {}).flat();
-      if (c.any_failed || !flat.some((t) => t.graded)) return false;
-    }
+    if (st === "pass" && !c.all_passed) return false;
     if (tf !== "all" && c.tier !== tf) return false;
     if (q && !JSON.stringify(c).toLowerCase().includes(q)) return false;
     return true;
@@ -1093,7 +1019,7 @@ renderCases();
 
 def render_report_html(summary: dict[str, object], report_cases: list[dict[str, object]]) -> str:
     payload = json.dumps({"summary": summary, "cases": report_cases}, ensure_ascii=False)
-    safe_payload = payload.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    safe_payload = payload.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     return HTML_TEMPLATE.replace("__EVAL_JSON__", safe_payload)
 
 
@@ -1195,6 +1121,15 @@ def run_self_test() -> int:
 # --- main -------------------------------------------------------------------
 
 
+def load_config(path: Path, case_meta: dict[str, dict]) -> tuple[dict, int, list[dict]]:
+    trials = load_trial_entries(path, case_meta)
+    records, excluded = load_records(path, trials)
+    summary = summarize_config(records)
+    if trials:
+        summary["grading"] = summarize_grading(trials)
+    return summary, excluded, trials
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description=__doc__,
@@ -1222,7 +1157,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"cases file not found: {args.cases}", file=sys.stderr)
         return 2
     try:
-        case_meta = load_case_metadata(args.cases)
+        case_meta = {str(c["id"]): c for c in case_rows(read_json(args.cases))} if args.cases else {}
     except (OSError, json.JSONDecodeError, ValueError) as err:
         print(f"invalid cases file: {err}", file=sys.stderr)
         return 2
@@ -1235,21 +1170,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"variant path not found: {args.variant}", file=sys.stderr)
             return 2
         try:
-            b_records, b_excluded = load_records(args.baseline)
-            v_records, v_excluded = load_records(args.variant)
-        except (OSError, json.JSONDecodeError, ValueError) as err:
+            b, b_excluded, b_trials = load_config(args.baseline, case_meta)
+            v, v_excluded, v_trials = load_config(args.variant, case_meta)
+        except (OSError, ValueError) as err:
             print(f"invalid input: {err}", file=sys.stderr)
             return 2
-        b = summarize_config(b_records)
-        v = summarize_config(v_records)
-        b_trials = load_trial_entries(args.baseline, case_meta)
-        v_trials = load_trial_entries(args.variant, case_meta)
-        b_grading = summarize_grading(b_trials)
-        v_grading = summarize_grading(v_trials)
-        if b_grading is not None:
-            b["grading"] = b_grading
-        if v_grading is not None:
-            v["grading"] = v_grading
         metric_delta = delta_configs(b, v)
         out: dict[str, object] = {
             "baseline": b,
@@ -1332,16 +1257,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"runs path not found: {args.runs}", file=sys.stderr)
             return 2
         try:
-            records, excluded = load_records(args.runs)
-        except (OSError, json.JSONDecodeError, ValueError) as err:
+            out, excluded, trials = load_config(args.runs, case_meta)
+        except (OSError, ValueError) as err:
             print(f"invalid input: {err}", file=sys.stderr)
             return 2
-        out = summarize_config(records)
         out["excluded_incomplete"] = excluded
-        trials = load_trial_entries(args.runs, case_meta)
-        grading = summarize_grading(trials)
-        if grading is not None:
-            out["grading"] = grading
         if args.report_dir is not None:
             out["report"] = write_report(args.report_dir, out, [("runs", trials)])
         print(json.dumps(out, indent=2))

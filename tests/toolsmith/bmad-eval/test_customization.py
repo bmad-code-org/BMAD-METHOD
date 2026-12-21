@@ -1,6 +1,8 @@
 """Pair the real core resolver and renderer with a local deterministic harness."""
 
 import json
+import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -67,6 +69,34 @@ class CustomizationTests(unittest.TestCase):
         self.assertEqual(res.returncode, code, res.stderr + res.stdout[:500])
         return json.loads(res.stdout) if res.stdout else {}
 
+    def test_project_helpers_and_saved_paths_cannot_select_the_resolver(self):
+        scripts = self.root / "_bmad/scripts"
+        for name in ("resolve_customization.py", "config_utils.py"):
+            write(scripts / name, 'raise RuntimeError("project helper loaded")')
+        index = self.args.index("--core-scripts")
+        del self.args[index : index + 2]
+        self.assertEqual(self.evaluate("--inspect-only")["inspection"]["changed_keys"], ["workflow.review"])
+        out = self.evaluate("--cases", str(self.cases), "--harness", str(self.harness))
+        root = Path(out["run_dir"])
+        manifest = json.loads((root / "run.json").read_text())
+        self.assertEqual(Path(manifest["core_scripts"]), RESOLVER.resolve())
+        write(root / "run.json", json.dumps(dict(manifest, core_scripts=str(scripts))))
+        result = run("--resume", str(root))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("resume core helpers differ", result.stderr)
+
+    def test_changed_helpers_stop_resume_before_import(self):
+        scripts = self.root / "selected"
+        scripts.mkdir()
+        for path in RESOLVER.glob("*.py"):
+            shutil.copyfile(path, scripts / path.name)
+        self.args[self.args.index("--core-scripts") + 1] = str(scripts)
+        out = self.evaluate("--cases", str(self.cases), "--harness", str(self.harness))
+        write(scripts / "config_utils.py", 'raise RuntimeError("changed helper loaded")')
+        result = run("--resume", out["run_dir"], "--core-scripts", str(scripts))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("resume core helpers differ", result.stderr)
+
     def test_older_resolver_stops_before_running(self):
         scripts = self.root / "previous"
         write(scripts / "resolve_customization.py", "")
@@ -127,6 +157,19 @@ class CustomizationTests(unittest.TestCase):
         report = run_agg("--baseline", str(folder / "control"), "--variant", str(folder / "candidate"))
         self.assertEqual(json.loads(report.stdout)["matched_runs"], 2)
         write(self.user, '[workflow]\nreview="other"\n')
+        self.assertEqual(run("--resume", str(folder)).returncode, 2)
+
+    @unittest.skipIf(os.name == "nt", "Windows has no POSIX executable bits")
+    def test_customization_input_preserves_execution_bits_and_invalidates_resume(self):
+        self.plan["inputs"] = ["extra"]
+        source = self.root / "extra"
+        write(source, "input")
+        source.chmod(0o755)
+        out = self.evaluate("--cases", str(self.cases), "--harness", str(self.harness))
+        folder = Path(out["run_dir"])
+        for arm in ("control", "candidate"):
+            self.assertTrue((folder / arm / "decision/cwd/extra").stat().st_mode & 0o111)
+        source.chmod(0o644)
         self.assertEqual(run("--resume", str(folder)).returncode, 2)
 
     def test_cross_root_precedence_and_rules_sibling(self):

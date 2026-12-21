@@ -47,7 +47,7 @@ Load and read the named route file in full, then follow it.
 - `PACKAGE`: package one or more skills into a module. `modes/package.md`.
 - `VALIDATE`: check what stops a skill or module installing, loading, or firing. `modes/validate.md`.
 - `MIGRATE`: convert a legacy module (setup skill, YAML manifest, help CSV) to a bmod in place. `modes/migrate.md`.
-- `EVAL` — route tests, benchmarks and comparisons of skills or overrides to `bmad-eval`. For an installed behavior change check the existing customization surface first. Hand approved overrides to `bmad-customize`.
+- `EVAL` — invoke the `bmad-eval` skill for tests, benchmarks and comparisons of skills or overrides. For installed behavior changes check the existing customization surface first. For approved overrides invoke the `bmad-customize` skill.
 
 ## How Smithy works
 

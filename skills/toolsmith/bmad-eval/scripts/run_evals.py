@@ -35,7 +35,8 @@ records each as skipped and exits 3.
 
 Usage:
   uv run run_evals.py --cases CASES.json --skill-path SKILL_DIR [--output-dir DIR]
-    [--mode quality|baseline|variant] [--variant-path SKILL_DIR] [--project-root DIR]
+    [--mode quality|baseline|variant|customization] [--variant-path SKILL_DIR] [--project-root DIR]
+    [--plan PLAN.json] [--core-scripts TRUSTED_DIR] [--inspect-only]
     [--harness HARNESS.json | --harness-name NAME ...] [--case-ids A1,B3] [--runs N] [--timeout SECS]
     [--workers N] [--read-only] [--label NAME] [--resume RUN_DIR] [--quiet]
 
@@ -58,6 +59,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -75,6 +77,7 @@ from eval_common import (  # noqa: E402
     CleanRoomPool,
     account_turns,
     add_harness_args,
+    case_rows,
     contained,
     digest,
     execution_id,
@@ -90,9 +93,10 @@ from eval_common import (  # noqa: E402
     results_dir_for,
     run_each_harness,
     run_in_clean_room,
+    run_writer,
     safe_name,
+    source_receipt,
     utc_now_iso,
-    validate_ids,
     write_json,
 )
 
@@ -170,9 +174,13 @@ def fixture_problems(files: list, project_root: Path, cases_dir: Path) -> list[s
             continue
         m = GITHUB_FILE.match(entry)
         dest = Path(to or (Path(unquote(m["path"])).name if m else entry)).as_posix()
-        if dest in dests:
-            problems.append(f"{entry}: lands at {dest}, as {dests[dest]} does; one would replace the other")
-        dests.setdefault(dest, entry)
+        if dest == ".":
+            problems.append(f"{entry}: fixture destination must name a file")
+            continue
+        key = unicodedata.normalize("NFC", dest).casefold()
+        if key in dests:
+            problems.append(f"{entry}: lands at {dest}, as {dests[key]} does; one would replace the other")
+        dests.setdefault(key, entry)
         if m:
             if has_parent_escape(unquote(m["path"])) or ".." in unquote(m["ref"]):
                 problems.append(f"{entry}: a GitHub fixture path cannot contain '..'")
@@ -195,24 +203,27 @@ def fixture_problems(files: list, project_root: Path, cases_dir: Path) -> list[s
                     problems.append(f"{entry}: fixture path escapes {project_root} or {cases_dir}")
                 else:
                     problems.append(f"{entry}: not found under {project_root} or {cases_dir}")
+    for path, source in dests.items():
+        for parent in Path(path).parents:
+            if parent.as_posix() in dests:
+                problems.append(f"{source}: lands at {path} under another fixture file {parent}")
+                break
     return problems
 
 
-def fetch_github(m: re.Match, into: Path) -> Path:
+def fetch_github(m: re.Match, dest: Path) -> None:
     """Download one GitHub file at its ref through `gh`, so private repos work too."""
     path = unquote(m["path"])
     api = f"repos/{m['owner']}/{m['repo']}/contents/{quote(path)}?ref={quote(unquote(m['ref']), safe='')}"
     data = subprocess.run(
         ["gh", "api", "-H", "Accept: application/vnd.github.raw", api], capture_output=True, check=True, timeout=60
     ).stdout
-    dest = contained(into, f"{m['owner']}/{m['repo']}/{unquote(m['ref'])}/{path}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
-    return dest
 
 
 def resolve_fixtures(files: list, project_root: Path, cases_dir: Path, fetch_dir: Path) -> list[tuple[Path, str]]:
-    """Map each `files` entry to (source, dest-relative-path).
+    """Freeze each distinct input once in this run’s scratch directory and map it to its destination.
 
     A relative entry keeps its own path inside the workspace, so a bare filename lands at its
     root and a nested path keeps its directory structure, matching the path the case input
@@ -223,14 +234,21 @@ def resolve_fixtures(files: list, project_root: Path, cases_dir: Path, fetch_dir
         entry, to = fixture_entry(raw)
         m = GITHUB_FILE.match(entry)
         if m:
-            out.append((fetch_github(m, fetch_dir), to or Path(unquote(m["path"])).name))
+            frozen = fetch_dir / digest(["github", entry])
+            if not frozen.is_file():
+                fetch_github(m, frozen)
+            out.append((frozen, to or Path(unquote(m["path"])).name))
             continue
         src, escaped = _resolve_local_fixture(entry, project_root, cases_dir)
         if src is None:
             if escaped:
                 raise ValueError(f"fixture path escapes root: {entry}")
             raise ValueError(f"fixture not found: {entry}")
-        out.append((src, to or entry))
+        frozen = fetch_dir / digest(["local", src])
+        if not frozen.is_file():
+            fetch_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, frozen)
+        out.append((frozen, to or entry))
     return out
 
 
@@ -274,6 +292,8 @@ def companion_skills(
 def stage_fixtures(fixtures: list[tuple[Path, str]], cwd: Path) -> None:
     for src, dest_rel in fixtures:
         dest = contained(cwd, dest_rel)
+        if dest.exists():
+            raise ValueError(f"fixture destination already staged: {dest_rel}")
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
 
@@ -351,6 +371,16 @@ def run_case(
             stage_skill(skill_path, cwd, skills_subdir, subject_name)
             for companion in companions:
                 stage_skill(companion, cwd, skills_subdir)
+
+        receipts = {}
+        for entry, (src, target) in zip(case.get("files", []), fixtures, strict=True):
+            if dest := judge_source(entry):
+                fingerprint = file_digest(src)
+                if dest != Path(target).as_posix() or file_digest(contained(cwd, dest)) != fingerprint:
+                    raise ValueError(f"staged source differs from approved fixture: {dest}")
+                receipts[dest] = source_receipt(entry, fingerprint)
+        if receipts:
+            write_json(case_dir / "sources.json", receipts)
 
     def install(cwd: Path, turn: dict):
         subdir = harness.get("skill_dir", DEFAULT_SKILL_DIR)
@@ -432,22 +462,9 @@ def run_case(
 
 
 def load_cases(cases_file: Path) -> list[dict]:
-    data = read_json(cases_file)
-    if isinstance(data, dict) and "cases" in data:
-        cases = data["cases"]
-    elif isinstance(data, list):
-        cases = data
-    else:
-        raise ValueError("cases file must be a list or {'cases': [...]}")
-    if not isinstance(cases, list):
-        raise ValueError("'cases' must be a list")
-    if not cases:
-        raise ValueError("at least one case is required")
-    if not all(isinstance(c, dict) for c in cases):
-        raise ValueError("every case entry must be a JSON object")
     from grade_evals import validate_cases_checks
 
-    validate_ids(cases)
+    cases = case_rows(read_json(cases_file))
     errors, _ = validate_cases_checks(cases)
     for case in cases:
         for key in ("skills", "files", "rubric"):
@@ -503,11 +520,69 @@ def load_ok_timing(case_dir: Path) -> dict | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    with tempfile.TemporaryDirectory(prefix="bmad-pair-") as scratch:
-        return run_suite(argv, Path(scratch).resolve())
+    with tempfile.TemporaryDirectory(prefix="bmad-pair-") as scratch, contextlib.ExitStack() as stack:
+        return run_suite(argv, Path(scratch).resolve(), stack)
 
 
-def run_suite(argv: list[str] | None, scratch: Path) -> int:
+Job = tuple[str, dict, Path, Path | None]
+
+
+def plan_attempts(
+    run_dir: Path, configs: list[tuple[str, Path | None]], cases: list[dict], runs_per_case: int, *, alternate: bool
+) -> list[Job]:
+    """Choose stable attempt paths and execution order before staging subjects."""
+    jobs: list[Job] = []
+    for config_name, config_skill in configs:
+        for c in cases:
+            base = run_dir / config_name / safe_name(c["id"])
+            for i in range(runs_per_case):
+                case_dir = base / f"run-{i + 1}" if runs_per_case > 1 else base
+                jobs.append((config_name, c, case_dir, config_skill))
+
+    if alternate:
+        # Alternate the first arm across consecutive case/replicate pairs.
+        half = len(jobs) // 2
+        jobs = [
+            job
+            for i, pair in enumerate(zip(jobs[:half], jobs[half:], strict=True))
+            for job in (pair[::-1] if i % 2 else pair)
+        ]
+    return jobs
+
+
+def resume_attempts(run_dir: Path, jobs: list[Job], pairs: dict[int, str], quiet: bool) -> tuple[list[dict], list[Job]]:
+    """Preserve valid results and archive each superseded attempt before retrying it."""
+    preserved = []
+    pending = []
+    for job in jobs:
+        config, case, folder, _ = job
+        relative = folder.relative_to(run_dir)
+        timing = load_ok_timing(folder)
+        if timing and timing.get("pair_id") == pairs[id(case)] and timing.get("config") == config:
+            preserved.append(
+                {
+                    "case_id": str(case["id"]),
+                    "config": config,
+                    "status": "ok",
+                    "case_dir": str(relative),
+                    "elapsed_s": timing.get("elapsed_s", 0),
+                    "return_code": timing.get("return_code", 0),
+                    "tokens": timing.get("total_tokens", 0),
+                    "resumed_skip": True,
+                }
+            )
+            if not quiet:
+                print(f"  [preserved] {config}/{case['id']} ({relative})", file=sys.stderr)
+        else:
+            if folder.exists():
+                archive = run_dir / ".history" / uuid.uuid4().hex / relative
+                archive.parent.mkdir(parents=True, exist_ok=True)
+                folder.rename(archive)
+            pending.append(job)
+    return preserved, pending
+
+
+def run_suite(argv: list[str] | None, scratch: Path, stack: contextlib.ExitStack) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
     )
@@ -519,7 +594,11 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
         "--show-key", action="append", default=[], help="locally display an effective key with --inspect-only"
     )
     p.add_argument("--plan", type=Path, help="customization comparison JSON")
-    p.add_argument("--core-scripts", type=Path, help="trusted BMad scripts folder")
+    p.add_argument(
+        "--core-scripts",
+        type=Path,
+        help="trusted Core scripts for customization (default: Core installed alongside Eval)",
+    )
     p.add_argument("--inspect-only", action="store_true", help="inspect effective settings without running a harness")
     p.add_argument("--variant-path", type=Path, default=None, help="variant mode: the stripped or prior skill")
     p.add_argument(
@@ -553,6 +632,12 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
         return 2
     harness_name = args.harness_name[0] if args.harness_name else None
 
+    def claim(folder: Path) -> None:
+        try:
+            stack.enter_context(run_writer(folder))
+        except (OSError, ValueError) as exc:
+            p.error(str(exc))
+
     resume_dir: Path | None = None
     run_meta: dict = {}
     if args.resume is not None:
@@ -560,17 +645,15 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
         if not resume_dir.is_dir():
             print(f"resume directory not found: {resume_dir}", file=sys.stderr)
             return 2
-        run_json_path = resume_dir / "run.json"
-        if run_json_path.is_file():
-            try:
-                loaded_meta = read_json(run_json_path)
-            except (OSError, json.JSONDecodeError) as e:
-                print(f"invalid run.json in {resume_dir}: {e}", file=sys.stderr)
-                return 2
-            if not isinstance(loaded_meta, dict):
-                print(f"invalid run.json in {resume_dir}: expected JSON object", file=sys.stderr)
-                return 2
-            run_meta = loaded_meta
+        claim(resume_dir)
+        try:
+            run_meta = read_json(resume_dir / "run.json")
+        except (OSError, ValueError) as exc:
+            p.error(f"invalid run.json in {resume_dir}: {exc}")
+        if not isinstance(run_meta, dict) or not isinstance(run_meta.get("attempts"), list):
+            p.error("resume requires a recorded attempt plan")
+        if args.mode and args.mode != run_meta.get("mode"):
+            p.error("resume mode differs from the recorded plan")
 
     args.timeout = args.timeout if args.timeout is not None else run_meta.get("timeout", 600)
     if args.timeout <= 0:
@@ -587,6 +670,7 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
     arms = {}
     inspection = None
     custom = {}
+    scripts = None
     if mode == "customization":
         if args.read_only or args.variant_path or not skill_arg or not args.project_root:
             p.error("customization needs --skill-path and --project-root and fresh workspaces")
@@ -595,10 +679,9 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
         plan_path = args.plan or (Path(run_meta["plan_file"]) if run_meta.get("plan_file") else None)
         if not plan_path:
             p.error("customization requires --plan")
-        scripts = (
-            args.core_scripts or Path(run_meta.get("core_scripts", args.project_root / "_bmad" / "scripts"))
-        ).resolve()
+        scripts = scratch / "core"
         try:
+            core_identity = customization.freeze_core(args.core_scripts, scripts, run_meta if resume_dir else None)
             custom = read_json(plan_path)
             inspection, arms = customization.prepare(
                 custom, skill_arg.resolve(), args.project_root.resolve(), scripts, scratch, show_keys=args.show_key
@@ -698,7 +781,7 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
     if read_only and any(judge_source(f) for c in cases for f in c.get("files") or []):
         p.error("judge_source requires a captured workspace, omit --read-only")
     try:
-        harness, harness_note = resolve_harness(project_root, args.harness, harness_name)
+        harness, harness_note = resolve_harness(project_root, args.harness, harness_name, core_scripts=scripts)
     except (ValueError, json.JSONDecodeError) as e:
         print(f"harness invalid: {e}", file=sys.stderr)
         return 2
@@ -732,6 +815,7 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
             args.output_dir or results_dir_for(skill_path),
             safe_name(args.label + (f"-{harness_name}" if harness_name else "")),
         )
+        claim(run_dir)
         started_at = utc_now_iso()
 
     skill_dir_value = (
@@ -755,7 +839,7 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
         "case_count": len(cases),
     }
     if inspection:
-        run_record.update(inspection=inspection, plan_file=str(plan_path.resolve()), core_scripts=str(scripts))
+        run_record.update(inspection=inspection, plan_file=str(plan_path.resolve()), **core_identity)
     if harness_name:
         run_record["harness_name"] = harness_name
     if selected_case_ids:
@@ -778,29 +862,14 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
     try:
         for c in cases:
             fixtures[id(c)] = resolve_fixtures(
-                c.get("files", []), fixture_root, cases_file.parent, run_dir / "fixtures"
+                c.get("files", []), fixture_root, cases_file.parent, scratch / "fixtures"
             )
     except (subprocess.SubprocessError, OSError, ValueError) as e:
         detail = getattr(e, "stderr", b"") or b""
         print(f"could not resolve fixture: {e} {detail.decode(errors='replace').strip()}", file=sys.stderr)
         return 2
 
-    jobs: list[tuple[str, dict, Path, Path | None]] = []
-    for config_name, config_skill in configs:
-        for c in cases:
-            base = run_dir / config_name / safe_name(c.get("id", "unnamed"))
-            for i in range(max(1, runs_per_case)):
-                case_dir = base / f"run-{i + 1}" if runs_per_case > 1 else base
-                jobs.append((config_name, c, case_dir, config_skill))
-
-    if arms:
-        # Alternate the first arm across consecutive case/replicate pairs.
-        half = len(jobs) // 2
-        jobs = [
-            job
-            for i, pair in enumerate(zip(jobs[:half], jobs[half:], strict=True))
-            for job in (pair[::-1] if i % 2 else pair)
-        ]
+    jobs = plan_attempts(run_dir, configs, cases, runs_per_case, alternate=bool(arms))
     # Freeze the same bytes for hashing and staging, including linked files and directories.
     paths = {skill_path, *(f for paths, _ in companions.values() for f in paths)}
     if variant_path:
@@ -856,40 +925,7 @@ def run_suite(argv: list[str] | None, scratch: Path) -> int:
         if changed:
             p.error("resume inputs differ or were never recorded (" + ", ".join(changed) + "). Start a new run.")
     write_json(run_dir / "run.json", run_record)
-    preserved_results: list[dict] = []
-    pending_jobs: list[tuple[str, dict, Path, Path | None]] = []
-    if resume_dir is not None:
-        for config_name, c, case_dir, config_skill in jobs:
-            existing = load_ok_timing(case_dir)
-            if (
-                existing is not None
-                and existing.get("pair_id") == pairs[id(c)]
-                and existing.get("config") == config_name
-            ):
-                preserved_results.append(
-                    {
-                        "case_id": str(existing.get("case_id") or c.get("id", "unnamed")),
-                        "config": str(existing.get("config") or config_name),
-                        "status": "ok",
-                        "case_dir": str(case_dir.relative_to(run_dir)),
-                        "elapsed_s": existing.get("elapsed_s", 0),
-                        "return_code": existing.get("return_code", 0),
-                        "tokens": existing.get("total_tokens", 0),
-                        "resumed_skip": True,
-                    }
-                )
-                if not args.quiet:
-                    print(
-                        f"  [preserved] {config_name}/{c.get('id')} ({case_dir.relative_to(run_dir)})", file=sys.stderr
-                    )
-                continue
-            if case_dir.exists():
-                archive = run_dir / ".history" / uuid.uuid4().hex / case_dir.relative_to(run_dir)
-                archive.parent.mkdir(parents=True, exist_ok=True)
-                case_dir.rename(archive)
-            pending_jobs.append((config_name, c, case_dir, config_skill))
-    else:
-        pending_jobs = jobs
+    preserved_results, pending_jobs = resume_attempts(run_dir, jobs, pairs, args.quiet) if resume_dir else ([], jobs)
 
     rerun_results: list[dict] = []
     if pending_jobs:

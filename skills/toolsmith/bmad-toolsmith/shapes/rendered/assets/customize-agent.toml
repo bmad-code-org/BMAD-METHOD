@@ -5,7 +5,7 @@
 # behavior without changing who the agent is. Override files:
 #   {project-root}/_bmad/custom/{skill}.toml       (team)
 #   {project-root}/_bmad/custom/{skill}.user.toml  (personal)
-# A single run overrides with `--set workflow.<key>=<value>`.
+# A single run overrides with `--set workflow.{selector-key}=<value>`.
 #
 # Merge rules: strings replace, lists append, tables merge key by key,
 # arrays of tables merge by `code`.

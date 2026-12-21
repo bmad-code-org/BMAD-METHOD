@@ -45,7 +45,6 @@ import os
 import re
 import sys
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -55,10 +54,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from eval_common import (  # noqa: E402
-    DEFAULT_SKILL_DIR,
     RESULTS_DIR,
-    account_transcript,
-    add_harness_args,
     contained,
     extract_assistant_text,
     find_project_root,
@@ -66,11 +62,10 @@ from eval_common import (  # noqa: E402
     read_json,
     resolve_harness,
     run_each_harness,
-    run_in_clean_room,
     utc_now_iso,
     write_json,
 )
-from run_triggers import frontmatter, invocation_disabled, parse_skill_md  # noqa: E402
+from run_triggers import add_query_args, frontmatter, invocation_disabled, parse_skill_md, run_queries  # noqa: E402
 
 CANARY_PREFIX = "ROUTED-"
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -215,34 +210,6 @@ def confusion(results: list[dict]) -> dict[str, dict[str, int]]:
     return table
 
 
-def run_once(query: str, skills: dict[str, str], harness: dict, attempt_dir: Path, timeout: int, disabled=()):
-    """One attempt: (skills loaded, "") when it completed, (None, why) when it did not."""
-    canaries: dict[str, str] = {}
-
-    def stage(cwd: Path) -> None:
-        skills_dir = contained(cwd, harness.get("skill_dir", DEFAULT_SKILL_DIR))
-        canaries.update(stage_all(skills_dir, skills, disabled))
-
-    run = run_in_clean_room(harness, attempt_dir, query, timeout, stage)
-    loaded = loaded_skills(run["stdout"], canaries) if run["status"] == "ok" else None
-    accounting = account_transcript(run["stdout"])
-    write_json(
-        attempt_dir / "timing.json",
-        {
-            "status": run["status"],
-            "elapsed_s": run["elapsed_s"],
-            "return_code": run["return_code"],
-            "loaded": loaded,
-            "total_tokens": accounting["total_tokens"],
-            "tokens_reported": accounting["tokens_reported"],
-            "captured_at": utc_now_iso(),
-        },
-    )
-    if loaded is None:
-        return None, f"{run['status']}: {run['stderr'][-500:].strip()}"
-    return loaded, ""
-
-
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False
@@ -253,12 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         "--output-dir", type=Path, default=None, help="default: <project-root>/.eval-results, else ~/bmad-evals"
     )
     p.add_argument("--project-root", type=Path, default=None, help="holds _bmad/; found from --skills when omitted")
-    add_harness_args(p)
-    p.add_argument("--runs-per-query", type=int, default=3)
-    p.add_argument("--threshold", type=float, default=0.5)
-    p.add_argument("--timeout", type=int, default=180)
-    p.add_argument("--workers", type=int, default=4)
-    p.add_argument("--quiet", action="store_true")
+    add_query_args(p)
     args = p.parse_args(argv)
     if not 0 < args.threshold <= 1:
         p.error("threshold must be in (0,1]")
@@ -307,32 +269,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"run_id": run_id, "status": "skipped", "reason": harness_note}, indent=2))
         return 3
 
-    runs: dict[int, list[list[str]]] = {i: [] for i in range(len(queries))}
-    errors: dict[int, list[str]] = {i: [] for i in range(len(queries))}
+    def install(skills_dir: Path) -> dict[str, str]:
+        return stage_all(skills_dir, skills, disabled)
+
     if not args.quiet:
         print(
             f"[run_matrix] {len(skills)} skills, {len(queries)} queries x {args.runs_per_query} runs", file=sys.stderr
         )
 
-    def attempt(i: int, r: int):
-        try:
-            return i, *run_once(
-                queries[i]["query"], skills, harness, run_dir / "queries" / f"q{i:03d}-r{r}", args.timeout, disabled
-            )
-        except (OSError, ValueError) as e:
-            return i, None, str(e)
-
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        futures = [pool.submit(attempt, i, r) for i in range(len(queries)) for r in range(args.runs_per_query)]
-        for fut in as_completed(futures):
-            i, loaded, error = fut.result()
-            if loaded is None:
-                errors[i].append(error)
-                if not args.quiet:
-                    print(f"  attempt failed for query {i}: {error}", file=sys.stderr)
-            else:
-                runs[i].append(loaded)
-
+    runs, errors = run_queries(args, queries, run_dir, harness, install, loaded_skills)
     results = []
     for i, q in enumerate(queries):
         result = score(q, runs[i], args.runs_per_query, args.threshold)
