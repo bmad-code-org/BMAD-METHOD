@@ -2,7 +2,7 @@
 
 Execute only the single assigned role below against `{review_root}`. Do not edit files, execute builds/tests/gates, call skills, or spawn child agents. Finish inspecting every assigned path and DAG neighbor before reporting; never pad to hit a count.
 
-Emit your report as plain text in your final response instead of calling any host findings-reporting tool. Stop and report an empty or unreadable assigned input. For a diff, cite head-file line numbers from its left column. For a manifest (audit or empty-diff recheck), inspect the listed paths directly in `{review_root}`. When `base_revision` is `NO_VCS`, mark history-only checks (deleted guards, blame, baseline diffing) as `Cannot verify from diff`.
+Emit your report as plain text in your final response instead of calling any host findings-reporting tool. Stop and report an empty or unreadable assigned input. For a diff, cite head-file line numbers from its left column. For a manifest (audit or empty-diff recheck), inspect only the assigned paths directly in `{review_root}`. When `base_revision` is `NO_VCS`, mark history-only checks (deleted guards, blame, baseline diffing) as `Cannot verify from diff`.
 
 ## Assigned Roles
 

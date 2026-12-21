@@ -15,7 +15,7 @@ Coordinate fresh subagents or harness workers across a large build, multi-story 
 For checkpoint or external factory runs, follow `{{ rendered("references/factory-contract.md") }}`.
 {% endif %}
 
-- **Resume check:** If an existing `<stem>-result.md` result file has `status: in-progress`, read it and verify recorded commit SHAs against VCS history first. Reconcile any item marked `built` whose commit is missing from the integration branch (or uncommitted under `commit=none`), skip only confirmed landed items, preserve `baseline_revision`, and resume from the next unfinished frontier item rather than re-initializing.
+- **Resume:** For an `in-progress` run or one blocked only on review, keep `baseline_revision` from `<stem>-result.md`. Verify recorded SHAs against integration history or check retained edits under `commit=none`. Reconcile missing `built` items. Skip only confirmed landed work. Resume at the first unfinished item or Section 3 if only integration review remains.
 - **Single item (1 large story, spec, or feature):**
 {% if workflow.interactive %}
   - If no ticket, spec, or intent file was supplied, dispatch a read-only research subagent for light recon, then run `{{ rendered("references/spec.md") }}` in this session before dispatching implementation.
@@ -28,7 +28,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
   - Resolve review depth before dispatch. For multi-item `high`, state the cost of four reviewers plus one sweep per item and again at integration. Only when explicitly requested, use `medium` per item and `high` at integration. Record both levels.
   - Treat items as a dependency graph (DAG), not a flat list. On a BMad ticket tree, query `tickets.py status` and `tickets.py next` to read the ready frontier directly; for arbitrary unlinked items, dispatch a read-only research subagent to map blocking dependencies and return a compact ordered frontier.
   - Before dispatching any parallel wave, check that concurrent items will not edit the same files or invent conflicting types or interfaces; serialize overlapping items or pin shared interfaces first.
-  - Create or confirm one integration branch (never land multi-story work directly on `main` or `master` without explicit consent), record its starting `HEAD` SHA (or `NO_VCS`) as `baseline_revision`, and initialize the epic or run `<stem>-result.md` result file (`status: in-progress`) before dispatching workers.
+  - For new runs, create or confirm one integration branch (never land multi-story work directly on `main` or `master` without explicit consent), record its starting `HEAD` SHA (or `NO_VCS`) as `baseline_revision`, and initialize the epic or run `<stem>-result.md` result file (`status: in-progress`) before dispatching workers.
 
 ## 2. Dispatch and Supervise Workers
 

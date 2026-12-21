@@ -21,5 +21,5 @@ Use the review level the user asked for, or `{{ workflow.review }}` if unspecifi
 {% if workflow.interactive %}
 - If coverage remains incomplete, pause for a retry or an explicit change of level. Ask before acting on a decision.
 {% else %}
-- If a required reviewer is unavailable, coverage remains incomplete or a decision blocks the work, stop before merge, success, commit or hooks. Preserve the edits. Record requested and actual review plus gaps in `## Review`. Follow `{{ rendered("references/factory-contract.md") }}` fully for a `blocked` result with reason, ticket update and five-key JSON. In orchestration, block the affected item and parent and keep unmerged work isolated.
+- If required review is incomplete or a decision blocks work, stop before merge, success, commit or hooks. Preserve edits and `baseline_revision`. Record requested and actual review plus gaps in `## Review`. Follow `{{ rendered("references/factory-contract.md") }}` for the `blocked` result, reason, ticket update and five-key JSON. In orchestration, block the parent. For a pre-merge block, also block the affected item and isolate its work.
 {% endif %}

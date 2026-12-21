@@ -29,4 +29,4 @@ Review outcomes and branches:
 - Pass: Bounded review -> Result file & commit -> Built / blocked
 - fix & re-verify: Bounded review -> Implement & test (one verified fix pass + fresh full checks, plus post-fix fresh gap sweep on high, else status: blocked)
 - discard noise: Bounded review -> No padding (adequate change needs no findings)
-- out-of-scope: Bounded review -> Follow-ups / deferred (interactive prompt to tackle next, append to deferred-work.md, or ignore; auto appends real ones to deferred-work.md with Follow-ups: bullets)
+- out-of-scope: Bounded review -> Follow-ups / deferred (offer to include, defer or leave alone in interactive runs. Auto reports verified issues without waiting. Write to deferred-work.md only on request.)

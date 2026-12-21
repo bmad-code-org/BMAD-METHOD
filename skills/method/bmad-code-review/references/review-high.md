@@ -24,13 +24,13 @@ Run parallel focused lenses as a minimum adversarial floor over `{review_root}`,
 
 ## 3. Single Bounded Gap Sweep
 
-Run this sweep at most once per `high` review — during triage when no code edits will occur (or `fixes = "handoff"`), or in `present-act.md` once interactive choices settle and any applied patches pass checks.
+Sweep once per review or active campaign wave. Run during triage for handoffs or no edits, otherwise in `present-act.md` after decisions and patch verification.
 
 - Spawn one fresh subagent passing `{{ rendered("references/review-high-protocol.md") }}` (role `gap-sweep`), `{project-root}`, `{review_root}`, one review input (see below), `base_revision`, `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{focus_directive}` (if non-empty), `{prior_review_file}` (if non-empty), trusted `rule_files` (`read_path`s), and brief titles plus locations of already-verified, resolved, or `PLAUSIBLE` findings (or `None`).
-  - For audits or empty-diff rechecks, pass only `{manifest_file}` as the review input. It lists the active audit wave or the prior patch locations and their callers.
+  - For audits or empty-diff rechecks, pass `{manifest_file}`. For a campaign, name the active wave by heading and fingerprint and assign only its paths.
   - Otherwise pass the current `{diff_file}` since baseline, refreshed after any fixes.
 - Hunt solely for missed material cross-cutting interactions, multi-hop regressions, omitted failure paths, or fix-introduced defects and weak assertions. Expect `No additional findings.` plus `Checked:` when clean.
-- Match the sweep’s `Checked:` list to the final diff or manifest. Record a failed sweep, missing list or uncovered paths in `failed_layers` under `gap-sweep`. Keep returned candidates for triage. Do not repeat the sweep.
+- Match `Checked:` to the assigned scope (active wave, full slice, prior locations and callers, or final diff). Log failures, missing lists or uncovered paths under `gap-sweep` in `failed_layers`. Triage returned candidates without repeating the sweep.
 {% if workflow.extra_review_lenses %}
 
 ## Project checks

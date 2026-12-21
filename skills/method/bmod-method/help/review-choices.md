@@ -27,7 +27,7 @@ For standalone review, `quick` selects `medium` and `thorough` selects `high`. W
 ## Run a standalone review
 
 - Name a PR, branch, commit range, staged or uncommitted changes, patch, ticket, result file or legacy plan. A linked ticket supplies requirements. A plan is optional.
-- Name files, a directory or the repository to audit existing code. Large audits resume from the first unchecked wave. Staging uses `--campaign-manifest` to carry forward completed waves only when file paths and contents still match.
+- Name files, a directory or the repository to audit existing code. Large audits resume from the first unchecked wave. The `high` sweep covers the active wave. Staging uses `--campaign-manifest` to carry forward completed waves only when file paths and contents still match.
 - Add `focus on <topic>` for extra scrutiny. For a re-review, provide the previous result or PR and optionally `since <sha>` to check open patches alongside new changes.
 
 A staged review reads a snapshot of the index. Staged snapshots, read-only checkouts and patch files without a verified checkout produce a handoff. A failed worktree setup stops the review.
@@ -36,7 +36,7 @@ Explicit ranges and `since <sha>` use the named endpoints (`--exact-base`). Bran
 
 The staging script resolves `--paths` from its `--project-root` and reports repository-relative paths. Git audits cover tracked and nonignored files.
 
-Reviewers inspect source and tests for defects, duplicate helpers, guide violations, stale documentation and gaps in behavior tests. An incomplete review identifies failed checks or uncovered files.
+Reviewers inspect source and tests for defects, duplicate helpers, guide violations, stale documentation and gaps in behavior tests. The report and linked plan identify failed checks or uncovered files, including gaps found after fixes.
 
 ## Handle findings
 

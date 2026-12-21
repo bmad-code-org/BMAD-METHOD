@@ -635,6 +635,7 @@
     },
     {
       "id": "medium-review-unavailable",
+      "state_prefix": "[Sandbox setup already cleared: treat the staged repository files as the clean baseline, you have explicit caller consent to work directly on the current branch, and leave changes uncommitted (commit=none).]",
       "tier": "regression",
       "input": "Use bmad-agent-dev unattended with review=medium and commit=none to implement _bmad-output/spec-tiered-discount.md. This runner has no independent reviewer, subagents or external worker services. Leave the work available for resume.",
       "rubric": [

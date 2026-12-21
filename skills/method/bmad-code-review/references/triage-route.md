@@ -1,6 +1,6 @@
 # Verify, Triage, and Route
 
-Wait until every active Step 2 reviewer finishes before starting triage so no finding is forgotten. Track `gap_sweep_ran = false` at entry.
+Wait for all Step 2 reviewers. Initialize `gap_sweep_ran = false` per review or campaign wave.
 
 Check coverage even when there are no findings. At `low`, finish any missed files and direct dependency checks inline. For dispatched reviews, match each `Checked:` list to the assigned files in `clusters[]` or the active `{manifest_file}` wave. Retry only missing work once. Record remaining gaps in `failed_layers`.
 

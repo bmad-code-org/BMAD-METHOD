@@ -1,4 +1,4 @@
-List task code, tests and tracked docs in `changed_files`, including new source and tests. Exclude result files and `deferred-work.md`. Use repo-relative paths.
+In `changed_files`, list code and tests (including new files) and modified tracked docs such as `deferred-work.md`. Use repo-relative paths and omit result files.
 
 ```json
 {

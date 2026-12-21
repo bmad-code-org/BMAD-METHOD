@@ -87,7 +87,7 @@ Setting `interactive = false` in a customization file skips questions and keeps 
 
 Each candidate gets checked against the code and classified as confirmed, plausible, or refuted. The reviewer groups findings by root cause and separates the evidence from the severity of the outcome.
 
-A review can be clean with zero findings. If a required check fails or misses files, even in the final `high` sweep, the report flags **Incomplete review** and lists the gaps.
+A review can be clean with zero findings. If a required check fails or misses files, even in the final `high` sweep, the report flags **Incomplete review** and lists the gaps. A gap discovered after fixes also updates the linked plan.
 
 | Finding | What to do |
 | --- | --- |
@@ -115,6 +115,8 @@ Replace `abc1234` with the last reviewed commit. For a story, point to the same 
 For changes over six files or 400 added and removed lines combined, `medium` and `high` split work by area and check how the areas interact.
 
 For an audit, the reviewer lists the files in scope. Git audits include tracked files and nonignored local files. The staging script resolves `--paths` relative to its `--project-root` and reports repository-relative paths. An audit of at most 40 files and 8,000 lines runs as a single group. Above either limit, it groups files into waves, prioritizing larger areas that changed frequently in the last 90 days. In chat, you choose how many waves to run. Unattended reviews work through waves as context allows.
+
+At `high` depth, the final sweep checks only the active wave. A wave with missing coverage stays open.
 
 To resume, name the same scope and ask to continue from the first unchecked wave in `code-review-<slug>/campaign-manifest.md` under your active initiative or output folder. The staging script uses `--campaign-manifest` to compare file paths and contents. Added, removed or edited files reopen the affected wave. A change in rank alone preserves progress.
 
