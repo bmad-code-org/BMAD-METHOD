@@ -264,6 +264,10 @@ class LintModernizationRoadmapTest(unittest.TestCase):
         )
         self.assertIn("wave_order", cats(lint(text)))
 
+    def test_dependency_in_same_wave_caught(self):
+        text = CLEAN.replace("| wave-2 | claims-intake |", "| wave-1 | claims-intake |")
+        self.assertIn("wave_order", cats(lint(text)))
+
     def test_unscheduled_graph_component_caught(self):
         text = CLEAN.replace("| wave-3 | notify-svc | wave-2 | none |\n", "")
         self.assertIn("wave_order", cats(lint(text)))

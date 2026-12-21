@@ -399,15 +399,18 @@ def find_graph_issues(body: str, offset: int) -> list[dict]:
 
 def _wave_order_findings(body: str, edges: list[tuple[str, str]], location: str) -> list[dict]:
     """`a --> b` means a is cut over before b. Each side must be scheduled in Wave
-    sequencing, and a's wave must come strictly before b's. Wave order is row order."""
+    sequencing, and a's wave must come strictly before b's. Wave order is the order each wave label first appears; one label is one wave."""
+    wave_order: dict[str, int] = {}
     wave_of: dict[str, int] = {}
-    for i, r in enumerate(section_rows(body, SECTION_WAVES)):
+    for r in section_rows(body, SECTION_WAVES):
         if len(r) < 2 or not r[0]:
             continue
+        label = _norm(r[0])
+        order = wave_order.setdefault(label, len(wave_order))
         for part in re.split(r"[,;]", r[1]):
             c = _norm(part)
             if c:
-                wave_of.setdefault(c, i)
+                wave_of.setdefault(c, order)
     if not wave_of:
         return []
     findings, seen = [], set()
