@@ -67,7 +67,7 @@ def run(*args: str, host_home: Path | None = None) -> subprocess.CompletedProces
         (host_home / ".fake").mkdir(parents=True, exist_ok=True)
         (host_home / ".fake" / "auth.json").write_text("{}", encoding="utf-8")
         env.update(HOME=str(host_home), USERPROFILE=str(host_home))
-    return subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, encoding="utf-8", env=env)
 
 
 class RunEvalsTest(unittest.TestCase):

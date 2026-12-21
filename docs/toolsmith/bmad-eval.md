@@ -32,7 +32,7 @@ Run a baseline eval on skills/acme-release-notes with 3 runs per case.
 
 Give `bmad-eval` a suite path or use `evals/` at the project root, mirroring the target under `skills/`. Keep fixtures outside shipped skills. If the suite is missing, a non-interactive run stops. In conversation, agree on coverage before writing cases or triggers. A design request ends with the files. Grading an existing capture skips subject setup.
 
-Before a live run, confirm the skill, cases, modes, repetitions, destination, command and permissions. A fresh workspace alone provides no sandbox. Wait for the active writer to finish before resuming or grading. If a large run hits transient timeouts or rate limits, re-run with `--resume <existing-run-dir>` to skip completed (`ok`) trials and retry only failed, timed-out, or missing attempts into the same run folder.
+Before a live run, confirm the skill, cases, modes, repetitions, destination, command and permissions. A fresh workspace alone provides no sandbox. Grading or comparing even a single attempt locks the whole run. Wait for the active writer to finish before resuming. If a large run hits transient timeouts or rate limits, re-run with `--resume <existing-run-dir>` to skip completed (`ok`) trials and retry only failed, timed-out, or missing attempts into the same run folder.
 
 :::caution[Runs bypass permission prompts]
 Because evals run unattended with nobody at the keyboard, the recorded CLI command turns permission prompts off. Runs are not sandboxed unless your recorded runner command wraps the CLI inside a sandbox.
@@ -120,6 +120,8 @@ Clean-room runners and `grade_evals.py` automatically inject `BROWSER="/usr/bin/
 ## Read the Results
 
 Each run has a timestamped folder. Matrix and customization runs default to `<project>/.eval-results/`, other skill runs to `<skill>/.eval-results/`. Keep transcripts and copied workspaces private. Agree on retention before using personal settings. The default results directory ignores itself in Git.
+
+Verification includes executable permissions. An older capture containing executable files may fail verification even if the contents are unchanged. Keep the original and inspect a copy with the Eval version that recorded it. Start a fresh run for current verification.
 
 Read the verified count alongside planned, executed and fully graded counts. For example, two passing trials and a missing third trial give two verified passes out of three planned, with reliability unresolved. A Tier-0-only pass leaves rubric criteria open. For comparisons, review matched pairs and unexpected writes before costs. Generate a local viewer and Markdown scoreboard with `--report-dir <dir>`.
 

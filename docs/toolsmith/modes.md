@@ -39,7 +39,7 @@ Convert turns a skill, Cursor rule, custom GPT, slash command, or prompt you kee
 Convert my Cursor rule at .cursor/rules/review.mdc.
 ```
 
-By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. For an in-place conversion, approve the plan first. Smithy stages the skill with its matching tests in a disposable project, validates the copy and replays a success and a failure against both versions. If either replay is unavailable or reveals a regression, the original stays in place. Otherwise you can review the diff and approve the switch while keeping a backup. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
+By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. For an in-place conversion, approve the plan first. Smithy runs validation and matching tests from a disposable project, even if the conversion removed all scripts. Smithy then replays a success and a failure against both versions. If a check fails or a replay is unavailable or regresses, the original stays in place. Otherwise you can review the diff and approve the switch while keeping a backup. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
 
 ## Review
 

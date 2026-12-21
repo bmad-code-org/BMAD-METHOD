@@ -264,15 +264,15 @@ FALLBACK_COMPARATOR_CONTRACT = (
 # --- path & cases helpers ----------------------------------------------------
 
 
-def _load_run_metadata(target_dir: Path | None) -> dict:
-    if target_dir is None:
-        return {}
-    resolved = target_dir.resolve()
-    for candidate in (resolved / "run.json", resolved.parent / "run.json"):
-        data = read_json_dict(candidate)
-        if data:
-            return data
-    return {}
+def _grading_root(target: Path) -> Path:
+    """Use the owning run even when grading a single case or repetition."""
+    path = target.resolve()
+    ancestors = (path, *path.parents)
+    for root in ancestors:
+        if (root / "run.json").is_file():
+            return root
+    # A writer can hold the lock before publishing its manifest. Standalone captures lock themselves.
+    return next((root for root in ancestors if (root / ".run.lock").exists()), path)
 
 
 def _normalize_ignore_prefix(raw_dir: object) -> str | None:
@@ -2139,20 +2139,13 @@ def grade_cli(argv: list[str] | None, stack: contextlib.ExitStack) -> int:
         return 2
 
     # Never replace an attempt underneath a grade or a blind comparison.
-    locked = set()
-    for target in args.compare or [args.run_dir]:
-        if target is None:
-            continue
-        path = target.resolve()
-        for root in (path, path.parent):
-            if (root / "run.json").is_file() or (root / ".run.lock").exists():
-                if root not in locked:
-                    try:
-                        stack.enter_context(run_writer(root))
-                    except (OSError, ValueError) as exc:
-                        p.error(str(exc))
-                    locked.add(root)
-                break
+    targets = args.compare or ([args.run_dir] if args.run_dir is not None else [])
+    roots = dict.fromkeys(_grading_root(target) for target in targets)
+    for root in roots:
+        try:
+            stack.enter_context(run_writer(root))
+        except (OSError, ValueError) as exc:
+            p.error(str(exc))
 
     # Mode C: Calibration
     if args.calibrate is not None:
@@ -2190,12 +2183,7 @@ def grade_cli(argv: list[str] | None, stack: contextlib.ExitStack) -> int:
             cases_by_id[cid] = c
             cases_by_safe[safe_name(cid)] = c
 
-    run_metas: list[dict] = []
-    if args.compare is not None:
-        run_metas.append(_load_run_metadata(args.compare[0]))
-        run_metas.append(_load_run_metadata(args.compare[1]))
-    elif args.run_dir is not None:
-        run_metas.append(_load_run_metadata(args.run_dir))
+    run_metas = [read_json_dict(root / "run.json") for root in roots]
 
     if cases_dir is None:
         for meta in run_metas:

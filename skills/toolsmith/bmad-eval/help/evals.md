@@ -26,10 +26,12 @@ Use a nonempty list of cases with distinct string or integer IDs. Zero is valid.
 
 - **Designing cases** starts with the skill for a broad assessment or the affected paths for a focused change. Agree on the decision and cases before writing files. Check the first grades against real outputs together. Non-interactive runs halt if cases are absent.
 - **Harnesses:** Default CLI config lives under `[workflow.harness]` via `bmad-customize`; add named `[workflow.harnesses.<name>]` entries to compare tools/models or define dedicated no-tools cross-family judge harnesses.
-- **Execution** freezes fixtures across arms. Reserve `--read-only` for single questions that need no writes or source previews. Wait for the writer to finish before grading or resuming unchanged trials with `--resume <run-dir>`.
+- **Execution** freezes fixtures across arms. Reserve `--read-only` for single questions that need no writes or source previews. Grading and comparison lock the run even for one attempt. Wait for the writer to finish before resuming unchanged trials with `--resume <run-dir>`.
 - **Grading** uses deterministic checks, rubric judging and optional escalation. Guide judges with `judge.md` beside the suite or `--judge-guidance`. Use `--compare` for blind position-swapped pairs and `--calibrate` to check agreement with human labels.
 - **Aggregation and triage:** `aggregate_benchmark.py` combines `timing.json` and `grading.json` into `pass@k`, `pass^k`, Wilson 95% CI, paired per-case deltas, Pareto quality-vs-cost, optional capability/regression tier rollups (`--cases`), and static zero-server `index.html` + `scoreboard.md` (`--report-dir`).
 - Keep private run folders outside the target for customization comparisons. Agree on retention. Resume only when inputs, including linked skill files, are unchanged. Regrade after editing a separate expected file. Reports show known failures from partial grades but only complete, current grades count as verified. Calibrate complete grades only. Include `config` and `run` for comparisons and repeats. Use a zero-based `index` in place of duplicate criterion text.
+
+Older captures with executable files can fail permission checks. Inspect a copy with the original Eval version or start a fresh run.
 
 ## Can a judge check a brief against my notes?
 

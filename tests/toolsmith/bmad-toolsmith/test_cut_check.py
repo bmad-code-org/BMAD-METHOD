@@ -14,24 +14,6 @@ sys.path.insert(0, str(SCRIPT.parent))
 import check_skill  # noqa: E402
 import cut_check  # noqa: E402
 
-
-def test_fence_mask_preserves_offsets_and_distinguishes_indented_skill_examples():
-    text = (
-        "---\r\nname: demo\r\n---\r\n"
-        "   ~~~~py\r\n~~~\r\n## Hidden\r\n~~~~\r\n"
-        "    ```\r\n## Nested\r\n    ```\r\n"
-        "## Visible\r\n```inline```\r\n```\r\n## Open"
-    )
-    masked = cut_check.blank_fences(text)
-    assert len(masked) == len(text)
-    assert masked.index("## Visible") == text.index("## Visible")
-    assert masked.count("\r\n") == text.count("\r\n")
-    assert "name:" not in masked and "Hidden" not in masked and "Open" not in masked
-    assert "## Nested" in masked and "```inline```" in masked
-    assert "## Nested" not in check_skill.blank_fences(text)
-    assert cut_check.section(text, "Visible") == text[text.index("## Visible") :]
-
-
 OLD = (
     "---\nname: x\ndescription: 'Does x.'\n---\n# X\n\n"
     '{{ rendered("a.md") }} then {% if workflow.mode %}y{% endif %}.\n'
@@ -63,6 +45,22 @@ class CutCheckTest(unittest.TestCase):
         res = run(self.before, self.after, *extra)
         self.assertEqual(res.returncode, 0, res.stderr)
         return json.loads(res.stdout)
+
+    def test_fence_mask_preserves_offsets_and_distinguishes_indented_skill_examples(self):
+        text = (
+            "---\r\nname: demo\r\n---\r\n"
+            "   ~~~~py\r\n~~~\r\n## Hidden\r\n~~~~\r\n"
+            "    ```\r\n## Nested\r\n    ```\r\n"
+            "## Visible\r\n```inline```\r\n```\r\n## Open"
+        )
+        masked = cut_check.blank_fences(text)
+        assert len(masked) == len(text)
+        assert masked.index("## Visible") == text.index("## Visible")
+        assert masked.count("\r\n") == text.count("\r\n")
+        assert "name:" not in masked and "Hidden" not in masked and "Open" not in masked
+        assert "## Nested" in masked and "```inline```" in masked
+        assert "## Nested" not in check_skill.blank_fences(text)
+        assert cut_check.section(text, "Visible") == text[text.index("## Visible") :]
 
     def test_unchanged_skill_loses_nothing(self):
         data = self.check("--protect", "SKILL.md#Keep")

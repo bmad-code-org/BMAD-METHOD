@@ -344,15 +344,48 @@ class IntegrityTests(unittest.TestCase):
     def test_live_run_rejects_other_writers_before_archiving(self):
         root = self.start()
         attempt = root / "skill/QA_1"
-        (attempt / "timing.json").unlink()
         with eval_common.run_writer(root):
-            for result in (run("--resume", str(root)), run_grader(str(root / "skill"), "--tier0-only")):
+            for target in (root / "skill", attempt):
+                result = run_grader(str(target), "--tier0-only")
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertIn("cannot lock run", result.stderr)
+            self.assertFalse((attempt / "grading.json").exists())
+            (attempt / "timing.json").unlink()
+            result = run("--resume", str(root))
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("cannot lock run", result.stderr)
             self.assertFalse((root / ".history").exists())
         resumed = run("--resume", str(root))
         self.assertEqual(resumed.returncode, 0, resumed.stderr)
         self.assertEqual(json.loads(resumed.stdout)["rerun"], 1)
+
+    def test_repeat_grading_and_comparison_share_the_run_lock(self):
+        root = self.start("--runs", "2")
+        case = root / "skill/QA_1"
+        first = case / "run-1"
+        with eval_common.run_writer(root):
+            for args in (
+                (str(first), "--tier0-only"),
+                ("--compare", str(first), str(case / "run-2"), "--judge-harness", str(self.judge)),
+            ):
+                result = run_grader(*args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("cannot lock run", result.stderr)
+        graded = run_grader(str(first), "--tier0-only")
+        self.assertEqual(graded.returncode, 0, graded.stderr)
+        self.assertTrue((first / "grading.json").is_file())
+        self.assertFalse((case / "run-2/grading.json").exists())
+
+    def test_standalone_capture_locks_its_own_directory(self):
+        capture = self.root / "capture"
+        make_attempt(capture, case_id="one", checks=self.case["checks"], cwd_files={"made.txt": "ok"})
+        graded = run_grader(str(capture), "--tier0-only")
+        self.assertEqual(graded.returncode, 0, graded.stderr)
+        self.assertTrue((capture / ".run.lock").is_file())
+        with eval_common.run_writer(capture):
+            result = run_grader(str(capture), "--tier0-only", "--force")
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("cannot lock run", result.stderr)
 
     @unittest.skipIf(os.name == "nt", "Windows has no POSIX executable bits")
     def test_execution_bits_affect_resume_and_evidence(self):

@@ -36,7 +36,7 @@ Core resolves each staged stack in precedence order. The inspection lists contri
 
 Use `siblings` with project-relative skill folders to inspect rule effects on another skill and an unaffected control. These comparisons cover the selected skill overrides and matching rules only. Hold central settings constant with an approved `config` fixture and use `inputs` for relative files under the project. Both arms and siblings use the same snapshot. An omitted config starts empty. Avoid live memory, external paths and unreviewed globs.
 
-For changes to central config or template libraries separately compare `resolve_config.py --check` and resolved keys, or `list_templates.py --template <id> --merge <output>` in two disposable projects. Do not claim the override runner tested those surfaces.
+Test central config and template libraries separately in two disposable projects. Compare `resolve_config.py --check` and resolved keys for config changes. For template changes, compare the outputs of `list_templates.py --libraries-of <skill-path> --template <id> --merge <output>` from each project root.
 
 ## Compare behavior
 

@@ -2585,8 +2585,6 @@ def _pyproject_pythonpaths(test_root: Path) -> list[str]:
 
 
 def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
-    if not (skill_dir / "scripts").is_dir():
-        return None
     candidates = [Path(tests_dir)] if tests_dir else []
     candidates.append(skill_dir / "scripts" / "tests")
     test_root = next((c for c in candidates if c.is_dir() and any(p.is_file() for p in c.glob("test_*.py"))), None)
@@ -2597,8 +2595,10 @@ def run_skill_tests(skill_dir: Path, tests_dir: str | None) -> dict | None:
     if extra_paths:
         existing = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = os.pathsep.join([*extra_paths, existing] if existing else extra_paths)
+    mirror = project_mirror(skill_dir)
     res = subprocess.run(
         _test_python_cmd(skill_dir, test_root),
+        cwd=mirror[0] if mirror else None,
         capture_output=True,
         text=True,
         encoding="utf-8",

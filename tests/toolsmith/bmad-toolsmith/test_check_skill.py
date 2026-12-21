@@ -407,6 +407,32 @@ class CheckSkillTest(unittest.TestCase):
             self.assertFalse(marker.exists())
             self.assertEqual(list(skill.rglob("__pycache__")), [])
 
+    def test_conversion_runs_mirrored_tests_even_after_removing_scripts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            caller = Path(tmp)
+            mirror = caller / "mirror"
+            skill = mirror / "skills/acme-one"
+            (mirror / "_bmad").mkdir(parents=True)
+            write_files(
+                mirror,
+                {
+                    "skills/acme-one/SKILL.md": "---\nname: acme-one\ndescription: 'One. Use when testing.'\n---\nBody.\n",
+                    "tests/acme-one/test_conversion.py": (
+                        "import unittest\nfrom pathlib import Path\n"
+                        "class T(unittest.TestCase):\n"
+                        "    def test_contract(self):\n"
+                        "        Path('visited').touch()\n"
+                        "        self.fail('missing helper')\n"
+                    ),
+                },
+            )
+            rc, report, err = run(skill, "--project-root", mirror, "--outside-bmad", "--run-tests", cwd=caller)
+            self.assertEqual(rc, 1, err)
+            self.assertEqual(report["counts"]["tests_failed"], 1)
+            self.assertIn("missing helper", report["tests"][0]["output"])
+            self.assertTrue((mirror / "visited").is_file())
+            self.assertFalse((caller / "visited").exists())
+
     def test_nested_legacy_module_and_pyproject_pythonpath_are_respected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
