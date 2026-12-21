@@ -9,6 +9,8 @@ related: [bmad-party-mode/party-mode, bmad-customize/customization]
 
 At any point in a conversation, say “AE” or “advanced elicitation” to reconsider the last answer. Name a passage or decision to change the scope. A method name alone doesn't select AE.
 
+If the project needs setup, AE offers to run `bmad setup` and waits for your approval. A project with no named agents can still use Scene.
+
 ## See the discovery or get the answer
 
 - **Scene** is the default. Familiar agents or invented characters play out a consequence in a few lines. AE proposes a concrete improvement and leaves the choice with you. To join the discussion, say “Party Mode, let’s debate that change.”

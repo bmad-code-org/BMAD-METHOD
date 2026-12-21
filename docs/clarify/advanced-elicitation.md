@@ -9,6 +9,8 @@ Sometimes you can tell an answer could be better without knowing what to ask nex
 
 AE and [Party Mode](../customize/run-multi-agent-discussions.md) are [commands you can use anytime](../start/how-bmad-works.md#commands-you-can-use-anytime) with [Core Tools](../start/install-bmad.md). AE gives you a recommendation in one reply. Party Mode lets you join the discussion and ask follow-up questions.
 
+If your project needs setup, AE offers to run `bmad setup`. If the BMad Agent is missing, AE offers to install it first. Both steps need your approval.
+
 ## See What the First Answer Missed
 
 Imagine you're saving old family photographs for your grandchildren. The first suggestion was to scan each photo and use its handwritten caption as the filename.
@@ -29,7 +31,7 @@ Imagine you're saving old family photographs for your grandchildren. The first s
 
 The scene gives you a chance to spot something yourself. Maybe you recognize the handwriting. Maybe two relatives disagree about who opened the shop. Tell AE what you'd keep or change. It can revise the suggestion in the same conversation.
 
-AE voices familiar agents from your installed roster, such as [Mary](../agents/mary-analyst.md) and [Winston](../agents/winston-architect.md). Without a roster, it can use roles that fit the moment, such as a grandchild and an archivist. The conversation is imagined. A real relative still needs to identify the people in the photo.
+AE voices familiar agents from your installed roster, such as [Mary](../agents/mary-analyst.md) and [Winston](../agents/winston-architect.md). If your project has no named agents, AE can use roles that fit the moment, such as a grandchild and an archivist. The conversation is imagined. A real relative still needs to identify the people in the photo.
 
 ## Go Straight to the Answer
 

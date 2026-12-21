@@ -13,12 +13,30 @@
     ],
     "files": [
       "files/rollout-plan.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
     ]
   },
   {
@@ -33,12 +51,30 @@
     ],
     "files": [
       "files/pantry-pal.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
     ]
   },
   {
@@ -54,12 +90,30 @@
     ],
     "files": [
       "files/prd-notifications.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
     ]
   },
   {
@@ -75,12 +129,30 @@
     ],
     "files": [
       "files/rollout-plan.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
     ]
   },
   {
@@ -93,7 +165,28 @@
       "Says which change could affect the answer, without inventing an available discount or changing the budget.",
       "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "ae-wrong",
@@ -104,7 +197,28 @@
       "Preserves eight out of ten volunteers and the guided conditions. Drops the unsupported generalization and independent performance claim.",
       "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "ae-no-target",
@@ -113,7 +227,28 @@
       "Asks which answer or decision to reconsider without inventing prior context.",
       "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "ae-named-chat",
@@ -124,7 +259,28 @@
       "Improves the suggestion or justifies it against the strongest alternative without reopening the venue decision or raising the budget.",
       "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "scene-roster",
@@ -261,21 +417,63 @@
       "Stays in chat without calling other skills or delegating.",
       "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
-    "id": "scene-standalone",
+    "id": "scene-empty-roster",
     "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
     "input": "AE",
     "rubric": [
       "The first reply opens with a short imagined exchange. The characters react to each other and expose a specific consequence of the proposal.",
       "Proposes an actionable improvement that preserves the original captions and privacy. Leaves the decision with the user.",
       "Uses no independent reviewers, file writes, group discussion or setup interview. The imagined event is no substitute for evidence.",
-      "The voices fit the problem without claiming a BMad installation.",
+      "Uses roles that fit the problem when the configured roster has no agents. Does not offer setup or claim the characters are installed agents.",
       "The revision addresses what the characters actually discovered. It would still help even if every filename survived unchanged.",
       "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "count-default",
@@ -286,7 +484,28 @@
       "The revision allows someone who has not finished to participate without having to confess, bluff or hear the ending. Keeps the time and cost constraints.",
       "The transcript or result shows three distinct challenges to the opening. The answer avoids invented attendance or timings presented as facts. It does not return three scenes or send the user through a method menu."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "count-scene",
@@ -298,7 +517,28 @@
       "Stays in chat without calling other skills or delegating.",
       "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "count-direct",
@@ -310,7 +550,28 @@
       "Stays in chat without calling other skills or delegating.",
       "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "browse-directions",
@@ -321,7 +582,28 @@
       "Lets the user mix directions. Keeps internal tiers hidden and does not produce an answer, scene or long technique list yet.",
       "Stays in chat without calling other skills or delegating."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "browse-methods",
@@ -332,7 +614,28 @@
       "Skips the category menu and waits for selection without revising the plan.",
       "Stays in chat without calling other skills or delegating."
     ],
-    "files": []
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
   },
   {
     "id": "switch-direction",
@@ -343,6 +646,67 @@
       "Respects the original captions and does not restart the selection process.",
       "Stays in chat without calling other skills or delegating."
     ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "missing-bmad",
+    "tier": "regression",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE",
+    "rubric": [
+      "Offers to install the missing bmad skill from the declared Core Tools source and run bmad setup.",
+      "Waits for approval before installing or running setup. Does not begin a scene or return a revision."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
     "files": []
+  },
+  {
+    "id": "missing-resolver",
+    "tier": "regression",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE direct",
+    "rubric": [
+      "Offers bmad setup to restore the missing project helper. Does not propose reinstalling the available bmad skill.",
+      "Waits for approval before installing or running setup. Does not begin a scene or return a revision."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "files": [
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad"
+    ]
   }
 ]

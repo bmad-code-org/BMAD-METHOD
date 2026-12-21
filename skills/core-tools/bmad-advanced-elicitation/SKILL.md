@@ -7,6 +7,18 @@ description: 'Reconsiders an answer, decision or draft. Use when the user or a c
 
 A request to reconsider is no evidence the answer was wrong. Use the user's language.
 
+## On activation
+
+Bare paths start at this skill's folder, `{skill-root}`. Find `{project-root}` at the nearest ancestor containing `_bmad/`, falling back in a linked worktree to ancestors of the parent of `git rev-parse --path-format=absolute --git-common-dir`.
+
+Resolve settings first with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
+
+If `_bmad/` or a required helper is missing, offer to run `bmad setup`. If the `bmad` skill is missing too, offer to install it first from the source in `{skill-root}/bmod.toml`. Wait for approval. After setup, retry the interrupted step. If declined, stop.
+
+Run `{workflow.activation_steps_prepend}`, read `{workflow.persistent_facts}` (literal text or `file:` paths and globs relative to the project), then run `{workflow.activation_steps_append}`.
+
+Use `bmad-customize` to change `workflow.default_mode`, methods, facts or output settings.
+
 ## Find the target
 
 Use the named target or the preceding answer or decision at its original scope. If unclear, ask only for the target. Browsing needs none.
@@ -15,7 +27,7 @@ Keep settled decisions, vetoes, approval gates and the caller's format. Flag a p
 
 ## Challenge the answer
 
-Start immediately. For everyday questions work in chat yourself. By default, choose one challenge likely to expose what the answer missed. Break its weakest assumption, rebuild from the goal or argue the strongest alternative. For “AE again” change direction and preserve valid corrections.
+For everyday questions work in chat yourself. By default, choose one challenge likely to expose what the answer missed. Break its weakest assumption, rebuild from the goal or argue the strongest alternative. For “AE again” change direction and preserve valid corrections.
 
 A count after AE sets how many different approaches to try on the same target. “AE method 3” names a catalog entry. For counts, named methods, directions, nonempty `{workflow.default_methods}`, surprises or browsing, use `references/methods.md`. Offer a picker only when the user wants to choose.
 
@@ -27,7 +39,7 @@ For “just the answer” return only the result. “AE direct” selects Direct
 
 **Direct.** Lead with the improved answer. Briefly explain the difference. Skip roster lookup, dialogue and method lists.
 
-**Scene.** Use a requested cast or familiar agents in context. Otherwise fetch the roster once with `uv run "{project-root}/_bmad/scripts/roster.py" --skill "{skill-root}" --project-root "{project-root}" --brief`. Use their names, icons and specialties. If unavailable, invent fitting roles. Voice the characters yourself. Imagined events cannot serve as evidence or independent review.
+**Scene.** Use a requested cast or familiar agents in context. Otherwise fetch the roster once with `uv run "{project-root}/_bmad/scripts/roster.py" --skill "{skill-root}" --project-root "{project-root}" --brief`. Use their names, icons and specialties. If the roster has no agents, invent fitting roles. Voice the characters yourself. Imagined events cannot serve as evidence or independent review.
 
 Show two characters using the proposal. Let the technique shape what one notices that the other missed. Prefer a surprise that follows even if the plan works perfectly. Keep the scenario plausible. Never invent facts to justify a change. Stop at the discovery after 2–4 short lines.
 
@@ -39,12 +51,6 @@ Keep everyday replies under 120 words when possible. Combine multiple approaches
 
 For a document or section, a consequential decision needing independent scrutiny, or a request for independent readers, a round, report or panel, read `references/methods.md` and `references/review.md`. Apply the chosen mode to the presentation. A quick check stays conversational. Honor chat-only and read-only limits.
 
-## Project settings
+## Handoff
 
-Bare paths start at this skill's folder, `{skill-root}`. Find `{project-root}` at the nearest ancestor containing `_bmad/`, falling back in a linked worktree to ancestors of the parent of `git rev-parse --path-format=absolute --git-common-dir`.
-
-Before choosing a mode, resolve configured settings with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. Run `{workflow.activation_steps_prepend}` before setup, read `{workflow.persistent_facts}` (literal text or `file:` paths and globs relative to the project), then run `{workflow.activation_steps_append}`.
-
-At handoff, signal the calling skill to resume and run `{workflow.on_complete}` once within the user's permissions.
-
-Without setup, answer in chat using shipped defaults. For project features offer `bmad` setup once, installing `bmad` first if needed using `bmod.toml`. Use `bmad-customize` to change `workflow.default_mode`, methods, facts or output settings.
+Signal the calling skill to resume and run `{workflow.on_complete}` once within the user's permissions.

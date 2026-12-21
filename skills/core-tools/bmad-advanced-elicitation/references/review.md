@@ -6,7 +6,9 @@ Keep the user's target, scope, settled decisions and output contract fixed. Work
 
 If no methods were selected, choose three challenges from different directions. Target the weakest assumption, choose an unexpected perspective from either tier (`list --tier more`), then probe another weakness. For a short decision make the third an open challenge you conduct yourself with the full conversation. Tell the user what you are challenging and why, without making them pick methods.
 
-For a file review or requested record, save and link a separate report even when the source awaits approval. Skip saving for chat-only or read-only requests. To save, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. Use `{workflow.output_dir}/{workflow.output_folder_name}/`, dropping an unset initiative and using a kebab-case `{topic_slug}`. Continue the matching report's round numbers. Use a file in place. For a saved chat review stage the passage in `target.md`. Resolve a missing destination before saving.
+For a file review or requested record, save and link a separate report even when the source awaits approval. Skip saving for chat-only or read-only requests. To save, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. If the output folder setting is missing, offer `bmad setup` and wait for approval before continuing.
+
+Use `{workflow.output_dir}/{workflow.output_folder_name}/`, dropping an unset initiative and using a kebab-case `{topic_slug}`. Continue the matching report's round numbers. Use a file in place. For a saved chat review stage the passage in `target.md`.
 
 ### Independent readers
 

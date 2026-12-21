@@ -1,6 +1,6 @@
 # Choose a challenge
 
-Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow | uv run "{skill-root}/scripts/pick_methods.py" --customization - --project-root "{project-root}" <command>`. This applies the team's methods file and additional methods. With only the shipped catalog use `uv run "{skill-root}/scripts/pick_methods.py" <command>`.
+Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow | uv run "{skill-root}/scripts/pick_methods.py" --customization - --project-root "{project-root}" <command>`. This applies the team's methods file and additional methods.
 
 ## Apply immediately
 
