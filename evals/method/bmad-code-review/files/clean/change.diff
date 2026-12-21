@@ -1,4 +1,5 @@
 diff --git a/src/bounds.py b/src/bounds.py
+new file mode 100644
 --- /dev/null
 +++ b/src/bounds.py
 @@ -0,0 +1,9 @@
@@ -12,9 +13,10 @@ diff --git a/src/bounds.py b/src/bounds.py
 +        return high
 +    return value
 diff --git a/tests/test_bounds.py b/tests/test_bounds.py
+new file mode 100644
 --- /dev/null
 +++ b/tests/test_bounds.py
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,20 @@
 +import pytest
 +from src.bounds import clamp
 +
@@ -26,6 +28,10 @@ diff --git a/tests/test_bounds.py b/tests/test_bounds.py
 +def test_clamp_low_and_high_bounds():
 +    assert clamp(-3, 0, 10) == 0
 +    assert clamp(15, 0, 10) == 10
++
++
++def test_equal_bounds_are_valid():
++    assert clamp(5, 5, 5) == 5
 +
 +
 +def test_clamp_inverted_bounds_raises():

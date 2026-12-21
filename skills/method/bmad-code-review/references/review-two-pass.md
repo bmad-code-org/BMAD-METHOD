@@ -2,18 +2,19 @@
 
 Inspect the assigned target inside `{review_root}` with fresh eyes to catch defects the author missed. Inspect only — leave repository files untouched, skip builds, tests, and quality gates, invoke no skills, and spawn no subagents. Return your findings as text in your final reply; do not send them through any host findings-reporting tool.
 
-Finish inspecting every assigned file and `N+2` DAG neighbor before writing your report; an adequate change returns `No findings.` rather than padded items. If this protocol file or the required `{diff_file}` / `{manifest_file}` is missing, empty, or unreadable, report that exact failure and stop.
+Finish inspecting every assigned file and the dependencies required at your level before writing your report; an adequate change returns `No findings.` rather than padded items. If this protocol file or the required `{diff_file}` / `{manifest_file}` is missing, empty, or unreadable, report that exact failure and stop.
 
 On diff targets, cite the head-file line numbers printed in `{diff_file}`'s left column (`-` lines are removed). On audit targets (`{manifest_file}` with no `{diff_file}`), inspect each assigned file's entry points, state transitions, invariants, trust boundaries, cleanup/error paths, and live tests directly. When `base_revision` is `NO_VCS`, mark checks needing prior history (removed guards, VCS blame, baseline rule diffing) as `Cannot verify from diff`.
 
-## Pass 1: Cold Code and `N+2` DAG Audit
+## Pass 1: Code and Dependencies
 
 Finish Pass 1 before opening `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{claims_file}`, `{pr_threads_file}`, or any `rule_files` entry so framing cannot bias your code reading.
 
 - **Enclosing functions and boundaries:** Read `{diff_file}` (or assigned `{manifest_file}` files) completely and open full enclosing functions/methods in `{review_root}` for control flow, state, or error handling (re-exposed unchanged lines included). Walk every branch and boundary, then take a quick second sweep over derived edge classes (missing branch, empty/zero, off-by-one, overflow, coercion, implicit enum variants, error/cleanup paths).
 - **Held-handle re-checks and call sites:** Whenever logic re-checks or re-fetches a previously held handle, index, id, or pointer, trace which intervening operation can invalidate it and what gets skipped silently on failure. Check every added or updated call site against callee signatures (argument count, order, types, defaults, return/error use) in tests and production files alike.
 - **Deletions and VCS history:** Ignoring pure renames and whitespace, examine removed or replaced code for dropped guards, fallbacks, or contracts, dangling references, and newly unused code. When git history exists, inspect blame or recent commits on tricky edits and deleted checks to catch silently reverted fixes.
-- **3-direction `N+2` dependency DAG:** Follow changed or audited contracts inside `{review_root}` across:
+- **Low:** Check direct consumers and providers. Follow a changed public contract or concrete risk through wrappers to an observable result or a guard that proves it safe. Stop there.
+- **Medium and deeper (`N+2`):** Follow changed or audited contracts inside `{review_root}` across:
   - **Upstream (`+2` consumers):** Direct callers (`+1`) and outer callers or route, UI, event, queue, CLI, or DB consumers (`+2`) so pass-through wrapper bugs cannot hide.
   - **Downstream (`+2` providers):** Direct callees/types/schemas (`+1`) and their backing implementations, lock/transaction assumptions, or thrown errors (`+2`).
   - **Lateral siblings (`1 up, 1 down`):** Peer implementations of the same interface, route group, adapter, or parser sharing the contract.
@@ -37,7 +38,7 @@ Finish Pass 1 before opening `{ticket_file}`, `{plan_file}`, `{intent_file}`, `{
 - **Cannot verify from diff:** Name the exact runtime, environment, or external check needed whenever an invariant cannot be settled statically.
 - **Bounded scope:** Stay inside assigned files, affected DAG neighbors, existing reuse candidates, and docs or configs directly describing changed behavior; do not hunt pre-existing issues in unrelated parts of `{review_root}`. Add one optional `Incidental` note outside findings only when caller tracing uncovers a serious pre-existing defect outside scope.
 - **Output:** Emit a plain Markdown list (no severity, priority, or ranking) — each item naming `file:line`, concrete trigger, affected path, and live-code evidence — or `No findings.`
-- **Completeness footer:** End every reply (clean or not) with `Checked: <assigned files/units + key N+2 neighbors inspected>`.
+- **Completeness footer:** End every reply (clean or not) with `Checked: <assigned files/units + key dependencies inspected>`.
 {% if workflow.extra_review_lenses %}
 
 ## Project checks

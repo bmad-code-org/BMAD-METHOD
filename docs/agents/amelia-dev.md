@@ -23,7 +23,7 @@ Pass `orchestrate` (or set `orchestrator = true`) — interactively or in `auto`
 
 ### Run planned work in `auto` mode
 
-For well-specified stories, prototypes, or background orchestrators, pass `auto` (or `unattended` / `interactive=false`) to `bmad-agent-dev`. Amelia skips interactive greetings and pauses, enforces the `main`/`master` branch guard and defect repro gate (halting `status: blocked` if unmet), records minor local judgment calls as `Ruling:` entries, honors `Halt after planning.` and `plan_checkpoint` / `done_checkpoint`, appends real out-of-scope findings to `deferred-work.md`, runs one review + verified fix pass, and stops cleanly at `ready-for-dev` (on planning checkpoints), `built`, or `blocked` with a 5-key JSON summary.
+For well-specified stories, prototypes, or background orchestrators, pass `auto` (or `unattended` / `interactive=false`) to `bmad-agent-dev`. Amelia skips interactive greetings and pauses, enforces the `main`/`master` branch guard and defect repro gate (halting `status: blocked` if unmet), records minor local judgment calls as `Ruling:` entries, honors `Halt after planning.` and `plan_checkpoint` / `done_checkpoint`, reports any separate verified issues and writes to `deferred-work.md` only on request, runs one review + verified fix pass, and stops cleanly at `ready-for-dev` (on planning checkpoints), `built`, or `blocked` with a 5-key JSON summary.
 
 ### Review code independently (`REVIEW`)
 

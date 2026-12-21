@@ -21,18 +21,10 @@ Use this contract when invoked with `'Halt after planning.'`, when `tickets.toml
   Also include `review_model: {{ cp.model }}` in the checkpoint frontmatter.
 {% endif %}
 - **Terminal status and checkpoints:**
-  - Record terminal state (`status: ready-for-dev`, `status: built`, or `status: blocked` with `blocked_reason`) in `<slug>-result.md` (or an existing `*-plan.md` beside the ticket), keeping ticket files immutable.
+  - Write `status: ready-for-dev`, `built` or `blocked` (with `blocked_reason`) to `<stem>-result.md` or the existing `*-plan.md`. Keep the full input stem, including any `spec-` prefix.
   - For ticketed blocks on the repo store, run `tickets.py mark <ref> blocked --blocked "<reason>"` (never bare `mark blocked`, which clears `blocked_reason`); on exit `2` (tracker store), update the local result file frontmatter directly.
   - When `done_checkpoint = true`, stop at `status: built` and note the sign-off checkpoint in the report.
-- **Machine summary:** On any early stop (`ready-for-dev` or `blocked`) or completion, close with one fenced `json` block matching this schema (`changed_files` lists modified repository code, test, and tracked doc paths — omit the result file already named in `result`):
+- **Machine summary:** Close every checkpoint, blocked stop and completion with one fenced `json` block.
 
-```json
-{
-  "result": "<result file path or null>",
-  "status": "ready-for-dev | built | blocked",
-  "changed_files": ["<repo-relative path>"],
-  "blocked_reason": "<reason or null>",
-  "unverified_risks": ["<risk or NOT VERIFIED suite>"]
-}
-```
+{% include "references/machine-summary.md" %}
 {% endif %}

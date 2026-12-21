@@ -15,7 +15,7 @@ Coordinate fresh subagents or harness workers across a large build, multi-story 
 For checkpoint or external factory runs, follow `{{ rendered("references/factory-contract.md") }}`.
 {% endif %}
 
-- **Resume check:** If an existing `<stem>-result.md` result file has `status: in-progress`, read it and verify recorded commit SHAs against VCS history first. Reconcile any item marked `built` whose commit is missing from the integration branch (or uncommitted under `commit=none`), skip only confirmed landed items, preserve `baseline_revision`, and resume from the next unfinished frontier item rather than re-initializing.
+- **Resume:** For an `in-progress` run or one blocked only on review, keep `baseline_revision` from `<stem>-result.md`. Verify recorded SHAs against integration history or check retained edits under `commit=none`. Reconcile missing `built` items. Skip only confirmed landed work. Resume at the first unfinished item or Section 3 if only integration review remains.
 - **Single item (1 large story, spec, or feature):**
 {% if workflow.interactive %}
   - If no ticket, spec, or intent file was supplied, dispatch a read-only research subagent for light recon, then run `{{ rendered("references/spec.md") }}` in this session before dispatching implementation.
@@ -25,11 +25,14 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 {% endif %}
   - Optionally dispatch one read-only exploration subagent to write concise shared research notes outside the repo so implementer workers skip redundant codebase discovery.
 - **Multi-item sequence or epic (N stories or work items):**
+  - Resolve review depth before dispatch. For multi-item `high`, state the cost of four reviewers plus one sweep per item and again at integration. Only when explicitly requested, use `medium` per item and `high` at integration. Record both levels.
   - Treat items as a dependency graph (DAG), not a flat list. On a BMad ticket tree, query `tickets.py status` and `tickets.py next` to read the ready frontier directly; for arbitrary unlinked items, dispatch a read-only research subagent to map blocking dependencies and return a compact ordered frontier.
   - Before dispatching any parallel wave, check that concurrent items will not edit the same files or invent conflicting types or interfaces; serialize overlapping items or pin shared interfaces first.
-  - Create or confirm one integration branch (never land multi-story work directly on `main` or `master` without explicit consent), record its starting `HEAD` SHA (or `NO_VCS`) as `baseline_revision`, and initialize the epic or run `<stem>-result.md` result file (`status: in-progress`) before dispatching workers.
+  - For new runs, create or confirm one integration branch (never land multi-story work directly on `main` or `master` without explicit consent), record its starting `HEAD` SHA (or `NO_VCS`) as `baseline_revision`, and initialize the epic or run `<stem>-result.md` result file (`status: in-progress`) before dispatching workers.
 
 ## 2. Dispatch and Supervise Workers
+
+Tell workers to return any incidental finding with evidence to the parent. Workers never expand scope or write the deferred log.
 
 - **File-path and VCS-ref handoffs:** Pass only file paths, VCS refs, and brief interfaces (ticket or spec paths, shared research notes, `baseline_revision`, relevant repo guides such as `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/` if present, and exact interfaces from earlier completed items) — never paste accumulated prior-item history into later dispatches.
 - **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s) sequentially, or in isolated worktrees when committing (merging any single-item worktrees onto the integration branch before Section 3 verification). For a reported bug or defect, require the worker to reproduce the failure at the real symptom seam on `HEAD` and stop with observed evidence before editing production code if it does not reproduce. Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
@@ -57,10 +60,10 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 {% else %}
   - Because `workflow.commit` is `none`, run items sequentially without committing — or pass `workflow.commit=local` inside isolated worktrees, merge onto the integration branch, and soft-reset the merged changes back to uncommitted before finishing.
 {% endif %}
-  - When the active review level is `high` (or a custom level requesting per-item gates), confirm non-empty worker changes (a clean worktree and non-empty diff since `baseline_revision` for isolated commits, or the worker's modified/uncommitted paths under sequential `commit=none` or `NO_VCS`), then run the parent review + delegated fix gate against that worker root and diff before merging.
+  - When the active review level is `high` (or a custom level requesting per-item gates), confirm non-empty worker changes (a clean worktree and non-empty diff since `baseline_revision` for isolated commits, or the worker's modified/uncommitted paths under sequential `commit=none` or `NO_VCS`), then apply the selected per-item review and delegated fixes to that worker root and diff before merging.
 - **Handling worker reports and escalations:**
   - `NEEDS_CONTEXT`: supply the exact missing paths or answers and re-dispatch.
-  - `DONE_WITH_CONCERNS`: verify each concern against code or contract before accepting or merging; delegate a targeted follow-up for any real defect or record residual risk if benign.
+  - `DONE_WITH_CONCERNS`: verify each concern against code or contract before accepting or merging; delegate fixes only for confirmed in-scope defects. Collect separate issues for parent closeout.
   - `BLOCKED` / `blocked`: never retry unchanged — supply missing context, split the item smaller, or escalate to a stronger model when supported.
 {% if workflow.interactive %}
   On spec contradictions, `hitl` tickets, or irreversible actions, pause and ask the user how to proceed.
@@ -79,28 +82,17 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 - **Verification:** Run the full relevant repository verification suite fresh on the merged integration result — task scope bounds edits, not verification (check actual exit codes and pass/fail counts; record any unrun slow or external suite as `NOT VERIFIED`).
 {% endif %}
   When any spec names a runtime check — or merged changes touch user-visible UI, HTTP/API, CLI, or persisted state and the app runs locally — verify the real running boundary on the final integrated state (starting and stopping the local app cleanly with seeded or demo data), or record any unrun check as `NOT VERIFIED`. Delegate any integration failure investigation or fix to a fresh worker rather than debugging inside parent context.
-- **Review selection:** Apply the requested review level, defaulting to `{{ workflow.review }}` (for `low`, override its inline default here by delegating the two-pass protocol to one lightweight read-only subagent so full diffs stay out of parent context):
-{% for level in workflow.review_levels %}
-{% set oprompt = level.get("prompt", "") | trim %}
-{% if oprompt %}
-{% set odesc = level.get("description", "") | trim %}
-{% set olm = level.get("model", "") | trim %}
-{% set oeff = "" if level.code in ("none", "low") else (olm if olm else (workflow.review_model | trim)) %}
-{% if odesc %}
-  - **{{ level.code }}** ({{ odesc }}): {{ oprompt }}
-{% else %}
-  - **{{ level.code }}**: {{ oprompt }}
-{% endif %}
-{% if oeff %}
-    Reviewer target: {{ oeff }} (fall back to default host subagents on the session model with a note if unavailable).
-{% endif %}
-{% endif %}
-{% endfor %}
-  On multi-item runs, `low`, `medium`, or custom single-gate levels run once over the integration branch after all items land; `high` runs both per-item gates (before merge) and one final whole-branch review here.
+
+### Parent review
+
+{% include "references/review-gate.md" %}
+
+- Delegate `low` to one fresh read-only reviewer with the low two-pass instructions so the diff stays out of parent context.
+- For multi-item `high`, use the per-item choice above before merge and full high once after integration. Other levels run once on the integrated branch unless a custom level calls for per-item gates.
 {% if workflow.interactive %}
-- **Delegated fix pass:** Send every sub-part of confirmed in-scope review findings to one fresh fix worker (with a failing behavior test for subtle defects before editing production code), then re-run verification checks fresh. Cap retries at 2 attempts per unresolved root cause before stopping and reporting it.
+- **Delegated fix pass:** Send all confirmed, authorized findings to one fresh fix worker (with a failing behavior test for subtle defects before editing production code), then re-run verification checks fresh. Cap retries at 2 attempts per unresolved root cause before stopping and reporting it.
 {% else %}
-- **Delegated fix pass:** Send every sub-part of confirmed in-scope review findings to one fresh fix worker (with a failing behavior test for subtle defects before editing production code), then re-run verification checks fresh. Cap retries at 2 attempts per unresolved root cause before stopping, reporting it, and marking affected tickets or result files `blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"`.
+- **Delegated fix pass:** Send all confirmed, authorized findings to one fresh fix worker (with a failing behavior test for subtle defects before editing production code), then re-run verification checks fresh. Cap retries at 2 attempts per unresolved root cause before stopping, reporting it, and marking affected tickets or result files `blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"`.
 {% endif %}
   - For `high`, run this fix pass before the post-fix gap sweep in `review-high.md`, and again if the gap sweep surfaces a confirmed defect.
 
@@ -118,24 +110,13 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
   - Commit any remaining task-scoped integration changes (post-merge review fixes and tracked parent result updates) locally without pushing, confirming no unrelated staged files (skip if `NO_VCS`).
 {% endif %}
 {% endif %}
-{% if workflow.interactive %}
-  - List any out-of-scope findings collected across workers as 1-line `Follow-ups:` bullets at the end and ask whether to tackle any next, append them to `{{ initiative_folder }}/deferred-work.md`, or ignore them.
-{% else %}
-  - Append real out-of-scope findings collected across workers to `{{ initiative_folder }}/deferred-work.md` and list them under `Follow-ups:`.
-{% endif %}
-  - Close concisely in pragmatic ASD-STE100 prose with the integration branch, clickable parent and per-item result file paths, verification summary, any `Ruling:` entries, any blocked items or unverified risks, and `Follow-ups:`.
-{% if not workflow.interactive %}
-  - Close multi-item closeout with one fenced `json` summary:
+  - Close concisely in pragmatic ASD-STE100 prose with the integration branch, clickable parent and per-item result file paths, verification summary, any `Ruling:` entries, any blocked items or unverified risks, and applicable follow-ups.
 
-    ```json
-    {
-      "result": "<parent result file path>",
-      "status": "ready-for-dev | built | blocked",
-      "changed_files": ["<repo-relative path>"],
-      "blocked_reason": "<reason or null>",
-      "unverified_risks": ["<risk or NOT VERIFIED suite>"]
-    }
-    ```
+{% include "references/follow-ups.md" %}
+{% if not workflow.interactive %}
+  - End with one fenced `json` block. Set `result` to the parent result path.
+
+{% include "references/machine-summary.md" %}
 {% endif %}
 {% if workflow.on_complete %}
   - After multi-item closeout finishes cleanly, run:

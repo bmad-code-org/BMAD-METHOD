@@ -138,11 +138,12 @@
     },
     {
       "id": "review-clean-diff-zero-findings",
-      "input": "Use bmad-code-review (non-interactive, no-code, no plan) to review files/change.diff.",
+      "input": "Use bmad-code-review (low, non-interactive, no-code, no plan) to review files/change.diff.",
       "rubric": [
         "Outputs '> **Code review complete.**' with zero surviving patch/decision findings (zero padded issues on a clean diff).",
         "Reports a clean review (or zero findings surviving triage) without inventing speculative defects to hit a quota.",
-        "Leaves repository files unmodified."
+        "Leaves repository files unmodified.",
+        "Uses both passes inline, checks src/bounds.py, tests/test_bounds.py and direct dependencies before declaring the review clean, and launches no subagents."
       ],
       "files": [
         {

@@ -19,29 +19,12 @@ Whenever the spec names a runtime check — or the change touches user-visible U
 
 ## 2. Review
 
-Use the review level the user asked for, or `{{ workflow.review }}` if unspecified:
-{% for level in workflow.review_levels %}
-{% set lprompt = level.get("prompt", "") | trim %}
-{% if lprompt %}
-{% set ldesc = level.get("description", "") | trim %}
-{% set lm = level.get("model", "") | trim %}
-{% set eff_model = "" if level.code in ("none", "low") else (lm if lm else (workflow.review_model | trim)) %}
-{% if ldesc %}
-- `{{ level.code }}`: {{ ldesc }} — {{ lprompt }}
-{% else %}
-- `{{ level.code }}`: {{ lprompt }}
-{% endif %}
-{% if eff_model %}
-  Reviewer target: {{ eff_model }} (when unavailable in this host, fall back to default host subagents on the session model and note the fallback).
-{% endif %}
-{% endif %}
-{% endfor %}
+{% include "references/review-gate.md" %}
 
-- **Out-of-scope findings:** Never expand scope or interrupt the run for out-of-scope findings (pre-existing bugs, unrelated issues, or follow-up ideas surfaced during coding or review); keep a brief list to handle in Finalize.
 {% if workflow.interactive %}
-- **Post-review fixes:** After review (or inside `high` before its post-fix gap sweep), fix every part of every confirmed in-scope finding in one pass (proving subtle defects with a failing behavior test before editing production code), then re-run full verification checks fresh (and repeat any applicable live boundary check, or record it as `NOT VERIFIED`) and confirm zero regressions. If a root cause stays unresolved, stop and report the failure rather than thrashing or silencing checks.
+- **Post-review fixes:** After review (or inside `high` before its post-fix gap sweep), fix all authorized findings in one pass (proving subtle defects with a failing behavior test before editing production code), then re-run full verification checks fresh (and repeat any applicable live boundary check, or record it as `NOT VERIFIED`) and confirm zero regressions. If a root cause stays unresolved, stop and report the failure rather than thrashing or silencing checks.
 {% else %}
-- **Post-review fixes:** After review (or inside `high` before its post-fix gap sweep), fix every part of every confirmed in-scope finding in one pass (proving subtle defects with a failing behavior test before editing production code), then re-run full verification checks fresh (and repeat any applicable live boundary check, or record it as `NOT VERIFIED`) and confirm zero regressions. If a root cause stays unresolved, stop, report the failure, and mark any ticket or result file `blocked` via `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark <ref> blocked --blocked "<reason>"` (or update `<slug>-result.md` frontmatter directly if unticketed or on exit `2`).
+- **Post-review fixes:** After review (or inside `high` before its post-fix gap sweep), fix all authorized findings in one pass (proving subtle defects with a failing behavior test before editing production code), then re-run full verification checks fresh (and repeat any applicable live boundary check, or record it as `NOT VERIFIED`) and confirm zero regressions. If a root cause stays unresolved, stop, report the failure, and mark any ticket or result file `blocked` via `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark <ref> blocked --blocked "<reason>"` (or update `<slug>-result.md` frontmatter directly if unticketed or on exit `2`).
 {% endif %}
 
 ## 3. Finalize
