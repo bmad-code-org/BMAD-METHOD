@@ -1,5 +1,13 @@
 # Resuming a Session
 
-Read the chosen session's log **in full**, at the `ideas` path `open` gave; its `folder` is `{doc_workspace}`. This is the one time you read it. Frontmatter restores topic, goal, status, and **mode**: reload that mode's frame (`mode-facilitator.md` / `mode-partner.md` / `mode-autonomous.md`) and hold it again. The body restores everything generated — entries in order, `technique` entries marking which lens was active, `by` tags marking authorship.
+Load this file when the user chooses to continue an unfinished session returned by `ideas.py open`.
 
-Reconstruct the picture, then reflect back where things stand (topic, what's already mined, which threads felt live) to re-establish shared state before continuing. Then continue per the mode's frame (appending to the same log) — or, if they're ready to land it, go to Wrap-Up (`references/finalize.md`).
+1. Read the chosen session's log in full at the `ideas` path returned by `open`, and bind `{doc_workspace}` to its `folder`.
+2. Restore `topic`, `goal`, `status`, and `mode` from frontmatter:
+   - `facilitator` (or unset): follow the default Facilitator rules in `SKILL.md`.
+   - `partner`: load `references/mode-partner.md`.
+   - `autonomous`: load `references/mode-autonomous.md`.
+3. Reconstruct the threads from the log entries in order — including `technique` entries, `by` authorship tags, and every stated constraint, budget, or veto.
+4. Reflect back in a few crisp lines where the session left off and which threads felt alive, then either ask one open question to resume momentum or load `references/finalize.md` if the user wants to wrap up.
+
+Append all new entries to the same log via `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" add --folder "{doc_workspace}" --input -` (single-quoted heredoc `<<'EOF'` on POSIX shells, or `--input <json-file>` on shells without quoted heredocs) so literal `$amounts` and quotes survive intact.

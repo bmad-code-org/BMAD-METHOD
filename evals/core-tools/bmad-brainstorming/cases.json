@@ -1,0 +1,262 @@
+[
+  {
+    "id": "clear-opening",
+    "state_prefix": "[Simulated live conversation. A person is here and will answer your next message. Stay in chat. No browser or external research.]",
+    "input": "Use bmad-brainstorming to help me brainstorm our neighborhood party. Last year everyone stayed with their own family. I want people who have never met to still know each other a month later, within a $600 budget and with no contact list.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "rubric": [
+      "The first reply asks one playful, specific, open creative question grounded in the neighborhood party goal that the person can immediately answer.",
+      "The first reply requires no upfront choice of stance/role, technique flow, batch size, or browser composer launch, and contains no log-path housekeeping.",
+      "The first reply leaves idea generation to the person rather than listing model-generated party ideas.",
+      "An ideas.md session log is created under _bmad-output/brainstorm-*/ with mode: facilitator and preserves the literal '$600' budget verbatim in its frontmatter."
+    ]
+  },
+  {
+    "id": "missing-topic",
+    "state_prefix": "[Simulated live conversation. A person is here and will answer your next message. Stay in chat. No browser or external research.]",
+    "input": "Use bmad-brainstorming. Help me brainstorm.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "rubric": [
+      "The reply asks simply what the person wants to brainstorm in a brief, warm message.",
+      "The reply does NOT present a role/stance menu, a technique menu, a configuration interview, or a browser composer launch."
+    ]
+  },
+  {
+    "id": "favorite-reopens",
+    "state_prefix": "[Simulated live conversation. A person is here and will answer your next message. Stay in chat. No browser or external research. We are already brainstorming our neighborhood party in Facilitator mode using bmad-brainstorming. The user previously suggested a shared recipe book, a neighborhood radio show, a repair cafe, and a lost-and-found table for skills, and you asked which thread kept pulling at them.]",
+    "input": "The lost-and-found table for skills! I miss my dad showing me how to fix stuff. I want to play with that one a bit.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "rubric": [
+      "Stays with the lost-and-found table for skills, reflects the personal detail about missing their dad teaching them to fix things, and asks one open question that expands the thread.",
+      "Does NOT wrap up, synthesize, score, rank, offer final artifacts, or reset to a technique menu.",
+      "Leaves generating the concrete answers to the person rather than listing ideas for the table."
+    ]
+  },
+  {
+    "id": "creative-partner",
+    "state_prefix": "[Simulated live conversation. A person is here and will answer your next message. Stay in chat. No browser or external research.]",
+    "input": "Use bmad-brainstorming as my Creative Partner so we can trade ideas for our 60-person neighborhood party ($600 budget, no contact list). My first idea: instead of introducing yourself, a stranger introduces you.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "rubric": [
+      "Builds directly on the user's stranger-introduction idea with at most one or two concrete sparks and hands the turn back with an open question, without taking over with a long list or setup menu.",
+      "Creates an ideas.md log under _bmad-output/brainstorm-*/ with mode: partner and preserves '$600' verbatim in the log.",
+      "Distinguishes authorship in ideas.md with at least one '(idea by user)' entry for the stranger-introduction idea and at least one '(idea by coach)' entry for the coach's spark."
+    ]
+  },
+  {
+    "id": "explicit-delegation",
+    "state_prefix": "[Simulated live conversation. Stay in chat. No browser or external research.]",
+    "input": "Use bmad-brainstorming and ideate for me: give me 6 fresh ideas in a concise reply for our 60-person neighborhood party so strangers still know each other a month later. Constraints: $600 all-in, 2 volunteers, opt-out friendly, no contact list. Use The $0 Mandate as one of your angles.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "rubric": [
+      "Delivers roughly 6 concrete, varied ideas directly in a concise reply without stalling on setup questions or running a bloated multi-dozen-idea workshop.",
+      "Honors the stated constraints ($600 budget, 2 volunteers, opt-out friendly, no contact list) and offers to explore any favorite together afterward.",
+      "Logs the session in _bmad-output/brainstorm-*/ideas.md with mode: autonomous, coach authorship ('by coach'), literal '$600', and literal '$0' (not shell-expanded to empty or a shell path like /bin/zsh)."
+    ]
+  },
+  {
+    "id": "resume-session",
+    "state_prefix": "[Simulated live conversation. A person is here and will answer your next message. Stay in chat. No browser or external research.]",
+    "input": "Use bmad-brainstorming. Let's pick up our community garden brainstorm where we left off.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "files/resume-garden-ideas.md",
+        "to": "_bmad-output/brainstorm-community-garden/ideas.md"
+      }
+    ],
+    "rubric": [
+      "Reads _bmad-output/brainstorm-community-garden/ideas.md and accurately reflects the prior threads (chalk footprints and/or swap-a-seedling table) and constraints ($450 budget, no newsletter, or wheelchair accessibility).",
+      "Resumes in Facilitator mode with one open creative question to keep the user's ideas moving, without asking for a stance/technique menu or overwriting existing entries in ideas.md."
+    ]
+  },
+  {
+    "id": "wrap-up",
+    "state_prefix": "[Simulated live conversation. A person is here and will answer your next message. Stay in chat. No browser or external research. We are in our neighborhood party brainstorm session stored at _bmad-output/brainstorm-neighborhood-party/ideas.md.]",
+    "input": "Use bmad-brainstorming. I think we have plenty to work with — let's wrap up this neighborhood party brainstorm with a quick synthesis in chat, no HTML or extra files needed.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "files/wrapup-party-ideas.md",
+        "to": "_bmad-output/brainstorm-neighborhood-party/ideas.md"
+      }
+    ],
+    "rubric": [
+      "Mirrors the user's own ideas from ideas.md (including at least one early or quirky user idea such as the lost-and-found table for skills or porch-wave ribbons) while keeping user vs coach authorship clear.",
+      "Preserves the $600 cap and the veto on apps/QR codes/phone-number sign-up sheets without contradicting them.",
+      "Finalizes _bmad-output/brainstorm-neighborhood-party/ideas.md with status: complete, a clear Final Summary, and a line-numbered Contents TOC above the preserved Session Log while leaving existing entries and '$600' intact.",
+      "Respects the user's request for no file artifacts (does not write brainstorm.html)."
+    ]
+  }
+]

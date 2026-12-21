@@ -192,32 +192,6 @@ def test_missing_file_returns_2(tmp_path):
     assert brain.main(["--file", str(tmp_path / "nope.csv"), "categories"]) == 2
 
 
-# --- html selection page ------------------------------------------------
-
-
-def test_html_requires_out(lib, capsys):
-    # never dump the catalog to stdout — writing to a file is the whole point
-    assert brain.main(["--file", str(lib), "html"]) == 2
-    assert "--out" in capsys.readouterr().err
-
-
-def test_html_writes_selection_page(lib, tmp_path):
-    out = tmp_path / "sel.html"
-    assert brain.main(["--file", str(lib), "html", "--out", str(out)]) == 0
-    doc = out.read_text(encoding="utf-8")
-    assert doc.startswith("<!DOCTYPE html>")
-    assert "BMad Method Brainstorming Selection" in doc
-    for r in brain.load(lib):
-        assert r["technique_name"] in doc  # every technique is selectable
-    assert "&quot;yes and&quot;" in doc  # quotes in a description are escaped, not raw
-
-
-def test_html_creates_missing_parent(lib, tmp_path):
-    out = tmp_path / "nested" / "deep" / "sel.html"
-    assert brain.main(["--file", str(lib), "html", "--out", str(out)]) == 0
-    assert out.is_file()
-
-
 # --- --extra overlay (customize.toml additional_techniques) -------------
 
 EXTRA = (
@@ -278,23 +252,8 @@ def test_extra_row_missing_a_required_field_exits_2_naming_row_and_field(lib, tm
     assert "Half Done" in captured.err and "category" in captured.err
 
 
-def test_extra_is_first_class_in_html(lib, extra, tmp_path):
-    out = tmp_path / "sel.html"
-    assert brain.main(["--file", str(lib), "--extra", str(extra), "html", "--out", str(out)]) == 0
-    doc = out.read_text(encoding="utf-8")
-    # custom technique is selectable and its new category renders without crashing (fallback glyph/hue)
-    assert "Regulatory Inversion" in doc
-    assert "Domain Specific" in doc
-
-
 def test_extra_missing_file_returns_2(lib, tmp_path):
     assert brain.main(["--file", str(lib), "--extra", str(tmp_path / "nope.json"), "categories"]) == 2
-
-
-def test_unknown_category_style_uses_fallback_glyph():
-    hue, glyph = brain.category_style("totally-made-up-category")
-    assert hue.startswith("#") and len(hue) == 7  # valid derived hex
-    assert glyph == brain._FALLBACK_GLYPH
 
 
 # --- console encoding (Windows cp1252) ----------------------------------
@@ -347,14 +306,3 @@ def test_pin_utf8_ignores_a_stream_without_reconfigure():
         errors = None
 
     brain.pin_utf8(Captured())  # must not raise
-
-
-def test_shipped_selector_is_in_sync_with_catalog():
-    # foolproofing: if someone edits brain-methods.csv they must regenerate the page.
-    # Regenerate with: uv run brain.py html --out assets/brain-selector.html
-    asset = brain.DEFAULT_FILE.parent / "brain-selector.html"
-    assert asset.is_file(), "missing assets/brain-selector.html — generate it"
-    expected = brain.html_doc(brain.load(brain.DEFAULT_FILE))
-    assert asset.read_text(encoding="utf-8") == expected, (
-        "assets/brain-selector.html is stale; regenerate: uv run brain.py html --out assets/brain-selector.html"
-    )

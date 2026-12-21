@@ -130,9 +130,9 @@ Translates plain-English customization requests into team or personal files unde
 
 ### bmad-brainstorming
 
-Facilitates a divergent brainstorming session using structured creative techniques, guiding you toward broad idea volume before clustering and prioritizing.
+Facilitates human-led brainstorming sessions starting on the first turn with a named creative technique and one open question, rotating lenses naturally every few exchanges while following favorites into deeper branches. Lets you browse or pick techniques on demand (using your tool's interactive picker or inline visual UI when available) and switch roles smoothly mid-session — from Facilitator (your ideas) to Creative Partner (trading ideas) or Ideate for me (handing your seed and constraints to the agent to drive multi-technique ideation) — plus full session resume.
 
-**Output:** A self-contained `brainstorm.html` keepsake and an optional `brainstorm-<topic>.md` for downstream skills. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
+**Output:** A lean, durable `ideas.md` session log (tracking authorship and constraints, finalized with a clear Final Summary and line-numbered table of contents indexing every section and technique phase for downstream skills), plus an optional bespoke `brainstorm.html` keepsake tailored to both the topic and techniques (with custom visuals, motion, optional Web Audio, and generated illustrations when supported) and an optional standalone `brainstorm-<topic>.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
 
 ### bmad-deep-recon
 
