@@ -234,7 +234,7 @@ Diagrams are hand-authored SVGs, kept in `docs-site/src/diagrams/`, and embedded
 like an image:
 
 ```markdown
-![The bmad-build run](/diagrams/build-run.svg)
+![The bmad-agent-dev run](/diagrams/build-run.svg)
 ```
 
 They are inlined into the page rather than served as `<img>`, so one stylesheet

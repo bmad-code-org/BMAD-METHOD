@@ -1,12 +1,14 @@
 # Description optimization: the trigger-eval loop
 
-A skill's description is its only trigger. The router reads it, decides whether the user's request belongs to this skill, and either loads it or moves on. A description that is too narrow stays quiet when it should fire; one that is too broad fires on requests it cannot serve. This loop measures real firing against a held-out test set and improves the description until it triggers on what it should and stays silent on what it should not, without the improver ever overfitting to the cases it is being graded on.
+This loop measures real skill triggering against a held-out test set and rewrites `SKILL.md`'s `description` until it fires on target queries and stays quiet on near misses, without overfitting to the test set.
 
-The whole loop runs through the harness recorded in this skill's customization, so "did the skill fire" means the staged skill's canary token appeared in the output (`references/harness.md`).
+The loop runs through the recorded harness via `run_triggers.py`, detecting a load when the staged skill's canary token appears in the output (load and read `references/harness.md` in full for canary detection).
 
-## Step 1: generate the query set
+## Step 1: ground the query set
 
-Generate about twenty near-miss queries, roughly half that should trigger the skill and half that should not. The signal lives in the near misses, so make the should-not queries share keywords, domain, and phrasing with the should queries. A should-not query that obviously belongs to another skill teaches the description nothing, because any wording already handles it. The pairs that matter are the ones a careless reader would lump together: a request to build a workflow versus a request to debug an existing one, a request to write a brief versus a request to critique a brief someone already wrote.
+When `triggers.json` does not exist yet, read the full skill folder, load and read `references/case-design.md` in full, and run its alignment conversation before drafting queries. Grounding positive user phrasings and adjacent boundaries with the user prevents an invented query set from repeating the current description's blind spots. Confirm the planned positive and negative themes before writing `triggers.json`.
+
+Build about twenty near-miss queries, split roughly evenly between `should_trigger: true` and `should_trigger: false`. Make the negative queries share keywords, domain, and phrasing with the positive ones so they test real boundaries (for example, building a workflow versus debugging an existing one, or drafting a brief versus critiquing one). Vary surface form across casual speech, pasted errors, one-line asks, and multi-sentence context.
 
 Each query is a `{query, should_trigger}` record:
 
@@ -15,39 +17,32 @@ Each query is a `{query, should_trigger}` record:
 { "query": "my deploy script keeps failing on the rollback step", "should_trigger": false }
 ```
 
-Aim for variety in surface form (casual speech, a pasted error, a one-line ask, a paragraph of context) so the description is tested against the shapes real requests arrive in, not one tidy template.
-
 ## Step 2: stratified 60/40 split
 
-Split the queries into a train set and a test set, 60 percent train and 40 percent test, stratified so the should and should-not ratio is preserved in both halves. Stratifying matters because an unstratified split can land most of the should-not queries in one half and leave the improver blind to the false-positive problem on train, or leave the test set unable to detect it.
+Reserve unseen situations for a final comparison. Split remaining queries into 60 percent train and 40 percent validation (called test below). Group paraphrases and balance positives and near misses.
 
-The split is fixed once at the start of the loop and never reshuffled between rounds, because reshuffling would let a query that exposed a weakness in one round hide in the train set the next. The improver works only from the train set. It never sees the test queries, their labels, or the test score, which is what keeps the loop honest.
+Fix the split once before Round 1 and never reshuffle between rounds, so a failing test query cannot migrate into train later. The improver sees only the train set; test queries, labels, and scores stay withheld.
 
 ## Step 3: measure real triggering
 
-Run every query through the harness with the current description in place, several times per query because firing is probabilistic. The trigger rate for a query is the fraction of completed runs that loaded the skill; a query with a failed attempt is unmeasured and rerun, never scored. Turn each rate into a verdict against a threshold (a query "triggers" when its rate clears the bar, for example more than half its runs loaded the skill), then score against the labels:
-
-- a should-trigger query that triggered is a true positive,
-- a should-trigger query that stayed quiet is a false negative (the description is too narrow here),
-- a should-not query that triggered is a false positive (the description is too broad here),
-- a should-not query that stayed quiet is a true negative.
-
-Score train and test separately. The train score and its per-query verdicts are what the improver sees; the test score is recorded but withheld.
+Run every query multiple times per round through `run_triggers.py` against the Step 5 trial copy because firing is probabilistic. Pass `--project-root "{project-root}"` so the external copy uses the original project’s harness. A query's trigger rate is the fraction of completed runs that loaded the skill; rerun any failed attempt instead of scoring it. Convert each rate into a triggered verdict against the threshold (for example, more than half of completed runs loaded the skill), and score train and test separately while withholding test verdicts and scores from the improver.
 
 ## Step 4: improve from train failures, test blinded
 
-Hand the improver the current description, the train queries with their labels, and the train verdicts, and ask for a rewritten description that fixes the train failures. False negatives mean the description needs to claim ground it is leaving uncovered; false positives mean it needs to draw a sharper boundary against the near misses it is wrongly catching. The improver works the train failures only and never sees a test query or the test score, so it cannot tune to the held-out set.
+Launch a fresh subagent as the blinded improver, passing only the current description, the prior attempted descriptions with why each fell short, the train queries with their `should_trigger` labels, and the train verdicts. Withhold every test query, test label, and test score so the improver cannot tune to the held-out set. If the host environment cannot launch isolated subagents, state explicitly in the report that running the improver in the main context breaks test blindness and weakens held-out generalization.
 
-Also hand the improver the descriptions it already tried and why each fell short, so it tries something structurally different rather than nudging the same wording round after round. Without this, the loop tends to oscillate between two phrasings that each fix one failure and reintroduce the other. Feeding the history back pushes the improver toward a different cut of the boundary: stating the boundary by intent instead of keywords, naming the adjacent skill the near misses belong to, or moving a qualifier from the trigger clause into the body.
+Passing prior attempts pushes the improver toward a structurally different boundary (by user intent, naming the adjacent skill for near misses, or moving a qualifier into the body) instead of oscillating between minor wording tweaks.
 
-Keep the description within whatever length and format bounds the runtime enforces (character cap, no angle brackets, and so on); a rewrite that triggers well but violates the bound is not a candidate.
+Keep every candidate within the host ceiling: at most 1024 characters, formatted as a single-quoted YAML string, with no angle brackets (`<` or `>`). Reject any rewrite that violates these bounds before running it.
 
-## Step 5: re-measure and iterate
+## Step 5: isolate trials, re-measure, and iterate
 
-Apply the new description, re-measure train and test, and record both scores plus the description text for this round. Continue for up to five rounds. Stop early if train reaches a clean separation (all should fire, all should-not stay quiet) and the test score agrees, because more rounds past a clean split only invite overfitting.
+Before Round 1 create a private optimization folder outside the live skill. Keep a same-name trial copy under `trial/<skill-name>/`, excluding prior outputs.
 
-## Step 6: pick the winner by test score
+On every round, edit only the trial copy's `SKILL.md` — never live `<skill-path>/SKILL.md` — re-measure train and test with `run_triggers.py` against the trial copy, and record the candidate description alongside both scores in the optimization folder. Continue for up to five rounds, stopping early if train reaches clean separation (all `should_trigger: true` queries fire and all `should_trigger: false` queries stay quiet) and the test score agrees, since further rounds invite overfitting.
 
-After the rounds finish, pick the description with the best test score, not the best train score. Train measures how well the improver fixed the failures it could see; test measures whether that fix generalizes to queries it never saw, which is the only thing that matters in production. When two rounds tie on test, prefer the one with the better train score as the tiebreaker, and failing that the shorter, sharper description.
+## Step 6. Select on validation and check transfer
 
-Report the winning description, its test score, and the round-by-round trail (each description, its train score, its test score) so the choice is auditable and a human can override it. Each round's description and scores are written to the run folder as the loop runs.
+Select on validation quality, inspect false positives and false negatives, then run once on the untouched situations alongside installed siblings. Label repeated validation scores as selection evidence.
+
+Report the optimization folder path, the winning description, its test score, and the full round-by-round trail (each candidate description, train score, and test score) so the choice is auditable and a human can override it. Apply the winning description back to `<skill-path>/SKILL.md` only after explicit user approval.

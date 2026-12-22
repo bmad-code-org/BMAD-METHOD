@@ -24,7 +24,7 @@ Activities, entry points, and artifacts written:
    - Purpose: make one change work
    - Roles/skills: Amelia, build, review
    - Scope: story
-   - Writes: code, tests, commit; result receipt, follow-ups
+   - Writes: code, tests, commit; result file, follow-ups
 
 4. Learn and adjust
    - Entry: a built epic or a change

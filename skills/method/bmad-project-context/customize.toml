@@ -7,6 +7,8 @@
 # Merge rules: scalars override (last layer wins); arrays append.
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "🗺️"
 
 # --- Universal defaults ---
 activation_steps_prepend = []

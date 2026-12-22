@@ -48,7 +48,7 @@ Write the group's `scene` so whoever speaks gives their own view before agreeing
 
 Draft, don't interrogate. Propose a first cut of each persona and let the user react — far faster than a questionnaire. Push each one until it has a voice you could pick out blind. The dimensions that earn their place:
 
-- **Identity** — name, a one-line title, an emoji that fits.
+- **Identity** — name, a one-line title, a distinctive emoji or text label (empty to hide).
 - **Voice & ethos** — how they talk, what they value, how they argue, their pet peeves.
 - **Agenda** — what they're really after in any conversation; what they push for.
 - **Quirks** — the specific, human details (a catchphrase, a bias, a blind spot).

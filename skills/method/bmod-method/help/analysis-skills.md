@@ -7,6 +7,8 @@ related: [method/altitudes, method/planning-skills]
 
 # Analysis Documents in Detail
 
+Mary’s 👩🏾‍🔬 appears alone in direct chat, with 💡 during Brainstorming, 🔭 during Deep Recon or 📝 during Facilitate. The document itself carries no chat prefix.
+
 Mary (`bmad-agent-analyst`) runs optional pre-commitment discovery (`bmad-brainstorming`, `bmad-deep-recon`, and facilitated analysis docs) so John or Sofia receives clear, evidence-backed inputs.
 
 ## `brief` vs. `prfaq`

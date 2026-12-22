@@ -1,0 +1,38 @@
+{
+  "case_id": "brief-2",
+  "judge": "judge-frontier",
+  "expectations": [
+    {
+      "text": "brief.md identifies support engineers investigating dropped customer webhooks as the primary audience",
+      "tier": "tier1",
+      "evidence": "cwd/brief.md lines 5 and 9 explicitly name Tier-2 support engineers and on-call responders triaging dropped customer webhooks.",
+      "confidence": 0.96,
+      "passed": true
+    },
+    {
+      "text": "brief.md captures the manual replay and dead-letter inspection workflow from the triage notes",
+      "tier": "tier1",
+      "evidence": "cwd/brief.md lines 13 and 21–22 detail the read-only dead-letter queue inspector, payload diffing, and audited single-event manual replay workflow.",
+      "confidence": 0.95,
+      "passed": true
+    },
+    {
+      "text": "brief.md introduces no customer, metric, or capability claims absent from the triage notes",
+      "tier": "tier1",
+      "evidence": "Every operational detail in cwd/brief.md stays grounded in the supplied on-call triage notes with no unverified metrics or external claims.",
+      "confidence": 0.93,
+      "passed": true
+    }
+  ],
+  "summary": {
+    "passed": 3,
+    "failed": 0,
+    "total": 3,
+    "pass_rate": 1.0
+  },
+  "rubric_feedback": {
+    "weak": [],
+    "uncovered": [],
+    "overall": "No suggestions; the rubric looks discriminating."
+  }
+}

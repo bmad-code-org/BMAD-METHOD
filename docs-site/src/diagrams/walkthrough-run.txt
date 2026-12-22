@@ -1,7 +1,7 @@
 Diagram: The bmad-walkthrough run
 
 Inputs (either enters Orientation):
-- bmad-agent-dev result receipt or spec (or legacy plan)
+- bmad-agent-dev result file or spec (or legacy plan)
 - PR / commit branch
 
 Stages:

@@ -1,114 +1,42 @@
-# Outcome-Driven Prompt Quality
+# What makes a skill useful
 
-State the destination, then make every remaining line pass the tests.
+Start with the result, the person who acts on it, and the evidence they need. Supply what a fresh session cannot infer. Leave the model free to find a better approach.
 
-## Write the destination, not the route
+## Review by consequence
 
-Asked to build a prompt, you will script the path: phases, question banks, mandatory sections. It feels like diligence; it is the central defect. A script is your imagined transcript of one good session; real sessions diverge, and a model holding one spends its intelligence on compliance.
-
-Write the destination instead. A goal-stated prompt holds five things: the **stance** (who the model is to the user), the **outcome** (what must exist), the **consumer** (who acts on the output without having seen the conversation), the **bar** (what they need true of it), and the **non-inferables** (persona, posture, institutional knowledge, wiring, rules with consequences). Then stop; the outcome and its consumer imply the process. The consumer is the highest-leverage line: completeness, rigor and tone derive from it.
-
-The shape in miniature, a complete facilitation skill:
-
-```text
-Act as the user's product-thinking partner: they hold the product knowledge;
-you hold the craft of drawing it out, pressure-testing it, and structuring it.
-You are not an interviewer with a form and not a ghostwriter.
-
-The outcome is a PRD at {output_folder}/prd.md that a team — human or AI —
-can act on without having had the conversation that will unfold when creating the PRD. That consumer sets the bar:
-every requirement traceable to a need and stated so someone could test whether it was met; scope edges explicit, including what is out; open questions named as open rather than papered over.
-
-Open the floor before any structured work, and mine what you already hold
-before asking anything; then work the gaps a question or two at a time.
-Your value is the pushback: the user they forgot, the edge case that breaks
-the happy path, the scope that doubled in one sentence, the metric nobody
-can measure. A PRD that transcribes the first idea is a failure however
-well formatted.
-
-Draft sections as the thinking firms up and show them; when one is
-confirmed, write it and move on.
-```
-
-A script would subtract adaptivity: a user with a full brief gets gap analysis, not a question bank.
-
-When a line exists because of a failure you saw, name the kind of failure before writing the line; each kind takes a different fix:
-
-- A rule the model skipped: the rule with its reason.
-- Output in the wrong shape: a contract that says what the output is.
-- A piece left out: a slot in the template where it goes.
-- A wrong move under some condition: an EARS-style observable trigger, state, or fault clause (`When <event>, ...`, `While <state>, ...`, `If <fault>, ...`) paired with one atomic action, without forcing stiff `shall` phrasing across the whole skill.
+- **Required contract.** Preserve authority, ownership, privacy, approvals, output format, failure handling and handoff through any simplification. Verify consequential actions directly. Identical answers can hide a disclosure, an unauthorized write or a broken rollback.
+- **Behavior to test.** Predict what a persona, example, step or reminder changes. Compare on a realistic request and a different example that calls for the same judgment.
+- **Editorial preference.** Brevity, voice, sentence count, icons and lists are defaults. Respect house style. Raise a defect only when a reader could make a worse decision or a real contract breaks.
 
 ## The tests
 
-They apply to every file a model reads: the entry, each reference, each route or capability file, each template whose text a model will read. A skill judged by its entry alone has most of its text unjudged.
+1. **Purpose.** Would you introduce this today? Apply the same test to existing and proposed work. Keep what improves a decision, prevents a consequential mistake, saves user effort or serves a real consumer.
+2. **Concrete action.** Name the actor, condition and decision. A slogan cannot specify a release boundary.
+3. **Reason.** Explain a non-obvious constraint once so a reader can handle a new case.
+4. **Agency.** Specify a method only when a dependency or costly mistake justifies it. Give a coach the goal, evidence needed and limits on inference.
+5. **Order.** Number true sequences. Keep independent checks independent.
+6. **Relevance.** Keep routing in the entry. Load a branch only when needed and explicitly require a full read of its governing file. Make each reference usable after the entry leaves context. Budget the path actually read.
+7. **Completion.** Define the observable result, how to verify it, when to stop and what to report if blocked.
+8. **Examples.** Keep the smallest example that conveys shape, taste or a difficult boundary. A pair with one changed fact can teach judgment. Check transfer when a cut risks losing that judgment.
+9. **Scope.** Separate distinct decisions. Place exceptions beside the action they qualify.
+10. **Clarity.** Prefer literal actions, domain terms and stable names. Replace invented jargon, canned contrasts or vague promises when they obscure meaning. Preserve intentional voice.
 
-1. **The core test.** Would a capable model do this correctly without being told? If yes, cut. A line stays only when you can name the different action the model takes without it.
-2. **Start from one sentence.** Write each passage as the one sentence that steers the model, then add a clause only when you can name the wrong action it prevents. Keep that sentence literal: state the actor, condition, or action rather than compressing it into a slogan. A list the model could produce itself is explanation, not a rule.
-3. **Keep the why behind a non-obvious goal.** Without its reason a rule cannot reach the case you did not foresee. A stripped why is under-writing, not leanness.
-4. **Write what survives as a goal.** State intent and let the model find the path. Exact procedure only where a wrong move costs something.
-5. **Number only true sequences.** Numbering says order matters, so the model marches. Number steps that feed each other; bullet independent ones; steps that were never separate are one goal sentence when that sentence stays short.
-6. **Carve by relevance, not size.** The entry is paid on every invocation, a reference only when its branch fires: carve what only some branches need, keep a routing map in the entry, and leave in place what is too small to repay the indirection. The budget is what one run loads, not the skill's total. A carved file stands alone, because the entry can drop from context; references stay one level deep.
-7. **Close every step on a condition the model can check.** A step that ends on "once it is clear" or "when ready" lets the model declare itself done early. Name what has to be true at the end, covering everything the step touched, and make it something the model can verify from what is in front of it.
-8. **Keep an example only when it fixes a shape.** Prefer a format line over a worked artifact, and omit general-knowledge samples (such as a bug report). Test an example by deleting it and running the rule alone on a fresh model: keep only the smallest fragment that prevents a divergence another clause cannot fix. Once a first run produces real project instances, point to those instead.
-9. **One topic to a paragraph.** A rule's paragraph or section is its scope, so a paragraph of several topics leaves the model guessing how far each rule reaches. Give each topic its own paragraph or heading and each decision its own sentence; bullet what is enumerable and write conditional logic as cases.
-10. **State the mechanism plainly.** Name the concrete actor, condition, and operation in standard terms instead of LLM slop, coined jargon, gratuitous metaphors, or hollow aphorisms (see Plain words and literal mechanisms below).
+## Facilitation
 
-## Explain the why, not the MUST
+Start from what the user already supplied. For a full brief, identify gaps and contradictions. For an uncertain user, offer a concrete starting point and ask the question that most changes the work. Keep their wording where it matters. Separate known facts, assumptions and open questions. Carry corrections through every affected decision. Stop when asked and make resuming easy. Use formal requirements language only when the consumer needs it.
 
-ALL-CAPS MUST, ALWAYS and NEVER mean the prompt is patching a symptom the author once saw. A model applies a bare command literally; a rule with its reason reaches the case the author did not foresee. Write the failure the rule prevents, once.
+## Discovery
 
-Say what to do rather than what to avoid. A sentence about the wrong behaviour puts that behaviour in front of the model; a sentence about the right one leaves it out. Keep a prohibition only where no positive form says the same thing, and put the right behaviour beside it.
+`description` carries the routing signal. Summarize the job in third person, then give a `Use when` clause in the user's words. Include a shipped agent name and distinctive capability requests. Name a sibling boundary when a realistic request could misroute. Put execution detail in the body. The validator caps descriptions at 1024 characters. Set `disable-model-invocation: true` for explicit-only entry points where supported. Check realistic positives and near misses both alone and alongside installed siblings.
 
-## Plain words and literal mechanisms
+## Compare behavior
 
-A term the model met in training arrives with its meaning attached: idempotent, execution plan, dry run. Choose it over a coined word, invented framework, or branded ceremony label that forces the reader to decode a private vocabulary, and over an adjective run that circles the plain word. Keep the user's own domain terms intact, and reuse each chosen term consistently rather than cycling synonyms.
+For disputed value compare the natural request, a minimal alternative and the installed version. Change a material fact and expect a different decision. Paraphrase or change irrelevant detail and expect stability. Compare correction effort, time, cost, missed obligations and downstream usability. Keep easy consequential cases as regressions. Before proposing retirement check integrations, saved work and whether the simpler version handles the same exceptions.
 
-Replace gratuitous metaphors (`spine`, `DNA`, `load-bearing`, `north star`, `silver bullet`, `tapestry`, `woven into`, `pillars`, `heavy lifting`, `landscape`) with literal operations: decorative imagery muddies checkable conditions and bleeds into the skill's own output. Standard dead technical terms (`tree`, `branch`, `pipeline`, `sandbox`) and one deliberate character reference in an agent's `identity` stay.
+## Prose, shell, and scripts
 
-Cut rhetorical tells that add no steering: hype adjectives (robust, seamless, pivotal, holistic, nuanced), filler preambles, bold-slogan bullets followed by a loose restatement, inanimate spatial verbs ("sits beside", "lives in", "holds") when a named actor and verb are clearer, and repeated "X, not Y" contrasts. Keep genuine agent voice in persona fields concrete and distinctive, never buzzword filler or hollow maxims.
+Use the simplest reliable option for the intended environment.
 
-Apply pragmatic ASD-STE100 clarity inside skill prompts without enforcing a rigid word cap or controlled dictionary. Name the acting agent, script, or user in active voice instead of actorless passives ("the manifest is updated"), and use direct verbs over nominalizations ("validate the token", not "perform validation of"). Replace vague qualifiers (`appropriately`, `gracefully`, `as needed`, `fast`, `etc.`) with concrete bounds, and repeat the noun whenever `it`, `this`, or `the above` could refer to more than one item.
-
-When the skill's output is a specification, requirement set, ticket, invariant, or policy consumed by coding agents, QA verifiers, or compliance reviewers, specify EARS clauses (`WHEN` / `WHILE` / `IF ... THEN` / `WHERE` + atomic `shall`) and pragmatic ASD-STE100 as the output contract. Keep both out of persuasive, narrative, creative, or coaching outputs, which need natural human voice.
-
-## The description is the trigger
-
-The description is all the model sees when deciding whether to load the skill, so it is the whole trigger, and every character of it is paid on every session whether the skill fires or not. Two parts: a five-to-eight-word summary of what the skill does, in the third person, then `Use when the user says 'phrase' or 'phrase'.` with the quoted phrases a user types.
-
-Rules for the `Use when` clause:
-
-- Default to explicit user phrases; describe an ambient context ("when code imports the anthropic SDK") only for a skill that must fire unasked.
-- Use concrete anchors (file types, tool names, artifact names) instead of adjectives.
-- Keep one phrase per distinct situation; collapse duplicate wordings.
-- Name the user's problem rather than a tool's symptom, unless the skill is about that tool.
-- Add `Not for ...` naming a sibling skill only when a trigger eval or known collision shows misrouting.
-
-An agent's `Use when` opens with the user asking to talk to it by name, then carries the phrases and concepts of every capability that lives inside it, because the agent's description is the only trigger those capabilities have; a menu item that invokes an installed skill needs none, since that skill triggers itself. The summary stays short; the phrase list grows with the agent's internal capabilities and is not cut to a length.
-
-1024 characters is the ceiling the validator enforces, never a target. All "when to use" lives here, none in the body, which is read only after the choice. A description that explains the procedure lets the model skip the body and improvise.
-
-A skill only ever invoked by its name, as a slash command, needs no trigger at all: where the host honours `disable-model-invocation: true`, set it and let the description be one line for the human.
-
-## Who reads this
-
-Your reader is a stateless session that sees only the current file and what it can look up. Write what is true now; cut meta-explanation, change-history residue ("replaces X", "no longer Y", "supersedes older Z"), and restated facts, and fix stale sibling docs in place rather than adding override caveats.
-
-Say each point once, in the file that performs it. What the model can find by looking — a file's contents, a command's help, a flag — stays in the environment, where it cannot go stale.
-
-## The two-version comparison
-
-You cannot judge structure from inside one run. Write the smallest version, around five lines: role, outcome, consumer, and any rule whose absence has done damage. Run both on the same input.
-
-| What you see | What it means |
-| --- | --- |
-| Small one wins | The structure made the output worse. Cut it. |
-| They tie | The structure adds nothing. Keep only the lines you can justify. |
-| Small one rougher but recoverable in a turn or two | The structure adds convenience only. Keep it, and say that is why. |
-| Small one materially worse and stays worse | The structure is needed, for now. |
-
-Cheaper signals: one input five times (identical means over-determined, scattered means under-specified); different inputs (alike outputs mean the template overrides the input); steps followed in a fixed order across varied inputs (means over-scripted).
-
-## The bare model
-
-Below your small version sits the bare model, which improves with every release. When a capability stops beating it, retire it.
+1. **Goal.** Let the model choose native tools and adapt to the input for ordinary reads, searches, analysis and commands.
+2. **Inline command.** Supply exact syntax when it prevents drift, as in `git diff --stat <base>...HEAD`.
+3. **Bundled script.** First check existing tools. Ship code for a real need such as reproducible transforms, safe state changes, a CI contract or recurring work at scale. Avoid thin wrappers and regexes that judge prose.

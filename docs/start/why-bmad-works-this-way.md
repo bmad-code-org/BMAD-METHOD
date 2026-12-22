@@ -23,7 +23,7 @@ Sofia sizes new work from the blast radius of the work itself rather than from t
 
 A story is one complete capability a person can see working end to end and verify in one sitting. Stories are intentionally substantial: an epic often holds just one to a few stories. Breaking work into tiny layer-by-layer tickets (one ticket for a migration, one for an API route, one for a form) was a workaround for coordinating multiple humans editing the same files. For AI coding agents, tiny horizontal slices hide the full behavior and exhaust the human reviewer with fragmented diffs.
 
-Internal coding steps (migrations, endpoints, UI views, and tests) stay inside the build session rather than on the ticket board. A single build session focuses on one goal of roughly 500 changed lines (excluding tests) in a fresh chat; if a story takes more than one session, it continues from the same story spec and result receipt rather than fragmenting the ticket. Keep each build session focused on one goal and split independent goals into separate tickets or sessions rather than mixing unrelated changes.
+Internal coding steps (migrations, endpoints, UI views, and tests) stay inside the build session rather than on the ticket board. A single build session focuses on one goal of roughly 500 changed lines (excluding tests) in a fresh chat; if a story takes more than one session, it continues from the same story spec and result file rather than fragmenting the ticket. Keep each build session focused on one goal and split independent goals into separate tickets or sessions rather than mixing unrelated changes.
 
 ## Agree Scope First, Write Clear Criteria Before Building
 
@@ -37,7 +37,9 @@ Automated builds always stop at `built` and never mark a ticket `done`. Only you
 
 ## Review Depth Follows the Stakes
 
-By default, `bmad-agent-dev` runs a `thorough` two-pass fresh-context review scaled to change size, risk, and depth (with `quick` for fast inline iteration, `cross-model` for a second model family when supported, and `none` for throwaway work or external review loops). You can also run an independent `bmad-code-review` pass (`quick` or `thorough`) or your pull request review process on high-risk changes and large diffs. After a session, branch, or finished epic, `bmad-retrospective` turns real friction into better automated checks, cleaner `REVIEW.md` and `CONTRIBUTING.md` rules, and a leaner `AGENTS.md` (and records an epic verdict when wrapping up an epic).
+Both [Amelia's build review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) default to `medium`. Fresh reviewers read the code before seeing the author's intent so they can spot assumptions the author missed. Choose `low` for a small edit or `high` when a change crosses several systems and merits parallel checks from different perspectives.
+
+If your team runs an independent review on every PR, you can set Amelia's built-in review to `none` and keep her verification checks. You can also run `bmad-code-review` without a build to audit existing code.
 
 ## Research Reports What the Code Does
 
@@ -53,7 +55,7 @@ When requirements shift mid-project, you bring the change to Sofia instead of pa
 
 ## Done and Dropped Work Is the Record
 
-Completed and dropped tickets remain untouched as historical records and are never reshaped to newer templates. Cancelled items are marked dropped with a short reason rather than deleted, so ticket IDs are never reused and future teammates can see why a path was abandoned. Result receipts (and legacy build plans) stay beside finished stories as the audit trail that retrospectives and future debugging rely on.
+Completed and dropped tickets remain untouched as historical records and are never reshaped to newer templates. Cancelled items are marked dropped with a short reason rather than deleted, so ticket IDs are never reused and future teammates can see why a path was abandoned. Result files (and legacy build plans) stay beside finished stories as the audit trail that retrospectives and future debugging rely on.
 
 ## Talk to Agents in Plain Words
 

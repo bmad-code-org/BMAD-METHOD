@@ -13,11 +13,11 @@ The runner's cases.json:
 
 Toward the runner, `expected_output` lands at the end of the rubric as
 "output matches: <text>". Toward skill-creator, that rubric line becomes
-`expected_output` again and a numeric id becomes an int.
+`expected_output` again and a canonical decimal id becomes an int. Leading zeros survive.
 
 Usage:
   uv run convert_cases.py EVALS.json [--to runner|skill-creator] [--output OUT.json]
-         [--skill-name NAME]
+         [--skill-name NAME] [--allow-lossy]
 
 Without --output the result goes to stdout.
 """
@@ -29,13 +29,27 @@ import json
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from eval_common import case_rows  # noqa: E402
+
 OUTPUT_PREFIX = "output matches: "
 
 
-def to_runner(data: dict) -> list[dict]:
+def to_runner(data: object) -> list[dict]:
+    evals = data.get("evals") if isinstance(data, dict) else None
+    if not isinstance(evals, list):
+        raise ValueError("skill-creator input must have an 'evals' list")
     cases = []
-    for ev in data.get("evals", []):
-        rubric = [str(e) for e in ev.get("expectations", [])]
+    for idx, ev in enumerate(case_rows(evals)):
+        expectations = ev.get("expectations", [])
+        if not isinstance(expectations, list):
+            raise ValueError(f"evals[{idx}].expectations must be a list")
+        files = ev.get("files", [])
+        if not isinstance(files, list):
+            raise ValueError(f"evals[{idx}].files must be a list")
+        rubric = [str(e) for e in expectations]
         expected = ev.get("expected_output")
         if expected:
             rubric.append(f"{OUTPUT_PREFIX}{expected}")
@@ -45,7 +59,7 @@ def to_runner(data: dict) -> list[dict]:
                 "input": ev.get("prompt", ""),
                 "rubric": rubric,
                 "state_prefix": None,
-                "files": list(ev.get("files", [])),
+                "files": list(files),
             }
         )
     return cases
@@ -53,11 +67,17 @@ def to_runner(data: dict) -> list[dict]:
 
 def to_skill_creator(cases: list[dict], skill_name: str) -> dict:
     evals = []
-    for case in cases:
+    for idx, case in enumerate(cases):
+        rubric = case.get("rubric", [])
+        if not isinstance(rubric, list):
+            raise ValueError(f"cases[{idx}].rubric must be a list")
+        files = case.get("files", [])
+        if not isinstance(files, list):
+            raise ValueError(f"cases[{idx}].files must be a list")
         raw_id = str(case["id"])
         expectations = []
         expected_output = ""
-        for item in case.get("rubric", []):
+        for item in rubric:
             text = str(item)
             if text.startswith(OUTPUT_PREFIX) and not expected_output:
                 expected_output = text[len(OUTPUT_PREFIX) :]
@@ -65,22 +85,14 @@ def to_skill_creator(cases: list[dict], skill_name: str) -> dict:
                 expectations.append(text)
         evals.append(
             {
-                "id": int(raw_id) if raw_id.isdigit() else raw_id,
+                "id": int(raw_id) if raw_id.isascii() and raw_id.isdigit() and str(int(raw_id)) == raw_id else raw_id,
                 "prompt": case.get("input", ""),
                 "expected_output": expected_output,
-                "files": list(case.get("files", [])),
+                "files": list(files),
                 "expectations": expectations,
             }
         )
     return {"skill_name": skill_name, "evals": evals}
-
-
-def load_cases(data: object) -> list[dict]:
-    if isinstance(data, dict) and "cases" in data:
-        data = data["cases"]
-    if not isinstance(data, list):
-        raise ValueError("runner cases must be a list or {'cases': [...]}")
-    return data
 
 
 def default_skill_name(path: Path) -> str:
@@ -95,16 +107,34 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--to", choices=("runner", "skill-creator"), default="runner")
     p.add_argument("--output", type=Path, default=None, help="write here instead of stdout")
     p.add_argument("--skill-name", default=None, help="skill_name for --to skill-creator")
+    p.add_argument("--allow-lossy", action="store_true", help="acknowledge fields missing in the destination format")
     args = p.parse_args(argv)
 
-    data = json.loads(args.input.read_text(encoding="utf-8-sig"))
-    if args.to == "runner":
-        if not isinstance(data, dict) or "evals" not in data:
-            print("error: skill-creator input must be an object with an 'evals' list", file=sys.stderr)
-            return 2
-        result: object = to_runner(data)
-    else:
-        result = to_skill_creator(load_cases(data), args.skill_name or default_skill_name(args.input))
+    try:
+        data = json.loads(args.input.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"error: could not read {args.input}: {exc}", file=sys.stderr)
+        return 2
+    try:
+        if args.to == "runner":
+            result: object = to_runner(data)
+        else:
+            cases = case_rows(data)
+            result = to_skill_creator(cases, args.skill_name or default_skill_name(args.input))
+            losses = []
+            for case in cases:
+                omitted = sorted(
+                    k for k, v in case.items() if k not in {"id", "input", "rubric", "files"} and v is not None
+                )
+                if omitted:
+                    losses.append(f"{case['id']}: {', '.join(omitted)}")
+            if losses:
+                print("Fields omitted on export: " + " | ".join(losses), file=sys.stderr)
+                if not args.allow_lossy:
+                    raise ValueError("use --allow-lossy to confirm export")
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
     text = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
     if args.output:

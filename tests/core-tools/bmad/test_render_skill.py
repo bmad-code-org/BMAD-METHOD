@@ -440,6 +440,7 @@ class RenderSkillTests(unittest.TestCase):
         )
         elsewhere = ws.outer / "global"
         (elsewhere / "other-skill").mkdir(parents=True)
+        (elsewhere / "other-skill" / "SKILL.md").write_text("Other skill", encoding="utf-8")
 
         self.assertNotIn("setup:", self._cli(ws.project, skill).stderr)
         named = self._cli(ws.project, skill, args=("--root", str(skill.parent)))
@@ -801,13 +802,13 @@ class RenderSkillTests(unittest.TestCase):
             with self.subTest(name):
                 ws = self._workspace()
                 skill = self._skill(ws, name)
-                review = "thorough"
+                review = "medium" if name == "bmad-agent-dev" else "high"
                 workflow = rs.render(ws.project, skill, assignments=[f"workflow.review={review}"])
                 snap = self._assert_rendered(workflow, ws.project, name)
                 expected = (
-                    snap / "references" / "review.md"
+                    snap / "references" / "review-two-pass.md"
                     if name == "bmad-agent-dev"
-                    else snap / "review-prompts" / "edge-case-hunter.md"
+                    else snap / "references" / "review-high-protocol.md"
                 )
                 self.assertTrue(expected.is_file())
                 self.assertIn(expected.as_posix(), _markdown(snap))
@@ -829,7 +830,8 @@ class RenderSkillTests(unittest.TestCase):
         report.write_text("{{ undefined_token }}\n", encoding="utf-8")
         workflow = rs.render(ws.project, skill)
         self._assert_rendered(workflow, ws.project, name)
-        self.assertNotIn(".eval-results", json.dumps(json.loads((workflow.parent / "manifest.json").read_text())))
+        manifest = (workflow.parent / "manifest.json").read_text(encoding="utf-8")
+        self.assertNotIn(".eval-results", json.dumps(json.loads(manifest)))
 
     def test_dev_agent_renders_the_active_initiative_branch(self):
         ws = self._workspace()
@@ -842,29 +844,46 @@ class RenderSkillTests(unittest.TestCase):
         folder = (ws.project.resolve() / "_bmad-output" / "initiative-checkout").as_posix()
         self.assertIn(f"{folder}/spec-<slug>.md", markdown)
         self.assertIn(f"{folder}/<slug>-result.md", markdown)
-        self.assertNotIn("no active initiative", markdown)
+        self.assertNotIn("no active ticket tree", markdown)
 
     def test_dev_agent_renders_each_pinned_mode(self):
-        for mode in ("interactive", "auto"):
-            for review in ("quick", "thorough", "none"):
-                with self.subTest(mode=mode, review=review):
-                    ws = self._workspace()
-                    skill = self._skill(ws, "bmad-agent-dev")
-                    workflow = rs.render(
-                        ws.project,
-                        skill,
-                        assignments=[f"workflow.mode={mode}", f"workflow.review={review}"],
-                    )
-                    self._assert_rendered(workflow, ws.project, "bmad-agent-dev")
+        for interactive in ("true", "false"):
+            for orchestrator in ("false", "true"):
+                for review in ("none", "low", "medium", "high"):
+                    for review_model in ("", "alt-reviewer-model"):
+                        with self.subTest(
+                            interactive=interactive,
+                            orchestrator=orchestrator,
+                            review=review,
+                            review_model=review_model,
+                        ):
+                            ws = self._workspace()
+                            skill = self._skill(ws, "bmad-agent-dev")
+                            assignments = [
+                                f"workflow.interactive={interactive}",
+                                f"workflow.orchestrator={orchestrator}",
+                                f"workflow.review={review}",
+                            ]
+                            if review_model:
+                                assignments.append(f"workflow.review_model={review_model}")
+                            workflow = rs.render(ws.project, skill, assignments=assignments)
+                            self._assert_rendered(workflow, ws.project, "bmad-agent-dev")
 
-    def test_dev_agent_defaults_to_interactive_thorough_review(self):
+    def test_dev_agent_defaults_to_interactive_medium_review(self):
         ws = self._workspace()
         skill = self._skill(ws, "bmad-agent-dev")
         snap = rs.render(ws.project, skill).parent
         markdown = _markdown(snap)
-        self.assertIn("Spec Shaping (Interactive)", markdown)
-        self.assertIn("Review (`thorough`)", markdown)
-        self.assertIn((snap / "references" / "review.md").as_posix(), markdown)
+        self.assertIn("Draft Spec (Interactive)", markdown)
+        self.assertIn("Use the review level the user asked for, or `medium` if unspecified:", markdown)
+        self.assertNotIn("Reviewer target:", markdown)
+        self.assertIn((snap / "references" / "verify-review.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "finalize.md").as_posix(), markdown)
+        self.assertNotIn("review-low.md", markdown)
+        self.assertIn((snap / "references" / "review-medium.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "review-two-pass.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "review-high.md").as_posix(), markdown)
+        self.assertIn((snap / "references" / "review-high-protocol.md").as_posix(), markdown)
 
     def test_skill_root_binds_bundled_scripts_to_the_installed_skill(self):
         ws = self._workspace()
@@ -1073,12 +1092,30 @@ class RenderSkillTests(unittest.TestCase):
         self.assertIn("Team review shortcut", (snap / "workflow.md").read_text(encoding="utf-8"))
         self.assertIn(
             "Check tenant isolation on every SQL query",
-            (snap / "references" / "review.md").read_text(encoding="utf-8"),
+            (snap / "references" / "review-two-pass.md").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            "Check tenant isolation on every SQL query",
+            (snap / "references" / "review-high-protocol.md").read_text(encoding="utf-8"),
         )
 
     def test_review_layer_override_guard_and_empty_layer_halt(self):
         ws = self._workspace()
-        skill = self._skill(ws, "bmad-code-review")
+        skill = self._fixture_skill(
+            ws,
+            "\n".join(
+                [
+                    "[workflow]",
+                    'review = "thorough"',
+                    "[[workflow.thorough_lenses]]",
+                    'id = "blind-hunter"',
+                    'name = "Blind Hunter"',
+                    'instruction = "Inspect the diff."',
+                    "",
+                ]
+            ),
+            "{{ workflow.thorough_lenses }}\n",
+        )
         (ws.bmad / "custom" / f"{skill.name}.toml").write_text(
             "\n".join(
                 [
@@ -1094,7 +1131,7 @@ class RenderSkillTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        review = (rs.render(ws.project, skill).parent / "step-02-review.md").read_text(encoding="utf-8")
+        review = rs.render(ws.project, skill).read_text(encoding="utf-8")
         self.assertIn("Replacement (`blind-hunter`)", review)
         self.assertIn("Run only when: the replacement condition holds", review)
         self.assertIn("Run replacement review.", review)
@@ -1105,7 +1142,7 @@ class RenderSkillTests(unittest.TestCase):
             for layer in defaults["workflow"]["thorough_lenses"]
         )
         (ws.bmad / "custom" / f"{skill.name}.toml").write_text(disabled, encoding="utf-8")
-        review = (rs.render(ws.project, skill).parent / "step-02-review.md").read_text(encoding="utf-8")
+        review = rs.render(ws.project, skill).read_text(encoding="utf-8")
         self.assertIn("No active review layers. HALT", review)
 
     def test_non_empty_on_complete_override_reaches_both_interactive_and_auto_builds(self):
@@ -1118,12 +1155,12 @@ class RenderSkillTests(unittest.TestCase):
         interactive_snap = rs.render(ws.project, skill).parent
         self.assertIn(
             "ON-COMPLETE-SENTINEL {project-root}",
-            (interactive_snap / "references" / "build.md").read_text(encoding="utf-8"),
+            (interactive_snap / "references" / "finalize.md").read_text(encoding="utf-8"),
         )
-        auto_snap = rs.render(ws.project, skill, assignments=["workflow.mode=auto"]).parent
+        auto_snap = rs.render(ws.project, skill, assignments=["workflow.interactive=false"]).parent
         self.assertIn(
             "ON-COMPLETE-SENTINEL {project-root}",
-            (auto_snap / "references" / "build.md").read_text(encoding="utf-8"),
+            (auto_snap / "references" / "finalize.md").read_text(encoding="utf-8"),
         )
 
     def test_installed_renderer_identity_change_publishes_a_new_generation(self):

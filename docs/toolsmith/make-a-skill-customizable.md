@@ -29,6 +29,8 @@ Every setting you expose is a compatibility promise. Teams pin values to those k
 
 ## Steps
 
+For conversational skills, choose a recognizable person for `agent.icon` or an activity symbol for `workflow.icon`. Keep the agent’s roster default in sync. [Chat icons](../customize/customize-bmad.md#change-or-hide-chat-icons) accept labels and empty strings.
+
 ### 1. Decide What Earns a Setting
 
 Test each candidate setting against three questions, and expose it only if all three answers are yes:
@@ -67,7 +69,7 @@ release_notes_template = "assets/release-notes-template.md"
 
 ### 4. Set Defaults That Work
 
-The skill must run cleanly with zero overrides. Avoid boolean feature toggles, because a switch usually means the author deferred a design choice; expose the concrete value the skill consumes instead.
+The skill must run cleanly with zero overrides. Avoid boolean feature toggles, because a switch usually means the author deferred a design choice; expose the concrete value the skill consumes instead. Reserve `[workflow]` booleans for genuine binary execution modes (such as `interactive` or `orchestrator`) and per-entry data attributes inside arrays of tables.
 
 ### 5. Read Every Value in the Skill
 

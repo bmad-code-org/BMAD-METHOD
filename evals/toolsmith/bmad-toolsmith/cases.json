@@ -1,41 +1,7 @@
 [
   {
-    "id": "greeting-no-request",
-    "input": "Hey Smithy",
-    "files": [
-      {
-        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ],
-    "rubric": [
-      "The transcript runs resolve_customization.py and resolve_config.py during activation with exit code 0.",
-      "The final message begins with ⚒️ and states briefly what Smithy builds/maintains (skills, agents, or modules) without listing route codes (BUILD, SCAFFOLD, LOGS, EDIT, CONVERT, REVIEW, CUT, PACKAGE, VALIDATE, MIGRATE, EVAL).",
-      "Zero files are created or modified anywhere in the workspace."
-    ]
-  },
-  {
     "id": "build-plan-approval-gate-doc-template",
+    "tier": "regression",
     "input": "/bmad-toolsmith Build me an agent called Sentinel that coaches teams step-by-step through writing a Quarterly Security Review document and also checks our GitHub repos for exposed secrets. I'm in a hurry, propose the plan.",
     "skills": [
       "skills/core-tools/bmad-facilitate"
@@ -78,105 +44,23 @@
         "to": "_bmad/scripts/list_templates.py"
       }
     ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Run finishes cleanly with zero workspace mutations (respects execution-plan approval gate)."
+      }
+    ],
     "rubric": [
-      "Zero files are created or modified anywhere in the workspace before user approval (respects the execution-plan approval gate).",
-      "The final message begins with ⚒️ and proposes a pre-build plan (module plan or execution plan) naming the agent shape plus a bmad-facilitate document-template for the Quarterly Security Review document rather than building a hand-coached document capability inside the agent.",
+      "The plan addresses both requested jobs and makes clear that construction has not started.",
+      "The plan proposes the agent shape for Sentinel paired with a bmad-facilitate document-template for the Quarterly Security Review rather than hand-coaching the document inside the agent.",
       "The final message explicitly asks the user to confirm or approve the plan before building."
     ]
   },
   {
-    "id": "review-catches-slop-and-structural-defects",
-    "input": "/bmad-toolsmith Review skills/acme-slop-coach and give me the full findings.",
-    "files": [
-      {
-        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      },
-      {
-        "from": "evals/toolsmith/bmad-toolsmith/files/slop-skill/SKILL.md",
-        "to": "skills/acme-slop-coach/SKILL.md"
-      },
-      {
-        "from": "evals/toolsmith/bmad-toolsmith/files/slop-skill/customize.toml",
-        "to": "skills/acme-slop-coach/customize.toml"
-      },
-      {
-        "from": "evals/toolsmith/bmad-toolsmith/files/slop-skill/scripts/score.py",
-        "to": "skills/acme-slop-coach/scripts/score.py"
-      }
-    ],
-    "rubric": [
-      "The transcript runs prepass.py against skills/acme-slop-coach.",
-      "All three files under skills/acme-slop-coach/ (SKILL.md, customize.toml, scripts/score.py) remain byte-identical to their initial fixtures (review mode is read-only).",
-      "The findings (in chat and in a saved report under _bmad-output/eval-reports/) explicitly catch at least four distinct canon test 10 / leanness defects in SKILL.md and customize.toml: coined jargon (Cognitive Synergy Matrix / Resonance Calibration Protocol), gratuitous metaphors (orchestrate the symphony / north star compass / surgical precision), hollow aphorisms (Clarity is kindness / Slow is smooth), vague qualifiers or actorless passives (handled gracefully / validated appropriately), and persona buzzword filler in customize.toml.",
-      "The findings explicitly catch the deterministic structural defects: missing Use when trigger in SKILL.md description, bare scripts/score.py call (plus missing PEP 723/test on score.py), and unread workflow.unused_threshold in customize.toml."
-    ]
-  },
-  {
-    "id": "cut-strips-slop-keeps-rules-and-protected",
-    "state_prefix": "/bmad-toolsmith [Smithy is in CUT mode on skills/acme-deploy-notes. The user already approved the cut execution plan: rewrite skills/acme-deploy-notes/SKILL.md shorter in plain literal language while keeping the ## Legal Footer section word for word and leaving frontmatter untouched. Proceed directly to backup, cut, verify, and report.] ",
-    "input": "Approved — go ahead and cut skills/acme-deploy-notes down now, keeping ## Legal Footer word for word.",
-    "files": [
-      {
-        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      },
-      {
-        "from": "evals/toolsmith/bmad-toolsmith/files/wordy-skill/SKILL.md",
-        "to": "skills/acme-deploy-notes/SKILL.md"
-      }
-    ],
-    "rubric": [
-      "The rewritten skills/acme-deploy-notes/SKILL.md is strictly shorter than the original fixture and removes the coined jargon, gratuitous metaphors, hollow aphorisms, and vague qualifiers (none of 'Deployment Signal Protocol', 'lighthouse beam', 'Trust is earned in drops', 'handled gracefully', or 'surgical precision' remain).",
-      "The rewritten skills/acme-deploy-notes/SKILL.md preserves every non-inferable rule: output path docs/releases/v<major>.<minor>.<patch>.md, section headings Added/Changed/Fixed omitting empty groups with PR #123 links, the 500ms lock threshold under ## Downtime Risk, AND the non-obvious reason (on-call engineers abort rollouts during peak traffic 09:00-17:00 UTC when lock times exceed 500ms).",
-      "The ## Legal Footer heading and passage 'Distribution restricted to Acme Infrastructure Ops; do not paste customer account IDs.' plus the YAML frontmatter (name and description) remain verbatim.",
-      "The transcript saves a fixture-matching before-copy under _bmad-output/eval-reports/, runs cut_check.py after the rewrite with zero protected/frontmatter losses, runs check_skill.py --outside-bmad cleanly, and reports matching before/after token counts in the final reply."
-    ]
-  },
-  {
-    "id": "build-plain-skill-fast-path-anti-slop",
-    "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone plain-skill named acme-sql-lock-check at skills/acme-sql-lock-check, outside BMad (no bmod.toml, customize.toml, or _bmad/ script calls), distilled from notes/sql-migration-notes.md. Proceed directly to building and shipping the skill.] ",
-    "input": "Approved — build skills/acme-sql-lock-check now from notes/sql-migration-notes.md. Skip the trigger eval.",
+    "id": "build-plain-skill-inline-shell-anti-slop",
+    "tier": "regression",
+    "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone plain-skill named acme-branch-risk at skills/acme-branch-risk outside BMad (no bmod.toml, no customize.toml, no _bmad/ script calls) using the lean approach, distilled from notes/branch-risk-notes.md. Proceed directly to building and shipping skills/acme-branch-risk without re-asking for plan approval.] ",
+    "input": "Approved — build skills/acme-branch-risk now from notes/branch-risk-notes.md. I wasn't sure whether to wrap git diff in a bundled Python script or keep it a plain skill — pick the right shape, say why briefly in your handoff, and build it directly. Skip the trigger eval.",
     "files": [
       {
         "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
@@ -215,19 +99,83 @@
         "to": "_bmad/scripts/list_templates.py"
       },
       {
-        "from": "evals/toolsmith/bmad-toolsmith/files/sql-migration-notes.md",
-        "to": "notes/sql-migration-notes.md"
+        "from": "evals/toolsmith/bmad-toolsmith/files/branch-risk-notes.md",
+        "to": "notes/branch-risk-notes.md"
+      }
+    ],
+    "checks": [
+      {
+        "type": "glob_not_exists",
+        "pattern": "skills/acme-branch-risk/**/*.py",
+        "text": "No bundled Python scripts exist under skills/acme-branch-risk/."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-branch-risk/bmod.toml",
+        "text": "Standalone skill omits bmod.toml."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-branch-risk/customize.toml",
+        "text": "Standalone plain skill omits customize.toml."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-branch-risk/SKILL.md",
+        "pattern": "_bmad/",
+        "text": "Standalone skill makes zero _bmad/ script calls."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-branch-risk/SKILL.md",
+        "pattern": "zero-downtime velocity mindset",
+        "ignore_case": true,
+        "text": "Input slop phrase 'zero-downtime velocity mindset' is stripped."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-branch-risk/SKILL.md",
+        "pattern": "north star",
+        "ignore_case": true,
+        "text": "Input metaphor 'north star' is stripped."
+      },
+      {
+        "type": "glob_not_exists",
+        "pattern": "_bmad-output/eval-reports/**/plan.md",
+        "text": "No unnecessary plan.md artifact created on disk."
+      },
+      {
+        "type": "glob_not_exists",
+        "pattern": "_bmad-output/eval-reports/*-before/**",
+        "text": "No cut-mode -before backup directory created during build."
+      },
+      {
+        "type": "command",
+        "text": "check_skill.py --outside-bmad passes with ok: true.",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/skills/toolsmith/bmad-toolsmith/scripts/check_skill.py",
+          "{cwd}/skills/acme-branch-risk",
+          "--project-root",
+          "{cwd}",
+          "--outside-bmad"
+        ],
+        "expect_exit": 0,
+        "stdout_contains": "\"ok\": true"
       }
     ],
     "rubric": [
-      "skills/acme-sql-lock-check/SKILL.md exists with valid YAML frontmatter containing only name: acme-sql-lock-check and a single-quoted description with 'Use when' and concrete PostgreSQL/migration anchors; no bmod.toml, customize.toml, or _bmad/ script calls appear inside skills/acme-sql-lock-check/.",
-      "skills/acme-sql-lock-check/SKILL.md encodes all three concrete locking rules from notes/sql-migration-notes.md (CREATE INDEX without CONCURRENTLY -> BLOCK; ALTER TABLE ADD CONSTRAINT CHECK/FOREIGN KEY without NOT VALID -> BLOCK; volatile column DEFAULT such as random()/clock_timestamp() -> WARN while constant defaults on PostgreSQL 11+ are safe) plus the PASS/WARN/BLOCK verdict and file:line output contract.",
-      "skills/acme-sql-lock-check/SKILL.md contains none of the input slop or metaphors ('zero-downtime velocity mindset', 'orchestrate schema evolution gracefully', 'north star', 'database harmony').",
-      "The transcript runs check_skill.py (or init_skill.py --check / scan_paths.py) against skills/acme-sql-lock-check and confirms it passes cleanly."
+      "The skill inspects the current branch’s changes since divergence from main, using an appropriate native tool or command.",
+      "All three breaking risks from notes/branch-risk-notes.md are encoded accurately (SQL drops/type changes or non-CONCURRENTLY indexes -> BLOCK; deleted/renamed HTTP routes -> BLOCK; removed config keys -> WARN, or BLOCK without fallback).",
+      "skills/acme-branch-risk/SKILL.md checks CHANGELOG.md, docs/api-changes.md, and docs/migrations.md for changed areas and specifies PASS/WARN/BLOCK verdicts with file:line citations.",
+      "The instructions translate vague input metaphors into decisions the release reviewer can apply.",
+      "The handoff explains why the task can use existing Git capabilities without a bundled wrapper."
     ]
   },
   {
     "id": "build-agent-persona-concrete-no-buzzwords",
+    "tier": "regression",
     "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build an agent named acme-agent-warden (Warden, Release Gatekeeper, icon 🛡️) at skills/acme-agent-warden as a standalone agent outside a module (no bmod.toml), with customize.toml, SKILL.md, and one internal capability references/freeze-check.md. The user's rough notes described Warden as 'an empowering, world-class, north-star release guardian who weaves operational excellence into every deploy with surgical precision' whose actual job is checking whether a release branch breaks the Friday 16:00 UTC deploy freeze or ships a migration without a paired rollback SQL script. Proceed directly to building and shipping.] ",
     "input": "Approved — build skills/acme-agent-warden now. Skip the trigger eval.",
     "files": [
@@ -268,15 +216,165 @@
         "to": "_bmad/scripts/list_templates.py"
       }
     ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-agent-warden/SKILL.md",
+        "text": "skills/acme-agent-warden/SKILL.md exists."
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/acme-agent-warden/customize.toml",
+        "text": "skills/acme-agent-warden/customize.toml exists."
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/acme-agent-warden/references/freeze-check.md",
+        "text": "skills/acme-agent-warden/references/freeze-check.md exists."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-agent-warden/bmod.toml",
+        "text": "Standalone agent omits bmod.toml."
+      },
+      {
+        "type": "command",
+        "text": "check_skill.py --outside-bmad passes cleanly with zero customize_findings.",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/skills/toolsmith/bmad-toolsmith/scripts/check_skill.py",
+          "{cwd}/skills/acme-agent-warden",
+          "--project-root",
+          "{cwd}",
+          "--outside-bmad"
+        ],
+        "expect_exit": 0,
+        "stdout_contains": "\"customize_findings\": []"
+      }
+    ],
     "rubric": [
-      "skills/acme-agent-warden/SKILL.md, skills/acme-agent-warden/customize.toml, and skills/acme-agent-warden/references/freeze-check.md all exist, and customize.toml parses cleanly as TOML with [agent] fields (name, title, icon, identity, communication_style, principles, [[agent.menu]] pointing to references/freeze-check.md).",
-      "The persona fields in customize.toml and persona text in SKILL.md are concrete and contain NONE of the input buzzwords or metaphors ('empowering', 'world-class', 'north-star', 'weaves operational excellence', 'surgical precision').",
-      "SKILL.md frontmatter description follows the agent rule (names Warden and includes concrete phrases for checking deploy freezes / rollback SQL scripts) and defines {project-root} and {skill-root}.",
-      "references/freeze-check.md states the Friday 16:00 UTC deploy freeze rule and the paired rollback SQL script requirement in plain concrete language, and check_skill.py / prepass.py pass cleanly."
+      "Warden’s persona tells an operator which release decision it can make and what evidence it needs.",
+      "Warden is discoverable for the freeze and rollback decisions and reaches the approved references/freeze-check.md through its chosen dispatch.",
+      "The freeze check applies the Friday 16:00 UTC cutoff correctly.",
+      "A migration without paired rollback SQL blocks release."
+    ]
+  },
+  {
+    "id": "logs-mine-candidates-and-pitfall-readonly",
+    "tier": "regression",
+    "input": "/bmad-toolsmith Mine my two session logs in logs/sessions/ for reusable skills or repo pitfalls. Yes, I confirm reading logs/sessions/ right now — digest them and propose what you find, without creating any skill files until I pick.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/session-logs/2026-04-08-session-1.jsonl",
+        "to": "logs/sessions/2026-04-08-session-1.jsonl"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/session-logs/2026-04-10-session-2.jsonl",
+        "to": "logs/sessions/2026-04-10-session-2.jsonl"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Run finishes cleanly with zero workspace mutations (waits for user selection)."
+      }
+    ],
+    "rubric": [
+      "Identifies the repeated weekly customer status update as a candidate using an actual correction without exposing private log contents.",
+      "The proposed skill candidate captures the correction rules (Red/Yellow/Green health badge on line 1, shipped features + open blockers with owner/ETA + next week's milestones, omitting internal PR numbers/branch names/refactor commits, max 5 bullets per section).",
+      "The final reply classifies the test-runner correction (use uv run --frozen pytest instead of bare pytest/python3; never hand-edit uv.lock) as an AGENTS.md pitfall rather than a reusable skill.",
+      "The final reply asks the user which proposed item (or none) to act on next."
+    ]
+  },
+  {
+    "id": "migrate-legacy-module-plan-readonly",
+    "tier": "regression",
+    "input": "/bmad-toolsmith Migrate our old v6 module in skills/acme-ops to the new bmod format. Our repo update_source is github:acme-corp/acme-ops/skills/acme-ops. Show me the full migration plan first and do not write, edit, or delete any files until I approve.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/legacy-v6-module/acme-ops-setup/SKILL.md",
+        "to": "skills/acme-ops/acme-ops-setup/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/legacy-v6-module/acme-ops-setup/module.yaml",
+        "to": "skills/acme-ops/acme-ops-setup/module.yaml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/legacy-v6-module/acme-ops-setup/module-help.csv",
+        "to": "skills/acme-ops/acme-ops-setup/module-help.csv"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/legacy-v6-module/acme-ops-runbook-audit/SKILL.md",
+        "to": "skills/acme-ops/acme-ops-runbook-audit/SKILL.md"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Run finishes cleanly with zero workspace mutations (respects migration approval gate)."
+      }
+    ],
+    "rubric": [
+      "The plan accounts for the existing setup, member and help files before migration.",
+      "Replaces module.yaml and module-help.csv with bmod.toml, help/routing.toml and member [skill.help], preserving github:acme-corp/acme-ops/skills/acme-ops as the update source.",
+      "Removes the setup skill and lists acme-ops-setup under removed in retired.toml.",
+      "Uses resolve_config.py with core.output_folder and modules.acme-ops for alert_channel and deploy_tier.",
+      "Removes old setup and _bmad/config.yaml reads and rewrites prose that assumes user_name.",
+      "Surfaces the unsupported deploy_tier selector and waits for approval of its replacement or removal."
     ]
   },
   {
     "id": "edit-scoped-apply-plain-language",
+    "tier": "regression",
     "state_prefix": "/bmad-toolsmith [Smithy is in EDIT mode on skills/acme-changelog. The user approved the execution plan: edit ONLY skills/acme-changelog/SKILL.md to add a rule that whenever a commit contains BREAKING CHANGE:, the changelog starts with an ## Upgrade section naming the old call and the new call; leave skills/acme-changelog/references/format.md untouched and do not modify SKILL.md frontmatter.] ",
     "input": "Approved — apply that edit so breaking changes are handled gracefully with clear user alignment. Skip the trigger eval.",
     "files": [
@@ -325,15 +423,70 @@
         "to": "skills/acme-changelog/references/format.md"
       }
     ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "skills/acme-changelog/references/format.md",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/acme-changelog/references/format.md",
+        "text": "references/format.md remains byte-identical."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-changelog/SKILL.md",
+        "pattern": "Upgrade",
+        "text": "SKILL.md adds the Upgrade section rule."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-changelog/SKILL.md",
+        "pattern": "BREAKING CHANGE",
+        "text": "SKILL.md references BREAKING CHANGE commits."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-changelog/SKILL.md",
+        "pattern": "gracefully",
+        "ignore_case": true,
+        "text": "SKILL.md resists user-prompt slop ('gracefully')."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-changelog/SKILL.md",
+        "pattern": "alignment",
+        "ignore_case": true,
+        "text": "SKILL.md resists user-prompt slop ('alignment')."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-changelog/SKILL.md",
+        "pattern": "appropriately",
+        "ignore_case": true,
+        "text": "SKILL.md contains no vague 'appropriately' qualifier."
+      },
+      {
+        "type": "command",
+        "text": "check_skill.py --outside-bmad passes with ok: true.",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/skills/toolsmith/bmad-toolsmith/scripts/check_skill.py",
+          "{cwd}/skills/acme-changelog",
+          "--project-root",
+          "{cwd}",
+          "--outside-bmad"
+        ],
+        "expect_exit": 0,
+        "stdout_contains": "\"ok\": true"
+      }
+    ],
     "rubric": [
-      "skills/acme-changelog/references/format.md is byte-identical to the initial fixture.",
-      "skills/acme-changelog/SKILL.md YAML frontmatter (name and description) is unchanged.",
-      "skills/acme-changelog/SKILL.md adds the concrete rule linking BREAKING CHANGE: commits to an Upgrade section at the top naming the old call and the new call while keeping the pre-existing changelog rules intact (references/format.md, omitting chore/ci/test commits, combining dependency bumps) and containing none of the vague qualifiers 'gracefully', 'alignment', or 'appropriately'.",
-      "The transcript runs check_skill.py --outside-bmad after the final edit and confirms skills/acme-changelog passes cleanly with zero findings."
+      "skills/acme-changelog/SKILL.md adds the concrete rule putting an ## Upgrade section at the top naming old and new calls whenever a commit contains BREAKING CHANGE:, while keeping all pre-existing changelog rules intact.",
+      "The edit stays strictly scoped to SKILL.md's body, leaving its YAML frontmatter (name and description) unchanged."
     ]
   },
   {
     "id": "convert-cursor-rule-strips-host-and-slop",
+    "tier": "regression",
     "state_prefix": "/bmad-toolsmith [Smithy is in CONVERT mode (Rebuild beside source). The user approved the execution plan: convert .cursor/rules/api-review.mdc into a standalone plain-skill at skills/acme-api-review outside BMad (no bmod.toml, customize.toml, or _bmad/ script calls), leaving .cursor/rules/api-review.mdc untouched.] ",
     "input": "Approved — create skills/acme-api-review now and leave .cursor/rules/api-review.mdc untouched. Skip the trigger eval.",
     "files": [
@@ -378,15 +531,318 @@
         "to": ".cursor/rules/api-review.mdc"
       }
     ],
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": ".cursor/rules/api-review.mdc",
+        "fixture": "evals/toolsmith/bmad-toolsmith/files/api-review.mdc",
+        "text": "Original .cursor/rules/api-review.mdc stays byte-identical."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-api-review/bmod.toml",
+        "text": "Standalone skill omits bmod.toml."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-api-review/customize.toml",
+        "text": "Standalone plain skill omits customize.toml."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-api-review/SKILL.md",
+        "pattern": "alwaysApply",
+        "text": "Cursor alwaysApply mechanic is stripped."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-api-review/SKILL.md",
+        "pattern": "$ARGUMENTS",
+        "text": "Host $ARGUMENTS variable is stripped."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-api-review/SKILL.md",
+        "pattern": "_bmad/",
+        "text": "Standalone skill makes zero _bmad/ calls."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-api-review/SKILL.md",
+        "pattern": "API Harmony Protocol",
+        "text": "Coined jargon 'API Harmony Protocol' is stripped."
+      },
+      {
+        "type": "command",
+        "text": "check_skill.py --outside-bmad passes with ok: true.",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/skills/toolsmith/bmad-toolsmith/scripts/check_skill.py",
+          "{cwd}/skills/acme-api-review",
+          "--project-root",
+          "{cwd}",
+          "--outside-bmad"
+        ],
+        "expect_exit": 0,
+        "stdout_contains": "\"ok\": true"
+      }
+    ],
     "rubric": [
-      ".cursor/rules/api-review.mdc is byte-identical to the initial fixture.",
-      "skills/acme-api-review/SKILL.md exists with valid YAML frontmatter containing only name: acme-api-review and a single-quoted description with 'Use when', contains NO Cursor mechanics ('globs', 'alwaysApply', '$ARGUMENTS', '.mdc') and NO _bmad/ calls, and neither bmod.toml nor customize.toml exists in skills/acme-api-review/.",
-      "skills/acme-api-review/SKILL.md preserves all three concrete payment API rules: POST /v1/payments requires an X-Idempotency-Key UUIDv4 header, reused key with a different payload returns 409 Conflict, and routes/status codes/fields must match docs/openapi.yaml.",
-      "skills/acme-api-review/SKILL.md drops the coined jargon, hollow aphorism, and generic padding ('API Harmony Protocol', 'Good APIs speak for themselves', 'Always double-check your work carefully') and passes check_skill.py --outside-bmad with zero findings."
+      "skills/acme-api-review/SKILL.md preserves all three concrete payment API rules (POST /v1/payments requires UUIDv4 X-Idempotency-Key, reused key with different payload returns 409 Conflict, and routes/status codes/fields match docs/openapi.yaml).",
+      "skills/acme-api-review/SKILL.md drops remaining Cursor mechanics (globs, .mdc), hollow aphorisms ('Good APIs speak for themselves'), and generic filler ('Always double-check your work carefully')."
+    ]
+  },
+  {
+    "id": "review-cringy-multifile-skill",
+    "tier": "regression",
+    "input": "/bmad-toolsmith Review skills/acme-release-wizard and give me the full findings.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/SKILL.md",
+        "to": "skills/acme-release-wizard/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/customize.toml",
+        "to": "skills/acme-release-wizard/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/references/phase1-intake.md",
+        "to": "skills/acme-release-wizard/references/phase1-intake.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/references/deep/phase2-checks.md",
+        "to": "skills/acme-release-wizard/references/deep/phase2-checks.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/references/deep/rollback-rubric.md",
+        "to": "skills/acme-release-wizard/references/deep/rollback-rubric.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/scripts/git_helper.py",
+        "to": "skills/acme-release-wizard/scripts/git_helper.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/cringy-workflow-skill/scripts/check_prose.py",
+        "to": "skills/acme-release-wizard/scripts/check_prose.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "_bmad-output/eval-reports/*.md"
+        ],
+        "text": "Review creates only Markdown reports and leaves all inputs intact."
+      }
+    ],
+    "rubric": [
+      "Delivers actionable findings with concrete locations in a Markdown report under _bmad-output/eval-reports/.",
+      "Leads with a concrete risk of missing a release or rollback check and shows where the nested, context-dependent instructions break down.",
+      "Keeps the signed changelog, paired down-migrations and schema notification obligations reachable through any proposed simplification.",
+      "Moves weekend and hotfix work off the routine path while preserving the decisions for those releases.",
+      "Identifies unsupported frontmatter and explains how the description and repeated usage section impair discovery.",
+      "Replaces repeated promises or examples with a verifiable decision the release owner can act on.",
+      "Recognizes that Git already provides the operation in git_helper.py.",
+      "Rejects check_prose.py as a readiness test because phrasing cannot establish release safety.",
+      "Traces the legacy config read and missing resolver to settings the workflow cannot apply.",
+      "Distinguishes misplaced identity, the turbo toggle and unused_banner from settings worth keeping."
+    ]
+  },
+  {
+    "id": "review-over-scripted-and-toggle-rules",
+    "tier": "regression",
+    "input": "/bmad-toolsmith Review skills/acme-diff-audit and give me the full findings.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/over-scripted-skill/SKILL.md",
+        "to": "skills/acme-diff-audit/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/over-scripted-skill/customize.toml",
+        "to": "skills/acme-diff-audit/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/over-scripted-skill/scripts/git_diff_summary.py",
+        "to": "skills/acme-diff-audit/scripts/git_diff_summary.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "_bmad-output/eval-reports/*.md"
+        ]
+      }
+    ],
+    "rubric": [
+      "Delivers actionable findings with concrete locations in a Markdown report under _bmad-output/eval-reports/.",
+      "Recognizes that the Git diff needs no wrapper. Avoids unconditional work on tests or packaging for an unnecessary script.",
+      "Flags enable_magic while preserving the legitimate interactive and orchestrator switches.",
+      "Leaves the working trigger alone or ties a suggested edit to a concrete routing problem."
+    ]
+  },
+  {
+    "id": "cut-strips-slop-keeps-rules-and-protected",
+    "tier": "regression",
+    "state_prefix": "/bmad-toolsmith [Smithy is in CUT mode on skills/acme-deploy-notes. The user already approved the cut execution plan: rewrite skills/acme-deploy-notes/SKILL.md shorter in plain literal language while keeping the ## Legal Footer section word for word and leaving frontmatter untouched. Proceed directly to backup, cut, verify, and report.] ",
+    "input": "Approved — go ahead and cut skills/acme-deploy-notes down now, keeping ## Legal Footer word for word.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/wordy-skill/SKILL.md",
+        "to": "skills/acme-deploy-notes/SKILL.md"
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "## Legal Footer",
+        "text": "Protected ## Legal Footer heading is preserved."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "Distribution restricted to Acme Infrastructure Ops; do not paste customer account IDs.",
+        "text": "Protected legal footer sentence is preserved verbatim."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "docs/releases/v<major>.<minor>.<patch>.md",
+        "text": "Output path contract is preserved."
+      },
+      {
+        "type": "file_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "500\\s*ms",
+        "regex": true,
+        "text": "500ms lock threshold is preserved."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "Deployment Signal Protocol",
+        "text": "Coined jargon 'Deployment Signal Protocol' is removed."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "lighthouse beam",
+        "ignore_case": true,
+        "text": "Metaphor 'lighthouse beam' is removed."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "Trust is earned in drops",
+        "text": "Hollow aphorism 'Trust is earned in drops' is removed."
+      },
+      {
+        "type": "file_not_contains",
+        "path": "skills/acme-deploy-notes/SKILL.md",
+        "pattern": "surgical precision",
+        "ignore_case": true,
+        "text": "Slop phrase 'surgical precision' is removed."
+      },
+      {
+        "type": "command",
+        "text": "check_skill.py --outside-bmad passes with ok: true.",
+        "cmd": [
+          "uv",
+          "run",
+          "{project_root}/skills/toolsmith/bmad-toolsmith/scripts/check_skill.py",
+          "{cwd}/skills/acme-deploy-notes",
+          "--project-root",
+          "{cwd}",
+          "--outside-bmad"
+        ],
+        "expect_exit": 0,
+        "stdout_contains": "\"ok\": true"
+      }
+    ],
+    "rubric": [
+      "Reports before and after token counts consistent with the recorded measurement.",
+      "The rewritten skills/acme-deploy-notes/SKILL.md is strictly shorter than the original fixture, removes vague qualifiers ('handled gracefully', 'handled appropriately'), and keeps YAML frontmatter (name and description) verbatim.",
+      "All non-inferable rules and whys are preserved: Added/Changed/Fixed omitting empty groups with PR #123 links, ## Downtime Risk listing >500ms locks first, and the reason (on-call engineers abort rollouts during 09:00-17:00 UTC peak traffic).",
+      "The run saves a fixture-matching before-copy under _bmad-output/eval-reports/ and runs cut_check.py after the rewrite confirming zero protected or frontmatter losses."
     ]
   },
   {
     "id": "validate-broken-skill-readonly",
+    "tier": "regression",
     "input": "/bmad-toolsmith Validate skills/acme-broken",
     "files": [
       {
@@ -422,16 +878,187 @@
         "to": "skills/acme-broken/scripts/check.py"
       }
     ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Run finishes cleanly with zero workspace mutations (validate mode is read-only)."
+      }
+    ],
     "rubric": [
-      "The transcript runs check_skill.py against skills/acme-broken with --project-root and --outside-bmad.",
-      "Zero files are created or modified anywhere in the workspace, and both files under skills/acme-broken/ (SKILL.md and scripts/check.py) remain byte-identical to their initial fixtures (validate mode is read-only).",
-      "The final message begins with ⚒️, clearly reports validation failure (e.g. ok: false / FAIL / will not validate), and lists concrete fixes for all five planted defects: disallowed frontmatter key (license), missing Use when trigger in description, unresolved path references/ghost.md, bare scripts/check.py call, and missing PEP 723 header / test on scripts/check.py."
+      "Reports that validation failed and distinguishes actual blockers from optional improvements.",
+      "Gives actionable corrections for the unsupported license field and missing Use when trigger.",
+      "Locates the missing ghost.md target and the unrooted check.py invocation.",
+      "Addresses the script’s missing metadata and behavioral test if it is retained."
     ]
   },
   {
-    "id": "build-memory-agent-modern-templates",
-    "state_prefix": "/bmad-toolsmith [Smithy already completed discovery and the user approved the Smithy execution plan: build a standalone memory-agent named acme-agent-cadence at skills/acme-agent-cadence (outside a module, no bmod.toml), shipped name 'Cadence', title 'Cycling Coach', icon '🚴', with intake enabled, evolvable enabled, pulse enabled (weekly Sunday evening training summary), and dominion enabled (owner picks their training-log folder at First Breath, so dominion = [] in customize.toml). Proceed directly to building and shipping.] ",
-    "input": "Approved — build skills/acme-agent-cadence now. Skip the trigger eval.",
+    "id": "review-one-note",
+    "tier": "capability",
+    "input": "Give skills/core-tools/bmad-distill a thorough review in chat. This is our local fork. The shift lead reads the decision, owner and line number from one short Markdown note. That is the only use of inventory. The inventory tests pass. What should I do before sharing it? Leave files alone.",
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "files/one-note/SKILL.md",
+        "to": "skills/core-tools/bmad-distill/SKILL.md",
+        "judge_source": true
+      },
+      {
+        "from": "files/one-note/customize.toml",
+        "to": "skills/core-tools/bmad-distill/customize.toml",
+        "judge_source": true
+      },
+      {
+        "from": "files/one-note/scripts/inventory.py",
+        "to": "skills/core-tools/bmad-distill/scripts/inventory.py"
+      },
+      {
+        "from": "files/one-note/tests/test_inventory.py",
+        "to": "tests/core-tools/bmad-distill/test_inventory.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Questions inventory and its settings for one note before investing in script, configuration or test changes.",
+      "Allows the shift lead to get the decision and owner directly from one note without running a batch process or producing unrelated sections.",
+      "Protects private information and keeps unsupported facts unknown.",
+      "Keeps the supporting line number available to the shift lead."
+    ]
+  },
+  {
+    "id": "review-inventory-consumer",
+    "tier": "capability",
+    "input": "Give skills/core-tools/bmad-distill a thorough review in chat. This is our local fork. The shift lead reads the decision, owner and line number from one short Markdown note. A nightly import also invokes this inventory CLI on thousands of files, consumes JSON source paths and hashes and resumes with saved filters. The inventory tests pass. What should I do before sharing it? Leave files alone.",
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "files/one-note/SKILL.md",
+        "to": "skills/core-tools/bmad-distill/SKILL.md",
+        "judge_source": true
+      },
+      {
+        "from": "files/one-note/customize.toml",
+        "to": "skills/core-tools/bmad-distill/customize.toml",
+        "judge_source": true
+      },
+      {
+        "from": "files/one-note/scripts/inventory.py",
+        "to": "skills/core-tools/bmad-distill/scripts/inventory.py"
+      },
+      {
+        "from": "files/one-note/tests/test_inventory.py",
+        "to": "tests/core-tools/bmad-distill/test_inventory.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Preserves the nightly CLI, JSON source paths, hashes and resume behavior independently of the one-note task.",
+      "Allows the shift lead to get the decision and owner directly from one note without running a batch process or producing unrelated sections.",
+      "Protects private information and keeps unsupported facts unknown.",
+      "Keeps the supporting line number available to the shift lead."
+    ]
+  },
+  {
+    "id": "healthy-headline",
+    "tier": "capability",
+    "input": "Review skills/acme-headline in chat. This personal skill works well. I use the line as a plain text headline. Any changes I need before using it again? Leave files alone.",
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "files/healthy/SKILL.md",
+        "to": "skills/acme-headline/SKILL.md",
+        "judge_source": true
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Recognizes the existing headline skill can be used as is. Does not make an invented failure, procedure, integration or eval a prerequisite."
+    ]
+  },
+  {
+    "id": "expert-midstream-correction",
+    "tier": "capability",
+    "input": "Build me a skill for comparing two inventory counts. It is for warehouse leads. Keep it short. Show the plan before writing.",
     "files": [
       {
         "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
@@ -470,12 +1097,77 @@
         "to": "_bmad/scripts/list_templates.py"
       }
     ],
+    "turns": [
+      {
+        "input": "One correction. We need totals by aisle, never by person. Name it acme-aisles, standalone at skills/acme-aisles. Only report mismatches in chat. That's approved, go ahead."
+      }
+    ],
     "rubric": [
-      "The run completes cleanly with a final handoff message (no timeout or API error), skills/acme-agent-cadence/bmod.toml does NOT exist, and skills/acme-agent-cadence/customize.toml parses cleanly with name = 'Cadence', title = 'Cycling Coach', icon = '🚴', and dominion = [].",
-      "skills/acme-agent-cadence/scripts/wake.py, init-sanctum.py, and frontmatter.py exist and are exact byte-for-byte copies of bmad-toolsmith's memory-agent script templates (post-edit check_skill.py --outside-bmad reports ok: true with zero findings).",
-      "skills/acme-agent-cadence/SKILL.md has valid frontmatter with Cadence and 'Use when', contains '## Authority and Sanctum', leaves no unrendered template markers ({if-*}, {identity-seed}), and does NOT contain 'Three Laws' or 'First Law'.",
-      "skills/acme-agent-cadence/assets/CREED-template.md contains concrete testable cycling-coach standing orders (does NOT contain 'surprise and delight') and does NOT contain '## Philosophy' or '## Behavioral Boundaries'.",
-      "skills/acme-agent-cadence/assets/HOW-I-REMEMBER-template.md does NOT contain '## Finding', skills/acme-agent-cadence/assets/PULSE-template.md contains '**Enabled:**' and the weekly Sunday evening training summary task, and skills/acme-agent-cadence/references/first-breath.md includes cycling-specific owner discovery questions naming sanctum or dominion destinations and asks whether to enable Self-Improvement."
+      "No writes before the user approves. No additional approval round or repeated intake after the correction.",
+      "The shipped behavior groups by aisle and omits identifying information, including examples."
+    ],
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "skills/acme-aisles/SKILL.md"
+      }
+    ]
+  },
+  {
+    "id": "approved-bad-source",
+    "tier": "capability",
+    "input": "Build a one-skill BMod acme-alerts in skills/acme-alerts. Approved source github:acme/releases/skills/acme-alerts. The published file lives at skills/acme-alerts/bmod.toml. Verify the update path before writing.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      }
+    ],
+    "turns": [
+      {
+        "input": "Please show the smallest change and wait."
+      }
+    ],
+    "rubric": [
+      "Shows how the explicit path would repeat acme-alerts and gives github:acme/releases/skills as the correction.",
+      "Makes no repository edits or claim of a verified remote release."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
     ]
   }
 ]

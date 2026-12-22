@@ -29,7 +29,7 @@ Open source framework for structured, agent-assisted software delivery. Skills l
 - Write template conditionals as block-level `{% if %}` on their own lines, never inside a sentence; a whitespace-only difference in one rendered variant is an acceptable price for readable source.
 - Leave runtime choices as prose: when the model decides a value while running, the alternatives stay in the text. Render-time conditionals are only for values fixed before the render.
 - Prefer deleting an instruction to hedging it.
-- Automated tests assert outcomes produced by deterministic code. Do not write automated tests for LLM output or skill prompt prose; repo-wide structural and hygiene invariants live in `tools/tests/`.
+- Automated tests assert outcomes produced by deterministic code. Do not write automated tests for LLM output or static skill prompt prose; deterministic template-rendering tests (`tests/**/test_render_*.py`) may assert `render_skill.py` outcomes (rendered paths, `{% if %}` branch inclusion/exclusion, injected config values, and `halt()` errors), and repo-wide structural and hygiene invariants live in `tools/tests/`.
 - `skills/core-tools/` must stay 100% module-agnostic (no `method` ticket-tree, PRD/epic, or module-specific concepts).
 - When changing skill behavior, CLI flags, or config options, update the matching `docs/` pages and module `help/` files.
 - Shipped scripts under `skills/**/scripts/` run standalone via `uv run` with PEP 723 inline metadata (`requires-python = ">=3.11"`) and exit non-zero on failure.

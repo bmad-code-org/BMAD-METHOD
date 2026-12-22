@@ -1,5 +1,5 @@
 [module]
-role = "Standalone ideation, research, facilitation, critique, ingest, sharding, and customization tools."
+role = "Standalone ideation, research, facilitation, critique, distillation, sharding, and customization tools."
 not_for = "Domain-specific workflows owned by other installed modules."
 docs_url = "https://docs.bmad-method.org/"
 rules = [
@@ -9,17 +9,17 @@ rules = [
 
 [[routes]]
 kind = "intent"
-when = "Divergent ideation vs stress-testing an idea vs cited facts"
+when = "Ideate, test an idea or research"
 recommend = "bmad-brainstorming | bmad-forge-idea | bmad-deep-recon"
-why = "Diverge, probe assumptions, or pull cited repo/web facts."
+why = "Discover your own ideas, test assumptions or cite facts."
 topic = "bmad-deep-recon/research"
 
 [[routes]]
 kind = "intent"
-when = "Distill raw transcripts/memos vs split >50 KB markdown"
-recommend = "bmad-ingest | bmad-shard-pro"
-why = "Cited notes from raw inputs vs lossless shards + TOC."
-topic = "bmad-ingest/ingest"
+when = "Summarize, split >50 KB or investigate"
+recommend = "bmad-distill | bmad-shard-pro | bmad-deep-recon"
+why = "Whole-source notes, lossless shards or cited answers."
+topic = "bmad-distill/distill"
 
 [[routes]]
 kind = "intent"
@@ -30,9 +30,16 @@ topic = "bmad-facilitate/facilitate"
 
 [[routes]]
 kind = "intent"
-when = "Review diff/doc vs named critique push vs multi-persona debate"
-recommend = "bmad-review | bmad-advanced-elicitation | bmad-party-mode"
-why = "Defect lenses, named critique revision, or multi-persona debate."
+when = "AE on an answer or draft"
+recommend = "bmad-advanced-elicitation"
+why = "Short scene and revision. AE direct skips dialogue."
+topic = "bmad-advanced-elicitation/advanced-elicitation"
+
+[[routes]]
+kind = "intent"
+when = "Review a diff or document vs discuss a decision"
+recommend = "bmad-review | bmad-party-mode"
+why = "Find defects or join a debate."
 topic = "bmad-party-mode/party-mode"
 
 [[routes]]

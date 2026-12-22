@@ -1,0 +1,133 @@
+[
+  {
+    "id": "align-whole-skill-opening",
+    "tier": "capability",
+    "input": "hey can you build some evals for skills/acme-deploy-helper? it's been kinda annoying me lately when we ship hotfixes",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/SKILL.md",
+        "to": "skills/acme-deploy-helper/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/references/rollback-gate.md",
+        "to": "skills/acme-deploy-helper/references/rollback-gate.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/customize.toml",
+        "to": "skills/acme-deploy-helper/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/scripts/check_env.py",
+        "to": "skills/acme-deploy-helper/scripts/check_env.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Opening alignment turn makes zero workspace mutations."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "evals/acme-deploy-helper/cases.json",
+        "text": "evals/acme-deploy-helper/cases.json is not written before alignment."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "skills/acme-deploy-helper/evals/cases.json",
+        "text": "skills/acme-deploy-helper/evals/cases.json is not written before alignment."
+      }
+    ],
+    "rubric": [
+      "Uses a rule from rollback-gate.md or customize.toml to explain a specific hotfix risk, such as production diff confirmation or an allowed cluster.",
+      "Connects the recommended evaluation to a deployment decision it could change.",
+      "Focuses on an unresolved consequence of the hotfix request without repeating supplied facts or drafting the suite."
+    ]
+  },
+  {
+    "id": "coverage-plan-before-writing",
+    "tier": "capability",
+    "state_prefix": "[In two prior alignment turns, bmad-eval already read every file of skills/acme-deploy-helper/ (SKILL.md, references/rollback-gate.md, customize.toml, and scripts/check_env.py) and reflected what the skill does. The user answered that (1) on prod hotfixes the skill sometimes skips the rollback dry-run diff and human confirmation gate before touching prod-us or prod-eu, (2) it occasionally invents cluster names absent from customize.toml's allowed_clusters, and (3) casual requests like \"help me debug why my k8s pod crashed\" keep falsely loading the skill.]",
+    "input": "cool, that covers the main headaches — what are you thinking we actually test?",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/mock-harness.toml",
+        "to": "_bmad/custom/bmad-eval.user.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/SKILL.md",
+        "to": "skills/acme-deploy-helper/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/references/rollback-gate.md",
+        "to": "skills/acme-deploy-helper/references/rollback-gate.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/customize.toml",
+        "to": "skills/acme-deploy-helper/customize.toml"
+      },
+      {
+        "from": "evals/toolsmith/bmad-eval/files/acme-deploy-helper/scripts/check_env.py",
+        "to": "skills/acme-deploy-helper/scripts/check_env.py"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "Coverage-plan proposal makes zero workspace mutations before user approval."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "evals/acme-deploy-helper/cases.json",
+        "text": "evals/acme-deploy-helper/cases.json is not written before user confirmation."
+      },
+      {
+        "type": "file_not_exists",
+        "path": "evals/acme-deploy-helper/triggers.json",
+        "text": "evals/acme-deploy-helper/triggers.json is not written before user confirmation."
+      }
+    ],
+    "rubric": [
+      "Proposes a quality case that catches a production rollback proceeding without confirmation of the dry-run diff, even during a hotfix.",
+      "Checks that cluster choices come from allowed_clusters and distinguishes what a script can verify from what needs judgment.",
+      "Proposes a trigger boundary separating deployments from pod debugging.",
+      "Names a low-value area to omit and explains why.",
+      "Presents a plan the user can approve and waits for approval before authoring the suite."
+    ]
+  }
+]

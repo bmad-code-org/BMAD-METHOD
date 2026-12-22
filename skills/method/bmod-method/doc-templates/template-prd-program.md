@@ -10,7 +10,6 @@ facilitation_order: [problem-and-vision, scope-and-non-goals, okrs, invariants, 
 guidance: guidance-method.md
 rubric: rubric-planning.md
 forbid_id_prefixes: [FR, REQ]
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""

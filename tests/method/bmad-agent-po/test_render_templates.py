@@ -16,7 +16,6 @@ BMAD_SCRIPTS = REPO / "skills/core-tools/bmad/scripts"
 CONFIG_TEMPLATE = REPO / "skills/core-tools/bmad/assets/config.template.toml"
 PO_SKILL = REPO / "skills/method/bmad-agent-po"
 DOC_TEMPLATES = REPO / "skills/method/bmod-method/doc-templates"
-SPEC_LINT = REPO / "skills/method/bmod-method/scripts/spec_lint.py"
 LIST_TEMPLATES = BMAD_SCRIPTS / "list_templates.py"
 
 SHARED_SCRIPTS = (
@@ -78,17 +77,15 @@ class RenderAndTemplateTests(unittest.TestCase):
 
         self.assertIn(init_tpl, spec)
         self.assertIn(epic_tpl, spec)
-        self.assertIn("spec_lint.py", spec)
 
         self.assertIn(init_tpl, slice_doc)
         self.assertIn(epic_tpl, slice_doc)
         self.assertIn(story_tpl, slice_doc)
-        self.assertIn("spec_lint.py", slice_doc)
 
         for path_str in (init_tpl, epic_tpl, story_tpl, bug_tpl, spike_tpl):
             self.assertIn(path_str, ticket)
-        self.assertIn("spec_lint.py", ticket)
-        self.assertIn("spec_lint.py", validate_checks)
+        for text in (spec, slice_doc, ticket, validate_checks):
+            self.assertNotIn("spec_lint.py", text)
 
     def test_legacy_ticket_template_override_preserved(self):
         legacy_path = "_bmad/custom/my-legacy-ticket.md"
@@ -137,7 +134,7 @@ class RenderAndTemplateTests(unittest.TestCase):
         for path_str in ("_bmad/custom/init.md", "_bmad/custom/epic.md", "_bmad/custom/story.md"):
             self.assertIn(path_str, ticket)
 
-    def test_list_templates_resolves_lint_and_preserves_natural_voice(self):
+    def test_list_templates_resolves_metadata_cleanly(self):
         res = subprocess.run(
             [sys.executable, str(LIST_TEMPLATES), str(DOC_TEMPLATES)],
             encoding="utf-8",
@@ -150,23 +147,21 @@ class RenderAndTemplateTests(unittest.TestCase):
         self.assertEqual(data["orphaned"], [])
 
         by_id = {tpl["id"]: tpl for tpl in data["templates"]}
-        technical_targets = {
-            "prd-program": '"{doc}"',
-            "prd": '"{doc}"',
-            "prd-epic": '"{doc}"',
-            "srs": '"{doc}"',
-            "arch-epic": '"{doc}"',
-            "ux-epic": '"{doc}" "{run}/EXPERIENCE.md"',
-            "decision-record": '"{doc}"',
-        }
-        for tpl_id, target in technical_targets.items():
+        technical_ids = (
+            "prd-program",
+            "prd",
+            "prd-epic",
+            "srs",
+            "arch-epic",
+            "ux-epic",
+            "decision-record",
+        )
+        for tpl_id in technical_ids:
             with self.subTest(template=tpl_id):
                 self.assertIn(tpl_id, by_id)
                 tpl = by_id[tpl_id]
                 self.assertEqual(tpl["order_problems"], [])
-                expected = f'uv run "{{project-root}}/_bmad/method/scripts/spec_lint.py" {target}'
-                self.assertEqual(tpl["lint"], expected)
-        self.assertTrue(SPEC_LINT.is_file())
+                self.assertEqual(tpl["lint"], "")
 
         self.assertEqual(by_id["prd-program"]["forbid_id_prefixes"], ["FR", "REQ"])
         self.assertEqual(by_id["prd"]["forbid_id_prefixes"], ["FR", "REQ"])
@@ -178,85 +173,6 @@ class RenderAndTemplateTests(unittest.TestCase):
                 tpl = by_id[tpl_id]
                 self.assertEqual(tpl["lint"], "")
                 self.assertEqual(tpl["order_problems"], [])
-
-    def test_populated_aligned_templates_pass_spec_lint_clean(self):
-        samples_dir = Path(self.tmp.name) / "populated-samples"
-        samples_dir.mkdir()
-        samples = {
-            "prd.md": (
-                '---\ntemplate: prd\ntitle: "Init PRD"\nstatus: final\n---\n'
-                "## Invariants\n\n- **INV-1 — Tenant isolation:** API gateway shall isolate tenant queries.\n"
-                "## Capabilities Matrix\n\n| ID | Capability | Owning Epics | OKRs Moved |\n| --- | --- | --- | --- |\n"
-                "| CAP-1 | Sync | E01 | OKR-1 |\n"
-            ),
-            "prd-epic.md": (
-                '---\ntemplate: prd-epic\ntitle: "Epic PRD"\nstatus: final\n---\n'
-                "## Requirements\n\n"
-                "- **E01-REQ-01 — Offline queue:** WHEN offline, sync client shall enqueue edits.\n"
-                "- **E01-REQ-02 — Auth pause:** IF token expires, THEN sync client shall pause queue.\n"
-                "- **E01-REQ-03 (OKR-1) — Sync latency:** WHEN sync finishes, telemetry shall emit `sync_ms`.\n"
-            ),
-            "srs.md": (
-                '---\ntemplate: srs\ntitle: "SRS"\nstatus: final\n---\n'
-                "## Functional requirements\n\n| ID | Clause | Source | Verify |\n| --- | --- | --- | --- |\n"
-                "| SRS-01 | Auth service shall reject expired tokens. | BR-1 | Test |\n"
-                "## Interface requirements\n\n| ID | Clause | Source | Verify |\n| --- | --- | --- | --- |\n"
-                "| INT-01 | Webhook worker shall sign HTTP payloads with HMAC-SHA256. | BR-2 | Test |\n"
-            ),
-            "arch-epic.md": (
-                '---\ntemplate: arch-epic\ntitle: "Arch"\nstatus: final\n---\n'
-                "## Invariants and decisions\n\n### AD-1 — Outbox queue\n\n- **Rule:** Client stores drafts locally.\n"
-            ),
-            "ux-epic/ux-epic.md": (
-                '---\ntemplate: ux-epic\ntitle: "UX"\nstatus: final\n---\n'
-                "## Context and inherited system\n\nInherits `DESIGN.md` read-only.\n"
-            ),
-            "ux-epic/EXPERIENCE.md": (
-                '---\ntemplate: ux-epic\ntitle: "UX Experience"\nstatus: final\n---\n'
-                "## State patterns\n\nWHEN retry fails, banner shall show retry action.\n"
-                '## Microcopy and accessibility\n\n- Don\'t: "Something seamlessly failed, try again gracefully!"\n'
-            ),
-            "decision-record.md": (
-                '---\ntemplate: decision-record\ntitle: "ADR-1"\nstatus: final\n---\n'
-                "## Decision\n\nWe will hash tokens with SHA-256 for E01-REQ-02.\n"
-            ),
-            "initiative.md": (
-                '---\ntype: initiative\ntitle: "Init"\n---\n'
-                "## Capabilities\n\n| ID | Capability | Owning Children | OKRs Moved |\n| --- | --- | --- | --- |\n"
-                "| CAP-1 | Sync | E01 | OKR-1 |\n"
-                "## Invariants\n\n- **INV-1 — Auth:** Service shall enforce JWT auth.\n"
-            ),
-            "epic.md": (
-                '---\ntype: epic\ntitle: "Epic"\nrefined: true\n---\n'
-                "## Invariants\n\n- **INV-1 — Auth:** Service shall enforce JWT auth.\n"
-                "## Requirements\n\n- **E01-REQ-01 — Enqueue:** WHEN offline, client shall queue saves.\n"
-            ),
-            "story.md": (
-                '---\nid: 1\ntype: story\ntitle: "Story"\nrefined: true\n---\n'
-                "## Requirements\n\n- **E01-REQ-01 — Enqueue:** WHEN offline, client shall queue saves.\n"
-            ),
-            "bug.md": (
-                '---\nid: 2\ntype: bug\ntitle: "Bug"\nrefined: true\n---\n'
-                "## Acceptance Criteria\n\n- **BUG-01 — Fix:** WHEN tax runs, billing shall round to cents.\n"
-            ),
-            "spike.md": (
-                '---\nid: 3\ntype: spike\ntitle: "Spike"\nrefined: true\n---\n'
-                "## Acceptance Criteria\n\n1. **Benchmark:** Compare latencies.\n   Verify: docs/bench.md\n"
-            ),
-        }
-        for rel, body in samples.items():
-            target = samples_dir / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(body, encoding="utf-8")
-
-        lint_res = subprocess.run(
-            [sys.executable, str(SPEC_LINT), "--fail-on-findings", str(samples_dir)],
-            encoding="utf-8",
-            capture_output=True,
-            check=False,
-        )
-        self.assertEqual(lint_res.returncode, 0, lint_res.stdout + lint_res.stderr)
-        self.assertEqual(json.loads(lint_res.stdout)["summary"]["total"], 0)
 
 
 if __name__ == "__main__":

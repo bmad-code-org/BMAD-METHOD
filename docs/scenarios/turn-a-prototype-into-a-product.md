@@ -62,7 +62,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-agent-po mark story 1.1 done
    ```
 
-   Repeat for every story in the epic. Once all stories are done, run the retrospective on the epic and ask Sofia to validate and close it, as described in [Finish an Epic](../learn/finish-an-epic.md). Then repeat this step for each remaining epic using its own story numbers.
+   Repeat for every story in the epic (or run `/bmad-agent-dev orchestrate` once patterns settle). Once all stories are built or done, run the retrospective on the epic and ask Sofia to validate and close it, as described in [Finish an Epic](../learn/finish-an-epic.md). Then repeat this step for each remaining epic using its own story numbers.
 
 ## What You Have at the End
 

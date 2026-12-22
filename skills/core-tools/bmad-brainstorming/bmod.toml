@@ -4,5 +4,5 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
 
 [skill.help]
 phase = "anytime"
-when = "Divergent ideation without premature judgment"
-writes = "{output_folder}/{active_initiative}/brainstorm-<topic>/brainstorm.html"
+when = "Human-led divergent brainstorming to discover and expand your own ideas"
+writes = "{output_folder}/{active_initiative}/brainstorm-<topic>/ideas.md"

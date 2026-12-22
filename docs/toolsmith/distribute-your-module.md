@@ -103,4 +103,4 @@ You are not tied to GitHub: `npx skills add` accepts any Git URL. For non-GitHub
 - Add a `LICENSE` file.
 - Use `pre_install_message` for breaking notes users should read before updating, and `post_install_message` for short next-step instructions shown after setup.
 - Declare cross-repository dependencies in `required_skills` with `source` and an optional minimum `version`.
-- Run a [baseline eval](bmad-eval.md) before publishing so you know the skill genuinely beats the bare model on real tasks.
+- Run a [baseline or customization comparison](bmad-eval.md) and test an update with a prior team setting before publishing.

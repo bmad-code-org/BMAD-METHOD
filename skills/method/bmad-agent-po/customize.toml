@@ -9,7 +9,7 @@
 name = "Sofia"
 title = "Product Owner"
 
-icon = "🎯"
+icon = "👩🏽‍💼"
 
 # Steps before activation.
 activation_steps_prepend = []

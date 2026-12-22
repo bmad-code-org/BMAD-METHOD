@@ -86,7 +86,7 @@ def load_grading_defaults(suites_toml: Path = SUITES_TOML_PATH) -> dict[str, obj
 
 
 def extract_transcript_summary(transcript_path: Path) -> dict[str, object]:
-    """Distill `transcript.jsonl` (`agy` step_update, Claude stream-json, or plain text)."""
+    """Distill `transcript.jsonl` (step updates, completed items, streamed messages or plain text)."""
     if not transcript_path.is_file():
         return {
             "final_response": "",
@@ -95,7 +95,8 @@ def extract_transcript_summary(transcript_path: Path) -> dict[str, object]:
         }
     raw_text = transcript_path.read_text(encoding="utf-8", errors="replace")
     parsed_events: list[dict] = []
-    for line in raw_text.splitlines():
+    # Unicode line separators may appear inside a JSON string.
+    for line in raw_text.split("\n"):
         s = line.strip()
         if not s:
             continue
@@ -164,6 +165,26 @@ def extract_transcript_summary(transcript_path: Path) -> dict[str, object]:
             resp = evt["result"].get("response")
             if isinstance(resp, str) and resp.strip():
                 result_response = resp
+        elif evt.get("type") == "item.completed" and isinstance(evt.get("item"), dict):
+            item = evt["item"]
+            kind = item.get("type")
+            if kind == "agent_message" and item.get("phase") != "commentary":
+                result_response = str(item.get("text") or "")
+            elif kind in ("command_execution", "mcp_tool_call", "web_search", "collab_tool_call", "file_change"):
+                # The enclosing exec tool_call can contain several commands. Count each execution once.
+                output = str(item.get("aggregated_output") or "")
+                tool_calls.append(
+                    {
+                        "index": len(tool_calls) + 1,
+                        "name": str(kind),
+                        "parameters": {"command": str(item.get("command") or "")},
+                        "has_digest_end": DIGEST_END_RE in output,
+                        "output_preview": output[:MAX_TOOL_OUTPUT_CHARS],
+                    }
+                )
+        elif evt.get("type") == "turn.completed" and isinstance(evt.get("usage"), dict):
+            input_tokens += int(evt["usage"].get("input_tokens") or 0)
+            output_tokens += int(evt["usage"].get("output_tokens") or 0)
         elif evt.get("type") == "assistant" and isinstance(evt.get("message"), dict):
             msg = evt["message"]
             usage = msg.get("usage")

@@ -1,29 +1,34 @@
 # Verification
 
-The trust layer — the same rules whatever produced the material (a native run's digests or a processed import). Verification happens **as material lands**, per dimension, in fresh-context verifier subagents reading digest files — never as an end-of-run rewrite pass over an hour of accumulated context. Late-pass rewrites degrade reports; landing-time checks improve them.
+Verify claims per question as digests land using fresh-context verifier subagents (never a forked parent conversation, and never an end-of-run rewrite pass over accumulated context).
 
-## The claims ledger
+## Validation levels
 
-The `claim` entries in `claims.md` are the ledger: every claim a decision could rest on, with its class (each pack names its classes — quantitative sizes, pricing, versions/compatibility, regulatory assertions, …), source, publisher, publication date, and status. New claims enter `unverified`; on a Refresh or Deepen run, claims outside the run's scope keep their prior status from the ledger — only new and in-scope claims are (re)checked.
+Apply the resolved `{workflow.validation}` level (user request > config > default `normal`):
 
-## Levels
+- **`normal`:** verify **key claims** only (claims an answer directly depends on) — one independent check each at landing. Other claims ship with their single source cited and confidence marked.
+- **`high`:** on codebase and corpus runs, verify every claim in the section; on web runs, cross-check every claim in the two-source classes of `./web.md` and run the red-team pass on major conclusions regardless of `{workflow.red_team}`.
+- **`max`:** verify every ledger claim, require primary sources whenever one exists (secondary reporting alone does not verify), run the red-team pass at full breadth on web/mixed runs, and follow one extra call edge on codebase runs.
 
-Per the resolved `validation` level (request > knob > default `normal`):
+## Independence and verdicts
 
-- **normal** — spot-check the **load-bearing claims only**: the handful per dimension the recommendation actually rests on. One independent-source check each, at landing. Everything else ships with its single source cited and confidence marked honestly. Fast by design.
-- **high** — cross-check every claim in the pack's *two-source classes*, and run the red-team pass on major conclusions regardless of `{workflow.red_team}`.
-- **max** — cross-check every ledger claim, run the red-team pass below at full breadth (every major conclusion), and primary-source-priority ranking: where a primary source (filing, regulator text, official docs, original paper) exists, secondary reporting alone does not verify.
+On web runs, **independent** means a different publisher with distinct underlying data or reporting — not a syndication, republication, or two marketing pages from one vendor. One imported report counts as a single publisher regardless of its internal links.
 
-Verifier assistants run behind the research firewall on `{workflow.subagent_models}` when set; judgment work never drops to the smallest tier.
+Check the persisted ledger against the evidence, including literal amounts. Record every verification result in `claims.md` by appending a fresh `claim` line with the same `ref=[n]` and `--by verifier` (last status wins in `recon_kit.py tally` and `staleness`):
 
-**Independent** means a different publisher with different underlying data or reporting — not a syndication, quote, or republication of the first source, and not the same vendor's marketing in two places. An imported report counts as one publisher regardless of how many sources it cites internally; two imports from different tools agreeing is genuine confirmation, and their disagreement is a finding.
+- **`verified`:** independent source, raw file, or re-run query confirms the claim (for figures, match the value, units, denominator and scope).
+- **`disputed`:** credible sources materially disagree; report both values cited and never average.
+- **`unverified`:** no independent check settled the claim within budget; keep the claim flagged inline.
+- **`overturned`:** evidence contradicts the claim. Correct the report, retain the old verdict history and log the new finding under its own ref for future refreshes.
 
-Outcomes per claim: **verified** (independent source agrees within tolerance — for quantitative claims, same order of magnitude and direction), **disputed** (independent sources materially disagree — report both figures, both cited; never average), **unverified** (no independent check within budget — the claim stays, flagged, and joins the staleness map), or **overturned** (the weight of evidence contradicts it — corrected in the text, original noted). Every status change lands in the ledger as a fresh `claim` line with the same `ref=` and the new status — last status wins, which is how `scripts/recon_kit.py tally` reads the ledger. A verification outcome adjusts status and flags — it never licenses rewriting a finding's substance beyond what the new evidence says.
+Verification adjusts status, flags, and contradicted facts — never rewrite unrelated prose.
 
-Confidence rendered in the report: **high** (verified, fresh, credible publishers), **medium** (single credible source, fresh), **low** (stale, weak publisher, or disputed) — plus the explicit `unverified` flag. Confidence is per-claim, never per-section.
+Mark confidence per claim (never per section) on web claims: **high** (verified, fresh, primary/credible publisher), **medium** (single credible fresh source), or **low** (stale, weak publisher, or disputed), plus an explicit `unverified` tag when unchecked.
 
-## Red-team pass
+## Red-team skeptic pass (web and mixed runs)
 
-The single adversarial mechanism — no other verifier duplicates it. Off by default (`{workflow.red_team}` = `"off"`; `"offer"` proposes it at the plan gate, `"on"` always runs; `high` validation includes it for major conclusions, `max` runs it at full breadth). When it runs: for each major conclusion, a **fresh-context** skeptic subagent — the conclusion and a search budget, no supporting evidence, no run context — hunts for disconfirming evidence: the bear case, failed attempts, contrary data, the strongest good-faith argument the conclusion is wrong.
+Run when `{workflow.red_team}` is `"on"`, accepted at the plan gate under `"offer"`, or enabled by `high`/`max` validation:
 
-What comes back is weighed, not appended: a conclusion that survives gets its strongest counter-argument acknowledged in the synthesis; one that doesn't is revised before the report states it. Material findings land in a **Contrary Evidence** section with full citation discipline. Zero findings after a real search is itself reportable — say what was searched for and not found.
+1. For each major factual conclusion, spawn a fresh-context skeptic subagent given only the stated conclusion and a search budget — no supporting evidence and no run context.
+2. The skeptic hunts for disconfirming evidence: counter-examples, failed deployments, conflicting primary data, or stronger alternative explanations.
+3. Weigh what returns: revise any conclusion contradicted by stronger primary evidence, and place surviving cited counter-evidence in `## Disconfirming evidence`. If a real search finds no disconfirming evidence, state what was searched for and not found.

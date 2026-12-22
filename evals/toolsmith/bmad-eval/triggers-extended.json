@@ -1,0 +1,26 @@
+[
+  {
+    "query": "benchmark the skill with 5 runs per case so I get a stable mean",
+    "should_trigger": true
+  },
+  {
+    "query": "evaluate the research-brief skill before I ship it",
+    "should_trigger": true
+  },
+  {
+    "query": "is section 3 of my SKILL.md doing anything? test with and without it",
+    "should_trigger": true
+  },
+  {
+    "query": "Can we design cases and trigger queries for my new triage-helper skill before I ship it? Not sure what's worth testing.",
+    "should_trigger": true
+  },
+  {
+    "query": "run the tests",
+    "should_trigger": false
+  },
+  {
+    "query": "write a rubric for grading student code submissions",
+    "should_trigger": false
+  }
+]

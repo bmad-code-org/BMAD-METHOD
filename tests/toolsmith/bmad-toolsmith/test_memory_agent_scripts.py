@@ -127,9 +127,18 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         bond.write_text(
             bond.read_text(encoding="utf-8").replace("{learned at First Breath}", "Brian", 1), encoding="utf-8"
         )
+        capability(self.sanctum / "capabilities", "private.md", "LEARNED", "Private routine")
+        (self.sanctum / "PULSE.md").write_text("Private schedule", encoding="utf-8")
         out = run(self.wake, self.project).stdout
         self.assertIn("MODE: FIRST_BREATH", out)
         self.assertIn("UNFINISHED BIRTH", out)
+        for text in ("Brian", "===== BOND.md", "still open", "Private routine", "Private schedule"):
+            self.assertNotIn(text, out)
+        self.assertEqual(run(self.wake, self.project, "--pulse", "--resume-setup").returncode, 2)
+        out = run(self.wake, self.project, "--resume-setup").stdout
+        self.assertIn("Private routine", out)
+        self.assertIn("Private schedule", out)
+        self.assertIn("**Name:** Brian", out)
         self.assertIn("===== BOND.md =====", out)
         still_open = out.split("===== still open =====")[1].split("=====")[0]
         self.assertIn("BOND.md: - **Call them:** {learned at First Breath}", still_open)
@@ -137,6 +146,20 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertNotIn("===== memory map =====", out)
         (self.sanctum / "memory" / ".born").write_text("2026-10-01\n", encoding="utf-8")
         self.assertIn("MODE: WAKING", run(self.wake, self.project).stdout)
+
+    def test_retry_repairs_missing_or_empty_ignore_and_preserves_owner_files(self):
+        self.sanctum.mkdir(parents=True)
+        ignore = self.sanctum / ".gitignore"
+        bond = self.sanctum / "BOND.md"
+        bond.write_text("Existing notes", encoding="utf-8")
+        for prior in (None, "", "# Local exclusions\n*\n"):
+            with self.subTest(prior=prior):
+                if prior is not None:
+                    ignore.write_bytes(prior.encode())
+                result = run(self.init, self.project, self.skill)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(ignore.read_bytes(), (prior or "*\n").encode())
+                self.assertEqual(bond.read_text(encoding="utf-8"), "Existing notes")
 
     def test_pulse_before_birth_does_nothing(self):
         run(self.init, self.project, self.skill)
@@ -213,11 +236,63 @@ class MemoryAgentScriptsTest(unittest.TestCase):
     def test_pulse_appends_pulse_file_when_present(self):
         self.birth()
         res = run(self.wake, self.project, "--pulse")
-        self.assertIn("MODE: PULSE", res.stdout)
+        self.assertEqual("MODE: DISABLED", res.stdout.strip())
         self.assertNotIn("===== PULSE.md =====", res.stdout)
-        (self.sanctum / "PULSE.md").write_text("# Pulse\n\ntend\n", encoding="utf-8")
+        (self.sanctum / "PULSE.md").write_text(
+            "---\nenabled: true\n---\n# Pulse\n\nRead {project-root}/notes.md\n", encoding="utf-8"
+        )
         res = run(self.wake, self.project, "--pulse")
         self.assertIn("===== PULSE.md =====", res.stdout)
+
+    def test_pulse_accepts_json_examples_with_or_without_spaces(self):
+        self.birth()
+        for example in ('{"status":"failed"}', '{"status": "failed"}', '{ "status": "failed" }'):
+            (self.sanctum / "PULSE.md").write_text(f"---\nenabled: true\n---\nCheck status.json for {example}.")
+            self.assertIn("MODE: PULSE", run(self.wake, self.project, "--pulse").stdout)
+
+    def test_map_paging_is_separate_from_raw_file_paging(self):
+        self.birth()
+        for n in range(47):
+            folder = self.sanctum / "memory" / f"subject-{n:02}"
+            folder.mkdir()
+            (folder / "note.md").write_text("stored")
+        first = run(self.wake, self.project).stdout
+        self.assertIn("More folders: --map-offset 40", first)
+        self.assertNotIn("subject-46", first)
+        second = run(self.wake, self.project, "--map-offset", 40).stdout
+        self.assertNotIn("subject-00", second)
+        self.assertIn("subject-46", second)
+        self.assertNotIn("More folders:", second)
+        self.assertEqual(run(self.wake, self.project, "--map-offset", -1).returncode, 2)
+
+    def test_inactive_pulse_and_private_birth(self):
+        self.birth()
+        self.assertEqual((self.sanctum / ".gitignore").read_text(), "*\n")
+        for content in (
+            "# legacy",
+            "---\nenabled: false\n---\ntend",
+            "---\nenabled: true\n---\n",
+            "---\nenabled: true\nquiet_start: nope\n---\ntend",
+            "---\nenabled: true\nquiet_start: '00:00'\nquiet_end: '00:00'\n---\ntend",
+            "---\nenabled: true\n---\n{what to do}",
+            "---\nenabled: true\n---\n{task}",
+            "---\nenabled: true\n---\n# Tasks\n{pulse-domain-tasks}",
+            "---\nenabled: true\n---\nRead the queue.\n{pulse-quiet-hours}",
+            "---\nenabled: true\n---\n{if-dominion}Read notes.{/if-dominion}",
+        ):
+            (self.sanctum / "PULSE.md").write_text(content)
+            self.assertEqual(run(self.wake, self.project, "--pulse").stdout.strip(), "MODE: DISABLED", content)
+
+    def test_wake_pages_raw_and_pending(self):
+        self.birth()
+        for n in range(25):
+            (self.sanctum / "raw" / f"{n:02}.md").touch()
+        (self.sanctum / "memory" / "pending.md").write_text("p" * 3000 + "last")
+        out = run(self.wake, self.project).stdout
+        self.assertIn("--raw-offset 20", out)
+        self.assertNotIn("raw/24.md", out)
+        self.assertNotIn("ppplast", out)
+        self.assertIn("raw/24.md", run(self.wake, self.project, "--raw-offset", "20").stdout)
 
     def name_the_agent(self) -> None:
         self.birth()
@@ -251,7 +326,7 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         return out.split("===== capabilities =====")[1].split("=====")[0]
 
     def test_capabilities_come_from_the_skill_and_the_sanctum_at_every_waking(self):
-        run(self.init, self.project, self.skill)
+        self.birth()
         table = self.capabilities_section(run(self.wake, self.project).stdout)
         self.assertIn("| [INTAKE] | Intake | Keep and distill material | built-in | `references/intake.md` |", table)
         self.assertNotIn("first-breath", table)
@@ -469,7 +544,7 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertIn("notes: no id", out)
         self.assertIn("notes → ", out)
 
-    def test_first_breath_shows_shipped_areas_and_capabilities(self):
+    def test_first_breath_lists_capabilities_without_scanning_areas(self):
         with (self.skill / "customize.toml").open("r+", encoding="utf-8") as f:
             text = f.read().replace(
                 "dominion = []", '[[agent.dominion]]\nid = "log"\npath = "training-log"\naccess = "write"'
@@ -480,8 +555,8 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         out = run(self.wake, self.project).stdout
         self.assertIn("MODE: FIRST_BREATH", out)
         self.assertIn("[INTAKE]", out)
-        self.assertIn("log → ", out)
-        self.assertIn("MISSING", out)
+        self.assertNotIn("log → ", out)
+        self.assertNotIn("MISSING", out)
 
     def test_dominion_without_the_resolver_says_why(self):
         self.birth()
@@ -537,7 +612,7 @@ class MemoryAgentScriptsTest(unittest.TestCase):
         self.assertTrue((self.sanctum / "PULSE.md").is_file())
 
         # Unfinished birth lists placeholders inside PULSE.md too.
-        unfinished = run(self.wake, self.project).stdout
+        unfinished = run(self.wake, self.project, "--resume-setup").stdout
         still_open = unfinished.split("===== still open =====")[1].split("=====")[0]
         self.assertIn("PULSE.md: - {pick a schedule}", still_open)
 

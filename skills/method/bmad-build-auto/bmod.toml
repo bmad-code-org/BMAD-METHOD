@@ -4,7 +4,7 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 
 [skill.help]
 phase = "implement"
-when = "Deprecated alias for legacy bmad-loop harnesses (use bmad-agent-dev auto)"
-not_when = "Direct use or new factories (use bmad-agent-dev)"
-writes = "story-<slug>-plan.md"
+when = "Deprecated legacy bmad-loop alias (use bmad-agent-dev auto)"
+not_when = "All new work"
+writes = "*-plan.md / plan-<slug>.md / <leaf>-result.md"
 after = ["bmad-retrospective"]

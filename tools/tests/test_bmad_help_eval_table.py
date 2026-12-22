@@ -578,6 +578,37 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             self.assertIn("[ACCURACY FAIL] `other/case-wrong-answer`", md)
             self.assertIn("[LEAN ONLY] `other/case-lean-only`", md)
 
+    def test_completed_items_count_commands_and_check_the_full_digest(self):
+        command = {
+            "type": "command_execution",
+            "command": "uv run knowledge.py --digest --startup --root .agents/skills",
+            "aggregated_output": "x" * grade_runs.MAX_TOOL_OUTPUT_CHARS + "\u2028--- END DIGEST (1 module) ---",
+        }
+        events = [
+            {"type": "item.completed", "item": {"type": "agent_message", "phase": "commentary", "text": "pending"}},
+            {"type": "item.started", "item": command},
+            {"type": "item.completed", "item": command},
+            {"type": "item.completed", "item": {"type": "tool_call", "tool": "exec"}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "done"}},
+            {"type": "turn.completed", "usage": {"input_tokens": 15, "output_tokens": 2}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "transcript.jsonl"
+            path.write_text("\n".join(json.dumps(event, ensure_ascii=False) for event in events), encoding="utf-8")
+            summary = grade_runs.extract_transcript_summary(path)
+            self.assertEqual(summary["final_response"], "done")
+            self.assertEqual(summary["usage"]["total_tokens"], 17)
+            self.assertEqual(len(summary["tool_calls"]), 1)
+            self.assertTrue(
+                grade_runs.grade_deterministic_expectation(compile_cases.DIGEST_ASSERTION, summary)["passed"]
+            )
+            command["aggregated_output"] = "incomplete"
+            path.write_text("\n".join(json.dumps(event, ensure_ascii=False) for event in events), encoding="utf-8")
+            incomplete = grade_runs.extract_transcript_summary(path)
+            self.assertFalse(
+                grade_runs.grade_deterministic_expectation(compile_cases.DIGEST_ASSERTION, incomplete)["passed"]
+            )
+
     def test_digest_sentinel_and_truncation_tier0_check(self) -> None:
         sys.path.insert(0, str(REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts"))
         import knowledge  # noqa: E402

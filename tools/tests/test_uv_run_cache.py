@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import repo_invariants as inv
 
+CONTINUATION = re.compile(r"\\\r?\n")
 UV_RUN = re.compile(r"\buv run\b([^`\n]*)")
 ANCHORED_SCRIPT = re.compile(r"^\{(?:project-root|skill-root)\}/.+\.py$")
 HUB_SCRIPTS = inv.SKILLS_DIR / "core-tools" / "bmad" / "scripts"
@@ -40,7 +41,7 @@ def _source_script(doc: Path, script: str) -> Path | None:
 
 def _uv_run_calls(text: str):
     """Yield `(options, script)` for each `uv run` call of an anchored script in `text`."""
-    for match in UV_RUN.finditer(text):
+    for match in UV_RUN.finditer(CONTINUATION.sub(" ", text)):
         try:
             tokens = shlex.split(match.group(1))
         except ValueError:
@@ -52,6 +53,13 @@ def _uv_run_calls(text: str):
 
 
 class UvRunCacheTest(unittest.TestCase):
+    def test_reads_a_command_split_over_lines(self):
+        text = 'uv run --no-cache \\\n  "{project-root}/_bmad/scripts/render_skill.py" --skill x\n'
+        self.assertEqual(
+            list(_uv_run_calls(text)),
+            [(["--no-cache"], "{project-root}/_bmad/scripts/render_skill.py")],
+        )
+
     def test_scripts_with_dependencies_are_not_run_with_no_cache(self):
         offenders = []
         seen = 0

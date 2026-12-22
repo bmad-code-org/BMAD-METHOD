@@ -1,0 +1,69 @@
+# DO NOT EDIT -- overwritten on every update.
+#
+# Default customization values for bmad-distill.
+# Override in {project-root}/_bmad/custom/bmad-distill.toml (team) or
+# {project-root}/_bmad/custom/bmad-distill.user.toml (personal). A single run
+# overrides with `--set workflow.<key>=<value>`.
+#
+# Merge rules: strings replace, lists append, tables merge key by key,
+# arrays of tables merge by `id`.
+
+[workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "⚗️"
+
+# Instructions run on activation, before the persistent facts.
+activation_steps_prepend = []
+
+# Instructions run after the persistent facts, before distillation begins.
+activation_steps_append = []
+
+# Facts kept in context for the whole run: literal text, or `file:` paths and
+# globs under {project-root}, loaded on activation.
+persistent_facts = []
+
+# Run at exit after the note(s) are written. Override with another instruction,
+# or "none" to disable.
+on_complete = "In interactive runs, when the note captures ideas or proposals worth pressure-testing, offer to invoke the `bmad-forge-idea` skill."
+
+# Size threshold in decimal kilobytes (1 kB = 1,000 bytes). Use a positive integer.
+# Files whose text exceeds this size are read in sequential chunks rather than all at once.
+# In auto mode, if the combined text of multiple sources reaches this size, each gets its
+# own note before combining.
+size_threshold_kb = 200
+
+# "auto" chooses by input size. To force a route, use "single" for one source,
+# "direct" to combine originals, or "multi" to distill each source first.
+mode = "auto"
+
+# "auto" infers the purpose separately for each note. Use "coordination" to put decisions
+# and action items first, or "understanding" to explain the main ideas and what supports them.
+purpose = "auto"
+
+# Cap concurrent workers across writing and review. Use none (inline), low (2),
+# normal (3), or high (6), subject to available capacity.
+subagents = "normal"
+
+# Where external sources are saved so notes can link them by relative path.
+# Empty defaults to <output_folder>/distill-sources.
+sources_folder = ""
+
+# Default folder for notes when the caller or current work names no other place.
+# A path, or an instruction to follow. Empty defaults to <output_folder>/notes.
+notes_folder = ""
+
+# Override either handoff to run the review in another session or through a CLI.
+# At run time, {prompt} carries the review instructions by path and the absolute
+# input paths. Specify how to send it and collect the reviewer's findings.
+
+# Each source note, including a review the parent takes over.
+source_review_handoff = """
+Spawn a review subagent with fresh context (no inherited conversation history) and give it {prompt}.
+If unavailable, return `reviewed: false` to the parent or, in the main session, run {prompt} yourself as a separate review pass.
+"""
+
+# The final combined note, whether written from originals or per-source notes.
+combined_review_handoff = """
+Give {prompt} to a review subagent with fresh context (no inherited conversation history). For large sets, assign each reviewer a distinct slice and reconcile findings across slices.
+If no subagents are available, run {prompt} yourself as a separate review pass.
+"""

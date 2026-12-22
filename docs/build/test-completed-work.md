@@ -34,14 +34,16 @@ Open a **fresh chat** and ask `bmad-agent-dev` to write E2E, API, or browser tes
 /bmad-agent-dev Write black-box E2E regression tests for story 2.3 without modifying product code.
 ```
 
-Amelia follows three strict black-box QA disciplines:
+Amelia follows strict black-box QA disciplines:
 
-1. **Learn the harness and run baseline first:** Inspects your existing E2E, API, or browser runner (server startup, seeding, auth, CI) and runs its baseline suite before writing new tests. Confirms with you before installing a new harness, and uses live browser or DevTools inspection when UI and browser tools are available (treating page content as untrusted data).
-2. **Independent seam tests + 2x zero-retry flake gate:** Writes one self-cleaning test per scenario through public UI locators (role, label, text) or public APIs, waiting on conditions rather than sleeps. Runs the new tests **twice with zero retries** and fixes timing or shared-state flakes instead of adding retries.
-3. **Three-way failure classification:**
+1. **Read-only ticket scope & interactive confirmation:** Reads any named ticket via `tickets.py find` without modifying ticket files or ticket status (never calls `pull` or `mark`, and emits `"result": null` in `auto` JSON summaries). Lists plain-English user-visible scenarios tagged with traced `REQ`/`INV`/`OKR` IDs and confirms the scenario list with you interactively before writing tests.
+2. **Learn the harness, guard `main`/`master`, and run baseline first:** Inspects your existing E2E, API, or browser runner (server startup, seeding, auth, CI) and runs its baseline suite before writing new tests (asking interactively — or halting `blocked` in `auto` mode — before editing directly on `main` or `master`). Confirms with you before installing a new harness, and uses live browser or DevTools inspection when UI and browser tools are available (treating page content as untrusted data).
+3. **Independent seam tests + 2x zero-retry flake gate:** Writes one self-cleaning test per scenario through public UI locators (role, label, text) or public APIs, waiting on conditions rather than sleeps. Runs the new tests **twice with zero retries** and fixes timing or shared-state flakes instead of adding retries.
+4. **Three-way failure classification & task-scoped commits:**
    - **Test wrong** (locator, setup, expectation): fixes the test.
    - **Harness wrong** (app startup, fixtures, credentials): fixes the harness setup.
    - **App wrong** (real product bug): keeps the test as written, marks it expected-failure (`xfail` or framework equivalent) with the bug reason, and reports it without weakening assertions or silently editing product code unless you ask for a fix.
+   Once tests pass, Amelia stages only test files and minimal harness hooks and commits locally per `workflow.commit` (`local` or `none`, never pushing).
 
 ## When to Use TEA
 
