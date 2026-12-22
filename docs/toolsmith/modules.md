@@ -105,7 +105,9 @@ Put module settings with sensible defaults in `[bmod.config_defaults]` so `bmad 
 
 ## Write the Help
 
-Help is powered by `knowledge.py` for both the `bmad` skill and direct on-demand agent lookups (`--search`, `--topic`, `--templates`, `--digest`). Keep schema internals and install mechanics out of help files, and split ownership cleanly so nothing drifts:
+On the first help turn, the `bmad` skill runs its own `knowledge.py --digest --startup`. The command prints startup status followed by the routing digest. Direct lookups and automated handoffs use `--digest` alone. Use `--search`, `--topic` or `--templates` for further detail.
+
+Write enough in the digest for someone to choose a skill without opening the full topic. Keep schema internals and installation steps out of help files.
 
 - **Skill-owned (`[skill.help]` in each `bmod.toml` + optional `<skill>/help/<topic>.md`):** Each skill's `phase`, concise `when`, optional `not_when`, `writes`, and `after`, plus skill-specific deep guides.
 - **Module-owned (`help/routing.toml` + cross-cutting `help/<topic>.md`):** Module `role`, `not_for`, `rules`, decision-first `[[routes]]`, optional cross-module `[[slots]]` and external `[[sources]]`, plus cross-cutting domain topics.
@@ -121,3 +123,7 @@ People mean two different things when they talk about extending BMad Method:
 
 - To contribute upstream, open a pull request to the `BMAD-METHOD` repository, placing the skill under `skills/method/` with a `bmad-` prefix and `bmod-method` as its record.
 - To extend locally or in your own module, create your own module with your own prefix that requires or recommends the BMad Method skills it builds on. Never edit installed `bmod-method` files directly, because the next update overwrites them; always develop changes to any module inside its source repository.
+
+## Verify the Installation
+
+Try the package in a disposable flat catalog with its required dependencies. Check setup, discovery, the help route, the agent roster and a real template merge where applicable. Change one supported setting, upgrade the package and verify that the previous choice still reaches the skill.

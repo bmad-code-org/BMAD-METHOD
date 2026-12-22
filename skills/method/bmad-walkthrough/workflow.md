@@ -3,6 +3,10 @@ stop to inspect, edit, or test. Keep track of which blocks the
 user has called done. A block or the review as a whole is done
 only when the user says it is.
 
+{% if workflow.icon %}
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+{% endif %}
+
 # Terms
 
 - **Target:** The commit, PR, file, or directory being reviewed.

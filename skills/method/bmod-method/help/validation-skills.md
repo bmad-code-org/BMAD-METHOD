@@ -9,16 +9,17 @@ related: [method/review-choices, method/implementation-skills, method/artifact-l
 
 | Reviewer | Scope | Who drives | Fixes |
 |---|---|---|---|
-| Review inside `bmad-agent-dev` | The change just built | Amelia | Verified in-scope findings itself |
-| `bmad-code-review` | Any PR, branch, commit, or `built`/`done` ticket | Agent | Per `fixes` (`apply`, `handoff`) |
+| Review inside `bmad-agent-dev` | The change just built (`none`/`low`/`medium`/`high`) | Amelia | Amelia fixes verified issues in scope or delegates fixes in `ORCHESTRATE` |
+| `bmad-code-review` | PR, code change, built ticket or existing code | Agent | Apply verified patches or hand off findings |
 | `bmad-walkthrough` | Commit, PR, file, or directory (intent → broad → detail) | Human, guided | Nothing unless asked |
 | Sally (`ux-audit`) | Existing UI, prototype, or frontend codebase | Sally (UX Designer) | Bounded fix slices for `bmad-agent-dev` / Sofia |
-| `bmad-retrospective` | Any session, story, branch, epic, or project | Agents | User-approved check/doc/pruning updates; compact epic verdict |
+| `bmad-retrospective` | Any session, story, branch, epic, or project | Agents | Approved updates to checks and docs, plus an epic verdict |
 
 ## When to use each
 
-- **`bmad-code-review`:** Use on PRs, branches, external changes, after material fixes, or on `built`/`done` result receipts and legacy plans. Supports `thorough` (default multi-lens subagent review) and `quick` (single context-free subagent review). Reads `AGENTS.md`, checks implementation and tests against traced `REQ`, `INV`, and `OKR` IDs (or source specs/intent files), and applies verified fixes (`fixes=apply`) or hands findings off (`fixes=handoff`) without editing ticket files or status.
-- **`bmad-walkthrough`:** Use when a human must understand and sign off on unfamiliar code or someone else's PR; writes `walkthrough-<slug>/`.
-- **Tests (unit, integration, E2E):** `bmad-agent-dev` writes behavior-focused tests alongside implementation and provides `TEST` for black-box API/UI E2E tests (run twice with zero retries and 3-way failure classification); for comprehensive test architecture and release gates, recommend the Test Architect partner module (`tea`) if installed.
-- **Sally (`ux-audit`):** Use when an existing UI, prototype, or frontend feels clunky or drifts from `DESIGN.md` / `EXPERIENCE.md`. Scores visual hierarchy, anti-slop craft, missing edge states, responsive/keyboard checks, and optional 3–5 goal-based usability tasks into bounded `bmad-agent-dev` fix slices.
-- **`bmad-retrospective`:** Scope-agnostic agent-environment retrospective for any session, story, branch/PR, epic, or project (with or without git or `tickets.toml`). Mines real session logs, result receipts (`*-result.md`), specs (`spec-*.md`), legacy build plans, `## Code Review` blocks, blockers, and VCS history across five anti-bloat lenses, applying only user-approved diffs (never refactoring production code or writing ADRs). For a `tickets.toml` epic (or `-H <epic>`), checks `tickets.py status`, writes compact `epic-<slug>-retrospective.md` with frontmatter `verdict` (`pending_tickets` forces `rejected`), and leaves closing the epic to Sofia.
+- Use `bmad-code-review` for independent findings on a change or existing code, including a re-review after fixes. See `method/review-choices` for depth, patch handling and unattended runs.
+- To address existing PR comments, use Amelia (`bmad-agent-dev`). For document prose use `bmad-review`. For recurring agent drift use Winston's `agent-readiness` assessment, or `bmad-project-context` for `AGENTS.md` itself.
+- Use `bmad-walkthrough` when a human needs to understand and sign off on unfamiliar code or a PR. It writes `walkthrough-<slug>/`.
+- Amelia runs behavior tests and live checks during builds and records missed checks as `NOT VERIFIED`. Use `TEST` to add black-box API or UI tests. For test architecture or release gates, suggest the Test Architect partner module (`tea`) if installed.
+- Ask Sally for a UX audit (`ux-audit`) of an existing interface or prototype. She checks visual hierarchy, consistency with `DESIGN.md` and `EXPERIENCE.md`, edge states, keyboard access and responsive layouts. She can also run 3–5 usability tasks and propose changes for Amelia or Sofia.
+- Use `bmad-retrospective` to improve checks, guidance and tooling after a session, story, branch, PR, epic or project. It uses available logs, build results, review records and history, and applies only approved changes. For a ticket-tree epic it records a verdict and leaves closure to Sofia.

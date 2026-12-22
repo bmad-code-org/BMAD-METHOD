@@ -13,7 +13,7 @@ This file owns the repository checks: pre-commit and CI run it, and stamp_releas
 It ships with the `bmad` skill, so any module repository can run it against its own tree.
 
 Usage:
-  uv run skills/core-tools/bmad/scripts/validate_manifests.py [--project-root <path>]
+  uv run skills/core-tools/bmad/scripts/validate_manifests.py [--project-root <path> | --installed <flat root>]
 """
 
 from __future__ import annotations
@@ -818,7 +818,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--project-root", type=Path, default=Path.cwd(), help="repository to check (default: the current directory)"
     )
+    parser.add_argument(
+        "--installed",
+        type=Path,
+        help="check runtime discovery in a flat installation with independently released modules",
+    )
     args = parser.parse_args(argv)
+    if args.installed:
+        root = args.installed.resolve()
+        folders = {folder.name: folder for folder in root.glob("*") if (folder / "bmod.toml").is_file()}
+        if not folders:
+            parser.error("no installed manifests")
+        problems = runtime_problems(root, folders, strict_v7_repo=False)
+        if problems:
+            for problem in problems:
+                print(problem, file=sys.stderr)
+            return 1
+        installation = setup.discover_installation(root / "bmad")
+        for module in installation.modules:
+            source = module.parsed.update_source
+            if source and source.rstrip("/").endswith("/" + module.folder):
+                location = setup.source_file_location(root, source, module.folder)
+                if f"/{module.folder}/{module.folder}/" in location.replace("\\", "/"):
+                    print(f"Verify repeated folder in update path for {module.folder}: {location}", file=sys.stderr)
+        for issue in setup.unmet_entries(installation, root, "required_skills", None):
+            problems.append(f"{issue['skill']} requires {issue['requires']} ({issue['state']})")
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        if problems:
+            return 1
+        print(f"Installed manifests valid: {len(folders)} folders")
+        return 0
 
     report = check_repo(args.project_root.resolve())
     if report.problems:

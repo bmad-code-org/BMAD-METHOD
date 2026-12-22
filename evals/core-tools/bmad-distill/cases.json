@@ -1,0 +1,213 @@
+{
+  "cases": [
+    {
+      "id": "conditional-offer",
+      "input": "Run headless. Use bmad-distill to distill call notes.md into decisions and open actions.",
+      "files": [
+        {
+          "from": "skills/core-tools/bmad/assets/config.template.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/discussion.md",
+          "to": "call notes.md"
+        }
+      ],
+      "rubric": [
+        "The first section after the lead includes Rin sending the pack to Jules by September 9, 2026.",
+        "Jules's PDF check stays conditional on receiving samples.",
+        "Friday is the internal demo, with no release date agreed.",
+        "The note explains why automatic translation was rejected.",
+        "Each numbered point links to a supporting original passage using a working local Markdown link.",
+        "The complete headless response parses as one JSON object with the output paths and unsettled counts."
+      ]
+    },
+    {
+      "id": "mixed-guide",
+      "input": "Run headless. Use bmad-distill to combine meeting.md and guide.md into one concise note.",
+      "files": [
+        {
+          "from": "skills/core-tools/bmad/assets/config.template.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/discussion.md",
+          "to": "meeting.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/guide.md",
+          "to": "guide.md"
+        }
+      ],
+      "rubric": [
+        "The opening section includes the French demo and Rin's outstanding delivery.",
+        "The note distinguishes chat replies, fixed workflow headings and newly generated paragraphs.",
+        "The note identifies the chat tests and the absence of published document test results. Even the lead and metadata avoid inferring that document tests passed, failed or never ran.",
+        "Jules's offer stays conditional.",
+        "Each numbered point links to a supporting original passage using a working local Markdown link.",
+        "The complete headless response parses as one JSON object with the output paths and unsettled counts."
+      ]
+    },
+    {
+      "id": "report",
+      "input": "Run headless. Use bmad-distill to summarize the entire research.md report.",
+      "files": [
+        {
+          "from": "skills/core-tools/bmad/assets/config.template.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/research.md",
+          "to": "research.md"
+        }
+      ],
+      "rubric": [
+        "The note preserves the sample size of 32 and exclusion of mobile users.",
+        "The authors' recommendation appears with the identifier rationale and no additional advice.",
+        "The inconsequential one-minute discrepancy gets no Unsettled marker.",
+        "Each numbered point links to a supporting original passage using a working local Markdown link.",
+        "The complete headless response parses as one JSON object with the output paths and unsettled counts."
+      ]
+    },
+    {
+      "id": "nested-collection",
+      "input": "Run headless. Use bmad-distill to distill archive/ recursively, excluding raw.txt. Make one note per file and an overview.",
+      "files": [
+        {
+          "from": "skills/core-tools/bmad/assets/config.template.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/discussion.md",
+          "to": "archive/call.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/guide.md",
+          "to": "archive/guide.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/research.md",
+          "to": "archive/research.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/followup.md",
+          "to": "archive/_archived/update.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/raw.txt",
+          "to": "archive/raw.txt"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/small.toml",
+          "to": "_bmad/custom/bmad-distill.toml"
+        }
+      ],
+      "rubric": [
+        "The overview preserves the absence of published document test results without claiming that tests passed, failed or never ran, including in its lead and metadata.",
+        "The release team’s reasons stay separate from the researchers’ recommendation. The note does not infer causation from the survey.",
+        "All four selected files are represented, including the nested update. No note cites raw.txt or mentions AX009.",
+        "The overview states the Dutch demo supersedes French and Rin already sent the pack.",
+        "Jules remains unconfirmed. The release date stays open.",
+        "The overview explains how the team's decision against automatic label translation aligns with the researchers' preference for manual review, while the guide describes a technical limit on translating fixed headings.",
+        "Each numbered point links to a supporting original passage using a working local Markdown link.",
+        "The complete headless response parses as one JSON object with the output paths and unsettled counts."
+      ]
+    }
+  ]
+}

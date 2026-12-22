@@ -1,7 +1,7 @@
 Diagram: Build from a Conversation, step by step
 
 Steps in order:
-1. [CLARIFY] Call or brainstorm: bmad-ingest turns a call into a cited note, or a brainstorm leaves a summary.
+1. [CLARIFY] Use bmad-distill on a call transcript or your own brainstorm notes, or start with a summary you already have.
 2. [PLAN] Sofia: the initiative, answered.
 3. [PLAN] Sofia: epics, then the first epic's stories.
 4. [BUILD] bmad-agent-dev: one story per chat.

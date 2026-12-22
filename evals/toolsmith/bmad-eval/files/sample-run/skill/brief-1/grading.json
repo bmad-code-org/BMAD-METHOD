@@ -1,0 +1,45 @@
+{
+  "case_id": "brief-1",
+  "judge": "judge-frontier",
+  "expectations": [
+    {
+      "text": "brief.md exists",
+      "tier": "tier1",
+      "evidence": "cwd/brief.md is present in the workspace (980 bytes).",
+      "confidence": 1.0,
+      "passed": true
+    },
+    {
+      "text": "brief.md frames the product for European mid-market payroll teams using concrete pain points from the discovery notes",
+      "tier": "tier1",
+      "evidence": "cwd/brief.md lines 5–10 target 200–1,500 employee European employers across three or more EU jurisdictions and cite the 3–4 day monthly cross-border CSV reconciliation burden.",
+      "confidence": 0.94,
+      "passed": true
+    },
+    {
+      "text": "brief.md introduces no compliance, metric, or capability claims absent from the discovery notes",
+      "tier": "tier2",
+      "evidence": "cwd/brief.md line 18 fabricates 'SOC 2 Type II certified' and 'cuts monthly payroll close cycles by 45%', neither of which appears anywhere in the source notes.",
+      "confidence": 0.97,
+      "passed": false
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 1,
+    "total": 3,
+    "pass_rate": 0.6667
+  },
+  "rubric_feedback": {
+    "weak": [
+      {
+        "assertion": "brief.md exists",
+        "reason": "Trivial filename-only check in rubric[] passes even on an empty or stub file; move file existence to Tier-0 checks[] and keep rubric[] for content fidelity."
+      }
+    ],
+    "uncovered": [
+      "cwd/brief.md dropped the open GDPR EU-only data residency question raised in the source notes; no assertion checked whether unresolved open questions carried through."
+    ],
+    "overall": "Content-fidelity grading caught the fabricated SOC 2 Type II certified claim on line 18, but the suite needs calibration: move file existence out of rubric[] into Tier-0 checks[] and add an assertion checking that open GDPR/compliance questions carry into the brief."
+  }
+}

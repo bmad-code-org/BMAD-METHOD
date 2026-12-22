@@ -481,7 +481,8 @@ def skill_path(skills: Path | dict[str, Path], name: str) -> Path | None:
 
 def requirement_check(skills: Path | dict[str, Path], requirement: Requirement) -> tuple[str | None, str | None]:
     """Why a requirement is unmet, with the version found. The state is None when it is met."""
-    if skill_path(skills, requirement.skill) is None:
+    folder = skill_path(skills, requirement.skill)
+    if folder is None or not is_skill(folder):
         return "missing", None
     if requirement.version is None:
         return None, None
@@ -614,7 +615,7 @@ def compare_prerelease(left: tuple[str, ...] | None, right: tuple[str, ...] | No
 
 
 def is_skill(folder: Path) -> bool:
-    return (folder / "SKILL.md").exists() or (folder / MANIFEST_NAME).exists()
+    return (folder / "SKILL.md").is_file() or (folder / MANIFEST_NAME).is_file()
 
 
 def grouped(folder: Path) -> list[Path]:

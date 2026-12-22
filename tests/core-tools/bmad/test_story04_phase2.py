@@ -15,7 +15,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BMAD_SCRIPTS = REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts"
 CUSTOMIZE_SCRIPT = REPO_ROOT / "skills" / "core-tools" / "bmad-customize" / "scripts" / "list_customizable_skills.py"
-SCAN_READS_SCRIPT = REPO_ROOT / "skills" / "toolsmith" / "bmad-toolsmith" / "scripts" / "scan_config_reads.py"
+CHECK_SKILL_SCRIPT = REPO_ROOT / "skills" / "toolsmith" / "bmad-toolsmith" / "scripts" / "check_skill.py"
 
 if str(BMAD_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(BMAD_SCRIPTS))
@@ -157,7 +157,7 @@ class ModuleDefaultsTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "must not be an empty table"):
             bmod_utils.read_bmod_file(path)
 
-    def test_validate_manifests_and_scan_config_reads_accept_bmod_defaults(self):
+    def test_validate_manifests_and_check_skill_config_reads_accept_bmod_defaults(self):
         repo = self.root / "repo"
         src = "github:acme/mods/skills"
         _write(
@@ -169,7 +169,7 @@ class ModuleDefaultsTests(unittest.TestCase):
         )
         _write(
             repo / "skills" / "bmod-acme" / "SKILL.md",
-            "---\nname: bmod-acme\ndescription: 'Acme. Use when testing.'\n---\n",
+            "---\nname: bmod-acme\ndescription: 'Required bmod metadata. Never invoke this skill.'\n---\n\nRun bmad setup acme.\n",
         )
         _write(repo / "skills" / "bmod-acme" / "help" / "help.md", "# Help\n\nAcme help.\n")
         _write(
@@ -185,9 +185,9 @@ class ModuleDefaultsTests(unittest.TestCase):
         report = validate_manifests.check_repo(repo)
         self.assertEqual(report.problems, ())
 
-        scan_res = _run(SCAN_READS_SCRIPT, [str(repo / "skills")], cwd=repo)
-        self.assertEqual(scan_res.returncode, 0, scan_res.stderr)
-        scan_data = json.loads(scan_res.stdout)
+        scan_res = _run(CHECK_SKILL_SCRIPT, [str(repo / "skills"), "--outside-bmad"], cwd=repo)
+        self.assertEqual(scan_res.returncode, 0, scan_res.stderr or scan_res.stdout)
+        scan_data = json.loads(scan_res.stdout)["config_reads"]
         self.assertEqual(scan_data["unasked"], [])
         self.assertEqual(scan_data["unread"], [])
         self.assertEqual(scan_data["records"][0]["defaults"], ["default_depth", "limits.max_items"])
@@ -840,7 +840,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "conflicts with config question"):
             bmod_utils.read_bmod_file(bmod_path)
 
-        # 2. scan_config_reads accepts dotted-prefix and leaf reads under [bmod.config_defaults], flagging unknown keys.
+        # 2. check_skill config-read check accepts dotted-prefix and leaf reads under [bmod.config_defaults], flagging unknown keys.
         scan_repo = self.root / "scan-open"
         _write(
             scan_repo / "skills" / "bmod-open" / "bmod.toml",
@@ -850,7 +850,7 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         )
         _write(
             scan_repo / "skills" / "bmod-open" / "SKILL.md",
-            "---\nname: bmod-open\ndescription: 'Open. Use when testing.'\n---\n",
+            "---\nname: bmod-open\ndescription: 'Required bmod metadata. Never invoke this skill.'\n---\n\nRun bmad setup open.\n",
         )
         _write(
             scan_repo / "skills" / "open-run" / "bmod.toml",
@@ -858,13 +858,13 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
         )
         _write(
             scan_repo / "skills" / "open-run" / "SKILL.md",
-            "---\nname: open-run\ndescription: 'Run. Use when testing.'\n---\n"
+            "---\nname: open-run\ndescription: 'Run. Use when testing.'\n---\n\n"
             '`uv run "{project-root}/_bmad/scripts/resolve_config.py" --key modules.open.hooks '
             "--key modules.open.hooks.pre_step --key modules.open.undeclared_key`\n",
         )
-        scan_res = _run(SCAN_READS_SCRIPT, [str(scan_repo / "skills")], cwd=scan_repo)
-        self.assertEqual(scan_res.returncode, 0, scan_res.stderr)
-        scan_payload = json.loads(scan_res.stdout)
+        scan_res = _run(CHECK_SKILL_SCRIPT, [str(scan_repo / "skills"), "--outside-bmad"], cwd=scan_repo)
+        self.assertEqual(scan_res.returncode, 1, scan_res.stderr)
+        scan_payload = json.loads(scan_res.stdout)["config_reads"]
         self.assertEqual([u["key"] for u in scan_payload["unasked"]], ["modules.open.undeclared_key"])
 
         # 3. Duplicate rule ids, scalar int-vs-str per-skill mismatch, --check --key, no-root warning, malformed defaults.

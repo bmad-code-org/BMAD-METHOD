@@ -21,11 +21,18 @@ added at the end; nothing is edited, reordered or removed.
     - (question) is open-banking consent too heavy for step one?
 
 Commands, each printing one line of JSON (`--project-root DIR`, the project with BMad set up, goes before the command):
-  start --folder DIR --topic T [--goal G] [--mode M]    create DIR/ideas.md (exit 2 if the session exists)
-  add   --folder DIR --text STR [--text STR ...] [--type T] [--by W]   add entries at the end, one per --text
-  set   --folder DIR --key K --value V                  set a frontmatter field: `status`, `mode`
-  open  --root DIR [--root DIR ...] [--glob PATTERN]    list the sessions not yet `status: complete`, each
-                                                        with its fields, entry count and when it last changed
+  start    --folder DIR (--topic T [--goal G] [--mode M] | --input PATH|-)   create DIR/ideas.md (exit 2 if it exists)
+  add      --folder DIR (--text STR ... [--type T] [--by W] | --input PATH|-) add entries at the end
+  set      --folder DIR (--key K --value V | --input PATH|-)                  set frontmatter fields: `status`, `mode`
+  finalize --folder DIR --input PATH|-                                        add TOC + Final Summary above the log and set status: complete
+  open     --root DIR [--root DIR ...] [--glob PATTERN]                       list sessions not yet `status: complete`
+
+`--input` reads a UTF-8 JSON payload from a file path or `-` (stdin) so literal `$amounts`, `$0`,
+quotes, and backticks bypass shell variable expansion:
+  start:    {"topic": "...", "goal": "...", "mode": "..."}
+  add:      {"type": "idea", "by": "user", "text": "..."} or {"type": "...", "texts": [...]} or a JSON array of objects
+  set:      {"key": "status", "value": "complete"} or {"fields": {"mode": "partner", "status": "open"}}
+  finalize: {"summary": "...", "chosen": [...], "secondary": [...], "constraints": [...], "open_questions": [...]}
 
 `--type` says what kind of entry it is (idea, insight, question, decision, direction, technique) and
 `--by` who it came from (user, coach); both render as one tag, `(idea by user)`.
@@ -107,8 +114,138 @@ def write(path: Path, fields: dict[str, str], body: str) -> None:
         raise
 
 
+SESSION_LOG_HEADING = "## Session Log"
+
+
+def extract_log_entries(body: str) -> list[str]:
+    """Return chronological `- ` session log entries, ignoring generated TOC/summary sections."""
+    lines = body.splitlines()
+    for idx, line in enumerate(lines):
+        if line.strip() == SESSION_LOG_HEADING:
+            lines = lines[idx + 1 :]
+            break
+    return [line for line in lines if line.startswith("- ")]
+
+
 def count(body: str) -> int:
-    return sum(1 for line in body.splitlines() if line.startswith("- "))
+    return len(extract_log_entries(body))
+
+
+def _slugify(heading: str) -> str:
+    slug = re.sub(r"[^a-z0-9\s-]", "", heading.lower())
+    return slug.strip().replace(" ", "-")
+
+
+def _optional_str_list(payload: dict, field: str) -> list[str]:
+    raw = payload.get(field)
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        clean = " ".join(raw.split())
+        return [clean] if clean else []
+    if not isinstance(raw, list):
+        raise LogError(f"{field} must be a JSON array of strings")
+    items: list[str] = []
+    for entry in raw:
+        clean = " ".join(require_str(entry, f"{field}[]").split())
+        if clean:
+            items.append(clean)
+    return items
+
+
+def _build_finalized_body(
+    fields: dict[str, str],
+    log_entries: list[str],
+    summary: str,
+    chosen: list[str],
+    secondary: list[str],
+    constraints: list[str],
+    open_questions: list[str],
+) -> tuple[str, list[dict]]:
+    """Build a lean finalized body with a deterministic line-numbered TOC above the preserved log."""
+    one_line = {key: " ".join(value.split()) for key, value in fields.items()}
+    fm_block = frontmatter.dump(one_line)
+    # `write()` joins `fm_block + "\n" + body + "\n"`; fm_block ends with "\n".
+    body_start_line = len(fm_block.splitlines()) + 2
+
+    summary_lines = ["## Final Summary", "", summary]
+    if chosen:
+        summary_lines.extend(["", "**Chosen direction:**", *[f"- {item}" for item in chosen]])
+    if secondary:
+        summary_lines.extend(["", "**Secondary & pairing threads:**", *[f"- {item}" for item in secondary]])
+
+    sections: list[tuple[str, list[str]]] = [("Final Summary", summary_lines)]
+    if constraints:
+        sections.append(
+            ("Constraints & Vetoes", ["## Constraints & Vetoes", "", *[f"- {item}" for item in constraints]])
+        )
+    if open_questions:
+        sections.append(("Open Questions", ["## Open Questions", "", *[f"- {item}" for item in open_questions]]))
+    log_lines = [SESSION_LOG_HEADING, "", *log_entries] if log_entries else [SESSION_LOG_HEADING]
+    sections.append(("Session Log", log_lines))
+
+    tech_re = re.compile(r"^- \(technique(?: by [^)]+)?\) (?:started )?(.+)$")
+
+    def render_toc(section_meta: list[dict], tech_meta: list[tuple[str, int]]) -> list[str]:
+        lines = ["## Contents", ""]
+        for item in section_meta:
+            lines.append(
+                f"- [{item['title']}](#{_slugify(item['title'])}) (lines {item['start_line']}-{item['end_line']})"
+            )
+            if item["title"] == "Session Log" and tech_meta:
+                for label, line_no in tech_meta:
+                    lines.append(f"  - Technique: {label} (line {line_no})")
+        return lines
+
+    # Fixed-point pass (converges in 2 iterations) so TOC line numbers match the final file exactly.
+    toc_lines = ["## Contents", "", *["- placeholder" for _ in sections]]
+    section_meta: list[dict] = []
+    for _ in range(4):
+        cursor = body_start_line + len(toc_lines) + 1  # +1 blank line after Contents
+        next_meta: list[dict] = []
+        tech_meta: list[tuple[str, int]] = []
+        for title, sec_lines in sections:
+            start = cursor
+            end = start + len(sec_lines) - 1
+            next_meta.append({"title": title, "start_line": start, "end_line": end})
+            if title == "Session Log":
+                for offset, line in enumerate(sec_lines):
+                    match = tech_re.match(line)
+                    if match:
+                        tech_meta.append((match.group(1).strip(), start + offset))
+            cursor = end + 2  # +1 blank line between sections
+        new_toc = render_toc(next_meta, tech_meta)
+        section_meta = next_meta
+        if new_toc == toc_lines:
+            break
+        toc_lines = new_toc
+
+    blocks = ["\n".join(toc_lines), *("\n".join(sec_lines) for _, sec_lines in sections)]
+    return "\n\n".join(blocks), section_meta
+
+
+def cmd_finalize(args) -> int:
+    payload = read_json_input(args.input)
+    if not isinstance(payload, dict):
+        raise LogError("finalize --input must be a JSON object")
+    summary = " ".join(require_str(payload.get("summary", ""), "summary").split())
+    if not summary:
+        raise LogError("finalize requires a non-empty summary string")
+    chosen = _optional_str_list(payload, "chosen")
+    secondary = _optional_str_list(payload, "secondary")
+    constraints = _optional_str_list(payload, "constraints")
+    open_questions = _optional_str_list(payload, "open_questions")
+
+    path = log_path(Path(args.folder))
+    fields, body = read(path)
+    fields.pop("updated", None)
+    fields["status"] = "complete"
+    log_entries = extract_log_entries(body)
+    final_body, section_meta = _build_finalized_body(
+        fields, log_entries, summary, chosen, secondary, constraints, open_questions
+    )
+    write(path, fields, final_body)
+    return done(path, final_body, status="complete", sections=section_meta)
 
 
 def done(path: Path, body: str, **extra) -> int:
@@ -116,22 +253,94 @@ def done(path: Path, body: str, **extra) -> int:
     return 0
 
 
+def read_json_input(source: str):
+    """Read a UTF-8 JSON payload from stdin (`-`) or a file path."""
+    try:
+        raw = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        raise LogError(f"cannot read --input {source!r}: {error}") from error
+    try:
+        return json.loads(raw)
+    except ValueError as error:
+        raise LogError(f"invalid JSON in --input {source!r}: {error}") from error
+
+
+def require_str(value, field: str) -> str:
+    if not isinstance(value, str):
+        raise LogError(f"{field} must be a string")
+    return value
+
+
 def cmd_start(args) -> int:
+    topic, goal, mode = args.topic, args.goal, args.mode
+    if args.input is not None:
+        payload = read_json_input(args.input)
+        if not isinstance(payload, dict):
+            raise LogError("start --input must be a JSON object")
+        if topic is None and "topic" in payload and payload["topic"] is not None:
+            topic = require_str(payload["topic"], "topic")
+        if not goal and "goal" in payload and payload["goal"] is not None:
+            goal = require_str(payload["goal"], "goal")
+        if not mode and "mode" in payload and payload["mode"] is not None:
+            mode = require_str(payload["mode"], "mode")
+    if not topic or not topic.strip():
+        raise LogError("start requires --topic or a non-empty JSON topic field")
     folder = Path(args.folder)
     folder.mkdir(parents=True, exist_ok=True)
     path = log_path(folder)
     if path.exists():
         raise LogError(f"{path} already exists; use add and set, or resume the session")
-    fields = {"topic": args.topic, "goal": args.goal, "mode": args.mode, "created": datetime.now().strftime(STAMP)}
+    fields = {"topic": topic, "goal": goal, "mode": mode, "created": datetime.now().strftime(STAMP)}
     write(path, {k: v for k, v in fields.items() if v}, "")
     return done(path, "")
 
 
+def _format_entry(text: str, kind: str | None, by: str | None) -> str:
+    clean = " ".join(text.split())
+    if not clean:
+        raise LogError("entry text cannot be empty")
+    tag = " ".join(part for part in (kind or "", f"by {by}" if by else "") if part)
+    return (f"- ({tag}) " if tag else "- ") + clean
+
+
+def _entries_from_payload(payload, default_type: str | None, default_by: str | None) -> list[str]:
+    items = payload if isinstance(payload, list) else [payload]
+    if not items:
+        raise LogError("add --input must contain at least one entry")
+    entries: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise LogError("each add --input entry must be a JSON object")
+        kind = require_str(item["type"], "type") if item.get("type") is not None else default_type
+        by = require_str(item["by"], "by") if item.get("by") is not None else default_by
+        has_text = "text" in item and item["text"] is not None
+        has_texts = "texts" in item and item["texts"] is not None
+        if has_text and has_texts:
+            raise LogError("an add --input entry cannot specify both text and texts")
+        if has_text:
+            entries.append(_format_entry(require_str(item["text"], "text"), kind, by))
+        elif has_texts:
+            texts = item["texts"]
+            if not isinstance(texts, list) or not texts:
+                raise LogError("texts must be a non-empty JSON array of strings")
+            for text in texts:
+                entries.append(_format_entry(require_str(text, "texts[]"), kind, by))
+        else:
+            raise LogError("each add --input entry requires text or texts")
+    return entries
+
+
 def cmd_add(args) -> int:
+    if args.input is not None and args.text:
+        raise LogError("pass either --text or --input, not both")
+    if args.input is None and not args.text:
+        raise LogError("add requires --text or --input")
     path = log_path(Path(args.folder))
     _, body = read(path)
-    tag = " ".join(part for part in (args.type or "", f"by {args.by}" if args.by else "") if part)
-    entries = [(f"- ({tag}) " if tag else "- ") + " ".join(text.split()) for text in args.text]
+    if args.input is not None:
+        entries = _entries_from_payload(read_json_input(args.input), args.type, args.by)
+    else:
+        entries = [_format_entry(text, args.type, args.by) for text in args.text]
     raw = path.read_bytes()
     # The first entry sits one blank line under the frontmatter; a log cut off mid-line gets its newline back.
     gap = "" if raw.endswith(b"\n\n") or (body and raw.endswith(b"\n")) else "\n"
@@ -141,14 +350,36 @@ def cmd_add(args) -> int:
 
 
 def cmd_set(args) -> int:
-    if not KEY_RE.match(args.key):
-        raise LogError(f"--key must be a plain word, got {args.key!r}")
+    updates: dict[str, str] = {}
+    if args.input is not None:
+        if args.key is not None or args.value is not None:
+            raise LogError("pass either --key/--value or --input, not both")
+        payload = read_json_input(args.input)
+        if not isinstance(payload, dict):
+            raise LogError("set --input must be a JSON object")
+        if "fields" in payload:
+            raw_fields = payload["fields"]
+            if not isinstance(raw_fields, dict) or not raw_fields:
+                raise LogError("set --input fields must be a non-empty JSON object")
+            for k, v in raw_fields.items():
+                updates[require_str(k, "key")] = require_str(v, f"fields.{k}")
+        elif "key" in payload and "value" in payload:
+            updates[require_str(payload["key"], "key")] = require_str(payload["value"], "value")
+        else:
+            raise LogError("set --input requires key and value, or fields")
+    else:
+        if args.key is None or args.value is None:
+            raise LogError("set requires --key and --value, or --input")
+        updates[args.key] = args.value
+    for key in updates:
+        if not KEY_RE.match(key):
+            raise LogError(f"--key must be a plain word, got {key!r}")
     path = log_path(Path(args.folder))
     fields, body = read(path)
     fields.pop("updated", None)  # earlier versions stamped it on some writes only; `open` reports the file's own time
-    fields[args.key] = args.value
+    fields.update(updates)
     write(path, fields, body)
-    return done(path, body, **{args.key: args.value})
+    return done(path, body, **updates)
 
 
 def cmd_open(args) -> int:
@@ -191,23 +422,31 @@ def main(argv: list[str] | None = None) -> int:
 
     ps = sub.add_parser("start", help="create the session's ideas.md")
     ps.add_argument("--folder", required=True, help="the session's folder")
-    ps.add_argument("--topic", required=True)
+    ps.add_argument("--topic", default=None)
     ps.add_argument("--goal", default="")
     ps.add_argument("--mode", default="", help="facilitator, partner or autonomous")
+    ps.add_argument("--input", default=None, help="UTF-8 JSON file path or `-` for stdin")
     ps.set_defaults(func=cmd_start)
 
-    pa = sub.add_parser("add", help="add one entry at the end")
+    pa = sub.add_parser("add", help="add one or more entries at the end")
     pa.add_argument("--folder", required=True)
-    pa.add_argument("--text", required=True, action="append", help="one entry (repeatable)")
+    pa.add_argument("--text", action="append", help="one entry (repeatable)")
     pa.add_argument("--type", help="entry kind, rendered as a tag")
     pa.add_argument("--by", help="who it came from, rendered into the tag")
+    pa.add_argument("--input", default=None, help="UTF-8 JSON file path or `-` for stdin")
     pa.set_defaults(func=cmd_add)
 
-    pt = sub.add_parser("set", help="set a frontmatter field")
+    pt = sub.add_parser("set", help="set one or more frontmatter fields")
     pt.add_argument("--folder", required=True)
-    pt.add_argument("--key", required=True)
-    pt.add_argument("--value", required=True)
+    pt.add_argument("--key", default=None)
+    pt.add_argument("--value", default=None)
+    pt.add_argument("--input", default=None, help="UTF-8 JSON file path or `-` for stdin")
     pt.set_defaults(func=cmd_set)
+
+    pf = sub.add_parser("finalize", help="write TOC + Final Summary above the log and mark complete")
+    pf.add_argument("--folder", required=True)
+    pf.add_argument("--input", required=True, help="UTF-8 JSON file path or `-` for stdin")
+    pf.set_defaults(func=cmd_finalize)
 
     po = sub.add_parser("open", help="list the sessions that are not complete")
     po.add_argument("--root", action="append", required=True, help="folder holding session folders (repeatable)")
@@ -224,6 +463,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8", errors=getattr(stream, "errors", None) or "strict")
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors=getattr(stream, "errors", None) or "strict")
     sys.exit(main())

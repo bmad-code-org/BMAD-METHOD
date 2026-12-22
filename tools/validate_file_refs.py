@@ -58,7 +58,7 @@ from _markdown import strip_fenced_code_blocks  # noqa: E402
 SCAN_EXTENSIONS = {".yaml", ".yml", ".md", ".xml"}
 
 # Skip directories
-SKIP_DIRS = {"node_modules", ".git"}
+SKIP_DIRS = {"node_modules", ".git", ".eval-results"}
 
 # Material a skill emits or shows as an example. Its paths describe that output, not the skill holding it.
 EXAMPLE_DIRS = {"assets"}

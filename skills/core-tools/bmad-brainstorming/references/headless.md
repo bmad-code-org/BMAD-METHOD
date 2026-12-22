@@ -1,45 +1,42 @@
 # Headless Mode
 
-Load this file ONLY when bmad-brainstorming is invoked headless. It is quarantined here on purpose: headless is the single context in which you generate ideas yourself, which is the exact inverse of the interactive Stance. Loading it in a normal session would corrupt the facilitation. Follow it for the whole run.
+Load this file only when `bmad-brainstorming` is launched without an interactive human in the loop. Interactive requests where a person asks you to generate ideas use `references/mode-autonomous.md` instead. Follow this file for the whole run.
 
 ## Detection
 
-**If a human is sending messages in this session, you are interactive — no payload shape or phrasing overrides that.** Headless requires the *absence* of an interactive user. It is in effect only when one of these unambiguous machine signals holds:
+Headless applies only when an unambiguous machine signal holds and no human is conversing in the session:
 
-- the caller sets a `headless: true` flag (or the equivalent argument the harness exposes),
-- the invocation comes from another skill or a non-interactive runner (no TTY, no user message stream),
-- `{workflow.activation_steps_prepend}` includes an entry that explicitly declares headless.
+- The caller passes `headless: true` (or an equivalent harness flag).
+- Another skill or non-interactive runner invokes this skill with no human message stream.
+- `{workflow.activation_steps_prepend}` explicitly declares headless execution.
 
-When in doubt, you are interactive — a present human asking you to "brainstorm X and give me the HTML" is a normal interactive opening, not a headless trigger. Facilitate them; do not brainstorm for them.
+When a human is present in chat, stay interactive regardless of phrasing.
 
-## The inversion
+## Inputs
 
-There is no user to draw ideas out of, so you become the brainstormer. Run a real divergent session against the supplied topic: discover techniques with `uv run "{skill-root}/scripts/brain.py" --file "{workflow.brain_methods}" list --all` (the whole catalog is fine here — you are generating, not pacing a user; add `show "<name>"` for a technique's full method on demand), plus any `{workflow.additional_techniques}`, preferring `{workflow.favorite_techniques}` where they fit; work them, and **shift the creative domain every ~10 ideas** exactly as the interactive Stance demands — technical, then experiential, then business, then failure modes, then wildcards. Push past the obvious; the same quantity ambition (aim past 100) and anti-clustering discipline apply. The only thing that changes is that the ideas are now yours to generate. This relaxation is scoped entirely to this file — it never applies to interactive sessions.
+Read what applies from the caller's first message:
 
-## Inputs the caller is expected to provide
-
-Free-form structured payload in the first message; provide what applies:
-
-- `topic` — what to brainstorm. Required. If absent and uninferable, halt `blocked`.
-- `goal` — desired outcome / framing, if any.
-- `techniques` — specific methods to use; otherwise you choose fitting ones from the library.
-- `context` — file paths or text to ground the session (problem statement, prior notes, brief).
-- `doc_workspace` — a specific run folder; otherwise bind the default `{workflow.output_dir}/{workflow.output_folder_name}/`.
-- `artifacts` — which outputs to produce: `html`, `intent`, or both. Default: both.
+- `topic` — what to brainstorm (required; if absent and uninferable, halt with `"status": "blocked"`).
+- `goal` — desired outcome, constraints, or framing.
+- `techniques` — specific methods to use; otherwise choose fitting ones from the library.
+- `context` — file paths or text grounding the session.
+- `doc_workspace` — explicit run folder; otherwise `{workflow.output_dir}/{workflow.output_folder_name}/`.
+- `artifacts` — `html`, `intent`, or both (default: both).
 
 ## Run
 
-1. Bind `{doc_workspace}` and create the ideas log with `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" start --folder "{doc_workspace}" --topic "<topic>" [--goal "<goal>"] --mode autonomous`. It remains the canonical source every artifact derives from.
-2. Run the divergent session per **The inversion**, capturing each idea with `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" add --folder "{doc_workspace}" --type idea --text "<idea>"` as it lands, and marking each technique switch with `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" add --folder "{doc_workspace}" --type technique --text "started <name>"`.
-3. Synthesize: surface the conclusions, connections, and the few directions that matter; record them with `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" add --folder "{doc_workspace}" --type insight --text "<insights>"`, then run `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" set --folder "{doc_workspace}" --key status --value complete`.
-4. Produce the requested artifacts from the log — `brainstorm.html` (the imaginative, self-contained, no-template report) and/or the succinct `{workflow.output_folder_name}.md` — the same artifacts `references/finalize.md` describes, delegating each to a subagent that reads the log as its sole source. (Headless produces the `artifacts` payload directly; it does not ask, unlike the interactive opt-in.)
-5. Execute each entry in `{workflow.external_handoffs}` (capture returned URLs/IDs into the JSON `external_handoffs` array; skip and flag unavailable tools — local files always exist). Then run `{workflow.on_complete}` if non-empty.
+Do not greet or ask questions. Record any inferred topic or goal in `assumptions[]`.
 
-Do not ask questions; do not greet. Record any assumption you made (a topic you had to infer, a goal you invented to frame the session) in `assumptions[]`.
+1. Bind `{doc_workspace}` and create `{doc_workspace}/ideas.md` (`mode: autonomous`) using `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" start --folder "{doc_workspace}" --input -` (single-quoted heredoc `<<'EOF'` on POSIX shells, or `--input <json-file>` on shells without quoted heredocs) so literal `$amounts` and quotes survive intact.
+2. Select techniques from `uv run "{skill-root}/scripts/brain.py" --file "{workflow.brain_methods}" list --all` (using `show "<name>"` on demand), preferring `{workflow.favorite_techniques}` and merging `{workflow.additional_techniques}` via `--extra <json>` when non-empty.
+3. Run a divergent session across contrasting creative domains (practical, experiential, inverted, constraint-driven, wildcard), respecting any length or count bound in the payload and preserving every stated constraint and veto verbatim. Keep model-estimated numbers distinct from caller-supplied facts. Log each technique shift (`"type": "technique"`) and generated idea (`"type": "idea", "by": "coach"`) via `ideas.py add --input`.
+4. Synthesize the strongest directions and connections, log them with `ideas.py add --input` (`"type": "insight"`), and finalize `{doc_workspace}/ideas.md` with `ideas.py finalize --input` (writing the clear Final Summary, constraints, open questions, and line-numbered TOC above the preserved log while setting `status: complete`).
+5. Produce the requested artifacts (`brainstorm.html` per the bespoke keepsake brief in `references/finalize.md`, and/or `{workflow.output_folder_name}.md`), delegating each to a subagent that reads `{doc_workspace}/ideas.md` as its sole source.
+6. Execute each `{workflow.external_handoffs}` entry (recording returned URLs or IDs in `external_handoffs[]`, flagging unavailable tools while keeping local files), then run `{workflow.on_complete}` if non-empty.
 
 ## Return
 
-End with a JSON status block. Use `complete` when the artifacts stand on their own, `partial` when produced but key inputs were inferred (e.g. topic was thin), `blocked` when no artifact was produced (e.g. no topic). Omit keys for artifacts not produced.
+End with one JSON status block (`complete` when artifacts stand on their own, `partial` when key inputs were inferred, `blocked` when no artifact was produced; omit keys for artifacts not produced):
 
 ```json
 {

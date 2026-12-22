@@ -21,17 +21,14 @@ and newest dated files (only a count for a private area), and whether it is
 missing or lacks a README; an entry with `retired = true` is left out, and a
 malformed one is named. Memory and area files themselves are not printed; the
 agent reads the ones a conversation reaches. In --pulse mode it also appends PULSE.md. It says when the name in
-PERSONA.md has gone from the SKILL.md description. When the sanctum is missing
-or incomplete, or First Breath has not written memory/.born, it prints a
-directive to run First Breath, whose script finishes an incomplete sanctum, with
-the capabilities and dominion First Breath presents; for an unfinished birth it
-also prints the identity files and the placeholders still in them. A --pulse
-before the birth is finished prints MODE: UNBORN and nothing else.
+PERSONA.md has gone from the SKILL.md description. Until First Breath is complete, show only setup status and built-ins.
+After the owner agrees to resume, --resume-setup loads partial answers and open
+questions. An unfinished agent never runs a scheduled task.
 
 It writes nothing.
 
 Usage:
-    uv run {skill-root}/scripts/wake.py <project-root> [--pulse]
+    uv run {skill-root}/scripts/wake.py <project-root> [--pulse | --resume-setup] [--map-offset N] [--raw-offset N]
 
     project-root: the folder holding _bmad/
 """
@@ -42,6 +39,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
@@ -66,10 +64,11 @@ IDENTITY_FILES = [
 ]
 
 RECENT_COUNT = 8
+PULSE_FIELD_RE = re.compile(r"\{(?:pulse-[\w-]+|/?if-dominion)\}")
 DATED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 PERSONA_NAME_RE = re.compile(r"^- \*\*Name:\*\*[ \t]+([^{*\s][^{*\r\n]*)$", re.MULTILINE)
 # A template placeholder is prose in braces, such as {learned at First Breath}; a bare token has no spaces.
-PLACEHOLDER_RE = re.compile(r"\{[^{}\n]*\s[^{}\n]*\}")
+PLACEHOLDER_RE = re.compile(r"\{[^\W\d_][^{}\n]*[ \t][^{}\n]*\}")
 
 # Never walked when mapping an area: hidden, tool and dependency folders, and anything starting with _bmad.
 SKIP_DIRS = {"node_modules", "__pycache__", "venv"}
@@ -173,7 +172,7 @@ def undistilled(sanctum: Path) -> tuple[list[str], list[str]]:
         if err:
             errors.append(f"{rel}: {err}")
         sources.extend(found)
-    cited = "\n".join(s.replace("\\", "/") for s in sources)
+    cited = {s.strip().replace("\\", "/") for s in sources}
     raw_rels: list[str] = []
     for current, dirs, files in os.walk(raw):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
@@ -181,7 +180,7 @@ def undistilled(sanctum: Path) -> tuple[list[str], list[str]]:
             if not fname.startswith("."):
                 raw_rels.append((Path(current) / fname).relative_to(raw).as_posix())
     raw_rels.sort()
-    return [rel for rel in raw_rels if not re.search(rf"(?<![\w.-])raw/{re.escape(rel)}(?![\w.-])", cited)], errors
+    return [rel for rel in raw_rels if f"raw/{rel}" not in cited], errors
 
 
 def tending_line(sanctum: Path) -> str:
@@ -212,10 +211,18 @@ def tending_line(sanctum: Path) -> str:
     return f"Tended: {tended}; session notes since: {len(since)}"
 
 
-def emit_map(sanctum: Path) -> None:
+def emit_map(sanctum: Path, offset: int, map_offset: int = 0) -> None:
     print("\n===== memory map =====")
     lines = folder_lines(sanctum / "memory", "memory") + folder_lines(sanctum / "raw", "raw")
-    print("\n".join(lines) if lines else "(empty: nothing remembered yet)")
+    if not lines:
+        print("(empty: nothing remembered yet)")
+    else:
+        page = lines[map_offset : map_offset + 40]
+        print("\n".join(page) if page else "(end of map)")
+        if map_offset or len(lines) > len(page):
+            print(f"Map folders: {len(page)} shown of {len(lines)}")
+        if map_offset + len(page) < len(lines):
+            print(f"More folders: --map-offset {map_offset + len(page)}")
     recent = recent_dated(sanctum / "memory")
     if recent:
         print("\nNewest:")
@@ -224,16 +231,28 @@ def emit_map(sanctum: Path) -> None:
     raw, read_errors = undistilled(sanctum)
     if raw:
         print(f"\nUndistilled raw ({len(raw)}):")
-        print("\n".join(f"  raw/{r}" for r in raw))
+        print("\n".join(f"  raw/{r}" for r in raw[offset : offset + 20]))
+        if offset + 20 < len(raw):
+            print(f"More raw files: --raw-offset {offset + 20}")
+    pending = sanctum / "memory" / "pending.md"
+    pending_text: str | None = None
+    try:
+        if pending.is_file():
+            content = pending.read_text(encoding="utf-8-sig", errors="replace")
+            if content.strip():
+                pending_text = content.rstrip()
+    except OSError as exc:
+        err_line = f"memory/pending.md: {exc.strerror or exc}"
+        if err_line not in read_errors:
+            read_errors.append(err_line)
     if read_errors:
         print(f"\nMemory read errors ({len(read_errors)}):")
         print("\n".join(f"  {e}" for e in read_errors))
-    pending = sanctum / "memory" / "pending.md"
-    try:
-        if pending.is_file() and pending.read_text(encoding="utf-8-sig", errors="replace").strip():
-            emit(pending)
-    except OSError:
-        pass
+    if pending_text is not None:
+        print(f"\n===== {pending.name} =====")
+        print(pending_text[:2000])
+        if len(pending_text) > 2000:
+            print("More in memory/pending.md. Read the remainder before updating it.")
 
 
 def read_frontmatter(path: Path) -> dict | None:
@@ -285,11 +304,13 @@ def capability_rows(
     return found, problems, warnings
 
 
-def emit_capabilities(sanctum: Path) -> None:
+def emit_capabilities(sanctum: Path | None) -> None:
     built_in, built_in_problems, built_in_warnings = capability_rows(
         SKILL_ROOT / "references", "references", SKILL_ONLY_FILES
     )
-    learned, learned_problems, learned_warnings = capability_rows(sanctum / "capabilities", "capabilities", set())
+    learned, learned_problems, learned_warnings = (
+        capability_rows(sanctum / "capabilities", "capabilities", set()) if sanctum else ({}, [], [])
+    )
     rows = []
     for code, (meta, source) in {**built_in, **learned}.items():
         if is_true(meta.get("retired")):
@@ -477,7 +498,7 @@ def emit_open_questions(sanctum: Path) -> None:
 
 
 def emit_lost_name(sanctum: Path, project_root: Path) -> None:
-    """Skills updates replace SKILL.md, which drops the name First Breath wrote into its description."""
+    """A name chosen at runtime need not be an invocation trigger."""
     skill_md = SKILL_ROOT / "SKILL.md"
     # A global install serves every project, so one project's name does not belong in it.
     if not skill_md.is_file() or not skill_md.is_relative_to(project_root):
@@ -493,24 +514,53 @@ def emit_lost_name(sanctum: Path, project_root: Path) -> None:
     meta = read_frontmatter(skill_md)
     if meta is None:
         print("\n===== description =====")
-        print(
-            f"Frontmatter in {skill_md} failed to parse; fix its YAML frontmatter so your name, {called}, stays in description."
-        )
+        print(f"Frontmatter in {skill_md} failed to parse; use the skill folder name for invocation.")
         return
     desc = str(meta.get("description", ""))
     if not re.search(rf"(?<!\w){re.escape(called)}(?!\w)", desc):
         print("\n===== description =====")
-        print(
-            f"Your name, {called}, is missing from the description in {skill_md}. Put it back so `Use when` opens "
-            "with your owner asking to talk to you by that name, and change nothing else in that file."
-        )
+        print(f"Your name, {called}, is missing from the description. Use /{SKILL_NAME} to invoke this skill.")
+
+
+def pulse_enabled(path: Path, now: datetime) -> bool:
+    """Only a completed, explicitly enabled local schedule can start a Pulse."""
+    try:
+        header, body = frontmatter.split(path.read_text(encoding="utf-8-sig"))
+        meta = frontmatter.load(header)
+        if (
+            meta.get("enabled") != "true"
+            or not body.strip()
+            or PLACEHOLDER_RE.search(body)
+            or PULSE_FIELD_RE.search(body)
+            or re.fullmatch(r"\{[\w-]+\}", body.strip())
+        ):
+            return False
+        if "quiet_start" not in meta and "quiet_end" not in meta:
+            return True
+        hours = []
+        for key in ("quiet_start", "quiet_end"):
+            value = meta.get(key)
+            if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+                return False
+            hours.append(value)
+        start, end = hours
+        hour = now.strftime("%H:%M")
+        return not (start <= hour < end if start < end else hour >= start or hour < end)
+    except (OSError, ValueError):
+        return False
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Wake the agent: print its self and maps, or route to First Breath.")
     parser.add_argument("project_root", type=Path, help="the folder holding _bmad/")
-    parser.add_argument("--pulse", action="store_true", help="woken on a schedule with no one at the keyboard")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--resume-setup", action="store_true", help="show unfinished answers after owner consent")
+    mode.add_argument("--pulse", action="store_true", help="woken on a schedule with no one at the keyboard")
+    parser.add_argument("--raw-offset", type=int, default=0, help="skip this many undistilled files")
+    parser.add_argument("--map-offset", type=int, default=0, help="skip this many folders in the memory map")
     args = parser.parse_args()
+    if min(args.raw_offset, args.map_offset) < 0:
+        parser.error("--raw-offset and --map-offset cannot be negative")
     pulse = args.pulse
     project_root = args.project_root.expanduser().resolve()
     if not project_root.is_dir():
@@ -523,17 +573,12 @@ def main() -> int:
         print("MODE: UNBORN")
         print("First Breath is not finished, and it needs your owner. A Pulse does nothing until then: exit.")
         return 0
-    if not born:
-        unfinished_texts: list[tuple[str, str]] = []
-        if not missing:
-            try:
-                unfinished_texts = [
-                    (name, (sanctum / name).read_text(encoding="utf-8-sig", errors="replace").rstrip())
-                    for name in IDENTITY_FILES
-                ]
-            except OSError as exc:
-                print(f"Cannot read required identity file in {sanctum}: {exc}", file=sys.stderr)
-                return 1
+    if pulse and not pulse_enabled(sanctum / "PULSE.md", datetime.now(UTC)):
+        print("MODE: DISABLED")
+        return 0
+    if args.resume_setup and (missing or born):
+        parser.error("--resume-setup needs an initialized agent with unfinished setup")
+    if not born and not args.resume_setup:
         print("MODE: FIRST_BREATH")
         if missing and sanctum.is_dir():
             print(f"INCOMPLETE SANCTUM at {sanctum}: missing {', '.join(missing)}")
@@ -541,16 +586,8 @@ def main() -> int:
             print(f"NO SANCTUM at {sanctum}")
         else:
             print(f"UNFINISHED BIRTH at {sanctum}: your sanctum exists but memory/.born does not.")
-        print(f"This is your one birth. Load {SKILL_ROOT / 'references' / 'first-breath.md'} and follow it to the end.")
-        if not missing:
-            for name, text in unfinished_texts:
-                print(f"\n===== {name} =====")
-                print(text)
-            if (sanctum / "PULSE.md").is_file():
-                emit(sanctum / "PULSE.md")
-            emit_open_questions(sanctum)
-        emit_capabilities(sanctum)
-        emit_dominion(project_root)
+        print(f"Follow {SKILL_ROOT / 'references' / 'first-breath.md'} starting with consent.")
+        emit_capabilities(None)
         return 0
 
     try:
@@ -561,15 +598,19 @@ def main() -> int:
     except OSError as exc:
         print(f"Cannot read required identity file in {sanctum}: {exc}", file=sys.stderr)
         return 1
-    print("MODE: PULSE" if pulse else "MODE: WAKING")
+    mode_name = "FIRST_BREATH" if not born else "PULSE" if pulse else "WAKING"
+    print(f"MODE: {mode_name}")
     print(f"Sanctum: {sanctum}")
     for name, text in identity_texts:
         print(f"\n===== {name} =====")
         print(text)
     emit_capabilities(sanctum)
-    if pulse and (sanctum / "PULSE.md").is_file():
+    if (pulse or args.resume_setup) and (sanctum / "PULSE.md").is_file():
         emit(sanctum / "PULSE.md")
-    emit_map(sanctum)
+    if args.resume_setup:
+        emit_open_questions(sanctum)
+        return 0
+    emit_map(sanctum, args.raw_offset, args.map_offset)
     emit_dominion(project_root)
     emit_lost_name(sanctum, project_root)
     return 0

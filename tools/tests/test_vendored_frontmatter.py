@@ -97,26 +97,25 @@ class VendoredFrontmatterTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
 
-            # init_skill.py
+            # check_skill.py and prepass.py
             tool_skill = base / "bmad-toolsmith"
             (tool_skill / "scripts").mkdir(parents=True)
-            shutil.copy2(ROOT / "skills/toolsmith/bmad-toolsmith/scripts/init_skill.py", tool_skill / "scripts")
+            shutil.copy2(ROOT / "skills/toolsmith/bmad-toolsmith/scripts/check_skill.py", tool_skill / "scripts")
+            shutil.copy2(ROOT / "skills/toolsmith/bmad-toolsmith/scripts/prepass.py", tool_skill / "scripts")
             shutil.copy2(CANONICAL, tool_skill / "scripts")
-            res = subprocess.run(
-                [
-                    sys.executable,
-                    str(tool_skill / "scripts/init_skill.py"),
-                    "--name",
-                    "bmad-solo",
-                    "--dest",
-                    str(base / "out_skills"),
-                    "--shape",
-                    "plain-skill",
-                ],
-                capture_output=True,
-                text=True,
+            solo_skill = base / "out_skills" / "bmad-solo"
+            solo_skill.mkdir(parents=True)
+            (solo_skill / "SKILL.md").write_text(
+                "---\nname: bmad-solo\ndescription: 'Solo skill. Use when testing.'\n---\n\n# Solo\n\nBody.\n",
+                encoding="utf-8",
             )
-            self.assertEqual(res.returncode, 0, res.stderr)
+            for script_name in ("check_skill.py", "prepass.py"):
+                res = subprocess.run(
+                    [sys.executable, str(tool_skill / "scripts" / script_name), str(solo_skill)],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, f"{script_name}: {res.stderr}")
 
             # run_triggers.py --help (verifies sibling import without bmad skill beside it)
             eval_dir = base / "eval_pkg"
@@ -173,15 +172,3 @@ class VendoredFrontmatterTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("MODE: FIRST_BREATH", res.stdout)
-
-            # spec_lint.py
-            spec_dir = base / "spec_pkg"
-            spec_dir.mkdir()
-            shutil.copy2(ROOT / "skills/method/bmod-method/scripts/spec_lint.py", spec_dir)
-            shutil.copy2(CANONICAL, spec_dir)
-            res = subprocess.run(
-                [sys.executable, str(spec_dir / "spec_lint.py"), str(doc)],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res.returncode, 0, res.stderr)

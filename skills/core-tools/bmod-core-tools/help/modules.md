@@ -9,6 +9,8 @@ related: [bmad-party-mode/party-mode, core-tools/team-adoption]
 
 A BMad module bundles related skills with a module record so `bmad` discovers, configures, validates, and updates them automatically with zero central registry or build step.
 
+For a skill recommendation, the BMad Agent checks startup status and reads the installed routing digest together. A clear match in the digest is enough to answer. Detailed topic guides cover follow-up questions.
+
 ## Module record contents (`bmod-<code>/`)
 
 | Piece | Role |
@@ -28,4 +30,5 @@ A BMad module bundles related skills with a module record so `bmad` discovers, c
 ## Setup answers & authoring
 
 - Setup questions prompt once per module scope (shared team config vs. personal gitignored user config).
-- For manifest schemas and installation details, consult [Module Files Reference](https://docs.bmad-method.org/reference/module-files/) or recommend `bmad-toolsmith` (Smithy) when installed to scaffold or validate a module.
+- For manifest schemas and installation details, consult [Module Files Reference](https://docs.bmad-method.org/reference/module-files/).
+- Verify discovery in the installed catalog separately from source validation. An empty folder does not satisfy a dependency. After an update, check a dependency, a help route and a prior customization.

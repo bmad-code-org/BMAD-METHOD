@@ -25,6 +25,8 @@ installed skills are not ancestors of the run. The workspace is copied back afte
 from __future__ import annotations
 
 import contextlib
+import fnmatch
+import hashlib
 import io
 import json
 import os
@@ -37,7 +39,7 @@ import tempfile
 import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 HARNESS_KEY = "workflow.harness"
@@ -51,6 +53,7 @@ PLATFORM_ENV = ("SYSTEMROOT", "COMSPEC", "PATHEXT", "TEMP", "TMP") if sys.platfo
 
 # A skill's eval output folder; never staged into a clean room, never committed.
 RESULTS_DIR = ".eval-results"
+ATTEMPT_MARKERS = ("timing.json", "grading.json", "case.json", "transcript.jsonl")
 
 
 def utc_now_iso() -> str:
@@ -64,6 +67,227 @@ def write_json(path: Path, data: object) -> None:
 
 def read_json(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def file_digest(path: Path) -> str:
+    """Include executable bits in staged identity. Plain files keep their original digest format."""
+    with path.open("rb") as stream:
+        bits = os.fstat(stream.fileno()).st_mode & 0o111
+        content = hashlib.file_digest(stream, "sha256").hexdigest()
+    return f"{content}:x{bits:o}" if bits else content
+
+
+def judge_source(entry: object) -> str | None:
+    """Only explicitly shared fixtures can supply source previews to judges."""
+    if not isinstance(entry, dict) or entry.get("judge_source") is not True:
+        return None
+    for field in ("from", "to"):
+        name = entry.get(field)
+        if not isinstance(name, str) or not name:
+            return None
+        if any(p.startswith(".") or p.casefold() == "_bmad" for p in Path(name).parts):
+            return None
+    return Path(entry["to"]).as_posix()
+
+
+def source_receipt(entry: dict, fingerprint: str) -> str:
+    """Bind a preview to the approved mapping and the exact frozen input."""
+    return digest([entry, fingerprint])
+
+
+def inventory(root: Path) -> dict[str, str]:
+    """Snapshot regular files and link targets in a workspace or a materialized skill."""
+    entries = {}
+    for current, dirs, files in os.walk(root):
+        parent = Path(current)
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for name in [*dirs, *files]:
+            path = parent / name
+            key = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                entries[key] = "link:" + os.readlink(path)
+            elif path.is_file():
+                entries[key] = file_digest(path)
+    return entries
+
+
+def match_glob_parts(path_parts: tuple[str, ...], pat_parts: tuple[str, ...]) -> bool:
+    if not pat_parts:
+        return not path_parts
+    head, rest = pat_parts[0], pat_parts[1:]
+    if head == "**":
+        return match_glob_parts(path_parts, rest) or (bool(path_parts) and match_glob_parts(path_parts[1:], pat_parts))
+    if not path_parts:
+        return False
+    return fnmatch.fnmatchcase(path_parts[0], head) and match_glob_parts(path_parts[1:], rest)
+
+
+def unexpected_changes(before: dict, after: dict, allowed=()) -> list[str]:
+    """Only new regular files matching a complete, root-relative output pattern are allowed."""
+
+    def approved(name: str) -> bool:
+        if name in before or after[name].startswith("link:"):
+            return False
+        parts = name.split("/")
+        for pattern in allowed:
+            globs = pattern.split("/")
+            # A wildcard cannot opt into the runtime or hidden harness folders.
+            if (parts[0] == "_bmad" or parts[0].startswith(".")) and parts[0] != globs[0]:
+                continue
+            if globs[-1] == "**" and len(parts) < len(globs):
+                continue
+            if match_glob_parts(tuple(parts), tuple(globs)):
+                return True
+        return False
+
+    return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k) and not approved(k))
+
+
+def execution_id(folder: Path) -> str:
+    """Fingerprint the captured response and workspace before grading."""
+    files = {
+        f: file_digest(folder / f)
+        for f in (
+            "case.json",
+            "prompt.txt",
+            "transcript.jsonl",
+            "turns.json",
+            "before.json",
+            "sources.json",
+            "after.json",
+        )
+        if (folder / f).is_file()
+    }
+    return digest([files, inventory(folder / "cwd") if (folder / "cwd").is_dir() else None])
+
+
+def evidence_id(folder: Path) -> str:
+    timing = folder / "timing.json"
+    return digest([execution_id(folder), file_digest(timing) if timing.is_file() else None])
+
+
+def reference_digest(name: str, roots: list[Path]) -> str | None:
+    """Resolve an external expected file in the same order at grading and report time."""
+    if is_machine_path(name) or has_parent_escape(name):
+        return None
+    for root in roots:
+        try:
+            candidate = contained(root, name)
+        except ValueError:
+            continue
+        if candidate.is_file():
+            return file_digest(candidate)
+    return None
+
+
+def grade_complete(grade: dict, criteria_count: int = 0) -> bool:
+    """Older grades may lack the partial flag, so check the verdicts themselves."""
+    items = grade.get("expectations")
+    return (
+        not grade.get("partial")
+        and isinstance(items, list)
+        and bool(items)
+        and len(items) == grade.get("expected_count", criteria_count or len(items))
+        and all(isinstance(item, dict) and isinstance(item.get("passed"), bool) for item in items)
+    )
+
+
+def grade_evidence_current(folder: Path, grade: dict) -> bool:
+    if grade.get("evidence_id") and grade["evidence_id"] != evidence_id(folder):
+        return False
+    if "reference_digests" not in grade:
+        return True
+    try:
+        roots = [Path(r) for r in grade["reference_roots"]]
+        return all(reference_digest(k, roots) == v for k, v in grade["reference_digests"].items())
+    except (KeyError, TypeError, AttributeError, OSError, ValueError):
+        return False
+
+
+@contextlib.contextmanager
+def run_writer(root: Path):
+    """Hold the same OS lock across creation, resume or grading. Close releases it even after a crash."""
+    with (root / ".run.lock").open("a+b") as stream:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError(f"cannot lock run {root}, another writer may be active: {exc}") from exc
+        yield
+
+
+def planned_attempts(root: Path) -> dict[Path, dict] | None:
+    """Scope discovery to the immutable job list, including missing attempts."""
+    root = root.resolve()
+    for base in (root, root.parent):
+        if not (base / "run.json").is_file():
+            continue
+        meta = read_json(base / "run.json")
+        if not isinstance(meta, dict) or "attempts" not in meta:
+            continue
+        return {
+            contained(base, row["path"]): row for row in meta["attempts"] if base == root or row["config"] == root.name
+        }
+    return None
+
+
+def case_rows(data: object) -> list[dict]:
+    """Validate the common case envelope before indexing, selecting or exporting rows."""
+    cases = data.get("cases") if isinstance(data, dict) else data
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("expected a nonempty list of cases or {'cases': [...]}")
+    seen = set()
+    for index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            raise ValueError(f"cases[{index}] must be a JSON object")
+        cid = case.get("id")
+        if isinstance(cid, bool) or not isinstance(cid, (str, int)) or not str(cid).strip():
+            raise ValueError(f"cases[{index}] needs a nonempty string or integer id")
+        key = safe_name(cid).casefold()
+        if key in seen:
+            raise ValueError(f"colliding case id: {cid!r}")
+        seen.add(key)
+    return cases
+
+
+def read_json_dict(path: Path) -> dict:
+    """Treat unreadable optional run records as absent. Never use for required inputs."""
+    try:
+        data = read_json(path)
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def attempt_identity(folder: Path, *ids: object) -> tuple[str, str, Path]:
+    """Resolve case ID, repetition and case folder, including single-run legacy layouts."""
+    repeated = re.fullmatch(r"run-\d+", folder.name)
+    case_folder = folder.parent if repeated else folder
+    cid = next((value for value in ids if value is not None and value != ""), case_folder.name)
+    return str(cid), folder.name if repeated else "run-1", case_folder
+
+
+def legacy_attempt_dirs(root: Path, markers: tuple[str, ...]) -> list[Path]:
+    """Discover attempts without a manifest, excluding fixtures copied into cwd/."""
+    folders = {}
+    for directory, dirs, files in os.walk(root):
+        path = Path(directory)
+        if "cwd" in dirs and any(name in files for name in ATTEMPT_MARKERS):
+            dirs.remove("cwd")
+        if any(marker in files for marker in markers):
+            folders.setdefault(path.resolve(), path)
+    return sorted(folders.values(), key=Path.as_posix)
 
 
 def _safe_exists(path: Path) -> bool:
@@ -140,11 +364,6 @@ def _find_worktree_roots(start: Path) -> tuple[Path, Path] | None:
             continue
         return candidate, common.parent
     return None
-
-
-def _find_worktree_main_root(start: Path) -> Path | None:
-    roots = _find_worktree_roots(start)
-    return roots[1] if roots is not None else None
 
 
 def find_project_root(start: Path) -> Path | None:
@@ -407,8 +626,11 @@ def validate_harness(harness: object) -> dict:
         raise ValueError("harness.command must be a non-empty list of strings")
     if not any("{prompt}" in t for t in command):
         raise ValueError("harness.command needs a {prompt} token")
-    if not isinstance(harness.get("skill_dir", DEFAULT_SKILL_DIR), str):
-        raise ValueError("harness.skill_dir must be a string")
+    skill_dir = harness.get("skill_dir", DEFAULT_SKILL_DIR)
+    if not isinstance(skill_dir, str) or not skill_dir.strip():
+        raise ValueError("harness.skill_dir must be a non-empty relative path")
+    if is_machine_path(skill_dir) or has_parent_escape(skill_dir):
+        raise ValueError(f"harness.skill_dir must be a relative workspace path without '..': {skill_dir!r}")
     env = harness.get("env", {})
     if not isinstance(env, dict) or not all(isinstance(v, str) for v in env.values()):
         raise ValueError('harness.env is a table of var = "value" ("" forwards the host value, "~" is the fresh HOME)')
@@ -418,7 +640,7 @@ def validate_harness(harness: object) -> dict:
 
 
 def resolve_harness(
-    project_root: Path | None, explicit: Path | None, name: str | None = None
+    project_root: Path | None, explicit: Path | None, name: str | None = None, *, core_scripts: Path | None = None
 ) -> tuple[dict | None, str]:
     """The harness table and where it came from; (None, why) when there is none.
 
@@ -432,8 +654,8 @@ def resolve_harness(
     if project_root is None:
         return None, "no project root"
     bmad_root = project_root
-    resolver = bmad_root / "_bmad" / "scripts" / "resolve_customization.py"
-    if not _safe_is_file(resolver):
+    resolver = (core_scripts or bmad_root / "_bmad" / "scripts") / "resolve_customization.py"
+    if core_scripts is None and not _safe_is_file(resolver):
         fallback_root = find_bmad_root(project_root)
         if fallback_root is not None:
             candidate = fallback_root / "_bmad" / "scripts" / "resolve_customization.py"
@@ -504,13 +726,34 @@ def build_argv(harness: Mapping, prompt: str, cwd: str) -> list[str]:
     return [PLACEHOLDER_RE.sub(lambda m: values[m.group(0)], str(t)) for t in harness["command"]]
 
 
-def build_case_env(harness: Mapping | None, home_dir: Path, host_env: Mapping[str, str]) -> dict[str, str]:
+def install_browser_blocker_shims(bin_dir: Path) -> Path | None:
+    """Create POSIX `open`/`xdg-open` no-op shims so headless subprocesses cannot launch OS browsers."""
+    if sys.platform == "win32":
+        return None
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    script = '#!/bin/sh\necho "bmad-eval clean-room blocked browser launcher: $0 $*" >&2\nexit 1\n'
+    for name in ("open", "xdg-open"):
+        shim = bin_dir / name
+        if not shim.exists():
+            shim.write_text(script, encoding="utf-8", newline="\n")
+            shim.chmod(0o755)
+    return bin_dir
+
+
+def build_case_env(
+    harness: Mapping | None,
+    home_dir: Path,
+    host_env: Mapping[str, str],
+    *,
+    blocker_bin: Path | None = None,
+) -> dict[str, str]:
     """The subprocess environment, built from scratch, never from os.environ.
 
     PATH, the fresh HOME (and USERPROFILE on Windows), then the harness's `env`: a value is set
     as given with "~" expanded to the fresh HOME; an empty value forwards the host's value when
     the host has one set non-empty, and is left out otherwise, since an empty credential would
-    override the CLI's own login.
+    override the CLI's own login. When `blocker_bin` is supplied, it is prepended to PATH so OS
+    browser launchers cannot fire from headless clean-room subprocesses.
     """
     env = {"PATH": host_env.get("PATH", ""), "HOME": str(home_dir)}
     if sys.platform == "win32":
@@ -524,6 +767,9 @@ def build_case_env(harness: Mapping | None, home_dir: Path, host_env: Mapping[st
                 env[str(name)] = host_env[str(name)]
         else:
             env[str(name)] = expand_home(str(value), home_dir)
+    if blocker_bin is not None:
+        existing_path = env.get("PATH", "")
+        env["PATH"] = f"{blocker_bin}{os.pathsep}{existing_path}" if existing_path else str(blocker_bin)
     return env
 
 
@@ -568,7 +814,14 @@ def make_home(harness: Mapping | None, room: Path) -> Path:
 
 
 def run_in_clean_room(
-    harness: Mapping, case_dir: Path, prompt: str, timeout: int, stage: Callable[[Path], None]
+    harness: Mapping,
+    case_dir: Path,
+    prompt: str,
+    timeout: int,
+    stage: Callable[[Path], None],
+    *,
+    turns=(),
+    prepare_turn=None,
 ) -> dict:
     """One harness run in a temporary room outside the project; the workspace comes back to case_dir/cwd.
 
@@ -584,42 +837,98 @@ def run_in_clean_room(
         cwd = room / "cwd"
         cwd.mkdir()
         stage(cwd)
-        # Drop GIT_DIR and the rest: a git hook exports them, and git init would rewrite that repository's config.
-        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        subprocess.run(["git", "init", "-q", str(cwd)], capture_output=True, env=git_env)
-        env = build_case_env(harness, make_home(harness, room), os.environ)
-        argv = build_argv(harness, prompt, str(cwd))
-        status, return_code, stdout, stderr = "ok", 0, b"", b""
-        start = time.time()
-        try:
-            proc = subprocess.run(
-                argv, capture_output=True, stdin=subprocess.DEVNULL, cwd=str(cwd), env=env, timeout=timeout
-            )
-            stdout, stderr, return_code = proc.stdout or b"", proc.stderr or b"", proc.returncode
-            if return_code != 0:
-                status = "error"
-        except FileNotFoundError as e:
-            status, return_code, stderr = "harness-missing", -1, f"command not found: {e}".encode()
-        except subprocess.TimeoutExpired as e:
-            status, return_code = "timeout", -1
-            stdout, stderr = e.stdout or b"", (e.stderr or b"") + f"\nTIMEOUT after {timeout}s".encode()
-        elapsed = time.time() - start
+        write_json(case_dir / "before.json", inventory(cwd))
+        outer = inventory(room / "_bmad")
+        # Drop GIT_DIR and host global/system git config: a git hook exports GIT_DIR and git init would rewrite it.
+        subprocess.run(["git", "init", "-q", str(cwd)], capture_output=True, env=git_clean_env())
+        blocker_bin = install_browser_blocker_shims(room / ".no-browser-bin")
+        history = []
+        receipts = []
+        outputs = []
+        errors = []
+        start = time.monotonic()
+        current_home = make_home(harness, room)
+        for index, turn in enumerate([{"input": prompt}, *turns]):
+            session = turn.get("session", "continue" if index else "initial")
+            if session == "fresh":
+                history.clear()
+                current_home = make_home(harness, room / f"session-{index}")
+            if prepare_turn and turn.get("install"):
+                prepare_turn(cwd, turn)
+            visible = turn["input"]
+            if history:
+                visible = (
+                    "Conversation so far (visible messages only)\n"
+                    + json.dumps(history, ensure_ascii=False)
+                    + "\n\nCurrent user request\n"
+                    + visible
+                )
+            env = build_case_env(harness, current_home, os.environ, blocker_bin=blocker_bin)
+            env.setdefault("BROWSER", "/usr/bin/false")
+            env.setdefault("NO_BROWSER", "1")
+            argv = build_argv(harness, visible, str(cwd))
+            status, return_code, stdout, stderr = "ok", 0, b"", b""
+            prior = inventory(cwd) if turns else {}
+            began = time.monotonic()
+            remaining = timeout - (began - start)
+            try:
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(argv, timeout)
+                proc = subprocess.run(
+                    argv, capture_output=True, stdin=subprocess.DEVNULL, cwd=str(cwd), env=env, timeout=remaining
+                )
+                stdout, stderr, return_code = proc.stdout or b"", proc.stderr or b"", proc.returncode
+                if return_code != 0:
+                    status = "error"
+            except FileNotFoundError as exc:
+                status, return_code, stderr = "harness-missing", -1, f"command not found: {exc}".encode()
+            except subprocess.TimeoutExpired as exc:
+                status, return_code = "timeout", -1
+                stdout, stderr = exc.stdout or b"", (exc.stderr or b"") + f"\nTIMEOUT after {timeout}s".encode()
+            outputs.append(stdout.decode("utf-8", errors="replace"))
+            errors.append(stderr.decode("utf-8", errors="replace"))
+            if turns:
+                summary = extract_transcript_text(outputs[-1])
+                after = inventory(cwd)
+                exchange = {"user": turn["input"], "assistant": summary["final_response"]}
+                history.append(exchange)
+                receipts.append(
+                    {
+                        **exchange,
+                        "session": session,
+                        "status": status,
+                        "elapsed_s": round(time.monotonic() - began, 3),
+                        "installed": turn.get("install", []),
+                        "changed": sorted(
+                            name for name in set(prior) | set(after) if prior.get(name) != after.get(name)
+                        ),
+                    }
+                )
+                write_json(case_dir / "turns.json", receipts)
+                (case_dir / f"turn-{index + 1}.jsonl").write_text(outputs[-1], encoding="utf-8", newline="\n")
+            if status != "ok":
+                break
+        elapsed = time.monotonic() - start
+        write_json(case_dir / "after.json", inventory(cwd))
+        outer_changed = inventory(room / "_bmad") != outer
         shutil.copytree(cwd, case_dir / "cwd", symlinks=True, ignore=shutil.ignore_patterns(".git"), dirs_exist_ok=True)
-    stdout_text = stdout.decode("utf-8", errors="replace")
-    stderr_text = stderr.decode("utf-8", errors="replace")
+    stdout_text = "\n".join(outputs)
+    stderr_text = "\n".join(errors)
     (case_dir / "transcript.jsonl").write_text(stdout_text, encoding="utf-8", newline="\n")
     (case_dir / "stderr.txt").write_text(stderr_text, encoding="utf-8", newline="\n")
     return {
         "status": status,
         "return_code": return_code,
+        "outer_changed": outer_changed,
+        "outputs": outputs,
         "elapsed_s": round(elapsed, 3),
         "stdout": stdout_text,
         "stderr": stderr_text,
     }
 
 
-def _git_clean_env() -> dict[str, str]:
-    # Drop GIT_DIR and host global/system git config so hooks/gpgsign cannot leak into baseline commits.
+def git_clean_env() -> dict[str, str]:
+    """Environment for isolated git commands: drops inherited GIT_* and disables global/system git config."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_CONFIG_GLOBAL"] = os.devnull
     env["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -641,22 +950,17 @@ def _run_git(args: list[str], *, env: dict[str, str]) -> subprocess.CompletedPro
     return proc
 
 
+# Track each affected path. A rename must report both the old path and the new file.
+_STATUS_ARGS = ("status", "--porcelain=v1", "-uall", "-z", "--ignored", "--no-renames")
+
+
 def _parse_git_status_z(raw: bytes) -> list[tuple[str, str]]:
-    """Parse `git status --porcelain -z` into `(xy, path)` entries."""
-    chunks = raw.split(b"\0")
-    entries: list[tuple[str, str]] = []
-    idx = 0
-    while idx < len(chunks):
-        chunk = chunks[idx]
-        idx += 1
-        if len(chunk) < 4:
-            continue
-        xy = chunk[:2].decode("ascii", errors="replace")
-        path_str = chunk[3:].decode("utf-8", errors="replace")
-        if "R" in xy or "C" in xy:
-            idx += 1
-        entries.append((xy, path_str))
-    return entries
+    """Each NUL-delimited record from _STATUS_ARGS contains one status and one path."""
+    return [
+        (chunk[:2].decode("ascii", errors="replace"), chunk[3:].decode("utf-8", errors="replace"))
+        for chunk in raw.split(b"\0")
+        if len(chunk) >= 4
+    ]
 
 
 class CleanRoomPool:
@@ -670,12 +974,14 @@ class CleanRoomPool:
         self._homes: dict[int, Path] = {}
         self._workspaces: dict[tuple[int, str], tuple[Path, str, frozenset[str]]] = {}
         self._uv_cache: Path | None = None
+        self._blocker_bin: Path | None = None
 
     def __enter__(self) -> CleanRoomPool:
         self._tmp = tempfile.TemporaryDirectory(prefix="bmad-eval-pool-", ignore_cleanup_errors=True)
         root = Path(self._tmp.name)
         self._uv_cache = root / ".uv-cache"
         self._uv_cache.mkdir(parents=True, exist_ok=True)
+        self._blocker_bin = install_browser_blocker_shims(root / ".no-browser-bin")
         for slot in range(self._workers):
             slot_root = root / f"slot-{slot}"
             slot_root.mkdir(parents=True, exist_ok=True)
@@ -700,7 +1006,7 @@ class CleanRoomPool:
             shutil.rmtree(cwd, ignore_errors=True)
         cwd.mkdir(parents=True, exist_ok=True)
         stage(cwd)
-        g_env = _git_clean_env()
+        g_env = git_clean_env()
         try:
             _run_git(["git", "init", "-q", str(cwd)], env=g_env)
             _run_git(_git_cmd(cwd, "config", "user.email", "eval@local"), env=g_env)
@@ -708,7 +1014,7 @@ class CleanRoomPool:
             _run_git(_git_cmd(cwd, "add", "-A"), env=g_env)
             _run_git(_git_cmd(cwd, "commit", "-qm", "baseline", "--allow-empty"), env=g_env)
             sha = _run_git(_git_cmd(cwd, "rev-parse", "HEAD"), env=g_env).stdout.decode("utf-8").strip()
-            st = _run_git(_git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"), env=g_env)
+            st = _run_git(_git_cmd(cwd, *_STATUS_ARGS), env=g_env)
             ignored = frozenset(p for xy, p in _parse_git_status_z(st.stdout) if xy == "!!")
         except Exception:
             shutil.rmtree(cwd, ignore_errors=True)
@@ -731,7 +1037,9 @@ class CleanRoomPool:
         slot = self._slots.get()
         try:
             cwd, baseline_sha, baseline_ignored = self._get_workspace(slot, fingerprint, stage)
-            env = build_case_env(self._harness, self._homes[slot], os.environ)
+            env = build_case_env(self._harness, self._homes[slot], os.environ, blocker_bin=self._blocker_bin)
+            env.setdefault("BROWSER", "/usr/bin/false")
+            env.setdefault("NO_BROWSER", "1")
             if self._uv_cache is not None:
                 env.setdefault("UV_CACHE_DIR", str(self._uv_cache))
             argv = build_argv(self._harness, prompt, str(cwd))
@@ -751,14 +1059,15 @@ class CleanRoomPool:
                 stdout, stderr = e.stdout or b"", (e.stderr or b"") + f"\nTIMEOUT after {timeout}s".encode()
             elapsed = time.time() - start
 
-            g_env = _git_clean_env()
+            g_env = git_clean_env()
             st = subprocess.run(
-                _git_cmd(cwd, "status", "--porcelain", "-uall", "-z", "--ignored"),
+                _git_cmd(cwd, *_STATUS_ARGS),
                 capture_output=True,
                 env=g_env,
             )
             head_proc = subprocess.run(_git_cmd(cwd, "rev-parse", "HEAD"), capture_output=True, env=g_env)
             mutations: list[str] = []
+            deletions: list[str] = []
             if st.returncode != 0 or head_proc.returncode != 0:
                 self._workspaces.pop((slot, fingerprint), None)
                 shutil.rmtree(cwd, ignore_errors=True)
@@ -779,8 +1088,16 @@ class CleanRoomPool:
                         for rel in mutations:
                             if rel.startswith("<"):
                                 continue
-                            src = cwd / rel
-                            if src.is_file():
+                            raw_src = cwd / rel
+                            if raw_src.is_symlink():
+                                continue
+                            try:
+                                src = contained(cwd, rel)
+                            except ValueError:
+                                continue
+                            if not src.exists():
+                                deletions.append(rel)
+                            elif src.is_file():
                                 target = contained(dest_cwd, rel)
                                 target.parent.mkdir(parents=True, exist_ok=True)
                                 shutil.copy2(src, target)
@@ -810,6 +1127,7 @@ class CleanRoomPool:
             "stdout": stdout_text,
             "stderr": stderr_text,
             "workspace_mutations": mutations,
+            "workspace_deletions": deletions,
         }
 
 
@@ -825,17 +1143,16 @@ def account_transcript(transcript_text: str) -> dict:
     output_tokens = 0
     total_steps = 0
     tool_calls: dict[str, int] = {}
+    cache = {}
+    cache_keys = ("cache_creation_input_tokens", "cache_read_input_tokens", "cached_input_tokens")
     found_usage = False
-    for raw in transcript_text.splitlines():
-        raw = raw.strip()
-        if not raw:
-            continue
-        try:
-            evt = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(evt, dict):
-            continue
+    for evt in _parse_transcript_events(transcript_text):
+        msg_usage = (evt.get("message") or {}).get("usage") if isinstance(evt.get("message"), dict) else None
+        for key in cache_keys:
+            if isinstance(msg_usage, dict) and key in msg_usage:
+                cache[key] = cache.get(key, 0) + int(msg_usage[key] or 0)
+            if isinstance(evt.get("usage"), dict) and key in evt["usage"]:
+                cache[key] = int(evt["usage"][key] or 0)
         if evt.get("type") == "assistant":
             total_steps += 1
             msg = evt.get("message", {})
@@ -858,10 +1175,20 @@ def account_transcript(transcript_text: str) -> dict:
                     found_usage = True
                     input_tokens += int(usage.get("input_tokens", 0) or 0)
                     output_tokens += int(usage.get("output_tokens", 0) or 0)
-            elif step_type == "tool" and state == "DONE":
+            elif step_type in ("tool", "subagent") and state == "DONE":
                 info = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
-                name = su.get("tool_name") or info.get("name") or "?"
+                name = su.get("tool_name") or info.get("name") or ("subagent" if step_type == "subagent" else "?")
                 tool_calls[str(name)] = tool_calls.get(str(name), 0) + 1
+        elif evt.get("type") == "item.completed" and isinstance(evt.get("item"), dict):
+            item = evt["item"]
+            item_type = item.get("type")
+            if item_type == "collab_tool_call":
+                name = item.get("tool") or "subagent"
+                tool_calls[name] = tool_calls.get(name, 0) + 1
+            elif item_type == "command_execution":
+                tool_calls["command_execution"] = tool_calls.get("command_execution", 0) + 1
+            elif item_type == "agent_message":
+                total_steps += 1
         elif isinstance(evt.get("usage"), dict):
             # A turn-level usage block is authoritative over the running sum.
             usage = evt["usage"]
@@ -873,13 +1200,505 @@ def account_transcript(transcript_text: str) -> dict:
         "output_tokens": output_tokens,
         "total_tokens": input_tokens + output_tokens,
         "tokens_reported": found_usage,
+        "cache_usage": cache,
         "total_steps": total_steps,
         "tool_calls": tool_calls,
         "total_tool_calls": sum(tool_calls.values()),
     }
 
 
+def account_turns(outputs: list[str]) -> dict:
+    rows = [account_transcript(turn) for turn in outputs]
+    totals = {
+        k: sum(row[k] for row in rows)
+        for k in ("input_tokens", "output_tokens", "total_tokens", "total_steps", "total_tool_calls")
+    }
+    totals["tokens_reported"] = all(row["tokens_reported"] for row in rows)
+    for k in ("tool_calls", "cache_usage"):
+        totals[k] = {name: sum(row[k].get(name, 0) for row in rows) for name in set().union(*(r[k] for r in rows))}
+    return totals
+
+
+def _parse_transcript_events(raw_text: str) -> list[dict]:
+    """Parse line-delimited JSON objects (or a single JSON object/list of objects) from transcript text."""
+    events: list[dict] = []
+    for line in raw_text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            evt = json.loads(s)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(evt, dict):
+            events.append(evt)
+    if events:
+        return events
+    stripped = raw_text.strip()
+    if stripped.startswith(("{", "[")):
+        try:
+            whole = json.loads(stripped)
+        except json.JSONDecodeError:
+            return []
+        if isinstance(whole, dict):
+            return [whole]
+        if isinstance(whole, list):
+            return [item for item in whole if isinstance(item, dict)]
+    return []
+
+
+def _extract_content_text_blocks(content: object) -> list[str]:
+    """Extract only text blocks from a message content payload (never tool_use, tool_result, or thinking)."""
+    if isinstance(content, str):
+        return [content] if content else []
+    if not isinstance(content, list):
+        return []
+    texts: list[str] = []
+    for item in content:
+        if not isinstance(item, dict):
+            continue
+        if item.get("type") in ("text", "output_text") and isinstance(item.get("text"), str):
+            texts.append(item["text"])
+    return texts
+
+
+def extract_assistant_text(raw_text: str) -> str:
+    """Return assistant-only output text for JSONL transcripts, or `raw_text` for plain text.
+
+    When `raw_text` parses as JSONL events (at least one JSON object line) or a single JSON object,
+    scans ONLY assistant output (assistant message text blocks, final result text, assistant text
+    deltas, and Codex `agent_message` items) — never `tool_result`, `user`, `tool_use` inputs,
+    thinking blocks, or raw file-read payloads. Falls back to `raw_text` only for plain text.
+    """
+    events = _parse_transcript_events(raw_text)
+    if not events:
+        return raw_text
+
+    chunks: list[str] = []
+    agy_step_deltas: dict[object, list[str]] = {}
+    agy_anon_buf: list[str] = []
+    gemini_delta_buf: list[str] = []
+    stream_delta_buf: list[str] = []
+
+    def _flush(buf: list[str]) -> None:
+        if buf:
+            chunks.append("".join(buf))
+            buf.clear()
+
+    for evt in events:
+        evt_event = evt.get("event")
+        evt_type = evt.get("type")
+
+        # Agy stream-json (`{"event": "step_update", ...}` / `{"event": "result", ...}`)
+        if evt_event == "step_update" and isinstance(evt.get("step_update"), dict):
+            _flush(gemini_delta_buf)
+            _flush(stream_delta_buf)
+            su = evt["step_update"]
+            if su.get("step_type") == "agent_response":
+                delta = su.get("text_delta")
+                if isinstance(delta, str):
+                    si = su.get("step_index")
+                    if si is not None:
+                        agy_step_deltas.setdefault(si, []).append(delta)
+                    else:
+                        agy_anon_buf.append(delta)
+                if isinstance(su.get("text"), str):
+                    chunks.append(su["text"])
+                if "content" in su:
+                    chunks.extend(_extract_content_text_blocks(su.get("content")))
+            else:
+                _flush(agy_anon_buf)
+            continue
+
+        if evt_event == "result" and isinstance(evt.get("result"), dict):
+            _flush(agy_anon_buf)
+            _flush(gemini_delta_buf)
+            _flush(stream_delta_buf)
+            res_obj = evt["result"]
+            for key in ("response", "text"):
+                val = res_obj.get(key)
+                if isinstance(val, str) and val:
+                    chunks.append(val)
+            continue
+
+        _flush(agy_anon_buf)
+
+        # Gemini CLI stream-json (`{"type": "message", "role": "assistant"|"model", ...}`)
+        if evt_type == "message":
+            _flush(stream_delta_buf)
+            if evt.get("role") in ("assistant", "model"):
+                if evt.get("delta") is True and isinstance(evt.get("content"), str):
+                    gemini_delta_buf.append(evt["content"])
+                else:
+                    _flush(gemini_delta_buf)
+                    chunks.extend(_extract_content_text_blocks(evt.get("content")))
+                    if isinstance(evt.get("text"), str):
+                        chunks.append(evt["text"])
+            else:
+                _flush(gemini_delta_buf)
+            continue
+
+        _flush(gemini_delta_buf)
+
+        # Claude Code / Cursor stream-json (`{"type": "assistant", ...}`, `{"type": "result", ...}`)
+        if evt_type == "assistant":
+            _flush(stream_delta_buf)
+            msg = evt.get("message")
+            if isinstance(msg, dict):
+                chunks.extend(_extract_content_text_blocks(msg.get("content")))
+            elif "content" in evt:
+                chunks.extend(_extract_content_text_blocks(evt.get("content")))
+            elif isinstance(evt.get("text"), str):
+                chunks.append(evt["text"])
+            continue
+
+        if evt_type == "result":
+            _flush(stream_delta_buf)
+            res = evt.get("result")
+            if isinstance(res, str) and res:
+                chunks.append(res)
+            elif isinstance(res, dict):
+                for key in ("response", "text"):
+                    val = res.get(key)
+                    if isinstance(val, str) and val:
+                        chunks.append(val)
+            elif isinstance(evt.get("response"), str) and evt["response"]:
+                chunks.append(evt["response"])
+            continue
+
+        # Anthropic SSE partial streaming (`claude --include-partial-messages`)
+        if evt_type == "stream_event" and isinstance(evt.get("event"), dict):
+            inner = evt["event"]
+            itype = inner.get("type")
+            if itype == "content_block_delta":
+                delta = inner.get("delta")
+                if isinstance(delta, dict) and delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+                    stream_delta_buf.append(delta["text"])
+            elif itype == "content_block_start":
+                cb = inner.get("content_block")
+                if isinstance(cb, dict) and cb.get("type") == "text" and isinstance(cb.get("text"), str):
+                    stream_delta_buf.append(cb["text"])
+            elif itype in ("content_block_stop", "message_stop"):
+                _flush(stream_delta_buf)
+            continue
+
+        # OpenAI Responses / Codex streaming deltas
+        if evt_type == "response.output_text.delta" and isinstance(evt.get("delta"), str):
+            stream_delta_buf.append(evt["delta"])
+            continue
+
+        if evt_type == "response.output_text.done" and isinstance(evt.get("text"), str):
+            _flush(stream_delta_buf)
+            chunks.append(evt["text"])
+            continue
+
+        _flush(stream_delta_buf)
+
+        # Codex CLI (`codex exec --json`): `{"type": "item.completed", "item": {"type": "agent_message", ...}}`
+        if evt_type in ("item.completed", "item.updated", "item.started") and isinstance(evt.get("item"), dict):
+            item = evt["item"]
+            item_type = item.get("type")
+            if item_type == "agent_message" or (item_type == "message" and item.get("role") == "assistant"):
+                if isinstance(item.get("text"), str):
+                    chunks.append(item["text"])
+                if "content" in item:
+                    chunks.extend(_extract_content_text_blocks(item.get("content")))
+            continue
+
+        # Minimal generic JSONL object `{"text": "..."}` with no event/type/tool metadata
+        if (
+            evt_event is None
+            and evt_type is None
+            and evt.get("role") in (None, "assistant", "model")
+            and not any(k in evt for k in ("tool_use_id", "tool_name", "tool_info", "tool_result"))
+            and isinstance(evt.get("text"), str)
+        ):
+            chunks.append(evt["text"])
+
+    _flush(agy_anon_buf)
+    _flush(gemini_delta_buf)
+    _flush(stream_delta_buf)
+    for parts in agy_step_deltas.values():
+        if parts:
+            chunks.append("".join(parts))
+
+    return "\n".join(chunks)
+
+
+def detect_load(output: str, token: str) -> bool:
+    """Did a synthetic skill load? Checks for its canary token in assistant output only."""
+    if not token:
+        return False
+    return token in extract_assistant_text(output)
+
+
+def extract_transcript_text(raw_text: str, max_tool_output_chars: int = 20000) -> dict[str, object]:
+    """Distill raw transcript text (step_update JSONL, stream-json, Gemini, SSE, Codex, single JSON, or plain text)."""
+    parsed_events = _parse_transcript_events(raw_text)
+    if not parsed_events:
+        return {
+            "final_response": raw_text.strip(),
+            "tool_calls": [],
+            "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+        }
+
+    tool_calls: list[dict[str, object]] = []
+    text_deltas: list[str] = []
+    claude_texts: list[str] = []
+    codex_texts: list[str] = []
+    codex_finals: list[str] = []
+    saw_commentary = False
+    gemini_texts: list[str] = []
+    gemini_delta_buf: list[str] = []
+    stream_texts: list[str] = []
+    stream_delta_buf: list[str] = []
+    openai_done_texts: list[str] = []
+    result_response = ""
+    input_tokens = 0
+    output_tokens = 0
+    tool_results: dict[str, str] = {}
+
+    def _flush_into(buf: list[str], dest: list[str]) -> None:
+        if buf:
+            dest.append("".join(buf))
+            buf.clear()
+
+    for evt in parsed_events:
+        if evt.get("type") == "user":
+            msg = evt.get("message") if isinstance(evt.get("message"), dict) else {}
+            for item in msg.get("content", []) if isinstance(msg.get("content"), list) else []:
+                if isinstance(item, dict) and item.get("type") == "tool_result":
+                    tid = str(item.get("tool_use_id") or "")
+                    content = item.get("content")
+                    if isinstance(content, list):
+                        joined = "\n".join(str(c.get("text", "")) for c in content if isinstance(c, dict))
+                    else:
+                        joined = str(content or "")
+                    if tid:
+                        tool_results[tid] = joined
+
+    def _preview(text: str) -> str:
+        if len(text) <= max_tool_output_chars:
+            return text
+        return text[:max_tool_output_chars] + "\n... [truncated]"
+
+    for evt in parsed_events:
+        evt_event = evt.get("event")
+        evt_type = evt.get("type")
+
+        if evt_event == "step_update" and isinstance(evt.get("step_update"), dict):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            _flush_into(stream_delta_buf, stream_texts)
+            su = evt["step_update"]
+            step_type, state = su.get("step_type"), su.get("state")
+            if step_type == "agent_response":
+                if isinstance(su.get("text_delta"), str):
+                    text_deltas.append(su["text_delta"])
+                if isinstance(su.get("text"), str):
+                    text_deltas.append(su["text"])
+                if "content" in su:
+                    text_deltas.extend(_extract_content_text_blocks(su.get("content")))
+                if state == "DONE" and isinstance(su.get("usage"), dict):
+                    input_tokens += int(su["usage"].get("input_tokens", 0) or 0)
+                    output_tokens += int(su["usage"].get("output_tokens", 0) or 0)
+            elif step_type in ("tool", "subagent") and state == "DONE":
+                info = su.get("tool_info") if isinstance(su.get("tool_info"), dict) else {}
+                name = str(su.get("tool_name") or info.get("name") or ("subagent" if step_type == "subagent" else "?"))
+                params = info.get("parameters") if isinstance(info.get("parameters"), dict) else {}
+                output = str(info.get("output") or "")
+                tool_calls.append(
+                    {
+                        "index": len(tool_calls) + 1,
+                        "name": name,
+                        "parameters": params,
+                        "output_preview": _preview(output),
+                    }
+                )
+        elif evt_event == "result" and isinstance(evt.get("result"), dict):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            _flush_into(stream_delta_buf, stream_texts)
+            res_obj = evt["result"]
+            for key in ("response", "text"):
+                val = res_obj.get(key)
+                if isinstance(val, str) and val.strip():
+                    result_response = val
+                    break
+            if isinstance(evt.get("usage"), dict):
+                u = evt["usage"]
+                input_tokens = int(u.get("input_tokens", input_tokens) or input_tokens)
+                output_tokens = int(u.get("output_tokens", output_tokens) or output_tokens)
+        elif evt_type == "message":
+            _flush_into(stream_delta_buf, stream_texts)
+            if evt.get("role") in ("assistant", "model"):
+                if evt.get("delta") is True and isinstance(evt.get("content"), str):
+                    gemini_delta_buf.append(evt["content"])
+                else:
+                    _flush_into(gemini_delta_buf, gemini_texts)
+                    gemini_texts.extend(_extract_content_text_blocks(evt.get("content")))
+                    if isinstance(evt.get("text"), str):
+                        gemini_texts.append(evt["text"])
+            else:
+                _flush_into(gemini_delta_buf, gemini_texts)
+        elif evt_type == "assistant" and isinstance(evt.get("message"), dict):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            _flush_into(stream_delta_buf, stream_texts)
+            msg = evt["message"]
+            usage = msg.get("usage")
+            if isinstance(usage, dict):
+                input_tokens += int(usage.get("input_tokens", 0) or 0)
+                output_tokens += int(usage.get("output_tokens", 0) or 0)
+            for item in msg.get("content", []) if isinstance(msg.get("content"), list) else []:
+                if not isinstance(item, dict):
+                    continue
+                if item.get("type") == "text" and isinstance(item.get("text"), str):
+                    claude_texts.append(item["text"])
+                elif item.get("type") == "tool_use":
+                    tid = str(item.get("id") or "")
+                    output = tool_results.get(tid, "")
+                    tool_calls.append(
+                        {
+                            "index": len(tool_calls) + 1,
+                            "name": str(item.get("name") or "?"),
+                            "parameters": item.get("input") if isinstance(item.get("input"), dict) else {},
+                            "output_preview": _preview(output),
+                        }
+                    )
+        elif evt_type == "result":
+            _flush_into(gemini_delta_buf, gemini_texts)
+            _flush_into(stream_delta_buf, stream_texts)
+            res = evt.get("result")
+            if isinstance(res, str) and res.strip():
+                result_response = res
+            elif isinstance(res, dict):
+                for key in ("response", "text"):
+                    val = res.get(key)
+                    if isinstance(val, str) and val.strip():
+                        result_response = val
+                        break
+            elif isinstance(evt.get("response"), str) and evt["response"].strip():
+                result_response = evt["response"]
+            if isinstance(evt.get("usage"), dict):
+                u = evt["usage"]
+                input_tokens = int(u.get("input_tokens", input_tokens) or input_tokens)
+                output_tokens = int(u.get("output_tokens", output_tokens) or output_tokens)
+        elif evt_type == "stream_event" and isinstance(evt.get("event"), dict):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            inner = evt["event"]
+            itype = inner.get("type")
+            if itype == "content_block_delta":
+                delta = inner.get("delta")
+                if isinstance(delta, dict) and delta.get("type") == "text_delta" and isinstance(delta.get("text"), str):
+                    stream_delta_buf.append(delta["text"])
+            elif itype == "content_block_start":
+                cb = inner.get("content_block")
+                if isinstance(cb, dict) and cb.get("type") == "text" and isinstance(cb.get("text"), str):
+                    stream_delta_buf.append(cb["text"])
+            elif itype in ("content_block_stop", "message_stop"):
+                _flush_into(stream_delta_buf, stream_texts)
+        elif evt_type == "response.output_text.delta" and isinstance(evt.get("delta"), str):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            stream_delta_buf.append(evt["delta"])
+        elif evt_type == "response.output_text.done" and isinstance(evt.get("text"), str):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            stream_delta_buf.clear()
+            openai_done_texts.append(evt["text"])
+        elif evt_type == "item.completed" and isinstance(evt.get("item"), dict):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            _flush_into(stream_delta_buf, stream_texts)
+            item = evt["item"]
+            if item.get("type") == "agent_message":
+                # Progress is visible in the raw log but is not the answer to grade or replay.
+                if item.get("phase") == "commentary":
+                    saw_commentary = True
+                    continue
+                dest = codex_finals if item.get("phase") == "final_answer" else codex_texts
+                if isinstance(item.get("text"), str):
+                    dest.append(item["text"])
+                if "content" in item:
+                    dest.extend(_extract_content_text_blocks(item.get("content")))
+            elif item.get("type") == "collab_tool_call":
+                tool_calls.append(
+                    {
+                        "index": len(tool_calls) + 1,
+                        "name": item.get("tool") or "subagent",
+                        "parameters": {},
+                        "output_preview": _preview(str(item.get("status", ""))),
+                    }
+                )
+            elif item.get("type") == "command_execution":
+                tool_calls.append(
+                    {
+                        "index": len(tool_calls) + 1,
+                        "name": "command_execution",
+                        "parameters": {"command": str(item.get("command") or "")},
+                        "output_preview": _preview(str(item.get("aggregated_output") or "")),
+                    }
+                )
+        elif evt_type == "turn.completed" and isinstance(evt.get("usage"), dict):
+            _flush_into(gemini_delta_buf, gemini_texts)
+            _flush_into(stream_delta_buf, stream_texts)
+            u = evt["usage"]
+            input_tokens = int(u.get("input_tokens", input_tokens) or input_tokens)
+            output_tokens = int(u.get("output_tokens", output_tokens) or output_tokens)
+        else:
+            _flush_into(gemini_delta_buf, gemini_texts)
+            _flush_into(stream_delta_buf, stream_texts)
+
+    _flush_into(gemini_delta_buf, gemini_texts)
+    _flush_into(stream_delta_buf, stream_texts)
+
+    final_response = (
+        result_response
+        or "".join(text_deltas)
+        or "\n\n".join(claude_texts)
+        or "\n\n".join(codex_finals or codex_texts)
+        or "\n\n".join(gemini_texts)
+        or "\n\n".join(openai_done_texts)
+        or "\n\n".join(stream_texts)
+    ).strip()
+    if not final_response and not saw_commentary:
+        final_response = extract_assistant_text(raw_text).strip()
+    if not final_response and not tool_calls and not any("type" in e or "event" in e for e in parsed_events):
+        final_response = raw_text.strip()
+    return {
+        "final_response": final_response,
+        "tool_calls": tool_calls,
+        "usage": {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": input_tokens + output_tokens,
+        },
+    }
+
+
+def extract_transcript_summary(transcript_path: Path, max_tool_output_chars: int = 20000) -> dict[str, object]:
+    """Read and distill a `transcript.jsonl` file."""
+    if not transcript_path.is_file():
+        return {
+            "final_response": "",
+            "tool_calls": [],
+            "usage": {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
+        }
+    raw_text = transcript_path.read_text(encoding="utf-8-sig", errors="replace")
+    summary = extract_transcript_text(raw_text, max_tool_output_chars=max_tool_output_chars)
+    turns = transcript_path.parent / "turns.json"
+    if turns.is_file():
+        summary["turns"] = read_json(turns)
+        summary["final_response"] = summary["turns"][-1]["assistant"]
+    return summary
+
+
 # --- containment and run folders ----------------------------------------------
+
+
+def is_machine_path(path: str) -> bool:
+    """True when `path` is absolute, home-relative, UNC, or drive-prefixed (machine-specific)."""
+    return path.startswith(("~", "/", "\\")) or bool(Path(path).anchor) or bool(re.match(r"^[A-Za-z]:", path))
+
+
+def has_parent_escape(path: str) -> bool:
+    """True when `path` contains a `..` traversal component (under POSIX or Windows separators)."""
+    return ".." in Path(path).parts or ".." in PurePosixPath(path).parts or ".." in PureWindowsPath(path).parts
 
 
 def safe_name(value: object) -> str:

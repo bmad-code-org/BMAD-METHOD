@@ -21,7 +21,7 @@ Invoke `/bmad-walkthrough` (or ask [Amelia](../agents/amelia-dev.md) for a walkt
 
 ## How It Runs
 
-1. During orientation, it reads the target alongside any linked result receipt, spec, legacy build plan, PR description, and commit messages so it explains why the change exists before moving into code.
+1. During orientation, it reads the target alongside any linked result file, spec, legacy build plan, PR description, and commit messages so it explains why the change exists before moving into code.
 2. It writes a structured review narrative grouped by concern (intent, broad strokes, logical slices, then peripheral edits) rather than dumping files alphabetically, placing an append-only review log beside it inside `walkthrough-<slug>/` in your active initiative folder (or your output folder when no initiative is active).
 3. It presents one interactive block at a time with a clickable link into the narrative and suggests one to three helpful moves for that block, waiting until you are ready to move on.
 

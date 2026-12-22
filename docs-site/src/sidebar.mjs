@@ -86,6 +86,10 @@ export const SIDEBAR = [
         label: 'Clarify the Idea',
         slug: 'clarify/clarify-the-idea',
       },
+      {
+        label: 'Advanced Elicitation',
+        slug: 'clarify/advanced-elicitation',
+      },
     ],
   },
   {

@@ -6,15 +6,19 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-eval/scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import eval_common  # noqa: E402
+import run_evals  # noqa: E402
 
 RUNNER = SCRIPTS_DIR / "run_evals.py"
 FAKE = Path(__file__).resolve().parent / "fake_harness.py"
+RESOLVER = Path(__file__).resolve().parents[3] / "skills/core-tools/bmad/scripts"
 
 
 def write(path: Path, text: str) -> None:
@@ -63,7 +67,7 @@ def run(*args: str, host_home: Path | None = None) -> subprocess.CompletedProces
         (host_home / ".fake").mkdir(parents=True, exist_ok=True)
         (host_home / ".fake" / "auth.json").write_text("{}", encoding="utf-8")
         env.update(HOME=str(host_home), USERPROFILE=str(host_home))
-    return subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, str(RUNNER), *args], capture_output=True, encoding="utf-8", env=env)
 
 
 class RunEvalsTest(unittest.TestCase):
@@ -126,24 +130,53 @@ class RunEvalsTest(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("name: greet", (skill / "SKILL.md").read_text())
 
+    def test_nested_output_patterns_only_allow_new_files_under_the_prefix(self):
+        changes = eval_common.unexpected_changes
+        pattern = ["reports/*/**"]
+        self.assertEqual(changes({}, {"reports/release/sub/answer.md": "new"}, pattern), [])
+        self.assertEqual(changes({}, {"reports/release/answer.md": "new"}, pattern), [])
+        for name in ("elsewhere/release/answer.md", "_bmad/release/answer.md", "reports/answer.md"):
+            self.assertEqual(changes({}, {name: "new"}, pattern), [name])
+        path = "reports/release/answer.md"
+        self.assertEqual(changes({path: "before"}, {path: "after"}, pattern), [path])
+
     def test_fixture_escaping_the_workspace_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             skill, cases, harness = make_project(root)
             write(root / "secret.txt", "s\n")
-            write(cases, json.dumps([{"id": "f", "input": "hello", "rubric": ["x"], "files": ["../../secret.txt"]}]))
             out = root / "out"
+            for files in (["../../secret.txt"], [{"from": "../../secret.txt", "to": "safe.txt"}]):
+                write(cases, json.dumps([{"id": "f", "input": "hello", "rubric": ["x"], "files": files}]))
+                res = run(
+                    "--cases", str(cases), "--skill-path", str(skill), "--output-dir", str(out),
+                    "--project-root", str(root / "evals" / "deep"), "--harness", str(harness), "--quiet",
+                )  # fmt: skip
+                self.assertEqual(res.returncode, 2, files)
+                self.assertIn("..", res.stderr)
+                self.assertFalse(out.exists())
+            # Defense-in-depth: stage_fixtures still rejects destination traversal directly.
+            with self.assertRaisesRegex(ValueError, "escapes"):
+                run_evals.stage_fixtures([(root / "secret.txt", "../../escape.txt")], root / "cwd")
+
+    def test_runs_zero_and_malformed_cases_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill, cases, harness = make_project(root)
             res = run(
-                "--cases", str(cases), "--skill-path", str(skill), "--output-dir", str(out),
-                "--project-root", str(root / "evals" / "deep"), "--harness", str(harness), "--quiet",
+                "--cases", str(cases), "--skill-path", str(skill), "--output-dir", str(root / "out"),
+                "--project-root", str(root), "--harness", str(harness), "--runs", "0", "--quiet",
             )  # fmt: skip
-            self.assertEqual(res.returncode, 1)
-            summary = json.loads(res.stdout)
-            self.assertEqual(summary["results"][0]["status"], "error")
-            self.assertIn("escapes", summary["results"][0]["reason"])
-            # nothing landed above the case's cwd
-            run_dir = Path(summary["run_dir"])
-            self.assertEqual(sorted(p.name for p in run_dir.iterdir()), ["execution-summary.json", "run.json", "skill"])
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("at least 1", res.stderr)
+
+            write(cases, "{not valid json")
+            res_bad = run(
+                "--cases", str(cases), "--skill-path", str(skill), "--output-dir", str(root / "out"),
+                "--project-root", str(root), "--harness", str(harness), "--quiet",
+            )  # fmt: skip
+            self.assertEqual(res_bad.returncode, 2)
+            self.assertIn("invalid cases file", res_bad.stderr)
 
     def test_failures_exit_nonzero(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -367,11 +400,14 @@ class RunEvalsTest(unittest.TestCase):
     def test_run_folders_never_collide(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            a_id, a_dir = eval_common.make_run_dir(out, "x")
-            b_id, b_dir = eval_common.make_run_dir(out, "x")
+            fixed_now = datetime(2026, 12, 20, 5, 0, 0)
+            with mock.patch.object(eval_common, "datetime") as mock_dt:
+                mock_dt.now.return_value = fixed_now
+                a_id, a_dir = eval_common.make_run_dir(out, "x")
+                b_id, b_dir = eval_common.make_run_dir(out, "x")
             self.assertNotEqual(a_dir, b_dir)
             self.assertTrue(a_dir.is_dir() and b_dir.is_dir())
-            self.assertTrue(b_id.startswith(a_id))
+            self.assertEqual(b_id, f"{a_id}-2")
 
     def test_eval_results_folder_ignores_itself(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -486,6 +522,180 @@ class RunEvalsTest(unittest.TestCase):
             self.assertEqual(d1["cwd"], d2["cwd"])
             self.assertNotEqual(d2["cwd"], d3["cwd"])
             self.assertFalse(d2["had_dirty"])
+
+    def test_resume_skips_ok_trials_and_reruns_failed_and_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            calls_log = root / "calls.jsonl"
+            flaky_flag = root / "fail_once.flag"
+            write(flaky_flag, "1")
+            spy = root / "resume_spy.py"
+            write(
+                spy,
+                (
+                    "import json, pathlib, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    f"log = pathlib.Path({str(calls_log)!r})\n"
+                    f"flag = pathlib.Path({str(flaky_flag)!r})\n"
+                    "with log.open('a', encoding='utf-8') as fh:\n"
+                    "    fh.write(json.dumps({'prompt': prompt}) + '\\n')\n"
+                    "if 'flaky' in prompt and flag.is_file():\n"
+                    "    flag.unlink()\n"
+                    "    (pathlib.Path.cwd() / 'stale.txt').write_text('stale', encoding='utf-8')\n"
+                    "    print('transient error', file=sys.stderr)\n"
+                    "    sys.exit(1)\n"
+                    "(pathlib.Path.cwd() / 'fresh.txt').write_text('ok:' + prompt, encoding='utf-8')\n"
+                    "print(json.dumps({'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'ok'}]}}))\n"
+                    "print(json.dumps({'type': 'result', 'usage': {'input_tokens': 5, 'output_tokens': 5}}))\n"
+                ),
+            )
+            skill, cases, harness = make_project(root, command=[sys.executable, str(spy), "{prompt}"])
+            write(
+                cases,
+                json.dumps(
+                    [
+                        {"id": "ok-case", "input": "stable", "rubric": ["x"]},
+                        {"id": "flaky-case", "input": "flaky", "rubric": ["x"]},
+                    ]
+                ),
+            )
+            res1 = run(
+                "--cases", str(cases), "--skill-path", str(skill), "--output-dir", str(root / "out"),
+                "--project-root", str(root), "--harness", str(harness), "--workers", "1", "--quiet",
+            )  # fmt: skip
+            self.assertEqual(res1.returncode, 1)
+            sum1 = json.loads(res1.stdout)
+            run_dir = Path(sum1["run_dir"])
+            self.assertEqual((sum1["executed"], sum1["failures"]), (1, 1))
+            ok_timing_before = (run_dir / "skill" / "ok-case" / "timing.json").read_text(encoding="utf-8")
+            self.assertTrue((run_dir / "skill" / "flaky-case" / "cwd" / "stale.txt").is_file())
+
+            # Resume using ONLY --resume (inferring --cases/--skill-path/--mode/--runs from run.json)
+            res2 = run("--resume", str(run_dir), "--project-root", str(root), "--harness", str(harness), "--quiet")
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            sum2 = json.loads(res2.stdout)
+            self.assertEqual(sum2["run_dir"], str(run_dir))
+            self.assertTrue(sum2["resumed"])
+            self.assertEqual((sum2["total"], sum2["executed"], sum2["failures"]), (2, 2, 0))
+            self.assertEqual((sum2["preserved"], sum2["rerun"]), (1, 1))
+            # ok-case was never touched again; flaky-case cleaned stale.txt and succeeded
+            self.assertEqual(
+                (run_dir / "skill" / "ok-case" / "timing.json").read_text(encoding="utf-8"), ok_timing_before
+            )
+            self.assertFalse((run_dir / "skill" / "flaky-case" / "cwd" / "stale.txt").exists())
+            self.assertTrue((run_dir / "skill" / "flaky-case" / "cwd" / "fresh.txt").is_file())
+            calls = [json.loads(ln)["prompt"] for ln in calls_log.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(calls.count("stable"), 1, "ok-case must not be rerun on --resume")
+            self.assertEqual(calls.count("flaky"), 2, "flaky-case should run once initially and once on --resume")
+
+            # execution-summary.json on disk reflects both preserved and rerun trials
+            disk_summary = json.loads((run_dir / "execution-summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(disk_summary["executed"], 2)
+            self.assertEqual(len(disk_summary["results"]), 2)
+
+    def test_resume_multi_run_reruns_only_failed_attempt_and_missing_dir_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill, cases, harness = make_project(root)
+            write(cases, json.dumps([{"id": "c1", "input": "hello", "rubric": ["x"]}]))
+            res1 = run(
+                "--cases", str(cases), "--skill-path", str(skill), "--output-dir", str(root / "out"),
+                "--project-root", str(root), "--harness", str(harness), "--runs", "2", "--quiet",
+            )  # fmt: skip
+            self.assertEqual(res1.returncode, 0, res1.stderr)
+            run_dir = Path(json.loads(res1.stdout)["run_dir"])
+            run1_before = (run_dir / "skill" / "c1" / "run-1" / "timing.json").read_text(encoding="utf-8")
+            # Simulate run-2 timing out
+            write(
+                run_dir / "skill" / "c1" / "run-2" / "timing.json",
+                json.dumps({"case_id": "c1", "config": "skill", "status": "timeout"}),
+            )
+            res2 = run("--resume", str(run_dir), "--project-root", str(root), "--harness", str(harness), "--quiet")
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            sum2 = json.loads(res2.stdout)
+            self.assertEqual((sum2["preserved"], sum2["rerun"], sum2["executed"]), (1, 1, 2))
+            self.assertEqual(
+                (run_dir / "skill" / "c1" / "run-1" / "timing.json").read_text(encoding="utf-8"), run1_before
+            )
+            t2 = json.loads((run_dir / "skill" / "c1" / "run-2" / "timing.json").read_text(encoding="utf-8"))
+            self.assertEqual(t2["status"], "ok")
+
+            # Missing --resume directory exits 2
+            bad = run("--resume", str(root / "does-not-exist"), "--harness", str(harness), "--quiet")
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn("resume directory not found", bad.stderr)
+
+    def test_resume_deletes_stale_grading_and_preserves_harness_name_and_case_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = root / "project"
+            (project / "_bmad" / "scripts").mkdir(parents=True)
+            for name in ("resolve_customization.py", "config_utils.py"):
+                (project / "_bmad" / "scripts" / name).write_bytes((RESOLVER / name).read_bytes())
+
+            flaky_flag = root / "fail_once.flag"
+            write(flaky_flag, "1")
+            named_spy = root / "named_spy.py"
+            write(
+                named_spy,
+                (
+                    "import json, pathlib, sys\n"
+                    "prompt = sys.argv[1]\n"
+                    f"flag = pathlib.Path({str(flaky_flag)!r})\n"
+                    "if 'flaky' in prompt and flag.is_file():\n"
+                    "    flag.unlink()\n"
+                    "    sys.exit(1)\n"
+                    "print(json.dumps({'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'NAMED:' + prompt}]}}))\n"
+                ),
+            )
+            default_cmd = json.dumps([sys.executable, "-c", "import sys; sys.exit(9)", "{prompt}"])
+            named_cmd = json.dumps([sys.executable, str(named_spy), "{prompt}"])
+            write(
+                project / "_bmad" / "custom" / "bmad-eval.user.toml",
+                f"[workflow.harness]\ncommand = {default_cmd}\n\n"
+                f'[workflow.harnesses.named]\ncommand = {named_cmd}\nskill_dir = ".custom/skills"\n',
+            )
+            skill = project / "skills" / "greet"
+            write(skill / "SKILL.md", "---\nname: greet\ndescription: Greets. Use when greeting.\n---\nHi.\n")
+            cases = project / "evals" / "cases.json"
+            write(
+                cases,
+                json.dumps(
+                    [
+                        {"id": "ok-case", "input": "stable", "rubric": ["x"]},
+                        {"id": "flaky-case", "input": "flaky", "rubric": ["x"]},
+                        {"id": "unselected-case", "input": "never", "rubric": ["x"]},
+                    ]
+                ),
+            )
+
+            res1 = run(
+                "--cases", str(cases), "--skill-path", str(skill), "--output-dir", str(root / "out"),
+                "--project-root", str(project), "--harness-name", "named",
+                "--case-ids", "ok-case,flaky-case", "--workers", "1", "--quiet",
+            )  # fmt: skip
+            self.assertEqual(res1.returncode, 1)
+            run_dir = Path(json.loads(res1.stdout)["run_dir"])
+            run_meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+            self.assertEqual(run_meta["skill_dir"], ".custom/skills")
+            self.assertEqual(run_meta["harness_name"], "named")
+            self.assertEqual(run_meta["case_ids"], ["ok-case", "flaky-case"])
+
+            # Plant grading.json on both ok-case (preserved) and flaky-case (stale from failed attempt).
+            ok_grading = run_dir / "skill" / "ok-case" / "grading.json"
+            stale_grading = run_dir / "skill" / "flaky-case" / "grading.json"
+            write(ok_grading, json.dumps({"case_id": "ok-case", "expectations": []}))
+            write(stale_grading, json.dumps({"case_id": "flaky-case", "expectations": []}))
+
+            # Resume without --harness-name or --case-ids: must restore both from run.json and purge stale grading.
+            res2 = run("--resume", str(run_dir), "--project-root", str(project), "--workers", "1", "--quiet")
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            sum2 = json.loads(res2.stdout)
+            self.assertEqual(sum2["harness"], "customization workflow.harnesses.named")
+            self.assertEqual((sum2["total"], sum2["preserved"], sum2["rerun"]), (2, 1, 1))
+            self.assertTrue(ok_grading.is_file(), "preserved ok attempt keeps its grading.json")
+            self.assertFalse(stale_grading.exists(), "rerun failed attempt deletes stale grading.json")
+            self.assertFalse((run_dir / "skill" / "unselected-case").exists(), "case_ids filter preserved on --resume")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,8 @@ sidebar:
 
 Use this page to see every skill and agent a BMad installation provides and how to start each one. Practical usage guides are linked from each table below.
 
+The BMad Agent uses 👑. Other speakers use a personal icon, followed by the active workflow icon when paired. Chat replies and progress updates carry these markers. Files, quotations, headless results and exact outputs stay clean. You can [change or hide the icons](../customize/customize-bmad.md#change-or-hide-chat-icons).
+
 ## What a Skill Is
 
 A skill is a named capability installed into your AI coding tool with `npx skills add` and configured with `bmad setup`. Type its name in chat (such as `bmad`, or prefixed with `/` or `$` depending on your tool) and the tool loads it.
@@ -66,7 +68,7 @@ The BMad Method module ships six named agents:
 | [Sofia, Product Owner](../agents/sofia-po.md) | `bmad-agent-po` | Distill inputs into tickets, slice programs, initiatives, and epics into stories, track what is ready next, handle mid-flight changes, and sync with external trackers |
 | [Sally, UX Designer](../agents/sally-ux-designer.md) | `bmad-agent-ux-designer` | Design user psychology trigger maps, brand kits, visual direction, app screens and flows, websites, design-tool handoffs, and UX audits |
 | [Winston, System Architect](../agents/winston-architect.md) | `bmad-agent-architect` | Choose stacks, write system and epic architecture, weigh build-vs-buy, plan migrations, run security or readiness reviews, and record ADRs and postmortems |
-| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Shape specs when unsettled, implement, simplify, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
+| [Amelia, Developer](../agents/amelia-dev.md) | `bmad-agent-dev` | Draft quick specs when needed, implement, orchestrate multi-story or epic builds, triage PR comments, simplify, refactor, debug, write black-box E2E tests, and review changes interactively or in `auto` mode, run standalone reviews, walk through diffs, and wrap up epics |
 
 ### Optional Module Agents
 
@@ -82,7 +84,7 @@ Every named agent can be tailored without editing installed files. See [Customiz
 
 ## Core Tools Skills
 
-Every installation starts with the Core Tools module (`core-tools`), which provides eleven skills that work in any project and phase without loading an agent first.
+Every installation starts with the Core Tools module (`core-tools`), which provides eleven skills that work in any project and phase without loading an agent first. See [Commands You Can Use Anytime](../start/how-bmad-works.md#commands-you-can-use-anytime) for examples of AE and Party Mode in the same chat.
 
 ### bmad
 
@@ -96,15 +98,11 @@ The BMad Agent. Ask a question in plain English and it answers from your install
 
 ### bmad-advanced-elicitation
 
-Challenges a draft or decision in front of you through independent critique lenses so you do not settle for the model's first default answer. Works on a section, plan, decision, or pasted document.
+Say **“AE”** after an answer. In **Scene**, the default, two characters play out a consequence you might have missed. AE proposes an improvement and you decide what to keep. Say **“AE direct”** to skip the dialogue or **“AE show me”** to bring it back for one turn. Set `workflow.default_mode` with `bmad-customize`.
 
-**How it works:**
+Ask “AE, what can I try?” to browse approaches. “AE 3 direct” applies three different methods to the same answer and returns one revision. See [Advanced Elicitation](../clarify/advanced-elicitation.md) for examples.
 
-1. Names the target and likely weak spots, then runs three distinct lenses in parallel (the strongest lens for the weakness, an unexpected wildcard lens, and either an open reconsideration for a single decision or a second critique lens for a document).
-2. Runs specific methods you request (such as pre-mortem, first principles, inversion, red team, steelman, Socratic questioning, assumption audit, stakeholder lens, or subtraction) or team defaults configured through `bmad-customize`.
-3. Returns a single numbered revision list tagged by lens, along with the revised passages and full findings report, so you can accept all, cherry-pick by number, rerun, or reject.
-
-You can invoke it at any point during planning, design, or coaching by saying "advanced elicitation" (optionally naming a section or method).
+For a full review, point to a document or section, or ask for a round. AE chooses three challenges by default and uses independent readers when available. You can name a method such as pre-mortem or steelman, or set defaults with `bmad-customize`. Accept all proposed changes, pick by number, redirect, or reject. File reviews and requested reports save the findings unless you ask to keep them in chat.
 
 ### bmad-review
 
@@ -121,7 +119,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-facilitate` runs the editorial lenses (`structure` and `prose`) during finalize on thorough document runs. `bmad-agent-dev` uses its own two-pass scaled review protocol and `bmad-code-review` uses dedicated review lenses; see [Review a Change](../build/review-a-change.md).
+`bmad-facilitate` uses the editorial lenses (`structure` and `prose`) when finalizing thorough document runs. [Amelia's built-in review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) each have their own reviewers and settings.
 :::
 
 ### bmad-customize
@@ -130,15 +128,23 @@ Translates plain-English customization requests into team or personal files unde
 
 ### bmad-brainstorming
 
-Facilitates a divergent brainstorming session using structured creative techniques, guiding you toward broad idea volume before clustering and prioritizing.
+Facilitates human-led brainstorming sessions starting on the first turn with a named creative technique and one open question, rotating lenses naturally every few exchanges while following favorites into deeper branches. Lets you browse or pick techniques on demand (using your tool's interactive picker or inline visual UI when available) and switch roles smoothly mid-session — from Facilitator (your ideas) to Creative Partner (trading ideas) or Ideate for me (handing your seed and constraints to the agent to drive multi-technique ideation) — plus full session resume.
 
-**Output:** A self-contained `brainstorm.html` keepsake and an optional `brainstorm-<topic>.md` for downstream skills. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
+**Output:** A lean, durable `ideas.md` session log (tracking authorship and constraints, finalized with a clear Final Summary and line-numbered table of contents indexing every section and technique phase for downstream skills), plus an optional bespoke `brainstorm.html` keepsake tailored to both the topic and techniques (with custom visuals, motion, optional Web Audio, and generated illustrations when supported) and an optional standalone `brainstorm-<topic>.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
 
 ### bmad-deep-recon
 
-Runs decision-grade research on external topics or your own repository. Supports drafting research prompts for external tools, synthesizing finished reports, running parallel web research across market, domain, technical, competitive, user-voice, and literature angles, or producing line- and commit-cited codebase analyses that `bmad-agent-dev` can read as evidence.
+Investigates specific questions across Git repositories, books, datasets, reports, and web sources. Approve the scope once, then follow the citations to check the answers. Headless runs record assumptions and return a final JSON result. You can resume an interrupted run, refresh dated claims, or deepen an answer.
 
-**Output:** A cited `research-<topic>.md`, an optional HTML briefing, and optional codebase decision records. See [Clarify the Idea](../clarify/clarify-the-idea.md#research-a-decision).
+**Output:** One `research-<topic>/research-<topic>.md` report and an append-only `claims.md` ledger across all selected sources. Draft mode exports a prompt in `brief.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#research-a-decision).
+
+The `quick` preset uses inline editorial review and limits web work to 10 sources and 20 search or fetch calls across the run, reserving at least two sources and four calls for independent checks. The `standard` and `deep` presets allow more follow-up rounds. Each preset supports independent claim verification. For web reports, `recon_kit.py citations <report> --web` checks source numbering, missing Markdown links and temporary redirects. It lists homepage-only rows for review without failing the check. The command runs offline. Open each link to verify the claim.
+
+**Local sources.** Before approval, `corpus-index` lists paths and byte sizes. It reports inaccessible files and links outside the selected directory with exit code 1. If `truncated` is true, increase `--max-files` (default 200) or narrow the scope. After approval the researcher chooses how to inspect relevant content, verify data and report gaps. For Git, `inventory --repo` pins the snapshot and normalizes exclusions. The researcher selects relevant areas from that snapshot.
+
+**Existing reports.** Deep Recon preserves existing source tracks in `sources` and marks the report as a draft during updates. It restores `complete` after checking citations and claim counts. Refresh pins a new Git snapshot and uses today’s freshness windows, which can differ from earlier research packs. The `staleness` command lists undated claims separately for review.
+
+**Updating existing overrides.** In `bmad-customize`, move `workflow.research_template` to `workflow.report_template`, `codebase_file_budget` to `file_budget`, and `codebase_history_budget` to `history_budget`. Review the file budget because it also applies to local documents. Remove `output_format`, `html_theme`, `audience`, and `research_types`. Reports use Markdown. Describe subject-specific questions and source preferences directly in the request instead of selecting a research type pack.
 
 ### bmad-forge-idea
 
@@ -172,17 +178,11 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 **Output:** A main index file, verified shards, and the frozen original in `.source/` (or an updated contents table in place).
 
-### bmad-ingest
+### bmad-distill
 
-Condenses sprawling source material (transcripts, threads, voice memos, or long documents) into concise notes you can pass to the next session without blowing up its context window.
+Condenses whole transcripts, threads, reports and collections into numbered notes linked to the original passages. The lead states the conclusions and each heading gives a supporting takeaway. Mixed collections bring decisions and outstanding actions to the front of the overview. For targeted factual research use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
 
-- Core Tools ships `meeting`, `thread`, `voice-memo`, `document`, and `one-on-one`.
-- BMad Method adds `standup`, `retrospective`, `sprint-review`, `discovery-workshop`, and `user-interview`.
-- Teams can add, replace, or extend templates under `_bmad/custom/ingest-templates/`, configured template libraries, or module `ingest-templates/` folders.
-
-See [Ingest Templates](./ingest-templates.md) for every shipped template and its output structure.
-
-**Output:** The unchanged source in `{output_folder}/raw/` (unless already inside the project) and the note in the caller's folder or `{output_folder}/notes/` — plus one united note alongside the per-source notes when ingesting two or more sources.
+When you [combine multiple sources](../tips/large-input-ingest-and-single-file-indexing.md#combine-multiple-sources), you can request an overview, individual notes or both.
 
 ## BMad Method Workflow Skills
 
@@ -191,9 +191,9 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-project-context` | Set up, adopt, refresh, record pitfalls in, or audit `AGENTS.md` | [Set and Maintain Project Context](../existing-codebases/set-and-maintain-project-context.md) |
-| `bmad-code-review` | Review code changes in `quick` or `thorough` mode and triage findings | [Review a Change](../build/review-a-change.md) |
+| `bmad-code-review` | Review a PR or change, verify prior fixes, or audit existing code at `low`, `medium` (default), or `high` depth. Apply verified patches or get a handoff. | [Review a Change](../build/review-a-change.md) |
 | `bmad-walkthrough` | Guide a human review of a commit, PR, file, or directory one chunk at a time | [Walk Through a Change](../build/walk-through-a-change.md) |
-| `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
+| `bmad-retrospective` | Improve the coding agent environment (checks, `REVIEW.md`, `CONTRIBUTING.md`, `TESTING.md`, `GLOSSARY.md`, lean `AGENTS.md`, pruning, navigation, tooling) from any session, branch, epic, or project, plus compact epic verdicts | [Finish an Epic](../learn/finish-an-epic.md) |
 | `bmad-build` | Deprecated interactive build compatibility alias for explicit by-name or wrapper invocation (use `bmad-agent-dev` for new sessions) | [Build a Change](../build/build-a-change.md) |
 | `bmad-build-auto` | Deprecated autonomous build compatibility alias preserving `bmad-loop` output contracts (use `bmad-agent-dev` in `auto` mode for new sessions) | [Autonomous Development Loops](../build/autonomous-development-loops.md) |
 
@@ -204,7 +204,7 @@ The Toolsmith module (`toolsmith`) is optional and focused on building and evalu
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-toolsmith` | Smithy, who builds, reviews, migrates, and packages skills, agents, and modules | [Toolsmith](../toolsmith/toolsmith.md) |
-| `bmad-eval` | Evaluate skills with baseline, variant, quality rubric, and trigger benchmarks | [Eval Runner](../toolsmith/bmad-eval.md) |
+| `bmad-eval` | Design evals through conversation and benchmark skills with baseline, variant, quality, trigger, and matrix runs | [Eval Runner](../toolsmith/bmad-eval.md) |
 
 ## Retired Names
 

@@ -1,6 +1,6 @@
 ---
 title: Clarify the Idea
-description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-ingest, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
+description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-distill, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
 sidebar:
   order: 1
 ---
@@ -23,12 +23,12 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 | You have | Talk to or run | You get |
 | --- | --- | --- |
-| A recording, transcript, thread, or pile of notes | `bmad-ingest` | A clean note where every takeaway cites its exact source |
-| A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A wider set of options than you would reach alone, narrowed to the few worth keeping |
+| A recording, transcript, thread, or pile of notes | `bmad-distill` | A clean note where every takeaway cites its exact source |
+| A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A human-led session that draws out your own ideas, follows favorites into deeper branches, and lands when you are ready |
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
+| The same answer keeps coming back | [Advanced Elicitation](./advanced-elicitation.md) (AE) | A short scene that reveals a consequence, or a revised answer with “AE direct” |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
-| A decision that depends on markets, competitors, or vendors | Mary, or `bmad-deep-recon` | A cited research summary with an explicit recommendation |
-| Questions about how your existing codebase works | `bmad-deep-recon` on your repository | A cited factual account of how the code works and why, with zero recommendations |
+| Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited factual Markdown report (and comparison matrix when comparing options) that leaves the decision to you |
 | Doubts that a concept deserves budget or engineering time | A PRFAQ from Mary, or a quick prototype | A candid verdict on the concept, or something real people can react to |
 | Questions about what drives your users before locking scope | [Sally, UX Designer](../agents/sally-ux-designer.md) | A clear map of user goals, motivations, and hesitations to guide product and screen choices |
 | A startup idea and the business around it | [Nadia, Founder Advisor](../founder/founder.md) | A startup diagnostic ending in one dated assignment, or a validation experiment with pass criteria set up front |
@@ -36,9 +36,9 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 ## Turn Raw Input into Notes
 
-`bmad-ingest` condenses sprawling inputs — transcripts, threads, voice memos, or long reports — into a concise note you can feed into the next session without blowing up its context window.
+`bmad-distill` turns transcripts, threads, voice memos, or long reports into a concise note for the next session. Before handing it off, check that the note keeps the conclusions and open questions that matter. Follow the source links to verify decisions, owners, and deadlines, then cut anything the next session won't need.
 
-Give it multiple sources and it combines them into one top-down note alongside the per-source notes, reconciling updates and flagging conflicts.
+Give it multiple sources for an overview that reconciles corrections and flags material conflicts. You can also [request a separate note for each source](../tips/large-input-ingest-and-single-file-indexing.md#combine-multiple-sources).
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app, the office manager and facilities lead held a call about rooms that get booked and left empty.
@@ -46,25 +46,36 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 **You:**
 
 ```text wrap
-/bmad-ingest ~/Downloads/rooms-call.txt
+/bmad-distill ~/Downloads/rooms-call.txt
 ```
 
-**`bmad-ingest`:** Meeting format: two stakeholders settling a policy. I archived the original transcript and saved the structured note in your output folder. One point is unclear in the source: the office manager said a room counts as unused after 10 minutes `[00:12:40]` while facilities said 15 minutes `[00:13:05]`.
+**`bmad-distill`:** Distilled: `rooms-call.txt` — call about freeing booked rooms that sit empty — into `rooms-call.md`
 
-The note also captures the agreed rule to free unused rooms and confirms that recurring series are never cancelled as a whole `[00:27:05]`.
+**Excerpt from `rooms-call.md`**
+
+> - **1.1** Unsettled: How long should a room sit empty before it's released? The office manager proposed 10 minutes `[00:12:40]` and facilities proposed 15 `[00:13:05]`.
+> - **1.2** Release only the unused booking. Keep the rest of the recurring series `[00:27:05]`.
 :::
 
 ## Generate or Pressure-Test an Idea
 
-When you are starting from a blank page, ask Mary to brainstorm or invoke `bmad-brainstorming` with your topic and goal. Choose how actively you want it to participate: Facilitator (all ideas come from you), Creative Partner (it trades ideas back and forth), or Ideate for me (it generates batches for you to judge). You can switch creative techniques, converge on finalists, and save both an interactive HTML keepsake and a short summary that later planning skills read directly.
+When you are starting from a blank page, ask Mary to brainstorm or invoke `bmad-brainstorming` with your topic and goal. It starts human-first on the first turn in Facilitator mode — naming an opening lens from the creative technique catalog and asking one open question with no setup interview or upfront menu. As you explore, it follows favorites into deeper branches, rotates to contrasting techniques every few turns when energy slows, and reminds you early on that you can steer the session anytime: ask what techniques are available (browsing categories via your tool's interactive picker or inline visual UI), tell it to rotate across specific technique groups, switch to **Creative Partner** to trade ideas, or hand the mic to the agent (**Ideate for me**) mid-session to push your seed and constraints through multiple contrasting techniques.
+
+Everything stays lean in `ideas.md` with authorship (`user` vs. `coach`) and constraints preserved. When you wrap up, `ideas.md` finalizes with a clear **Final Summary**, **Constraints & Vetoes**, **Open Questions**, and a **line-numbered table of contents** indexing each section and technique phase so downstream skills can jump straight to what they need. You can also opt into a bespoke `brainstorm.html` keepsake tailored to both your topic and techniques — with custom visuals, animations, optional Web Audio, and generated illustrations when your environment supports them.
 
 When you already have a specific idea and want to test whether it holds up, run `bmad-forge-idea` with a one- or two-sentence summary. It asks what you want from the session (clarify it, test its viability, or strengthen it) and whether it modifies an existing product, then probes one question at a time. Say "attack this," "defend this," or "switch roles" whenever you want a tougher angle. Every session finishes with a running record of rejected options and a clear verdict: Hardened, Killed, or Clarified. Killing a weak idea early saves weeks of wasted engineering.
 
 ## Research a Decision
 
-Ask Mary to research, or invoke `bmad-deep-recon` with the decision you need to make rather than a vague topic (for example, "help me choose a door tablet: an iPad in kiosk mode or an Android room-display panel"). You can run the research directly after approving a question plan, draft a structured prompt for an external research tool, or process an existing report into the same cited summary format. Every claim carries a source and date, and vendor or option comparisons close with a primary pick, a runner-up, and the strongest argument against the pick.
+Ask Mary to research a decision, or give `bmad-deep-recon` a question and the sources it can use. For example, ask “Which key custody rules changed between these two vendor reports, and where do the reports disagree?” For a summary of both reports, use `bmad-distill`.
 
-Point `bmad-deep-recon` at your own Git repository instead of the web and it researches the code and commit history, returning a strictly factual account with file and line citations and no recommendations so technical decisions remain yours.
+When you need a saved report and an approval step, name the skill and the point where it should pause.
+
+> Use `bmad-deep-recon` to compare refund rates by customer segment across the orders CSV and the billing database. Show me the plan and wait for my approval.
+
+Deep Recon inspects the available sources and asks you to approve a plan before it investigates. It can follow a chain of function calls, trace Git history, join tables, or check a footnote against a later amendment. By default it stays within the sources you named. You can allow one step outside them to check a cited primary source.
+
+You get a cited Markdown report and a `claims.md` ledger that records what was verified, disputed, or left open. When comparing options, the report includes a matrix so you can weigh the trade-offs. You can also ask for a research prompt to use elsewhere and bring the results back for follow-up questions.
 
 ## Decide Whether It Is Worth Building
 
@@ -105,5 +116,5 @@ Downstream planning skills read whatever you pass them, so pass your settled con
 
 Two utility skills help tighten documents before you hand them on:
 
-- If a draft feels thin or unchallenged, run `bmad-advanced-elicitation` on it for an independent second-pass critique that returns a revised version for you to accept or reject.
+- Say “AE” to see a short scene testing the last answer or “AE direct” to skip the dialogue. For a deeper review, point `bmad-advanced-elicitation` at a draft and choose which proposed revisions to accept.
 - If an existing reference document or legacy specification exceeds roughly 50,000 characters, run `bmad-shard-pro` to split it cleanly or add a navigable index so later agent sessions read only the sections they need. See [Prepare Long Documents for Agents](../plan/prepare-long-documents-for-agents.md).

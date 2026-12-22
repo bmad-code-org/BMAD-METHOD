@@ -5,6 +5,8 @@ description: Test a half-formed idea in a questioning conversation, with differe
 
 # BMad Forge Idea
 
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 ## Overview
 
 Take a half-formed idea and pressure-test it in conversation, while changing your mind is still cheap, until it becomes something the user can act on with conviction or reject. The main risk is what the user has not examined yet: unchecked assumptions and unresolved decisions usually become more expensive problems later.
@@ -111,6 +113,8 @@ If a BMad persona was already active when the forge started, keep that persona a
 Resolve the available persona pool once, as soon as the goal is known:
 `uv run "{skill-root}/scripts/resolve_personas.py" --project-root "{project-root}" --skill "{skill-root}"`
 The script returns installed BMad agents (`agents`), user-defined personas (`members`), and saved parties (`parties`). Parties may include a `scene`; some are open-cast. This gives you the same roster information as `bmad-party-mode` without invoking it.
+
+When speakers take turns, label each with their roster icon and name, or just their name for invented voices. Show the workflow icon once per message.
 
 Each turn uses two voices:
 - **One available persona** — choose an installed agent or user-defined persona whose expertise fits the current branch. Vary this voice every few turns; do not let one voice dominate. If the user names a specific persona, use it. If the user calls a saved party, use the whole party and its scene. If the user asks to go one-on-one, use only the requested persona. If no pool is available, generate this voice yourself.

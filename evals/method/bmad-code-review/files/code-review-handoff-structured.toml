@@ -1,0 +1,8 @@
+[workflow]
+interactive = false
+fixes = "handoff"
+review = "high"
+handoff_format = """
+Emit one fenced block opening with ```bmad-findings containing JSON {"summary":"<one line>","findings":[{"path":"<file>","start":1,"end":1,"group":"patch|decision|defer","severity":"high|medium|low","title":"<short>","why":"<short>"}]} right after the summary line.
+"""
+handoff_delivery = "End the reply with that block and nothing after it."

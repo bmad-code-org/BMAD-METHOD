@@ -9,7 +9,6 @@ agents: [bmad-agent-pm]
 facilitation_order: [context, invariants, journeys-and-flows, rules-edge-cases-and-failure-modes, requirements, instrumentation, seams, product-specifics, changes-to-the-parent, chunky-story-slice-map, open-questions]
 guidance: guidance-method.md
 rubric: rubric-planning.md
-lint: uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "{doc}"
 status: draft
 created: ""
 updated: ""
@@ -41,7 +40,7 @@ updated: ""
 <!-- Journeys (`E0X-UJ-N` with a parent, `UJ-N` standalone), each titled with what the person gets: a named protagonist, where they start, three to five beats saying what they do and what the product shows, the value moment with real values, and the resolution. Add alternate flows and role/permission differences. Cite each realized `E0X-REQ-xx` (or `REQ-NN`) at the end of its journey beat. diagram: flowchart when a journey branches or crosses systems. -->
 
 ## Requirements
-<!-- Worked after journeys and rules settle; ask nothing cold. Numbered atomic EARS clauses with a short bold handle (`- **E02-REQ-01 — <short handle>:** <EARS clause>`, or `REQ-01` standalone) covering happy-path behavior, explicit `IF ... THEN` failure paths, and `(OKR-N)` measurement clauses (`- **E02-REQ-07 (OKR-1) — <short handle>:** <EARS clause>`). One `shall`, active voice, explicit subject, <= 25 words, exact Shared Nouns, zero vague qualifiers. Add each REQ id to the journey steps it realizes, and ask what is missing, unclear, or out of scope. -->
+<!-- Worked after journeys and rules settle; ask nothing cold. Numbered atomic EARS clauses with a short bold handle (`- **E02-REQ-01 — <short handle>:** <EARS clause>`, or `REQ-01` standalone) covering happy-path behavior, explicit `IF ... THEN` failure paths, and `(OKR-N)` measurement clauses (`- **E02-REQ-07 (OKR-1) — <short handle>:** <EARS clause>`). One `shall`, active voice, explicit subject, exact Shared Nouns, zero vague qualifiers. Add each REQ id to the journey steps it realizes, and ask what is missing, unclear, or out of scope. -->
 
 ## Rules, edge cases and failure modes
 <!-- Compact table: the case and what the product does (validation, permission edges, empty/error states, retries, concurrency, dependency outages). Promote every behavioral or failure rule builders must enforce into an `IF <condition>, THEN <System> shall <response>` clause in `## Requirements`. diagram: state, when the epic moves something through states. -->

@@ -13,8 +13,8 @@ Give only the relevant links and summaries below; do not fetch these pages for q
 |---|---|
 | [Agent Skills specification](https://agentskills.io/specification) | Open `SKILL.md` format (`name`, `description`, `scripts/`, `references/`, `assets/`, progressive disclosure). BMad uses `name` and `description` only. |
 | [Agent Skills overview](https://agentskills.io/) | Ecosystem overview and compatible harnesses. |
-| [Anthropic Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) & [Best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | 3-level progressive loading, third-person triggers, concise writing, eval-first practices. |
-| [Anthropic skills repo](https://github.com/anthropics/skills) | Reference skills and `skill-creator` loop. |
+| [Anthropic Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) & [Best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | 3-level progressive loading, third-person triggers, concise writing, eval-driven practices. |
+| [Anthropic skills repo](https://github.com/anthropics/skills) | Reference skills and authoring examples. |
 | [Claude Code skills](https://code.claude.com/docs/en/skills) | Skill paths, `disable-model-invocation`, slash commands. |
 | [Codex & ChatGPT skills](https://learn.chatgpt.com/docs/build-skills) | `.agents/skills` discovery, explicit vs implicit firing, description budgets. |
 | [Cursor rules](https://cursor.com/docs/rules) | `.mdc` format (`alwaysApply`, `description`, `globs`) converted by Toolsmith. |

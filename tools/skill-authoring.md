@@ -6,14 +6,14 @@ Every PR that adds or edits a skill, agent, template, or module `help/` file mus
 
 - **Always load first:** `skills/toolsmith/bmad-toolsmith/canon.md` (prompt-quality canon and its ten tests) and `skills/toolsmith/bmad-toolsmith/lenses/standards.md` (skill contract: frontmatter, layout, paths, `customize.toml`, `bmod.toml`, help files, scripts).
 - **Load on demand:**
-  - Deep review rubrics: `skills/toolsmith/bmad-toolsmith/lenses/` (`lens-leanness.md`, `lens-architecture.md`, `lens-determinism.md`, `lens-customization.md`, `lens-trigger.md`).
+  - Deep review rubrics: `skills/toolsmith/bmad-toolsmith/lenses/` (`lens-cold-consumer.md`, `lens-craft.md`, `lens-structure.md`, `lens-scripts-tests.md`, `lens-ecosystem-evals.md`, `review-triage.md`).
   - New skill shapes, rendered agents, or `bmad-facilitate` templates: `skills/toolsmith/bmad-toolsmith/shapes/`.
   - Ticket-tree skills: `tools/ticket-tree-rules.md`.
   - Rendered-skill Jinja token syntax (`Token Forms` / `Templates in Rendered Skills`) or looking up a failing `validate_skills.py` rule ID: `tools/skill-validator.md`.
 
 ## Core-vs-module boundary hygiene
 
-`skills/core-tools/` is 100% module-agnostic. Core skills (`bmad`, `bmad-facilitate`, `bmad-review`, `bmad-ingest`, and siblings), their references, scripts, and rubrics carry no `method` concepts — no ticket-tree rules, PRD/epic/initiative workflows, or module-specific agent names.
+`skills/core-tools/` is 100% module-agnostic. Core skills (`bmad`, `bmad-facilitate`, `bmad-review`, `bmad-distill`, and siblings), their references, scripts, and rubrics carry no `method` concepts — no ticket-tree rules, PRD/epic/initiative workflows, or module-specific agent names.
 
 Domain guidance, document templates, and review rubrics belong in the module that owns them (`skills/method/bmod-method/`, `skills/founder/`, and so on), discovered through `bmod.toml` and module libraries rather than hardcoded in core-tools.
 
@@ -27,12 +27,12 @@ Write for a stateless reader seeing only the current file: never transcribe tick
 
 Audit every edited prompt file — entry, references, routes, help files, and model-read templates — against these six lenses:
 
-1. **Leanness** (`skills/toolsmith/bmad-toolsmith/lenses/lens-leanness.md`, `skills/toolsmith/bmad-toolsmith/canon.md`): one topic per paragraph, one sentence first, apply the Core Test, explain the *why* instead of ALL-CAPS `MUST`/`NEVER`, cut worked examples whenever a format line fixes the shape, strip LLM slop, coined jargon, gratuitous metaphors, and hollow aphorisms in favor of concrete actors, conditions, and actions (canon test 10), and apply pragmatic ASD-STE100 clarity (active voice naming the actor, direct verbs, concrete bounds, unambiguous noun references) plus observable EARS-style clauses on conditional rules.
-2. **Progressive disclosure** (`skills/toolsmith/bmad-toolsmith/lenses/lens-architecture.md`): move branch-only and late-phase procedures into flat `references/` files loaded on demand, one level deep, each standalone enough to survive the entry leaving context.
-3. **Contradiction and single-source sweep**: before adding a rule or menu entry, check sibling templates, agent `SKILL.md` / `workflow.md` files, and the module's `help/routing.toml` and `help/*.md` so each fact lives once and nothing disagrees.
-4. **Determinism** (`skills/toolsmith/bmad-toolsmith/lenses/lens-determinism.md`): scripts own parsing, counting, path resolution, and structural checks; prose owns judgment and meaning.
-5. **Customization** (`skills/toolsmith/bmad-toolsmith/lenses/lens-customization.md`): every `customize.toml` key is actually read in the skill body (`{workflow.<key>}` / `{agent.<key>}` or Jinja in rendered skills); no boolean toggles.
-6. **Triggers** (`skills/toolsmith/bmad-toolsmith/lenses/lens-trigger.md`): two-part `description` (short third-person summary + `Use when ...`), at most 1024 characters, and no "when to use" prose repeated inside the body.
+1. **Leanness** (`canon.md`, `lens-craft.md`): every passage passes canon tests 1–10 — Core Test, one sentence first, one topic per paragraph, *why* over ALL-CAPS commands, and plain literal mechanisms.
+2. **Progressive disclosure** (`canon.md` test 6, `standards.md`, `lens-structure.md`): branch-only procedures live in flat, standalone `references/` files loaded on demand, one level deep.
+3. **Contradiction and single-source sweep**: each rule or menu entry lives once across sibling templates, agent `SKILL.md`/`workflow.md`, and module `help/routing.toml` + `help/*.md`.
+4. **Prose, shell, and scripts** (`canon.md`, `standards.md`, `lens-craft.md`): follow the three-rung ladder (goal prose → inline shell → earned PEP 723 script); no thin CLI wrappers or brittle regexes over prose.
+5. **Customization** (`standards.md`, `lens-structure.md`): every `customize.toml` key is read in the skill body; avoid boolean feature flags (binary `[workflow]` switches and array-of-tables attributes stay allowed).
+6. **Triggers** (`canon.md`, `lens-craft.md`): two-part `description` (one concise third-person sentence + `Use when ...`), at most 1024 characters, with no "when to use" text repeated in the body.
 
 ## Mandatory verification
 

@@ -9,6 +9,11 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[3] / "skills/toolsmith/bmad-toolsmith/scripts/cut_check.py"
 
+sys.path.insert(0, str(SCRIPT.parent))
+
+import check_skill  # noqa: E402
+import cut_check  # noqa: E402
+
 OLD = (
     "---\nname: x\ndescription: 'Does x.'\n---\n# X\n\n"
     '{{ rendered("a.md") }} then {% if workflow.mode %}y{% endif %}.\n'
@@ -40,6 +45,22 @@ class CutCheckTest(unittest.TestCase):
         res = run(self.before, self.after, *extra)
         self.assertEqual(res.returncode, 0, res.stderr)
         return json.loads(res.stdout)
+
+    def test_fence_mask_preserves_offsets_and_distinguishes_indented_skill_examples(self):
+        text = (
+            "---\r\nname: demo\r\n---\r\n"
+            "   ~~~~py\r\n~~~\r\n## Hidden\r\n~~~~\r\n"
+            "    ```\r\n## Nested\r\n    ```\r\n"
+            "## Visible\r\n```inline```\r\n```\r\n## Open"
+        )
+        masked = cut_check.blank_fences(text)
+        assert len(masked) == len(text)
+        assert masked.index("## Visible") == text.index("## Visible")
+        assert masked.count("\r\n") == text.count("\r\n")
+        assert "name:" not in masked and "Hidden" not in masked and "Open" not in masked
+        assert "## Nested" in masked and "```inline```" in masked
+        assert "## Nested" not in check_skill.blank_fences(text)
+        assert cut_check.section(text, "Visible") == text[text.index("## Visible") :]
 
     def test_unchanged_skill_loses_nothing(self):
         data = self.check("--protect", "SKILL.md#Keep")
@@ -86,13 +107,12 @@ class CutCheckTest(unittest.TestCase):
         self.assertEqual(rows["SKILL.md"]["before"], rows["SKILL.md"]["after"])
         self.assertEqual(rows["SKILL.md"]["percent"], 0.0)
         r = rows["references/r.md"]
-        self.assertLess(r["after"], r["before"])
-        self.assertEqual(r["percent"], round((r["after"] - r["before"]) * 100 / r["before"], 1))
-        self.assertEqual(rows["references/new.md"]["before"], 0)
+        self.assertEqual((r["before"], r["after"], r["percent"]), (4, 1, -75.0))
+        self.assertEqual((rows["references/new.md"]["before"], rows["references/new.md"]["after"]), (0, 3))
         self.assertIsNone(rows["references/new.md"]["percent"])
         self.assertEqual(tokens["total"]["before"], sum(x["before"] for x in tokens["files"]))
         self.assertEqual(tokens["total"]["after"], sum(x["after"] for x in tokens["files"]))
-        self.assertIn(tokens["method"], ("tiktoken", "fallback"))
+        self.assertEqual(tokens["method"], "chars/4")
 
     def test_protect_text_reports_each_passage_not_kept_verbatim(self):
         protect = Path(self._tmp.name) / "protect.txt"

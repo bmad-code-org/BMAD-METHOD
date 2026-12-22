@@ -1,45 +1,128 @@
-{% if workflow.review not in ("quick", "thorough") %}
-  {{ halt("workflow.review must be quick or thorough, not " ~ workflow.review) }}
+{% set active_reviews = [] %}
+{% for level in workflow.review_levels %}
+{% if level.get("prompt", "") | trim %}
+{% set _ = active_reviews.append(level.code) %}
+{% endif %}
+{% endfor %}
+{% if not active_reviews %}
+{{ halt("workflow.review_levels must keep at least one active review level (non-empty prompt)") }}
+{% endif %}
+{% set review_aliases = {"quick": "medium", "thorough": "high"} %}
+{% set eff_review = review_aliases.get(workflow.review, workflow.review) %}
+{% if eff_review not in active_reviews %}
+{{ halt("workflow.review must be one of " ~ (active_reviews | join(", ")) ~ ", not " ~ workflow.review) }}
 {% endif %}
 {% if workflow.interactive is not boolean %}
-  {{ halt("workflow.interactive must be true or false, not " ~ workflow.interactive) }}
+{{ halt("workflow.interactive must be true or false, not " ~ workflow.interactive) }}
 {% endif %}
-{% if workflow.fixes not in ("apply", "handoff") %}
-  {{ halt("workflow.fixes must be apply or handoff, not " ~ workflow.fixes) }}
+{% set fixes_aliases = {"no-code": "handoff", "read-only": "handoff", "report": "handoff", "report-only": "handoff"} %}
+{% set eff_fixes = fixes_aliases.get(workflow.fixes, workflow.fixes) %}
+{% if eff_fixes not in ("apply", "handoff") %}
+{{ halt("workflow.fixes must be apply or handoff (or alias no-code, read-only, report, report-only), not " ~ workflow.fixes) }}
+{% endif %}
+# Code Review
+
+{% if workflow.icon %}
+Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
 
-# Code Review Workflow
-
-Several independent reviewers hunt for defects in a code change; this workflow sends them the change, then verifies, triages, presents, and fixes what they found.
-
-Subagents are an important part of this workflow. Use them wherever a step calls for them, if you can. If you need the user's permission to run them, ask once now for the whole run.
-
-## Conventions
-
-- When a step directs you to another file, read it fully and follow it. Load one step at a time, when it is reached.
-- A step that shows a menu or checkpoint halts there and waits for the user.
-- Pair any ID you cite with a short plain-English handle, leaving the ID out of chat when the user does not need the code, and give named files, headings, and URLs in chat as clickable links in the host's format. Findings written to files keep the `[file:line]` form step-05 sets.
-{% if workflow.fixes == "handoff" %}
+Inspect changes or existing code with zero finding quotas, trace affected dependencies at the selected depth, verify every candidate against code and tests, triage by root cause, and present findings to apply or hand off.
+{% if eff_fixes == "handoff" %}
 
 ## No-code review
 
-Review by inspection only. Do not modify code, run builds or tests, or invoke quality gates.
+Skip code edits, builds, tests and quality gates. Write applicable review records (result or plan, deferred work and campaign progress) and deliver the handoff.
 {% endif %}
+{% if workflow.activation_steps_prepend %}
+
+## Before starting
+
+{{ workflow.activation_steps_prepend }}
+{% endif %}
+{% if workflow.persistent_facts %}
+
+## Session facts
+
+Hold each entry below as fact for this run (read any `file:` paths or globs under `{project-root}`; follow plain entries verbatim):
+
+{{ workflow.persistent_facts }}
+{% endif %}
+{% if workflow.activation_steps_append %}
 
 ## On activation
 
-Run each of these in order before step 1 (`_None._` means skip):
-
-{{ workflow.activation_steps_prepend }}
-
-Hold every entry below as fact for the whole run. Entries prefixed `file:` are paths or globs under `{project-root}` to read; the rest are facts verbatim (`_None._` means none):
-
-{{ workflow.persistent_facts }}
-
-Then run each of these in order (`_None._` means skip):
-
 {{ workflow.activation_steps_append }}
+{% endif %}
 
-## First step
+## Conventions
 
-Read fully and follow `{{ rendered("step-01-gather-context.md") }}`.
+- Use `{project-root}` for the BMad runtime and records. Pass the active checkout or non-Git workspace as `{source_root}` to the stager, even if the runtime comes from another worktree. Inspect only the returned `{review_root}`.
+- Keep staging through the last sweep. Before every exit after the stager returns `staging_dir`, including early stops, run `uv run "{skill-root}/scripts/stage_review.py" cleanup --staging-dir "{staging_dir}" --project-root "{source_root}"` unless the user kept a promoted worktree. Remove other temporary files created for this run.
+- **Model floor:** Unless the selected review level sets a `Reviewer target`, run every review subagent at the same model capability as the current session.
+- Account for every assigned file (only the active wave in a campaign). Keep `low` inline. At `medium` and `high`, add reviewers across areas or specialties when size or risk warrants it.
+{% if workflow.interactive %}
+- Use subagents wherever the active level calls for them; if the host requires permission to spawn subagents, request it once now for the whole run.
+{% else %}
+- Use subagents wherever the active level calls for them. Unattended mode: apply every named default without prompting, and stop reporting what is missing when no default exists.
+{% endif %}
+- Read each referenced file fully when reached. Pair ticket or requirement IDs with short plain-English handles (omitting raw IDs in chat when unneeded), link files/headings/URLs in chat, and keep `[file:line]` inside persisted files.
+- Invoke the `bmad-customize` skill whenever the user asks to adjust `[workflow]` defaults.
+
+## 1. Classify Target, Resolve Ticket Ladder, and Stage
+
+Act on the target named in the triggering prompt or prior conversation — never start from a blank slate. Run BMad ticket commands via `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`.
+
+### Focus Directive and Incremental Intent
+
+- **`{focus_directive}`:** Distill any user-requested scrutiny area (such as `"focus on auth edge cases"` or `"check SQL performance"`) into one neutral directive (`Extra scrutiny requested: <topics>`) stripped of author excuses or claims (`""` when none). Pass `{focus_directive}` to every active lens, including cold lenses.
+- **Incremental / re-review:** Note when the prompt asks for `re-review`, `incremental`, `verify fixes`, or `since <sha>`.
+
+### 3-Tier Ticket Resolution Ladder
+
+Resolve governing intent in strict priority order:
+
+1. **Explicit link (authoritative):** `*-result.md` / `*-plan.md` frontmatter `ticket:`, user-named ticket ref, PR/commit `Closes/Fixes/Implements`/`Ticket:` reference, or linked tracker issue metadata (`ticket_hints.explicit_refs` from staging output).
+2. **Verified branch token:** Issue key or `story-<slug>` extracted from the branch name (`ticket_hints.branch_tokens`) confirmed via `tickets.py find` or tracker lookup.
+3. **Tagged semantic inference:** Candidate match from `tickets.py status` or open tracker issues — confirm interactively, or label *inferred candidate intent* unattended (never fail contract checks on an unconfirmed guess).
+
+For a ticket entry without a story file, build intent from the entry’s description, verification, context and trace IDs returned by `tickets.py find`. Include only matching parent clauses.
+
+### Load the Single Matching Playbook
+
+Read only the one playbook below matching the resolved target, then proceed to Step 2:
+
+- **Pull Request** (PR URL/number or hosted PR review payload) — read `{{ rendered("references/mode-pr.md") }}` fully.
+- **Existing Code Audit** (files, directory, service slice, or whole-repo codebase review without a diff) — read `{{ rendered("references/mode-audit.md") }}` fully.
+- **Code Change** (ticket, `*-result.md`/`*-plan.md`, branch, commit/range, staged/uncommitted changes, diff file, or unnamed target) — read `{{ rendered("references/mode-change.md") }}` fully.
+
+For PRs and code changes with `diff_empty = true`, stop and report unless prior patches remain open. For open patches, skip diff reviewers and verify each item against `{review_root}` in Step 3. For `high`, write the prior locations and their callers to `{manifest_file}` in staging for the gap sweep. Flag unavailable locations in `failed_layers`.
+
+When `snapshot` or `diff_only` is true, hand off patches without applying them. For a supplied diff, check that local source matches the hunks. Report unavailable live checks in `failed_layers`.
+
+## 2. Run Review
+
+Use the level requested in the prompt (mapping legacy `quick` to `medium` and `thorough` to `high`), or `{{ eff_review }}` if unspecified:
+{% for level in workflow.review_levels %}
+{% set lprompt = level.get("prompt", "") | trim %}
+{% if lprompt %}
+{% set ldesc = level.get("description", "") | trim %}
+{% set lm = level.get("model", "") | trim %}
+{% set eff_model = "" if level.code == "low" else (lm if lm else (workflow.review_model | trim)) %}
+{% if ldesc %}
+- `{{ level.code }}`: {{ ldesc }} — {{ lprompt }}
+{% else %}
+- `{{ level.code }}`: {{ lprompt }}
+{% endif %}
+{% if eff_model %}
+  Reviewer target: {{ eff_model }} (when unavailable in this host, fall back to default host subagents on the session model and note the fallback).
+{% endif %}
+{% endif %}
+{% endfor %}
+
+## 3. Verify, Triage, and Route
+
+Read `{{ rendered("references/triage-route.md") }}` fully and follow it.
+
+## 4. Present, Record, Cleanup, and Act
+
+Read `{{ rendered("references/present-act.md") }}` fully and follow it.

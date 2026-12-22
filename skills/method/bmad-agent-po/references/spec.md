@@ -89,7 +89,7 @@ Load-bearing content needing more than one line (tables, diagrams, mockups, deep
 2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
 3. **Invariants or Constraints bind every child as clear pass/fail rules.**
 {% else %}
-1. **Each Requirements line states an atomic EARS `shall` clause (active voice, named subject, <= 25 words, zero vague qualifiers).**
+1. **Each Requirements line states an atomic EARS `shall` clause (active voice, named subject, zero vague qualifiers).**
 2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
 3. **Invariants bind every child in EARS Ubiquitous or Unwanted syntax.**
 {% endif %}
@@ -106,7 +106,7 @@ Load-bearing content needing more than one line (tables, diagrams, mockups, deep
 {% if workflow.ticket_template %}
 Check open containers against the configured template's requirements format before presenting.
 {% else %}
-Run `uv run "{project-root}/_bmad/method/scripts/spec_lint.py" "<ticket file>"` (when present) as an advisory check on open containers: fix genuine EARS or clarity gaps while keeping intentional user-approved wording intact.
+Check open containers for atomic EARS wording and pragmatic ASD-STE100 clarity before presenting, keeping intentional user-approved wording intact.
 {% endif %}
 
 ## When lines change

@@ -7,10 +7,9 @@
 Runs before the conversational awakening. Creates the sanctum folder and its
 memory layout and writes every sanctum template in the skill's assets/.
 
-Safe to rerun. A file that already exists is never rewritten, so a run that was
-cut off partway is finished by the next one, and a finished sanctum is left
-alone. The owner's name and language are not read from anywhere: the agent
-learns them in the First Breath conversation and writes them to BOND.md. The
+Retries restore a missing or empty Git exclusion before filling gaps. Existing
+identity files and custom ignore rules are preserved. The agent learns the
+owner's name and language during First Breath and writes them to BOND.md. The
 agent's own name goes into PERSONA.md when customize.toml ships one; an empty
 name is left for First Breath.
 
@@ -118,7 +117,7 @@ def main() -> int:
         return 1
 
     # Refuse symlink or non-file collisions before writing.
-    for output_name in templates:
+    for output_name in (*templates, ".gitignore"):
         target = sanctum_path / output_name
         if target.is_symlink() or (target.exists() and not target.is_file()):
             print(f"Cannot write {target}: path is a symlink or non-file", file=sys.stderr)
@@ -133,6 +132,10 @@ def main() -> int:
     try:
         for rel in MEMORY_DIRS:
             (sanctum_path / rel).mkdir(parents=True, exist_ok=True)
+        ignore = sanctum_path / ".gitignore"
+        if not ignore.exists() or ignore.stat().st_size == 0:
+            with ignore.open("a", encoding="utf-8", newline="\n") as stream:
+                stream.write("*\n")
         for output_name, template_path in sorted(templates.items()):
             target = sanctum_path / output_name
             if target.exists():

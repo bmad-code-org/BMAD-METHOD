@@ -24,7 +24,7 @@ Use Smithy's migrate mode to convert an older `module.yaml` module into the curr
 
 ### 1. Start the Migration
 
-Ask Smithy to migrate the module and point him at the folder holding its skills and setup skill (or, for a one-skill module, the skill's own folder). Smithy scans the module and asks only for its `update_source`.
+Ask Smithy to migrate the module and point him at the folder holding its skills and setup skill (or, for a one-skill module, the skill's own folder). Smithy reads the module's legacy files and asks only for its `update_source`.
 
 ### 2. Read the Execution Plan
 
@@ -53,14 +53,13 @@ The execution plan also lists anything from the old format that cannot convert a
 | Old feature | What happens |
 | --- | --- |
 | Select-list setup questions | Converted to a free-text string question listing the options in the prompt, or dropped |
-| Old `greeting` text | Migrates to `post_install_message` in `bmod.toml` |
 | Per-key validation rules, auto-created directories, and free-form post-install checklist notes | Have no automated equivalent in `bmad setup`, so move short reminders into `post_install_message`, let the skill handle checks on first run, or drop them |
 | Headless and inline-argument setup | Removed, because `bmad setup` has neither |
 | Saved answers in `_bmad/config.yaml` | Not carried over, so `bmad setup <code>` asks the module's questions again |
 
 ### 3. Approve
 
-Once you approve, Smithy writes the new `bmod` files, updates every config read and placeholder, and removes old setup-skill steps from each member skill. Whenever a member's output path changes, he updates every sibling skill that reads that path. He records cross-module dependencies, replaces retired skill names with their successors, and deletes only the listed legacy files.
+Once you approve, Smithy writes the new `bmod` files, updates every config read and placeholder, and removes old setup-skill steps from each member skill. Whenever a member's output path changes, he updates every sibling skill that reads that path. He records cross-module dependencies and deletes only the listed legacy files.
 
 ### 4. Review the Checks
 
@@ -81,3 +80,5 @@ Ask `bmad` to run `bmad setup <code>` and answer the module's questions again, s
 - Commit your working tree before starting so you can review the entire migration as a clean Git diff.
 - Update your README to replace older install instructions with `npx skills add`; see [Distribute Your Module](distribute-your-module.md).
 - Remove `.claude-plugin/marketplace.json` if it is no longer needed, since the current install path works directly from your Git repository.
+
+Keep a restorable copy until you verify the converted catalog, help, previous answers and an actual invocation. Confirm removal of the old packaging after those checks.

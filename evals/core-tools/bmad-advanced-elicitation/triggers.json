@@ -4,6 +4,26 @@
     "should_trigger": true
   },
   {
+    "query": "AE direct",
+    "should_trigger": true
+  },
+  {
+    "query": "AE show me",
+    "should_trigger": true
+  },
+  {
+    "query": "AE 3",
+    "should_trigger": true
+  },
+  {
+    "query": "AE 3 direct on that suggestion",
+    "should_trigger": true
+  },
+  {
+    "query": "AE again. This time show me what happens in thirty years.",
+    "should_trigger": true
+  },
+  {
     "query": "advanced elicitation on the plan you just wrote",
     "should_trigger": true
   },
@@ -30,6 +50,22 @@
   {
     "query": "I want to try the advanced elicitation skill on my cover letter",
     "should_trigger": true
+  },
+  {
+    "query": "AE",
+    "should_trigger": true
+  },
+  {
+    "query": "AE on that answer",
+    "should_trigger": true
+  },
+  {
+    "query": "The AE asked for a demo. What should our account executive show?",
+    "should_trigger": false
+  },
+  {
+    "query": "How do I export this clip from After Effects (AE)?",
+    "should_trigger": false
   },
   {
     "query": "push this harder",
@@ -129,6 +165,22 @@
   },
   {
     "query": "push this branch to origin",
+    "should_trigger": false
+  },
+  {
+    "query": "Show me a scene between two librarians.",
+    "should_trigger": false
+  },
+  {
+    "query": "The AE sent a direct quote. Please proofread it.",
+    "should_trigger": false
+  },
+  {
+    "query": "Party mode, bring the team in to discuss my options.",
+    "should_trigger": false
+  },
+  {
+    "query": "How do I duplicate scene 3 in AE? I am animating a title.",
     "should_trigger": false
   }
 ]

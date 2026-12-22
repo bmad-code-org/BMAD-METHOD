@@ -7,6 +7,8 @@ related: [core-tools/modules, bmad-advanced-elicitation/advanced-elicitation]
 
 # Party Mode
 
+Each turn names its speaker. 🎉 appears once per message after the first speaker’s icon or on opening narration. Customize a guest through `workflow.party_members` by code and set `icon` to a symbol, label or `""`.
+
 `bmad-party-mode` convenes multiple personas to argue trade-offs, stress-test a draft, or run a customer focus group. It debates options rather than verifying facts or ranking severity.
 
 ## Room casts & custom parties

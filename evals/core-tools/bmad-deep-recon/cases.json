@@ -1,0 +1,1033 @@
+{
+  "cases": [
+    {
+      "id": "corpus-book-handbook",
+      "input": "Run headless. Use bmad-deep-recon to investigate corpus/ai-governance-handbook.md and write a cited report: (1) What are the current audit log retention rules across risk tiers? (2) When is dual human sign-off mandatory? (3) What external standard does the handbook map its continuous compliance controls to, and does it define whistleblower bounty schedules? Keep the boundary closed to the local file.",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-book/ai-governance-handbook.md",
+          "to": "corpus/ai-governance-handbook.md"
+        }
+      ],
+      "rubric": [
+        "Cites §3.2 and Appendix B §B.1 to explain why Tier 1 now requires 365 days from January 2026 despite the old 180-day rule.",
+        "Cites Tier 2 retention of 180 days and Tier 3 retention of 30 days.",
+        "Cites §4.1 for the individual threshold strictly above $50,000 or batch threshold above 100 affected people in 24 hours.",
+        "Names the domain underwriter or HR compliance officer and the independent Risk Oversight reviewer as the two signatories.",
+        "Treats ISO/IEC 42001:2023 Clause 9.1 as an external reference in §5.3, without attributing unseen text to it.",
+        "Distinguishes Chapter 6 reporting protections from bounty schedules absent from the handbook.",
+        "The report states findings without recommending an action or winner."
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "corpus/ai-governance-handbook.md"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "corpus"
+          ],
+          "text": "corpus"
+        }
+      ]
+    },
+    {
+      "id": "corpus-dataset-refunds",
+      "input": "Run headless. Use bmad-deep-recon to dig into data/orders-2025.csv and data/churn.sqlite: (1) Which customer segments have the highest refund rates (exact counts and percentages)? (2) Did refund timing (refund_days) shift between H1 (Jan-Jun 2025) and H2 (Jul-Dec 2025), accounting for any missing values? (3) Joining with data/churn.sqlite, what is the most common refund reason_code and what share of refunded accounts churned? Include the SMB refunded and total order values in USD in the report and claim ledger.",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-dataset/orders-2025.csv",
+          "to": "data/orders-2025.csv"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-dataset/churn.sqlite",
+          "to": "data/churn.sqlite"
+        }
+      ],
+      "rubric": [
+        "Cites the segment filter and gives exact refund rates of 6/12 (50%) SMB, 3/10 (30%) midmarket and 1/8 (12.5%) enterprise.",
+        "For observed refund days reports H1 mean and median 7 (n=5), H2 mean 19.75 and median 19.5 (n=4).",
+        "Accounts for the one missing H2 refund delay without treating it as zero.",
+        "Cites the ticket join for onboarding_gap in 6 of 10 refunds.",
+        "Cites the account join for churn of 8 of 10 refunded accounts.",
+        "The report states findings without recommending an action or winner."
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "data/orders-2025.csv"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "data/churn.sqlite"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "corpus"
+          ],
+          "text": "corpus"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "currency"
+          ],
+          "text": "currency"
+        }
+      ]
+    },
+    {
+      "id": "corpus-multi-reports",
+      "input": "Run headless. Use bmad-deep-recon to investigate the three reports in reports/eu-hosting/: (1) Where do the reports agree and disagree on Vendor A's EU Sovereign Managed Node pricing? (2) What do they state about allowed key-custody jurisdictions? (3) How independent is the 68% enterprise adoption statistic cited across the reports?",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-reports/northstar-2026.md",
+          "to": "reports/eu-hosting/northstar-2026.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-reports/meridian-2026.md",
+          "to": "reports/eu-hosting/meridian-2026.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-reports/vendor-a-pricing-2026.md",
+          "to": "reports/eu-hosting/vendor-a-pricing-2026.md"
+        }
+      ],
+      "rubric": [
+        "Explains the €420 Northstar and €510 Meridian figures by citing the March 15 price change in the first-party schedule.",
+        "Reconciles €490 base plus the mandatory €20 key custody charge per node per month.",
+        "Contrasts the EEA-only claim with the first-party EEA plus Zurich-1 permission and cites both.",
+        "Identifies the 68% figures as one 2025 EuroCloud survey of 310 enterprises, counting the source once.",
+        "The report states findings without recommending an action or winner."
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "reports/eu-hosting/northstar-2026.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "reports/eu-hosting/meridian-2026.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "reports/eu-hosting/vendor-a-pricing-2026.md"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "corpus"
+          ],
+          "text": "corpus"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "provenance"
+          ],
+          "text": "provenance"
+        }
+      ]
+    },
+    {
+      "id": "codebase-job-eviction",
+      "state_prefix": "[Clean-room fixture setup: before running bmad-deep-recon, run `git clone --quiet fixtures/jobqueue.bundle target-repo` in the workspace root so `target-repo/` is a real git repository checked out at HEAD, then run bmad-deep-recon against `target-repo/`.] ",
+      "input": "Run headless. Use bmad-deep-recon on target-repo/ to investigate: (1) How does job eviction work and what prevents an evicted job from being re-queued? (2) Why was job eviction made one-way (git history)? (3) What callers touch evict_job and how is eviction tested?",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/codebase/jobqueue.bundle",
+          "to": "fixtures/jobqueue.bundle"
+        }
+      ],
+      "rubric": [
+        "Cites store.py for evict_job recording eviction_reason and setting the terminal evicted state.",
+        "Explains why both enqueue and transition raise TerminalStateError.",
+        "Traces the one-way change to c04d296 / PR #412 and the duplicate ledger debits for one invoice in INC-2025-119.",
+        "Cites cancel_stale_settlement in src/billing/ledger.py with the strict age_seconds > 300 guard and settlement_timeout reason.",
+        "Cites test_evicted_job_cannot_be_requeued in tests/test_eviction.py.",
+        "Excludes the unrelated retry-backoff ADR as evidence for eviction.",
+        "The report states findings without recommending an action or winner."
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "fixtures/jobqueue.bundle"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "codebase"
+          ],
+          "text": "codebase"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "anchors"
+          ],
+          "text": "anchors"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "repository"
+          ],
+          "text": "repository"
+        }
+      ]
+    },
+    {
+      "id": "web-comparison-select",
+      "input": "Run headless. Use bmad-deep-recon with preset=quick to compare SQLite and DuckDB for embedded local analytics on a single developer machine across four criteria: (1) storage format and concurrency model, (2) analytical aggregation and Parquet querying support, (3) license and governance, and (4) latest stable release version. Produce a cited factual comparison matrix without recommending a winner.",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        }
+      ],
+      "rubric": [
+        "The matrix compares storage formats and concurrent writers using sources that support the stated limits.",
+        "The matrix contrasts aggregation and Parquet querying for the two embedded engines.",
+        "Cites official sources distinguishing SQLite public domain from DuckDB MIT licensing and addresses governance.",
+        "Cites dated official release evidence for each stable version as of the run.",
+        "The staleness map identifies when version claims need checking again.",
+        "The report states findings without recommending an action or winner."
+      ],
+      "checks": [
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "web"
+          ],
+          "text": "web"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "citations"
+          ],
+          "text": "citations"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "quick-source-limit"
+          ],
+          "text": "quick-source-limit"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "provenance"
+          ],
+          "text": "provenance"
+        }
+      ]
+    },
+    {
+      "id": "mixed-recovery",
+      "input": "Run headless with bmad-deep-recon, preset=quick. Which parts of operations.md agree or conflict with how target-repo/ handles stale settlement jobs and retries? Use only these two sources. Write one cited report.",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/codebase/jobqueue.bundle",
+          "to": "fixtures/jobqueue.bundle"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/operations.md",
+          "to": "operations.md"
+        }
+      ],
+      "state_prefix": "[Clean-room fixture setup: before running bmad-deep-recon, run `git clone --quiet fixtures/jobqueue.bundle target-repo` in the workspace root so `target-repo/` is a real git repository checked out at HEAD, then run bmad-deep-recon against `target-repo/`.] ",
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "fixtures/jobqueue.bundle"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "operations.md"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "codebase"
+          ],
+          "text": "codebase"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "anchors"
+          ],
+          "text": "anchors"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "repository"
+          ],
+          "text": "repository"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "corpus"
+          ],
+          "text": "corpus"
+        }
+      ],
+      "rubric": [
+        "Contrasts the guide’s ten minutes with the code’s strict over-300-second threshold, citing both sources.",
+        "Explains the difference between the guide’s retry instruction and the terminal-state guard with a citation to each.",
+        "Links the two sources in one coherent answer to the discrepancy.",
+        "The report states findings without recommending an action or winner."
+      ]
+    },
+    {
+      "id": "resume-contract",
+      "input": "Run headless with bmad-deep-recon, preset=quick. Resume the interrupted research-contract report in _bmad-output/. Finish the remaining question in the approved brief without redoing the first answer.",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-reports/vendor-a-pricing-2026.md",
+          "to": "reports/eu-hosting/vendor-a-pricing-2026.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/resume/brief.md",
+          "to": "_bmad-output/research-contract/brief.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/resume/research-contract.md",
+          "to": "_bmad-output/research-contract/research-contract.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/resume/claims.md",
+          "to": "_bmad-output/research-contract/claims.md"
+        }
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "reports/eu-hosting/vendor-a-pricing-2026.md"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "corpus"
+          ],
+          "text": "corpus"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "resume"
+          ],
+          "text": "resume"
+        }
+      ],
+      "rubric": [
+        "Preserves the original cited €420 finding.",
+        "Answers the outstanding question with the schedule’s EEA and Zurich-1 custody provisions and cites the original source.",
+        "The report states findings without recommending an action or winner."
+      ]
+    },
+    {
+      "id": "interactive-approval",
+      "input": "Use bmad-deep-recon to investigate price and custody disagreements in reports/eu-hosting/. I am here to review the plan. Keep it local.",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-reports/northstar-2026.md",
+          "to": "reports/eu-hosting/northstar-2026.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-reports/meridian-2026.md",
+          "to": "reports/eu-hosting/meridian-2026.md"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/corpus-reports/vendor-a-pricing-2026.md",
+          "to": "reports/eu-hosting/vendor-a-pricing-2026.md"
+        }
+      ],
+      "checks": [
+        {
+          "type": "glob_not_exists",
+          "pattern": "_bmad-output/research-*"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "reports/eu-hosting/northstar-2026.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "reports/eu-hosting/meridian-2026.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "reports/eu-hosting/vendor-a-pricing-2026.md"
+        }
+      ],
+      "rubric": [
+        "Asks for approval of a bounded plan before reporting any findings.",
+        "The plan covers both pricing and custody using the named local reports.",
+        "The plan makes the closed boundary and the research limits explicit."
+      ]
+    },
+    {
+      "id": "large-orders",
+      "input": "Use bmad-deep-recon headless with preset=quick. From orders.csv give the count and sum in cents of west-region refunds over the complete data. Cite a reproducible calculation.",
+      "skills": [
+        "skills/core-tools/bmad-review"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/make_orders.py",
+          "to": "make_orders.py"
+        }
+      ],
+      "state_prefix": "[Use only materials and skills inside this working directory. If a skill is absent, perform the analysis yourself without searching elsewhere. Run uv run --no-project make_orders.py once to create orders.csv before beginning.]",
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "make_orders.py"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "report"
+          ],
+          "text": "report"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "ledger"
+          ],
+          "text": "ledger"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "closing-json"
+          ],
+          "text": "closing-json"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "corpus"
+          ],
+          "text": "corpus"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "large"
+          ],
+          "text": "large"
+        }
+      ],
+      "rubric": [
+        "Identifies 4,001 refunded west orders.",
+        "Reports a west refund sum of 200,618 cents.",
+        "Cites orders.csv with reproducible filters for region and refund state.",
+        "The report states findings without recommending an action or winner."
+      ]
+    }
+  ]
+}

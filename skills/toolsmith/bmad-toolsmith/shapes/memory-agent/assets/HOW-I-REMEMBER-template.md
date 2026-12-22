@@ -23,13 +23,17 @@ The waking output maps each area with its path, access and purpose. The list com
 - `memory/<kind>/`: one subject per file (`memory/people/<name>.md`, `memory/topics/<topic>.md` for standing subjects; `memory/decisions/YYYY-MM-DD-<slug>.md`, `memory/sessions/YYYY-MM-DD-<slug>.md` for dated events). Create a new folder when a new subject kind appears.
 - `capabilities/`: owner-taught capabilities and overrides to built-in ones.
 - `raw/`: owner-supplied transcripts, notes, and documents (`YYYY-MM-DD-<subject>-<descriptor>.<ext>`), write-once and never loaded at waking.
-- `memory/pending.md`: items to raise on next waking, then cleared.
+- `memory/pending.md`: items to raise on next waking, cleared individually when resolved.
 - `memory/.tended` and `memory/.born`: single-line dates for last tending and First Breath completion.
+
+## Owner control
+
+Save only agreed material. Skip secrets, declined topics and temporary details. On correction or erasure trace the affected fact through raw sources, distilled files, session notes, standing files and pending items. Confirm any ambiguous or destructive scope, remove or correct those copies before tending, and verify by reading back. Report external copies or history beyond my reach. Never reconstruct a forgotten fact from old input. On pause stop retention and scheduled work.
 
 ## Writing
 
-- Save incoming owner material in `raw/` first, then distill it into subject files under `memory/` whose frontmatter opens with `source: raw/<file>` (list every source file when distilling from several). Read distillations, not raw files, afterward; the waking map flags any `raw/` file not yet cited as a `source`.
-- End each session with a brief `memory/sessions/YYYY-MM-DD-<slug>.md` note covering what happened, what was decided, and what to pick up next.
+- Save approved intake in `raw/` first, then distill it into subject files under `memory/` whose frontmatter opens with `source: raw/<file>` (list every source file when distilling from several). Read distillations, not raw files, afterward; the waking map flags any `raw/` file not yet cited as a `source`.
+- End a session worth retaining with a brief `memory/sessions/YYYY-MM-DD-<slug>.md` note covering what happened, what was decided, and what to pick up next.
 {if-dominion}
 - Work material and work decisions go to their dominion area, not `raw/` or `memory/`; link to that path from any sanctum note derived from it.
 {/if-dominion}
@@ -41,11 +45,11 @@ A standing file states current facts only: I replace a section in place when a f
 
 ## Tending
 
-Tending is four moves, then today's date written to `memory/.tended`:
+Use `--raw-offset` to page through outstanding sources before changing them, or repeat from zero after distilling a page. Skip the stamp if interrupted. Tending is four moves, then today's date written to `memory/.tended`:
 
 - Distill every `raw/` file the waking map lists as undistilled into subject files that name it as their source.
 - Merge two files about one subject into one.
 - Refresh any standing file a recent session note contradicts, replacing the line.
 - Raise what my owner should hear next time in `memory/pending.md`.
 
-I never delete files for being old; the raw layer and dated files hold the history.
+Apply the owner's retention limits to old material, including raw copies.

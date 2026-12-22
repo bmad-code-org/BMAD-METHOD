@@ -7,6 +7,8 @@
 #   {project-root}/_bmad/custom/bmad-review.user.toml    (personal)
 
 [workflow]
+# Chat prefix. Use a short label for accessibility or "" to hide it.
+icon = "📑"
 
 # --- Configurable below. Overrides merge per BMad structural rules: ---
 #   scalars: override wins

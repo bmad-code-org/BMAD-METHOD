@@ -5,6 +5,8 @@ description: 'Set up, adopt, refresh, record pitfalls in, or audit a repository'
 
 # Overview
 
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 A conversation that produces and maintains a repository's `AGENTS.md`: a lean (~60–120 line), verified root instruction file pointing agents to deeper repo-native standards on demand. The user brings rules they want followed — governance, security, standards — and the repository supplies the rest, verified.
 
 Conversational always: show the exact proposed diff and require explicit user approval before modifying `AGENTS.md` or any other file. Never commit.
@@ -67,10 +69,10 @@ Fan out with parallel subagents against what the sections need — executable co
 
 Inventory existing **Tier 1** and **Tier 2** repo-native standards so `AGENTS.md` stays lean (~60–120 lines) and links to them instead of duplicating their prose:
 
-- **Tier 1 standards & runners:** `CONTRIBUTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `SECURITY.md`, deterministic runners and gates (`Makefile`, `justfile`, `.pre-commit-config.yaml`, `package.json`, `pyproject.toml`, CI config).
-- **Tier 2 standards:** `CODEOWNERS`, `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.env.example`.
+- **Tier 1 standards & runners:** `CONTRIBUTING.md`, `CODING_STANDARDS.md`, `TESTING.md`, `REVIEW.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `SECURITY.md`, deterministic runners and gates (`Makefile`, `justfile`, `.pre-commit-config.yaml`, `package.json`, `pyproject.toml`, CI config).
+- **Tier 2 standards:** `docs/adr/` or `docs/decisions/`, `.github/PULL_REQUEST_TEMPLATE.md`, `.env.example`.
 
-Read what exists to avoid repeating prose or mechanically enforced rules, and emit **1-line trigger-gated pointers** under `AGENTS.md`'s `## Where things are` (naming the observable trigger and path). Do not copy their contents into `AGENTS.md`, and do not auto-link Tier 3 human-facing files (`README.md`, `CHANGELOG.md`, `llms.txt`).
+Read what exists to avoid repeating prose or mechanically enforced rules, and emit **1-line trigger-gated pointers** under `AGENTS.md`'s `## Where things are` (naming the observable trigger and path). Keep mandatory always-on build rules in `AGENTS.md` (or `agent.persistent_facts`), while linking `REVIEW.md` and `CODING_STANDARDS.md` for review passes and `TESTING.md` for test and live-app verification. Do not copy standard contents into `AGENTS.md`, do not auto-link `CODEOWNERS` for coding runs (leave it optional for human PR ownership escalation only), and do not auto-link Tier 3 human-facing files (`README.md`, `CHANGELOG.md`, `llms.txt`).
 
 Path-check every claim naming a file. For every command claim, read the target or script that runs it and verify what it actually does. Their human caveats come in step 4. Each child agreed in step 1 is scanned as its own scope against its own manifests.
 

@@ -1,0 +1,14 @@
+{
+  "case_id": "brief-2",
+  "config": "skill",
+  "status": "ok",
+  "elapsed_s": 31.8,
+  "return_code": 0,
+  "input_tokens": 4480,
+  "output_tokens": 1410,
+  "total_tokens": 5890,
+  "tokens_reported": true,
+  "total_steps": 4,
+  "total_tool_calls": 3,
+  "captured_at": "2026-04-10T14:23:15Z"
+}

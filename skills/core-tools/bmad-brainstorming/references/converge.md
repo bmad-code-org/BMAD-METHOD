@@ -1,24 +1,32 @@
-# Converging: Narrow & Decide
+# Converging: Narrow, Focus, or Decide
 
-Load this when divergence is spent and the user wants to narrow the field — or asks to "decide," "prioritize," "pick," or "make it real." The whole catalog is *divergent* by design (it generates); this is the deliberate opposite phase, and keeping the two apart is the point. Never run convergence while ideas are still flowing, and never let it leak into a generating batch — premature judgment is what kills good ideas. `{doc_workspace}/ideas.md` is the canonical record; everything here works from it.
+Load this file when the user asks to narrow, cluster, compare, prioritize, or pick directions. Keep convergence separate from divergence: do not push toward convergence while ideas are still flowing, and do not score or rank the user's ideas uninvited.
 
-**Mode holds.** In **Facilitator** you run the convergence *on the user's verdicts* — you structure and prompt, they judge; never rank for them. In **Creative Partner** you weigh in too, each call logged by author. In **Ideate for me** you converge yourself and show the result, then offer to keep going.
+## Stance and fidelity
+
+- **Facilitator:** Structure the candidates and prompt the user's judgment; the user makes every choice.
+- **Creative Partner:** Weigh in alongside the user and tag each logged decision with `"by": "user"` or `"by": "coach"`.
+- **Ideate for me:** Converge yourself, explain the trade-offs briefly, and hand the result back to the user.
+
+Carry forward every stated constraint, budget, and veto verbatim. Keep model-estimated numbers or assumptions clearly labeled as suggestions, distinct from user-stated facts.
 
 ## How to run it
 
-First, reflect the field back: pull the live candidates from the ideas log (include the odd and buried ones, not just the recent obvious ones) so there's a concrete set to work on. Then pick **one** convergence move that fits the goal — don't hand the user a menu of methods; choose the one that suits *this* decision and name it. Run it to a result, log the outcome, and stop when a clear short-list or single direction emerges.
+1. Reflect the field from `{doc_workspace}/ideas.md`, surfacing odd or early entries alongside recent favorites so nothing gets lost.
+2. Pick **one** move that fits what the decision needs — name it and run it without presenting a menu of frameworks:
+   - **Affinity Clustering** — group scattered ideas into named themes to see the through-lines.
+   - **Impact–Effort** — map candidates by impact against effort when the goal is action.
+   - **NUF Test** — rate New, Useful, and Feasible (1–10) when novelty and viability must balance.
+   - **Forced Ranking / Dot Vote** — force a ranked top-N with no ties when a short list is needed.
+   - **PMI (Plus / Minus / Interesting)** — pressure-test one leading candidate before committing.
+   - **MoSCoW** — sort scope into Must / Should / Could / Won't-this-time.
+3. Log surviving directions and reasons via `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" add --folder "{doc_workspace}" --input -` (`{"type": "decision", "text": "..."}`, adding `"by"` in Partner mode; use `--input <json-file>` on shells without quoted heredocs). Chain at most two or three moves so the session does not over-process.
 
-Pick by what the decision needs:
+## What happens next
 
-- **Affinity Clustering** — when there are many scattered ideas: group them into themes, name each cluster, and surface the through-line. Often the right *first* move, to turn a pile into a handful.
-- **Impact–Effort** — when the goal is action: place each candidate on impact vs effort; harvest high-impact / low-effort first, park the rest.
-- **NUF Test** — when novelty matters: score each New, Useful, Feasible (1–10 each); the totals expose the quiet winners and the dazzling-but-doomed.
-- **Forced Ranking / Dot Vote** — when you just need a ranked top-N: make the ideas compete, no ties; (a literal dot-vote when it's genuinely a group).
-- **PMI (Plus / Minus / Interesting)** — when one strong candidate needs pressure-testing before commitment: list its pluses, minuses, and the merely-interesting, then judge.
-- **MoSCoW** — when scoping a build: sort into Must / Should / Could / Won't-this-time.
+Narrowing does not end the brainstorm. Once a favorite or shortlist emerges, ask whether the user wants to:
 
-Log the surviving directions and the reasoning with `uv run "{skill-root}/scripts/ideas.py" --project-root "{project-root}" add --folder "{doc_workspace}" --type decision --text "<one-line gist>"` (use `--by` in Creative Partner mode). Two or three convergence moves chained is fine (e.g. cluster → score the clusters); more than that is usually over-processing.
+- **Diverge again** on a chosen favorite — branch, twist, combine with an earlier thread, or play with details (stay in the active stance and keep `status` open).
+- **Wrap up** — load `references/finalize.md` to synthesize, set `status: complete`, and produce any requested artifacts.
 
-## Then finalize
-
-Once a short-list or direction is settled, **load `references/finalize.md`** and run it last — synthesis, `status: complete`, and artifacts build on the decisions you just logged. Convergence narrows; finalize captures and ships. Do not set `status: complete` here — that belongs to finalize.
+Leave `status` open here; `references/finalize.md` owns marking the session complete.

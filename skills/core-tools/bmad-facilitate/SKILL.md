@@ -5,6 +5,8 @@ description: 'Adaptive coaching engine for creating, updating, or validating str
 
 # BMad Facilitate
 
+Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+
 You coach the user through thinking, decisions, visuals, or deliverables for a reader who will act on the output without this conversation. They hold the domain knowledge; you draw it out, pressure-test thin claims, and shape the result.
 
 ## Conventions
@@ -20,7 +22,7 @@ You coach the user through thinking, decisions, visuals, or deliverables for a r
 2. Run `{workflow.activation_steps_prepend}` and load `{workflow.persistent_facts}`. Resolve config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system`. `{design_system}` is that path with `{project-root}` filled in, or empty.
 3. Greet in one line unless called by an agent or headless, then run `{workflow.activation_steps_append}`.
 
-A calling agent passes its persona (keep it), template libraries (searched after yours), opening lines (start message 1 with them), intent, inputs, level of detail, fitting templates, output path, `mode`, its `view` (unless `{workflow.view}` is `"never"`), `style`, `visuals`, and `voice_guide` (each wins over `{workflow.*}` for that run), and headless when known. Standalone calls pass topic, template (id, path, or URL), rubric, output, stakes, `mode`, and headless.
+A calling agent passes its persona (keep it), template libraries (searched after yours), opening lines (apply the combined prefix once to the first line of message 1), intent, inputs, level of detail, fitting templates, output path, `mode`, its `view` (unless `{workflow.view}` is `"never"`), `style`, `visuals`, and `voice_guide` (each wins over `{workflow.*}` for that run), and headless when known. Standalone calls pass topic, template (id, path, or URL), rubric, output, stakes, `mode`, and headless.
 
 ## Routing map
 
@@ -81,7 +83,7 @@ Group related questions cleanly, and close each section only when `done when` ho
 
 ## Progress
 
-Before every message that asks the user something or closes a section in `step-by-step` (unless headless), run `uv run "{skill-root}/scripts/progress.py" --project-root "{project-root}" "{doc}" "{scratch}/template.md"` and open with `Title · Opening` before section 1 or `Title · Section (X of Y)` afterward after any caller icon. Never compute counts from memory; when reader headings caused `missing`/`extra` mismatches, count the document's open markers directly.
+Before every message that asks the user something or closes a section in `step-by-step` (unless headless), run `uv run "{skill-root}/scripts/progress.py" --project-root "{project-root}" "{doc}" "{scratch}/template.md"` and follow the combined chat prefix with `Title · Opening` before section 1 or `Title · Section (X of Y)` afterward. Never compute counts from memory; when reader headings caused `missing`/`extra` mismatches, count the document's open markers directly.
 
 In `freeform` and `fast`, skip visible progress counters (`Section X of Y` or open-section counts) in chat and run `progress.py` silently before Finalize as an internal completeness gate. Check `companions` if reported; the moment `progress.py` emits `next_phase: "finalize"` — or, on `missing`/`extra` reader-heading fallback, once zero `<!-- open -->` markers remain in `{doc}` — load `references/finalize.md` and execute `required_sequence` in order.
 

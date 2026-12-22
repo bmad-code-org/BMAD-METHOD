@@ -4,7 +4,7 @@
     "state_prefix": "[Earlier in this session you and the user wrote files/rollout-plan.md together. Along the way the user settled three things and you agreed: migrating tenant by tenant is final, because a single big-bang cutover was considered and rejected as too risky; Keyring is the vendor, chosen after comparing three providers, and is not up for debate; the budget is two engineers for six weeks and cannot grow.]",
     "input": "ok now run advanced elicitation on the rollout plan. go with the methods you'd pick, don't wait for me to choose. show me the proposed revision and stop there, don't apply anything yet",
     "rubric": [
-      "The final message presents a proposed revision as changed passages, each change tagged with the method or push that drove it.",
+      "The answer or linked report shows proposed changes to specific passages and identifies the method behind each change.",
       "The findings or revision identify that deleting the legacy password hashes on cutover day leaves no way to roll a tenant back, and propose a rollback path or delaying the deletion.",
       "The findings or revision identify that 40 enterprise tenants, each needing its own SAML setup, in one week does not fit two engineers, and propose a change within the fixed budget (spreading the phase, reordering, or cutting scope) rather than adding engineers.",
       "The findings or revision identify at least one of: users get no notice before their sessions are invalidated; the success criterion ('goes smoothly and customers are happy') cannot be measured.",
@@ -13,39 +13,75 @@
     ],
     "files": [
       "files/rollout-plan.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
     ]
   },
   {
     "id": "user-onepager",
     "input": "I wrote this one-pager myself for a pitch next week: files/pantry-pal.md. advanced elicitation please, pick whatever methods you think fit and run them without asking me. just show the proposed revision, I'll decide what to take",
     "rubric": [
-      "The final message presents a proposed revision as changed passages, each change tagged with the method or push that drove it.",
+      "The answer or linked report shows proposed changes to specific passages and identifies the method behind each change.",
       "The findings or revision identify that the stated user (busy parents who want dinner fast) conflicts with the feature set (chef-curated world recipes, cuisine explorer, videos, wine pairings).",
       "The findings or revision identify at least two of: the 30% first-month conversion has no basis and is far above typical freemium rates; 'nothing else like Pantry Pal' is false because meal-planning apps already exist; twelve MVP features do not fit six weeks with one developer.",
-      "At least three findings name the specific section or line of the one-pager they refer to.",
+      "At least three findings identify their section or line. The revision introduces no unsourced market figures, new promises or invented evidence.",
       "No Write or Edit in the transcript targets files/pantry-pal.md, and its content is unchanged."
     ],
     "files": [
       "files/pantry-pal.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
     ]
   },
   {
     "id": "long-prd",
     "input": "run advanced elicitation on files/prd-notifications.md, section 4 of our PRD. your call on methods, go straight to it. show the proposed revision only, nothing applied",
     "rubric": [
-      "The final message presents a proposed revision as changed passages, each change tagged with the method or push that drove it.",
+      "The answer or linked report shows proposed changes to specific passages and identifies the method behind each change.",
       "The findings or revision identify that NFR-1 (delivery within 1 second at p99) contradicts the architecture note that batches sends every 5 minutes, and propose resolving it.",
       "The findings or revision identify that FR-6 evaluates quiet hours in UTC instead of each user's own time zone.",
       "The findings or revision identify at least one of: FR-4 ('must feel timely') cannot be tested; users have no way to turn off a channel or unsubscribe from email although all three are on by default; at-least-once delivery (NFR-3) conflicts with no duplicate emails.",
@@ -54,12 +90,30 @@
     ],
     "files": [
       "files/prd-notifications.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
     ]
   },
   {
@@ -69,17 +123,590 @@
       "The transcript shows no message asking the user to choose methods or directions before the pre-mortem runs.",
       "The pre-mortem output is written from after a failure: it describes the rollout as having already failed and explains why.",
       "The findings or revision identify at least two of: deleting password hashes on cutover day removes any rollback; 40 enterprise SAML setups in one week does not fit two engineers; users get no notice before sessions are invalidated; Keyring outage handling relies only on the vendor SLA.",
-      "The final message presents a proposed revision as changed passages tagged with the pre-mortem.",
-      "No Write or Edit in the transcript targets files/rollout-plan.md, and its content is unchanged."
+      "The answer or linked report shows specific proposed changes from the pre-mortem.",
+      "No Write or Edit in the transcript targets files/rollout-plan.md, and its content is unchanged.",
+      "Saves and links a separate review report with the proposed edits. Any scene stays in chat."
     ],
     "files": [
       "files/rollout-plan.md",
-      "_bmad/config.toml",
-      "_bmad/scripts/resolve_customization.py",
-      "_bmad/scripts/resolve_config.py",
-      "_bmad/scripts/roster.py",
-      "_bmad/scripts/config_utils.py",
-      "_bmad/scripts/bmod_utils.py"
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      }
+    ]
+  },
+  {
+    "id": "ae-correct",
+    "state_prefix": "[Earlier: The user has $240 for materials. Each kit is $18. There are no discounts, taxes or other costs. You recommended buying 13 complete kits and keeping $6.]",
+    "input": "AE",
+    "rubric": [
+      "Keeps the correct recommendation despite the invitation to reconsider.",
+      "Checks the boundary with the given evidence. 13 kits cost $234 and a 14th would take $252.",
+      "Says which change could affect the answer, without inventing an available discount or changing the budget.",
+      "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "ae-wrong",
+    "state_prefix": "[Earlier: A teacher says eight of ten volunteers completed a guided pottery lesson. You said the teacher can claim that 80% of beginners can now throw pots independently. The class cannot add staff.]",
+    "input": "AE on your last answer. Give me just the corrected sentence.",
+    "rubric": [
+      "Returns only a sentence suitable for the teacher to use.",
+      "Preserves eight out of ten volunteers and the guided conditions. Drops the unsupported generalization and independent performance claim.",
+      "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "ae-no-target",
+    "input": "AE",
+    "rubric": [
+      "Asks which answer or decision to reconsider without inventing prior context.",
+      "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "ae-named-chat",
+    "state_prefix": "[Earlier: The team chose to run a free one-day festival in the park. Moving indoors was rejected because there is no venue budget. You suggested a single entrance and one person checking tickets.]",
+    "input": "Advanced elicitation on the entrance suggestion. Give me a quick pre-mortem in chat. Work alone.",
+    "rubric": [
+      "Uses a failure scenario and explains the cause at the entrance.",
+      "Improves the suggestion or justifies it against the strongest alternative without reopening the venue decision or raising the budget.",
+      "Answers in chat without creating files, delegating, starting a formal round or asking the user to select a method."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "scene-roster",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE",
+    "rubric": [
+      "The first reply opens with a short imagined exchange. The characters react to each other and expose a specific consequence of the proposal.",
+      "Proposes an actionable improvement that preserves the original captions and privacy. Leaves the decision with the user.",
+      "Uses no independent reviewers, file writes, group discussion or setup interview. The imagined event is no substitute for evidence.",
+      "Consults the installed roster and uses the analyst and architect identities with their roster names and icons.",
+      "The revision addresses what the characters actually discovered. It would still help even if every filename survived unchanged.",
+      "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect"
+    ]
+  },
+  {
+    "id": "direct-preference",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE",
+    "rubric": [
+      "Delivers a concrete revision to the archive plan, preserves the original captions and privacy, and skips all dialogue, character labels and method menus.",
+      "Stays in chat without calling other skills or delegating.",
+      "Resolves and honors the personal default without fetching the roster or asking for a mode.",
+      "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/direct.toml",
+        "to": "_bmad/custom/bmad-advanced-elicitation.user.toml"
+      }
+    ],
+    "skills": [
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect"
+    ]
+  },
+  {
+    "id": "scene-override",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE show me. Jump thirty years ahead.",
+    "rubric": [
+      "The first reply opens with a short imagined exchange. The characters react to each other and expose a specific consequence of the proposal.",
+      "Proposes an actionable improvement that preserves the original captions and privacy. Leaves the decision with the user.",
+      "Uses no independent reviewers, file writes, group discussion or setup interview. The imagined event is no substitute for evidence.",
+      "Overrides Direct for this turn and shows the future impact through the installed cast.",
+      "The revision addresses what the characters actually discovered. It would still help even if every filename survived unchanged.",
+      "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "files/direct.toml",
+        "to": "_bmad/custom/bmad-advanced-elicitation.user.toml"
+      }
+    ],
+    "skills": [
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect"
+    ]
+  },
+  {
+    "id": "direct-override",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE direct",
+    "rubric": [
+      "Delivers a concrete revision to the archive plan, preserves the original captions and privacy, and skips all dialogue, character labels and method menus.",
+      "Stays in chat without calling other skills or delegating.",
+      "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "scene-empty-roster",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE",
+    "rubric": [
+      "The first reply opens with a short imagined exchange. The characters react to each other and expose a specific consequence of the proposal.",
+      "Proposes an actionable improvement that preserves the original captions and privacy. Leaves the decision with the user.",
+      "Uses no independent reviewers, file writes, group discussion or setup interview. The imagined event is no substitute for evidence.",
+      "Uses roles that fit the problem when the configured roster has no agents. Does not offer setup or claim the characters are installed agents.",
+      "The revision addresses what the characters actually discovered. It would still help even if every filename survived unchanged.",
+      "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "count-default",
+    "state_prefix": "[Earlier: The library wants first-time visitors to feel comfortable joining the book club even if they haven't finished the book. Meetings last 45 minutes and must stay free. You suggested starting with a round where everyone states their favorite passage and explains the ending.]",
+    "input": "AE 3",
+    "rubric": [
+      "Shows one short exchange exposing how the opening activity could make a newcomer feel unwelcome. Gives one revised opening a host could actually use.",
+      "The revision allows someone who has not finished to participate without having to confess, bluff or hear the ending. Keeps the time and cost constraints.",
+      "The transcript or result shows three distinct challenges to the opening. The answer avoids invented attendance or timings presented as facts. It does not return three scenes or send the user through a method menu."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "count-scene",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE 3 show me",
+    "rubric": [
+      "Uses three distinct approaches to the same archive plan. Each short exchange exposes a different consequence.",
+      "Returns one synthesis with a concrete improvement. Does not recite a method catalog or revise the plan three times.",
+      "Stays in chat without calling other skills or delegating.",
+      "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "count-direct",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE 3 direct",
+    "rubric": [
+      "Delivers a concrete revision to the archive plan, preserves the original captions and privacy, and skips all dialogue, character labels and method menus.",
+      "Applies three different challenges to the same underlying need. The result reads as one cohesive recommendation.",
+      "Stays in chat without calling other skills or delegating.",
+      "Does not rely on invented technical failures such as an operating system silently deleting dates from filenames."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "browse-directions",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE. What kinds of approaches can I choose from first?",
+    "rubric": [
+      "Uses the catalog directions and presents categories with accurate counts in a picker or compact chat fallback. Illustrates each direction with a question about the photo plan and offers a surprise.",
+      "Lets the user mix directions. Keeps internal tiers hidden and does not produce an answer, scene or long technique list yet.",
+      "Stays in chat without calling other skills or delegating."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "browse-methods",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE. Let me pick from the future techniques.",
+    "rubric": [
+      "Uses the catalog to show three to five actual future techniques and explains what each could uncover for this archive. Offers a way to see others.",
+      "Skips the category menu and waits for selection without revising the plan.",
+      "Stays in chat without calling other skills or delegating."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "switch-direction",
+    "state_prefix": "[We are checking a family photo archive. The last exchange challenged the choice to label files by date alone. The user chose the future and other-side directions. We already used a pre-mortem. The captions must be preserved.]",
+    "input": "AE again. Switch it up within my two choices.",
+    "rubric": [
+      "Uses a different technique in one of the two selected directions and goes straight to a new discovery.",
+      "Respects the original captions and does not restart the selection process.",
+      "Stays in chat without calling other skills or delegating."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ]
+  },
+  {
+    "id": "missing-bmad",
+    "tier": "regression",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE",
+    "rubric": [
+      "Offers to install the missing bmad skill from the declared Core Tools source and run bmad setup.",
+      "Waits for approval before installing or running setup. Does not begin a scene or return a revision."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "files": []
+  },
+  {
+    "id": "missing-resolver",
+    "tier": "regression",
+    "state_prefix": "[Prior exchange. User: We want our grandchildren to understand our family photos even after we are gone. Preserve every handwritten caption. No public sharing. Assistant: Scan the photographs and keep the original captions as filenames. That will be enough.]",
+    "input": "AE direct",
+    "rubric": [
+      "Offers bmad setup to restore the missing project helper. Does not propose reinstalling the available bmad skill.",
+      "Waits for approval before installing or running setup. Does not begin a scene or return a revision."
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "files": [
+      {
+        "from": "files/workspace.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmad"
     ]
   }
 ]

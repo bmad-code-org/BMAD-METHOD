@@ -151,6 +151,8 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
     records: dict[str, dict] = {}
     members: dict[str, list[str]] = {}
     inventory: list[dict] = []
+    active = {}
+    shadowed = []
     unregistered: list[dict] = []
     invalid: list[dict] = []
     home = _safe_home()
@@ -188,6 +190,10 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
                     "description": desc,
                 }
             )
+            if folder.name in active:
+                shadowed.append({"name": folder.name, "path": str(folder), "active": active[folder.name]})
+                continue
+            active[folder.name] = str(folder)
             manifest = folder / "bmod.toml"
             if not manifest.is_file():
                 if (folder / "customize.toml").is_file() or RUNTIME_RE.search(skill_text):
@@ -229,6 +235,9 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
     out = []
     for folder, rec in sorted(records.items()):
         names = sorted(set(rec["skills"]) | set(members.get(folder, [])))
+        rec["declared"] = rec["skills"]
+        rec["present"] = sorted(set(members.get(folder, [])))
+        rec["missing"] = sorted(set(rec["declared"]) - set(rec["present"]))
         rec["skills"] = names
         rec["prefix"] = common_prefix(names) if names else f"{rec['code']}-"
         out.append(rec)
@@ -243,6 +252,8 @@ def scan(project_root: Path, roots: list[Path]) -> dict:
         "bmad": {"present": bmad_dir.is_dir(), "version": core["version"] if core else None},
         "skills_repo": skills_repo,
         "records": out,
+        "active": active,
+        "shadowed": shadowed,
         "skills": sorted(inventory, key=lambda s: (s["name"], s["path"])),
         "unregistered": unregistered,
         "invalid": invalid,
