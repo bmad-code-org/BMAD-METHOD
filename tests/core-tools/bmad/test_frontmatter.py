@@ -102,6 +102,8 @@ def test_set_fields_keeps_a_comment_inside_a_block_list_with_its_field():
 @pytest.mark.parametrize(
     ("text", "fields", "remove"),
     [
+        ("{title: Old, owner: Alex}\n", {"title": "New"}, ()),
+        ("{title: Old, owner: Alex}\n", {}, ("title",)),
         ("{type: epic, sources: [a]}\n", {"sources": ["a", "b"]}, ()),
         ("defaults: &d {state: open}\ncopy: *d\n", {}, ("copy",)),
     ],
