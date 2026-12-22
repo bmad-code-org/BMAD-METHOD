@@ -209,10 +209,7 @@ class DistillRenderTests(unittest.TestCase):
         self.assertIn("Send {prompt} to external reviewer.", rendered["references/single-source.md"])
         self.assertIn("Send {prompt} to combined reviewer.", rendered["references/direct.md"])
 
-    def test_collection_settings_and_forced_handoffs(self):
-        (self.project / "_bmad/custom/bmad-distill.toml").write_text(
-            '[workflow]\ninclude = ["*.md"]\nexclude = ["raw/*"]\nnote_fields = ["owner=Rin"]\n', encoding="utf-8"
-        )
+    def test_worker_limits_and_forced_handoffs(self):
         for purpose in ("auto", "coordination", "understanding"):
             for workers, count in (("none", 0), ("low", 2), ("normal", 3), ("high", 6)):
                 path = rs.render(
@@ -222,15 +219,6 @@ class DistillRenderTests(unittest.TestCase):
                 )
                 files = self._assert_clean_snapshot(path.parent)
                 workflow = files["workflow.md"]
-                for pattern in ("*.md", "raw/*"):
-                    self.assertIn(pattern, files["references/selection.md"])
-                for value in (
-                    "owner=Rin",
-                    "references/selection.md",
-                    "references/update.md",
-                    "references/hierarchical.md",
-                ):
-                    self.assertIn(value, workflow)
                 if purpose != "auto":
                     self.assertIn(f"`purpose` = `{purpose}`", workflow)
                     self.assertIn(f"`purpose` = `{purpose}`", files["references/source-note.md"])

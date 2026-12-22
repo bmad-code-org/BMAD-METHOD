@@ -39,74 +39,59 @@ def test_update(tmp_path):
     assert body == "# Note\n"
 
 
-def combine(note, *children, success=True):
-    if not note.exists():
-        note.write_bytes(b"Summary\r\n")
-    cmd = [sys.executable, SCRIPTS / "set_frontmatter.py", note, "--title", "Summary", "--description", "Synopsis"]
-    for child in children:
-        cmd.extend(["--source-note", child])
-    proc = subprocess.run(cmd, capture_output=True)
-    assert proc.returncode == (0 if success else 2), proc.stderr
-    return frontmatter.load(frontmatter.split(note.read_text(encoding="utf-8"))[0])
-
-
-def test_hierarchical_provenance_at_scale(tmp_path):
-    leaves = tmp_path / "leaves"
-    leaves.mkdir()
-    groups = []
-    for i in range(5):
-        children = []
-        for j in range(28):
-            source = tmp_path / f"raw {i}-{j}.md"
-            source.touch()
-            child = leaves / f"child {i}-{j}.md"
-            child.write_text(
-                frontmatter.dump(
-                    dict(source="../" + source.name, distilled="2026-06-01", title="Child", description="Memo")
-                )
-                + "Body",
-                encoding="utf-8",
-            )
-            children.append(child)
-        group = tmp_path / f"group-{i}.md"
-        fields = combine(group, *children, children[0])
-        assert len(fields["notes"]) == len(fields["sources"]) == 28
-        assert fields["sources"][0] == f"raw {i}-0.md"
-        original = group.read_bytes()
-        assert b"notes:\r\n- " in original
-        combine(group, *children)
-        assert group.read_bytes() == original
-        groups.append(group)
-    master = tmp_path / "master.md"
-    fields = combine(master, *groups)
-    assert fields["notes"] == [p.name for p in groups]
-    assert "sources" not in fields
-    assert master.stat().st_size < 1000
-    old = groups[0].read_bytes()
-    combine(groups[0], master, groups[1], success=False)
-    assert groups[0].read_bytes() == old
-    combine(master, groups[0], groups[0], success=False)
-
-
-def test_metadata_defaults_protect_existing_and_reserved(tmp_path):
-    note = tmp_path / "note.md"
-    note.write_bytes(b"---\nowner: Alex\n---\nBody")
-    cmd = [
+def combine(overview, *children):
+    if not overview.exists():
+        overview.write_bytes(b"# Overview\r\n")
+    command = [
         sys.executable,
         SCRIPTS / "set_frontmatter.py",
-        note,
+        overview,
         "--title",
-        "Note",
+        "Overview",
         "--description",
-        "Memo",
-        "--source",
-        "https://example.org",
-        "--default",
-        "owner=Pat",
-        "--default",
-        "type=notes",
+        "Summary",
     ]
-    subprocess.run(cmd, check=True)
-    fields = frontmatter.load(frontmatter.split(note.read_text(encoding="utf-8"))[0])
-    assert (fields["owner"], fields["type"]) == ("Alex", "notes")
-    assert subprocess.run([*cmd, "--default", "source=other"], capture_output=True).returncode == 2
+    for child in children:
+        command.extend(["--source-note", child])
+    subprocess.run(command, check=True)
+    header, body = frontmatter.split(overview.read_bytes().decode("utf-8"))
+    assert body == "# Overview\r\n"
+    return frontmatter.load(header)
+
+
+def test_overview_links_to_notes_and_originals(tmp_path):
+    notes = tmp_path / "notes"
+    notes.mkdir()
+    for name in ("first report.md", "second.md"):
+        source = tmp_path / name
+        source.touch()
+        note = notes / name
+        note.write_text("Body", encoding="utf-8")
+        write_header(note, source)
+    fields = combine(tmp_path / "overview.md", notes / "first report.md", notes / "second.md")
+    assert fields["notes"] == ["notes/first report.md", "notes/second.md"]
+    assert fields["sources"] == ["first report.md", "second.md"]
+
+
+def test_combine_overviews_rebases_and_deduplicates_originals(tmp_path):
+    groups = tmp_path / "groups"
+    groups.mkdir()
+    leaves = []
+    for i in range(6):
+        source = tmp_path / f"raw {i}.md"
+        source.touch()
+        leaf = groups / f"leaf-{i}.md"
+        leaf.write_bytes(b"Body")
+        write_header(leaf, source)
+        leaves.append(leaf)
+    first, second = groups / "first.md", groups / "second.md"
+    combine(first, *leaves[:4])
+    combine(second, *leaves[3:])
+    master = tmp_path / "master.md"
+    fields = combine(master, first, second)
+    assert fields["sources"] == [f"raw {i}.md" for i in range(6)]
+    assert fields["notes"] == ["groups/first.md", "groups/second.md"]
+    original = master.read_bytes()
+    assert b"sources:\r\n- raw 0.md" in original
+    combine(master, first, second)
+    assert master.read_bytes() == original

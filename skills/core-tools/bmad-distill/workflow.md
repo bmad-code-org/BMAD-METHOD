@@ -16,15 +16,15 @@
 Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
 
-If no input was supplied, ask what to distill before continuing.
-
 Distill sprawling source material — transcripts, threads, voice memos, or long documents — into a concise note a person or agent can read in one sitting and accept, challenge, or act on point by point without re-reading the source.
 
-Keep each source untouched so every point stays verifiable. In headless or unattended runs, skip questions and progress messages and return only the final JSON object without fences.
+Keep each source untouched so every point stays verifiable. In headless or unattended runs skip questions and progress messages. Return only the final JSON object.
 
-Cover the supplied material end to end. Preserve the authors’ recommendations without adding advice or researching external claims.
+For each source that isn't plain text, extract its full text into a temporary file outside the input folders. If a single source is unreadable or cannot be extracted faithfully, stop and report (ask the user in interactive runs). In a multi-source run, skip unreadable inputs and list them at Finish; if no readable inputs remain, stop and report the failure.
 
-To change project defaults, users can invoke `bmad-customize` naming the `workflow` key.
+Use the extracted text for distillation and review. Pass its path alongside the original in each handoff. Keep temporary paths out of citations and frontmatter.
+
+Select files recursively, respecting requested exclusions in every handoff. Measure only source text, including content fetched from URLs. Exclude attachments from file counts and sizes.
 {% if workflow.activation_steps_prepend %}
 
 ## Before starting
@@ -46,20 +46,20 @@ Hold every entry below as fact for the whole run. Load `file:` paths (expanding 
 {{ workflow.activation_steps_append }}
 {% endif %}
 
+To change defaults, invoke `bmad-customize` with the relevant `workflow` key.
+
 ## Scope
 
 Purpose: `{{ workflow.purpose }}`.
 {% if workflow.purpose == "auto" %}
-Choose per note. Use coordination for decisions and outstanding work, understanding otherwise. In mixed collections give research its own treatment and bring stated decisions and open actions into the combined note. Pass each resolved purpose to its reviewer.
+Choose per note. Use `coordination` for decisions and outstanding work, `understanding` otherwise. In mixed collections give research its own treatment and bring decisions and open actions to the front of the overview.
 {% endif %}
 
 {% if workflow.subagents == "none" %}
 Run all roles sequentially yourself, with a separate review pass.
 {% else %}
-Keep at most {{ {"low":2, "normal":3, "high":6}[workflow.subagents] }} workers active across writing and review, fewer when capacity requires it. Reserve capacity for independent review.
+Keep at most {{ {"low":2, "normal":3, "high":6}[workflow.subagents] }} workers active across writing and review, fewer when capacity requires it.
 {% endif %}
-
-For a collection update or resume, first read `{{ rendered("references/update.md") }}` in full. Use its recovered inputs and route in place of the normal route below.
 
 ## Storage
 
@@ -78,22 +78,13 @@ Use a date from the filename or source only when it helps interpret the content.
 {% endif %}
 - Before writing a note or assigning its path to a subagent, check whether the destination resolves to any input file. If so, add `-2`, `-3`, … before `.md` until the path is unused.
 
-## Select inputs
-
-For directories, multiple inputs, per-file requests or a forced multi-source run, read `{{ rendered("references/selection.md") }}` in full. Use the selected files and total readable text size from inventory.
-
-Extract non-text documents faithfully to a temporary folder outside the inputs. When using inventory, repeat it with a fresh scratch path and `--text "<original>" "<extraction>"` for each pair. Use extracted text for sizing, reading and review. Pass the pairs through every handoff and keep temporary paths out of notes.
-
-If an input is unreadable, report it under Skipped and exclude it from inventory. If none remain, stop and report failure.
 {% if workflow.mode == "auto" %}
-
 ## Choose a workflow
 
-Read and follow the first matching workflow in full. Updates always use `{{ rendered("references/multi-source.md") }}`.
+Read and follow the first matching workflow in full.
 
-- For one note per source or per file, follow `{{ rendered("references/multi-source.md") }}` even if only one input qualifies.
 - For one file, one URL, or a single directory containing just one source file, follow `{{ rendered("references/single-source.md") }}`.
-- If the total size of the source text is {{ workflow.size_threshold_kb }} kB or more, follow `{{ rendered("references/multi-source.md") }}`.
+- If the user requests one note per source or per file, or the total size of the source text is {{ workflow.size_threshold_kb }} kB or more, follow `{{ rendered("references/multi-source.md") }}`.
 - Otherwise, follow `{{ rendered("references/single-source.md") }}` for one directory or `{{ rendered("references/direct.md") }}` for several inputs.
 {% elif workflow.mode == "single" %}
 {% include "references/single-source.md" %}

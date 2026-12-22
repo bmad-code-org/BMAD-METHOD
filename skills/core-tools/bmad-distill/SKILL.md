@@ -1,13 +1,14 @@
 ---
 name: bmad-distill
-description: 'Condenses whole sources and collections into cited notes. Use when the user says "distill this", "ingest this transcript", "what came out of this meeting", "make notes from this thread or memo", "summarize this report end-to-end", "combine these documents into a summary", or "update the distillation". Not for decision briefs, investigating specific questions (bmad-deep-recon), or lossless splitting (bmad-shard-pro).'
+description: 'Condenses whole sources and collections into cited notes. Use when the user says "distill this", "ingest this transcript", "what came out of this meeting", "make notes from this thread or memo", "summarize this report end-to-end", or "combine these documents into a summary". Not for decision briefs, investigating specific questions (bmad-deep-recon), or lossless splitting (bmad-shard-pro).'
 ---
 
-For updates or resumes, use the collection state in the named note folder as input.
+If no input was supplied:
 
-In a headless or unattended run without input, report the missing input and stop.
+- In an interactive session, ask what to distill.
+- In a headless or unattended run, report the missing input and stop.
 
-Run the following command exactly once without changing the current working directory.
+Once you have input, run the following command exactly once without changing the current working directory.
 
 If the user or caller specifies a purpose, append the matching option to the command.
 
