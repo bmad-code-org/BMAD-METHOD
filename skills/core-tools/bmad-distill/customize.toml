@@ -44,13 +44,6 @@ purpose = "auto"
 # normal (3), or high (6), subject to available capacity.
 subagents = "normal"
 
-# Filter directory inputs by basename or root-relative path. Exclusions win.
-include = []
-exclude = []
-
-# Supply extra frontmatter defaults as "key=value" strings for local note conventions.
-note_fields = []
-
 # Where external sources are saved so notes can link them by relative path.
 # Empty defaults to <output_folder>/distill-sources.
 sources_folder = ""
@@ -66,7 +59,7 @@ notes_folder = ""
 # Each source note, including a review the parent takes over.
 source_review_handoff = """
 Spawn a review subagent with fresh context (no inherited conversation history) and give it {prompt}.
-If you cannot spawn a reviewer, return an unreviewed note to the parent. Only the main session may substitute a separate self-review when no independent reviewer is available.
+If unavailable, return `reviewed: false` to the parent or, in the main session, run {prompt} yourself as a separate review pass.
 """
 
 # The final combined note, whether written from originals or per-source notes.

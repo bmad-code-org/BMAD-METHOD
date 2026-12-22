@@ -112,14 +112,6 @@
     "should_trigger": true
   },
   {
-    "query": "Update the distillation in notes/ with the new workshop files.",
-    "should_trigger": true
-  },
-  {
-    "query": "Resume the interrupted distillation of the interview archive.",
-    "should_trigger": true
-  },
-  {
     "query": "Investigate where these reports disagree on pricing and data residency. Verify the figures against the underlying studies.",
     "should_trigger": false
   },

@@ -36,9 +36,9 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 
 ## Turn Raw Input into Notes
 
-`bmad-distill` condenses sprawling inputs — transcripts, threads, voice memos, or long reports — into a concise note you can feed into the next session without blowing up its context window.
+`bmad-distill` turns transcripts, threads, voice memos, or long reports into a concise note for the next session. Before handing it off, check that the note keeps the conclusions and open questions that matter. Follow the source links to verify decisions, owners, and deadlines, then cut anything the next session won't need.
 
-Give it multiple sources for an overview that reconciles corrections and flags material conflicts. Ask for one note per file if you also want to [update the collection later](../tips/large-input-ingest-and-single-file-indexing.md#update-a-collection).
+Give it multiple sources for an overview that reconciles corrections and flags material conflicts. You can also [request a separate note for each source](../tips/large-input-ingest-and-single-file-indexing.md#combine-multiple-sources).
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app, the office manager and facilities lead held a call about rooms that get booked and left empty.

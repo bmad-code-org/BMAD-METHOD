@@ -1,49 +1,40 @@
-## Plan the collection
-
-Use a fresh `<note folder>/.distill/<topic>.json` state file for each collection, reusing it only for updates and resumes. Only the parent writes it. Save a fresh inventory even for a single input on this route.
-
-Run `uv run "{skill-root}/scripts/collection.py" "<state>" plan "<inventory>" --context "{{ rendered("workflow.md") }}" --threshold {{ workflow.size_threshold_kb }}`. Repeat `--context` for loaded fact files. Use `--per-file` to split every directory into files and `--notes-only` to suppress the overview when requested. The queue groups each directory below {{ workflow.size_threshold_kb }} kB unless split per file.
-
-## Process the queue
+1. Count each readable source file separately if the user requests one note per file or the total size of the directory's source text is {{ workflow.size_threshold_kb }} kB or more. Otherwise count the directory as one source.
 
 {% if workflow.subagents != "none" %}
-Spawn one subagent per readable source in bounded batches with fresh context (no inherited history). Allocate each writer one slot and reserve a second for it only if it may spawn a reviewer. If unavailable, run the same brief yourself.
+   Spawn one subagent per readable source in batches with fresh context (no inherited history). Reserve a reviewer slot for each writer or defer its review to the parent. If subagents are unavailable, follow the same prompt yourself.
 {% else %}
-Process each source sequentially using this brief.
+   Process each readable source yourself using this prompt.
 {% endif %}
-Fill in absolute paths, omit absent fields and assign a distinct unused note path unless the plan permits reuse.
+   Fill in absolute paths, using a unique output path per note. Omit the URL and extracted text fields when they don't apply.
 
-> Read `{{ rendered("references/source-note.md") }}` in full and follow it.
->
-> - `source` = `<file or directory>`
-> - `selected_files` = `<only the inventory members of this directory>`
-> - `output_note_path` = `<note path>`
+   > Read and follow `{{ rendered("references/source-note.md") }}`.
+   >
+   > - `source` = `<local source path>`
+   > - `output_note_path` = `<note path>`
 {% if workflow.purpose == "auto" %}
-> - `purpose` = choose coordination for stated decisions or outstanding actions, understanding otherwise
+   > - `purpose` = choose coordination for decisions or outstanding work, understanding otherwise
 {% else %}
-> - `purpose` = `{{ workflow.purpose }}`
+   > - `purpose` = `{{ workflow.purpose }}`
 {% endif %}
 {% if workflow.subagents != "none" %}
-> - `review_slot` = `<reserved or defer to parent>`
+   > - `review_slot` = `<reserved or defer to parent>`
 {% endif %}
-> - `original_url` = `<original URL>`
-> - `extracted_text` = `<extractions paired with originals>`
+   > - `original_url` = `<original URL>`
+   > - `extracted_text` = `<extracted text path>`
+{% if workflow.subagents != "none" %}
 
-Checkpoint each note as soon as it returns, before starting the next item or batch, with `uv run "{skill-root}/scripts/collection.py" "<state>" record verified "<note>"`. Add `--source "<local copy>"` for URLs and `--temporary "<extraction folder>"` when applicable.
+   If a subagent returns `reviewed: false`, follow the review instructions in `{{ rendered("references/source-note.md") }}` for that note yourself.
+{% endif %}
 
-For `reviewed: false`, record `written` instead. Read `{{ rendered("references/source-note.md") }}` in full, arrange its review as parent, then record `verified`. A verified checkpoint requires completed review, corrections and passing mechanical checks.
-
-Isolate failures and retry affected items. If work remains incomplete, preserve checkpoints, identify failed inputs and return the state path for resume. In headless mode return `{"status":"incomplete","state":"<path>","failed":["<input>"]}`. Do not present a partial synthesis as complete.
-
-If only one note results or only per-source notes were requested, skip to Finish. Otherwise read `{{ rendered("references/distill.md") }}` in full for synthesis. When verified bodies total at least {{ workflow.size_threshold_kb * 1000 }} bytes or exceed available context, also read `{{ rendered("references/hierarchical.md") }}` in full.
-
+   If only one note results or the user requested only per-source notes, skip to Finish. Otherwise use the reviewed notes as inputs and follow `{{ rendered("references/distill.md") }}`.
 {% include "references/combine.md" %}
+   - Write the Markdown body with your editor. Then run `uv run "{skill-root}/scripts/set_frontmatter.py" "<combined note>" --title "<title>" --description "<one line>" --source-note "<first note>" --source-note "<second note>"`. Repeat `--source-note` for each additional note. The script preserves the body and makes local paths relative to the note.
+3. Use the following prompt for the combined review.
+{% include "references/review-prompt.md" %}
 
-Checkpoint each synthesis as verified before using it as an input.
+   Wait for the review. Check each finding against the originals before editing, fix real issues, and record genuine cross-source conflicts inline.
 
 ## Finish
 
-Require `uv run "{skill-root}/scripts/collection.py" "<state>" finish --final "<combined note>"` to pass. Omit `--final` for per-source output alone.
-
-- **Interactive:** Report only `Distilled: [<combined note title>](path)` or, without a combined note, one line each: `Distilled: [source](path) — <description in ≤30 tokens> — into [note](path)`. List skipped inputs and preserved edits or orphaned notes when applicable.
-- **Headless:** Return the finish JSON with `notes`, optional `note`, `unsettled` and `intermediate`. Add arrays `skipped`, `protected` and `orphaned` when applicable.
+- **Interactive:** If you wrote a combined note, report only `Distilled: [<combined note title>](path)`. Otherwise, report one line per source: `Distilled: [source](path) — <source description in ≤30 tokens> — into [note](path)`. Add a `Skipped: ...` line if any inputs were skipped. Do not recap the notes or review results.
+- **Headless:** After saving all edits, count `Unsettled:` markers in each note. End with one JSON object: `{"note": "<combined>", "unsettled": <count>, "notes": [{"note": "<path>", "source": "<path>", "unsettled": <count>}]}`. Omit the top-level `note` and `unsettled` if there is no combined note, and add `"skipped": ["<input>"]` when any inputs were skipped.
