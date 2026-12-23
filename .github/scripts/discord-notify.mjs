@@ -476,7 +476,7 @@ export function formatReleaseNotes(
 /**
  * Build the Discord payload for a published `release` event using a role-ping
  * header above a formatted Discord embed.
- * @param {{ repository?: { name?: string }, release?: { draft?: boolean, prerelease?: boolean, tag_name?: string, name?: string, html_url: string, body?: string | null } }} event
+ * @param {{ repository?: { name?: string }, release?: { draft?: boolean, prerelease?: boolean, tag_name?: string, name?: string, html_url: string, body?: string | null, assets?: Array<{name: string, content_type: string, browser_download_url: string}> } }} event
  * @param {{ maxDescription?: number, releaseAlertsRoleId?: string }} [options]
  */
 export function buildReleasePayload(
@@ -517,6 +517,11 @@ export function buildReleasePayload(
     maxChars: maxDescription,
   });
 
+  const cover = release.assets?.find(
+    (asset) => /^BMad-\d+\.\d+-\d+-Comic\.png$/.test(asset.name)
+      && asset.content_type === 'image/png'
+      && asset.browser_download_url?.startsWith('https://github.com/'),
+  );
   const payload = buildWebhookPayload(content, { allowedRoles });
   return {
     ...payload,
@@ -525,6 +530,7 @@ export function buildReleasePayload(
         title: embedTitle,
         url: release.html_url,
         description,
+        ...(cover ? { image: { url: cover.browser_download_url } } : {}),
         color: isPrerelease ? RELEASE_EMBED_COLOR_PRERELEASE : RELEASE_EMBED_COLOR_STABLE,
         footer: {
           text: `${repoName} • Full release notes & diff on GitHub`,

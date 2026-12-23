@@ -6,6 +6,34 @@ This is a hand-run process. This repository does not publish directly to npm; th
 
 The version lives in one place per module: the `version` line in the `[bmod]` table of `skills/method/bmod-method/bmod.toml`, `skills/core-tools/bmod-core-tools/bmod.toml`, `skills/toolsmith/bmod-toolsmith/bmod.toml`, `skills/founder/bmad-founder-agent-advisor/bmod.toml`, and `skills/creative/bmad-creative-agent-director/bmod.toml`. The skills of a module carry no version. Every module record in this repository carries the same version, and the stamper writes them together.
 
+## Release notes
+
+Do this editorial work before pausing merges for the release. Follow both reviews whether preparing notes by hand or using a skill.
+
+### Review 1. What should lead?
+
+Fetch the latest refs and compare the previous release tag with the proposed release commit. Inspect the changes, tests, docs and migration paths. Check claims about improvements against the evidence. Distinguish what first shipped in this version from what it improved.
+
+Bring the maintainer a short proposal before writing the announcement.
+
+- Recommend a headline and explain why it matters to users. Offer an alternative if another change could reasonably lead.
+- Rank the highlights. For each, say who benefits, what they can do now and where you verified it.
+- Flag upgrade actions, uncertain claims and anything significant you would leave in the technical changelog.
+
+**Stop and ask what to lead with, add, cut or reorder.** Wait for the maintainer’s direction. Incorporate their corrections and check any new claims before drafting. If the direction is clear, go straight to the draft.
+
+### Review 2. Is this ready to publish?
+
+Keep competitors anonymous in all public release material unless the maintainer explicitly asks to name them. Check the changelog, release notes, launch copy, graphics, alt text, links and metadata.
+
+Write the GitHub description around the agreed headline and priorities. Show a real workflow or a prompt readers can try for a major change. Keep a patch focused on the affected users and the fix. Put important upgrade actions near the top and link to the detailed changelog and comparison.
+
+Show the rendered draft alongside the separate `CHANGELOG.md` entry. Preview the opening in the [Discord formatter](../.github/scripts/discord-notify.mjs), which can shorten long announcements.
+
+**Stop and ask for approval or changes.** Revise and show the updated copy until the maintainer explicitly approves it. Track changelog approval separately. If the release scope changes, recheck the affected claims and bring back any changed priorities or copy for review.
+
+Editorial approval covers the reviewed text only. Committing, pushing, tagging and publishing require separate authorization. When authorized to publish, use the approved Markdown as the GitHub release body and verify the live text against it.
+
 ## 1. Prepare
 
 Start in a clean BMAD-METHOD checkout with no unpublished commits:

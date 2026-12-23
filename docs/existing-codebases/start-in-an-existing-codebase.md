@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-When you have an existing repository and incoming change requests (bugs, tickets, or new features), most of the knowledge about your application is already in the source code. Modern coding agents read source code accurately, while prose descriptions of code they can already inspect create contradictions, stale copies, and wasted context. That includes original planning documents from when the app was first built: keep those archived for the few sessions that need them, and out of the default path for ordinary changes.
+Start with the change you need to make. If you know the behavior and how to check it, give the task to [Amelia](../agents/amelia-dev.md). If you're unsure which parts of the system depend on it, [ask Deep Recon to trace it](#trace-a-behavior-with-deep-recon). You can do either without generating a guide to the entire repository.
 
 For a small change, bug fix (`DEBUG`), refactor (`REFACTOR`), diff cleanup (`SIMPLIFY`), or E2E suite (`TEST`), go straight to [bmad-agent-dev](../build/build-a-change.md). For a larger change, one capability that needs several stories, plan an epic (a cohesive feature container). When product questions are open, [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), writes an epic PRD first; when they are settled, go straight to [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`). She writes the requirements and breaks them into ordered stories. Then run `bmad-agent-dev` on each story (or use `ORCHESTRATE` across the epic). When the epic is finished (or after any session or branch), run `bmad-retrospective` to turn friction into sharper checks and rules (and record the epic verdict), and keep the local result files (and any legacy build plans) because they track live status and review history. For multi-feature work, follow [How BMad Works](../start/how-bmad-works.md#size-and-stakes).
 
@@ -16,6 +16,20 @@ Often the codebase is enough to start, though pairing it with a short, verified 
 :::note[Introducing BMad to an Existing Team]
 If you are a product manager or engineering manager rolling BMad out on an established repository, you do not need an upfront documentation pass before engineers start shipping. Begin with a small verified `AGENTS.md` block, run a few bounded changes through `bmad-agent-dev`, and add specs or architecture docs only when multi-story work calls for them. When you want a structured look at how well a repository supports AI-assisted delivery (test speed, conventions, modularity, and guardrails), ask [Winston, the System Architect](../agents/winston-architect.md) to run an agent-readiness assessment.
 :::
+
+## Trace a Behavior with Deep Recon
+
+Use `bmad-deep-recon` when a change crosses unfamiliar code or you need to understand a past decision. Name the behavior, the sources it may inspect and the question you need answered.
+
+```text wrap
+/bmad-deep-recon Do the invoice download and scheduled email use the same CSV writer? Trace both paths, find the tests for names containing commas and check Git history for why the paths differ. Cite the code and flag anything you can't confirm.
+```
+
+Review the proposed scope. Deep Recon reads one committed revision, follows callers and checks the relevant history. It can also compare the implementation with a document, dataset or web source you provide. The report cites files, lines and symbols, records disagreements and lists open questions. The accompanying `claims.md` tracks evidence and verification.
+
+Give Amelia the report and the change you want. Ask her to reproduce the problem through the affected interface. Deep Recon doesn't run the app or include uncommitted edits in its Git analysis. For local edits, use [code review](../build/review-a-change.md).
+
+After a change, ask Deep Recon to refresh the report against the new revision. To investigate another caller, ask it to deepen that part of the report. Keep instructions that apply across tasks in [Project Context](./set-and-maintain-project-context.md).
 
 ## Prepare Project Context, or Skip It
 
