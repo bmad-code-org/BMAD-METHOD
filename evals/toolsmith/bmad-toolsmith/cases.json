@@ -930,8 +930,14 @@
         "to": "skills/core-tools/bmad-distill/customize.toml",
         "judge_source": true
       },
-      "skills/core-tools/bmad-distill/scripts/inventory.py",
-      "tests/core-tools/bmad-distill/test_inventory.py"
+      {
+        "from": "files/one-note/scripts/inventory.py",
+        "to": "skills/core-tools/bmad-distill/scripts/inventory.py"
+      },
+      {
+        "from": "files/one-note/tests/test_inventory.py",
+        "to": "tests/core-tools/bmad-distill/test_inventory.py"
+      }
     ],
     "checks": [
       {
@@ -984,8 +990,14 @@
         "to": "skills/core-tools/bmad-distill/customize.toml",
         "judge_source": true
       },
-      "skills/core-tools/bmad-distill/scripts/inventory.py",
-      "tests/core-tools/bmad-distill/test_inventory.py"
+      {
+        "from": "files/one-note/scripts/inventory.py",
+        "to": "skills/core-tools/bmad-distill/scripts/inventory.py"
+      },
+      {
+        "from": "files/one-note/tests/test_inventory.py",
+        "to": "tests/core-tools/bmad-distill/test_inventory.py"
+      }
     ],
     "checks": [
       {

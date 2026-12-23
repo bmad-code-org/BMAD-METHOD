@@ -43,11 +43,14 @@ forbids the operation.
 
 import argparse
 import codecs
+import contextlib
 import importlib.util
 import json
 import os
 import re
+import stat
 import sys
+import time
 import tomllib
 import unicodedata
 from datetime import date
@@ -215,7 +218,12 @@ def shown(folder: Path) -> str:
 
 def container_of(folder: Path) -> Path:
     """A `tickets/` folder given as `<dir>` stands for the folder that holds it."""
-    return folder.parent if folder.name == TICKETS else folder
+    if folder.name == TICKETS:
+        return folder.parent
+    canonical = folder.parent / TICKETS
+    if folder.name.lower() == TICKETS and folder.is_dir() and canonical.is_dir() and canonical.samefile(folder):
+        return folder.parent
+    return folder
 
 
 def load_breakdown(folder: Path) -> dict:
@@ -2994,10 +3002,8 @@ def tracker_body(path: Path) -> dict:
 
 
 def cmd_body(args) -> dict:
-    path = Path(args.ref)
-    # With a <dir>, a bare file name names a ticket in it, as for find, not a file in the working directory.
-    if path.suffix == ".md" and path.is_file() and (args.dir is None or len(path.parts) > 1):
-        return tracker_body(path.resolve())
+    if args.body_path is not None:
+        return tracker_body(args.body_path)
     t, tree = locate(args, _folder(args), args.ref)
     if not t["file"]:
         raise TicketError(f"{ref_name(t, tree)} has no leaf file yet; `tickets.py pull` writes it")
@@ -3065,7 +3071,7 @@ def write_leaf(t: dict, tree: dict, root: Path | None) -> Path:
         references="".join(f"- {r}\n" for r in t["references"]),
         notes="\n## Notes\n\n" + "".join(f"- {n}\n" for n in notes) if notes else "",
     )
-    path.write_bytes(encode_like(text, None))
+    write_atomic(path, encode_like(text, None), create=True)
     t["file"] = path.name
     return path
 
@@ -3100,8 +3106,143 @@ def edit_frontmatter(path: Path, values: dict) -> str:
         ok = False
     if not ok:
         raise TicketError(f"{path.name}: {', '.join(values)} cannot be edited in place; edit the frontmatter by hand")
-    path.write_bytes(encode_like(text, raw))
+    write_atomic(path, encode_like(text, raw))
     return text
+
+
+def physical_store(path: Path) -> Path:
+    """Derive the lock owner from the physical tree, independent of caller/config aliases."""
+    folder = container_of(path.resolve())
+    while folder.parent.name.lower() == TICKETS and CONTAINER_DIR_RE.match(folder.parent.parent.name.lower()):
+        folder = folder.parent.parent
+    name = folder.name.lower()
+    return folder.parent if name == "backlog" or CONTAINER_DIR_RE.match(name) else folder
+
+
+def store_lock(stack, identity, store):
+    """Return a nonblocking acquisition function independent of the caller's profile."""
+    if sys.platform != "win32":
+        import fcntl
+
+        fd = os.open(store, os.O_RDONLY | os.O_DIRECTORY)
+        stack.callback(os.close, fd)
+        return lambda: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    import ctypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(kernel.CreateMutexW(None, False, rf"Global\BMadTickets-{identity[0]}-{identity[1]}"))
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    stack.callback(kernel.CloseHandle, handle)
+
+    def acquire():
+        result = kernel.WaitForSingleObject(handle, 0)
+        if result == 0x102:  # WAIT_TIMEOUT
+            raise BlockingIOError
+        if result not in (0, 0x80):  # WAIT_OBJECT_0 and WAIT_ABANDONED both grant ownership
+            raise ctypes.WinError(ctypes.get_last_error())
+        stack.callback(kernel.ReleaseMutex, handle)
+
+    return acquire
+
+
+@contextlib.contextmanager
+def store_locks(stores, timeout: float = 30):
+    """Lock physical stores in a stable order and release in reverse order."""
+    owners = {}
+    for store in stores:
+        info = store.stat()
+        owners[info.st_dev, info.st_ino] = store
+    deadline = time.monotonic() + timeout
+    with contextlib.ExitStack() as stack:
+        for identity, store in sorted(owners.items()):
+            acquire = store_lock(stack, identity, store)
+            while True:
+                with contextlib.suppress(BlockingIOError):
+                    acquire()
+                    break
+                if time.monotonic() >= deadline:
+                    raise TicketError(
+                        f"timed out waiting for ticket store: {store}; retry after its active command finishes"
+                    )
+                time.sleep(0.05)
+        yield
+
+
+def command_stores(args) -> set[Path]:
+    """Freeze path arguments before locking; command reads still happen under the lock."""
+    if args.func == cmd_move:
+        args.src, args.to = str(locate_dir(args, args.src)), str(locate_dir(args, args.to))
+        folders = [Path(args.src), Path(args.to)]
+    else:
+        if args.func == cmd_body:
+            # Freeze the path vs. reference decision even if a concurrent move changes file existence.
+            path = Path(args.ref)
+            if path.suffix == ".md" and path.is_file() and (args.dir is None or len(path.parts) > 1):
+                args.body_path = path.resolve()
+                return {physical_store(args.body_path.parent)}
+            args.body_path = None
+        folder = _folder(args)
+        args.dir = str(folder)
+        folders = [folder]
+        if getattr(args, "backlog", None):
+            folders.append(args.backlog)
+    return {physical_store(p) for p in folders}
+
+
+def writable_metadata(path: Path) -> os.stat_result:
+    # Require the same write access as an in-place edit without truncating the live file.
+    with path.open("r+b") as current:
+        return os.fstat(current.fileno())
+
+
+def write_atomic(path: Path, data: bytes, *, create: bool = False, metadata: os.stat_result | None = None) -> None:
+    """Publish complete bytes without widening access or breaking file symlinks."""
+    if path.is_symlink():
+        raise TicketError(f"refusing to replace symlinked ticket file: {path}")
+    if not create and path.exists():
+        metadata = writable_metadata(path)
+    tmp = path.with_name(f".tk-{os.urandom(8).hex()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if metadata else 0o666)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            if metadata:
+                if os.name == "posix":
+                    info = os.fstat(fd)
+                    if (info.st_uid, info.st_gid) != (metadata.st_uid, metadata.st_gid):
+                        os.fchown(fd, metadata.st_uid, metadata.st_gid)
+                os.chmod(tmp, stat.S_IMODE(metadata.st_mode))
+            os.fsync(fd)
+        if create:
+            os.link(tmp, path)  # Publish without replacing an occupied name.
+        else:
+            os.replace(tmp, path)
+    finally:
+        # Cleanup cannot undo a successful publication or replace the original exception.
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+
+
+def rollback(undo, cause, moved=None):
+    """Undo successful publications only. Retain a moved file until its source is restored."""
+    errors = []
+    for path, raw in undo.items():
+        try:
+            if moved and path in moved:
+                source, original, metadata = moved[path]
+                write_atomic(source, original, create=True, metadata=metadata)
+            if raw is None:
+                path.unlink(missing_ok=True)
+            else:
+                write_atomic(path, raw)
+        except (OSError, TicketError) as error:
+            errors.append(f"{path}: {error}")
+    if errors:
+        raise TicketError(f"{cause}; rollback incomplete: {errors}") from cause
 
 
 def encode_like(text: str, old: bytes | None) -> bytes:
@@ -3142,8 +3283,7 @@ def cmd_mark(args) -> dict:
         text = frontmatter.dump({k: v for k, v in fields.items() if v != ""})
         data = text.encode("utf-8")  # before the file is opened, so a failure leaves no empty plan
         try:
-            with path.open("xb") as f:
-                f.write(data)
+            write_atomic(path, data, create=True)
         except FileExistsError:
             raise TicketError(f"{path.name} exists already and is not the plan for {ref_name(t, tree)}") from None
     else:
@@ -3221,14 +3361,19 @@ def container_named(tree: dict, name: str, by_ref: bool) -> dict | None:
     return None
 
 
-def cmd_mirror(args) -> dict:
-    """Write what the tracker returned into each ticket's leaf file; never `status`, which is the build's."""
-    folder = _folder(args)
+def mirror_store(args, folder: Path) -> tuple[Path | None, str]:
     root = project_root_for(args, folder)
     store = store_name(root, include_workspace=not getattr(args, "no_workspace", False))
     if store == "repo":
         raise StoreRefusal("store is repo: there is no tracker to mirror")
-    items = json.load(sys.stdin)
+    return root, store
+
+
+def cmd_mirror(args) -> dict:
+    """Write tracker fields to leaf files, never the build's status."""
+    folder = _folder(args)
+    root, store = mirror_store(args, folder)
+    items = args.input_data
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         raise TicketError("mirror reads a JSON array of objects on stdin")
     folders, trees = [folder], [load_tree(folder)]
@@ -3273,30 +3418,25 @@ def cmd_mirror(args) -> dict:
             raise TicketError(f"{where}: {ref_name(*hit)} is named twice")
         seen.add(id(hit[0]))
         work.append((*hit, values))
-    undo, mirrored = [], []
+    undo, mirrored = {}, []
     try:
         for t, tree, values in work:
             pulled = not t["file"]
             if pulled:
                 path = write_leaf(t, tree, root)
-                undo.append((path, None))
+                undo[path] = None
             else:
                 path = tickets_dir(tree["folders"][t["epic"]]) / t["file"]
-                undo.append((path, path.read_bytes()))
+                original = path.read_bytes()
             edit_frontmatter(path, values)
+            if not pulled:
+                undo[path] = original
             ref_out = row_ref(t, tree) if tree is trees[0] else path.name
             mirrored.append({"ref": ref_out, "file": path.name, "pulled": pulled, "set": sorted(values)})
         for f in folders:
             load_tree(f)
     except (TicketError, OSError, ValueError) as e:
-        for path, raw in undo:
-            try:
-                if raw is None:
-                    path.unlink(missing_ok=True)
-                else:
-                    path.write_bytes(raw)
-            except OSError:  # keep restoring the rest; the first failure is the one reported
-                pass
+        rollback(undo, e)
         # The discovery procedure needs `unmatched` even when a known ticket's `after` named one of them.
         raise TicketError(f"nothing was mirrored: {e}", **({"unmatched": unmatched} if unmatched else {})) from e
     return {
@@ -3381,7 +3521,7 @@ def cmd_note(args) -> dict:
             body = f"{section}{sep}- {note}\n" + (f"\n{body[end:]}" if nxt else "")
         else:
             body = body.rstrip("\n") + f"\n\n## Notes\n\n- {note}\n"
-        path.write_bytes(encode_like(body, path.read_bytes()))
+        write_atomic(path, encode_like(body, path.read_bytes()))
         return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
     path = home / BREAKDOWN
     where = f"{shown(home)}/{BREAKDOWN}"
@@ -3409,7 +3549,7 @@ def cmd_note(args) -> dict:
     if not ok:
         raise TicketError(f"{where}: entry {t['id']}'s `notes` must sit on one line to be added to")
     tables[i] = new
-    path.write_bytes(encode_like(head + "".join(tables), path.read_bytes()))
+    write_atomic(path, encode_like(head + "".join(tables), path.read_bytes()))
     return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
 
 
@@ -3474,10 +3614,7 @@ def cmd_add(args) -> dict:
     if tree["scope"] is None:
         raise TicketError(f"{folder.name} holds epics, not entries")
     where = f"{shown(folder)}/{BREAKDOWN}"
-    try:
-        item = json.loads(sys.stdin.read())
-    except json.JSONDecodeError as e:
-        raise TicketError(f"stdin is not JSON: {e}") from e
+    item = args.input_data
     n = next_id(tree, folder.name)
     block = entry_block(n, item, where)
     path = tickets_dir(folder) / BREAKDOWN
@@ -3487,16 +3624,13 @@ def cmd_add(args) -> dict:
     data = encode_like((text.rstrip("\n") + "\n\n" if text.strip() else "") + block, old)
     made = not path.parent.is_dir()  # an epic with no breakdown yet has no tickets/ folder
     path.parent.mkdir(exist_ok=True)
-    path.write_bytes(data)
+    write_atomic(path, data, create=old is None)
     try:
-        load_tree(folder)  # an `after` naming nothing, or a cycle, leaves the file as it was
-    except (TicketError, ValueError) as e:
-        if old is None:
-            path.unlink()
-            if made:
-                path.parent.rmdir()
-        else:
-            path.write_bytes(old)
+        load_tree(folder)
+    except (TicketError, ValueError, OSError) as e:
+        rollback({path: old}, e)
+        if made:
+            path.parent.rmdir()
         raise TicketError(f"nothing was added: {e}") from e
     epic_id = tree["epic_ids"].get(folder.name)
     return {
@@ -3637,6 +3771,8 @@ def cmd_move(args) -> dict:
     ):
         if not name:
             continue
+        if (old_home / name).is_symlink():
+            raise TicketError(f"refusing to move symlinked ticket file: {old_home / name}")
         if (dest_home / name).exists():
             raise TicketError(f"{shown(dest)}/{name} exists already")
         if name == t["file"]:
@@ -3648,26 +3784,22 @@ def cmd_move(args) -> dict:
                 rewritten.append({"where": f"{shown(dest)}/{name}", "after": new})
         moves.append((old_home / name, dest_home / name, values))
 
-    backup: dict[Path, bytes | None] = {}
+    undo, moved_files = {}, {}
     made = None if dest_home.is_dir() else dest_home
-
-    def keep(path: Path) -> None:
-        if path not in backup:
-            backup[path] = path.read_bytes() if path.exists() else None
-
     try:
         if made is not None:
             made.mkdir()
         for path, text in toml_writes.items():
-            keep(path)
-            path.write_bytes(encode_like(text, path.read_bytes() if path.is_file() else None))
+            original = path.read_bytes() if path.is_file() else None
+            write_atomic(path, encode_like(text, original), create=original is None)
+            undo[path] = original
         for path, values in fm_writes:
-            keep(path)
+            original = path.read_bytes()
             edit_frontmatter(path, values)
+            undo[path] = original
         for source, target, values in moves:
-            keep(source)
-            keep(target)
             raw = source.read_bytes()
+            original = raw
             if source.name == t["file"]:
                 raw = re.sub(
                     rb"(?m)^- parent \xe2\x80\x94 [^\r\n]*",
@@ -3675,20 +3807,16 @@ def cmd_move(args) -> dict:
                     raw,
                     count=1,
                 )
-            target.write_bytes(raw)
+            metadata = writable_metadata(source)
+            write_atomic(target, raw, create=True, metadata=metadata)
+            undo[target] = None
             edit_frontmatter(target, values)
             source.unlink()
+            moved_files[target] = source, original, metadata
         for folder in (dest, old):
             load_tree(folder)
     except (TicketError, OSError, ValueError) as e:
-        for path, raw in backup.items():
-            try:
-                if raw is None:
-                    path.unlink(missing_ok=True)
-                else:
-                    path.write_bytes(raw)
-            except OSError:  # keep restoring the rest; the first failure is the one reported
-                pass
+        rollback(undo, e, moved_files)
         if made is not None and made.is_dir() and not any(made.iterdir()):
             made.rmdir()
         raise TicketError(f"nothing was moved: {e}") from e
@@ -3968,7 +4096,16 @@ def main() -> int:
     args = parser.parse_args()
     try:
         load_shared(args)
-        result = args.func(args)
+        stores = command_stores(args)
+        if args.func == cmd_mirror:
+            mirror_store(args, Path(args.dir))  # Refuse repo stores without waiting for stdin.
+        if args.func in (cmd_add, cmd_mirror):
+            try:
+                args.input_data = json.load(sys.stdin)
+            except json.JSONDecodeError as e:
+                raise TicketError(f"stdin is not JSON: {e}") from e
+        with store_locks(stores):
+            result = args.func(args)
         inferred = getattr(args, "active_initiative_source", None)
         if inferred is not None and isinstance(result, dict):
             result["active_initiative_source"] = inferred

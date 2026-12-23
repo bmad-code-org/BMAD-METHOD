@@ -114,9 +114,12 @@ def _key(entry: str) -> str | None:
     if entry.startswith("#"):
         return None
     try:
-        return next(iter(load(entry)), None)
+        fields = load(entry)
     except ValueError:
         return None
+    if len(fields) > 1:
+        raise ValueError("frontmatter cannot be rewritten field by field: one entry contains multiple keys")
+    return next(iter(fields), None)
 
 
 class _Dumper(yaml.SafeDumper):

@@ -242,4 +242,16 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 
 Commands that rewrite a file keep its line endings (CRLF when most of its lines use CRLF) and its UTF-8 byte-order mark; files they create use LF on every platform.
 
+Ticket commands serialize reads and writes against the resolved physical store, including linked worktrees sharing that store. Cross-store moves lock both stores in a fixed order. Locks wait up to 30 seconds, then fail with a retry message. Input is read before locking. All cooperating processes must run the updated script under the same OS account on the same machine.
+
+On macOS and Linux, the CLI locks the store directory itself. On Windows it uses a named mutex keyed to the physical store, shared across sessions. The OS releases locks when a process exits. No lock file is added to Git.
+
+Writes require permission to edit the file and create a temporary sibling. Each replacement preserves the file's mode, line endings and BOM, and on POSIX its owner and group. If ownership cannot be preserved, publication fails. Use regular ticket files or a link to the whole store. The CLI refuses to replace individual symlinks.
+
+Creating a file without overwriting an occupied name requires a filesystem that supports hard links. Filesystem ACLs and hardlink relationships are not preserved by replacement. Keep container directories inside the physical store. Cross-store subtree links, network filesystems, and cross-user or cross-machine concurrent writers are outside this guarantee.
+
+A multi-file move or mirror is consistent for cooperating CLI readers during normal operation, but is not a crash-atomic transaction. After an interrupted command or incomplete rollback, stop writers, copy the affected store, restore or reconcile affected files from version control or backups, and check `status`, `find` and `trace` before resuming. Validation cannot recover missing text. Keep backups of uncommitted tickets.
+
+Direct editor writes do not acquire these locks. Give each result file one active writer, and coordinate parent/worker handoffs before editing it. A `next` followed by `mark` is not an atomic assignment: one dispatcher must own assignment within a shared store.
+
 Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).

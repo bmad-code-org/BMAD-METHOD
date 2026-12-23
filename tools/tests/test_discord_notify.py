@@ -386,6 +386,26 @@ class DiscordNotifyTest(unittest.TestCase):
         self.assertEqual(out["calls"][1]["url"], "https://discord.invalid/showcase")
         self.assertTrue(out["calls"][1]["body"]["content"].startswith("🔥 `BMAD-METHOD` **[Show and tell #3398:"))
 
+    def test_release_cover_uses_only_the_published_comic_asset_in_the_existing_embed(self):
+        out = _run_node(
+            r"""
+            const url = 'https://github.com/bmad-code-org/BMAD-METHOD/releases/download/v7.3.0/BMad-7.3-02-Comic.png';
+            const cover = { name: 'BMad-7.3-02-Comic.png', content_type: 'image/png', browser_download_url: url };
+            const release = { tag_name: 'v7.3.0', name: 'BMad Method v7.3.0', body: 'Approved text.' };
+            const build = (assets) => discord.buildReleasePayload({ release: { ...release, assets } });
+            const other = { ...cover, name: 'screenshot.png' };
+            return {
+              url, plain: build(), illustrated: build([other, cover]),
+              unrelated: build([other, { ...cover, content_type: 'application/zip' }]),
+            };
+            """
+        )
+        plain = out["plain"]
+        self.assertNotIn("image", plain["embeds"][0])
+        self.assertEqual(out["unrelated"], plain)
+        self.assertEqual(out["illustrated"]["embeds"][0].pop("image"), {"url": out["url"]})
+        self.assertEqual(out["illustrated"], plain)
+
     def test_release_embed_formatting_title_dedup_and_clean_line_truncation(self):
         out = _run_node(
             r"""

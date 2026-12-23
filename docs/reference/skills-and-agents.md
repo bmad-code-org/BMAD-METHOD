@@ -180,9 +180,9 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 ### bmad-distill
 
-Condenses whole transcripts, threads, reports and collections into numbered notes linked to the original passages. Mixed collections bring decisions and outstanding actions to the front of the overview. For targeted factual research use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
+Condenses whole transcripts, threads, reports and collections into numbered notes linked to the original passages. The lead states the conclusions and each heading gives a supporting takeaway. Mixed collections bring decisions and outstanding actions to the front of the overview. For targeted factual research use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
 
-Large collections can include intermediate summaries. You can [resume or update the collection](../tips/large-input-ingest-and-single-file-indexing.md#update-a-collection) without rewriting unchanged notes.
+When you [combine multiple sources](../tips/large-input-ingest-and-single-file-indexing.md#combine-multiple-sources), you can request an overview, individual notes or both.
 
 ## BMad Method Workflow Skills
 

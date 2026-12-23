@@ -1,13 +1,3 @@
-## Combine and review
-
-Reuse the planned path on updates even when the source date changes. For new notes or protected paths, choose an unused `<topic-slug>.md` prefixed by the latest known source date in `YYYY-MM-DD-` form.
-
-Work oldest to newest, matching equivalent ideas across different vocabulary. Merge only equivalent claims. Keep each reason with whoever gave it. Agreement across sources does not establish causation or a shared rationale. Preserve corrections and qualifications. Cite every supporting original.
-
-Edit only the body, then run `uv run "{skill-root}/scripts/set_frontmatter.py" "<combined note>" --title "<title>" --description "<one line>" {{ input_flag | default("--source-note") }} "<input>"`, repeating the input flag for every immediate input.
-{% if workflow.note_fields %}
-Append one quoted `--default` per entry:
-{{ workflow.note_fields }}
-{% endif %}
-
-{% include "references/review-prompt.md" %}
+2. Combine the inputs into `YYYY-MM-DD-<topic-slug>.md` in the note folder (latest source date, undated if none, `-2`/`-3` on collision).
+   - Work through dated inputs from oldest to newest so later corrections and reversals take precedence.
+   - Look for connections between sources, even when they discuss the same thing in different terms or from different angles. Where does one source support, qualify, contradict, or leave a question unanswered by another? Merge only points that say the same thing, preserving any differences. Cite every supporting source.

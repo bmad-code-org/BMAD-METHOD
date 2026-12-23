@@ -41,3 +41,11 @@ A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `t
 - **Entries vs. Refined Stories vs. Result Files:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) at inception by default, or leaves `refine = true` for pickup. `story-<slug>-result.md` (and legacy `*-plan.md`) stays local (`built` → human/orchestrator `done`).
 - **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-agent-dev` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
 - **Traceability:** `tickets.py trace [dir]` checks requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` paths, and result-file/plan coverage deterministically.
+
+## Concurrent ticket commands
+
+Ticket commands serialize reads and writes to the same physical store, including shared worktrees, and publish complete files atomically. A busy store times out after 30 seconds; retry after its active command finishes. This covers cooperating CLI processes under one OS account on one machine, not direct editor writes or atomic work assignment. Keep one active writer per result file and one dispatcher per shared store.
+
+Multi-file moves and mirrors can remain incomplete after process interruption. Stop writers, preserve a copy, reconcile from backups or version control, then check `status`, `find` and `trace` before resuming.
+
+Use regular ticket files or a link to the whole store. Edits require write access to the file and its directory. On POSIX the CLI refuses replacements that cannot retain the owner and group.

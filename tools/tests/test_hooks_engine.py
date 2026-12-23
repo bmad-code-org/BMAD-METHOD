@@ -191,7 +191,8 @@ class ShellGuardTest(unittest.TestCase):
                 self.assertEqual(res.action, "block")
                 self.assertEqual(res.check_id, "no-verify")
 
-    def test_allows_false_positive_prone_commands(self):
+    @mock.patch("tools.hooks.checks.pre_tool._current_branch", return_value="dev")
+    def test_allows_false_positive_prone_commands(self, _branch):
         for cmd in (
             'git commit -m "docs(hooks): explain why --no-verify and -n are blocked"',
             "git commit -m-n",
@@ -252,7 +253,10 @@ class ShellGuardTest(unittest.TestCase):
             self.assertEqual(commit_res.check_id, "main-commit")
 
     def test_no_verify_skip_and_composed_minus_c_and_remote_push_config(self):
-        with mock.patch.dict(os.environ, {"BMAD_HOOKS_SKIP": "no-verify"}, clear=False):
+        with (
+            mock.patch("tools.hooks.checks.pre_tool._current_branch", return_value="dev"),
+            mock.patch.dict(os.environ, {"BMAD_HOOKS_SKIP": "no-verify"}, clear=False),
+        ):
             self.assertEqual(check_shell_command("git commit --no-verify -m 'feat: x'", REPO_ROOT).action, "allow")
             self.assertEqual(check_shell_command("git commit -n -m 'feat: x'", REPO_ROOT).action, "allow")
 
@@ -291,7 +295,8 @@ class ShellGuardTest(unittest.TestCase):
             self.assertEqual(push_res.action, "block")
             self.assertEqual(push_res.check_id, "main-push")
 
-    def test_blocks_attribution_and_bad_pr_base(self):
+    @mock.patch("tools.hooks.checks.pre_tool._current_branch", return_value="dev")
+    def test_blocks_attribution_and_bad_pr_base(self, _branch):
         cmd = 'git commit -m "feat: add hooks\n\nCo-Authored-By: Claude <noreply@anthropic.com>"'
         self.assertEqual(check_shell_command(cmd, REPO_ROOT).check_id, "attribution")
 
@@ -342,7 +347,8 @@ class ShellGuardTest(unittest.TestCase):
                 "allow",
             )
 
-    def test_adversarial_argparse_flag_parsing_battery(self):
+    @mock.patch("tools.hooks.checks.pre_tool._current_branch", return_value="dev")
+    def test_adversarial_argparse_flag_parsing_battery(self, _branch):
         # 1. git push audit bug #1 (bundled `-fo` consuming opt) + multi-refspec + `--` + intermixed flags.
         for cmd in (
             "git push -fo opt origin main",
@@ -447,7 +453,7 @@ class ShellGuardTest(unittest.TestCase):
                 res = check_shell_command(cmd, REPO_ROOT)
                 self.assertEqual(res.action, "allow", f"unexpected block for {cmd!r}: {res.reason}")
 
-        # 5. Attached `-C<dir>` targeting a BMAD checkout on `main` blocks `main-commit`.
+    def test_attached_minus_c_blocks_commit_in_main_checkout(self):
         clean_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with mock.patch.dict(os.environ, clean_env, clear=True), tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

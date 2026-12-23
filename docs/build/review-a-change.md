@@ -39,13 +39,15 @@ If coding agents keep missing project conventions, ask [Winston](../agents/winst
 
 You can also give a PR URL, a commit, a patch file, a ticket reference, or a legacy `*-plan.md`. The reviewer uses explicit ticket links first, then checks the branch name for a matching ticket. If the only match is a guess, it asks you to confirm or labels the match as tentative in unattended runs.
 
-For a PR, make sure your code host's CLI can read it. The reviewer uses a temporary Git worktree when your checkout differs from the target commit. If Git cannot create that worktree, staging stops.
+For your own PR or a teammate's, make sure your code host's CLI can read it. When you're on a different commit or have local changes, the reviewer checks out the PR revision in a temporary Git worktree. You can leave your current branch and edits in place. If Git cannot create the required worktree, staging stops.
 
 Branch reviews compare with the common ancestor of the target and base branches. Explicit commit ranges and `since <sha>` compare the endpoints directly (`--exact-base` in the staging script). The reviewer can verify open findings even when there are no new changes.
 
 Staged reviews use a snapshot of the Git index, so unstaged edits stay out of the review. For staged snapshots, read-only checkouts and patch files without a verified checkout, the reviewer hands off fixes. The report lists checks that need missing source or history.
 
 ### 2. Choose a depth
+
+Standalone review and [Amelia's built-in build review](../agents/amelia-dev.md) share the same three effort levels. Both default to `medium` and have separate settings. Only Amelia offers `none` by default, which skips built-in review and keeps repository checks.
 
 | Level | Choose it for | How it works |
 | --- | --- | --- |
