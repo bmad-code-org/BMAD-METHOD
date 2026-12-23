@@ -244,9 +244,11 @@ Commands that rewrite a file keep its line endings (CRLF when most of its lines 
 
 Ticket commands serialize reads and writes against the resolved physical store, including linked worktrees sharing that store. Cross-store moves lock both stores in a fixed order. Locks wait up to 30 seconds, then fail with a retry message. Input is read before locking. All cooperating processes must run the updated script under the same OS account on the same machine.
 
-Locks live outside the project in the user's application state directory (`LOCALAPPDATA` on Windows, `~/Library/Application Support` on macOS, or `XDG_STATE_HOME` / `~/.local/state` on Linux), under `bmad/ticket-locks`. Do not delete lock files while ticket commands may be running; the OS releases held locks when a process exits. No lock file is added to Git.
+On macOS and Linux, the CLI locks the store directory itself. On Windows it uses persistent lock files under `bmad/ticket-locks` in the account's Local AppData folder. Leave those files in place. The OS releases locks when a process exits. No lock file is added to Git.
 
-Writes publish complete files atomically, preserving existing file modes, line endings and BOMs. Individual symlinked ticket files are refused rather than replaced; a symlink to the whole store resolves to its physical location. Filesystem ACLs and hardlink relationships are not preserved by replacement. Keep container directories inside that physical store; cross-store subtree links, network filesystems, and cross-user or cross-machine concurrent writers are outside this guarantee.
+Writes require permission to edit the file and create a temporary sibling. Each replacement preserves the file's mode, line endings and BOM, and on POSIX its owner and group. If ownership cannot be preserved, publication fails. Use regular ticket files or a link to the whole store. The CLI refuses to replace individual symlinks.
+
+Creating a file without overwriting an occupied name requires a filesystem that supports hard links. Filesystem ACLs and hardlink relationships are not preserved by replacement. Keep container directories inside the physical store. Cross-store subtree links, network filesystems, and cross-user or cross-machine concurrent writers are outside this guarantee.
 
 A multi-file move or mirror is consistent for cooperating CLI readers during normal operation, but is not a crash-atomic transaction. After an interrupted command or incomplete rollback, stop writers, copy the affected store, restore or reconcile affected files from version control or backups, and check `status`, `find` and `trace` before resuming. Validation cannot recover missing text. Keep backups of uncommitted tickets.
 

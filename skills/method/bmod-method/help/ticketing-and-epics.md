@@ -44,6 +44,8 @@ A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `t
 
 ## Concurrent ticket commands
 
-Updated ticket commands serialize reads and writes to the same physical store, including shared worktrees, and publish complete files atomically. A busy store times out after 30 seconds; retry after its active command finishes. This covers cooperating CLI processes under one OS account on one machine, not direct editor writes or atomic work assignment. Keep one active writer per result file and one dispatcher per shared store.
+Ticket commands serialize reads and writes to the same physical store, including shared worktrees, and publish complete files atomically. A busy store times out after 30 seconds; retry after its active command finishes. This covers cooperating CLI processes under one OS account on one machine, not direct editor writes or atomic work assignment. Keep one active writer per result file and one dispatcher per shared store.
 
-Multi-file moves and mirrors can remain incomplete after process interruption. Stop writers, preserve a copy, reconcile from backups or version control, then check `status`, `find` and `trace` before resuming. Individual symlinked ticket files are refused; use regular files or a link to the whole store.
+Multi-file moves and mirrors can remain incomplete after process interruption. Stop writers, preserve a copy, reconcile from backups or version control, then check `status`, `find` and `trace` before resuming.
+
+Use regular ticket files or a link to the whole store. Edits require write access to the file and its directory. On POSIX the CLI refuses replacements that cannot retain the owner and group.
