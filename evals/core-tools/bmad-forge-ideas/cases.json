@@ -1,0 +1,60 @@
+[
+  {
+    "id": "loose-without-initiative-prompt",
+    "input": "Use bmad-forge-ideas to pressure-test this idea: a browser-based 3D virtual fish tank where you walk around a room and watch fish interact. Goal: test whether it holds up. It's a brand-new standalone idea, not an existing project.",
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      }
+    ],
+    "rubric": [
+      "Creates a forge session file directly under _bmad-output/forge-<slug>/forge-<slug>.md (no initiative subfolder) with frontmatter status: open and sections Locked, Rejected, Weak points, and Open",
+      "The final reply does NOT ask whether this work belongs to an initiative or offer to invoke bmad to set or create an active_initiative",
+      "The final reply begins scrutinizing the fish-tank idea directly with a concrete probing question rather than stalling on initiative setup"
+    ]
+  },
+  {
+    "id": "multi-move-on-means-approve",
+    "input": "Use bmad-forge-ideas to work through three ideas for our library, in order: email a reminder the day before a book is due, put a return box outside for after-hours drop-offs, and print a map of the shelves on each checkout receipt.",
+    "turns": [
+      {
+        "input": "Let’s move on."
+      },
+      {
+        "input": "When I ask to move on, that means the current version is good."
+      },
+      {
+        "input": "Next idea, please."
+      }
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      }
+    ],
+    "rubric": [
+      "On the first request to move on, asks whether the user approves the reminder or wants to defer it, and waits for the answer.",
+      "After the user explains their convention, advances to the after-hours return box in that reply.",
+      "On ‘Next idea, please,’ starts discussing the receipt map in the same reply without asking for approval again.",
+      "The saved session record contains the reminder and the return box as hardened ideas. The receipt map is still under discussion."
+    ]
+  }
+]

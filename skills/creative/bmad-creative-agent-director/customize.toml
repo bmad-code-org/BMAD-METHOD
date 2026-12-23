@@ -126,7 +126,7 @@ skill = "bmad-brainstorming"
 [[agent.menu]]
 code = "FORGE"
 description = "Pressure-test a half-formed creative, narrative, or strategic idea until hardened or killed"
-skill = "bmad-forge-idea"
+skill = "bmad-forge-ideas"
 
 [[agent.menu]]
 code = "RESEARCH"

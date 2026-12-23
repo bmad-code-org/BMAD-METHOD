@@ -21,7 +21,7 @@ BMad uses the same fractal loop for both new apps and legacy repos, but **what a
 
 ## Starting a greenfield project
 
-- **Uncertain idea or high stakes:** Start with Mary (`brief` or `prfaq`), `bmad-forge-idea`, or a fast throwaway prototype (`method/prototyping`).
+- **Uncertain idea or high stakes:** Start with Mary (`brief` or `prfaq`), `bmad-forge-ideas`, or a fast throwaway prototype (`method/prototyping`).
 - **Design-led product:** Start with Sally (`trigger-map`, `ux-system`) to settle screens and `DESIGN.md` before writing a PRD or slicing epics.
 - **Clear multi-capability product:** Run John's thin `prd` (plus optional `ux-system` and `arch-spine`), then Sofia writes `initiative-*` and thin epics (`refined: false`).
 - **One bounded capability or solo tool:** Start at a standalone `epic-*` (`prd-epic` or Sofia directly) or straight into `(Story ->) bmad-agent-dev`.

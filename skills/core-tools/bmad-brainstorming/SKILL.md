@@ -1,6 +1,6 @@
 ---
 name: bmad-brainstorming
-description: 'Facilitates human-led brainstorming sessions using creative prompts and techniques. Use when the user says "help me brainstorm", "help me ideate", "brainstorm with me", or asks to generate and explore ideas on a topic. Not for stress-testing a single idea (`bmad-forge-idea`), revising a draft (`bmad-advanced-elicitation`), or multi-persona debates (`bmad-party-mode`).'
+description: 'Facilitates human-led brainstorming sessions using creative prompts and techniques. Use when the user says "help me brainstorm", "help me ideate", "brainstorm with me", or asks to generate and explore ideas on a topic. Not for stress-testing existing ideas (`bmad-forge-ideas`), revising a draft (`bmad-advanced-elicitation`), or multi-persona debates (`bmad-party-mode`).'
 ---
 
 # BMad Brainstorming

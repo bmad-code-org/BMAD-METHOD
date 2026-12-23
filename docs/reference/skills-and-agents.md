@@ -146,11 +146,13 @@ The `quick` preset uses inline editorial review and limits web work to 10 source
 
 **Updating existing overrides.** In `bmad-customize`, move `workflow.research_template` to `workflow.report_template`, `codebase_file_budget` to `file_budget`, and `codebase_history_budget` to `history_budget`. Review the file budget because it also applies to local documents. Remove `output_format`, `html_theme`, `audience`, and `research_types`. Reports use Markdown. Describe subject-specific questions and source preferences directly in the request instead of selecting a research type pack.
 
-### bmad-forge-idea
+### bmad-forge-ideas
 
-Stress-tests an early idea one question at a time using contrasting personas until you can act on it or drop it with confidence.
+Pressure-tests one idea or works through a set one idea at a time. Resume a session from its saved record.
 
-**Output:** A `forge-report.html` keepsake plus `forge-<slug>.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
+**Output:** A Markdown session record in `forge-<slug>/forge-<slug>.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
+
+When upgrading, `bmad setup` moves team and personal Forge overrides to the new skill name. Existing Markdown records can be resumed in place. For `workflow.on_complete`, put each completion step in a TOML array, for example `on_complete = ["Update the decision log"]`.
 
 ### bmad-facilitate
 

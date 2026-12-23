@@ -11,7 +11,7 @@ All handled through Nadia (`bmad-founder-agent-advisor`):
 
 | Situation | Recommend |
 |---|---|
-| No evidence yet or unsure if viable | `startup-diagnostic` (`bmad-forge-idea` for multi-persona pushback) |
+| No evidence yet or unsure if viable | `startup-diagnostic` (`bmad-forge-ideas` to pressure-test the idea) |
 | Preparing customer interviews / getting only compliments | `customer-interview-script` |
 | "It's for everyone" or cold outreach gets no replies | `ideal-customer` |
 | About to build without willingness-to-pay proof | `validation-experiment` |

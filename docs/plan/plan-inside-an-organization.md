@@ -19,7 +19,7 @@ Use the full organizational path when any of these apply:
 
 ## The PRD Is What the Organization Owns
 
-The PRD is the product contract the organization owns. [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), writes, validates, and updates it; no downstream file claims to redefine what the product is. Brainstorming, Forge Idea, Deep Recon, a product brief, and a PRFAQ exist to get the PRD right. When governance also requires a program charter or a formal requirements specification for audited or contracted delivery, John writes those as well, while [Mary](../agents/mary-analyst.md) (`bmad-agent-analyst`) writes a business case or business requirements document (BRD). Everything downstream derives from the PRD:
+The PRD is the product contract the organization owns. [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), writes, validates, and updates it; no downstream file claims to redefine what the product is. Brainstorming, Forge Ideas, Deep Recon, a product brief, and a PRFAQ exist to get the PRD right. When governance also requires a program charter or a formal requirements specification for audited or contracted delivery, John writes those as well, while [Mary](../agents/mary-analyst.md) (`bmad-agent-analyst`) writes a business case or business requirements document (BRD). Everything downstream derives from the PRD:
 
 - [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) writes `DESIGN.md` and `EXPERIENCE.md` beside the PRD for shared product UX, and adds epic-level `EXPERIENCE.md` (plus local `DESIGN.md` overrides only when needed) for specific epics.
 - [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) writes the shared architecture: the technical decisions that keep independently built epics compatible.
@@ -43,7 +43,7 @@ The one habit that changes is where edits happen: apply product changes to the P
 
 | Role | Runs | Owns |
 | --- | --- | --- |
-| Product manager | Brainstorming, Forge Idea, Deep Recon, PRFAQ or brief with Mary (`bmad-agent-analyst`), and PRDs with John (`bmad-agent-pm`) | The PRD and its update cycle; executive one-pagers |
+| Product manager | Brainstorming, Forge Ideas, Deep Recon, PRFAQ or brief with Mary (`bmad-agent-analyst`), and PRDs with John (`bmad-agent-pm`) | The PRD and its update cycle; executive one-pagers |
 | Designer | Sally (`bmad-agent-ux-designer`) | `DESIGN.md`, `EXPERIENCE.md`, brand kits, and mockups |
 | Tech lead or architect | Winston (`bmad-agent-architect`) | Shared architecture and technical decision records |
 | Engineer (per epic) | Sofia (`bmad-agent-po`), `bmad-agent-dev` per story, `bmad-retrospective` | That epic's stories, result files, and retrospective verdict |

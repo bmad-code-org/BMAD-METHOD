@@ -126,7 +126,7 @@ prompt = "Invoke the `bmad-party-mode` skill with `--party pitch-room`, giving t
 [[agent.menu]]
 code = "FORGE"
 description = "Test whether an idea is worth pursuing, with different personas probing its weak points"
-skill = "bmad-forge-idea"
+skill = "bmad-forge-ideas"
 
 [[agent.menu]]
 code = "RESEARCH"

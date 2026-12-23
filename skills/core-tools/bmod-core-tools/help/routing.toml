@@ -10,7 +10,7 @@ rules = [
 [[routes]]
 kind = "intent"
 when = "Ideate, test an idea or research"
-recommend = "bmad-brainstorming | bmad-forge-idea | bmad-deep-recon"
+recommend = "bmad-brainstorming | bmad-forge-ideas | bmad-deep-recon"
 why = "Discover your own ideas, test assumptions or cite facts."
 topic = "bmad-deep-recon/research"
 

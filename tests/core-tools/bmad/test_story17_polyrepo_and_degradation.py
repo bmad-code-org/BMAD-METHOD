@@ -23,7 +23,6 @@ CUSTOMIZE_LIST_SCRIPT = (
     REPO_ROOT / "skills" / "core-tools" / "bmad-customize" / "scripts" / "list_customizable_skills.py"
 )
 RESOLVE_PARTY_SCRIPT = REPO_ROOT / "skills" / "core-tools" / "bmad-party-mode" / "scripts" / "resolve_party.py"
-RESOLVE_PERSONAS_SCRIPT = REPO_ROOT / "skills" / "core-tools" / "bmad-forge-idea" / "scripts" / "resolve_personas.py"
 FOUNDER_NUMBERS_SCRIPT = (
     REPO_ROOT / "skills" / "founder" / "bmad-founder-agent-advisor" / "scripts" / "founder_numbers.py"
 )
@@ -771,7 +770,7 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         self.assertNotIn("Traceback", lcs.stderr)
         self.assertFalse(json.loads(lcs.stdout)["central_config"]["has_setup_config"])
 
-        # 8. resolve_party and resolve_personas fall back cleanly without _bmad/.
+        # 8. resolve_party falls back cleanly without _bmad/.
         rp = _run(
             RESOLVE_PARTY_SCRIPT,
             [
@@ -786,15 +785,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         )
         self.assertEqual(rp.returncode, 0, rp.stderr)
         self.assertNotIn("Traceback", rp.stderr)
-
-        rpers = _run(
-            RESOLVE_PERSONAS_SCRIPT,
-            ["--project-root", str(bare), "--skill", str(REPO_ROOT / "skills" / "core-tools" / "bmad-forge-idea")],
-            cwd=bare,
-            env=self.env,
-        )
-        self.assertEqual(rpers.returncode, 0, rpers.stderr)
-        self.assertNotIn("Traceback", rpers.stderr)
 
         # 9. read_store without _bmad/ uses shipped repo starter cleanly.
         rs = _run(
@@ -931,10 +921,9 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         self.assertIn("outside the current repository (via bmad.workspace)", su_mut.stderr)
         self.assertNotIn("via linked git worktree", su_mut.stderr)
 
-        # 5. Isolated `resolve_party.py` and `resolve_personas.py` without `_bmad/` or sibling `bmad/` avoid raw file errors.
+        # 5. Isolated `resolve_party.py` without `_bmad/` or sibling `bmad/` avoids raw file errors.
         isolated_skills = self.root / "isolated-skills"
         shutil.copytree(REPO_ROOT / "skills" / "core-tools" / "bmad-party-mode", isolated_skills / "bmad-party-mode")
-        shutil.copytree(REPO_ROOT / "skills" / "core-tools" / "bmad-forge-idea", isolated_skills / "bmad-forge-idea")
         empty_ws = self.root / "empty-ws"
         empty_ws.mkdir()
 
@@ -946,15 +935,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         )
         self.assertEqual(iso_rp.returncode, 0, iso_rp.stderr)
         self.assertNotIn("can't open file", iso_rp.stdout + iso_rp.stderr)
-
-        iso_pi = _run(
-            isolated_skills / "bmad-forge-idea" / "scripts" / "resolve_personas.py",
-            ["--project-root", str(empty_ws), "--skill", str(isolated_skills / "bmad-forge-idea")],
-            cwd=empty_ws,
-            env=self.env,
-        )
-        self.assertEqual(iso_pi.returncode, 0, iso_pi.stderr)
-        self.assertNotIn("can't open file", iso_pi.stdout + iso_pi.stderr)
 
         # 6. `--no-workspace` without `--project-root` in a linked/shared repo with no local `_bmad/`
         # isolates cleanly (never inherits the workspace root).

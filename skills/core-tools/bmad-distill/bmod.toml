@@ -1,7 +1,7 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
-recommended_skills = ["bmad-forge-idea"]
+recommended_skills = ["bmad-forge-ideas"]
 
 [skill.help]
 phase = "anytime"

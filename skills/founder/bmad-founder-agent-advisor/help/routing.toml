@@ -10,6 +10,6 @@ rules = [
 kind = "intent"
 when = "Ideas, ICP, pricing, runway/dilution math, fundraising, decks, investor updates, hiring, co-founders"
 recommend = "bmad-founder-agent-advisor"
-alt = ["bmad-forge-idea", "bmad-deep-recon"]
+alt = ["bmad-forge-ideas", "bmad-deep-recon"]
 why = "Maintains modules.founder.record_folder and computes financials via scripts."
 topic = "founder/business-record"

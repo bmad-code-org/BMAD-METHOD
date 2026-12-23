@@ -19,7 +19,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
    /bmad-distill ~/Downloads/rooms-call.txt
    ```
 
-   If you already have a summary from `bmad-brainstorming` or a hardened report from `bmad-forge-idea`, skip to step 2.
+   If you already have a summary from `bmad-brainstorming` or a hardened idea from `bmad-forge-ideas`, skip to step 2.
 
 2. Have Sofia, the Product Owner, write the initiative from the note.
 
