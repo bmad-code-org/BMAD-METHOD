@@ -23,7 +23,13 @@ class ConcurrentTickets(TreeCase):
         self.root = self.root.resolve()
         self.epic = self.epic.resolve()
         self.mod = load_tickets()
-        self.env = dict(os.environ, HOME=str(self.root), LOCALAPPDATA=str(self.root), XDG_STATE_HOME=str(self.root))
+        self.env = dict(
+            os.environ,
+            HOME=str(self.root),
+            USERPROFILE=str(self.root),
+            LOCALAPPDATA=str(self.root),
+            XDG_STATE_HOME=str(self.root),
+        )
         self.installed = self.root / "_bmad/method/scripts/tickets.py"
         self.installed.parent.mkdir(parents=True)
         shutil.copy2(SCRIPT, self.installed)
@@ -39,7 +45,9 @@ class ConcurrentTickets(TreeCase):
             capture_output=True,
             encoding="utf-8",
             timeout=45,
-            env=dict(os.environ, HOME=str(root), LOCALAPPDATA=str(root), XDG_STATE_HOME=str(root)),
+            env=dict(
+                os.environ, HOME=str(root), USERPROFILE=str(root), LOCALAPPDATA=str(root), XDG_STATE_HOME=str(root)
+            ),
         )
 
     def add_many(self, roots):
@@ -131,14 +139,20 @@ class ConcurrentTickets(TreeCase):
         rows = tomllib.loads((self.epic / "tickets/tickets.toml").read_text())["entry"]
         self.assertEqual({r["title"] for r in rows}, {f"t{i}" for i in range(0, 12, 2)})
 
-    def test_timeout_and_release(self):
-        # A second descriptor cannot take the same lock, and a failed acquisition releases nothing it did not own.
-        with self.mod.store_locks([self.root]):
+    def assert_contended(self, store, alias):
+        # Windows mutexes are reentrant on the owning thread.
+        def contender():
+            with self.mod.store_locks([alias], timeout=0):
+                self.fail("acquired occupied lock")
+
+        with self.mod.store_locks([store]), ThreadPoolExecutor(1) as pool:
             with self.assertRaisesRegex(self.mod.TicketError, "timed out"):
-                with self.mod.store_locks([self.root], timeout=0):
-                    self.fail("acquired occupied lock")
-        with self.mod.store_locks([self.root], timeout=0):
+                pool.submit(contender).result()
+        with self.mod.store_locks([alias], timeout=0):
             pass
+
+    def test_timeout_and_release(self):
+        self.assert_contended(self.root, self.root)
 
     def test_reader_waits_for_writer_and_reads_committed_tree(self):
         # The child has different HOME, XDG_STATE_HOME and LOCALAPPDATA from its parent.
@@ -360,10 +374,7 @@ runpy.run_path(sys.argv[0],run_name="__main__")
         added = self.command("add", child, stdin='{"type":"story","title":"alias"}')
         self.assertEqual(added.returncode, 0, added.stderr)
         self.assertEqual(json.loads(added.stdout)["folder"], self.epic.name)
-        with self.mod.store_locks([store]):
-            with self.assertRaisesRegex(self.mod.TicketError, "timed out"):
-                with self.mod.store_locks([alias], timeout=0):
-                    pass
+        self.assert_contended(store, alias)
 
     @unittest.skipIf(os.name == "nt", "POSIX fault injection; Windows requires native CI")
     def test_lock_error_is_not_retried(self):

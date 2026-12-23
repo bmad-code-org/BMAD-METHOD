@@ -44,7 +44,6 @@ forbids the operation.
 import argparse
 import codecs
 import contextlib
-import errno
 import importlib.util
 import json
 import os
@@ -3120,29 +3119,38 @@ def physical_store(path: Path) -> Path:
     return folder.parent if name == "backlog" or CONTAINER_DIR_RE.match(name) else folder
 
 
-def windows_lock(identity: tuple[int, int]) -> int:
-    # Ask Windows for the account's Local AppData folder, independent of process overrides.
+def store_lock(stack, identity, store):
+    """Return a nonblocking acquisition function independent of the caller's profile."""
+    if sys.platform != "win32":
+        import fcntl
+
+        fd = os.open(store, os.O_RDONLY | os.O_DIRECTORY)
+        stack.callback(os.close, fd)
+        return lambda: fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
     import ctypes
 
-    folder = ctypes.create_unicode_buffer(260)
-    if ctypes.windll.shell32.SHGetFolderPathW(None, 0x1C, None, 0, folder):  # CSIDL_LOCAL_APPDATA
-        raise TicketError("cannot locate the account's local app data for ticket locks")
-    home = Path(folder.value) / "bmad/ticket-locks"
-    home.mkdir(parents=True, exist_ok=True)
-    path = home / f"{identity[0]}-{identity[1]}.lock"
-    if home.is_symlink() or path.is_symlink():
-        raise TicketError(f"unsafe lock file: {path}")
-    return os.open(path, os.O_RDWR | os.O_CREAT)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(kernel.CreateMutexW(None, False, rf"Global\BMadTickets-{identity[0]}-{identity[1]}"))
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    stack.callback(kernel.CloseHandle, handle)
+
+    def acquire():
+        result = kernel.WaitForSingleObject(handle, 0)
+        if result == 0x102:  # WAIT_TIMEOUT
+            raise BlockingIOError
+        if result not in (0, 0x80):  # WAIT_OBJECT_0 and WAIT_ABANDONED both grant ownership
+            raise ctypes.WinError(ctypes.get_last_error())
+        stack.callback(kernel.ReleaseMutex, handle)
+
+    return acquire
 
 
 @contextlib.contextmanager
 def store_locks(stores, timeout: float = 30):
-    """Lock physical stores in a stable order. Closing the descriptors releases the locks."""
-    if sys.platform == "win32":
-        import msvcrt
-    else:
-        import fcntl
-
+    """Lock physical stores in a stable order and release in reverse order."""
     owners = {}
     for store in stores:
         info = store.stat()
@@ -3150,23 +3158,16 @@ def store_locks(stores, timeout: float = 30):
     deadline = time.monotonic() + timeout
     with contextlib.ExitStack() as stack:
         for identity, store in sorted(owners.items()):
-            fd = windows_lock(identity) if sys.platform == "win32" else os.open(store, os.O_RDONLY | os.O_DIRECTORY)
-            stack.callback(os.close, fd)
+            acquire = store_lock(stack, identity, store)
             while True:
-                try:
-                    if sys.platform == "win32":
-                        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-                    else:
-                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with contextlib.suppress(BlockingIOError):
+                    acquire()
                     break
-                except OSError as e:
-                    if e.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
-                        raise
-                    if time.monotonic() >= deadline:
-                        raise TicketError(
-                            f"timed out waiting for ticket store: {store}; retry after its active command finishes"
-                        ) from e
-                    time.sleep(0.05)
+                if time.monotonic() >= deadline:
+                    raise TicketError(
+                        f"timed out waiting for ticket store: {store}; retry after its active command finishes"
+                    )
+                time.sleep(0.05)
         yield
 
 

@@ -244,7 +244,7 @@ Commands that rewrite a file keep its line endings (CRLF when most of its lines 
 
 Ticket commands serialize reads and writes against the resolved physical store, including linked worktrees sharing that store. Cross-store moves lock both stores in a fixed order. Locks wait up to 30 seconds, then fail with a retry message. Input is read before locking. All cooperating processes must run the updated script under the same OS account on the same machine.
 
-On macOS and Linux, the CLI locks the store directory itself. On Windows it uses persistent lock files under `bmad/ticket-locks` in the account's Local AppData folder. Leave those files in place. The OS releases locks when a process exits. No lock file is added to Git.
+On macOS and Linux, the CLI locks the store directory itself. On Windows it uses a named mutex keyed to the physical store, shared across sessions. The OS releases locks when a process exits. No lock file is added to Git.
 
 Writes require permission to edit the file and create a temporary sibling. Each replacement preserves the file's mode, line endings and BOM, and on POSIX its owner and group. If ownership cannot be preserved, publication fails. Use regular ticket files or a link to the whole store. The CLI refuses to replace individual symlinks.
 
