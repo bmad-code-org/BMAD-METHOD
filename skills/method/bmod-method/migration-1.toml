@@ -14,7 +14,7 @@ detect = """
 - Dated artifact folders under the planning folder: `prds/prd-<name>-<date>/prd.md`, `briefs/brief-<name>-<date>/brief.md`, `ux-designs/ux-<name>-<date>/DESIGN.md`, `architecture/architecture-<name>-<date>/ARCHITECTURE-SPINE.md`.
 - `specs/spec-<slug>/SPEC.md` under `core.output_folder`, with or without `stories.yaml` and a `stories/` folder.
 - `spec-<slug>/spec-<slug>.md` with `.memlog.md` beside it, inside an `initiative-*/` or `epic-*/` folder or at the output folder's root: a 6.13 pre-release spec.
-If a draft migration record and a migrated tree already exist, resume the outstanding checks and report from that record. Keep the original backup and do not replay moves.
+For an approved draft, keep the original backup and resume at the first unfinished step.
 Otherwise it applies only while there is no `active_initiative` under `[core]` in `_bmad/custom/config.user.toml` and no `initiative-*/` folder holding a same-named file under the output folder. A project that already has those, with `tickets.toml` and a ticketing store config, is on v7; say so and stop unless the user names v6 leftovers to bring in, or a pre-release spec folder is present: then make the backup, write the plan and wait for approval, run "Pre-release spec folders", the checklist items on the fold and on live paths, and the report.
 """
 
