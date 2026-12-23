@@ -14,7 +14,8 @@ detect = """
 - Dated artifact folders under the planning folder: `prds/prd-<name>-<date>/prd.md`, `briefs/brief-<name>-<date>/brief.md`, `ux-designs/ux-<name>-<date>/DESIGN.md`, `architecture/architecture-<name>-<date>/ARCHITECTURE-SPINE.md`.
 - `specs/spec-<slug>/SPEC.md` under `core.output_folder`, with or without `stories.yaml` and a `stories/` folder.
 - `spec-<slug>/spec-<slug>.md` with `.memlog.md` beside it, inside an `initiative-*/` or `epic-*/` folder or at the output folder's root: a 6.13 pre-release spec.
-It applies only while there is no `active_initiative` under `[core]` in `_bmad/custom/config.user.toml` and no `initiative-*/` folder holding a same-named file under the output folder. A project that already has those, with `tickets.toml` and a ticketing store config, is on v7; say so and stop unless the user names v6 leftovers to bring in, or a pre-release spec folder is present: then make the backup, write the plan and wait for approval, run "Pre-release spec folders", the checklist items on the fold and on live paths, and the report.
+If a draft migration record and a migrated tree already exist, resume the outstanding checks and report from that record. Keep the original backup and do not replay moves.
+Otherwise it applies only while there is no `active_initiative` under `[core]` in `_bmad/custom/config.user.toml` and no `initiative-*/` folder holding a same-named file under the output folder. A project that already has those, with `tickets.toml` and a ticketing store config, is on v7; say so and stop unless the user names v6 leftovers to bring in, or a pre-release spec folder is present: then make the backup, write the plan and wait for approval, run "Pre-release spec folders", the checklist items on the fold and on live paths, and the report.
 """
 
 # The layout the migration moves toward. `<root>` is `{output_folder}` from the BMad config.
@@ -94,7 +95,9 @@ List every file under the source folders, recursively, and which `detect` signal
 
 ## Plan
 
-Write `<root>/migration-v6-v7/migration-v6-v7.md` with frontmatter `type: migration`, `title`, `status: draft`, `created`. When stories are in progress or in review, ask whether to finish them in v6 first (the default). The plan holds every answer, including those the sections below ask for, what moves where, each story's v7 entry and status, the files left in place with the reason, and the config and repository changes. Wait for the user to approve it.
+Write `<root>/migration-v6-v7/migration-v6-v7.md` with frontmatter `type: migration`, `title`, `status: draft`, `created`. When stories are in progress or in review, ask whether to finish them in v6 first (the default). The plan holds every answer, including those the sections below ask for, what moves where, each story's v7 entry and status, the files left in place with the reason, and the config and repository changes. Include external references affected by the moves (see "Path rewrites").
+
+Compare each epic in `sprint-status.yaml` with its stories after reconciling their build records. If epic statuses are missing or uniformly `backlog` despite progress, propose the following in the same approval. Use `done` when the epic has stories and all are done, `in-progress` when any work has started, otherwise omit `status`. Preserve consistent tracked statuses. Ask only about unresolved conflicts, such as a tracked `done` epic with unfinished stories. Record the decision and wait for plan approval.
 
 ## Documents
 
@@ -124,7 +127,7 @@ Write from `bmad-agent-po`'s ticket template (`bmad-agent-po/assets/ticket-templ
 
 Initiative envelope: `initiative-<slug>/initiative-<slug>.md` from the ticket template. Title from the project name; Description and Outcome from the PRD's summary; Requirements one line per PRD requirement, `R<n> (FR-m): <the PRD's line>`, numbered from 1, and no `covers`; Constraints the PRD's constraints; `Done when` from the PRD's goals; `sources:` the PRD's path and `companions:` the architecture and UX files, with References naming their folders. Its `tickets/tickets.toml` gets one `[[epic]]` per `## Epic N:` in `epics.md`, in that order: `id = N`, `slug = "epic-<slug>"`, `title`, `covers` the initiative's `R` ids whose FR the coverage map assigns to that epic. Where `epics.md` states what one epic needs from another, write `after = [{ epic = <id>, needs = "..." }]` there and `after: [epic-<slug>]` in the dependent epic's file, which holds every ticket under it until the named epic is done.
 
-Each epic: `tickets/epic-<slug>/epic-<slug>.md` in the initiative, from the ticket template. The slug is the epic title, kebab-case, without its number. Description and Outcome from the epic goal; Requirements the initiative lines the coverage map assigns to it, `R<n> (parent R<m>): <the line>`, in the PRD's words; Constraints the initiative's constraints that bind it; `Done when` written from those requirements and confirmed with the user; `parent` the initiative folder; `status` from `sprint-status.yaml`, `in-progress` and `done` as they are and no `status` line for `backlog`. An epic's v6 retro reports combine into `epic-<slug>-retrospective.md` in its folder, the name `bmad-retrospective` reads, and an `epic-N-retrospective: done` line becomes a `Retrospective:` line in the epic's Notes naming it.
+Each epic: `tickets/epic-<slug>/epic-<slug>.md` in the initiative, from the ticket template. The slug is the epic title, kebab-case, without its number. Description and Outcome from the epic goal; Requirements the initiative lines the coverage map assigns to it, `R<n> (parent R<m>): <the line>`, in the PRD's words; Constraints the initiative's constraints that bind it; `Done when` written from those requirements and confirmed with the user; `parent` the initiative folder; `status` as approved in the plan, omitting it for `backlog`. An epic's v6 retro reports combine into `epic-<slug>-retrospective.md` in its folder, the name `bmad-retrospective` reads, and an `epic-N-retrospective: done` line becomes a `Retrospective:` line in the epic's Notes naming it.
 
 Each `### Story N.M:` becomes an `[[entry]]` in that epic's `tickets/tickets.toml`, in the order written: `id = M` as v6 wrote it, quoted when it has a letter (`id = "6a"` for Story 2.6a), `type = "story"`, `title`, `description` (the "I want" sentence, restated as what exists when it is done), `verify` (one line distilled from its acceptance criteria), `covers` (the epic's `R` ids its criteria trace to, through the coverage map), `after = []` unless `epics.md` states that the story needs another, `hitl = false`, `risk = "low"` unless the text says otherwise, and `v6_key = "N-M-<slug>"`, the v6 key, kept for search. An epic or story heading with no number gets the next unused number, in the order written. A story file with no matching `### Story` gets an entry written from the file's own intent, with the next unused `id`, and the plan flags it.
 
@@ -176,7 +179,7 @@ These stay where they are, listed in the plan and the report with the reason:
 
 Search the store for each old path and rewrite live references to it: `inputDocuments:`, References sections, prose links. This is a search, not a read of every document. Every moved file outside `archive-v6/` and `archive/` also has its own relative links and paths recomputed from its new folder, so they reach the same target whether it moved or not. Archived files and files left in place stay unchanged.
 
-Then search the rest of the project, outside the store and `_bmad/`, for the old source folder paths. Never edit those files: list each one, with its line, in the plan and the report as a reference the user updates.
+When planning moves, search the rest of the project (including CI files, excluding the store, `_bmad/` and backups) for old folder and file paths. Inspect how each match is used. In the plan and report, lead with code, tests, scripts and CI that read moved paths. Give file and line, what breaks and the new target. List documentation and historical mentions separately with their locations. Leave external files untouched.
 
 ## Configuration and cleanup
 
@@ -186,7 +189,9 @@ Remove empty v6 folders left behind, and add a `.gitkeep` to any created folder 
 
 ## Report
 
-Set the plan's `status` to `done`. When the migration created the store's repository, offer its initial commit now; declined, say the tree is uncommitted.
+If any applicable check fails or remains unverified, keep the plan in `draft`, report the migration as incomplete and name the backup to retain. Record what needs fixing and how to recheck it. Stop here.
+
+Only after all applicable checks pass, set the plan's `status` to `done`. When the migration created the store's repository, offer its initial commit now; declined, say the tree is uncommitted.
 
 Report the tree with `uv run <project-root>/_bmad/method/scripts/tickets.py --project-root <project-root> status <initiative folder>`, the archived sources, the files left in place, and missing baselines. Name the backup folder and say it is the user's to delete once they are satisfied, or now if version control already holds the old state. Say that Sofia, the Product Owner (`bmad-agent-po`), replaces `bmad-sprint-planning`, `bmad-create-epics-and-stories`, `bmad-ticket`, `bmad-spec` and `bmad-correct-course`. Next: `bmad-agent-dev` on the next entry, with no story file pulled; `bmad-code-review` on a historical plan, leaving its status; `bmad-retrospective` on the epic; `bmad-project-context` for a root `AGENTS.md` naming the active initiative and any workspace conventions. Standalone intent remains valid build input.
 """
@@ -208,10 +213,13 @@ checklist = [
   "Dated or numbered versions of one document are all present under their own names, unless the user chose to archive the older ones, as the plan records.",
   "`uv run <project-root>/_bmad/method/scripts/tickets.py --project-root <project-root> status <initiative folder>` exits 0 for every initiative; story counts match the archived tracking sources, excluding epic and retrospective keys, with backlog counted separately.",
   "Every classic or spec story is one entry, every story's build records one plan (or, when folded, its entry plus archived files), and no epic story files were written. `find` returns each expected plan, joined by id in an epic and by file stem in backlog.",
+  "Reopen each migrated plan (or entry when there is no plan) and compare its acceptance criteria directly with the original story in the backup or archive (`epics.md`, `stories.yaml` and any build records). Match by epic and full original story id, including suffixes, using `v6_key` across renames. Check the actual conditions and outcomes for omissions, changes or criteria copied from another story. Record coverage and any mismatches by story.",
+  "Every epic's status matches the approved reconciliation with its stories.",
   "Every plan has a build type and a mapped status; done stays done, review stays in-review, nothing is relabeled built, supported baselines are kept, and missing ones are disclosed. Retrospectives sit directly in their epic with `epic`, only an evidenced verdict, and no ticket or leaf type.",
   "Every epic `covers` id is a line in the initiative's Requirements, every entry `covers` id one in its epic's Requirements, and every requirement in the PRD's coverage map has at least one entry.",
   "No `spec-<slug>/` folder holding `spec-<slug>.md` remains under the output folder; each ticket it folded into holds the spec's lines in Requirements and Constraints, its companions beside it as References lines, and one `.memlog.md` with the spec's entries in order, and no `CAP-` id remains outside `archive-v6/`, `archive/`, a Requirements line's parentheses or `.memlog.md`.",
   "Every live path in `inputDocuments:`, `sources:`, `companions:`, References sections, and prose links resolves to a file from the folder that holds it now; archived files and files left in place keep their original paths. A path already dead in v6 is listed apart and does not fail the item; one the migration broke does.",
+  "Recheck external readers after the moves. Any path the migration broke or reader still unverified blocks completion. Documentation and historical mentions alone do not.",
   "`_bmad/custom/config.user.toml` names the active initiative under `[core]` (or the store holds a single top-level container), and `core.output_folder` resolves to the store.",
   "Every module config key whose folder moved with the renamed planning folder names its new location.",
   "The store is under git as the user answered, no file is tracked by two repositories, and in a new workspace `bmad status` at its root reports the installation current.",

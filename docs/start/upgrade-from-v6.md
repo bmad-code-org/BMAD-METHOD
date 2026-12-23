@@ -91,6 +91,8 @@ It records the plan and its checks in `migration-v6-v7/migration-v6-v7.md`.
 
 ### 5. Check the Result
 
+Review any epic statuses the migration inferred from story progress. The migration checks each plan or entry against the original story’s acceptance criteria. If a check fails or can’t be verified, the record stays in `draft`. Keep your backup, fix the reported problems and ask `/bmad migrate method` to recheck. For example, update a test that reads a moved architecture file. A mention in an old release note can stay as it is.
+
 Read the migration record, then ask `/bmad What's next?`. BMad reads the new ticket tree and names the next step.
 
 ## What You Get
