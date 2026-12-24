@@ -542,6 +542,32 @@ class StageReviewTests(unittest.TestCase):
         done = _run_script("cleanup", "--staging-dir", data["staging_dir"], "--project-root", str(repo))
         self.assertEqual(done.returncode, 0)
 
+    def test_untracked_with_head_is_rejected_without_leaving_a_worktree(self) -> None:
+        repo = self.root / "repo"
+        base = _init_repo(repo)
+        (repo / "extra.py").write_text("local\n")
+        args = ("--project-root", str(repo), "--mode", "change", "--untracked")
+        for flags in (("--head", "HEAD"), ("--base", base, "--head", "HEAD")):
+            with self.subTest(flags=flags):
+                proc = _run_script("stage", *args, *flags)
+                self.assertEqual(proc.returncode, 1)
+                self.assertFalse(proc.stdout)
+                self.assertIn("cannot be combined with --head", proc.stderr)
+        self.assertEqual(len(_git(repo, "worktree", "list").splitlines()), 1)
+
+    def test_base_with_untracked_covers_commits_edits_and_new_files(self) -> None:
+        repo = self.root / "repo"
+        base = _init_repo(repo)
+        (repo / "committed.py").write_text("committed\n")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-m", "second")
+        (repo / "src/app.py").write_text("edited\n")
+        (repo / "extra.py").write_text("local\n")
+        data = self._stage("--project-root", str(repo), "--mode", "change", "--base", base, "--untracked")
+        files = {rel for cluster in data["clusters"] for rel in cluster["files"]}
+        self.assertEqual(files, {"committed.py", "src/app.py", "extra.py"})
+        self.assertEqual((Path(data["review_root"]) / "extra.py").read_text(), "local\n")
+
     def test_prior_review_file_parsing(self) -> None:
         ws = self.root / "ws"
         ws.mkdir()

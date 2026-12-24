@@ -25,7 +25,7 @@ Invoke the staging script with flags matching the resolved target (set `fork_unt
 ```bash
 uv run "{skill-root}/scripts/stage_review.py" stage \
   --project-root "{source_root}" --mode change \
-  [--base "<base>"] [--exact-base] [--head "<head>"] [--untracked] [--staged] [--diff-in "<file>"] \
+  [--base "<base>"] [--exact-base] [--head "<head>" | --untracked | --staged] [--diff-in "<file>"] \
   [--prior-review-file "{plan_file}"] \
   [--branch-name "<branch>"] [--claims-extra-file "<extra_claims_tmp>"]
 ```
