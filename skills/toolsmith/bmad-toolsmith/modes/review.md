@@ -16,7 +16,7 @@ On `medium` and subagent `high` reviews, run `uv run "{skill-root}/scripts/prepa
 
 On `low` reviews and inline `high` fallback (when subagents are unavailable), complete the inline cold pass first, then run `prepass.py` (and evaluate adaptive `high` conditions) immediately afterward so cold reading stays unbiased.
 
-Use a disposable project with only shipped defaults for rendering. Point `--project-root` at that copy. Test permitted local overrides separately and label them. On `high` reviews, whenever a target `SKILL.md` invokes `render_skill.py` and `{project-root}/_bmad/scripts/render_skill.py` exists, run `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "<scratch-project>" --skill "<skill-folder>" --require-version 2` once as shipped and once per allowed value of each selector via `--set workflow.<key>=<value>`, passing any errors or rendered branch diffs to `lenses/lens-structure.md`.
+Use a disposable project with only shipped defaults for rendering. Point `--project-root` at that copy. Test permitted local overrides separately and label them. On `high` reviews, whenever a target `SKILL.md` invokes `render_skill.py` and `{project-root}/_bmad/scripts/render_skill.py` exists, run `uv run --cache-dir "{project-root}/.bmad-uv-cache" "{project-root}/_bmad/scripts/render_skill.py" --project-root "<scratch-project>" --skill "<skill-folder>" --require-version 2` once as shipped and once per allowed value of each selector via `--set workflow.<key>=<value>`, passing any errors or rendered branch diffs to `lenses/lens-structure.md`.
 
 ## Review Levels
 
