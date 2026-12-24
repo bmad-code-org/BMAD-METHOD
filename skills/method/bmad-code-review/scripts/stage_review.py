@@ -813,6 +813,11 @@ def cmd_stage(args: argparse.Namespace) -> int:
             raise RuntimeError("--exact-base requires --base")
         if args.staged and (args.head or args.untracked or diff_in_path or args.mode != "change"):
             raise RuntimeError("--staged requires a local change without --head, --untracked or --diff-in")
+        if args.untracked and args.head:
+            raise RuntimeError(
+                "--untracked reviews the working tree and cannot be combined with --head; "
+                "omit --head, and pass --base to include commits"
+            )
         if vcs == "none" and args.mode in ("pr", "change") and diff_in_path is None:
             raise RuntimeError("non-git workspace requires --diff-in for pr/change mode")
 
@@ -1111,7 +1116,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--exact-base", action="store_true", help="Compare directly with --base for ranges and re-reviews."
     )
     stage.add_argument("--head", default="", help="Head revision (branch, tag, or SHA).")
-    stage.add_argument("--untracked", action="store_true", help="Include untracked non-ignored files in working diff.")
+    stage.add_argument(
+        "--untracked",
+        action="store_true",
+        help="Include untracked non-ignored files in working diff (not with --head).",
+    )
     stage.add_argument("--staged", action="store_true", help="Diff staged index changes only.")
     stage.add_argument("--diff-in", default="", help="Existing unified diff file path.")
     stage.add_argument("--paths", nargs="*", default=[], help="Paths relative to --project-root.")
