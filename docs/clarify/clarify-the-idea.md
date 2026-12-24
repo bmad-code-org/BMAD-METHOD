@@ -1,6 +1,6 @@
 ---
 title: Clarify the Idea
-description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-distill, brainstorming, Forge Idea, Deep Recon, PRFAQs, or a prototype."
+description: "The Clarify activity: turn raw input, a vague idea, or an open decision into a clear intent with Mary, Sally, bmad-distill, brainstorming, Forge Ideas, Deep Recon, PRFAQs, or a prototype."
 sidebar:
   order: 1
 ---
@@ -25,7 +25,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | --- | --- | --- |
 | A recording, transcript, thread, or pile of notes | `bmad-distill` | A clean note where every takeaway cites its exact source |
 | A broad topic and no clear direction yet | Mary, or `bmad-brainstorming` | A human-led session that draws out your own ideas, follows favorites into deeper branches, and lands when you are ready |
-| One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
+| An idea or list of proposals you want stress-tested | `bmad-forge-ideas` | A Markdown record of decisions and open questions |
 | The same answer keeps coming back | [Advanced Elicitation](./advanced-elicitation.md) (AE) | A short scene that reveals a consequence, or a revised answer with “AE direct” |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
 | Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited factual Markdown report (and comparison matrix when comparing options) that leaves the decision to you |
@@ -63,7 +63,7 @@ When you are starting from a blank page, ask Mary to brainstorm or invoke `bmad-
 
 Everything stays lean in `ideas.md` with authorship (`user` vs. `coach`) and constraints preserved. When you wrap up, `ideas.md` finalizes with a clear **Final Summary**, **Constraints & Vetoes**, **Open Questions**, and a **line-numbered table of contents** indexing each section and technique phase so downstream skills can jump straight to what they need. You can also opt into a bespoke `brainstorm.html` keepsake tailored to both your topic and techniques — with custom visuals, animations, optional Web Audio, and generated illustrations when your environment supports them.
 
-When you already have a specific idea and want to test whether it holds up, run `bmad-forge-idea` with a one- or two-sentence summary. It asks what you want from the session (clarify it, test its viability, or strengthen it) and whether it modifies an existing product, then probes one question at a time. Say "attack this," "defend this," or "switch roles" whenever you want a tougher angle. Every session finishes with a running record of rejected options and a clear verdict: Hardened, Killed, or Clarified. Killing a weak idea early saves weeks of wasted engineering.
+Give `bmad-forge-ideas` one idea, a list, or a document of proposals. It pressure-tests one point at a time. Say “attack this” or “defend this” to change sides. A single idea can end hardened, killed, or clarified. For a set, the record keeps accepted ideas in the input’s order and tracks what you deferred, rejected, or left open.
 
 ## Research a Decision
 

@@ -198,7 +198,7 @@ Check-in covers several capabilities (checking in, freeing rooms, the weekly cou
 /bmad Start a new initiative called check-in. People check in at a tablet by the room's door, and rooms nobody checks into are freed.
 ```
 
-BMad may suggest `bmad-forge-idea` or a PRD with John first. This walkthrough goes straight to Sofia because your notes below already settle the product questions; when they are open, or several people must agree on the product, take the PRD.
+BMad may suggest `bmad-forge-ideas` or a PRD with John first. This walkthrough goes straight to Sofia because your notes below already settle the product questions; when they are open, or several people must agree on the product, take the PRD.
 
 Now open Sofia (`bmad-agent-po`) in the same session to write the requirements directly from your notes and the research report:
 

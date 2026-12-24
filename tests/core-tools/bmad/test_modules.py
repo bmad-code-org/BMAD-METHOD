@@ -232,11 +232,11 @@ required_skills = [{ skill = "bmad-eval", source = "github:bmad-code-org/BMAD-ME
 code = "core-tools"
 version = "6.13.0"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
-skills = ["bmad", "bmad-customize", "bmad-review", "bmad-brainstorming", "bmad-forge-idea"]
+skills = ["bmad", "bmad-customize", "bmad-review", "bmad-brainstorming", "bmad-forge-ideas"]
 tour_highlights = [
   "bmad-customize — tailor any agent or template",
   "bmad-review — run independent review lenses",
-  "bmad-brainstorming / bmad-forge-idea — diverge on ideas or pressure-test a concept",
+  "bmad-brainstorming / bmad-forge-ideas — diverge on ideas or pressure-test a concept",
 ]
 """,
         )

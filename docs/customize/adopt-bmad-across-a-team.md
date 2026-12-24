@@ -84,7 +84,7 @@ BMad separates project-wide visual branding from individual document templates:
 
 ## Recipe 5: Build Shared Custom Discussion Casts
 
-Multi-agent features (`bmad-party-mode`, `bmad-forge-idea`, and `bmad-advanced-elicitation`, plus team discussions that `bmad-retrospective` launches via `bmad-party-mode`) use your installed module agents by default.
+Multi-agent features (`bmad-party-mode` and `bmad-advanced-elicitation`, plus team discussions that `bmad-retrospective` launches via `bmad-party-mode`) use your installed module agents by default.
 
 To give your team a reusable review panel, customer focus group, or executive advisory room, ask `bmad-party-mode` directly in chat:
 
@@ -95,7 +95,7 @@ controller. Scene: Pre-launch go/no-go review. Push for concrete rollback plans
 and support readiness before anyone says ship. Save it for the whole team.
 ```
 
-`bmad-party-mode` authors the custom `party_members` and `party_groups` entries in `_bmad/custom/bmad-party-mode.toml` via `bmad-customize`. Anyone on the team can then open that room by name (for example, "party mode with launch-review-board"), and `bmad-forge-idea` can draw from the same custom personas automatically. See [Run Multi-Agent Discussions](./run-multi-agent-discussions.md).
+`bmad-party-mode` authors the custom `party_members` and `party_groups` entries in `_bmad/custom/bmad-party-mode.toml` via `bmad-customize`. Anyone on the team can then open that room by name (for example, "party mode with launch-review-board"). See [Run Multi-Agent Discussions](./run-multi-agent-discussions.md).
 
 ## Recipe 6: Pin Shared Project Settings
 

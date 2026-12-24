@@ -16,7 +16,7 @@ Mary (`bmad-agent-analyst`) runs optional pre-commitment discovery (`bmad-brains
 | Document | Purpose & pacing | Pick when | Skip when |
 |---|---|---|---|
 | **Product Brief (`brief`)** | Concise 1–2 page description of an idea the user already believes in (`freeform` default, switchable). | User knows what they want and needs sharper input for Sofia without full PRD weight. | Idea viability itself is in doubt (`prfaq`), or multi-stakeholder IDs/FRs/compliance are needed (John `prd`). |
-| **PRFAQ (`prfaq`)** | Amazon Working Backwards press release + hard customer/internal FAQs (`step-by-step`, `order: fixed`); researches market claims. | Unsure if idea is worth building, solution-first pitch, high capital/team commitment, or wants scrutiny. | Customer and problem are still blank (`bmad-forge-idea` or `bmad-brainstorming` first), or user only needs a brief. |
+| **PRFAQ (`prfaq`)** | Amazon Working Backwards press release + hard customer/internal FAQs (`step-by-step`, `order: fixed`); researches market claims. | Unsure if idea is worth building, solution-first pitch, high capital/team commitment, or wants scrutiny. | Customer and problem are still blank (`bmad-forge-ideas` or `bmad-brainstorming` first), or user only needs a brief. |
 
 For headless `prfaq`, supply customer, problem, why it matters, and rough solution up front.
 

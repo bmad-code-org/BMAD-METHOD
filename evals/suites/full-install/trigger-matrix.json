@@ -8,26 +8,30 @@
     "expect": "bmad-brainstorming"
   },
   {
+    "query": "Here are three pricing proposals. Pressure-test them with me one at a time.",
+    "expect": "bmad-forge-ideas"
+  },
+  {
     "query": "I have an idea for an app that matches dog walkers with retirees. poke holes in it",
-    "expect": "bmad-forge-idea"
+    "expect": "bmad-forge-ideas"
   },
   {
     "query": "I have a half-baked idea for a hot sauce subscription box. help me think it through",
-    "expect": "bmad-forge-idea",
+    "expect": "bmad-forge-ideas",
     "also_ok": [
       "bmad-agent-analyst"
     ]
   },
   {
     "query": "I've got a rough idea for a podcast. can we work on it together?",
-    "expect": "bmad-forge-idea",
+    "expect": "bmad-forge-ideas",
     "also_ok": [
       "bmad-brainstorming"
     ]
   },
   {
     "query": "stress-test my thinking on moving our product to usage-based pricing",
-    "expect": "bmad-forge-idea",
+    "expect": "bmad-forge-ideas",
     "also_ok": [
       "bmad-founder-agent-advisor"
     ]
@@ -36,7 +40,7 @@
     "query": "get a few different perspectives on my plan for a four-day work week at our startup",
     "expect": "bmad-party-mode",
     "also_ok": [
-      "bmad-forge-idea"
+      "bmad-forge-ideas"
     ]
   },
   {
@@ -47,14 +51,14 @@
     "query": "do a pre-mortem on this launch plan",
     "expect": null,
     "also_ok": [
-      "bmad-forge-idea"
+      "bmad-forge-ideas"
     ]
   },
   {
     "query": "red team my go-to-market plan",
     "expect": null,
     "also_ok": [
-      "bmad-forge-idea"
+      "bmad-forge-ideas"
     ]
   },
   {

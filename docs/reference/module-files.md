@@ -160,7 +160,7 @@ Skills read saved setup answers through BMad's config resolver using dotted keys
 
 ## `roster.toml`
 
-Required whenever a module includes an agent so `bmad`, `bmad-party-mode`, `bmad-forge-idea`, and `bmad-advanced-elicitation` know who is available. A member with `skill` is an installed agent; a member without `skill` is a guest available only inside groups. `intro` is the line the agent says in the tour:
+Required whenever a module includes an agent so `bmad`, `bmad-party-mode`, and `bmad-advanced-elicitation` know who is available. A member with `skill` is an installed agent; a member without `skill` is a guest available only inside groups. `intro` is the line the agent says in the tour:
 
 ```toml
 [[members]]

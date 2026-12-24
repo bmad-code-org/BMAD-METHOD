@@ -24,7 +24,7 @@ persistent_facts = []
 
 # Run at exit after the note(s) are written. Override with another instruction,
 # or "none" to disable.
-on_complete = "In interactive runs, when the note captures ideas or proposals worth pressure-testing, offer to invoke the `bmad-forge-idea` skill."
+on_complete = "In interactive runs, when the note captures ideas or proposals worth pressure-testing, offer to invoke the `bmad-forge-ideas` skill."
 
 # Size threshold in decimal kilobytes (1 kB = 1,000 bytes). Use a positive integer.
 # Files whose text exceeds this size are read in sequential chunks rather than all at once.

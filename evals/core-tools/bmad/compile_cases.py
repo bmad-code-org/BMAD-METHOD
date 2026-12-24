@@ -50,7 +50,7 @@ CORE_SKILLS = [
     "skills/core-tools/bmad-deep-recon",
     "skills/core-tools/bmad-distill",
     "skills/core-tools/bmad-facilitate",
-    "skills/core-tools/bmad-forge-idea",
+    "skills/core-tools/bmad-forge-ideas",
     "skills/core-tools/bmad-party-mode",
     "skills/core-tools/bmad-review",
     "skills/core-tools/bmad-shard-pro",

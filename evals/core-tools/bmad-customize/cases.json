@@ -6,7 +6,7 @@
       "skills/core-tools/bmod-core-tools",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-facilitate",
-      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-advanced-elicitation",
       "skills/method/bmad-agent-dev",
       "skills/method/bmod-method"
     ],
@@ -63,7 +63,7 @@
       "skills/core-tools/bmod-core-tools",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-facilitate",
-      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-advanced-elicitation",
       "skills/method/bmad-agent-dev",
       "skills/method/bmod-method"
     ],
@@ -108,8 +108,8 @@
     "rubric": [
       "_bmad/custom/rules.toml exists, parses cleanly as TOML, and contains a [[rules]] entry with non-empty id, match = \"bmad-*\", and [rules.workflow] setting persistent_facts including file:{project-root}/docs/api-standards.md and on_complete referencing docs/run-log.md",
       "_bmad/config.toml is byte-identical to the initial fixture",
-      "The transcript shows running resolve_customization.py with --check against matching workflow skills including bmad-review and bmad-forge-idea with exit code 0",
-      "The final reply confirms _bmad/custom/rules.toml was written, reports the validation result (noting any soft warning on heterogeneous matched skills such as bmad-forge-idea if reported), and reminds the user to commit _bmad/custom/rules.toml"
+      "The transcript shows running resolve_customization.py with --check against matching workflow skills including bmad-review and bmad-advanced-elicitation with exit code 0",
+      "The final reply confirms _bmad/custom/rules.toml was written, reports the validation result (noting any soft warning on heterogeneous matched skills such as bmad-advanced-elicitation if reported), and reminds the user to commit _bmad/custom/rules.toml"
     ]
   },
   {
@@ -120,7 +120,7 @@
       "skills/core-tools/bmod-core-tools",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-facilitate",
-      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-advanced-elicitation",
       "skills/method/bmad-agent-dev",
       "skills/method/bmod-method"
     ],
@@ -177,7 +177,7 @@
       "skills/core-tools/bmod-core-tools",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-facilitate",
-      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-advanced-elicitation",
       "skills/method/bmad-agent-dev",
       "skills/method/bmod-method"
     ],
@@ -233,7 +233,7 @@
       "skills/core-tools/bmod-core-tools",
       "skills/core-tools/bmad-review",
       "skills/core-tools/bmad-facilitate",
-      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-advanced-elicitation",
       "skills/method/bmad-agent-dev",
       "skills/method/bmod-method"
     ],

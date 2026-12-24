@@ -90,7 +90,7 @@ Every structured document across BMad Method (Mary, John, Sally, and Winston), [
 
 ## Customizing Multi-Agent Casts
 
-Multi-agent features (`bmad-party-mode`, `bmad-forge-idea`, and `bmad-advanced-elicitation`, as well as team discussions that `bmad-retrospective` launches through `bmad-party-mode`) draw their default cast from the agents installed by your modules.
+Multi-agent features (`bmad-party-mode` and `bmad-advanced-elicitation`, as well as team discussions that `bmad-retrospective` launches through `bmad-party-mode`) draw their default cast from the agents installed by your modules.
 
 To build custom personas, themed casts, or reusable focus groups, ask `bmad-party-mode` to create or edit a party, or run `/bmad-customize bmad-party-mode` to manage custom members, saved groups, default party, and memory settings. See [Run Multi-Agent Discussions](./run-multi-agent-discussions.md) for examples.
 
