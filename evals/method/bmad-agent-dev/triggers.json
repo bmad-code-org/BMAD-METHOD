@@ -142,5 +142,13 @@
   {
     "query": "hey review _bmad-output/epic-auth/tickets/story-01-login.md",
     "should_trigger": false
+  },
+  {
+    "query": "Amelia, prepare a especificação para exportar as faturas como CSV, sem programar ainda.",
+    "should_trigger": true
+  },
+  {
+    "query": "Change my BMad conversation language to Portuguese for all future sessions.",
+    "should_trigger": false
   }
 ]

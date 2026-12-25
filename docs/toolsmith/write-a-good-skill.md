@@ -35,6 +35,14 @@ For a release reviewer, try the same migration a minute before a freeze and exac
 
 Explain a surprising constraint once. Knowing why a rule matters helps the model handle a case you haven’t seen yet.
 
+## Keep Chat and Document Languages Separate
+
+People can run a skill directly. Add `--resolve-languages` to the plain skill’s existing Core config call at activation. Follow the returned guidance before speaking. Keep language policy in Core. Users running a skill without Core supply their own instructions.
+
+Run the renderer before speaking. In the workflow use `{{ language_guidance }}` at entry. Place `{{ document_language_guidance }}` beside writing instructions and `{{ conversation_language_guidance }}` before summaries and approval options. Keep them out of saved templates and pass both choices to the next skill.
+
+Check a translation with nested frontmatter. A title can change while its key `title` stays literal. Preserve every nested key, machine value, identifier and heading used by a reader.
+
 ## Make Instructions Easy to Follow
 
 - Describe the result and how the consumer can verify it. Let the model adapt to what it finds.

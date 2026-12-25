@@ -15,6 +15,8 @@ Once BMad is installed, open your AI coding tool chat and ask `bmad` what to do 
 
 ## Ways to Talk to the BMad Agent
 
+Try “Fale comigo em português e escreva este plano em inglês.” BMad uses Portuguese for the conversation and English for this plan. Ask to remember a preference if you want it to apply next time. See [Conversation and document languages](../reference/configuration.md#conversation-and-document-languages).
+
 Invoke the BMad Agent using whichever syntax your AI coding tool uses (`/bmad`, `$bmad`, `bmad`, or plain English like `"Hey BMad, ..."`), and describe what you want in everyday language:
 
 ```text

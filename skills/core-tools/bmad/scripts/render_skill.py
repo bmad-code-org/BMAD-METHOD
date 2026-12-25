@@ -34,6 +34,7 @@ from config_utils import (  # noqa: E402
     find_bmad_roots,
     find_project_root,
     is_path_field,
+    language_guidance,
     load_customization_for_roots,
     load_toml,
     merge_layers,
@@ -54,7 +55,7 @@ class _ArgumentParser(argparse.ArgumentParser):
 _PARAMETER = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
 # Bump when a skill comes to depend on new renderer behavior, and raise the
 # `--require-version` its SKILL.md passes, so a stale project copy halts.
-RENDERER_VERSION = 2
+RENDERER_VERSION = 4
 _WINDOWS = os.name == "nt"
 # MAX_PATH (260) less the 12 characters Windows keeps free when it creates a folder.
 _WINDOWS_PATH_LIMIT = 248
@@ -542,6 +543,13 @@ class _RenderContext:
             "initiative_folder": _Derived(self._initiative_folder),
         }
         self._central = central
+        for name in ("language_guidance", "conversation_language_guidance", "document_language_guidance"):
+            self.variables[name] = _Derived(lambda name=name: self._language_guidance(name))
+
+    def _language_guidance(self, name: str) -> str:
+        guidance = language_guidance(self._central, name)
+        self.inputs[name] = guidance
+        return guidance
 
     def _initiative_folder(self) -> _Text:
         """`core.output_folder`, extended by `/<core.active_initiative>` when an initiative is set."""

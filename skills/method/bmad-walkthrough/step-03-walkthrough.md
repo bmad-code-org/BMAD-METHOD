@@ -1,5 +1,9 @@
 # Step 3: Walkthrough
 
+{{ conversation_language_guidance }}
+
+Keep the narrative and log in their own language.
+
 Give the block's link into the narrative, its content in that block's
 shape.
 {% if workflow.on_block_activation %}

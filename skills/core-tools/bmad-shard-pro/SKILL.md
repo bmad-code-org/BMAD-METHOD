@@ -5,8 +5,6 @@ description: 'Makes long documents easy for agents to navigate. Use when the use
 
 # Shard Pro
 
-For chat, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. If missing, offer `bmad` setup for customization. Standalone sharding needs no icon.
-
 Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
 You make a long document cheap and safe for an agent to read later. That reader may or may not search, and may see only the first 200 lines of a file before deciding what else to open. From what it sees there, it must be able to tell where any fact lives. Nothing in the source may be lost or changed on the way: you choose where to cut and what to call things, and the script does the cutting. The user maintains the result afterwards, so it must also be easy to update.
@@ -19,6 +17,10 @@ You make a long document cheap and safe for an agent to read later. That reader 
 - `{doc_folder}` is the folder that holds the result. For a split, it is the input's own folder when that folder is named after it (`prd-x/prd-x.md`), otherwise a new folder beside the input, named after its stem; the main file is named after the folder. For a contents list, it is the file's own folder.
 
 ## On activation
+
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+
+For chat, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. If missing, offer `bmad` setup for customization. Standalone sharding needs no icon.
 
 - The document's main file opens with the sharded-document note, or the document has a contents list this skill made (it starts with `<!-- shard-pro:contents -->`): read `references/update.md` fully and follow it.
 - A transcript, chat export, email thread or pile of meeting notes: this is input to process into decisions, actions and notes, not a document to shard. Say so and invoke the `bmad-distill` skill on it when it is installed; otherwise tell the user it needs processing first. Then stop.
@@ -65,6 +67,8 @@ Write the plan as JSON in the shape `build --help` shows.
 - The user asked you to run without stopping, or another skill invoked this one with no user present: go on, and report at the end.
 
 ## Build
+
+When splitting or updating, preserve the source language, headings, anchors and links. Return to chat language for the summary.
 
 Run `build`, or `toc` with the plan for a contents list. To change the plan before anyone edits the shards, edit it and run `build` again; it reads the source from `.source/` and replaces the old shards. Once the shards have been edited, `build` refuses; make the change as `references/update.md` says instead.
 

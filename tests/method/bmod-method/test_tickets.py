@@ -876,6 +876,22 @@ covers = ["R2", "R3"]
         r = run("body", str(self.epic), "story-add-an-item.md", cwd=self.root)
         self.assertEqual(json.loads(r.stdout), out, r.stderr)
 
+    def test_localized_prose_keeps_spec_sections_and_tracker_coverage(self):
+        self.add("story-add-an-item.md", self.LEAF.replace("A shopper adds an item.", "Adicione um item."))
+        for heading in ("Requirements", "Capabilities", "Capabilities Matrix"):
+            with self.subTest(heading=heading):
+                parent = self.EPIC_REQUIREMENTS.replace("## Requirements", f"## {heading}").replace(
+                    "Totals show tax.", "Totais com imposto."
+                )
+                (self.epic / "epic-cart.md").write_text(parent, encoding="utf-8")
+                status = run("status", str(self.epic))
+                self.assertEqual(status.returncode, 0, status.stderr)
+                self.assertTrue(json.loads(status.stdout)["has_spec"])
+                body = self.body(str(self.epic), "1")["body"]
+                self.assertIn("Adicione um item.", body)
+                self.assertIn("Totais com imposto.", body)
+                self.assertNotIn("## Description", body)
+
     def test_body_of_an_epic_reads_its_covers_from_the_initiative(self):
         (self.initiative / "initiative-checkout.md").write_text(
             "---\ntype: initiative\n---\n# Checkout\n\n## Requirements\n\nR2 (prd FR-1): Shoppers buy online.\n"
@@ -3891,6 +3907,25 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertTrue(sib_tr["clean"])
         self.assertEqual(sib_tr["initiatives"][0]["dangling_invariants"], [])
 
+    def test_trace_accepts_requirement_text_after_spaces_and_localized_punctuation(self):
+        epic = self.make_container(
+            self.root / "out" / "epic-export",
+            "epic",
+            "# Export\n\n## Requirements\n\n"
+            "- REQ-01 Le serveur exporte les factures.\n"
+            "- **REQ-02** O relatório inclui o total.\n"
+            "- **REQ-03**：明細を表示する。\n"
+            "4. `E01-REQ-04.1`\u3000合計を表示する。\n"
+            "- E01-REQ-05（OKR-1）明細を保存する。\n"
+            "- TLS-1.3 protects the connection.\n"
+            "- SHA-256 identifies the export.\n"
+            "- REQ-06suffix is not an ID.\n"
+            "  - REQ-07 is a nested reference.\n"
+            "```\n- REQ-08 is an example.\n```\n",
+        )
+        tr = self.ok(run("--project-root", str(self.root), "trace", str(epic)))
+        self.assertEqual(tr["declared_ids"], ["REQ-01", "REQ-02", "REQ-03", "E01-REQ-04.1", "E01-REQ-05"])
+
     def test_trace_skips_wrapped_id_tokens_fenced_headings_and_frontmatter_only_mark_plans(self):
         ep_wrap = self.make_container(
             self.root / "out" / "epic-wrap-mark",
@@ -4169,6 +4204,33 @@ class FractalStoreAndMetadataTests(TreeCase):
         bad_row = next(x for x in tr_bad["plan_coverage"] if x["ref"] == "2")
         self.assertEqual(bad_row["missing_ids"], ["INV-1"])
         self.assertEqual(bad_row["missing_context"], ["docs/spec.md"])
+
+    def test_localized_proof_in_a_legacy_plan_still_requires_trace_ids(self):
+        ep = self.root / "out/epic-prova"
+        ep.mkdir(parents=True)
+        (ep / "epic-prova.md").write_text(
+            "---\ntype: epic\nrefined: true\n---\n## Invariants\n- INV-1: Verificar.\n"
+            "## OKRs\n- OKR-1: Medir.\n## Requirements\n- REQ-01 (OKR-1): Emitir recibo.\n",
+            encoding="utf-8",
+        )
+        (self.root / "prova.md").write_text("Prova", encoding="utf-8")
+        (tk(ep) / "tickets.toml").write_text(
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Recibo"\ncovers = ["REQ-01"]\n'
+            'invariants = ["INV-1"]\nokrs = ["OKR-1"]\ncontext = ["prova.md"]\n',
+            encoding="utf-8",
+        )
+        plan = tk(ep) / "story-recibo-plan.md"
+        for heading, ids, expected in (
+            ("Verification & AC Proof", "REQ-01, INV-1, OKR-1", True),
+            ("Verification & AC Proof", "REQ-01, OKR-1", False),
+            ("Frozen Contract", "REQ-01, INV-1, OKR-1", False),
+        ):
+            plan.write_text(
+                f"---\ntitle: Recibo\nticket: 1\nstatus: built\n---\n## {heading}\n| {ids} | teste | passou |\n",
+                encoding="utf-8",
+            )
+            result = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+            self.assertEqual(result["clean"], expected, result)
 
     def test_result_receipt_baseline_flag_trace_and_legacy_plan_compat(self):
         ep = self.root / "out" / "epic-result"

@@ -1,5 +1,7 @@
 # Finalize
 
+Use document language for the report and appendix and conversation language for the closing summary. Preserve quotes and citation IDs.
+
 Shared closeout for every recon run that assembles or updates `{doc_workspace}/<folder name>.md` (Draft ends in `./draft.md` and skips this file).
 
 1. **Mechanical citation checks:**

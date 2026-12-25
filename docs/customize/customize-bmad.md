@@ -9,7 +9,7 @@ You can tailor BMad so agents follow your organization's rules, workflows match 
 
 ## Start with the BMad Agent or `bmad-customize`
 
-Describe what you want changed in plain English inside your AI coding tool's chat. You can invoke `bmad-customize` directly, or ask the BMad Agent (`bmad`), which knows how to route your request to `bmad-customize` and apply it for you. It inspects your installed skills, chooses the right override file or document template, shows you the proposed change before writing, and verifies that the merged configuration includes your edit.
+Describe what you want changed in your language inside your AI coding tool's chat. You can invoke `bmad-customize` directly, or ask the BMad Agent (`bmad`), which knows how to route your request to `bmad-customize` and apply it for you. It inspects your installed skills, chooses the right override file or document template, shows you the proposed change before writing, and verifies that the merged configuration includes your edit.
 
 ```text
 Hey BMad, customize the dev agent to always check our API compatibility rules when modifying endpoints, and default to high review effort.
@@ -46,6 +46,8 @@ Every customization falls into one of these areas:
 | **Custom party casts** | Ask `bmad-party-mode` or `bmad-customize` for custom discussion casts | Save custom personas or focus groups in `bmad-party-mode` |
 
 ## Team Scope vs. Personal Scope
+
+Try “Remember German for my conversations and keep our team documents in English.” BMad shows who inherits the document setting before you confirm. To reset just your chat preference, ask BMad to follow your tool’s language again. See [language settings](../reference/configuration.md#conversation-and-document-languages).
 
 Every customization can apply to the whole team or to you alone:
 

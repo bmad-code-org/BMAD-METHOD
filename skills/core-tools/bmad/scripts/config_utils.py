@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import fnmatch
+import json
 import os
 import re
 import stat
@@ -48,8 +49,10 @@ HOME_SKILL_ROOT_CANDIDATES = (
     ".bob/skills",
     ".adal/skills",
 )
+LANGUAGE_KEYS = ("communication_language", "document_output_language")
 _CORE_CONFIG_KEYS = frozenset(
     {
+        *LANGUAGE_KEYS,
         "project_name",
         "output_folder",
         "active_initiative",
@@ -1139,12 +1142,111 @@ def _anchor_customization_file_refs(layer: dict[str, Any], root: Path) -> dict[s
     return _walk(layer)
 
 
+def valid_language(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and value.isprintable()
+
+
+def _language_layer(layer: dict, path: Path, sources: dict | None) -> None:
+    """Filter before merging so a shared conversation default can never become personal."""
+    core = layer.get("core")
+    if not isinstance(core, dict):
+        return
+    personal = path.name == "config.user.toml"
+    if not personal:
+        core.pop("communication_language", None)
+    for key in LANGUAGE_KEYS:
+        if key not in core:
+            continue
+        if not valid_language(core[key]):
+            del core[key]  # --check diagnoses invalid settings without blocking startup
+            continue
+        core[key] = core[key].strip()
+        if sources is not None:
+            sources[key] = {"value": core[key], "file": str(path), "scope": "user" if personal else "team"}
+
+
+def language_guidance(config: dict, scope: str = "language_guidance") -> str:
+    """Shared instruction for plain and rendered skills. Live choices belong to the session."""
+    core = config.get("core", {})
+    if not isinstance(core, dict):
+        raise ConfigError("core must be a table")
+    chat = core.get("communication_language")
+    document = core.get("document_output_language")
+    conversation = (
+        json.dumps(chat, ensure_ascii=False)
+        if chat
+        else "the host’s personal preference or, absent one, the user’s language"
+    )
+    prose = json.dumps(document, ensure_ascii=False) if document else "the conversation language"
+    reply = (
+        f"Use {conversation} for replies, progress, questions, summaries and every option. "
+        "Keep a personal chat preference even if the user writes in another language, unless they ask to switch."
+    )
+    write = (
+        f"Use {prose} for new documents from first draft through final views and companions. "
+        "Keep existing prose in its language. Honor explicit document requests for their scope. "
+        "Localize labels, conditions and tables. Before delivery check that every frontmatter key at every depth, "
+        "machine value and required heading stays literal."
+    )
+    if scope == "conversation_language_guidance":
+        return reply
+    if scope == "document_language_guidance":
+        return write
+    return (
+        f"{reply}\n{write}\n"
+        "Translating a file leaves chat unchanged. Return to the conversation language after writing. "
+        "Keep IDs, commands, code, paths, quotes, schemas and action mappings intact. Flag required convention conflicts. "
+        "Pass both effective languages through handoffs without settings files."
+    )
+
+
+def language_report(config: dict, sources: dict) -> dict:
+    return {
+        "communication_language": sources.get("communication_language", {"fallback": "host-or-user"}),
+        "document_output_language": sources.get("document_output_language", {"fallback": "conversation"}),
+        "guidance": language_guidance(config),
+    }
+
+
+def project_language_report(project_root: Path) -> dict:
+    """Resolve startup and setup preferences without loading module defaults."""
+    sources = {}
+    layers = central_config_layers_for_roots(
+        find_bmad_roots(project_root) or (project_root,), include_module_defaults=False, language_sources=sources
+    )
+    return language_report(merge_layers(layers), sources)
+
+
+def _check_languages(core: dict, path: Path, errors: list, warnings: list) -> None:
+    for key in LANGUAGE_KEYS:
+        if key not in core:
+            continue
+        field = {"file": str(path), "key": f"core.{key}"}
+        if key == "communication_language" and path.name != "config.user.toml":
+            warnings.append(
+                {
+                    **field,
+                    "kind": "personal-only",
+                    "message": "Ignored shared chat language. To adopt it personally, use _bmad/custom/config.user.toml.",
+                }
+            )
+        if not valid_language(core[key]):
+            errors.append(
+                {
+                    **field,
+                    "kind": "type-mismatch",
+                    "message": f"core.{key} must be a nonblank, single-line language name",
+                }
+            )
+
+
 def central_config_layers_for_roots(
     project_roots: Iterable[Path],
     *,
     require_project: bool = True,
     skill_roots: Iterable[Path] | None = None,
     include_module_defaults: bool = True,
+    language_sources: dict | None = None,
 ) -> tuple[dict[str, Any], ...]:
     """Load central config layers across ordered `_bmad/` roots in ascending precedence (lowest -> highest).
 
@@ -1164,10 +1266,9 @@ def central_config_layers_for_roots(
     effective_merged: dict[str, Any] = merge_layers(layers) if (anchor_outer and layers) else {}
     for root in roots:
         bmad_dir = root / "_bmad"
-        for layer in (
-            load_toml(bmad_dir / "config.toml", required=require_project and root == inner_root),
-            load_toml(bmad_dir / "custom" / "config.toml"),
-        ):
+        for path in (bmad_dir / "config.toml", bmad_dir / "custom" / "config.toml"):
+            layer = load_toml(path, required=require_project and root == inner_root and path.parent == bmad_dir)
+            _language_layer(layer, path, language_sources)
             if anchor_outer:
                 resolved_layer = (
                     _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
@@ -1177,7 +1278,11 @@ def central_config_layers_for_roots(
             else:
                 layers.append(layer)
     for root in roots:
-        layer = _user_layer_for_root(root)
+        path, fallback = _resolve_personal_custom_file(root, "config.user.toml")
+        layer = {}
+        if path is not None:
+            layer = load_cross_boundary_toml(path) if fallback else load_toml(path)
+            _language_layer(layer, path, language_sources)
         if anchor_outer:
             resolved_layer = (
                 _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
@@ -1897,6 +2002,7 @@ def check_central_config(
                 }
             )
         elif isinstance(setup_core, dict):
+            _check_languages(setup_core, setup_cfg, errors, warnings)
             setup_core_keys.update(str(k) for k in setup_core)
             for key, value in setup_core.items():
                 if key in ("project_name", "output_folder", "active_initiative") and not isinstance(value, str):
@@ -1962,6 +2068,7 @@ def check_central_config(
                         }
                     )
                 else:
+                    _check_languages(core_table, path, errors, warnings)
                     allowed_core = _CORE_CONFIG_KEYS | setup_core_keys
                     for key, value in core_table.items():
                         if key not in allowed_core:

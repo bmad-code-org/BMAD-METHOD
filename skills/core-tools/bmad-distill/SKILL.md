@@ -3,12 +3,12 @@ name: bmad-distill
 description: 'Condenses whole sources and collections into cited notes. Use when the user says "distill this", "ingest this transcript", "what came out of this meeting", "make notes from this thread or memo", "summarize this report end-to-end", or "combine these documents into a summary". Not for decision briefs, investigating specific questions (bmad-deep-recon), or lossless splitting (bmad-shard-pro).'
 ---
 
-If no input was supplied:
+If no input was supplied, follow the guidance from `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` when available before responding.
 
 - In an interactive session, ask what to distill.
 - In a headless or unattended run, report the missing input and stop.
 
-Once you have input, run the following command exactly once without changing the current working directory.
+With input, run this command once from the current working directory before speaking.
 
 If the user or caller specifies a purpose, append the matching option to the command.
 
@@ -19,7 +19,7 @@ Replace `{project-root}` with the nearest folder containing `_bmad/`, from the w
 Replace `{skill-root}` with the absolute path to this skill's directory.
 
 ```bash
-uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
+uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 4
 ```
 
 - The command prints the skill's workflow: follow it. `HALT: <reason>`: report the reason and stop.

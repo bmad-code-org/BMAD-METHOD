@@ -6,6 +6,8 @@
 
 ## RULES
 
+{{ conversation_language_guidance }}
+
 - NEVER auto-push.
 
 ## INSTRUCTIONS

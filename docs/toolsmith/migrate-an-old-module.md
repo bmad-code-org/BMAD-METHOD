@@ -44,7 +44,8 @@ Skill instructions convert at the same time. The execution plan maps each old co
 - `output_folder` becomes `core.output_folder`.
 - `planning_artifacts` and `implementation_artifacts` become the active initiative folder, `{output_folder}/{active_initiative}`, with documents written under `<type>-<slug>/<type>-<slug>.md`.
 - `project_knowledge` has no built-in key; Smithy asks whether the module needs its own setup question for it or should name the project's docs folder directly.
-- `user_name`, `communication_language`, `document_output_language`, and `user_skill_level` have no built-in keys; their reads are removed and sentences relying on them are rewritten without placeholders.
+- Keep the intent of `communication_language` and `document_output_language`. Add `--resolve-languages` to the plain skill’s config query and follow its guidance. For rendered workflows use `{{ language_guidance }}` at activation, `{{ document_language_guidance }}` before writes and `{{ conversation_language_guidance }}` before choices. Keep all three out of saved artifact templates.
+- Remove reads of `user_name` and `user_skill_level` and rewrite sentences that used them.
 - Module-specific keys become `modules.<code>.<key>`, renaming any key that repeats the module code.
 - Fallbacks to the old per-module config file are removed.
 
@@ -76,6 +77,8 @@ Ask `bmad` to run `bmad setup <code>` and answer the module's questions again, s
 - An explicit list of anything that did not convert automatically so you can decide how to handle it
 
 ## Tips
+
+Test with both preferences absent, then try Portuguese chat and English documents. Check the first draft, a correction after handoff, the last approval menu and a fresh session. Reverse the languages and verify that parsers still recognize headings and IDs. Keep quoted sources intact.
 
 - Commit your working tree before starting so you can review the entire migration as a clean Git diff.
 - Update your README to replace older install instructions with `npx skills add`; see [Distribute Your Module](distribute-your-module.md).

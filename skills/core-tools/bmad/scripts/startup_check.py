@@ -10,9 +10,9 @@ Runs in parallel with Turn-1 reads for the BMad Agent:
 - Stores durable personal state (`first_run_offered`, `[dismissed_versions]`) in
   `_bmad/custom/bmad-state.user.toml` only when `_bmad/` exists and `.gitignore` protects `*.user.toml`
   (falling back to the OS cache dir so `git status` stays clean).
-- Stores machine-level `star_prompted` state in `cache_dir() / "user-state.toml"`, falling back to
+- Stores one-time star and language offers in `cache_dir() / "user-state.toml"`, falling back to
   per-project state when the OS cache directory is unwritable.
-- Emits minimal `{"action_needed": false}` when nothing needs attention.
+- Returns language guidance and optional notices separately from required actions.
 """
 
 from __future__ import annotations
@@ -35,16 +35,20 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from config_utils import (  # noqa: E402
+    LANGUAGE_KEYS,
+    ConfigError,
     find_git_repo_root,
     find_linked_workspace_root,
     find_local_bmad_root,
     find_project_root,
     find_worktree_boundary,
     find_worktree_root,
+    project_language_report,
 )
 
 STATE_FILENAME = "bmad-state.user.toml"
 USER_STATE_FILENAME = "user-state.toml"
+PERSONAL_OFFERS = ("star_prompted", "language_offered")
 GITIGNORE_COVERS_STATE = frozenset({"*.user.toml", STATE_FILENAME, "*.toml", "*"})
 DEFAULT_CACHE_TTL = 24 * 60 * 60
 DEFAULT_TIMEOUT = 2.5
@@ -233,14 +237,12 @@ def load_user_state() -> dict[str, object]:
     """Read machine-level personal state from `cache_dir() / USER_STATE_FILENAME`."""
     target = user_state_path()
     data = _read_state_file(target, require_private_dir=True) if target is not None else {}
-    return {"star_prompted": isinstance(data.get("star_prompted"), bool) and data["star_prompted"]}
+    return {key: data.get(key) is True for key in PERSONAL_OFFERS}
 
 
 def save_user_state(state: dict[str, object]) -> tuple[Path | None, str]:
     """Persist machine-level personal state to `cache_dir() / USER_STATE_FILENAME`."""
-    payload: dict[str, object] = {}
-    if state.get("star_prompted"):
-        payload["star_prompted"] = True
+    payload = {key: True for key in PERSONAL_OFFERS if state.get(key)}
     rendered = _setup.render_toml(payload) if payload else ""
     target = user_state_path()
     if target is None:
@@ -256,7 +258,7 @@ def load_state(project_root: Path) -> dict[str, object]:
     """Read personal onboarding and dismissed-version state from cache fallback + project state."""
     merged_dismissed: dict[str, str] = {}
     first_run_offered = False
-    star_prompted = False
+    offers = dict.fromkeys(PERSONAL_OFFERS, False)
     fallback_path = fallback_state_path(project_root)
     project = (project_state_path(project_root), False)
     if fallback_path is None:
@@ -270,8 +272,9 @@ def load_state(project_root: Path) -> dict[str, object]:
             continue
         if isinstance(data.get("first_run_offered"), bool) and data["first_run_offered"]:
             first_run_offered = True
-        if isinstance(data.get("star_prompted"), bool) and data["star_prompted"]:
-            star_prompted = True
+        for key in PERSONAL_OFFERS:
+            if data.get(key) is True:
+                offers[key] = True
         dismissed = data.get("dismissed_versions")
         if isinstance(dismissed, dict):
             for key, value in dismissed.items():
@@ -279,7 +282,7 @@ def load_state(project_root: Path) -> dict[str, object]:
                     merged_dismissed[key] = _merge_dismissed_version(merged_dismissed.get(key), value)
     return {
         "first_run_offered": first_run_offered,
-        "star_prompted": star_prompted,
+        **offers,
         "dismissed_versions": merged_dismissed,
     }
 
@@ -289,8 +292,7 @@ def save_state(project_root: Path, state: dict[str, object]) -> tuple[Path | Non
     payload: dict[str, object] = {}
     if state.get("first_run_offered"):
         payload["first_run_offered"] = True
-    if state.get("star_prompted"):
-        payload["star_prompted"] = True
+    payload.update({key: True for key in PERSONAL_OFFERS if state.get(key)})
     dismissed = state.get("dismissed_versions")
     if isinstance(dismissed, dict) and dismissed:
         payload["dismissed_versions"] = dict(sorted(dismissed.items()))
@@ -609,18 +611,23 @@ def mark_onboarded(project_root: Path) -> dict[str, object]:
 
 
 def mark_star_prompted(project_root: Path) -> dict[str, object]:
+    return _mark_personal_offer(project_root, "star_prompted")
+
+
+def _mark_personal_offer(project_root: Path, key: str) -> dict[str, object]:
+    mode = "mark-" + key.replace("_", "-")
     if not (project_root / "_bmad").is_dir():
-        return {"mode": "mark-star-prompted", "persisted": False, "reason": "missing_bmad"}
+        return {"mode": mode, "persisted": False, "reason": "missing_bmad"}
     user_state = load_user_state()
-    user_state["star_prompted"] = True
+    user_state[key] = True
     _path, storage = save_user_state(user_state)
     if storage != "unwritable":
-        return {"mode": "mark-star-prompted", "persisted": True, "storage": storage}
+        return {"mode": mode, "persisted": True, "storage": storage}
     state = load_state(project_root)
-    state["star_prompted"] = True
+    state[key] = True
     _fallback_path, fallback_storage = save_state(project_root, state)
     return {
-        "mode": "mark-star-prompted",
+        "mode": mode,
         "persisted": fallback_storage != "unwritable",
         "storage": fallback_storage,
     }
@@ -694,6 +701,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="record that the one-time GitHub star ask has been shown on this machine",
     )
+    parser.add_argument(
+        "--mark-language-offered",
+        action="store_true",
+        help="record that the optional language settings were introduced on this machine",
+    )
     parser.add_argument("--no-network", action="store_true", help="skip remote update checks")
     parser.add_argument("--cache-ttl", type=int, default=DEFAULT_CACHE_TTL)
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
@@ -703,6 +715,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--dismiss and --dismiss-all cannot be combined")
 
     mutating = bool(args.mark_onboarded or args.mark_star_prompted or args.dismiss or args.dismiss_all)
+    if args.mark_language_offered:
+        if mutating:
+            parser.error("--mark-language-offered must be recorded separately")
+        result = _mark_personal_offer(_resolve_cli_project_root(args.project_root, mutating=True), "language_offered")
+        _setup.print_json(result)
+        return 0 if result["persisted"] else 1
     project_root = _resolve_cli_project_root(args.project_root, mutating=mutating)
     extra_project_roots = _default_extra_roots(project_root, explicit_project_root=(args.project_root is not None))
     skill_root = args.skill.resolve()
@@ -766,17 +784,28 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1 if failed else 0
 
-    _setup.print_json(
-        run_check(
-            project_root,
-            skill_root,
-            roots=roots,
-            cache_ttl=args.cache_ttl,
-            timeout=args.timeout,
-            no_network=args.no_network,
-            extra_project_roots=extra_project_roots,
-        )
+    report = run_check(
+        project_root,
+        skill_root,
+        roots=roots,
+        cache_ttl=args.cache_ttl,
+        timeout=args.timeout,
+        no_network=args.no_network,
+        extra_project_roots=extra_project_roots,
     )
+    if (project_root / "_bmad" / "config.toml").is_file():
+        try:
+            languages = project_language_report(project_root)
+            report["language_guidance"] = languages["guidance"]
+            if (
+                any("fallback" in languages[key] for key in LANGUAGE_KEYS)
+                and not load_user_state()["language_offered"]
+                and not load_state(project_root)["language_offered"]
+            ):
+                report["language_offer"] = True
+        except ConfigError as error:
+            report["language_error"] = str(error)
+    _setup.print_json(report)
     return 0
 
 

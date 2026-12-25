@@ -22,6 +22,12 @@ The technical contract a BMad skill meets; `canon.md` covers prompt quality.
 - Use current manifests and configuration. Mark an intentional migration example with `<!-- legacy migration input -->` at the end of that line.
 - Read config with `resolve_config.py --key core.<key>` or `--key modules.<code>.<key>`, and customization with `resolve_customization.py --key workflow` or `--key agent`. Config paths already include `{project-root}`; never prefix them.
 
+## Language
+
+- For chat or writing, add `--resolve-languages` to the plain skill’s activation config call and follow its guidance before speaking. Keep fallback policy out of skills and rendered loaders.
+- Rendered workflows use `language_guidance` at entry, `document_language_guidance` at writes and `conversation_language_guidance` when returning to chat. Pass both choices through handoffs.
+- Localize human labels and conditions. Preserve all frontmatter keys, including nested ones, machine values and parser headings. Show a literal example when punctuation determines whether a record can be read.
+
 ## Output
 
 Documents land at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{active_initiative}/`.
@@ -38,7 +44,7 @@ Read every declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; un
 
 Scalars override, ordinary arrays append and matching `code` or `id` entries replace the whole item. Reserve booleans for genuine binary choices such as `dry_run` or `private`. Test that each override reaches its reader.
 
-`resolve_customization.py` reads overrides and `bmad-customize` writes `_bmad/custom/`. Skills never write `_bmad/custom/`, merge TOML, or carry a fallback path when `_bmad/` is absent (offer `bmad` setup instead). Sole exception: a memory agent writes restated `[[agent.dominion]]` entries to its own `_bmad/custom/<skill>.toml` or `.user.toml` during First Breath.
+`resolve_customization.py` reads overrides and `bmad-customize` writes `_bmad/custom/`. Skills never write `_bmad/custom/`, merge TOML, or invent missing settings when `_bmad/` is absent (offer `bmad` setup for required dependencies). Sole exception: a memory agent writes restated `[[agent.dominion]]` entries to its own `_bmad/custom/<skill>.toml` or `.user.toml` during First Breath.
 
 For user-changeable keys, add one body line naming the key and telling users to invoke `bmad-customize`.
 

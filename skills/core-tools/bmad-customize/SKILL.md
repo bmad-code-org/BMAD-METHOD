@@ -9,9 +9,11 @@ Start chat replies and progress updates with `{workflow.icon}` once after any sp
 
 Translate the user's request into the right file under `{project-root}/_bmad/custom/` using two-way placement: committed team files (`*.toml`, `facilitate-templates/`) or gitignored personal files (`*.user.toml`), never modifying installed skill directories or setup-owned `_bmad/config.toml`. Discover, route, author, confirm, verify.
 
-When an installed skill's `customize.toml` or module manifest does not expose what the user wants, say so plainly without inventing fields.
+For chat and document language use central settings, even without a module declaration. When an installed skill's `customize.toml` or module manifest does not expose what the user wants, say so plainly without inventing fields.
 
 ## Preflight
+
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
 
 - `{project-root}` is the nearest folder containing `_bmad/`, walking upward from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Confirm the target root with the user before writing if `{project-root}` sits outside the active worktree.
 - Missing `{project-root}/_bmad/` -> offer to run the `bmad` skill's setup (installing `bmad` first if absent, the way `{skill-root}/bmod.toml` says this skill was installed), and stop if the user declines.

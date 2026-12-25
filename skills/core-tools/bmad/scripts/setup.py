@@ -179,6 +179,7 @@ from config_utils import (
     find_worktree_boundary,
     find_worktree_root,
     load_cross_boundary_toml,
+    project_language_report,
     resolve_worktree_path_fallback,
     workspace_link_diagnostics,
     worktree_fallback_custom_file_path,
@@ -551,8 +552,13 @@ def setup(
         scoped_skills=scoped_skills,
         retired_names={entry.name for entry in retired},
     )
+    try:
+        languages = project_language_report(project_root)
+    except ConfigError as error:
+        languages = {"error": str(error)}
     return {
         "mode": "setup",
+        "languages": languages,
         "status": "created" if created else "repaired" if changed else "current",
         "changed": changed,
         "module": None if selected is None else selected.module,

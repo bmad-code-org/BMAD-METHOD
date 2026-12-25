@@ -3,13 +3,13 @@ name: bmad-retrospective
 description: 'Improves the coding agent environment from completed work across a session, story, branch, PR, epic, or project. Use when the user says ''run a retrospective'', ''retro this session'', ''retro this branch'', ''retro the epic'', or wants to turn recent friction into automated checks, REVIEW.md, CONTRIBUTING.md, or AGENTS.md updates. Supports -H/--headless.'
 ---
 
-Run the following command exactly once without changing the current working directory.
+Before speaking, run this command once from the current working directory.
 
 Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
 Replace `{skill-root}` with the absolute path to this skill's directory.
 
 ```bash
-uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
+uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 4
 ```
 
 - The command prints the skill's workflow: follow it. `HALT: <reason>`: report the reason and stop.

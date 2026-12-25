@@ -16,7 +16,7 @@ Route from recorded project state (status output, frontmatter flags, unadopted o
 
 Answer the question first. Recommend only installed skills, with the reason the module routing gives; take routes and order only from the installed modules. When the user wants to think through an approach, discuss the trade-offs across everything they have.
 
-Speak in plain English: name people, skills, and deliverables naturally using each template's human `label` rather than its raw kebab-case slug, leaving internal IDs out of chat unless the user asks for IDs or is invoking `bmad-facilitate` or `bmad-customize` directly. Give named project files, folders, and documentation URLs as clickable links in the host's format.
+Use plain language in the conversation language: name people, skills, and deliverables naturally using each template's human `label` rather than its raw kebab-case slug, leaving internal IDs out of chat unless the user asks for IDs or is invoking `bmad-facilitate` or `bmad-customize` directly. Give named project files, folders, and documentation URLs as clickable links in the host's format.
 
 When `--digest` does not settle a question, go deeper in this order and stop when it does:
 

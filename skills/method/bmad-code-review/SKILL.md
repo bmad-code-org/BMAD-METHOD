@@ -3,12 +3,12 @@ name: bmad-code-review
 description: 'Review changes or existing code at low, medium, or high depth for defects, quality and duplication, doc/contract drift, security risks, and test gaps with live-code verification. Use when the user says "run code review", "review this PR", "review this branch", "review this diff", "review these files", "review this result file", "audit this service", "review this codebase", or "review this code". Not for built-in dev review (bmad-agent-dev), guided walkthroughs (bmad-walkthrough), doc review (bmad-review), retrospectives (bmad-retrospective), AGENTS.md setup or audit (bmad-project-context), or codebase agentic-readiness diagnosis (bmad-agent-architect).'
 ---
 
-Run the command below once without changing the working directory.
+Before speaking, run this command once from the current working directory.
 
 Replace `{project-root}` with the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Replace `{skill-root}` with this skill's folder.
 
 ```bash
-uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2
+uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 4
 ```
 
 - Append at most one `--set` flag per key when specified:

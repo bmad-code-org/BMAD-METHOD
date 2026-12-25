@@ -1,6 +1,6 @@
 # Build
 
-Implement the approved change, verify its observable behavior and record the evidence.
+Implement the approved change, verify its observable behavior and record the evidence. On resume, retain the existing receipt’s language and use the current conversation language for checkpoints.
 
 ## 1. Recon and Readiness
 {% if not workflow.interactive %}

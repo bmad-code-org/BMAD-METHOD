@@ -1,6 +1,8 @@
 # Present, Record, Cleanup, and Act
 
-Write persisted blocks, handoffs, and replies in pragmatic ASD-STE100 prose (active voice, exact paths and commands, concrete bounds, no filler). Render every finding, verdict, evidence sentence, route, option, and rejection reason solely from `{triage_file}`.
+{{ conversation_language_guidance }}
+
+Render every finding, verdict, evidence sentence, route, option, and rejection reason solely from `{triage_file}`.
 
 ## Rules
 
@@ -35,6 +37,8 @@ Run cleanup, then stop.
 
 ## 2. Record Findings to Files
 
+{{ document_language_guidance }}
+
 When `{plan_file}` is set, append a `### {date}` block under `## Code Review` (creating it if absent) holding any warning, the Section 3 headline, `F` findings below, and `Rejected` appendix:
 
 1. `decision-needed`: `- [ ] [Review][Decision] <Title> — <Detail> Options: <one-line options>. Recommended: <option> — <reason>.`
@@ -46,6 +50,8 @@ Append every `defer` finding to `{{ initiative_folder }}/deferred-work.md` under
 At the end of each campaign wave, after any gap sweep, save the findings summary in `{campaign_manifest}`. Check the covered files and mark `Wave complete` only after full coverage and successful verification. Keep the generated fingerprint intact. Leave incomplete waves unchecked.
 
 ## 3. Present Summary
+
+{{ conversation_language_guidance }}
 
 Output this exact headline line:
 

@@ -1,6 +1,8 @@
 # Step 2: Create review narrative
 
-Write the review narrative and the review log in a new folder
+{{ document_language_guidance }}
+
+Write the review narrative and log in a new folder
 `walkthrough-<slug>/` under
 `{{ initiative_folder }}/`: the narrative as
 `walkthrough-<slug>.md`, the log as `walkthrough-<slug>-log.md`.

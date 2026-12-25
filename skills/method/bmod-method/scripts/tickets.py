@@ -92,6 +92,8 @@ DECLARED_ID_RE = re.compile(
 )
 LEGACY_CONSTRAINT_RE = re.compile(r"^C[0-9]+[A-Za-z]?(?![0-9A-Za-z_-]|\.[0-9A-Za-z])")
 DECL_SEP_RE = re.compile(r"^[`*]*[ \t]*(?:[:(—–]|--(?![A-Za-z0-9])|-[ \t])")
+# Only explicit requirement IDs can introduce prose without a separator. TLS-1.3 and SHA-256 also match DECLARED_ID_RE.
+REQ_TEXT_RE = re.compile(r"^(?:E[0-9]+-)?REQ-[0-9]+(?:\.[0-9]+)?[`*]*[\s：（]")
 SUB_ID_RE = re.compile(r"^(.+)\.[0-9]+$")
 OKR_RE = re.compile(r"\b(OKR-\d+)\b")
 PARKED_RE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Parked|Dropped)(?:\*\*)?:[ \t]*(.+)$", re.M | re.I)
@@ -2150,7 +2152,7 @@ def _section_declared_items(lines: list[str], *, allow_constraint: bool = False)
         cleaned = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", s)
         no_wrap = re.sub(r"^[`*]+", "", cleaned)
         item_id = _match_declared_id(no_wrap, allow_constraint=allow_constraint)
-        if item_id and DECL_SEP_RE.match(no_wrap[len(item_id) :]):
+        if item_id and (DECL_SEP_RE.match(no_wrap[len(item_id) :]) or REQ_TEXT_RE.match(no_wrap)):
             out.append((item_id, cleaned))
     return out
 

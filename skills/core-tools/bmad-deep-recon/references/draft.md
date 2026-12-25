@@ -1,5 +1,7 @@
 # Draft Prompt
 
+Specify the requested report language in the exported prompt. Keep cited text verbatim.
+
 Export the approved factual question plan as a self-contained prompt the user can run in an external deep-research tool (ChatGPT, Gemini, Perplexity, Grok, or similar), carrying this skill's citation and claim-class standards.
 
 ## Sequence

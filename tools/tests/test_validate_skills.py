@@ -639,6 +639,15 @@ class TestRules(ProjectCase):
         self.assertFalse(any(f["line"] == 5 for f in findings))
         self.assertEqual(sum(1 for f in findings if f["line"] == 6), 1)
 
+    def test_tpl_01_keeps_language_preferences_out_of_artifact_templates(self):
+        tokens = ["{{ language_guidance }}", "{{ document_language_guidance }}", "{{ conversation_language_guidance }}"]
+        text = "\n".join(tokens) + "\n"
+        skill = self.valid("bmad-tpl", {"template.md": text, "workflow.md": text})
+        findings = findings_by_rule(self.findings_for(skill), "TPL-01")
+        self.assertEqual(len(findings), len(tokens))
+        for token, finding in zip(tokens, findings, strict=True):
+            self.assertIn(token, finding["detail"])
+
     def test_tpl_01_does_not_strip_code_blocks(self):
         skill = self.valid(
             "bmad-tpl",

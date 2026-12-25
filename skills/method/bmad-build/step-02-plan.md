@@ -2,6 +2,10 @@
 
 ## RULES
 
+{{ conversation_language_guidance }}
+
+Keep plan headings and contract markers exact.
+
 - No intermediate approvals.
 - **EARLY EXIT** means: stop this step immediately — do not read or execute anything further here. Read and fully follow the target file instead. Return here ONLY if a later step explicitly says to loop back.
 
@@ -33,7 +37,9 @@
    For full, set `route: full` and `route_source: auto`, then continue.
 {% endif %}
 {% if workflow.route != "oneshot" %}
-4. Read `{{ rendered("plan-template.md") }}` fully and fill it out from the intent and investigation, resolving `date` to the current system date. Write the result to `{plan_file}`:
+4. {{ document_language_guidance }}
+
+   Read `{{ rendered("plan-template.md") }}` fully and fill it out from the intent and investigation, resolving `date` to the current system date. Write the result to `{plan_file}`:
    - Put the investigation into `## Code Map`: paths, symbols or lines, what to reuse, and what not to change so implementation works from the plan without re-investigating.
    - For a ticket from the tree, copy its `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `<frozen-after-approval>` (`**Traces:**`, `**Always:**`, and the I/O & Edge-Case Matrix `ID` column) and copy its `context:` paths plus any governing UX or architecture contracts (`DESIGN.md`, `EXPERIENCE.md`, mockups, `contract.yaml`) into frontmatter `context:`.
    - Keep every requirement, invariant, and measurement check from a refined story covered in atomic EARS clauses (reading legacy Given/When/Then stories cleanly without rewriting the ticket).
@@ -47,7 +53,7 @@
 
 Only when Open Questions is empty.
 
-Present summary, with the plan's `risk` and the reason for it. Display the plan file path in whatever form is clickable where you are presenting it (e.g. code citation in chat, CWD-relative path with no leading `/` in terminal). If unsure, use CWD-relative path.
+{{ conversation_language_guidance }} Preserve each action. Summarize the plan, its `risk` and the reason for it. Display the plan file path in whatever form is clickable where you are presenting it (e.g. code citation in chat, CWD-relative path with no leading `/` in terminal). If unsure, use CWD-relative path.
 
 If the plan exceeds 1600 tokens, include the token count.
 

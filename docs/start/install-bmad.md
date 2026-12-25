@@ -141,6 +141,8 @@ Skills run with your coding tool's permissions, so add only customizations you t
 
 ## Set Up and Verify
 
+You can start in your own language. With no language signal, first setup gives a short multilingual welcome and continues. If your tool suggests a language, BMad may confirm it before the introduction. Switch languages at any point and ask for the introduction again. You can skip saving preferences.
+
 Open your AI coding tool in the project folder and ask the `bmad` skill to run setup:
 
 ```text
@@ -158,6 +160,8 @@ Builds expect a clean Git working tree on a branch that matches the epic, so tea
 :::
 
 ## Update an Installation
+
+When you upgrade to 7.4, the BMad Agent introduces [chat and document languages](../reference/configuration.md#conversation-and-document-languages) once if either preference is unset. If you update outside BMad, look for the tip the next time you chat with `/bmad`. You can ignore it or say, “Remember Spanish for our conversations and English for my documents.”
 
 Open your coding tool and ask the `bmad` skill to run `/bmad setup` again, or run `npx bmad-method update` in your terminal. `/bmad setup` checks each installed module's version and runs `npx skills update` for you when a newer version is available; `npx bmad-method update` re-adds each installed module whole while keeping updates scoped to the coding tools already holding BMad (`npx bmad-method status` checks installed modules and missing dependencies). Then `/bmad setup` asks any new configuration questions, moves your `_bmad/custom/` files if a skill was renamed, offers to remove retired skills, and checks whether a project migration applies.
 

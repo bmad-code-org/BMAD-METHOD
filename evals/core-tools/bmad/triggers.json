@@ -54,5 +54,17 @@
   {
     "query": "fix the bug where login redirects to a blank page",
     "should_trigger": false
+  },
+  {
+    "query": "Olá BMad, pode me ajudar a configurar este projeto pela primeira vez?",
+    "should_trigger": true
+  },
+  {
+    "query": "Bitte zeig mir, welche Sprache BMad für meine Dokumente verwendet.",
+    "should_trigger": true
+  },
+  {
+    "query": "Please translate the German paragraph in my README into Portuguese.",
+    "should_trigger": false
   }
 ]

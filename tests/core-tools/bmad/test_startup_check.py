@@ -113,6 +113,68 @@ class StartupCheckTests(unittest.TestCase):
         self._env.start()
         self.addCleanup(self._env.stop)
 
+    def _startup(self, project, *flags):
+        skills = project / ".claude" / "skills"
+        args = ["--project-root", str(project), "--skill", str(skills / "bmad"), "--root", str(skills), "--no-network"]
+        with mock.patch.object(startup_check._setup, "print_json") as output:
+            self.assertEqual(startup_check.main([*args, *flags]), 0)
+        return output.call_args.args[0]
+
+    def test_upgrade_language_offer_is_optional_and_once_per_user_across_projects(self):
+        project, skills, bmad, _ = _make_workspace(self.root / "a")
+        other, *_ = _make_workspace(self.root / "b")
+        startup_check.mark_onboarded(project)
+        startup_check.mark_star_prompted(project)
+        custom = project / "_bmad" / "custom"
+        team = custom / "config.toml"
+        original = '[core]\ncommunication_language = "Italian"\ndocument_output_language = "French"\n'
+        team.write_text(original, encoding="utf-8")
+
+        self.assertEqual(setup.list_config_questions(project, bmad, roots=(skills,)), [])
+        report = self._startup(project)
+        self.assertFalse(report["action_needed"])
+        self.assertTrue(report["language_offer"])
+        self.assertIn("French", report["language_guidance"])
+        self.assertNotIn("Italian", report["language_guidance"])
+        self.assertTrue(self._startup(project)["language_offer"])  # Checking alone never acknowledges the offer.
+        self.assertTrue(self._startup(project, "--mark-language-offered")["persisted"])
+        self.assertNotIn("language_offer", self._startup(project))
+        self.assertNotIn("language_offer", self._startup(other))
+        self.assertTrue(self._startup(other)["first_run"])
+        self.assertTrue(startup_check.load_user_state()["star_prompted"])
+        self.assertEqual(team.read_text(encoding="utf-8"), original)
+        self.assertFalse((custom / "config.user.toml").exists())
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.root / "another-user")}):
+            self.assertTrue(self._startup(project)["language_offer"])
+
+    def test_language_offer_after_external_update_and_after_repair(self):
+        project, skills, bmad, _ = _make_workspace(self.root)
+        custom = project / "_bmad" / "custom"
+        startup_check.mark_onboarded(project)
+        (project / "_bmad" / "scripts" / "resolve_config.py").write_text("# old version\n", encoding="utf-8")
+        stale = self._startup(project)
+        self.assertTrue(stale["language_offer"])
+        self.assertIn("stale_shared_scripts", [issue["kind"] for issue in stale["local_issues"]])
+        setup.setup(project, bmad, roots=(skills,))
+        (custom / "config.user.toml").write_text('[core]\ncommunication_language = "German"\n', encoding="utf-8")
+        partial = self._startup(project)
+        self.assertTrue(partial["language_offer"])
+        self.assertIn("German", partial["language_guidance"])
+        (custom / "config.toml").write_text('[core]\ndocument_output_language = "French"\n', encoding="utf-8")
+        self.assertNotIn("language_offer", self._startup(project))
+
+    def test_first_setup_review_and_project_fallback_survive_other_onboarding_writes(self):
+        project, skills, bmad, _ = _make_workspace(self.root, with_bmad=False)
+        self.assertNotIn("language_offer", self._startup(project))
+        setup.setup(project, bmad, roots=(skills,))
+        with mock.patch.object(startup_check, "save_user_state", return_value=(None, "unwritable")):
+            self.assertEqual(self._startup(project, "--mark-language-offered")["storage"], "project")
+            startup_check.mark_star_prompted(project)
+        startup_check.mark_onboarded(project)
+        startup_check.dismiss_versions(project, {"alpha": "1.2.0"})
+        self.assertNotIn("language_offer", self._startup(project))
+        self.assertTrue(startup_check.load_state(project)["language_offered"])
+
     def test_minimal_payload_when_clean_and_onboarded(self):
         project, skills, bmad_skill, _remote = _make_workspace(self.root)
         first = startup_check.run_check(project, bmad_skill, roots=(skills,))

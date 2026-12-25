@@ -4,6 +4,13 @@ Use this reference when the user wants to configure settings under `[core]` or `
 
 Show the exact TOML change (or diff against the existing file), wait for an explicit confirmation, write under `{project-root}/_bmad/custom/`, and run the verification command before finishing.
 
+## Language preferences
+
+Use plain language names under `[core]`. Show the effective pair and sources from `--resolve-languages` before and after a change. Keep one-offs in the session. If the personal file is tracked or unprotected, explain how to protect it before saving.
+
+- `communication_language` belongs only in gitignored `config.user.toml`. Offer to adopt a legacy shared value personally. Remove the personal key to follow the host or the user’s language.
+- `document_output_language` belongs in `config.toml` for the team or `config.user.toml` for a personal override. Explain who inherits a team change before confirmation. Removing the personal key restores inheritance. Without a stored choice, new documents follow chat.
+
 ## Cross-skill rules (`rules.toml` / `rules.user.toml`)
 
 Define shared rules once instead of duplicating per-skill override files. Team rules live in `{project-root}/_bmad/custom/rules.toml` (committed); personal rules live in `{project-root}/_bmad/custom/rules.user.toml` (gitignored, with read-only main-checkout fallback inside a fresh linked worktree when absent locally).

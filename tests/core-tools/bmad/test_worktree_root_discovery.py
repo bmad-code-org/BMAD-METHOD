@@ -693,7 +693,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             },
         )
         main_user_cfg = repo / "_bmad" / "custom" / "config.user.toml"
-        main_user_text = '[core]\nc = "main-user"\nmain_only = "from-main"\n\n[core.models]\nquick = ["main-quick"]\n'
+        main_user_text = '[core]\ncommunication_language = "Nederlands"\nc = "main-user"\nmain_only = "from-main"\n\n[core.models]\nquick = ["main-quick"]\n'
         _write(main_user_cfg, main_user_text)
 
         wt = self.root / "wt-user-fallback"
@@ -713,6 +713,11 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         cfg_data = json.loads(cfg_res.stdout)
         self.assertEqual(cfg_data["core"]["c"], "main-user")
         self.assertEqual(cfg_data["core"]["main_only"], "from-main")
+        source = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--resolve-languages"], cwd=wt)
+        self.assertEqual(source.returncode, 0, source.stderr)
+        chat = json.loads(source.stdout)["communication_language"]
+        self.assertEqual(chat["value"], "Nederlands")
+        self.assertEqual(Path(chat["file"]), main_user_cfg)
 
         render_res = _run_py(
             SCRIPTS_DIR / "render_skill.py",
@@ -754,6 +759,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         merged_after = config_utils.load_central_config(wt)
         self.assertEqual(merged_after["core"]["c"], "wt-user")
         self.assertNotIn("main_only", merged_after["core"])
+        self.assertNotIn("communication_language", merged_after["core"])
 
         # setup.py without --project-root from an out-of-tree worktree with NO local _bmad never silently mutates main.
         untracked_repo = self.root / "untracked-main"

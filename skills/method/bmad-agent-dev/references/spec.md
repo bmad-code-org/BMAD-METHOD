@@ -18,6 +18,8 @@ If recon shows the work needs deeper discovery, multi-story slicing, UX/design, 
 
 ## 2. Code-Grounded Clarification
 
+{{ conversation_language_guidance }}
+
 - If the request and codebase already leave no material decisions open, skip questions and write a brief, crisp spec straight away.
 - Otherwise, ask only unblocked frontier decisions first (skip downstream questions that depend on an unresolved choice), as a short numbered list with a code-informed recommended default on each item.
 - Probe relevant boundary and failure classes (missing or stale state, partial failure, retries or concurrency, invalid input or permissions) when the request is silent on them, and mark any agent-chosen defaults explicitly.
@@ -25,16 +27,23 @@ If recon shows the work needs deeper discovery, multi-story slicing, UX/design, 
 
 ## 3. Write `spec-<slug>.md` and Offer Next Steps
 
+{{ document_language_guidance }}
+
+Keep section headings literal throughout drafting, revision and translation. Localize every other label and all EARS conditions.
+
 Once requirements are clear:
 
 1. Write a concise spec at `{{ initiative_folder }}/spec-<slug>.md` and print its clickable path:
    - Compact YAML frontmatter: `title`, optional `source` (issue/PR URL or prompt context), and `references:` listing any recon reports or prior docs used so fresh-session builds and reviewers retain that context.
-   - `## Intent & Invariants`: 1–3 sentences on what changes and why, numbered binding invariants (`INV-1..` in EARS ubiquitous or unwanted syntax with pragmatic ASD-STE100 active-voice clarity), explicit `Out of scope` items, and `Must not change` boundaries.
-   - `## Requirements`: flat, numbered, atomic EARS clauses (`REQ-01..`: `WHEN` / `WHILE` / `IF ... THEN` / `WHERE` with named subject, one `shall` per clause, and pragmatic ASD-STE100 active-voice clarity) covering happy paths and failure/edge paths, with a compact I/O or edge-case table when inputs or error states are non-trivial.
+   - `## Intent & Invariants`: 1–3 sentences on what changes and why, numbered binding invariants (`INV-1..` in EARS ubiquitous or unwanted syntax), exclusions and behavior that must stay unchanged.
+   - `## Requirements`: number each atomic EARS clause (`REQ-01`, `REQ-02`, …). Use a named subject and pragmatic ASD-STE100 active-voice clarity. Cover success and failure paths, adding a compact table for nontrivial inputs or errors.
    - `## Verification`: state how to prove every `REQ-*` and `INV-*` across automated tests (naming target public test seams and prior-art test files when present) and live runtime checks. Include booting the local app or server with demo or seeded data to drive UI, HTTP/API, CLI, or unmocked persistence paths whenever user-visible or cross-layer behavior changes and the repo runs locally.
    Keep file-level code plans out of the spec so observable contracts stay valid across implementation choices. When amending any requirement later (with user confirmation), update matching lines in `## Verification` together.
-2. Present the clickable spec path and any brief assumptions, then stop and offer three explicit choices:
+2. Before presenting a draft, revision or translation, check the saved file for unchanged frontmatter keys, requirement IDs and literal headings `## Requirements` and `## Verification`.
+3. {{ conversation_language_guidance }}
+
+   Present the clickable spec path, brief assumptions and three choices entirely in the conversation language, then wait. For an unsaved preference, offer a separate copyable instruction alongside the command.
    - **Keep refining** anything in the spec.
-   - **Fresh-session handoff (recommended when the discussion was long):** print one copy-ready command (`/bmad-agent-dev <spec-path>`, adding `orchestrate` if continuing an orchestrated build) and stop without editing code.
+   - **Continue in a new session** (recommended after a long discussion). Print one copy-ready command (`/bmad-agent-dev <spec-path>`, adding `orchestrate` if continuing an orchestrated build) and stop without editing code.
    - **Build now** in this session: if invoked from `ORCHESTRATE`, return to `{{ rendered("references/build-orchestrated.md") }}` Section 1 initialization (with `<spec-path>` as the spec) and continue into Section 2; otherwise proceed to `{{ rendered("references/build.md") }}` Section 2 with `<spec-path>` as the spec.
 {% endif %}

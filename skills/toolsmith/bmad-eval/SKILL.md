@@ -11,6 +11,8 @@ Identify the decision, the target skill or install, and the evidence that could 
 
 ## Choose the work
 
+In a trusted project with `_bmad/`, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+
 - For an override, use `references/customization.md` to inspect the resolved settings locally. Stop if that answers the question.
 - For design or revision, follow `references/case-design.md`. Confirm coverage before writing. Use `references/eval-format.md` for schemas, fixtures and conversion. Stop after design when that was the request.
 - For existing results, go straight to `references/grading.md`. Tier 0, calibration and aggregation need no harness. Live judges follow the same confirmation procedure as subjects.
@@ -32,6 +34,8 @@ Use `workflow.harness` or repeat `--harness-name <name>` for named entries. For 
 Before any live call, including a proof, confirm the target, cases, modes, repetitions, output, commands and cost with the user unless explicitly running non-interactively. Warn that permission prompts are bypassed and there is no sandbox unless the command supplies one. Keep runs private, agree on retention before capturing personal settings and inspect artifacts before sharing.
 
 ## Execute
+
+Use document language for reports. Preserve test inputs, grading contracts and machine outputs.
 
 Quality runs the skill. Baseline adds a bare arm without companions. Variant compares two skill folders. Freeze inputs across arms.
 

@@ -78,7 +78,9 @@ TIME_ESTIMATE_PATTERNS = [
     re.compile(r"\bETA\b"),
 ]
 TEMPLATE_FILENAME_REGEX = re.compile(r"template", re.I)
-COMPILE_TIME_SUB_REGEX = re.compile(r"\{\{-?\s*(?:(?:config|workflow|agent)\.|initiative_folder\b)[^}]*\}\}")
+COMPILE_TIME_SUB_REGEX = re.compile(
+    r"\{\{-?\s*(?:(?:config|workflow|agent)\.|(?:initiative_folder|(?:(?:conversation|document)_)?language_guidance)\b)[^}]*\}\}"
+)
 INSTALLED_PATH_RE = re.compile(r"installed_path", re.I)
 BARE_SCRIPT_RE = re.compile(r"\buv\s+run\b[^`]*?\s(?:\./)?scripts/")
 UV_RUN_RE = re.compile(r"\buv\s+run\b")
@@ -688,7 +690,7 @@ def validate_skill(skill_dir: str) -> list[dict]:
                         "HIGH",
                         rel_file,
                         f"Template file contains render-time expression `{match.group(0)}` — this would be baked at render time and leak a machine-local value into every spec produced from the template.",
-                        "Remove the `{{ config.key }}`, `{{ workflow.key }}`, `{{ agent.key }}` or `{{ initiative_folder }}` expression. Use single-curly `{var}` if the value should be resolved at LLM runtime by the consumer of the generated spec.",
+                        "Remove the render-time expression from the artifact template. Use single-curly `{var}` if the value should be resolved at LLM runtime by the consumer of the generated spec.",
                         line=i + 1,
                     )
                 )

@@ -14,7 +14,7 @@ The diagram compares the v6 sprint workflow with the v7 ticket tree. If you used
 | Area | v6 | v7 |
 | --- | --- | --- |
 | Where you start | `bmad-help` points you to a skill | [The BMad Agent](./the-bmad-agent.md) (`bmad`) answers questions, runs setup, updates, and migrations, and names the next step |
-| Agents | Menus that list separate skills | Specialists you talk to in plain English, who coach the document or start the skill your request needs |
+| Agents | Menus that list separate skills | Specialists you talk to in your language, who coach the document or start the skill your request needs |
 | Planning documents | Separate skills such as `bmad-prd`, `bmad-ux`, and `bmad-architecture` | Mary, John, Sally, and Winston coach the same documents, and more, through `bmad-facilitate` |
 | Epics and stories | `epics.md` and `sprint-status.yaml`, written up front by sprint planning | A [ticket tree](../reference/ticket-tree.md) that Sofia keeps, with initiative and epic documents and story entries in `tickets.toml` |
 | Building | `bmad-quick-dev`, or `bmad-create-story` followed by `bmad-dev-story` | Amelia (`bmad-agent-dev`, interactive or `auto`), who can also coordinate a whole epic. Review the work at `built` before marking it done |
@@ -58,6 +58,14 @@ The diagram compares the v6 sprint workflow with the v7 ticket tree. If you used
 | Not ready to move | Keep updating v6.12 with `npx bmad-method@6 install`; the v6 documentation stays on the [V6.12 branch](https://github.com/bmad-code-org/BMAD-METHOD/tree/V6.12) |
 
 ## Migrate a v6 Project
+
+### Keep your language choices
+
+Before cleanup, review the language values and file scopes with `/bmad setup`. The old installer sometimes put a default chat language in team config. BMad ignores shared chat settings. Adopt one personally if you want it. Compare conflicts with newer settings before choosing what to keep. Confirm whether a document language applies to you or the team.
+
+Cleanup protects legacy files with unverified choices. Once you have verified the [effective preferences](../reference/configuration.md#conversation-and-document-languages), you can repeat setup. A conflicting legacy source stays protected while it differs from the saved choice.
+
+If you already ran cleanup, ask BMad to check a known `.v6-v7-migration-backup-<datetime>/_bmad/` for just the two language keys. Look in the root and custom TOML files or the old Core and BMM YAML files. Reapply selected values through setup without replacing current files. If no backup is available, enter your preferences again.
 
 :::note[Prerequisites]
 - A v6 project with `_bmad/` and its output folder, `_bmad-output/` by default

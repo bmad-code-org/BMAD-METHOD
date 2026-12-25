@@ -15,18 +15,22 @@ Conversational always: show the exact proposed diff and require explicit user ap
 
 ## Resolution rules
 
+Explain the diff in chat language. Preserve the file’s language when editing existing instructions.
+
 - Bare paths and `{skill-root}` (e.g. `references/best-practices.md`) resolve from this skill's installed directory.
 - `{project-root}` → the nearest folder containing `_bmad/`, walking up from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`), or the working directory when standalone.
 - **Target** → the repository being described, defaulting to the working directory's repository. If it resolves to more than one working tree, or to one the user cannot commit in, ask before writing.
 
 ## On Activation
 
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key modules.method.repo_topology` before speaking. Use the returned chat and document languages.
+
 1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
    - Script not found: BMad is not set up here. Offer to run the `bmad` skill's setup, installing `bmad` first if you do not have it, the way `{skill-root}/bmod.toml` says this skill was installed, then run the command again.
    - Any other failure: read `{skill-root}/customize.toml` directly and use defaults.
 
    Execute `{workflow.activation_steps_prepend}`; treat `{workflow.persistent_facts}` entries as standing context (`file:` = paths/globs to load, others verbatim).
-2. Config: if `{project-root}/_bmad` exists, `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key modules.method.repo_topology` and read `{output_folder}` and `{repo_topology}` (`monorepo` or `polyrepo`, describing `{project-root}`). Standalone: skip; `{repo_topology}` is unset.
+2. Use the returned `{output_folder}` and `{repo_topology}` (`monorepo` or `polyrepo`). Without Core, leave `{repo_topology}` unset.
 3. **Load `references/best-practices.md` and `references/template.md` before anything else.** Every decision below is made against them.
 4. Detect intent, fold `{workflow.external_sources}` into the source list, execute `{workflow.activation_steps_append}`, and greet the user:
    - **setup** — no instruction file in the target carries meaningful content (scaffolding alone, empty headings, a comment, or a lone import line is not meaningful; when unsure, adopt so existing rules enter the ledger rather than getting dropped).
