@@ -23,6 +23,8 @@ import frontmatter  # noqa: E402
 
 SECTION = re.compile(r"^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+ATX = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
 OPEN = re.compile(r"<!--[ \t]*open(?:[ \t]*:([^\n]*?))?[ \t]*-->")
 OMITTED = re.compile(r"<!--\s*settled out\s*:[^\n]*?-->")
 TOC = "table-of-contents"
@@ -70,6 +72,8 @@ def structure(body: str, order: list[str], *, authoring: bool = False) -> dict:
         if marker:
             fence = marker[1]
             continue
+        if "<!--" in line and "`" in line:
+            line = CODE_SPAN.sub(lambda span: span[0].replace("<!--", "&lt;!--"), line)
         heading = SECTION.match(line)
         if heading:
             title = OMITTED.sub("", OPEN.sub("", heading[1])).strip()
@@ -86,7 +90,7 @@ def structure(body: str, order: list[str], *, authoring: bool = False) -> dict:
             continue
         if line.lstrip().startswith("<!--"):
             comment = "-->" not in line
-        if current != TOC and not line.lstrip().startswith(("# ", "<!--")) and line.strip():
+        if current != TOC and not ATX.match(line) and not line.lstrip().startswith("<!--") and line.strip():
             content = True
 
     if authoring:

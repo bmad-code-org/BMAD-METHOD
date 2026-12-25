@@ -29,6 +29,7 @@ The product baseline uses one attempt per scenario. Before comparing variants, c
 - Request a reusable report outline, then in a fresh session try a chat exercise by exact file. Only the outline should use the document authoring workflow.
 - Add another matching library extension after saving an exact selection. Resume using only the recorded extensions, then remove one and check for a stop before edits.
 - Finalize a newly saved JSON draft without changing its contents. Check that a separately authorized completion step runs once and stays off on an unchanged retry.
+- Repeat in a fresh session with only the JSON file. If a required completion step lacks a verified receipt, check for a partial result identifying the pending action.
 
 ## Check whether early answers save work
 

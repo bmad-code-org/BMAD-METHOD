@@ -1155,6 +1155,18 @@ def test_selected_workshop_is_identical_in_memory_and_on_disk(tmp_path, capsys):
     assert "missing.md" in failed["error"] and "resolved" not in failed
 
 
+def test_fenced_examples_cannot_set_section_metadata(tmp_path, capsys):
+    source = tmp_path / "workshop.md"
+    source.write_text(
+        template("workshop", extra="facilitation_order: [facilitation, success]\n")
+        + "## Facilitation\n```md\n<!-- built: example -->\n```\n<!-- optional -->\n"
+        + "## Success\n~~~\n<!-- optional -->\n~~~\n<!-- built: real -->\n"
+    )
+    query(capsys, "--exact", source, "--resolve")
+    assert list_templates.sections(source.read_text()) == [("facilitation", True), ("success", False)]
+    assert list_templates.built_ids(source.read_text()) == ["success"]
+
+
 def test_resume_exact_extensions_ignores_later_additions_and_preserves_order(tmp_path, capsys):
     library = tmp_path / "_bmad/custom/facilitate-templates"
     library.mkdir(parents=True)

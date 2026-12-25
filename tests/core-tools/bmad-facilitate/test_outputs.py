@@ -558,11 +558,79 @@ class OutputTests(unittest.TestCase):
         (self.stage / PRIMARY).write_text(text)
         return path
 
-    def test_competing_save_at_replace_cannot_win_too(self):
+    def test_external_replacement_at_publication_survives(self):
+        path = self.update_primary()
+        incoming = self.folder / "editor.md"
+        incoming.write_text("From the editor.")
+        editor = incoming.stat()
+        replace = os.replace
+
+        def race(src, dst):
+            if path.resolve() in (Path(src), Path(dst)) and incoming.exists():
+                replace(incoming, path)
+            replace(src, dst)
+
+        with patch("outputs.os.replace", race):
+            self.finish(fail=True)
+        self.assertTrue(os.path.samestat(editor, path.stat()))
+        self.assertEqual(path.read_text(), "From the editor.")
+        self.cli("verify", self.work, fail=True)
+
+    def test_editor_recreates_destination_during_update(self):
+        path = self.update_primary()
+        link = os.link
+
+        def race(src, dst):
+            if Path(dst) == path.resolve():
+                with path.open("x") as editor:
+                    editor.write("Concurrent change.")
+            link(src, dst)
+
+        with patch("outputs.os.link", race):
+            error = self.finish(fail=True)["error"]
+        self.assertEqual(path.read_text(), "Concurrent change.")
+        backup = path.parent / ".bmad-save.lock" / "0"
+        self.assertIn(str(backup.resolve()), error)
+        self.assertEqual(backup.read_text(), "Original.")
+
+    def test_interruption_before_install_restores_displaced_file(self):
+        path = self.update_primary()
+        original = path.stat()
+        replace = os.replace
+
+        def cancel(src, dst):
+            replace(src, dst)
+            if Path(src) == path.resolve():
+                raise KeyboardInterrupt
+
+        with patch("outputs.os.replace", cancel), self.assertRaises(KeyboardInterrupt):
+            self.finish()
+        self.assertTrue(os.path.samestat(original, path.stat()))
+        self.assertEqual(path.read_text(), "Original.")
+        self.finish()
+
+    def test_rollback_preserves_editor_replacement_after_inspection(self):
+        path = self.update_primary()
+        incoming = self.folder / "editor.md"
+        incoming.write_text("Concurrent edit.")
+        replace = os.replace
+
+        def race(src, dst):
+            if Path(dst).suffix == ".rollback":
+                replace(incoming, src)
+            replace(src, dst)
+
+        with patch("outputs.write_state", side_effect=OSError), patch("outputs.os.replace", race):
+            error = self.finish(fail=True)["error"]
+        self.assertIn("changed during rollback", error)
+        self.assertEqual(path.read_text(), "Concurrent edit.")
+        self.assertEqual((path.parent / ".bmad-save.lock" / "0").read_text(), "Original.")
+
+    def test_competing_save_at_publication_cannot_win_too(self):
         path = self.update_primary("First.")
         other, fingerprint = self.work, self.check()["fingerprint"]
         self.update_primary("Second.")
-        replace = os.replace
+        link = os.link
         results = []
 
         def race(src, dst):
@@ -576,9 +644,9 @@ class OutputTests(unittest.TestCase):
                         check=False,
                     )
                 )
-            replace(src, dst)
+            link(src, dst)
 
-        with patch("outputs.os.replace", race):
+        with patch("outputs.os.link", race):
             self.finish()
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].returncode, 1, results[0])
@@ -606,6 +674,15 @@ class OutputTests(unittest.TestCase):
         self.outcome("final", "--work", self.work, "--gap", status="partial", artifact="final", hook=False)
         self.assertTrue(os.path.samestat(before, path.stat()))
         self.outcome("validate", "--usable", status="complete")
+
+    def test_native_resume_without_receipt_reports_required_action_gap(self):
+        self.cli("inspect", self.root, "--primary", "data.json", "--prepare", "create")
+        (self.stage / "data.json").write_bytes(CONTENT)
+        self.cli("save", self.work, "--draft")
+        self.discard(self.work)
+        self.cli("inspect", self.root, "--primary", "data.json", "--prepare", "resume")
+        self.assertEqual(self.finish()["changed"], [])
+        self.outcome("final", "--work", self.work, "--gap", status="partial", artifact="final", hook=False)
 
     def test_read_only_update(self):
         self.root.mkdir()
@@ -944,18 +1021,18 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(native.read_text(), "{}")
         self.finish()
 
-    def test_cancel_after_replace_restores_both(self):
+    def test_cancel_after_publication_restores_both(self):
         native = self.prepare_pair()
         primary = self.root / PRIMARY
         originals = [p.stat() for p in (native, primary)]
-        replace = os.replace
+        link = os.link
 
-        def cancel(src, dst):
-            replace(src, dst)
+        def cancel(src, dst, **kwargs):
+            link(src, dst, **kwargs)
             if Path(dst).name == PRIMARY and Path(src).suffix == ".new":
                 raise SystemExit(7)
 
-        with patch("outputs.os.replace", cancel), self.assertRaises(SystemExit) as caught:
+        with patch("outputs.os.link", cancel), self.assertRaises(SystemExit) as caught:
             self.finish()
         self.assertEqual(caught.exception.code, 7)
         for path, original in zip((native, primary), originals, strict=True):
@@ -1032,17 +1109,17 @@ class OutputTests(unittest.TestCase):
         native = self.prepare_pair()
         primary = self.root / PRIMARY
         original = primary.stat()
-        replace = Path.replace
+        link = os.link
 
-        def fail(path, dst):
-            if Path(dst).name == PRIMARY:
+        def fail(path, dst, **kwargs):
+            if Path(dst).name == PRIMARY and Path(path).suffix != ".new":
                 raise PermissionError("restore denied")
-            return replace(path, dst)
+            return link(path, dst, **kwargs)
 
         err = io.StringIO()
         with (
             patch("outputs.write_state", side_effect=KeyboardInterrupt),
-            patch.object(Path, "replace", fail),
+            patch("outputs.os.link", fail),
             contextlib.redirect_stderr(err),
             self.assertRaises(KeyboardInterrupt),
         ):

@@ -35,7 +35,7 @@ An unreadable project library blocks selection by ID until access returns. Use a
 | `step-by-step` | Confirm open decisions in order. A single answer can settle several steps. Fixed order uses this instead of freeform. |
 | `fast` | Focus on the most consequential uncertainty and keep prerequisites. Speed leaves recording limits and decision authority unchanged. |
 
-Switch pace at any time. Saved documents can show section progress. A complete brief or a deadline still leaves you in control.
+Switch pace at any time. Use `bmad-customize` to save a default `workflow.mode`. Saved documents can show section progress. A complete brief or a deadline still leaves you in control.
 
 ## Delegating work
 
@@ -60,9 +60,10 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Say “no saving” from the start or “stop saving” partway through. Earlier saves stay intact. If saving fails, the facilitator explains what remains in chat and offers a recap.
 - A working draft stays a draft. Finishing, replacing existing work, sending files and running completion actions each need their own authorization.
 - Create protects existing files, including companions. Resume continues a saved draft. Limit an edit to one fact and the facilitator flags further consequences in chat. Older drafts keep their version fields and can advance to final status when authorized.
-- If a shared save conflicts, inspect again before retrying. Check interrupted saves for rollback failures and retained originals. Avoid simultaneous edits outside the helper.
+- During an update the old file moves into the save lock briefly. A competing file at the destination stops the save. Check reported recovery paths for both versions and inspect again before retrying.
 - Ordinary edits keep the recorded template version on each file. Check `version_drift` before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
 - A draft saved in this run can become final without a change to its bytes. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
+- After a restart, a native file such as JSON may lack evidence of earlier saves. If a required completion action cannot run, the facilitator reports partial completion.
 - Validate checks the files without editing, preparing copies, generating views or invoking delivery. It reports gaps and checks it could not run.
 - Progress describes the document. A complete outline leaves the decision to finish with the participant. Reviewers give findings. The facilitator applies accepted changes and rechecks the affected files.
 - Final delivery requires separate authority. Only the verified saved versions go to a configured destination. A failure leaves the local files available.

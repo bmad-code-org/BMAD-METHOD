@@ -264,16 +264,11 @@ def built_ids(text: str) -> list[str]:
 def first_comments(text: str) -> list[tuple[str, str]]:
     """Each `##` heading outside code fences, the table of contents left out, as its id and the
     first line of its first comment, empty when it has none."""
-    lines = text.splitlines()
-    headings = list(_headings(text))
-    found = []
-    for i, (start, title) in enumerate(headings):
-        if section_id(title) == "table-of-contents":
-            continue
-        end = headings[i + 1][0] if i + 1 < len(headings) else len(lines)
-        comment = next((line for line in lines[start + 1 : end] if "<!--" in line), "")
-        found.append((section_id(title), comment))
-    return found
+    return [
+        (section_id(title), comment)
+        for _, title, comment in _headings(text)
+        if section_id(title) != "table-of-contents"
+    ]
 
 
 def section_ids(text: str) -> list[str]:
@@ -317,9 +312,10 @@ READ_ERRORS = (OSError, RuntimeError, ValueError, KeyError, subprocess.Subproces
 
 
 def _headings(text: str):
-    """Yield real H2s with line offsets, ignoring fenced examples and multiline comments."""
+    """Yield H2 offsets, titles and first comments outside fenced examples."""
     fence = None
     comment = False
+    start, title, first = None, "", ""
     for i, line in enumerate(text.splitlines()):
         marker = FENCE.match(line)
         if fence:
@@ -330,9 +326,15 @@ def _headings(text: str):
         elif marker:
             fence = marker[1]
         elif line.lstrip().startswith("<!--"):
+            if not first:
+                first = line
             comment = "-->" not in line
         elif match := SECTION.match(line):
-            yield i, match[1]
+            if start is not None:
+                yield start, title, first
+            start, title, first = i, match[1], ""
+    if start is not None:
+        yield start, title, first
 
 
 def _parts(file: str, text: str) -> dict[str, list[tuple[str, str]]]:
@@ -340,7 +342,7 @@ def _parts(file: str, text: str) -> dict[str, list[tuple[str, str]]]:
     lines = text.splitlines()
     result = {}
     start, name = 0, ""
-    for line, heading in _headings(text):
+    for line, heading, _ in _headings(text):
         result[name] = [(file, "\n".join(lines[start:line]).strip("\n"))]
         if heading in result:
             raise ValueError(f"{file}: duplicate heading `{heading}`. Give each H2 a distinct name.")

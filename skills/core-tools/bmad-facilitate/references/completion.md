@@ -23,6 +23,8 @@ For each separately authorized delivery of a verified final add `--delivery pend
 
 Replace that flag with `--delivery sent` for a confirmed receipt or `--delivery failed` for a failure. If the outcome is unknown, leave it pending, add `--gap` and report the uncertainty. Recheck before each remaining delivery and after the last. Stop on failure or uncertainty and keep the local final.
 
-Run separately authorized `workflow.on_complete` steps in order only when `hook_ready` is true. Recheck after each step. Report failures and add `--gap` if a required step failed. Never repeat a completed action. Configuration and readiness alone grant no permission.
+Run separately authorized `workflow.on_complete` steps in order only when `hook_ready` is true. Recheck after each step. Never repeat a completed action. Configuration and readiness alone grant no permission.
+
+If a required step failed or could not run, report it and recheck with `--gap`. After restart, unchanged native files alone cannot prove a first finalization. Recover the original verified receipt when available. Otherwise keep the action pending.
 
 Use the last result for the reply. If verification fails, withhold actions, inspect affected paths and report what survived, including prior receipts. Recheck with `--gap`, omitting `--work` and delivery flags. Discard temporary work per `artifact-production.md`.

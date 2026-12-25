@@ -246,6 +246,19 @@ First appearance.
     assert found["open"] == ["C#"] and found["open_markers"] == 1
 
 
+@pytest.mark.parametrize("level", range(1, 7))
+def test_headings_alone_are_empty(level):
+    assert progress.progress("# Title\n## Scope\n" + "#" * level + "\tConstraints")["content"] == "empty"
+
+
+def test_inline_code_examples_are_not_markers():
+    body = "Use `<!-- open -->` and ``<!-- settled out: example -->``. <!-- open: real -->"
+    report = progress.progress(body)
+    assert report["open_markers"] == 1
+    assert report["omissions"] == []
+    assert progress.progress(body, authoring=True)["open"] == ["real"]
+
+
 def test_marker_on_heading_is_counted_without_changing_its_identity():
     report = progress.progress("## Decision <!-- open -->\nTentative.", "---\nfacilitation_order: [decision]\n---")
     assert report["open"] == ["Decision"]

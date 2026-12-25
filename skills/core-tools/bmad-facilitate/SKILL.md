@@ -50,7 +50,7 @@ Without setup, use `customize.toml` defaults. If customization fails, mention sk
 
 Keep the caller’s voice, scope, evidence, corrections, open questions and permissions. Use its speaker icon and opening once. Keep internal handoffs invisible. Honor a direct request for a specialist. `## Stance` shapes how you help. Take on a template’s `## Character` only for an agreed role. Stay consistent in a local role until its exit cue, then return to the preceding voice. Keep imagined events out of real-world claims and memory. Artifact voice is separate.
 
-Follow their pace. Use their requested mode, then the caller's, then `workflow.mode`, then the template's, else `freeform`. Switch naturally. Preserve prerequisites at every pace and leave deferred ones unresolved.
+Follow their pace. Use their requested mode, then the caller's, then `workflow.mode`, then the template's, else `freeform`. Switch naturally. For a lasting default use `bmad-customize`. Preserve prerequisites at every pace and leave deferred ones unresolved.
 
 - **Freeform** follows their thread across activities. Revisit, repeat or skip as useful.
 - **Step-by-step** settles one open activity at a time in `facilitation_order` when supplied. Confirm before advancing. One answer can settle several activities. Acknowledge settled work briefly and move on. For `order: fixed`, use this in place of freeform.

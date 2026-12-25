@@ -440,19 +440,13 @@ def publish(path: Path, data: bytes, before: str | None, identities, backup: Pat
                 raise ValueError(f"Cannot preserve mode or ownership: {path}")
             if identity(path) != expected or digest(path.read_bytes()) != before:
                 raise ValueError(f"{path} changed. Inspect again before updating.")
-            os.link(path, backup)
-            if (
-                identity(backup)[:5] != expected[:5]
-                or not path.samefile(backup)
-                or digest(backup.read_bytes()) != before
-            ):
+            # Capture the actual displaced file, even if an editor won the race after the check.
+            os.replace(path, backup)
+            if identity(backup) != expected or digest(backup.read_bytes()) != before:
                 raise ValueError(f"{path} changed before replacement")
-        # Record the inode before a link or replace can succeed and then raise.
+        # Publish only into a vacant name. A competing creation must survive.
         identities[name] = identity(temporary)
-        if before is None:
-            os.link(temporary, path)
-        else:
-            os.replace(temporary, path)
+        os.link(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -599,6 +593,25 @@ def release_lock(lock, retained):
         lock.rmdir()
 
 
+def restore(path, backup, installed, content):
+    """Only discard our own publication. Never overwrite a concurrent editor during rollback."""
+    current = identity(path)
+    if current is not None:
+        if current != installed or digest(path.read_bytes()) != content:
+            raise ValueError("changed during save")
+        displaced = backup.with_suffix(".rollback")
+        os.replace(path, displaced)
+        if identity(displaced) != installed or digest(displaced.read_bytes()) != content:
+            # Another file arrived between inspection and removal. Return it if the name is still free.
+            os.link(displaced, path, follow_symlinks=False)
+            displaced.unlink()
+            raise ValueError("changed during rollback")
+        displaced.unlink()
+    if identity(backup) is not None:
+        os.link(backup, path, follow_symlinks=False)
+        backup.unlink()
+
+
 def commit_files(work, state, files, changed, directories, retained, final):
     root, plan = Path(state["root"]), state["plan"]
     originals = state["identities"]
@@ -624,6 +637,11 @@ def commit_files(work, state, files, changed, directories, retained, final):
         step = "verification"
         if snapshot(root, plan) != files or destination_ids(root, plan) != expected:
             raise ValueError("Saved files changed during verification")
+        for name, backup in attempted.items():
+            if originals[name] is not None and (
+                identity(backup) != originals[name] or digest(backup.read_bytes()) != state["before"][name]
+            ):
+                raise ValueError(f"{name} changed during save")
         # A native draft can become final without a byte change. A final retry earns no new authority.
         draft_changed = not state.get("final") and state.get("changed", False)
         updated = dict(state, before=files, final=final, identities=expected, changed=bool(changed) or draft_changed)
@@ -645,30 +663,19 @@ def commit_files(work, state, files, changed, directories, retained, final):
             try:
                 path = target(root, name)
                 current = identity(path)
-                saved = identity(backup)
-                if saved and current == saved:
-                    # The original never left its destination.
-                    backup.unlink()
-                elif current != originals[name] or saved:
+                if current != originals[name] or identity(backup) is not None:
                     installed = expected[name]
                     if current and installed and current == identity(temporary):
                         # Failed cleanup left the staging link on a new file.
                         installed = installed.copy()
                         installed[5] += 1
-                    if current != installed or digest(path.read_bytes()) != files[name]:
-                        raise ValueError("changed during save")
-                    if originals[name] is not None:
-                        backup.replace(path)
-                    else:
-                        path.unlink()
+                    restore(path, backup, installed, files[name])
             except BaseException as failure:
                 remaining.append(f"{name}: {failure}")
-                if backup.exists():
+            for leftover in (backup, temporary, backup.with_suffix(".rollback")):
+                if identity(leftover) is not None:
                     retained.add(backup.parent)
-                    remaining.append(f"Check original at {backup}")
-            if temporary.exists():
-                retained.add(backup.parent)
-                remaining.append(f"Check temporary file at {temporary}")
+                    remaining.append(f"Check recovery file at {leftover}")
         message = (
             f"Save interrupted at {step}. Attempted: {', '.join(attempted) or 'none'}. "
             f"Rollback failures: {', '.join(remaining) or 'none'}. "
