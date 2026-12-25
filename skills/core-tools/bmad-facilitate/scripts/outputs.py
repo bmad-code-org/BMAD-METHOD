@@ -438,6 +438,10 @@ def publish(path: Path, data: bytes, before: str | None, identities, backup: Pat
             temporary.chmod(stat.S_IMODE(info.st_mode))
             if identity(temporary)[2:5] != expected[2:5]:
                 raise ValueError(f"Cannot preserve mode or ownership: {path}")
+            # Both installation and rollback need hard links on this volume.
+            probe = backup.with_suffix(".probe")
+            os.link(temporary, probe)
+            probe.unlink()
             if identity(path) != expected or digest(path.read_bytes()) != before:
                 raise ValueError(f"{path} changed. Inspect again before updating.")
             # Capture the actual displaced file, even if an editor won the race after the check.
@@ -672,7 +676,7 @@ def commit_files(work, state, files, changed, directories, retained, final):
                     restore(path, backup, installed, files[name])
             except BaseException as failure:
                 remaining.append(f"{name}: {failure}")
-            for leftover in (backup, temporary, backup.with_suffix(".rollback")):
+            for leftover in (backup, temporary, backup.with_suffix(".probe"), backup.with_suffix(".rollback")):
                 if identity(leftover) is not None:
                     retained.add(backup.parent)
                     remaining.append(f"Check recovery file at {leftover}")

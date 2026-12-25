@@ -60,7 +60,7 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Say “no saving” from the start or “stop saving” partway through. Earlier saves stay intact. If saving fails, the facilitator explains what remains in chat and offers a recap.
 - A working draft stays a draft. Finishing, replacing existing work, sending files and running completion actions each need their own authorization.
 - Create protects existing files, including companions. Resume continues a saved draft. Limit an edit to one fact and the facilitator flags further consequences in chat. Older drafts keep their version fields and can advance to final status when authorized.
-- During an update the old file moves into the save lock briefly. A competing file at the destination stops the save. Check reported recovery paths for both versions and inspect again before retrying.
+- Updates check hard-link support before moving the old file briefly into the save lock. A competing file at the destination stops the save. Check reported recovery paths for both versions and inspect again before retrying.
 - Ordinary edits keep the recorded template version on each file. Check `version_drift` before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
 - A draft saved in this run can become final without a change to its bytes. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
 - After a restart, a native file such as JSON may lack evidence of earlier saves. If a required completion action cannot run, the facilitator reports partial completion.

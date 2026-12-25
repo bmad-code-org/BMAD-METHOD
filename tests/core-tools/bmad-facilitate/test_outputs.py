@@ -558,6 +558,17 @@ class OutputTests(unittest.TestCase):
         (self.stage / PRIMARY).write_text(text)
         return path
 
+    def test_unsupported_hard_links_leave_original_at_destination(self):
+        path = self.update_primary()
+        before = path.stat()
+        with patch("outputs.os.link", side_effect=OSError("Hard links unavailable")):
+            error = self.finish(fail=True)["error"]
+        self.assertIn("Hard links unavailable", error)
+        self.assertEqual(path.read_text(), "Original.")
+        self.assertTrue(os.path.samestat(before, path.stat()))
+        self.assertFalse((path.parent / ".bmad-save.lock").exists())
+        self.cli("verify", self.work, fail=True)
+
     def test_external_replacement_at_publication_survives(self):
         path = self.update_primary()
         incoming = self.folder / "editor.md"
