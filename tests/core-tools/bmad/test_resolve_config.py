@@ -374,7 +374,7 @@ class ResolveConfigCliTests(unittest.TestCase):
     def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--project-root", str(root), *args],
-            text=True,
+            encoding="utf-8",
             capture_output=True,
             check=False,
         )
