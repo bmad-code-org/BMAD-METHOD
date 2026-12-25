@@ -174,6 +174,37 @@ class MigrateV6Tests(unittest.TestCase):
         self.assertIn("_bmad/config.user.toml", self.migrate("--clean")["removed_files"])
         self.assertIn("Deutsch", new.read_text(encoding="utf-8"))
 
+    def test_cleanup_uses_the_effective_team_language_and_keeps_personal_scope_separate(self):
+        base = self.bmad / "config.toml"
+        write(
+            base, base.read_text(encoding="utf-8").replace("[core]\n", '[core]\ndocument_output_language = "English"\n')
+        )
+        write(self.bmad / "custom/config.toml", '[core]\ndocument_output_language = "French"\n')
+        write(self.bmad / "custom/config.user.toml", '[core]\ndocument_output_language = "German"\n')
+        write(self.bmad / "core/config.yaml", "document_output_language: English\n")
+        write(self.bmad / "bmm/config.yaml", "document_output_language: French\n")
+        write(self.bmad / "config.user.toml", '[core]\ndocument_output_language = "French"\n')
+
+        blocked = ["_bmad/config.user.toml", "_bmad/core/config.yaml"]
+        self.assertEqual(self.migrate()["protected_files"], blocked)
+        clean = self.migrate("--clean")
+        self.assertEqual(clean["protected_files"], blocked)
+        self.assertEqual(clean["removed_files"], ["_bmad/bmm/config.yaml"])
+        self.assertTrue((self.bmad / "core/config.yaml").exists())
+        self.assertIsNone(self.migrate("--clean")["backup"])
+
+        write(self.bmad / "custom/config.user.toml", '[core]\ndocument_output_language = "English"\n')
+        clean = self.migrate("--clean")
+        self.assertEqual(clean["removed_files"], ["_bmad/core/config.yaml"])
+        self.assertEqual(clean["protected_files"], ["_bmad/config.user.toml"])
+
+    def test_unreadable_override_cannot_verify_a_legacy_language(self):
+        write(self.bmad / "config.toml", '[core]\ndocument_output_language = "English"\n')
+        write(self.bmad / "custom/config.toml", "[broken")
+        write(self.bmad / "core/config.yaml", "document_output_language: English\n")
+        self.assertEqual(self.migrate("--clean")["protected_files"], ["_bmad/core/config.yaml"])
+        self.assertTrue((self.bmad / "core/config.yaml").exists())
+
     def test_invalid_legacy_languages_are_not_removed(self):
         write(self.bmad / "config.user.toml", "[broken")
         write(self.bmad / "core/config.yaml", "communication_language: [\n")

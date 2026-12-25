@@ -126,16 +126,17 @@ def language_inventory(project_root: Path) -> tuple[list[dict], set[str]]:
     """Keep legacy sources until each language has a verified copy in an appropriate scope."""
     entries = []
     protected = set()
-    accepted = set()
+    # CENTRAL_CONFIGS visits the base team file before its override. Keep only the winner per scope.
+    effective: dict[str, dict[str, str]] = {"team": {}, "user": {}}
     legacy = ("_bmad/config.user.toml", "_bmad/core/config.yaml", "_bmad/bmm/config.yaml")
     for relative in (*CENTRAL_CONFIGS, *legacy):
         path = project_root / relative
-        if not present(path) or not inside_bmad(path, project_root):
+        if not present(path):
             continue
         scope = "legacy" if path.suffix == ".yaml" else "user" if path.name == "config.user.toml" else "team"
         source = {"file": relative, "scope": scope}
         try:
-            if is_link(path) or not path.is_file():
+            if not inside_bmad(path, project_root) or is_link(path) or not path.is_file():
                 raise ValueError("unsafe source")
             text = path.read_text(encoding="utf-8-sig")
             values = frontmatter.load(text) if path.suffix == ".yaml" else tomllib.loads(text).get("core", {})
@@ -145,6 +146,8 @@ def language_inventory(project_root: Path) -> tuple[list[dict], set[str]]:
             entries.append({**source, "error": "Could not verify language settings. Inspect before cleanup."})
             if relative in legacy:
                 protected.add(relative)
+            else:
+                effective[scope].clear()  # An unreadable override makes earlier values unverifiable.
             continue
         for key in LANGUAGE_KEYS:
             if key not in values:
@@ -155,13 +158,13 @@ def language_inventory(project_root: Path) -> tuple[list[dict], set[str]]:
                 value = value.strip()
                 entry["value"] = value
                 if relative in CENTRAL_CONFIGS and (scope == "user" or key == "document_output_language"):
-                    accepted.add((scope, key, value))
+                    effective[scope][key] = value
             else:
                 entry["error"] = "Expected a nonblank language name."
             entries.append(entry)
             if relative in legacy:
                 scopes = ("user", "team") if scope == "legacy" else (scope,)
-                if "error" in entry or not any((target, key, value) in accepted for target in scopes):
+                if "error" in entry or not any(effective[target].get(key) == value for target in scopes):
                     protected.add(relative)
     return entries, protected
 
