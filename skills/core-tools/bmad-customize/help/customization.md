@@ -1,11 +1,13 @@
 ---
 title: "Customization Layers and Merge Rules"
 when: "_bmad/custom/ overrides, rules.toml, config overrides, reset"
-tags: [icons, customize, customization, overrides, toml, config, rules, user-toml, reset, prose, tone, voice, ai-slop, llm-writing]
+tags: [language, icons, customize, customization, overrides, toml, config, rules, user-toml, reset, prose, tone, voice, ai-slop, llm-writing]
 related: [core-tools/team-adoption, bmad-facilitate/facilitate]
 ---
 
 # How Customization Works
+
+For Portuguese chat and English documents, set `communication_language = "Português"` under `[core]` in `_bmad/custom/config.user.toml` and `document_output_language = "English"` there or in team `config.toml`. Removing a personal choice restores inheritance. One-off requests need no edit.
 
 Set `agent.icon` for the speaker (👑 for the BMad Agent) or `workflow.icon` for the active workflow. A personal or team override can use emoji, a short label or `""` to hide that part. Remove the override to inherit again. A session request for no icons needs no file change.
 

@@ -1,5 +1,9 @@
 # Requirements
 
+{{ document_language_guidance }}
+
+Keep parser headings exact, including `## Requirements`, `## Capabilities`, `## Capabilities Matrix`, `## Invariants`, `## OKRs` and `## Done when`. Use natural equivalents of EARS keywords in localized prose.
+
 Turns any intent input (PRD, BRD, charter, brief, UX, transcript, `intent.md`, or notes) into a concise container ticket (`program-<slug>.md`, `initiative-<slug>.md`, `epic-<slug>.md`) with verbatim IDs, `Capabilities` or EARS `Requirements`, EARS `Invariants`, `OKRs`, `Assumption:`, and `Open question:` lines plus backlinked companions. Sofia stays off `bmad-facilitate` and never invents product or UX discovery decisions.
 
 {{ workflow.spec_before }}
@@ -54,7 +58,7 @@ Pre-sorted inputs keep their separation and verbatim IDs without minting `R<n>` 
 
 Rich input: extract directly into the altitude's shape (Outcome, OKRs, Capabilities or Requirements, Constraints, `Done when`, Boundaries, typed `References`).
 {% else %}
-- `prd-epic`: preserve every `E0X-REQ-xx` or `REQ-NN` (including `IF ... THEN` failure paths and `(OKR-N)` measurement clauses; accepting legacy `E0X-FR-xx`) verbatim into `Requirements` in EARS/ASD-STE100 phrasing. Adopt `INV-N` into `Invariants` and target `OKR-N` bands into `OKRs` and `Done when`.
+- `prd-epic`: preserve every `E0X-REQ-xx` or `REQ-NN` (including conditional failure paths and `(OKR-N)` measurement clauses; accepting legacy `E0X-FR-xx`) verbatim into `Requirements` in EARS/ASD-STE100 phrasing. Adopt `INV-N` into `Invariants` and target `OKR-N` bands into `OKRs` and `Done when`.
 - `brd` / `charter`: keep `BR-N` in `Requirements` (or `Capabilities` at program/initiative altitude), `RULE-N` in `Invariants`, and `OKR-N` in `OKRs` and `Done when`.
 - Mixed input: sort load-bearing claims into atomic EARS `Requirements` (`REQ-01..` standalone or `E0X-REQ-01..` under an initiative), EARS `Invariants`, or a companion.
 
@@ -89,7 +93,7 @@ Load-bearing content needing more than one line (tables, diagrams, mockups, deep
 2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
 3. **Invariants or Constraints bind every child as clear pass/fail rules.**
 {% else %}
-1. **Each Requirements line states an atomic EARS `shall` clause (active voice, named subject, zero vague qualifiers).**
+1. Write each atomic EARS obligation as `- REQ-01: <localized sentence>` with a named subject in active voice. Use the applicable ID prefix and put the colon immediately after the ID.
 2. **Requirements say WHAT, not HOW.** Implementation goes in a companion.
 3. **Invariants bind every child in EARS Ubiquitous or Unwanted syntax.**
 {% endif %}
@@ -116,6 +120,8 @@ Offer to slice at most once per run, when the input reads as several independent
 When an update changes or retires an id, name the stale entries and the tickets whose `covers` cite it, and offer to re-slice them per `slice.md`, Re-slicing; never edit a child.
 
 ## Output
+
+{{ conversation_language_guidance }}
 
 In one or two sentences, report the container path, requirement count, adopted or written companions, and check verdict. List every `Assumption:` and `Open question:` line and any surfaced contradiction, inviting the user to confirm or hand off open discovery in a fresh chat; answers go to the ticket (and source if requested).
 

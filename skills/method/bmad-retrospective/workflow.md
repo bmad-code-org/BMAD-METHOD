@@ -1,5 +1,7 @@
 # Retrospective
 
+{{ language_guidance }}
+
 {% if workflow.icon %}
 Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
@@ -55,6 +57,8 @@ Do not refactor production code mid-retro, write ADRs, or run a code review; if 
 
 ## 3. Present and apply on approval
 
+{{ conversation_language_guidance }}
+
 Present ranked candidates with their primary source and action (add, tighten, move, or delete). Interactively show exact diffs before editing (invoking `bmad-project-context` for `AGENTS.md` updates when helpful), apply only what the user explicitly approves, and leave committing to the user.
 
 Skip team discussion by default and in headless runs; invoke `bmad-party-mode` only when the user explicitly asks to discuss findings as a team, grounded in the cited candidates.
@@ -62,6 +66,8 @@ Skip team discussion by default and in headless runs; invoke `bmad-party-mode` o
 ## 4. Ticket-tree epics and headless mode
 
 When given a `tickets.toml` epic (folder, id, or slug — including `-H <epic>`), inspect it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status [<folder>]` (resolving an id or slug via `status` and `find <ref>`). Rows whose `status` is not `built` and `state` is not `done` or `dropped` are `pending_tickets`.
+
+{{ document_language_guidance }}
 
 Write a compact `epic-<slug>-retrospective.md` inside the epic folder (beside `epic-<slug>.md`, outside `tickets/`) with YAML frontmatter `epic: epic-<slug>`, `date: YYYY-MM-DD`, `verdict: accepted | accepted-with-open-items | rejected`, `criteria: declared | profiled`, and `headless: true | false`. Include Epic summary (ticket statuses, `built` rows, any `pending_tickets`, sources checked), Environment improvements (ranked, cited, applied or proposed), Optional code follow-ups (1-line notes for `bmad-agent-dev`, if any), Verdict, and (in headless runs) Assumptions.
 

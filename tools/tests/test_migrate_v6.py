@@ -96,7 +96,6 @@ class MigrateV6Tests(unittest.TestCase):
             [
                 {"file": "_bmad/config.toml", "key": "core.user_name"},
                 {"file": "_bmad/config.toml", "key": "modules.bmm.planning_artifacts"},
-                {"file": "_bmad/custom/config.user.toml", "key": "core.communication_language"},
             ],
         )
         self.assertEqual(report["unused_customizations"], ["_bmad/custom/bmad-sprint-planning.user.toml"])
@@ -117,7 +116,9 @@ class MigrateV6Tests(unittest.TestCase):
         self.assertTrue((self.bmad / "custom" / "bmad-agent-po.toml").exists())
         self.assertTrue((self.bmad / "custom" / "ticketing-store-config.toml").exists())
         user = (self.bmad / "custom" / "config.user.toml").read_text(encoding="utf-8")
-        self.assertEqual(user, '# mine\n[core]\nactive_initiative = "initiative-a"\n')
+        self.assertEqual(
+            user, '# mine\n[core]\nactive_initiative = "initiative-a"\ncommunication_language = "Hungarian"\n'
+        )
         team = tomllib.loads((self.bmad / "config.toml").read_text(encoding="utf-8"))
         self.assertNotIn("user_name", team["core"])
         self.assertNotIn("bmm", team["modules"])
@@ -139,6 +140,46 @@ class MigrateV6Tests(unittest.TestCase):
         self.migrate("--clean")
         self.assertTrue((self.bmad / "custom" / "bmad-foo.toml").exists())
         self.assertFalse((self.bmad / "custom" / "bmad-sprint-planning.user.toml").exists())
+
+    def test_language_conflicts_survive_direct_cleanup_and_repeated_setup(self):
+        old = self.bmad / "config.user.toml"
+        new = self.bmad / "custom/config.user.toml"
+        shared = self.bmad / "custom/config.toml"
+        write(old, '[core]\ncommunication_language = "Deutsch"\ndocument_output_language = "English"\n')
+        write(new, '[core]\ncommunication_language = "Português"\n')
+        write(shared, '[core]\ncommunication_language = "English"\ndocument_output_language = "English"\n')
+        write(self.bmad / "core/config.yaml", "communication_language: Français\n")
+        write(self.bmad / "bmm/config.yaml", "document_output_language: English\n")
+        write(self.bmad / "_config/manifest.yaml", "v6: true\n")
+        report = self.migrate()
+        self.assertEqual(len(report["languages"]), 7)
+        self.assertEqual(report["languages"][0]["scope"], "team")
+        self.assertEqual(report["languages"][-2]["value"], "Français")
+        blocked = ["_bmad/config.user.toml", "_bmad/core/config.yaml"]
+        self.assertEqual(report["protected_files"], blocked)
+        clean = self.migrate("--clean")
+        self.assertEqual(clean["protected_files"], blocked)
+        self.assertTrue(old.exists())
+        self.assertFalse((self.bmad / "bmm/config.yaml").exists())
+        backup = self.project / clean["backup"]
+        self.assertEqual((backup / "_bmad/config.user.toml").read_bytes(), old.read_bytes())
+        self.assertEqual(migrate_v6.language_inventory(backup)[0], report["languages"])
+        self.assertIsNone(self.migrate("--clean")["backup"])
+        for _ in range(2):
+            languages = setup_report(self, self.project, self.skill)["languages"]
+            self.assertEqual(languages["communication_language"]["value"], "Português")
+            self.assertEqual(languages["document_output_language"]["scope"], "team")
+            self.assertNotIn("Português", shared.read_text(encoding="utf-8"))
+        write(new, old.read_text(encoding="utf-8"))
+        self.assertIn("_bmad/config.user.toml", self.migrate("--clean")["removed_files"])
+        self.assertIn("Deutsch", new.read_text(encoding="utf-8"))
+
+    def test_invalid_legacy_languages_are_not_removed(self):
+        write(self.bmad / "config.user.toml", "[broken")
+        write(self.bmad / "core/config.yaml", "communication_language: [\n")
+        write(self.bmad / "bmm/config.yaml", "document_output_language: []\n")
+        self.assertEqual(len(self.migrate("--clean")["protected_files"]), 3)
+        self.assertTrue(all("error" in row for row in self.migrate()["languages"]))
 
     def test_only_listed_v6_keys_are_removed(self):
         user = self.bmad / "custom" / "config.user.toml"
@@ -324,7 +365,7 @@ class MigrateV6Tests(unittest.TestCase):
             "bmm/v6-shims/README.md",
         )
         for relative in leftovers:
-            write(self.bmad / relative)
+            write(self.bmad / relative, "")
 
         self.assertEqual(
             self.migrate()["legacy_leftovers"],

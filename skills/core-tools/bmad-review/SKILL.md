@@ -27,6 +27,8 @@ The lens set is whatever `{workflow.lenses}` resolves to, not a fixed list — o
 
 ## Execution
 
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+
 1. **Resolve customization:** `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
    - Script not found: BMad is not set up here. Offer to run the `bmad` skill's setup, installing `bmad` first if you do not have it, the way `{skill-root}/bmod.toml` says this skill was installed, then run the command again.
    - Any other failure: read `{skill-root}/customize.toml` directly and use defaults.
@@ -40,6 +42,8 @@ The lens set is whatever `{workflow.lenses}` resolves to, not a fixed list — o
 7. **Assemble and present** per Output below. Keep every lens's findings — overlap between lenses is signal, not duplication; note it in the markdown report rather than deduping. Execute `{workflow.on_complete}` if set.
 
 ## Output
+
+Discuss findings in chat language. Proposed replacements follow the reviewed text’s language.
 
 One JSON array holding every finding from every lens. Each finding carries:
 

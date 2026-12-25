@@ -22,6 +22,8 @@
 {% endif %}
 # Code Review
 
+{{ language_guidance }}
+
 {% if workflow.icon %}
 Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
@@ -65,7 +67,7 @@ Hold each entry below as fact for this run (read any `file:` paths or globs unde
 {% else %}
 - Use subagents wherever the active level calls for them. Unattended mode: apply every named default without prompting, and stop reporting what is missing when no default exists.
 {% endif %}
-- Read each referenced file fully when reached. Pair ticket or requirement IDs with short plain-English handles (omitting raw IDs in chat when unneeded), link files/headings/URLs in chat, and keep `[file:line]` inside persisted files.
+- Read each referenced file fully when reached. Pair ticket or requirement IDs with short plain-language handles (omitting raw IDs in chat when unneeded), link files/headings/URLs in chat, and keep `[file:line]` inside persisted files.
 - Invoke the `bmad-customize` skill whenever the user asks to adjust `[workflow]` defaults.
 
 ## 1. Classify Target, Resolve Ticket Ladder, and Stage

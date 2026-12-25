@@ -7,13 +7,15 @@ description: 'Reconsiders an answer, decision or draft. Use when the user or a c
 
 Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
-A request to reconsider is no evidence the answer was wrong. Use the user's language.
+A request to reconsider is no evidence the answer was wrong.
 
 ## On activation
 
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+
 Bare paths start at this skill's folder, `{skill-root}`. Find `{project-root}` at the nearest ancestor containing `_bmad/`, falling back in a linked worktree to ancestors of the parent of `git rev-parse --path-format=absolute --git-common-dir`.
 
-Resolve settings first with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
+Resolve customization with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
 
 If `_bmad/` or a required helper is missing, offer to run `bmad setup`. If the `bmad` skill is missing too, offer to install it first from the source in `{skill-root}/bmod.toml`. Wait for approval. After setup, retry the interrupted step. If declined, stop.
 

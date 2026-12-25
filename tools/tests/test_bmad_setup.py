@@ -1736,6 +1736,7 @@ class BmadSetupTests(unittest.TestCase):
         self.assertEqual(parsed["core"]["output_folder"], "{project-root}/_bmad-output")
         self.assertNotIn("user_name", parsed["core"])
         self.assertNotIn("communication_language", parsed["core"])
+        self.assertNotIn("document_output_language", parsed["core"])
         self.assertNotIn("user_skill_level", parsed.get("modules", {}).get("bmm", {}))
         self._assert_team_tables_match_template(parsed, skill, project_name)
 
@@ -1855,6 +1856,9 @@ class BmadSetupRepairTests(unittest.TestCase):
             self.assertEqual(first["shared_scripts"], "created")
             self.assertEqual(first["config"], "created")
             self.assertEqual(first["custom_gitignore"], "created")
+            self.assertEqual(first["languages"]["communication_language"], {"fallback": "host-or-user"})
+            self.assertEqual(first["languages"]["document_output_language"], {"fallback": "conversation"})
+            self.assertEqual(first["pending_questions"], [])
             bmad = project / "_bmad"
             self.assertFalse((bmad / "core-tools").exists())
             self.assertTrue((bmad / "alpha" / "scripts" / "tool.py").is_file())

@@ -29,8 +29,10 @@ CLAIMS
 
 ## Activation
 
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key core.active_initiative` before speaking. Use the returned chat and document languages.
+
 1. Honor forwarded settings. Resolve remaining `{workflow.*}` values with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. Run `{workflow.activation_steps_prepend}`.
-2. Run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative`. Omit `/{active_initiative}` when unset. Use today's date for `{date}` (YYYY-MM-DD). For missing scripts or output folder, offer setup via `bmad` and retry. Report other resolution errors.
+2. Omit `/{active_initiative}` when unset. Use today's date for `{date}` (YYYY-MM-DD). For missing scripts or output folder, offer setup via `bmad` and retry. Report other resolution errors.
 3. For unattended runs read `references/headless.md` in full. Its defaults replace all questions, offers and approval pauses below and in the selected routes.
 4. Read the relevant routes and named calling documents. Check `recon_kit.py inventory "{workflow.research_output_path}"` for matching work, adding the codebase options for Git. Offer to resume, Refresh or Deepen relevant reports.
 5. When the user wants whole-source notes or a lossless split, offer `bmad-distill` or `bmad-shard-pro`. For an unspecified web research mode, offer running here or drafting an external prompt. Without search access offer Draft or local sources.

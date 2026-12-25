@@ -37,6 +37,7 @@ from pathlib import Path, PurePosixPath
 sys.dont_write_bytecode = True
 
 import frontmatter  # noqa: E402
+from config_utils import LANGUAGE_KEYS, valid_language  # noqa: E402
 
 
 def _load_setup():
@@ -89,8 +90,6 @@ LEGACY_LEFTOVERS = (
 # The v6.12 install answers v7 has no key for. Only these are removed, so a key added later is never touched.
 V6_KEYS = (
     ("core", "user_name"),
-    ("core", "communication_language"),
-    ("core", "document_output_language"),
     ("modules", "bmm", "user_skill_level"),
     ("modules", "bmm", "planning_artifacts"),
     ("modules", "bmm", "implementation_artifacts"),
@@ -123,12 +122,58 @@ MOVED_CUSTOM_KEYS = {
 MOVED_CUSTOM_NOTE = "{file}: {keys} moved from [workflow] to [agent], where bmad-agent-po reads them."
 
 
-def legacy_leftovers(project_root: Path) -> list[str]:
+def language_inventory(project_root: Path) -> tuple[list[dict], set[str]]:
+    """Keep legacy sources until each language has a verified copy in an appropriate scope."""
+    entries = []
+    protected = set()
+    accepted = set()
+    legacy = ("_bmad/config.user.toml", "_bmad/core/config.yaml", "_bmad/bmm/config.yaml")
+    for relative in (*CENTRAL_CONFIGS, *legacy):
+        path = project_root / relative
+        if not present(path) or not inside_bmad(path, project_root):
+            continue
+        scope = "legacy" if path.suffix == ".yaml" else "user" if path.name == "config.user.toml" else "team"
+        source = {"file": relative, "scope": scope}
+        try:
+            if is_link(path) or not path.is_file():
+                raise ValueError("unsafe source")
+            text = path.read_text(encoding="utf-8-sig")
+            values = frontmatter.load(text) if path.suffix == ".yaml" else tomllib.loads(text).get("core", {})
+            if not isinstance(values, dict):
+                raise ValueError("invalid settings")
+        except (OSError, ValueError):
+            entries.append({**source, "error": "Could not verify language settings. Inspect before cleanup."})
+            if relative in legacy:
+                protected.add(relative)
+            continue
+        for key in LANGUAGE_KEYS:
+            if key not in values:
+                continue
+            value = values[key]
+            entry = {**source, "key": key}
+            if valid_language(value):
+                value = value.strip()
+                entry["value"] = value
+                if relative in CENTRAL_CONFIGS and (scope == "user" or key == "document_output_language"):
+                    accepted.add((scope, key, value))
+            else:
+                entry["error"] = "Expected a nonblank language name."
+            entries.append(entry)
+            if relative in legacy:
+                scopes = ("user", "team") if scope == "legacy" else (scope,)
+                if "error" in entry or not any((target, key, value) in accepted for target in scopes):
+                    protected.add(relative)
+    return entries, protected
+
+
+def legacy_leftovers(project_root: Path, protected: set[str]) -> list[str]:
     bmad = project_root / "_bmad"
     return [
         relative
         for relative in LEGACY_LEFTOVERS
-        if (path := bmad.joinpath(*PurePosixPath(relative).parts)).exists() and inside_bmad(path, project_root)
+        if f"_bmad/{relative}" not in protected
+        and (path := bmad.joinpath(*PurePosixPath(relative).parts)).exists()
+        and inside_bmad(path, project_root)
     ]
 
 
@@ -224,8 +269,11 @@ def unused_customizations(project_root: Path, installation: Installation, retire
 
 def traces_json(project_root: Path, installation: Installation, retirement: Retirement) -> dict[str, object]:
     custom_keys = stale_custom_keys(project_root, retirement)
+    languages, protected = language_inventory(project_root)
     return {
-        "legacy_leftovers": legacy_leftovers(project_root),
+        "languages": languages,
+        "protected_files": sorted(protected),
+        "legacy_leftovers": legacy_leftovers(project_root, protected),
         "stale_config_keys": [
             {"file": relative, "key": ".".join(path)}
             for relative, path in (*stale_config_keys(project_root), *custom_keys)
@@ -249,7 +297,8 @@ def clean(project_root: Path, skill_root: Path, *, roots: tuple[Path, ...] = ())
     retirement = retirement_report(
         project_root, skill_root, installation, retired_skills(installation.modules, installation.modules)
     )
-    leftovers = legacy_leftovers(project_root)
+    _, protected = language_inventory(project_root)
+    leftovers = legacy_leftovers(project_root, protected)
     custom_keys = stale_custom_keys(project_root, retirement)
     stale = [*stale_config_keys(project_root), *custom_keys]
     unused = unused_customizations(project_root, installation, retirement)
@@ -265,6 +314,7 @@ def clean(project_root: Path, skill_root: Path, *, roots: tuple[Path, ...] = ())
     }
     report: dict[str, object] = {
         "mode": "clean",
+        "protected_files": sorted(protected),
         "backup": None,
         "removed_files": [],
         "removed_keys": [],
@@ -333,7 +383,7 @@ def backup_bmad(project_root: Path) -> Path:
     for name in names:
         backup = project_root / name
         try:
-            backup.mkdir()  # exclusive, so a run that overlaps another never shares, or removes, its backup
+            backup.mkdir(mode=0o700)  # exclusive, so a run that overlaps another never shares, or removes, its backup
         except FileExistsError:
             continue
         break

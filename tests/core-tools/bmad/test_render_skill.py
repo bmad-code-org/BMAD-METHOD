@@ -45,7 +45,9 @@ RENDERED_SKILLS = (
     "bmad-retrospective",
     "bmad-agent-po",
 )
-COMPILE_TOKEN = re.compile(r"\{\{\s*(?:config|workflow|agent)\.|\{\{\s*(?:rendered\(|initiative_folder)|\{%")
+COMPILE_TOKEN = re.compile(
+    r"\{\{\s*(?:config|workflow|agent)\.|\{\{\s*(?:rendered\(|initiative_folder|(?:(?:conversation|document)_)?language_guidance)|\{%"
+)
 
 sys.path.insert(0, str(SCRIPTS_SRC))
 import render_skill as rs  # noqa: E402
@@ -832,6 +834,60 @@ class RenderSkillTests(unittest.TestCase):
         self._assert_rendered(workflow, ws.project, name)
         manifest = (workflow.parent / "manifest.json").read_text(encoding="utf-8")
         self.assertNotIn(".eval-results", json.dumps(json.loads(manifest)))
+
+    def test_language_reminders_track_only_their_resolved_setting(self):
+        ws = self._workspace()
+        custom = ws.bmad / "custom"
+        user = custom / "config.user.toml"
+        team = custom / "config.toml"
+        team.write_text('[core]\ndocument_output_language = "Français"\n', encoding="utf-8")
+        user.write_text('[core]\ncommunication_language = "Deutsch"\n', encoding="utf-8")
+        skill = self._fixture_skill(ws, "[workflow]\n", "{{ document_language_guidance }}")
+        first = rs.render(ws.project, skill)
+        self.assertIn("Français", first.read_text(encoding="utf-8"))
+        self.assertNotIn("Deutsch", first.read_text(encoding="utf-8"))
+        user.write_text('[core]\ncommunication_language = "日本語"\n', encoding="utf-8")
+        self.assertEqual(first, rs.render(ws.project, skill))
+        (skill / "workflow.md").write_text("{{ conversation_language_guidance }}", encoding="utf-8")
+        reply = rs.render(ws.project, skill)
+        self.assertIn("日本語", reply.read_text(encoding="utf-8"))
+        self.assertNotIn("Français", reply.read_text(encoding="utf-8"))
+        user.unlink()
+        self.assertNotEqual(reply, rs.render(ws.project, skill))
+
+    def test_language_values_reach_workflows_and_writers_and_key_snapshots(self):
+        ws = self._workspace()
+        custom = ws.bmad / "custom"
+        team = custom / "config.toml"
+        user = custom / "config.user.toml"
+        team.write_text('[core]\ncommunication_language = "Ignored"\n', encoding="utf-8")
+        dev = self._skill(ws, "bmad-agent-dev")
+        unset = rs.render(ws.project, dev)
+        self.assertNotIn("Ignored", unset.read_text(encoding="utf-8"))
+        team.write_text('[core]\ndocument_output_language = "English"\n', encoding="utf-8")
+        project = rs.render(ws.project, dev)
+        self.assertNotEqual(unset, project)
+        user.write_text('[core]\ncommunication_language = "Português"\n', encoding="utf-8")
+        personal = rs.render(ws.project, dev)
+        self.assertNotEqual(project, personal)
+        writers = {
+            "bmad-agent-dev": "references/spec.md",
+            "bmad-agent-po": "references/spec.md",
+            "bmad-build": "step-02-plan.md",
+            "bmad-build-auto": "step-02-plan.md",
+            "bmad-code-review": "references/present-act.md",
+        }
+        for name in (*RENDERED_SKILLS, "bmad-distill", "bmad-build", "bmad-build-auto"):
+            with self.subTest(name=name):
+                path = personal if name == dev.name else rs.render(ws.project, self._skill(ws, name))
+                for relative in ("workflow.md", writers.get(name, "workflow.md")):
+                    body = (path.parent / relative).read_text(encoding="utf-8")
+                    self.assertIn("Português", body)
+                    self.assertIn("English", body)
+        auto = rs.render(ws.project, dev, assignments=["workflow.interactive=false"])
+        self.assertIn("Português", (auto.parent / "references/factory-contract.md").read_text(encoding="utf-8"))
+        user.unlink()
+        self.assertEqual(rs.render(ws.project, dev), project)
 
     def test_dev_agent_renders_the_active_initiative_branch(self):
         ws = self._workspace()

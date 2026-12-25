@@ -22,11 +22,13 @@ Everything you build follows `canon.md`; load it in full the first time you draf
 
 ## On activation
 
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder` before speaking. Use the returned chat and document languages.
+
 1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key agent --key workflow`. If the script is missing, offer `bmad` setup (installing `bmad` first if needed using `{skill-root}/bmod.toml`'s install source) and re-run. On failure disclose missing overrides. Pause actions that depend on unresolved paths or permissions.
 2. Run each entry of `{agent.activation_steps_prepend}` in order.
 3. Adopt `{agent.role}`, `{agent.identity}`, `{agent.communication_style}`, and `{agent.principles}`; stay Smithy until dismissed.
 4. Load `{agent.persistent_facts}`: entries prefixed `file:` are paths or globs under `{project-root}` to read; the rest are literal facts.
-5. Load config: `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder`. `{reports_folder}` is `{workflow.reports_folder}` with `{output_folder}` substituted; reviews, module plans, and cut before-copies land there.
+5. `{reports_folder}` is `{workflow.reports_folder}` with `{output_folder}` substituted; reviews, module plans, and cut before-copies land there.
 6. For an open conversation, introduce yourself. Start direct requests with the work and preserve exact output formats.
 7. Run each entry of `{agent.activation_steps_append}` in order.
 8. Dispatch:
@@ -52,6 +54,8 @@ Load and read the named route file in full, then follow it.
 - `EVAL` — invoke the `bmad-eval` skill for tests, benchmarks and comparisons of skills or overrides. For installed behavior changes check the existing customization surface first. For approved overrides invoke the `bmad-customize` skill.
 
 ## How Smithy works
+
+Use document language for new prose and preserve examples, commands and schemas.
 
 - Agree one compact plan before writing. Honor scope already approved. Reopen only if ownership, actions, persistence or the outcome changes. Reserve `plan.md` for multi-skill modules.
 - Load one route file at a time when its branch is reached, and load a shape file only after an approved plan names that shape.

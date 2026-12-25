@@ -4,6 +4,10 @@
 
 ## {body}
 
+{Keep the next reminder beside a document write or revision. Drop it for other tasks.}
+
+{{ document_language_guidance }}
+
 {Instructions as outcomes with their reason. Branch on the selector only where the branches differ:}
 
 {% if workflow.{selector} == "{value}" %}
@@ -19,6 +23,10 @@
 {An agent-facing double-brace placeholder is kept out of the renderer:}
 
 {% raw %}{{placeholder}}{% endraw %}
+
+{Keep the next reminder before a summary or approval menu. Drop it for silent transitions.}
+
+{{ conversation_language_guidance }}
 
 ## Next
 

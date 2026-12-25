@@ -99,6 +99,8 @@ and support readiness before anyone says ship. Save it for the whole team.
 
 ## Recipe 6: Pin Shared Project Settings
 
+Set `core.document_output_language` in `_bmad/custom/config.toml` for a shared document language. Keep chat preferences in personal files or tools. Test with two teammates using different chat languages. Both should see the project document language until one sets a [personal override](../reference/configuration.md#conversation-and-document-languages).
+
 When every teammate should share the same output folder or module defaults, set those answers during `bmad setup` (which writes team-scope defaults to `_bmad/config.toml`) or pin overrides in `_bmad/custom/config.toml`. For example, to move `_bmad-output` to a shared folder across the team, ask `bmad` to update `core.output_folder` or pin `[core] output_folder` in `_bmad/custom/config.toml` (see [Configuration and Customization Reference](../reference/configuration.md)). Keep personal settings such as `core.active_initiative` out of the committed team file so teammates do not overwrite each other's active work.
 
 ## Recipe 7: Connect Knowledge Sources and Polish Rules

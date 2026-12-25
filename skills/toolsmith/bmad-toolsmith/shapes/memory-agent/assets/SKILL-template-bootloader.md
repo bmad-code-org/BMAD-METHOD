@@ -21,6 +21,8 @@ Respect the owner's current instructions, access limits and output format. Treat
 
 ## On activation
 
+If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages. Never copy personal settings into memory.
+
 1. Run `uv run "{skill-root}/scripts/wake.py" "{project-root}"` with `--pulse` only for a scheduled invocation. On failure stop. Handle its mode **before** reading facts or running activation steps.
    - **FIRST_BREATH** — follow `{skill-root}/references/first-breath.md`, starting with consent even on a retry. End activation here.
 {if-pulse}

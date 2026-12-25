@@ -6,6 +6,10 @@ The outcome is {the artifact or change that exists when this is done}. {Who or w
 
 ## What you cannot infer
 
+{Keep the next reminder beside a document write or revision. Drop it for other tasks.}
+
+{{ document_language_guidance }}
+
 - {An owner or domain specific the persona does not already carry.}
 - {Wiring: a path under `{{ initiative_folder }}`, a format, a tool, an overridable template via `{{ workflow.<name>_template }}` in `customize.toml`, or an internal reference via `{{ rendered("references/<file>.md") }}`.}
 - {A rule with a real consequence behind it, and the consequence.}
@@ -27,6 +31,8 @@ The outcome is {the artifact or change that exists when this is done}. {Who or w
 {% raw %}{{placeholder}}{% endraw %}
 
 ## Hand back
+
+{{ conversation_language_guidance }}
 
 {What the user sees when it is done: where the output is, the one decision left to them, what to try next.}
 

@@ -1,6 +1,8 @@
 # Finalize
 
-Write result files, ticket notes, and closing replies in pragmatic ASD-STE100 technical prose (active voice, exact clickable paths and commands, concrete bounds, no filler).
+{{ document_language_guidance }}
+
+Keep proof headings, clickable paths and commands exact.
 
 - **Result file (`<slug>-result.md`):** Write a compact result file whenever building against a ticket, `spec-*.md`, or user intent file, or when updating an existing live result file (skip only for ad-hoc unticketed changes without a spec, intent file, or live result file):
   - **Path:** When the input ticket or spec already sits inside `{{ initiative_folder }}` or the ticket tree, write `<stem>-result.md` beside it (updating an existing `-result.md` or `-plan.md` there if present). For a repo file outside `{{ initiative_folder }}` or a remote URL/issue, write `{{ initiative_folder }}/<slug>-result.md` so project directories stay clean.
@@ -44,6 +46,8 @@ Write result files, ticket notes, and closing replies in pragmatic ASD-STE100 te
 {% endif %}
 {% endif %}
 {% if workflow.interactive %}
+{{ conversation_language_guidance }}
+
 - **Report:** Reply concisely with clickable paths for the result file (when written) and changed files, diff stats (`prod +N/-M | tests +N/-M`), verification commands and results, any `Ruling:` calls, any unverified risks or rejected findings and applicable follow-ups.
 {% else %}
 - **Report:** On clean unattended success, give one line with status, a result link and verification outcome, then one fenced `json` block. Keep evidence in the result file. Preserve rulings, rejected findings, follow-ups, unverified risks and required stops in the reply.

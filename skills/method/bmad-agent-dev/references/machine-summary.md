@@ -1,4 +1,4 @@
-In `changed_files`, list code and tests (including new files) and modified tracked docs such as `deferred-work.md`. Use repo-relative paths and omit result files.
+Preserve JSON keys, status values and paths. In `changed_files`, list code and tests (including new files) and modified tracked docs such as `deferred-work.md`. Use repo-relative paths and omit result files.
 
 ```json
 {

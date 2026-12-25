@@ -75,6 +75,8 @@ Frontmatter lists `sources:` (upstream documents Sofia distilled into the ticket
 
 A **Refined Story** file (`tickets/story-<slug>.md`) uses `story-template.md` by default: Description, flat atomic EARS `Requirements`, `Invariants & Boundaries`, `Verification` I/O matrix, References, Notes, `okrs`/`invariants`/`context` frontmatter, and `refined: true` once approved (or `refined: false` while unapproved). By default, `bmad-agent-po` uses `initiative_ticket_template`, `epic_ticket_template`, and `story_ticket_template`; setting a non-empty `ticket_template` in `_bmad/custom/bmad-agent-po.toml` overrides all altitudes (`program`, `initiative`, `epic`, `story`) to that single legacy Given/When/Then template. A bug leaf file adds Reproduction, Cause Hypothesis, and EARS Acceptance Criteria (`severity`: `P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.
 
+Under `## Requirements`, start each requirement with its ID. The ticket reader recognizes `REQ-01` and `E01-REQ-01` followed by a space, a colon (`:` or `：`), a dash or a parenthetical label.
+
 :::note[Example: Refined Epic]
 ```markdown wrap
 ---

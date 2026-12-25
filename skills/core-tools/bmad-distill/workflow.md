@@ -12,6 +12,8 @@
 {% endif %}
 # BMad Distill
 
+{{ language_guidance }}
+
 {% if workflow.icon %}
 Start chat replies and progress updates with `{{ workflow.icon }}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 {% endif %}
@@ -63,6 +65,8 @@ Keep at most {{ {"low":2, "normal":3, "high":6}[workflow.subagents] }} workers a
 
 ## Storage
 
+{{ document_language_guidance }}
+
 Use a date from the filename or source only when it helps interpret the content. Otherwise, treat the source as undated.
 
 {% if workflow.sources_folder %}
@@ -72,9 +76,9 @@ Use a date from the filename or source only when it helps interpret the content.
 {% endif %}
   Preserve file extensions. Name each copy `<slug>` or `YYYY-MM-DD-<slug>` for dated sources. Use a folder for a source with attachments. If the name is taken, append `-2`, `-3`, and so on.
 {% if workflow.notes_folder %}
-- **Notes:** Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, follow `{{ workflow.notes_folder }}`.
+- **Notes:** Preserve quoted material. Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, follow `{{ workflow.notes_folder }}`.
 {% else %}
-- **Notes:** Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, use `{{ config.core.output_folder }}/notes`.
+- **Notes:** Preserve quoted material. Use the folder the user or caller named. Otherwise use the folder of the document being worked on. If neither applies, use `{{ config.core.output_folder }}/notes`.
 {% endif %}
 - Before writing a note or assigning its path to a subagent, check whether the destination resolves to any input file. If so, add `-2`, `-3`, … before `.md` until the path is unused.
 
@@ -96,6 +100,8 @@ Read and follow the first matching workflow in full.
 {% if workflow.on_complete and workflow.on_complete != "none" %}
 
 ## On complete
+
+{{ conversation_language_guidance }}
 
 Run before the final response. Keep headless output to the specified JSON.
 

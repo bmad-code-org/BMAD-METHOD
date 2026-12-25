@@ -18,9 +18,10 @@ Load and read the starter templates for the chosen variant in full and write the
 
 ## Shared rendering rules
 
-- `SKILL.md` only runs `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 2`, maps invocation words to `--set workflow.{selector-key}=<value>`, follows the printed `workflow.md`, and halts on failure. Keep Jinja out of `SKILL.md`, because the renderer excludes it.
+- `SKILL.md` only runs `uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 4`, maps invocation words to `--set workflow.{selector-key}=<value>`, follows the printed `workflow.md`, and halts on failure. Keep Jinja out of `SKILL.md`, because the renderer excludes it.
 - Keep Jinja (`{{ workflow.key }}`, `{{ agent.key }}`, `{% if %}`, `{{ rendered("<path>") }}`) in `workflow.md`, step files, and capability files only. Wrap agent-facing `{{placeholder}}` in `{% raw %}...{% endraw %}`; single-brace `{placeholder}` passes through untouched.
 - Route emitted documents under `{{ initiative_folder }}`, and guard each selector at the top of `workflow.md` with `{{ halt("...") }}` so misspelled values fail early.
+- Run the renderer before speaking. Put `{{ language_guidance }}` in the workflow at activation. Keep language policy out of the loader. Put `{{ document_language_guidance }}` beside draft and revision instructions and `{{ conversation_language_guidance }}` before late summaries and choices. Keep all three out of artifact templates.
 - Keep `{{ config.* }}`, `{{ workflow.* }}`, and `{{ agent.* }}` out of any file whose name contains `template`, because render-time expansion bakes machine-local values into emitted artifacts; use single-brace `{var}` for runtime placeholders.
 - Declare a selector as a scalar with allowed values commented above it, and a team-replaceable rule as a `"""` block scalar. Teams override via `bmad-customize` (`{project-root}/_bmad/custom/<name>.toml` or `<name>.user.toml`), or override a single run with `--set`.
 

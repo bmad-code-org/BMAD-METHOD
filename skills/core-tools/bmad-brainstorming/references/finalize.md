@@ -6,6 +6,8 @@ Match wrap-up weight to the session: keep short or casual sessions crisp, and do
 
 ## Synthesis and durable Markdown (`ideas.md`)
 
+Keep the record’s language and `## Session Log` heading. Summarize in the conversation language.
+
 In Facilitator mode, synthesis is the one place your own pattern-finding is welcome; in Creative Partner and Ideate-for-me, continue with the same authorship transparency.
 
 1. **Mirror the user's ideas first** (in Facilitator and Creative Partner). Reflect a vivid sampling of *their* ideas — deliberately including odd or early entries alongside recent favorites, using `(by user)` tags where coach ideas are also present — and ask what connections or standout directions they see.

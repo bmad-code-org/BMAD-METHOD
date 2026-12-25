@@ -94,5 +94,13 @@
   {
     "query": "Help me fill in this handoff using the installed template.",
     "should_trigger": false
+  },
+  {
+    "query": "Quero personalizar o BMad para conversar comigo em português e manter os documentos da equipe em inglês.",
+    "should_trigger": true
+  },
+  {
+    "query": "Answer this question in German just this once.",
+    "should_trigger": false
   }
 ]

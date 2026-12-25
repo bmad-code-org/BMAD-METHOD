@@ -7,7 +7,7 @@ sidebar:
 
 BMad keeps your settings and customizations separate from installed skill files so updates never overwrite your changes. You do not need to memorize file paths or edit TOML by hand to use this system.
 
-## Start by Asking in Plain English
+## Start by Asking in Your Language
 
 The easiest way to configure or customize anything in BMad is to describe what you want in chat. You can talk directly to `bmad-customize`, or ask the BMad Agent (`bmad`), which knows how to route your request to `bmad setup` or `bmad-customize` and apply the change for you.
 
@@ -39,6 +39,8 @@ Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaul
 | Setting | Scope | What it controls |
 | --- | --- | --- |
 | `core.output_folder` | Team | Root folder holding initiatives, standalone epics, `backlog/`, and run folders (defaults to `_bmad-output`; for a multi-repo workspace, setup recommends a common parent folder or a `bmad.workspace` link, or a shared `../_bmad-output`) |
+| `core.communication_language` | Personal only | Conversation, progress, questions and approval options |
+| `core.document_output_language` | Team / Personal | Prose in new documents, including drafts and companion files |
 | `core.project_name` | Team | Project name (defaults to the folder name) |
 | `core.active_initiative` | Personal | Active initiative, standalone epic, or child initiative under a program |
 | `core.standalone` | Team / Personal | Set to `true` in a repository's central config to ignore any outer parent or linked workspace `_bmad/` layer and resolve only that repository's own `_bmad/` |
@@ -58,6 +60,31 @@ Custom modules you install add their own setup questions under `modules.<code>.<
 :::note[Environment and Integration Settings Rollout]
 `core.models`, `core.capabilities`, `core.tooling`, `core.knowledge_sources`, and `core.artifact_destinations` schemas and resolvers are in place but are not prompted during `bmad setup` while bundled skills adopt them. Use `bmad-customize` if you want to configure or update them early.
 :::
+
+## Conversation and Document Languages
+
+You can skip language settings. To speak Portuguese and write English plans, put the first setting in your gitignored `_bmad/custom/config.user.toml` file.
+
+```toml
+[core]
+communication_language = "Português"
+```
+
+For a team that writes in English, add the second setting to `_bmad/custom/config.toml`. If the file has a `[core]` section, use it.
+
+```toml
+[core]
+document_output_language = "English"
+```
+
+- **Chat** follows your explicit request, then your personal BMad choice, then a personal preference your tool supplies, then the language you use. Remove your personal key to return control to the tool. BMad ignores shared chat settings.
+- **New documents** follow your request for that document, then your personal override, then the team default. With neither setting they follow the conversation. For a personal override, put the document key in your user file. Remove it to inherit again.
+
+If you use a skill without BMad Core, set your preferences in your own instructions, such as a personal `AGENTS.md` or your tool’s user settings. Keep personal chat preferences out of shared files.
+
+A one-time request leaves both files alone. Changing chat alone preserves your chosen document language. Existing documents keep their language unless you ask for translation. Asking for a translation changes only that document. BMad keeps the conversation in your preferred language. Frontmatter keys at every level, machine values, commands, IDs, quoted evidence and headings read by scripts stay intact.
+
+Ask BMad to show the settings and their sources, or run `uv run _bmad/scripts/resolve_config.py --resolve-languages` from the project. The command shows saved values or fallback rules. Only the live conversation can supply a host preference or one-time request. Use `--check` separately to diagnose invalid settings.
 
 ## Multi-Repo Workspaces, Worktrees, and Layer Stacking
 

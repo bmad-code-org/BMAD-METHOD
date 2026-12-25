@@ -32,6 +32,8 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
 
 ## 2. Dispatch and Supervise Workers
 
+Pass both effective languages and any scoped request to each worker. Keep personal settings out of shared instructions and result files.
+
 Tell workers to return any incidental finding with evidence to the parent. Workers never expand scope or write the deferred log.
 
 - **File-path and VCS-ref handoffs:** Pass only file paths, VCS refs, and brief interfaces (ticket or spec paths, shared research notes, `baseline_revision`, relevant repo guides such as `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/` if present, and exact interfaces from earlier completed items) — never paste accumulated prior-item history into later dispatches.
@@ -102,6 +104,7 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 - **Multi-item sequence or epic:**
   - Before removing any temporary worker worktree, verify its branch is merged and confirm no uncommitted, ignored, or uncopied child result files remain (copy result files out first; never force-remove a dirty worktree). Keep the parent `<stem>-result.md` result file on disk (`bmad-retrospective` reads it alongside child story result files).
   - Verify completed ticket statuses and ID coverage via `tickets.py status` and `tickets.py trace` (when working a BMad ticket tree), confirming each completed ticket has its `<slug>-result.md` result file and `built` status.
+  - {{ document_language_guidance }}
   - Finalize the parent `<stem>-result.md` result file with frontmatter (`status: built` or `blocked` with `blocked_reason`, `interactive`, `review`, optional `review_model`, `baseline_revision`), integration branch, per-item result file links, and `## Review`. Include a roll-up `## Verification & AC Proof` table mapping every parent/epic requirement, invariant, OKR, and `Done when` criterion to a verified child result file row or an executed integration check (mark unrun items `NOT VERIFIED`; drop zero criteria).
 {% if workflow.commit == "local" %}
 {% if workflow.interactive %}
@@ -110,7 +113,7 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
   - Commit any remaining task-scoped integration changes (post-merge review fixes and tracked parent result updates) locally without pushing, confirming no unrelated staged files (skip if `NO_VCS`).
 {% endif %}
 {% endif %}
-  - Close concisely in pragmatic ASD-STE100 prose with the integration branch, clickable parent and per-item result file paths, verification summary, any `Ruling:` entries, any blocked items or unverified risks, and applicable follow-ups.
+  - {{ conversation_language_guidance }} Close concisely with the integration branch, clickable parent and per-item result file paths, verification summary, any `Ruling:` entries, any blocked items or unverified risks, and applicable follow-ups.
 
 {% include "references/follow-ups.md" %}
 {% if not workflow.interactive %}

@@ -1,11 +1,13 @@
 ---
 title: "Upgrading from BMad v6 to v7"
 when: "Retired v6 skills/files & bmad migrate method"
-tags: [v6, v7, migrate, migration, deprecated, retired, sprint-status, epics-md, bmad-spec, bmad-ticket, bmad-quick-dev, bmad-help, bmad-correct-course, document-project]
+tags: [language, v6, v7, migrate, migration, deprecated, retired, sprint-status, epics-md, bmad-spec, bmad-ticket, bmad-quick-dev, bmad-help, bmad-correct-course, document-project]
 related: [method/ticketing-and-epics, method/greenfield-vs-brownfield]
 ---
 
 # Upgrading from BMad v6 to v7
+
+Review legacy languages before cleanup. Only adopt chat settings personally. Keep newer choices when they conflict. After earlier cleanup, recover just the language values from a known migration backup or enter them again in setup.
 
 v7 replaces fragmented v6 files and standalone workflows with the fractal Intent-Spec Tree and specialist agents on `bmad-facilitate`.
 

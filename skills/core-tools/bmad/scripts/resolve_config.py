@@ -2,7 +2,7 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Resolve BMad's central TOML layers, model tiers, capabilities, knowledge sources, and artifact destinations to JSON."""
+"""Resolve BMad's central TOML layers, languages, model tiers, capabilities, knowledge sources, and artifact destinations to JSON."""
 
 import argparse
 import json
@@ -24,6 +24,7 @@ try:
         check_central_config,
         find_bmad_roots,
         find_project_root,
+        language_report,
         merge_layers,
         resolve_artifact_destinations,
         resolve_capabilities,
@@ -194,10 +195,16 @@ def main() -> int:
         action="store_true",
         help="Read only the resolved repo's own _bmad/ root without inheriting an outer workspace root.",
     )
+    parser.add_argument(
+        "--resolve-languages",
+        action="store_true",
+        help="Show stored chat and document preferences, their sources and runtime fallback instructions.",
+    )
     args = parser.parse_args()
 
     if args.check and (
-        args.key
+        args.resolve_languages
+        or args.key
         or args.resolve_models
         or args.resolve_capabilities
         or args.resolve_sources
@@ -235,7 +242,10 @@ def main() -> int:
             report = check_central_config(roots, skill_roots=skill_roots)
             write_json_stdout(report)
             return 0 if report["ok"] else 1
-        layers = central_config_layers_for_roots(roots, require_project=True, skill_roots=skill_roots)
+        language_sources = {}
+        layers = central_config_layers_for_roots(
+            roots, require_project=True, skill_roots=skill_roots, language_sources=language_sources
+        )
         merged = merge_layers(layers)
         resolved_merged = apply_worktree_path_fallbacks(merged, effective_root)
     except (ConfigError, OSError) as error:
@@ -244,6 +254,8 @@ def main() -> int:
 
     try:
         resolved_blocks: dict = {}
+        if args.resolve_languages:
+            resolved_blocks["languages"] = language_report(merged, language_sources)
         if args.resolve_models:
             models = resolve_models(layers, harness=args.harness)
             resolved_blocks["models"] = (

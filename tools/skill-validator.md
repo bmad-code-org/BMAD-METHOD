@@ -63,6 +63,7 @@ Path resolution differs between the last two; see PATH-01.
 | `{{ workflow.key }}`, `{{ agent.key }}`  | `render_skill.py`, at render time                                                          | rendered skills only                                                 |
 | `{{ config.key }}`, `{{ config.a.b.c }}` | `render_skill.py`, at render time                                                          | rendered skills only                                                 |
 | `{{ rendered("file.md") }}`              | `render_skill.py`, at render time                                                          | rendered skills only                                                 |
+| `{{ language_guidance }}`, `{{ document_language_guidance }}`, `{{ conversation_language_guidance }}` | `render_skill.py`, at render time | rendered skills only |
 | `{{ initiative_folder }}`                | `render_skill.py`, at render time                                                          | rendered skills only                                                 |
 | `{{name}}` (no `config.` or `workflow.`) | nothing — survives verbatim into the generated artifact                                    | templates and the artifacts they seed; inside `{% raw %}` in a rendered skill |
 
@@ -84,11 +85,12 @@ Instructions for the full route.
 {% endfor %}
 ```
 
-Templates see six names:
+Templates see seven names:
 
 - `config` — the central config. `config.key` resolves a scalar with that key anywhere in the merged config (equal copies resolve; differing copies or a missing key halt); `config.a.b.c` names an explicit path. `{project-root}` in the value is bound.
 - `workflow` — the effective customization's `[workflow]` table: shipped `customize.toml`, then project and user TOML, then invocation overrides. Each value is validated against the shape of its shipped default. Inserted directly, a string list renders as a Markdown list and a list of lens tables as lens sections, the same output the pre-Jinja2 tokens produced; `{% for %}` iterates either. `{skill-root}` in a value is bound to the generation directory.
 - `agent` — the effective customization's `[agent]` table, through the same layers and validation as `workflow`. Inserted directly, `agent.menu` renders one Markdown bullet per item (`code`, `description`, `prompt` or `skill`), merged by `code`; `{% for %}` iterates it. A skill without an `[agent]` table halts on any `agent.*` reference.
+- `language_guidance` — the shared conversation and document instructions. Use it at entry. The shorter `document_language_guidance` and `conversation_language_guidance` reminders belong beside writes and replies respectively. All three handle missing preferences and track the settings used by a generation. Keep them out of artifact templates.
 - `initiative_folder` — `config.output_folder`, extended by `/<active_initiative>` when `core.active_initiative` is set in the central config: the folder the project's documents and tickets go to. Reaching it keys the generation like a config value.
 - `rendered("file.md")` — the generation path of another rendered source. The target must be a Markdown file in the skill other than `SKILL.md`, which the renderer excludes.
 - `halt(message)` — stops the render with that message, prefixed by the source and line. Use it to reject a customization value the templates cannot act on, such as a misspelled selector.
@@ -289,8 +291,8 @@ Every value reached during the render is part of the generation's identity. Cust
 
 - **Severity:** HIGH
 - **Applies to:** `.md` files whose name contains `template` (case-insensitive)
-- **Rule:** Template files become artifacts (for example plan files) that are committed and used on other machines. `render_skill.py` would replace a `{{ config.key }}`, `{{ workflow.key }}`, `{{ agent.key }}` or `{{ initiative_folder }}` expression with a value from the rendering machine, and every artifact produced from the template would carry it.
-- **Detection:** Regex `\{\{-?\s*(?:(?:config|workflow|agent)\.|initiative_folder\b)[^}]*\}\}` match anywhere in a file whose basename matches `/template/i`.
+- **Rule:** Template files become artifacts (for example plan files) that are committed and used on other machines. `render_skill.py` would replace a `{{ config.key }}`, `{{ workflow.key }}`, `{{ agent.key }}`, `{{ initiative_folder }}` or any of the three language guidance expressions with a value from the rendering machine, and every artifact produced from the template would carry it.
+- **Detection:** Regex `\{\{-?\s*(?:(?:config|workflow|agent)\.|(?:initiative_folder|(?:(?:conversation|document)_)?language_guidance)\b)[^}]*\}\}` match anywhere in a file whose basename matches `/template/i`.
 - **Fix:** Remove the expression. Use single-curly `{var}` if the value should be resolved at runtime by the consumer of the generated artifact, or plain double-curly `{{var}}` if it is a placeholder the consumer fills in.
 
 ---
@@ -303,10 +305,10 @@ Every value reached during the render is part of the generation's identity. Cust
   - `{name}` — a frontmatter variable in the same file, a config key, a runtime variable set during execution, or the path anchors `{project-root}` and `{skill-root}`.
   - `{workflow.key}` — must name a key in the `[workflow]` table of the skill's own `customize.toml`.
   - `{agent.key}` — must name a key in the `[agent]` table of the skill's own `customize.toml`.
-  - `{{ workflow.key }}`, `{{ agent.key }}`, `{{ config.key }}`, `{{ initiative_folder }}`, `{{ rendered("file.md") }}` and `{% %}` tags — only in a rendered skill (one whose SKILL.md invokes `render_skill.py`). In any other skill nothing will render them and they reach the agent verbatim. `workflow.key` and `agent.key` must name a key in the matching table of the skill's own `customize.toml`; a `rendered()` target must name a Markdown file in the skill other than `SKILL.md`, which the renderer excludes from its source set.
+  - `{{ workflow.key }}`, `{{ agent.key }}`, `{{ config.key }}`, `{{ initiative_folder }}`, `{{ language_guidance }}`, `{{ document_language_guidance }}`, `{{ conversation_language_guidance }}`, `{{ rendered("file.md") }}` and `{% %}` tags — only in a rendered skill (one whose SKILL.md invokes `render_skill.py`). In any other skill nothing will render them and they reach the agent verbatim. `workflow.key` and `agent.key` must name a key in the matching table of the skill's own `customize.toml`; a `rendered()` target must name a Markdown file in the skill other than `SKILL.md`, which the renderer excludes from its source set.
 - **Detection:** Collect all tokens in the file and classify them by form. Resolve config keys against `_bmad/config.toml` / module `bmod.toml` keys; resolve `{workflow.*}`, `{agent.*}`, `workflow.*` and `agent.*` expressions against the skill's `customize.toml`. Before flagging a render-time expression, grep the skill's `SKILL.md` for `render_skill.py` — if it is a rendered skill, the expression is legitimate. Flag any token that cannot be traced to a source.
 - **Exceptions:**
-  - Plain double-curly `{{name}}` with **no** `config.`, `workflow.` or `agent.` prefix — an artifact placeholder that survives rendering into the generated document, to be filled in by whoever consumes it (e.g. `{{story_key}}` in a story template). Do not flag these; in a rendered skill they must sit inside `{% raw %}`. `{{ config.key }}`, `{{ workflow.key }}`, `{{ agent.key }}` and `{{ initiative_folder }}` are **not** covered by this exception; they are render-time expressions governed by the rule above and by TPL-01.
+  - Plain double-curly `{{name}}` with **no** `config.`, `workflow.` or `agent.` prefix — an artifact placeholder that survives rendering into the generated document, to be filled in by whoever consumes it (e.g. `{{story_key}}` in a story template). Do not flag these; in a rendered skill they must sit inside `{% raw %}`. `{{ config.key }}`, `{{ workflow.key }}`, `{{ agent.key }}`, `{{ initiative_folder }}` and the three language guidance expressions are **not** covered by this exception; they are render-time expressions governed by the rule above and by TPL-01.
   - Variables inside fenced code blocks that are clearly illustrative examples.
 - **Fix:** Either define the variable in the appropriate `customize.toml` table or frontmatter, or replace the reference with a literal value. If a config key was misspelled, correct the spelling.
 

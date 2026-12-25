@@ -1,11 +1,13 @@
 ---
 title: "Toolsmith Shapes (Skills, Agents, Memory Agents, Modules)"
 when: "Skill/module shapes (plain/agent/memory/rendered)"
-tags: [shapes, plain-skill, agent, memory-agent, rendered, document-template, module, sanctum]
+tags: [language, shapes, plain-skill, agent, memory-agent, rendered, document-template, module, sanctum]
 related: [toolsmith/craft, toolsmith/packaging-and-registration]
 ---
 
 # Toolsmith Shapes
+
+Add `--resolve-languages` to the plain skill’s activation call and follow its guidance before speaking. Leave standalone preferences to the user’s own instructions. Rendered workflows use `language_guidance` at entry, `document_language_guidance` before writing and `conversation_language_guidance` before choices. Test a handoff with different languages. Preserve keys at every depth, machine headings and IDs.
 
 For chat, use `agent.icon` for a person and `workflow.icon` for an activity. Show the speaker first. Keep script results and documents free of chat prefixes.
 

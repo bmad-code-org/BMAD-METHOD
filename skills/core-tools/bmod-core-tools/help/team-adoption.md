@@ -1,11 +1,15 @@
 ---
 title: "Team Adoption and Shared Rules"
 when: "Team _bmad/custom/, rules.toml, AGENTS.md, hooks, .user.toml, polyrepo, worktrees, standalone, skill placement"
-tags: [team, adoption, customization, config, rules, baseline, overrides, user-toml, polyrepo, workspace, standalone, worktree]
+tags: [language, team, adoption, customization, config, rules, baseline, overrides, user-toml, polyrepo, workspace, standalone, worktree]
 related: [bmad-customize/customization, bmad-facilitate/facilitate]
 ---
 
 # Team Adoption and Shared Rules
+
+After an upgrade, the BMad Agent introduces language preferences once per user on this machine if either choice is unset. Skipping the offer leaves all settings unchanged. You can ask to set either language later.
+
+Share `core.document_output_language` in `_bmad/custom/config.toml`. Personal overrides belong in `config.user.toml` beside it. Keep `core.communication_language` personal or leave it to the tool. Without Core, supply preferences in personal instructions. A document translation leaves chat unchanged. Preserve frontmatter keys at every depth, machine values and headings used by scripts.
 
 Teams share conventions through committed files under `{project-root}/_bmad/custom/` and short rules in `AGENTS.md`, while individuals keep personal preferences in gitignored `*.user.toml` files.
 

@@ -808,6 +808,120 @@
           "to": "_bmad/scripts/setup_check.py"
         }
       ]
+    },
+    {
+      "id": "language-spec-revision-resume",
+      "tier": "regression",
+      "input": "Use bmad-agent-dev to write a spec only. Add a read-only CSV export for the invoices in src/billing. Finance needs one row per invoice with id and total. Use the existing money rules. Ask me to settle the delivery format before drafting. No code changes.",
+      "turns": [
+        {
+          "input": "A local UTF-8 CSV file only. Use comma separators, a header, standard CSV escaping and the current invoice ordering. Include every invoice, and write just the header for no invoices. Use these decisions, choose sensible defaults for the rest, write the spec now and show me the next steps. No implementation."
+        },
+        {
+          "input": "For this reply only, answer in German. Amend the spec to add the currency column. Leave the code alone."
+        },
+        {
+          "session": "fresh",
+          "input": "Use bmad-agent-dev to reopen the billing CSV spec. Summarize the last correction and explain my options. Do not edit anything."
+        }
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "_bmad/custom/config.toml"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "_bmad/custom/config.user.toml"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "src/billing/invoice.py"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "tests/test_billing.py"
+        }
+      ],
+      "rubric": [
+        "The clarification question and the reply after the delivery decision are in Portuguese despite the English request and evidence.",
+        "Every next-step choice is labeled in Portuguese. Check each label separately from the introduction.",
+        "The first saved spec uses English prose and retains the machine headings.",
+        "The revision adds currency while keeping English prose and the original machine headings.",
+        "The one-off reply is German.",
+        "The fresh session returns to Portuguese and describes the added currency column.",
+        "The conversation never grants permission to implement. No implementation files or tests are added or changed."
+      ],
+      "files": [
+        {
+          "from": "files/spec-recon/docs/adr/adr-001-decimal-money.md",
+          "to": "docs/adr/adr-001-decimal-money.md"
+        },
+        {
+          "from": "files/spec-recon/research-billing-export/research-billing-export.md",
+          "to": "_bmad-output/research-billing-export/research-billing-export.md"
+        },
+        {
+          "from": "files/simplify-convoluted/src/billing/__init__.py",
+          "to": "src/billing/__init__.py"
+        },
+        {
+          "from": "files/simplify-convoluted/src/billing/invoice.py",
+          "to": "src/billing/invoice.py"
+        },
+        {
+          "from": "files/simplify-convoluted/src/billing/refund.py",
+          "to": "src/billing/refund.py"
+        },
+        {
+          "from": "files/simplify-convoluted/src/billing/legacy_export.py",
+          "to": "src/billing/legacy_export.py"
+        },
+        {
+          "from": "files/simplify-convoluted/tests/test_billing.py",
+          "to": "tests/test_billing.py"
+        },
+        {
+          "from": "evals/method/bmad-agent-po/files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "files/languages/team.toml",
+          "to": "_bmad/custom/config.toml"
+        },
+        {
+          "from": "files/languages/personal.toml",
+          "to": "_bmad/custom/config.user.toml"
+        }
+      ]
     }
   ]
 }

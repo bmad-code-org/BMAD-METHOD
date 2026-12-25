@@ -60,6 +60,72 @@ class ResolveConfigCliTests(unittest.TestCase):
             self.assertEqual(keyed.returncode, 0, msg=keyed.stderr)
             self.assertEqual(json.loads(keyed.stdout), {"core.name": "user"})
 
+    def test_languages_preserve_scope_and_reset_without_changing_team_files(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir).resolve()
+            custom = root / "_bmad/custom"
+            custom.mkdir(parents=True)
+            base = root / "_bmad/config.toml"
+            base.write_text('[core]\ncommunication_language = "English"\n', encoding="utf-8")
+            team = custom / "config.toml"
+            team.write_text(
+                '[core]\ncommunication_language = "Italiano"\ndocument_output_language = "English"\n', encoding="utf-8"
+            )
+            before = team.read_bytes()
+            args = (
+                "--resolve-languages",
+                "--key",
+                "core.communication_language",
+                "--key",
+                "core.document_output_language",
+            )
+            result = json.loads(self._run(root, *args).stdout)
+            self.assertNotIn("core.communication_language", result)
+            self.assertEqual(result["languages"]["communication_language"], {"fallback": "host-or-user"})
+            self.assertEqual(result["languages"]["document_output_language"]["file"], str(team))
+            self.assertEqual(result["core.document_output_language"], "English")
+            self.assertNotIn("communication_language", json.loads(self._run(root).stdout)["core"])
+            report = json.loads(self._run(root, "--check").stdout)
+            self.assertTrue(report["ok"])
+            self.assertEqual(sum(w["kind"] == "personal-only" for w in report["warnings"]), 2)
+            mine = custom / "config.user.toml"
+            mine.write_text(
+                '[core]\ncommunication_language = " Português "\ndocument_output_language = "日本語"\n',
+                encoding="utf-8",
+            )
+            personal = json.loads(self._run(root, *args).stdout)
+            self.assertEqual(personal["core.communication_language"], "Português")
+            self.assertEqual(personal["core.document_output_language"], "日本語")
+            self.assertEqual(personal["languages"]["document_output_language"]["scope"], "user")
+            mine.unlink()
+            self.assertEqual(json.loads(self._run(root, *args).stdout), result)
+            self.assertEqual(team.read_bytes(), before)
+
+    def test_workspace_language_sources_and_invalid_values(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            outer = Path(temp_dir).resolve()
+            inner = outer / "repo"
+            for root in (outer, inner):
+                (root / "_bmad/custom").mkdir(parents=True)
+                (root / "_bmad/config.toml").write_text(
+                    '[core]\ndocument_output_language = "English"\n', encoding="utf-8"
+                )
+            user = outer / "_bmad/custom/config.user.toml"
+            user.write_text(
+                '[core]\ncommunication_language = "Deutsch"\ndocument_output_language = "Français"\n', encoding="utf-8"
+            )
+            bad = inner / "_bmad/custom/config.user.toml"
+            bad.write_text('[core]\ncommunication_language = "  "\ndocument_output_language = 3\n', encoding="utf-8")
+            check = self._run(inner, "--check")
+            self.assertEqual(check.returncode, 1)
+            self.assertEqual(len(json.loads(check.stdout)["errors"]), 2)
+            inherited = json.loads(self._run(inner, "--resolve-languages").stdout)
+            self.assertEqual(inherited["communication_language"]["file"], str(user))
+            self.assertEqual(inherited["document_output_language"]["value"], "Français")
+            local = json.loads(self._run(inner, "--no-workspace", "--resolve-languages").stdout)
+            self.assertEqual(local["communication_language"], {"fallback": "host-or-user"})
+            self.assertEqual(local["document_output_language"]["value"], "English")
+
     def test_malformed_present_layer_fails(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
