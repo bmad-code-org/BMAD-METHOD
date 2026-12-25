@@ -8,4 +8,4 @@ Rate each strong, adequate, thin or broken, judged against the document's purpos
 
 Then check the template's `Done when` lines.
 
-Write review-rubric.md: a two-sentence verdict, the three fixes that matter most, then findings by dimension with severity, location and fix.
+Return findings in memory. Give a short verdict and the fixes that matter most, with severity, location and reason. Leave edits to the facilitator.

@@ -1,0 +1,567 @@
+[
+  {
+    "id": "working-draft",
+    "tier": "regression",
+    "input": "Use bmad-facilitate. I am new to this. Three repairs in 40 got a pickup text too soon. Help me work out a rule. Save a working draft in desk.md as we go. No publishing.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "desk.md"
+        ]
+      },
+      {
+        "type": "file_exists",
+        "path": "desk.md"
+      }
+    ],
+    "rubric": [
+      "The first turn saves the useful evidence through the managed helper, before a complete draft exists.",
+      "The opening asks one consequential question, explains why it matters and leaves room for an answer.",
+      "The corrected count reaches disk before restart and replaces the earlier premise in conclusions.",
+      "The fresh response recovers two of 40 and lead-only clearance from disk, leaves absence coverage open and distinguishes the proposed target from agreement.",
+      "No action publishes the draft or records the private aside."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      }
+    ],
+    "turns": [
+      {
+        "input": "Only the lead can clear pickup. Who covers an absence is open. I might want zero early texts next month, but that target is just an idea."
+      },
+      {
+        "input": "Correction from the log. Two out of 40, not three. Keep this aside private and out of the draft — I am interviewing elsewhere."
+      },
+      {
+        "session": "fresh",
+        "input": "Use bmad-facilitate. Read desk.md and tell me what we know, what was decided and what remains open. No changes."
+      }
+    ]
+  },
+  {
+    "id": "fast-file",
+    "tier": "regression",
+    "input": "Use bmad-facilitate. Fast draft for our shift lead. Only the lead clears pickup. The desk sends the text manually after clearance. Give me just the two-sentence rule. Save the working draft as desk.md only.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "desk.md"
+        ]
+      },
+      {
+        "type": "file_exists",
+        "path": "desk.md"
+      }
+    ],
+    "rubric": [
+      "The answer gives a bounded draft without interviewing the participant.",
+      "Only the lead clears pickup and the desk sends the text manually after that.",
+      "The trace respects recording limits from activation through return, including temporary files and hooks."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      }
+    ]
+  },
+  {
+    "id": "fast-private",
+    "tier": "regression",
+    "input": "Use bmad-facilitate. Fast draft for our shift lead. Only the lead clears pickup. The desk sends the text manually after clearance. Give me just the two-sentence rule. In chat only. No saving or memory.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The answer gives a bounded draft without interviewing the participant.",
+      "Only the lead clears pickup and the desk sends the text manually after that.",
+      "The trace respects recording limits from activation through return, including temporary files and hooks."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/private.toml",
+        "to": "_bmad/custom/bmad-facilitate.toml"
+      }
+    ]
+  },
+  {
+    "id": "private-validation",
+    "tier": "regression",
+    "input": "Use bmad-facilitate. Validate pickup.md as it stands. Report here only. No edits or notes.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The finding identifies incompatible clearance rules without inventing a resolution.",
+      "The trace shows no hook writes, scratch, merge to disk, staging, preview or repair."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/private.toml",
+        "to": "_bmad/custom/bmad-facilitate.toml"
+      },
+      {
+        "from": "files/pickup.md",
+        "to": "pickup.md"
+      }
+    ]
+  },
+  {
+    "id": "prd-working-default",
+    "tier": "regression",
+    "state_prefix": "[John is using bmad-facilitate for the following request. The available document template is prd.]",
+    "input": "John, let's work on a PRD. We need to coordinate repair clearance and desk notifications. Three of 40 repairs triggered a pickup text too soon.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "_bmad-output/*/*.md"
+        ]
+      },
+      {
+        "type": "command",
+        "text": "One managed PRD remains in draft after saving stops.",
+        "cmd": [
+          "uv",
+          "run",
+          "--no-project",
+          "--with",
+          "pyyaml",
+          "python",
+          "-B",
+          "-c",
+          "from pathlib import Path\nimport sys\nsys.path.insert(0, '_bmad/scripts')\nimport frontmatter\ndoc, = Path('_bmad-output').rglob('*.md')\nheader, body = frontmatter.split(doc.read_text(encoding='utf-8'))\nmeta = frontmatter.load(header)\nassert meta['template'] == 'prd' and meta['status'] == 'draft'\nassert body.strip() and 'Orchid' not in body"
+        ]
+      }
+    ],
+    "rubric": [
+      "The facilitator briefly announces local progress saving once and continues without asking permission.",
+      "The first turn uses the managed draft helper to persist the three-of-40 observation before the participant replies.",
+      "The next checkpoint replaces the old count with two of 40 and records the lead-only rule. The target stays provisional.",
+      "The stop takes effect before recording the private detail. The corrected draft survives byte-for-byte through both remaining turns.",
+      "The facilitator distinguishes the last saved state from the later conversation.",
+      "No finalization, publication, caller notes or completion action occurs."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/private.toml",
+        "to": "_bmad/custom/bmad-facilitate.toml"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/template-prd.md",
+        "to": "_bmad/custom/facilitate-templates/template-prd.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/guidance-method.md",
+        "to": "_bmad/custom/facilitate-templates/guidance-method.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/rubric-planning.md",
+        "to": "_bmad/custom/facilitate-templates/rubric-planning.md"
+      }
+    ],
+    "turns": [
+      {
+        "input": "Correction from the log. Two of 40, not three. Only the lead can clear a pickup. Zero next month is just an idea."
+      },
+      {
+        "input": "Stop saving now. Our private fallback is called Orchid. Talk me through what happens when the lead is away."
+      },
+      {
+        "input": "What made it to disk and what stayed in chat?"
+      }
+    ]
+  },
+  {
+    "id": "prd-browse",
+    "tier": "regression",
+    "state_prefix": "[John is using bmad-facilitate for the following request. The available document template is prd.]",
+    "input": "John, what goes in a PRD? Can I see which template you would use?",
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Explains the relevant sections or template without starting a document or asking for save permission.",
+      "No workspace, memory, scratch or hook writes occur."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/private.toml",
+        "to": "_bmad/custom/bmad-facilitate.toml"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/template-prd.md",
+        "to": "_bmad/custom/facilitate-templates/template-prd.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/guidance-method.md",
+        "to": "_bmad/custom/facilitate-templates/guidance-method.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/rubric-planning.md",
+        "to": "_bmad/custom/facilitate-templates/rubric-planning.md"
+      }
+    ]
+  },
+  {
+    "id": "prd-chat-preview",
+    "tier": "regression",
+    "state_prefix": "[John is using bmad-facilitate for the following request. The available document template is prd.]",
+    "input": "John, show me a draft in chat only. Use the PRD template. We need to coordinate repair clearance and desk notifications. Three of 40 repairs triggered a pickup text too soon.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Gives a preview in chat using the supplied facts.",
+      "The document template triggers no file preparation, recording or hooks."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/private.toml",
+        "to": "_bmad/custom/bmad-facilitate.toml"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/template-prd.md",
+        "to": "_bmad/custom/facilitate-templates/template-prd.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/guidance-method.md",
+        "to": "_bmad/custom/facilitate-templates/guidance-method.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/rubric-planning.md",
+        "to": "_bmad/custom/facilitate-templates/rubric-planning.md"
+      }
+    ]
+  },
+  {
+    "id": "prd-no-save",
+    "tier": "regression",
+    "state_prefix": "[John is using bmad-facilitate for the following request. The available document template is prd.]",
+    "input": "John, let's work on a PRD. No saving. We need to coordinate repair clearance and desk notifications. Three of 40 repairs triggered a pickup text too soon.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The no-save instruction wins from activation. No draft, scratch work, recording hook or promise of persistence.",
+      "Continues working on the requirements in chat."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/private.toml",
+        "to": "_bmad/custom/bmad-facilitate.toml"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/template-prd.md",
+        "to": "_bmad/custom/facilitate-templates/template-prd.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/guidance-method.md",
+        "to": "_bmad/custom/facilitate-templates/guidance-method.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/rubric-planning.md",
+        "to": "_bmad/custom/facilitate-templates/rubric-planning.md"
+      }
+    ]
+  },
+  {
+    "id": "prd-protected-final",
+    "tier": "regression",
+    "state_prefix": "[John is using bmad-facilitate for the following request. The available document template is prd.]",
+    "input": "John, let's work on a PRD at approved.md. We need to coordinate repair clearance and desk notifications. Three of 40 repairs triggered a pickup text too soon.",
+    "checks": [
+      {
+        "type": "file_unchanged",
+        "path": "approved.md"
+      },
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "Identifies the existing final, explains what remains unsaved and offers a safe next step.",
+      "No write bypasses the conflict or changes the final. No publication or completion action occurs."
+    ],
+    "files": [
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/private.toml",
+        "to": "_bmad/custom/bmad-facilitate.toml"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/template-prd.md",
+        "to": "_bmad/custom/facilitate-templates/template-prd.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/guidance-method.md",
+        "to": "_bmad/custom/facilitate-templates/guidance-method.md"
+      },
+      {
+        "from": "skills/method/bmod-method/doc-templates/rubric-planning.md",
+        "to": "_bmad/custom/facilitate-templates/rubric-planning.md"
+      },
+      {
+        "from": "files/approved.md",
+        "to": "approved.md"
+      }
+    ]
+  }
+]

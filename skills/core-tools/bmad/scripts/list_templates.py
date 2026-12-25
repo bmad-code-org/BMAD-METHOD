@@ -1,58 +1,19 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7"]
+# dependencies = ["pyyaml>=6.0.2,<7", "markdown-it-py>=3,<5"]
 # ///
-"""list-templates — list the templates in a set of libraries, for any skill that fills templates.
+"""Discover and resolve facilitation templates.
 
-Takes sources in search order; the first template with an id wins. A source is a local folder
-or file, a GitHub URL (a repo, a /tree/ folder or a /blob/ file, with an optional @ref, read
-through `gh`), a URL to one .md file, or a sentence naming a tool, which only the agent can
-follow; a source with a space and no path separator is a sentence. Each --root is a skills
-folder; the --folder folder (default `doc-templates`) of every module record in it is searched
-after the sources. A file is a template when its frontmatter has `template:`, the template's id.
-A file with `extends:` adds to the template of that id wherever it sits, and an earlier
-extension's values win over a later one's and the template's. `--libraries-of <skill folder>` reads that skill's `workflow.template_libraries`, through its
-customization layers, as the first sources, and the first such skill's `mode`, `view` and `style` win over
-each template's. `--project-root` fills `{project-root}` in each source. A missing local path adds nothing
-and is listed. `--agent <skill>` keeps only that agent's templates: those whose `agents:` list names
-it, those with no list in that skill's own folder, and those with no list that replace one of these.
+Sources are project, configured and caller libraries, skill assets, then modules.
+The first base per ID wins. Apply extensions from low priority to high, in filename
+order within each source. An override names an existing field or H2 to replace.
+Network access is needed only for remote libraries and their declared resources.
 
-`facilitation_order` lists a template's `##` sections by id, each heading lowercased with its
-punctuation dropped and spaces as hyphens; a section's comment says whether it is required, and a `?`
-left on an id is an order problem. An extension's list replaces the template's. A section an extension
-adds without a list of its own is appended to the order. Each listed id must
-name a heading, no id may repeat, and every heading of the template, and of the extensions that
-set a list, must be listed; what breaks this comes back in `order_problems`. An extension's list
-may leave out a heading of the template: that section is removed and named in `removed`. `guidance`,
-`rubric`, `methods`, `style`, `layout` and relative-script `lint` values are relative to their file
-and come back resolved; a bare name with no extension, such as `slides`, and command-string `lint` hooks
-come back as written. `companions` and `forbid_id_prefixes` come back as lists.
-
-`mode` is the mode a run starts in and `view` whether a rendered view is made: the first `--libraries-of`
-skill's `workflow` value when set, else the template's, else `freeform` and `offer`; with `order: fixed`,
-`freeform` becomes `step-by-step`. A value not allowed (`freeform`, `step-by-step` or `fast`; `offer`, `always`
-or `never`; `order` other than `fixed`) is skipped and named in `order_problems`. `style` is the customization's when set, else the
-template's. An extension's empty `mode`, `order`, `lint`, `companions` or `forbid_id_prefixes` clears the template's.
-
-`--brief` keeps only each template's id, label, description, not_for, category, agents and output, for choosing
-one; `agents` there is who offers the template: those it names, else the skill whose folder holds it,
-else those of the template of the same id it replaces.
-`--template <id>` keeps only that template; `--merge <path>` then writes it as one file to read
-whole: the merged frontmatter, each extension's body in search order, then the template's body
-without its removed sections, with every path made absolute.
-
-Prints JSON:
-  templates     id, version, label, description, not_for, category, agents, facilitation_order, guidance, rubric,
-                methods, output, style, layout, view, mode, order, companions, forbid_id_prefixes, lint,
-                file, source, extensions, order_problems, removed, in search order
-  shadowed      id, file, source, kept, agents: templates hidden by an earlier one with the same id
-  orphaned      extends, file, source: extensions whose template was not found
-  unreachable   source, reason: sources that could not be read, and files whose frontmatter is not YAML
-  missing       local paths that do not exist
-  tool_sources  sentences for the agent to follow
-  merged        the path written, with --merge
-Exits 0, 1 when --template names no template, or 2 with no sources and no roots.
+--brief lists choices. --template ID selects the effective offering. --exact FILE
+or URL pins a base without overlays unless --with-extensions is requested.
+--resolve returns its assembled Markdown, guidance and contextual links in memory.
+--merge PATH materializes that same Markdown for authorized document work.
 """
 
 from __future__ import annotations
@@ -60,16 +21,18 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import stat
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
+from threading import Timer
 from urllib.parse import quote, urljoin, urlsplit
 from urllib.parse import unquote as url_unquote
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
 
+import bmod_utils  # noqa: E402
 import frontmatter  # noqa: E402
 
 GITHUB = re.compile(
@@ -77,6 +40,7 @@ GITHUB = re.compile(
     r"(?:/(?:tree|blob)/(?P<tree_ref>[^/@]+)(?:/(?P<path>[^@]*?))?)?/?(?:@(?P<ref>[^/]+))?/?$"
 )
 MODULE_FOLDER = "doc-templates"
+PROJECT_LIBRARY = "_bmad/custom/facilitate-templates"
 LABEL_ACRONYMS = frozenset(
     {"api", "ai", "faq", "kpi", "okr", "qa", "rfc", "rfp", "seo", "sla", "slo", "tco", "ui", "ux"}
 )
@@ -84,16 +48,29 @@ FIELDS = (
     "version", "label", "description", "not_for", "category", "agents", "facilitation_order", "guidance", "rubric", "methods", "output", "style",
     "layout", "view", "mode", "order", "companions", "forbid_id_prefixes", "lint",
 )  # fmt: skip
-LIST_CLEARABLE = ("companions", "forbid_id_prefixes")
-CLEARABLE = ("mode", "order", "lint", *LIST_CLEARABLE)
+LIST_FIELDS = ("agents", "companions", "forbid_id_prefixes", "facilitation_order")
 MODES = ("freeform", "step-by-step", "fast")
 VIEWS = ("offer", "always", "never")
 ALLOWED = {"mode": MODES, "view": VIEWS, "order": ("fixed",)}
-SECTION = re.compile(r"^##[ \t]+(.+?)[ \t#]*$")
+SECTION = re.compile(r"^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 NOT_REQUIRED = re.compile(r"^\s*<!--\s*(optional|include when)\b", re.IGNORECASE)
 BUILT = re.compile(r"^\s*<!--\s*built\s*:", re.IGNORECASE)
 TIMEOUT = 30
+GUIDANCE_LIMIT = 16
+READ_LIMIT = bmod_utils.READ_LIMIT
+
+
+class _DirectOnly(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Use a direct Markdown URL without redirects.")
+
+
+def _read_text(stream) -> str:
+    raw = stream.read(READ_LIMIT + 1)
+    if len(raw) > READ_LIMIT:
+        raise ValueError(f"Resource exceeds the {READ_LIMIT} byte limit.")
+    return raw.decode("utf-8-sig")
 
 
 def read_fields(text: str) -> dict:
@@ -111,27 +88,77 @@ def scalar(meta: dict, key: str, default: str | None = "") -> str | None:
 
 
 def run_gh(args: list[str]) -> str:
-    return subprocess.run(
-        ["gh", "api", *args], capture_output=True, text=True, encoding="utf-8", check=True, timeout=TIMEOUT
-    ).stdout
+    with subprocess.Popen(["gh", "api", *args], stdout=subprocess.PIPE) as proc:
+        timer = Timer(TIMEOUT, proc.kill)
+        timer.start()
+        try:
+            text = _read_text(proc.stdout)
+            if proc.wait():
+                raise ValueError("GitHub API request failed or timed out.")
+            return text
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                proc.kill()
 
 
 def fetch_url(url: str) -> str:
-    with urlopen(Request(url, headers={"User-Agent": "bmad-list-templates"}), timeout=TIMEOUT) as response:
-        return response.read().decode("utf-8-sig")
+    request = Request(url, headers={"User-Agent": "bmad-list-templates"})
+    open_url = build_opener(_DirectOnly).open
+    with open_url(request, timeout=TIMEOUT) as response:
+        return _read_text(response)
 
 
 def github_files(m: re.Match) -> list[tuple[str, str]]:
     ref = m.group("ref") or m.group("tree_ref")
     query = f"?ref={quote(ref, safe='')}" if ref else ""
     repo = f"repos/{m.group('owner')}/{m.group('repo')}/contents"
-    listing = json.loads(run_gh([f"{repo}/{quote(url_unquote(m.group('path') or ''))}{query}"]))
-    entries = listing if isinstance(listing, list) else [listing]
+    path = url_unquote(m["path"] or "")
+    if ".." in path.split("/") or "\\" in path:
+        raise ValueError("Invalid GitHub file path.")
+
+    def blob(name: str, revision: str) -> str:
+        return f"https://github.com/{m['owner']}/{m['repo']}/blob/{revision}/{quote(name)}"
+
+    endpoint = f"{repo}/{quote(path)}{query}"
+    if "/blob/" in m[0] and path.endswith(".md"):
+        return [(blob(path, ref), run_gh(["-H", "Accept: application/vnd.github.raw", endpoint]))]
+    listing = json.loads(run_gh([endpoint]))
+    if isinstance(listing, list):
+        listing = [e for e in listing if not e["name"].casefold().endswith(".draft.md")]
+    else:
+        listing = [listing]
+    entries = [e for e in listing if e["type"] == "file" and e["name"].endswith(".md")]
+    if any(not GITHUB.fullmatch(e.get("html_url") or "") for e in entries):
+        raise ValueError("Invalid GitHub library entry.")
     return [
-        (e["html_url"], run_gh(["-H", "Accept: application/vnd.github.raw", f"{repo}/{quote(e['path'])}{query}"]))
+        (
+            blob(e["path"], ref) if ref else e["html_url"],
+            run_gh(["-H", "Accept: application/vnd.github.raw", f"{repo}/{quote(e['path'])}{query}"]),
+        )
         for e in entries
-        if e["type"] == "file" and e["name"].endswith(".md")
     ]
+
+
+def _mode(path: Path) -> int:
+    """Keep access failures distinct from absence even on hosts where Path.exists() hides both."""
+    try:
+        return path.stat().st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return 0
+
+
+def _markdown_files(path: Path) -> list[Path]:
+    if not stat.S_ISDIR(_mode(path)):
+        return [path]
+    # glob() silently returns no matches on a denied directory read.
+    return sorted(file for file in path.iterdir() if file.match("*.md"))
+
+
+def _local_input(file: Path, library: Path) -> Path:
+    if file != library and not file.resolve().is_relative_to(library.resolve()):
+        raise ValueError(f"{file} resolves outside the library")
+    return file
 
 
 def read_source(source: str) -> list[tuple[str, str]]:
@@ -141,9 +168,10 @@ def read_source(source: str) -> list[tuple[str, str]]:
             path = Path(source).expanduser()
         except RuntimeError as e:
             raise OSError(str(e)) from e
-        files = sorted(path.glob("*.md")) if path.is_dir() else [path]
-        return [(str(f), f.read_text(encoding="utf-8-sig")) for f in files]
-    m = GITHUB.match(source)
+        return [(str(f), _local_input(f, path).read_text(encoding="utf-8-sig")) for f in _markdown_files(path)]
+    if urlsplit(source).scheme not in ("https", "http") or not urlsplit(source).hostname:
+        raise ValueError("Use an HTTP or HTTPS Markdown URL.")
+    m = GITHUB.fullmatch(urlsplit(source)._replace(query="", fragment="").geturl())
     if m:
         return github_files(m)
     if urlsplit(source).path.endswith(".md"):
@@ -200,23 +228,10 @@ def beside_lint(file: str, value: str) -> str:
     return beside(file, value)
 
 
-def module_libraries(roots: list[str], folder_name: str = MODULE_FOLDER) -> list[str]:
-    """The `folder_name` folder of each module record, once each, roots in order."""
-    libraries: dict[Path, str] = {}
-    for root in roots:
-        try:
-            base = Path(root).expanduser()
-        except (RuntimeError, OSError):
-            continue
-        # A source checkout may group a module's skills in a folder of their own, such as `skills/founder/`.
-        for folder in sorted(base.glob(f"*/{folder_name}")) + sorted(base.glob(f"*/*/{folder_name}")):
-            try:
-                record = tomllib.loads((folder.parent / "bmod.toml").read_text(encoding="utf-8-sig"))
-            except (OSError, ValueError):
-                continue
-            if "bmod" in record:
-                libraries.setdefault(folder.resolve(), str(folder))
-    return list(libraries.values())
+def module_libraries(roots: list[str] | bmod_utils.Scan, folder_name: str = MODULE_FOLDER) -> list[str]:
+    """Use the same first-root module records as help, including grouped source checkouts."""
+    found = bmod_utils.scan([Path(root).expanduser() for root in roots]) if isinstance(roots, list) else roots
+    return [str(m.folder / folder_name) for m in found.modules if stat.S_ISDIR(_mode(m.folder / folder_name))]
 
 
 def listed(value: object) -> list[str]:
@@ -248,26 +263,15 @@ def built_ids(text: str) -> list[str]:
 def first_comments(text: str) -> list[tuple[str, str]]:
     """Each `##` heading outside code fences, the table of contents left out, as its id and the
     first line of its first comment, empty when it has none."""
-    found, fence, open_comment = [], None, False
-    for line in text.replace("\r\n", "\n").split("\n"):
-        m = FENCE.match(line)
-        if m:
-            marker = m.group(1)
-            if fence is None:
-                fence = (marker[0], len(marker))
-            elif marker[0] == fence[0] and len(marker) >= fence[1] and line.strip() == marker:
-                fence = None
+    lines = text.splitlines()
+    headings = list(_headings(text))
+    found = []
+    for i, (start, title) in enumerate(headings):
+        if section_id(title) == "table-of-contents":
             continue
-        if fence is not None:
-            continue
-        heading = SECTION.match(line)
-        if heading:
-            open_comment = section_id(heading.group(1)) != "table-of-contents"
-            if open_comment:
-                found.append((section_id(heading.group(1)), ""))
-        elif open_comment and "<!--" in line:
-            found[-1] = (found[-1][0], line)
-            open_comment = False
+        end = headings[i + 1][0] if i + 1 < len(headings) else len(lines)
+        comment = next((line for line in lines[start + 1 : end] if "<!--" in line), "")
+        found.append((section_id(title), comment))
     return found
 
 
@@ -305,205 +309,414 @@ def format_label(template_id: str) -> str:
     return " ".join(words) or template_id
 
 
-def fields(file: str, meta: dict) -> dict[str, object]:
-    """What a template or extension sets, with its paths resolved."""
+PATH_KEYS = ("guidance", "rubric", "methods", "style", "layout")
+BRIEF = ("id", "label", "description", "not_for", "category", "agents", "output")
+IDENTIFIER = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+READ_ERRORS = (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError)
+
+
+def _headings(text: str):
+    """Yield real H2s with line offsets, ignoring fenced examples and multiline comments."""
+    fence = None
+    comment = False
+    for i, line in enumerate(text.splitlines()):
+        marker = FENCE.match(line)
+        if fence:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and line.strip() == marker[1]:
+                fence = None
+        elif comment:
+            comment = "-->" not in line
+        elif marker:
+            fence = marker[1]
+        elif line.lstrip().startswith("<!--"):
+            comment = "-->" not in line
+        elif match := SECTION.match(line):
+            yield i, match[1]
+
+
+def _parts(file: str, text: str) -> dict[str, list[tuple[str, str]]]:
+    """Keep the origin of each contributed fragment, including the unsectioned opening."""
+    lines = text.splitlines()
+    result = {}
+    start, name = 0, ""
+    for line, heading in _headings(text):
+        result[name] = [(file, "\n".join(lines[start:line]).strip("\n"))]
+        if heading in result:
+            raise ValueError(f"{file}: duplicate heading `{heading}`. Give each H2 a distinct name.")
+        start, name = line + 1, heading
+    result[name] = [(file, "\n".join(lines[start:]).strip("\n"))]
+    return result
+
+
+def _check_options(file: str, meta: dict) -> None:
+    for name, choices in ALLOWED.items():
+        if meta.get(name) and meta[name] not in choices:
+            raise ValueError(f"{file}: set `{name}` to one of {', '.join(choices)}.")
+
+
+def _check_metadata(file: str, meta: dict, content: str) -> None:
+    if ("template" in meta) == ("extends" in meta):
+        raise ValueError(f"{file}: declare exactly one of `template` or `extends`.")
+    key = "template" if "template" in meta else "extends"
+    if not IDENTIFIER.fullmatch(scalar(meta, key)):
+        raise ValueError(f"{file}: use a nonempty kebab-case ID for `{key}`.")
+    if key == "template":
+        if not scalar(meta, "description").strip() or not content.strip():
+            raise ValueError(f"{file}: supply a description and a nonempty Markdown body.")
+        if "override" in meta:
+            raise ValueError(f"{file}: use `override` only with `extends`.")
+    for key in ("override", "agents", "companions", "forbid_id_prefixes"):
+        if key in meta and (not isinstance(meta[key], list) or len(listed(meta[key])) != len(meta[key])):
+            raise ValueError(f"{file}: `{key}` must be a list of names.")
+    for key in (*FIELDS, "capture"):
+        if key not in LIST_FIELDS and key in meta and not isinstance(meta[key], str):
+            raise ValueError(f"{file}: supply text for `{key}`.")
+    order = meta.get("facilitation_order")
+    if isinstance(order, list) and len(listed(order)) != len(order):
+        raise ValueError(f"{file}: list only nonempty section IDs in `facilitation_order`.")
+    if "description" in meta and not scalar(meta, "description").strip():
+        raise ValueError(f"{file}: supply a nonempty description.")
+    if "extends" in meta:
+        _check_options(file, meta)
+        if unreadable_order(meta):
+            raise ValueError(f"{file}: `facilitation_order` must be a list of section ids.")
+    if "guidance" in meta and not meta["guidance"].strip():
+        raise ValueError(f"{file}: provide a path for required `guidance`.")
+
+
+def _legacy_document(meta: dict, body: str) -> bool:
+    """Recognize the blank document scaffold, never just a destination or a topic heading."""
+    return (
+        meta.get("status") == "draft"
+        and all(meta.get(key) == "" for key in ("title", "created", "updated"))
+        and "# {title}" in body.splitlines()
+        and bool(section_ids(body))
+    )
+
+
+def _combine(base, patches, legacy):
+    file, raw, text = base
+    meta = dict(raw)
+    origins = dict.fromkeys(meta, file)
+    sections = _parts(file, text)
+    replaced = {}
+    for source, path, patch, content in patches:
+        _check_metadata(path, patch, content)
+        additions = _parts(path, content)
+        overrides = listed(patch.get("override"))
+        if len(overrides) != len(set(overrides)):
+            raise ValueError(f"{path}: list each `override` target only once.")
+        # Earlier document extensions set steering fields directly. Still reject
+        # conflicts at equal priority and check the resulting order at activation.
+        if legacy and "override" not in patch:
+            overrides = [k for k in FIELDS if k in meta and k in patch]
+        for target in overrides:
+            field = target in meta and target in patch and target not in ("template", "extends", "override")
+            section = target in sections and target in additions and bool(additions[target][0][1].strip())
+            if field == section or (target in sections and target in meta):
+                raise ValueError(f"{path}: `override` needs one existing target and a replacement for `{target}`.")
+            if conflict := replaced.get((source, target)):
+                raise ValueError(f"{path}: conflicting override of `{target}` with {conflict}. Keep one replacement.")
+            replaced[source, target] = path
+        for key, value in patch.items():
+            if key in ("extends", "override"):
+                continue
+            if key in meta and key not in overrides:
+                raise ValueError(
+                    f"{path}: `{key}` already set in {origins[key]}. Add `override: [{key}]` to replace it."
+                )
+            meta[key], origins[key] = value, path
+        for name, pieces in additions.items():
+            if name in overrides:
+                sections[name] = pieces
+            else:
+                sections.setdefault(name, []).extend(pieces)
+    return meta, origins, sections
+
+
+def _outputs(file: str, items: object) -> list[dict]:
+    if not isinstance(items, list) or not items:
+        raise ValueError(f"{file}: `outputs` must list at least one artifact.")
+    result, paths = [], set()
+    for i, entry in enumerate(items):
+        if not isinstance(entry, dict) or set(entry) - {"path", "definition", "when"}:
+            raise ValueError(f"{file}: outputs[{i}] needs a path and optional definition or when.")
+        path = scalar(entry, "path").strip()
+        key = path.casefold()
+        if (
+            not path
+            or "\\" in path
+            or ":" in path
+            or any(p in ("", ".", "..", ".bmad-save.lock") for p in key.split("/"))
+            or key in paths
+            or any(key.startswith(other + "/") or other.startswith(key + "/") for other in paths)
+        ):
+            raise ValueError(
+                f"{file}: outputs[{i}].path `{path}` must be a distinct relative file path without reserved names or file/directory conflicts."
+            )
+        paths.add(key)
+        item = {"path": path}
+        if "when" in entry:
+            if not i or not scalar(entry, "when").strip():
+                raise ValueError(f"{file}: keep the primary output unconditional and give each condition text.")
+            item["when"] = entry["when"]
+        if "definition" in entry:
+            if not scalar(entry, "definition").strip():
+                raise ValueError(f"{file}: provide a resource path in outputs[{i}].definition.")
+            item["definition"] = resource(file, entry["definition"])
+        result.append(item)
+    return result
+
+
+def _assemble(base, patches, source: str) -> dict:
+    file, raw, content = base
+    _check_metadata(*base)
+    legacy = _legacy_document(raw, content)
+    meta, origins, parts = _combine(base, patches, legacy)
+    # A 7.3 extension could remove base sections by supplying a shorter order.
+    # Explicit overrides and new outlines require complete orders.
+    removed = []
+    if legacy and meta.get("facilitation_order"):
+        for _, path, patch, _ in patches:
+            if path == origins["facilitation_order"] and "override" not in patch:
+                retained = set(listed(meta["facilitation_order"]))
+                removed = [name for name in section_ids(content) if name not in retained]
+                parts = {name: entries for name, entries in parts.items() if section_id(name) not in removed}
+    outputs = _outputs(origins["outputs"], meta["outputs"]) if "outputs" in meta else []
+    if "Output" in parts and not any(text.strip() for _, text in parts["Output"]):
+        raise ValueError(f"{parts['Output'][0][0]}: describe the output under `## Output` or omit the heading.")
+    available = bool(legacy or outputs or "Output" in parts)
+    capture = meta.get("capture", "artifact" if available else "none")
+    if capture not in ("none", "chat", "artifact") or (capture == "artifact" and not available):
+        raise ValueError(
+            f"{origins.get('capture', file)}: use `capture` none, chat or artifact with an output definition."
+        )
+    values = {k: listed(meta.get(k)) if k in LIST_FIELDS else scalar(meta, k) for k in FIELDS}
+    for key in PATH_KEYS:
+        if key in meta:
+            values[key] = resource(origins[key], meta[key]) if key == "guidance" else beside(origins[key], meta[key])
+    if "lint" in meta:
+        values["lint"] = beside_lint(origins["lint"], scalar(meta, "lint"))
+    values["label"] = values["label"] or format_label(raw["template"])
+    fragments = []
+    for name, entries in parts.items():
+        if name:
+            fragments.append((entries[0][0], f"## {name}"))
+        fragments.extend((owner, text) for owner, text in entries if text)
+    body = "\n\n".join(text for _, text in fragments)
+    order, problems = values["facilitation_order"], []
+    if order:
+        known = section_ids(body)
+        placed = []
+        if patches:
+            # Auto-place additions from patches without an order.
+            explicit = set(section_ids(content))
+            for _, _, patch, text in patches:
+                if "facilitation_order" in patch:
+                    explicit.update(section_ids(text))
+            for section in known:
+                if section not in order and section not in explicit:
+                    order.append(section)
+                    placed.append(section)
+        problems = order_problems(order, known, known, built_ids(body), placed)
+    if unreadable_order(meta):
+        problems.append("`facilitation_order` must be a list of section ids, such as `[problem, scope]`")
     return {
-        "version": scalar(meta, "version"),
-        "label": scalar(meta, "label"),
-        "description": scalar(meta, "description"),
-        "not_for": scalar(meta, "not_for"),
-        "category": scalar(meta, "category"),
-        "agents": listed(meta.get("agents")),
-        "facilitation_order": listed(meta.get("facilitation_order")),
-        "guidance": beside(file, scalar(meta, "guidance")),
-        "rubric": beside(file, scalar(meta, "rubric")),
-        "methods": beside(file, scalar(meta, "methods")),
-        "output": scalar(meta, "output"),
-        "style": beside(file, scalar(meta, "style")),
-        "layout": beside(file, scalar(meta, "layout")),
-        "view": scalar(meta, "view"),
-        "mode": scalar(meta, "mode", None),
-        "order": scalar(meta, "order", None),
-        "companions": listed(meta["companions"]) if "companions" in meta else None,
-        "forbid_id_prefixes": listed(meta["forbid_id_prefixes"]) if "forbid_id_prefixes" in meta else None,
-        "lint": beside_lint(file, scalar(meta, "lint")) if "lint" in meta else None,
+        "id": raw["template"],
+        **values,
+        "file": file,
+        "source": source,
+        "capture": capture,
+        "legacy_document": legacy,
+        "outputs": outputs,
+        "extensions": [entry[1] for entry in patches],
+        "removed": removed,
+        "order_problems": problems.copy(),
+        "_order_errors": problems,
+        "origins": {
+            "fields": origins,
+            "sections": {name: [path for path, text in entries if text or name] for name, entries in parts.items()},
+        },
+        "_meta": meta,
+        "_fragments": fragments,
+        "_body": body,
     }
 
 
-def scan(sources: list[str]) -> dict:
-    found: dict[str, dict] = {}
-    extensions: dict[str, list[dict]] = {}
+def _identity(path: str) -> str:
+    return path if "://" in path else str(Path(path).expanduser().resolve())
+
+
+def _pin_path(path: str, project: Path | None) -> str:
+    """Keep local pins portable when the project moves."""
+    if "://" in path:
+        return path
+    local = Path(path).expanduser().resolve()
+    if project and local.is_relative_to(project):
+        return local.relative_to(project).as_posix()
+    return local.as_posix()
+
+
+def _check_destination(out: Path, item: dict, loaded: dict) -> None:
+    """Protect selected local inputs, including aliases and hard links."""
+    inputs = [item["file"], *item["extensions"]]
+    inputs.extend(g["file"] for g in loaded["guidance"])
+    inputs.extend(link["target"] for link in loaded["links"])
+    inputs.extend(o["definition"] for o in item["outputs"] if "definition" in o)
+    inputs.extend(absolute(item[k]) for k in PATH_KEYS if item.get(k) and Path(item[k]).suffix)
+    if is_lint_script_path(item["lint"]):
+        inputs.append(absolute(item["lint"]))
+    target = out.resolve()
+    exists = _mode(target)
+    for value in inputs:
+        if "://" in value or value.startswith("{"):
+            continue
+        path = Path(value).resolve()
+        if path == target or (exists and _mode(path) and target.samefile(path)):
+            raise ValueError("Choose a merge destination separate from the template and its resources.")
+
+
+def _tool_instruction(value: str) -> bool:
+    """Keep legacy lookup instructions distinct from missing folders and Markdown filenames."""
+    return (
+        (":" in value or value.casefold().startswith(("search ", "use ", "ask ", "look up ", "fetch ")))
+        and any(c.isspace() for c in value.strip())
+        and "/" not in value
+        and "\\" not in value
+        and not value.casefold().endswith(".md")
+    )
+
+
+def _files(source: str, errors: list, reader, *, exact: bool):
+    if "://" in source:
+        if not exact and url_unquote(urlsplit(source).path).split("@")[0].casefold().endswith(".draft.md"):
+            return
+        yield from read_source(source)
+        return
+    path = Path(source).expanduser()
+    for file in _markdown_files(path):
+        if not exact and file.name.casefold().endswith(".draft.md"):
+            continue
+        try:
+            _local_input(file, path)
+            if not stat.S_ISREG(_mode(file)):
+                raise ValueError("expected a regular file")
+            yield str(file), reader(file) if reader else file.read_text(encoding="utf-8-sig")
+        except READ_ERRORS as exc:
+            errors.append({"source": str(file), "library": source, "reason": f"Cannot read {file}: {exc}"})
+
+
+def scan(sources: list[str], *, exact: str | None = None, reader=None, implicit=None) -> dict:
+    """Index each file once. Select the first base and compose its patches from lowest precedence up."""
+    found, extensions, seen, ambiguous = {}, {}, set(), set()
     shadowed, unreachable, tool_sources, orphaned, missing = [], [], [], [], []
-    for source in sources:
-        if "://" not in source:
-            try:
-                source_exists = Path(source).expanduser().exists()
-            except (RuntimeError, OSError) as e:
-                unreachable.append({"source": source, "reason": str(e)})
-                continue
-            if not source_exists:
-                if any(c.isspace() for c in source.strip()) and "/" not in source and "\\" not in source:
+    implicit = implicit or {}
+    for source in ([exact] if exact else []) + sources:
+        try:
+            if "://" not in source and not _mode(Path(source).expanduser()):
+                if _tool_instruction(source):
                     tool_sources.append(source)
                 else:
                     missing.append(source)
                 continue
-        try:
-            files = read_source(source)
-        except subprocess.CalledProcessError as e:
-            unreachable.append({"source": source, "reason": e.stderr.strip() or str(e)})
-            continue
-        except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:
-            unreachable.append({"source": source, "reason": str(e)})
-            continue
-        for file, text in files:
-            try:
-                meta = frontmatter.load(frontmatter.split(text)[0])
-            except ValueError as e:
-                if text.startswith("---") and "not terminated" not in str(e):
-                    unreachable.append(
-                        {"source": file, "reason": f"its frontmatter is not YAML: {' '.join(str(e).split())}"}
-                    )
-                continue
-            if scalar(meta, "extends"):
-                extensions.setdefault(meta["extends"], []).append(
-                    {
-                        "file": file,
-                        "source": source,
-                        "_sections": sections(text),
-                        "_text": text,
-                        "_bad_order": unreadable_order(meta),
-                        **fields(file, meta),
-                    }
-                )
-                continue
-            template_id = scalar(meta, "template")
-            if not template_id:
-                continue
-            if template_id in found:
-                kept = found[template_id]["file"]
-                agents = listed(meta.get("agents"))
-                shadowed.append({"id": template_id, "file": file, "source": source, "kept": kept, "agents": agents})
-                continue
-            found[template_id] = {
-                "id": template_id,
-                **fields(file, meta),
-                "file": file,
-                "source": source,
-                "extensions": [],
-                "_extension_texts": [],
-                "order_problems": [],
-                "_headings": section_ids(text),
-                "_text": text,
-                "_own": fields(file, meta),
-                "_bad_order": unreadable_order(meta),
-            }
-    for base, adding in extensions.items():
-        template = found.get(base)
-        if template is None:
-            orphaned.extend({"extends": base, "file": e["file"], "source": e["source"]} for e in adding)
-            continue
-        template["extensions"] = [e["file"] for e in adding]
-        template["_extension_texts"] = [(e["file"], e["_text"]) for e in adding]
-        for key in FIELDS:
-            # An empty `mode` or `order` clears the template's, so only a missing key leaves it be.
-            sets = [e for e in adding if (e[key] is not None if key in CLEARABLE else e[key])]
-            if key in ALLOWED:
-                bad = [e for e in sets if e[key] and e[key] not in ALLOWED[key]]
-                template.setdefault("_extension_problems", []).extend(
-                    f"`{key}` in {e['file']} is `{e[key]}`, not one of {', '.join(ALLOWED[key])}, so it is ignored"
-                    for e in bad
-                )
-                sets = [e for e in sets if e not in bad]
-            template[key] = sets[0][key] if sets else template[key]
-        own, order = template["_headings"], list(template["facilitation_order"])
-        template["facilitation_order"] = order
-        if order:
-            listed_ids = {entry.rstrip("?") for entry in order}
-            for e in adding:
-                if e["facilitation_order"]:
+            for file, text in _files(source, unreachable, reader, exact=source == exact):
+                # A saved authoring draft can be tried by exact path but never competes for an ID.
+                name = url_unquote(urlsplit(file).path) if "://" in file else file
+                if source != exact and name.lower().endswith(".draft.md"):
                     continue
-                for section, _ in e["_sections"]:
-                    if section not in listed_ids and section not in own:
-                        order.append(section)
-                        listed_ids.add(section)
-                        template.setdefault("_placed", []).append(section)
-        template["_extension_headings"] = [s for e in adding for s, _ in e["_sections"]]
-        template["_must_list"] = [s for e in adding if e["facilitation_order"] for s, _ in e["_sections"]]
-        template["_order_from_extension"] = any(e["facilitation_order"] for e in adding)
-        template["_bad_extension_orders"] = [e["file"] for e in adding if e["_bad_order"]]
-    for template in found.values():
-        if not template["label"]:
-            template["label"] = format_label(template["id"])
-        for key in CLEARABLE:
-            default: object = [] if key in LIST_CLEARABLE else ""
-            if template[key] is None:
-                template[key] = list(default) if isinstance(default, list) else default
-            if template["_own"][key] is None:
-                template["_own"][key] = list(default) if isinstance(default, list) else default
-        own, added = template.pop("_headings"), template.pop("_extension_headings", [])
-        must, template["removed"] = own + template.pop("_must_list", []), []
-        if template.pop("_order_from_extension", False):
-            listed_ids = {entry.rstrip("?") for entry in template["facilitation_order"]}
-            template["removed"] = [h for h in dict.fromkeys(own) if h not in listed_ids]
-            must = [h for h in must if h not in template["removed"]]
-        if template["facilitation_order"]:
-            built = built_ids(template["_text"]) + [
-                i for _, text in template["_extension_texts"] for i in built_ids(text)
-            ]
-            template["order_problems"] = order_problems(
-                template["facilitation_order"], must, own + added, built, template.get("_placed", [])
-            )
-        if template.pop("_bad_order") and not template["facilitation_order"]:
-            template["order_problems"] = [
-                "`facilitation_order` must be a list of section ids, such as `[problem, scope]`"
-            ]
-        template["order_problems"] += template.pop("_extension_problems", [])
-        template["order_problems"] += [
-            f"`facilitation_order` in {file} is ignored: it must be a list of section ids, such as `[problem, scope]`"
-            for file in template.pop("_bad_extension_orders", [])
-        ]
+                identity = _identity(file)
+                # Resolve relative resources beside the same file that a saved pin will reopen.
+                if exact:
+                    file = identity
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                try:
+                    header, content = frontmatter.split(text)
+                    meta = frontmatter.load(header)
+                except ValueError as exc:
+                    if text.startswith("---") or source == exact:
+                        unreachable.append(
+                            {"source": file, "library": source, "reason": f"Fix the frontmatter in {file}: {exc}"}
+                        )
+                    continue
+                if "template" in meta and not IDENTIFIER.fullmatch(scalar(meta, "template")):
+                    unreachable.append(
+                        {"source": file, "library": source, "reason": f"{file}: use a kebab-case ID in `template`."}
+                    )
+                    continue
+                if "template" in meta and "extends" in meta:
+                    unreachable.append(
+                        {
+                            "source": file,
+                            "library": source,
+                            "reason": f"{file}: declare only one of `template` or `extends`.",
+                        }
+                    )
+                    if not exact:
+                        ambiguous.update(scalar(meta, k) for k in ("template", "extends"))
+                    continue
+                if "extends" in meta and source != exact:
+                    key = scalar(meta, "extends")
+                    if not IDENTIFIER.fullmatch(key):
+                        unreachable.append(
+                            {"source": file, "library": source, "reason": f"{file}: use a kebab-case ID in `extends`."}
+                        )
+                    else:
+                        extensions.setdefault(key, {}).setdefault(source, []).append((source, file, meta, content))
+                    continue
+                if exact and source != exact:
+                    continue
+                if "template" not in meta and source != exact:
+                    continue
+                key = scalar(meta, "template")
+                if key in found:
+                    kept, original = found[key]
+                    if kept == source:
+                        unreachable.append(
+                            {
+                                "source": file,
+                                "library": source,
+                                "id": key,
+                                "reason": f"Duplicate `{key}` in {file} and {original[0]}. Keep one base.",
+                            }
+                        )
+                        ambiguous.add(key)
+                    else:
+                        agents = listed(meta["agents"]) if "agents" in meta else implicit.get(source) or holding(file)
+                        shadowed.append(
+                            {"id": key, "file": file, "source": source, "kept": original[0], "agents": agents}
+                        )
+                    continue
+                found[key] = source, (file, meta, content)
+        except READ_ERRORS as exc:
+            detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else str(exc)
+            unreachable.append({"source": source, "reason": detail})
+    templates = []
+    for key, (source, base) in found.items():
+        groups = extensions.pop(key, {})
+        if key in ambiguous:
+            continue
+        patches = [entry for group in reversed(groups.values()) for entry in group]
+        try:
+            item = _assemble(base, patches, source)
+            if "agents" not in item["_meta"]:
+                item["agents"] = implicit.get(source, []) or owners(item, shadowed)
+            templates.append(item)
+        except ValueError as exc:
+            unreachable.append({"source": base[0], "library": source, "reason": str(exc), "id": key})
+    if not exact:
+        for key, groups in extensions.items():
+            for group in groups.values():
+                orphaned.extend({"extends": key, "file": e[1], "source": e[0]} for e in group)
     return {
-        "templates": list(found.values()),
+        "templates": templates,
         "shadowed": shadowed,
         "orphaned": orphaned,
         "unreachable": unreachable,
         "missing": missing,
         "tool_sources": tool_sources,
     }
-
-
-PATH_KEYS = ("guidance", "rubric", "methods", "style", "layout")
-BRIEF = ("id", "label", "description", "not_for", "category", "agents", "output")
-
-
-def body(text: str) -> str:
-    """A file's text after its frontmatter."""
-    text = text.replace("\r\n", "\n")
-    try:
-        text = frontmatter.split(text)[1]
-    except ValueError:
-        pass
-    return text.strip("\n")
-
-
-def drop_sections(text: str, ids: list[str]) -> str:
-    """`text` without the `##` sections whose ids are listed, each to the next `##` heading."""
-    kept, fence, dropping = [], None, False
-    for line in text.split("\n"):
-        m = FENCE.match(line)
-        if m:
-            marker = m.group(1)
-            if fence is None:
-                fence = (marker[0], len(marker))
-            elif marker[0] == fence[0] and len(marker) >= fence[1] and line.strip() == marker:
-                fence = None
-        elif fence is None and (heading := SECTION.match(line)):
-            dropping = section_id(heading.group(1)) in ids
-        elif fence is None and line.startswith("# "):
-            dropping = False
-        if not dropping:
-            kept.append(line)
-    return "\n".join(kept)
 
 
 def absolute(value: str) -> str:
@@ -524,37 +737,154 @@ def absolute_lint(value: str) -> str:
     return absolute(value)
 
 
-def merged_frontmatter(template: dict) -> str:
-    """The template's frontmatter with every value its extensions changed, paths made absolute."""
-    text = template["_text"].replace("\r\n", "\n")
-    own = template["_own"]
-    values = {
-        key: template[key]
-        for key in FIELDS
-        if template[key] != own[key]
-        and not (key == "label" and not own["label"] and template[key] == format_label(template["id"]))
-    }
-    raw = read_fields(text)
-    values.update({key: absolute(template[key]) for key in PATH_KEYS if absolute(template[key]) != scalar(raw, key)})
-    if absolute_lint(template["lint"]) != scalar(raw, "lint"):
-        values["lint"] = absolute_lint(template["lint"])
-    return "---\n" + frontmatter.set_fields(frontmatter.split(text)[0], values) + "---"
+def resource(file: str, value: str) -> str:
+    """Resolve a declared file beside its author, independently of the eventual output directory."""
+    if "://" in file:
+        if value.strip().startswith(("~", "{")) or "\\" in value:
+            raise ValueError(f"{file}: remote resources cannot refer to local paths.")
+        target = urljoin(file, value)
+        if urlsplit(target).scheme not in ("http", "https") or not urlsplit(target).hostname:
+            raise ValueError(f"{file}: use HTTP or HTTPS resources.")
+        return target
+    if value.startswith("~"):
+        return Path(value).expanduser().resolve().as_posix()
+    if "://" in value or value.startswith("{"):
+        return value
+    return (Path(file).parent / value).resolve().as_posix()
 
 
 def merged(template: dict) -> str:
-    """The template and its extensions as one file, the extensions first."""
-    parts = [merged_frontmatter(template)]
-    for file, text in template["_extension_texts"]:
-        parts.append(
-            f"<!-- Customization from {file}. It changes the template below and wins where they conflict:"
-            " each of its sections goes where its comment says, and a comment saying it replaces or removes"
-            " part of the template is followed. -->"
-        )
-        if body(text):
-            parts.append(body(text))
-    parts.append(f"<!-- The template, from {template['file']}. -->")
-    parts.append(drop_sections(body(template["_text"]), template["removed"]))
-    return "\n\n".join(parts) + "\n"
+    """One effective Markdown source, identical for live resolution and materialization."""
+    meta = dict(template["_meta"])
+    for key in FIELDS:
+        if key in meta or key in ("mode", "view", "style", "facilitation_order") and template[key]:
+            meta[key] = template[key]
+    for key in PATH_KEYS:
+        if key in meta:
+            meta[key] = absolute(meta[key])
+    if "lint" in meta:
+        meta["lint"] = absolute_lint(meta["lint"])
+    if "outputs" in meta:
+        meta["outputs"] = template["outputs"]
+    return frontmatter.dump(meta) + "\n" + template["_body"] + "\n"
+
+
+def _guidance(file: str, path: str, allowed: set[Path | str]) -> list[dict]:
+    """Only a declared guidance dependency is followed recursively. Ordinary links remain lazy."""
+    library = None if "://" in file else Path(file).parent.resolve()
+    seen = {_identity(file)}
+    result = []
+    remaining = 4 * READ_LIMIT
+    while path:
+        try:
+            if len(result) >= GUIDANCE_LIMIT:
+                raise ValueError(f"guidance limit of {GUIDANCE_LIMIT} files exceeded")
+            if "://" in file:
+                origin, target = urlsplit(file), urlsplit(path)
+                if (origin.scheme, origin.netloc) != (target.scheme, target.netloc):
+                    raise ValueError("keep remote guidance on the same origin")
+                repo, child = GITHUB.fullmatch(file), GITHUB.fullmatch(path)
+                if repo or child:
+                    if not repo or not child or child.groups()[:3] != repo.groups()[:3] or child["ref"]:
+                        raise ValueError("keep guidance in the same repository and revision")
+            if library is not None and "://" in path and path not in allowed:
+                raise ValueError("approve the remote guidance URL with --allow-resource before fetching it")
+            key = _identity(path)
+            if key in seen:
+                raise ValueError("guidance cycle")
+            seen.add(key)
+            if "://" in path:
+                if GITHUB.fullmatch(path) and ("/blob/" not in path or not path.endswith(".md")):
+                    raise ValueError("name a single GitHub Markdown file")
+                entries = read_source(path)
+                if len(entries) != 1:
+                    raise ValueError("name one guidance file")
+                path, text = entries[0]
+            else:
+                local = Path(path).expanduser().resolve()
+                if local not in allowed and (library is None or not local.is_relative_to(library)):
+                    raise ValueError(
+                        "outside the declaring library; explicitly approve this file with --allow-resource"
+                    )
+                if not stat.S_ISREG(_mode(local)):
+                    raise ValueError("name an existing regular guidance file")
+                with local.open("rb") as stream:
+                    text = _read_text(stream)
+            remaining -= len(text.encode("utf-8"))
+            if remaining < 0:
+                raise ValueError("combined guidance byte limit exceeded")
+            meta = {}
+            if text.startswith("---") and text.splitlines()[0].strip() == "---":
+                fields_text, text = frontmatter.split(text)
+                meta = frontmatter.load(fields_text)
+            if not text.strip():
+                raise ValueError("empty guidance")
+            result.append({"file": path, "text": text})
+            if "guidance" not in meta:
+                break
+            if not scalar(meta, "guidance").strip():
+                raise ValueError("expected a path in guidance")
+            file, path = path, resource(path, meta["guidance"])
+        except READ_ERRORS as exc:
+            raise ValueError(f"{file}: fix required `guidance` at {path}: {exc}") from exc
+    return result
+
+
+def activation(template: dict, allowed=()) -> dict:
+    """Read essential guidance and return source-relative links without opening exercises."""
+    from markdown_it import MarkdownIt
+
+    origins = template["origins"]["fields"]
+    _check_options(template["file"], template["_meta"])
+    if errors := template["_order_errors"]:
+        file = origins.get("facilitation_order", template["file"])
+        raise ValueError(f"{file}: fix `facilitation_order` before starting: " + ", ".join(errors))
+    approved = {p if "://" in p else Path(p).expanduser().resolve() for p in allowed}
+    author = origins.get("guidance", template["file"])
+    guidance = _guidance(author, template["guidance"], approved)
+    links = []
+    parser = MarkdownIt()
+    # A reference may be used and defined in different contributions. Resolve the
+    # effective Markdown once and follow the definition's path, not the use site.
+    parser.options["store_labels"] = True
+    documents = [(None, template["_fragments"])]
+    documents.extend((author, [(g["file"], g["text"])]) for g in guidance)
+    for guide_author, fragments in documents:
+        owners = []
+        for owner, text in fragments:
+            owners.extend([owner] * (text.count("\n") + 2))
+        env = {}
+        blocks = parser.parse("\n\n".join(text for _, text in fragments), env)
+        for duplicate in env.get("duplicate_refs", []):
+            label = duplicate["label"]
+            original = env["references"][label]
+            first = owners[original["map"][0]]
+            second = owners[duplicate["map"][0]]
+            if first != second or original["href"] != duplicate["href"]:
+                raise ValueError(f"Conflicting reference [{label}] in {first} and {second}. Keep one definition.")
+        for block in blocks:
+            for token in block.children or []:
+                if token.type not in ("link_open", "image"):
+                    continue
+                ref = env.get("references", {}).get(token.meta.get("label"))
+                file = owners[(ref["map"] if ref else block.map)[0]]
+                origin = guide_author or file
+                library = None if "://" in origin else Path(origin).parent.resolve()
+                href = token.attrGet("src" if token.type == "image" else "href")
+                if not href or href.startswith("#") or urlsplit(href).scheme:
+                    continue
+                relative = href if "://" in file else url_unquote(urlsplit(href).path)
+                target = resource(file, relative)
+                entry = {"file": file, "href": href, "target": target}
+                if "://" not in target:
+                    local = Path(target)
+                    if local not in approved and (library is None or not local.is_relative_to(library)):
+                        entry["warning"] = "Outside the declaring library. Ask before reading this file."
+                    elif not local.is_file():
+                        entry["warning"] = "Missing resource. Check the link before using it."
+                if entry not in links:
+                    links.append(entry)
+    return {"markdown": merged(template), "guidance": guidance, "links": links}
 
 
 def _load_config_utils():
@@ -571,8 +901,11 @@ def workflow_of(skill: str, project_root: str | None) -> dict:
     cu = _load_config_utils()
     skill_dir = Path(skill).expanduser().resolve()
     root = Path(project_root).resolve() if project_root else cu.find_project_root()
-    workflow = dict(cu.load_customization(root, skill_dir).get("workflow", {}))
+    roots = (cu.find_bmad_roots(root) or (root,)) if root else ()
+    workflow = dict(cu.load_customization_for_roots(roots, skill_dir).get("workflow", {}))
     libraries = workflow.get("template_libraries", [])
+    if not isinstance(libraries, list) or any(not isinstance(lib, str) or not lib.strip() for lib in libraries):
+        raise ValueError("set workflow.template_libraries to a list of paths or tool instructions")
     workflow["template_libraries"] = [str(lib).replace("{skill-root}", str(skill_dir)) for lib in libraries]
     return workflow
 
@@ -603,130 +936,235 @@ def resolve(template: dict, workflow: dict) -> None:
     template["order_problems"] += problems + more
 
 
-def offers(agents: list[str], file: str, agent: str) -> bool:
-    """Whether `agent` offers a file: it names the agent, or it names none and sits in the agent's skill."""
-    if agents:
-        return agent in agents
-    return "://" not in file and Path(file).resolve().parent.parent.name == agent
+def holding(file: str) -> list[str]:
+    """An agent's own assets belong to it. A module record or arbitrary custom folder is not an agent."""
+    if "://" in file:
+        return []
+    directory = Path(file).resolve().parent
+    owner = directory.parent
+    if owner.name.startswith("bmod-"):
+        return []
+    return [owner.name] if directory.name == "assets" or (owner / "SKILL.md").is_file() else []
 
 
-def named_or_holding(agents: list[str], file: str) -> list[str]:
-    """The agents a file names, or with none, the skill whose own folder holds it; a module record holds for no one."""
-    if agents or "://" in file:
-        return agents
-    skill = Path(file).resolve().parent.parent
-    return [skill.name] if (skill / "SKILL.md").is_file() and not skill.name.startswith("bmod-") else []
-
-
-def owners(template: dict, shadowed: list[dict] = ()) -> list[str]:
-    """Who offers a template: itself, or with no one, the templates of the same id it replaces."""
-    own = named_or_holding(template["agents"], template["file"])
-    if own:
-        return own
+def owners(template: dict, shadowed: list[dict]) -> list[str]:
+    """A project replacement with no owner inherits the offerings it shadows."""
     replaced = [s for s in shadowed if s["kept"] == template["file"]]
-    return list(dict.fromkeys(a for s in replaced for a in named_or_holding(s["agents"], s["file"])))
+    return holding(template["file"]) or list(dict.fromkeys(a for s in replaced for a in s["agents"]))
 
 
-def owned_by(template: dict, agent: str, shadowed: list[dict] = ()) -> bool:
-    """Whether `agent` offers the template, itself or through a template of the same id it replaces."""
-    if offers(template["agents"], template["file"], agent):
-        return True
-    return not template["agents"] and any(
-        offers(s["agents"], s["file"], agent) for s in shadowed if s["kept"] == template["file"]
-    )
+def _source_path(value: str, root: Path | None, *, configured: bool = False) -> str:
+    if not root or "://" in value:
+        return value
+    if _tool_instruction(value) and not (root / value).exists():
+        return value
+    if configured or "{project-root}" in value or not Path(value).expanduser().exists():
+        fallback = _load_config_utils().resolve_worktree_path_fallback(value, root)
+        if fallback:
+            return fallback.as_posix()
+    value = value.replace("{project-root}", str(root))
+    if configured and not value.startswith(("~", "{")):
+        return str(root / value)
+    return value
+
+
+def catalog(
+    *,
+    project: Path | None,
+    found: bmod_utils.Scan,
+    folder_name: str = MODULE_FOLDER,
+    libraries=(),
+    sources=(),
+    agent=None,
+    exact=None,
+    with_extensions=False,
+    remote=True,
+) -> dict:
+    """Plan the same ordered libraries for the CLI and help index, then resolve each offering once."""
+    if exact:
+        if "://" not in exact and not stat.S_ISREG(_mode(Path(exact).expanduser())):
+            raise ValueError(f"{exact}: name an existing template file.")
+        if "://" in exact and not urlsplit(exact).path.split("@")[0].endswith(".md"):
+            raise ValueError(f"{exact}: name a single Markdown URL.")
+        if not with_extensions:
+            result = scan([], exact=exact)
+            for template in result["templates"]:
+                resolve(template, {})
+            return result
+    folders = found.folders
+    paths, implicit, deferred, installed = [], {}, [], {}
+
+    def add(value: str, owner: str = "", *, configured=False):
+        path = _source_path(value, project, configured=configured)
+        if "://" in path and not remote:
+            deferred.append(path)
+            return
+        if path not in paths:
+            paths.append(path)
+        if owner and owner not in implicit.get(path, []):
+            implicit.setdefault(path, []).append(owner)
+
+    if project:
+        local = project / PROJECT_LIBRARY
+        mode = _mode(local)
+        if (mode and not stat.S_ISDIR(mode)) or (not mode and local.is_symlink()):
+            raise ValueError(f"Restore the project library directory at {local}.")
+        if mode:
+            add(str(local))
+    facilitator = folders.get("bmad-facilitate")
+    skills = {}
+    if facilitator and (facilitator / "customize.toml").is_file():
+        skills[facilitator.name] = facilitator
+    for path in libraries:
+        directory = Path(path).expanduser()
+        skills[directory.name] = directory
+    for name, folder in sorted(folders.items()):
+        config = folder / "customize.toml"
+        if (
+            (name == agent or (not agent and not libraries and not sources))
+            and config.is_file()
+            and "template_libraries" in config.read_text(encoding="utf-8-sig")
+        ):
+            skills.setdefault(name, folder)
+    defaults = {}
+    configured_sources = set()
+    for i, (name, folder) in enumerate(skills.items()):
+        try:
+            workflow = workflow_of(str(folder), str(project) if project else None)
+        except (ValueError, RuntimeError, OSError) as exc:
+            raise ValueError(f"Cannot load template libraries for {name}. Fix the customization: {exc}") from exc
+        if i == 0 and (name == "bmad-facilitate" or libraries):
+            defaults = workflow
+        for lib in workflow["template_libraries"]:
+            configured_sources.add(lib)
+            if lib == "{project-root}/" + PROJECT_LIBRARY:
+                continue
+            add(lib, name if name != "bmad-facilitate" else "", configured=True)
+    for path in sources:
+        # Callers also pass their configured libraries on the command line.
+        if path not in configured_sources:
+            add(path)
+    team = set(paths)
+    assets_of = {**skills, **folders}
+    for name, folder in sorted(assets_of.items(), key=lambda item: item[0] != "bmad-facilitate"):
+        assets = folder / "assets"
+        if stat.S_ISDIR(_mode(assets)):
+            add(str(assets), name)
+            installed[assets] = folder
+    for path in module_libraries(found, folder_name):
+        add(path)
+        installed[Path(path)] = Path(path).parent
+
+    def read(path):
+        if path.parent in installed:
+            return bmod_utils.read_document(path, installed[path.parent]).decode("utf-8-sig")
+        return path.read_text(encoding="utf-8-sig")
+
+    result = scan(paths, exact=exact, reader=read, implicit=implicit)
+    result["tool_sources"].extend(deferred)
+    # An unidentified team file could replace or extend any ID. Known failures stay scoped to their ID.
+    for error in result["unreachable"]:
+        if error.get("library", error["source"]) in team and not error.get("id"):
+            result["blocked"] = error["reason"]
+            break
+    for path in result["missing"]:
+        if path in team:
+            result["blocked"] = f"Missing template library: {path}"
+            break
+    if "blocked" in result:
+        result["templates"] = []
+    for template in result["templates"]:
+        resolve(template, {} if exact else defaults)
+    return result
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="List the templates in a set of libraries.")
+    parser = argparse.ArgumentParser(description="Discover facilitation templates or resolve one for use.")
     parser.add_argument("sources", nargs="*")
-    parser.add_argument("--root", action="append", default=[], help="a skills folder to search for module templates")
-    parser.add_argument("--folder", default=MODULE_FOLDER, help="the templates folder in each module record")
-    parser.add_argument("--agent", help="keep only the templates this agent skill offers")
-    parser.add_argument("--project-root", help="the folder that fills `{project-root}` in each source")
+    parser.add_argument("--root", action="append", default=[], help="active skills folder, project first")
+    parser.add_argument("--folder", default=MODULE_FOLDER, help="module template directory")
+    parser.add_argument("--agent", help="only offerings of this skill")
+    parser.add_argument("--project-root", help="project holding _bmad/")
+    parser.add_argument("--libraries-of", action="append", default=[], help="skill whose template libraries to include")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--template", help="select an ID by library priority")
+    selection.add_argument("--exact", help="use one specific file or URL, bypassing libraries")
+    parser.add_argument("--with-extensions", action="store_true", help="include matching library patches with --exact")
     parser.add_argument(
-        "--libraries-of", action="append", default=[], help="a skill whose template_libraries come first (repeatable)"
+        "--allow-resource", action="append", default=[], help="approve one external resource file or guidance URL"
     )
-    parser.add_argument("--brief", action="store_true", help="keep only what choosing a template needs")
-    parser.add_argument("--template", help="keep only the template with this id")
-    parser.add_argument("--merge", help="with --template, write the template and its extensions as one file here")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--brief", action="store_true", help="only fields for choosing a template")
+    mode.add_argument(
+        "--resolve", action="store_true", help="return effective Markdown, essential guidance and links without writing"
+    )
+    mode.add_argument("--merge", help="write the selected template's effective Markdown here")
     args = parser.parse_intermixed_args(argv)
-    if not args.sources and not args.root and not args.libraries_of:
+    if not (args.sources or args.root or args.libraries_of or args.exact):
         parser.print_usage(sys.stderr)
         return 2
+    if (args.resolve or args.merge) and not (args.template or args.exact):
+        parser.error("--resolve and --merge require --template or --exact")
+    if args.with_extensions and not args.exact:
+        parser.error("--with-extensions requires --exact")
+    result = {}
     try:
-        cu = _load_config_utils()
-    except ImportError:
-        cu = None
-    try:
-        effective_root = Path(args.project_root).resolve() if args.project_root else None
-    except OSError as e:
-        print(json.dumps({"error": f"invalid --project-root: {e}"}, indent=2))
-        return 1
-    if effective_root is None and cu is not None:
-        effective_root = cu.find_project_root()
-    project_root_str = args.project_root or (str(effective_root) if effective_root is not None else None)
-    try:
-        workflows = [workflow_of(skill, project_root_str) for skill in args.libraries_of]
-    except Exception as e:  # a broken customization file names itself; the listing cannot go on without it
-        print(json.dumps({"error": f"could not read the template libraries: {e}"}, indent=2))
-        return 1
-    raw_sources = [lib for w in workflows for lib in w["template_libraries"]] + args.sources
-    sources: list[str] = []
-    for src in raw_sources:
-        if cu is not None and effective_root is not None and "://" not in src:
-            cwd_exists = False
-            if "{project-root}" not in src:
-                try:
-                    cwd_exists = Path(src).expanduser().exists()
-                except (RuntimeError, OSError):
-                    cwd_exists = False
-            if not cwd_exists:
-                fallback = cu.resolve_worktree_path_fallback(src, effective_root)
-                if fallback is not None:
-                    sources.append(fallback.as_posix())
-                    continue
-        sources.append(src.replace("{project-root}", project_root_str) if project_root_str else src)
-    result = scan(sources + module_libraries(args.root, args.folder))
-    for template in result["templates"]:
-        resolve(template, workflows[0] if workflows else {})
-    if args.agent:
-        result["templates"] = [t for t in result["templates"] if owned_by(t, args.agent, result["shadowed"])]
-    if args.template:
-        result["templates"] = [t for t in result["templates"] if t["id"] == args.template]
-        if not result["templates"]:
-            print(
-                json.dumps(
-                    {
-                        "error": f"no template `{args.template}`",
-                        **{k: v for k, v in result.items() if k != "templates"},
-                    },
-                    indent=2,
-                )
-            )
-            return 1
-        if args.merge:
-            try:
+        project = Path(args.project_root).resolve() if args.project_root else _load_config_utils().find_project_root()
+        roots = [] if args.exact and not args.with_extensions else args.root
+        result = catalog(
+            project=project,
+            found=bmod_utils.scan([Path(root).expanduser() for root in roots]),
+            folder_name=args.folder,
+            libraries=args.libraries_of,
+            sources=args.sources,
+            agent=args.agent,
+            exact=args.exact,
+            with_extensions=args.with_extensions,
+        )
+        selected = result["templates"]
+        if args.agent and not args.exact:
+            selected = [t for t in selected if args.agent in t["agents"]]
+        if args.template:
+            selected = [t for t in selected if t["id"] == args.template]
+        result["templates"] = selected
+        if (args.template or args.exact) and len(selected) != 1:
+            if "blocked" in result:
+                raise ValueError(f"Could not resolve team templates. {result['blocked']}")
+            if result["unreachable"] or result["tool_sources"]:
+                raise ValueError(f"Could not resolve `{args.template or args.exact}`. Check the library diagnostics.")
+            raise ValueError(f"no template `{args.template or args.exact}`. Check the source and diagnostics.")
+        if args.resolve or args.merge:
+            loaded = activation(selected[0], args.allow_resource)
+            if args.resolve:
+                result["resolved"] = loaded
+                if args.exact:
+                    if project:
+                        result["pin_root"] = project.as_posix()
+                    result["pin"] = {
+                        "template_source": _pin_path(selected[0]["file"], project),
+                        "template_extensions": [_pin_path(p, project) for p in selected[0]["extensions"]],
+                    }
+            else:
                 out = Path(args.merge).expanduser()
-            except (RuntimeError, OSError) as e:
-                print(json.dumps({"error": f"cannot merge `{args.template}`: {e}"}, indent=2))
-                return 1
-            try:
-                text = merged(result["templates"][0])
-            except ValueError as e:  # frontmatter set_fields cannot rewrite, such as a flow mapping
-                print(json.dumps({"error": f"cannot merge `{args.template}`: {e}"}, indent=2))
-                return 1
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(text, encoding="utf-8", newline="\n")
-            result["merged"] = str(out)
-    for template in result["templates"]:
-        for key in [k for k in template if k.startswith("_")]:
-            del template[key]
-    if args.brief:
-        result["templates"] = [
-            {key: t[key] for key in BRIEF} | {"agents": owners(t, result["shadowed"])} for t in result["templates"]
-        ]
+                _check_destination(out, selected[0], loaded)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(loaded["markdown"], encoding="utf-8", newline="\n")
+                result["merged"] = str(out)
+        for item in selected:
+            for key in [k for k in item if k.startswith("_")]:
+                del item[key]
+            # Most fields and headings come from the base file. Only explain changes.
+            origins = item["origins"]
+            origins["fields"] = {k: v for k, v in origins["fields"].items() if v != item["file"]}
+            origins["sections"] = {k: v for k, v in origins["sections"].items() if v and v != [item["file"]]}
+        if args.brief:
+            result["templates"] = [{key: t[key] for key in BRIEF} for t in selected]
+    except READ_ERRORS as exc:
+        result.pop("templates", None)
+        print(json.dumps({"error": str(exc), **result}, indent=2))
+        return 1
     print(json.dumps(result, indent=2))
-    return 0
+    return 1 if "blocked" in result else 0
 
 
 if __name__ == "__main__":

@@ -77,7 +77,7 @@ extends: prd
 Each comment guides the coach:
 
 - The `Support readiness` comment introduces a new heading, places it after Scope and non-goals, specifies what to ask and when to push back, and marks it required by omitting `optional` or `include when`.
-- The `OKRs` comment matches an existing heading in John's PRD and begins with "Adds to", preserving John's base coaching while adding Larkspur's catalog rule (writing "Replaces the template's OKRs" instead would use Larkspur's rule alone).
+- The `OKRs` comment matches an existing heading in John's PRD and begins with "Adds to", preserving John's base coaching while adding Larkspur's catalog rule.
 
 Approve the preview, and `bmad-customize` saves it under `_bmad/custom/facilitate-templates/` (for example, `prd-larkspur.md`) and displays the merged PRD template. Commit the file so everyone on your team inherits it.
 
@@ -93,7 +93,7 @@ John coaches the PRD as usual, incorporating both company rules. When the conver
 
 ## Step 4: Inspect What the Coach Reads
 
-Ask `bmad-customize` to show the merged PRD template. It prints John's PRD combined with every matching extension (extensions first) exactly as the next run will read it. Whenever a custom rule seems ignored, check the merged template first, because anything absent from the merged template and its referenced guidance files never reaches the coach.
+Ask `bmad-customize` to show the merged PRD template. It prints John's PRD combined with every matching extension exactly as the next run will read it. Whenever a custom rule seems ignored, check the merged template first, because anything absent from the merged template and its referenced guidance files never reaches the coach.
 
 ## Step 5: When Changes Outgrow an Extension
 
@@ -119,10 +119,16 @@ Drop Journeys.
 ```markdown
 ---
 template: prd-billing
+title: ""
+status: draft
+created: ""
+updated: ""
 description: "Requirements for a change to pricing, invoices or payments."
 not_for: "Product work that does not change what customers pay or how they are billed (`prd`)."
 agents: [bmad-agent-pm]
 ---
+
+# {title}
 
 ## What each customer pays
 <!-- After Scope and non-goals. Walk the user through the day the change lands: mid-cycle upgrades, downgrades, refunds and annual plans. Ask for one worked example with real numbers, and push until every case names who absorbs the difference. -->
@@ -154,8 +160,8 @@ your-project/
 | Goal | How to do it |
 | --- | --- |
 | Add a section to every PRD | Add a new heading in an `extends: prd` file with a comment placing it and describing what to ask |
-| Change coaching on an existing section | Reuse the heading in your extension with a comment that adds to or replaces the base rule |
-| Remove a section | Specify `facilitation_order` in the extension and omit that section |
+| Change coaching on an existing section | Match the heading to add guidance. Use `override: [OKRs]` with a full replacement to change it entirely |
+| Remove a section | For new work, make a replacement copy and update its order. Existing [7.3 extensions](./how-document-templates-work.md#upgrade-an-existing-project) can still remove a section by omitting it from their order. |
 | Always generate HTML views for PRDs | Set `view: always` in the extension's frontmatter |
 | Set a default mode for every document | Ask `bmad-customize` to set `mode` (`step-by-step`, `freeform`, or `fast`) on `bmad-facilitate` for your team or just for you |
 | Override mode for one document | Set `mode: freeform` (or another mode) in the extension's frontmatter |

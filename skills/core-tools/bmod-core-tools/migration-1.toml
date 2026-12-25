@@ -1,0 +1,21 @@
+[migration]
+module = "core-tools"
+from = "Earlier document templates"
+to = "Facilitation templates"
+title = "Check custom facilitation instructions and automation"
+summary = "Review project templates and callers whose recording, extension or completion behavior changed."
+detect = """
+Check only user-owned inputs, read-only. Look in _bmad/custom/facilitate-templates/, configured template_libraries and project callers. Skip generated installations, backups and saved results. No customizations or callers means no action.
+Match an outline intended to produce a document that resolves to capture none or chat, an extension relying on omission or replacement comments, an invalid override, or automation relying on old progress, validation or fast-mode authority. Check actual intent and current resolution. A conversation without an output is valid.
+"""
+guide = """
+1. Use the installed list_templates.py with the project, active roots and relevant libraries. Inspect --brief, --template <id> --resolve, source paths, owners, diagnostics and effective instructions. Compare to the prior effective version when available. Treat unreadable libraries and uncertain intent as unresolved. Leave shared upstream files with their maintainers.
+2. Show affected paths, original effect, consequence and proposed edits. Keep existing flags for resolved items. Keep recognized legacy_document outlines. For other intended file work, preserve section order with an outputs list such as outputs: [{path: report.md}]. If adding a populated ## Output section instead, include output in any explicit facilitation_order. With either definition, capture defaults to artifact. For a conversation leave capture alone. Replace a section or property using override only where the target exists. On a legacy_document outline, an earlier extension order without override still removes omitted base sections. Check removed against the original intent. Explicit overrides need complete orders. Do not infer permissions from speed or unattended execution.
+3. Show callers that assumed document or offer_to_update in a validation response the current inspected_document result. Inspect any dependency on next_phase, load or required_sequence. Leave edits to automation outside the agreed file scope.
+4. Get approval for the exact edits. Before writing, back up approved files together with their original relative paths outside all discovery roots. Leave declined, ambiguous and unrelated files untouched. Edit only approved project-owned template files or callers, including approved files in _bmad/custom/facilitate-templates/. Recheck and report results, unresolved risks and how to restore the original paths in chat.
+"""
+checklist = [
+  "Resolve each changed ID again, including each intended agent listing. Verify source, recording mode, output selection and every surviving team rule.",
+  "Inspect one earlier draft and final read-only when available. Preserve original files, references and explicit sources.",
+  "Verify backups against originals, report failures and rerun detection. A corrected item needs no second edit.",
+]

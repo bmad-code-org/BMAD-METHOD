@@ -12,21 +12,21 @@ icon = "📝"
 #   scalars: override wins • arrays: append
 #   arrays-of-tables with `id`: replace matching items, append new ones.
 
-# Runs after customization resolves, before facts, config and greet.
+# Runs once recording limits are known, before facts and only within those limits.
 activation_steps_prepend = []
 
-# Runs after greet, before the run begins.
+# Runs after facts, before the opening.
 activation_steps_append = []
 
-# Loaded once per document: literal sentences, or `file:` paths and globs under {project-root}.
+# Loaded once per experience: literal sentences, or `file:` paths and globs under {project-root}.
 persistent_facts = []
 
 # Consulted on demand beside web research; each entry names the tool and when to use it.
 #   "For internal standards, consult corp:kb_search (database='engineering') before web search."
 external_sources = []
 
-# Polish passes at finalize, structural before prose: `skill:NAME [args]`, `file:PATH` or plain text.
-# `file:` and plain-text rules apply in every depth tier; `skill:` passes scale with Finalize depth.
+# Review standards, structure before prose. The facilitator applies accepted changes from `skill:NAME [args]`, `file:PATH` or plain text.
+# File and text rules apply at every depth. Skill reviews run at Standard and Thorough.
 doc_standards = [
   "skill:bmad-review lenses=structure,prose",
 ]
@@ -34,18 +34,17 @@ doc_standards = [
 # Run beside the rubric walker in Standard and Thorough (skipped in Quick / lowest stakes).
 finalize_reviewers = []
 
-# Where finished documents go beyond local files; each entry names the tool, destination and fields.
+# After a final save, send verified files only to authorized destinations. Name the tool, destination and fields.
 #   "Upload the document to Confluence via corp:confluence_upload (space_key='ENG')."
 external_handoffs = []
 
-# Run after close: one instruction, or an array run in order.
+# Authorized steps after verified final save and successful requested deliveries. Supply one instruction or an ordered array.
 on_complete = ""
 
-# The mode every run starts in, over each template's own `mode`; empty leaves it to the template,
-# else "freeform". "freeform" works conversationally across sections in any order, updating the
-# document quietly in the background; "step-by-step" takes the sections one at a time in order;
-# "fast" drafts first and then walks the assumptions. The user can switch anytime during a run. A
-# template with `order: fixed` runs freeform as step-by-step.
+# Starting pace, after participant and caller requests. Empty uses the template, then "freeform".
+# "freeform" follows the conversation, "step-by-step" takes one activity at a time and
+# "fast" trims overhead without granting permission to draft or decide. Switch anytime.
+# With `order: fixed`, freeform becomes step-by-step and fast keeps prerequisites.
 mode = ""
 
 # Run folder for a template with no `output`; `{active_initiative}` is dropped when none is set.
@@ -53,9 +52,9 @@ output = "{output_folder}/{active_initiative}/{id}-{slug}"
 
 # Where templates live, searched in order; the first template with an id wins. To add, replace or
 # extend (`extends: <id>`) a template, put a file in the first folder. Each entry is a
-# folder, one template file, a GitHub URL (pin a version with @ref) or a sentence naming the tool
-# that reaches it. Installed modules' doc-templates/ folders are searched after these. A template
-# overrides this skill, so point only at sources you control.
+# folder, one template file, a GitHub URL (pin a version with @ref) or a sentence naming the tool (such as team:catalog)
+# that reaches it. Installed modules' doc-templates/ folders are searched after these. Use trusted sources.
+# Template instructions stay within the participant’s limits.
 template_libraries = [
   "{project-root}/_bmad/custom/facilitate-templates",
 ]

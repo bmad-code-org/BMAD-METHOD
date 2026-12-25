@@ -1,21 +1,33 @@
-# Update, Validate, and Untemplated Documents
+# Existing work
 
-Load this reference when updating an existing document, validating one read-only, or handling a file that names no template. Keep `{scratch}` as the hashed temp directory for `{doc}`'s absolute path and delete it at Close.
+Start immediately for Resume, Update or Validate. Set `{run}` to the destination folder and identify its primary file. Read the current result, recorded `artifacts`, relevant sources and prior decisions. For an authoring draft keep the authoring template active. The draft's ID belongs to the future offering.
 
-## Context Extraction
+Resolve a recorded `template_source` with `--exact` per `template-selection.md`. Resolve relative pins from the project root. Include the recorded extensions. If the source or extensions are missing or differ, stop before staging or editing, even for a one-line change. Report the discrepancy and ask how to restore the selection.
 
-Set `{run}` to the document's folder. Read `{doc}` in full, every file listed in template `companions:` or matching companion files beside it, any non-hidden detail addenda in `{run}`, and frontmatter `sources`, leaving hidden files untouched.
+For unpinned work use the participant's choice or the recorded ID. Check version changes. Keep the original primary and layout even if the ID now specifies another primary. For a retired ID or untemplated file use the existing structure and agreed requirements. Migrate only by explicit agreement.
 
-## Update
+## Inspect without writing
 
-Merge the template named in `{doc}`'s frontmatter into `{scratch}/template.md` (if absent or no longer found in the libraries, follow `## A Document No Template Names` to keep existing headings or match the closest template), noting when the template's `version` is newer than `{doc}`'s. If an addendum holds live detail the template lacks a slot for, fold it into the fitting section or the next detail level down and tell the user what moved.
+```bash
+uv run "{skill-root}/scripts/outputs.py" inspect "{run}" --primary "<relative filename>"
+```
 
-Facilitate changes proportionally to the delta so edits never drift from intent; if the change overturns the document's core scope, offer Create instead. Surface contradictions with prior decisions before editing, then load `finalize.md` for Review, Finalize, and Close.
+Inspect the saved layout first. Compare the returned selection with the files on disk and the selected template. Check missing, newly applicable and retired files. Use `--authoring` for a generated template or `--managed` for managed Markdown.
+
+If the template declares a different primary, keep the existing layout for unpinned work. Omit `--template` and `--slug` throughout, retain saved `artifacts` and use `--add` for unlisted companions. Preserve the original metadata. For a pinned mismatch, report the conflict and stop before editing until a compatible pinned source is restored.
+
+Otherwise pipe the selected template’s `--resolve` result into the command with `--template -`. Add `--include` or `--exclude` for each conditional path according to the saved selection and evidence. Use `--add` for other recorded paths. Report `version_drift` and keep each file’s recorded version unless a migration is agreed.
+
+For earlier drafts with `version` or no `artifacts`, check the original template’s `companions` and existing files. Omit `--managed` for files without the managed fields. Preserve original version fields and layout. Leave protected companions unchanged.
 
 ## Validate
 
-Extract full context first so validation accounts for prior decisions and rejected alternatives, and merge `{doc}`'s frontmatter template into `{scratch}/template.md` when named and found (if absent or retired, follow `## A Document No Template Names`). Load `finalize.md` and run its read-only structural checks (step 1's open markers, placeholders, companions, any `forbid_id_prefixes:`, TOC alignment, and any read-only custom `lint:` hook) alongside its Review section against `{doc}`'s stakes and template `purpose`/`done when` without editing files, flagging what needs user input and offering Update from the findings.
+Keep the entire operation read-only, including caller records. Skip preparation, working copies, recording hooks, polish, repairs, rendering, cleanup, delivery and completion actions. Read the applicable workflow review settings and follow the checks and review in `review.md` with findings returned in memory. Skip and report any check that might write.
 
-## A Document No Template Names
+Report what the files establish, what blocks use and any unverified checks. Cite the affected file and evidence. Offer Update only in conversation. A validation request alone never authorizes repairs. For an unattended report, use `completion.md` in full.
 
-Run the full `list_templates.py --brief` command from `SKILL.md` (passing libraries, `--project-root`, and active `--root` folders), select the closest match by `description` and `not_for` (naming why), or fall back to the document's own headings when none is close. Use a close template as a quality bar for purpose, altitude, scope, and `done when`, proposing cuts or additions while leaving existing headings unchanged until the user accepts reshaping.
+## Resume or update
+
+Resume from durable work. Reconstruct what is settled, open or intentionally deferred from the latest saved evidence. Flag conflicts or missing work. Never reconstruct unsaved decisions from guesses. Follow the participant's current concern. For Update identify the requested delta and expose conflicts with prior decisions before editing. Preserve unrelated edits, sources and detail.
+
+For a limited edit, compare the staged change with the original. Keep only the requested difference, even if other passages now conflict. Report those conflicts in chat. Otherwise recalculate dependent conclusions, selected files and views when evidence changes. Leave superseded files untouched unless the participant explicitly requests removal. Return to `artifact-production.md` at Prepare for authorized work.

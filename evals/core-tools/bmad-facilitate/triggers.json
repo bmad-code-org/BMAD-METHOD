@@ -1,0 +1,82 @@
+[
+  {
+    "query": "Use bmad-facilitate. I'm new to product work and want to work out what success looks like.",
+    "should_trigger": true
+  },
+  {
+    "query": "John, help me choose a product success measure.",
+    "should_trigger": false
+  },
+  {
+    "query": "bmad-facilitate, just talk through a decision with me. No file.",
+    "should_trigger": true
+  },
+  {
+    "query": "Winston, should I break my app into services?",
+    "should_trigger": false
+  },
+  {
+    "query": "/bmad-facilitate I want to practise a difficult conversation. Stay in character until I say cut.",
+    "should_trigger": true
+  },
+  {
+    "query": "Make the PRD template ask our team about retention.",
+    "should_trigger": false
+  },
+  {
+    "query": "Please run bmad-facilitate with the template at team/templates/intake.md exactly as it is.",
+    "should_trigger": true
+  },
+  {
+    "query": "Can Smithy create a reusable interview template for hiring bakers?",
+    "should_trigger": false
+  },
+  {
+    "query": "Can bmad-facilitate guide a quick retro with me now?",
+    "should_trigger": true
+  },
+  {
+    "query": "Can you review my facilitation skill's source and tell me where it breaks down?",
+    "should_trigger": false
+  },
+  {
+    "query": "Run bmad-facilitate headless on the pilot plan. Use my notes.",
+    "should_trigger": true
+  },
+  {
+    "query": "Give me twenty names for a bicycle repair cafe.",
+    "should_trigger": false
+  },
+  {
+    "query": "Invoke bmad-facilitate to check the existing report read-only.",
+    "should_trigger": true
+  },
+  {
+    "query": "Clio, rehearse the first minute of my talk with me.",
+    "should_trigger": false
+  },
+  {
+    "query": "I want to pick up last week's workshop with bmad-facilitate and update the decision record.",
+    "should_trigger": true
+  },
+  {
+    "query": "Have the designer and the architect debate this onboarding flow.",
+    "should_trigger": false
+  },
+  {
+    "query": "bmad-facilitate: run the experiment template with our additions.",
+    "should_trigger": true
+  },
+  {
+    "query": "How do I list my installed templates in BMad?",
+    "should_trigger": false
+  },
+  {
+    "query": "Use bmad-facilitate to interview me and give me a short recap here in chat.",
+    "should_trigger": true
+  },
+  {
+    "query": "Make the sentence 'We facilitate decisions' less stiff.",
+    "should_trigger": false
+  }
+]

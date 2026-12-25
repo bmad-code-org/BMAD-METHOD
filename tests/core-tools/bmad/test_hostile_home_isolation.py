@@ -390,7 +390,7 @@ class HostileHomeIsolationTests(unittest.TestCase):
         self.assertEqual(fac_listed.returncode, 0, msg=fac_listed.stderr)
         fac_data = json.loads(fac_listed.stdout)
         fac_ids = {t["id"] for t in fac_data["templates"]}
-        self.assertEqual(fac_ids, {"local-tpl", "shipped-doc"})
+        self.assertEqual(fac_ids, {"local-tpl", "shipped-doc", "document-template"})
         self.assertEqual(fac_data["missing"], [])
         self.assertEqual(fac_data["unreachable"], [])
 

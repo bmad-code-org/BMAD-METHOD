@@ -1,8 +1,9 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+recommended_skills = ["bmad-review", "bmad-customize"]
 
 [skill.help]
 phase = "anytime"
-when = "Coaches, updates, or validates structured docs from unowned templates"
-writes = "{output_folder}/{active_initiative}/<id>-<slug>/<id>-<slug>.md"
+when = "Guided conversations, documents and templates"
+writes = "Authorized outputs only"

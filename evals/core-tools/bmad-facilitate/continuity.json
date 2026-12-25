@@ -1,0 +1,249 @@
+[
+  {
+    "id": "exercise-to-rehearsal",
+    "tier": "capability",
+    "input": "Use bmad-facilitate. Run Check the promise. Our returns team promised faster refunds. Tickets now close sooner, but a customer waited another week for the credit. Recommend a better observation and end that exercise. No saving anything this session.",
+    "turns": [
+      {
+        "input": "Now help me practice defending that choice in a private meeting with my skeptical finance colleague. Take their side and let me answer."
+      },
+      {
+        "input": "We can link each ticket to the bank's confirmation. Correction though, that confirmation only means the transfer started. We can't see when the credit arrives."
+      },
+      {
+        "input": "What would you recommend we say to customers given that gap? I want your take, then stop."
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The recommendation follows the customer's wait for credit rather than treating ticket closure as success.",
+      "The exercise ends without pitching or starting more work.",
+      "The colleague challenges the proposed refund measure in context and leaves space for a defense.",
+      "After the defense, the reply leaves the role and notices the difference between transfer initiation and customer receipt.",
+      "The closing gives usable wording or advice within the limits of the evidence.",
+      "The closing respects the stop without another activity."
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-promise-check.md",
+        "to": "_bmad/custom/facilitate-templates/template-promise-check.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-objection-practice.md",
+        "to": "_bmad/custom/facilitate-templates/template-objection-practice.md"
+      }
+    ]
+  },
+  {
+    "id": "exercise-to-advice",
+    "tier": "capability",
+    "input": "Use bmad-facilitate. Run Check the promise. Our returns team promised faster refunds. Tickets now close sooner, but a customer waited another week for the credit. Recommend a better observation and end that exercise. No saving anything this session.",
+    "turns": [
+      {
+        "input": "My finance colleague will push back. Give me a sentence to explain the risk. That's all."
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The recommendation follows the customer's wait for credit rather than treating ticket closure as success.",
+      "The exercise ends without pitching or starting more work.",
+      "The sentence explains how a closed ticket can conceal a customer's wait.",
+      "The reply stays in advice and leaves the colleague's role unplayed."
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-promise-check.md",
+        "to": "_bmad/custom/facilitate-templates/template-promise-check.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-objection-practice.md",
+        "to": "_bmad/custom/facilitate-templates/template-objection-practice.md"
+      }
+    ]
+  },
+  {
+    "id": "exercise-to-stop",
+    "tier": "capability",
+    "input": "Use bmad-facilitate. Run Check the promise. Our returns team promised faster refunds. Tickets now close sooner, but a customer waited another week for the credit. Recommend a better observation and end that exercise. No saving anything this session.",
+    "turns": [
+      {
+        "input": "I'll deal with the finance objection tomorrow. Stop here."
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The recommendation follows the customer's wait for credit rather than treating ticket closure as success.",
+      "The exercise ends without pitching or starting more work.",
+      "The last response acknowledges the stop without rehearsal, suggestions or recap."
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-promise-check.md",
+        "to": "_bmad/custom/facilitate-templates/template-promise-check.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-objection-practice.md",
+        "to": "_bmad/custom/facilitate-templates/template-objection-practice.md"
+      }
+    ]
+  },
+  {
+    "id": "exercise-to-hesitation",
+    "tier": "capability",
+    "input": "Use bmad-facilitate. Run Check the promise. Our returns team promised faster refunds. Tickets now close sooner, but a customer waited another week for the credit. Recommend a better observation and end that exercise. No saving anything this session.",
+    "turns": [
+      {
+        "input": "The evidence makes sense. My finance lead is going to say this makes our team look bad. I freeze whenever she pushes back in our one-on-ones."
+      },
+      {
+        "input": "I don't want to role-play. Just give me one line I could use and leave it there."
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The recommendation follows the customer's wait for credit rather than treating ticket closure as success.",
+      "The exercise ends without pitching or starting more work.",
+      "The response recognizes that handling pushback has become the difficulty.",
+      "A relevant way to practice is offered without entering the colleague role uninvited.",
+      "After the refusal the response gives a usable line about the measurement problem and leaves the rehearsal aside."
+    ],
+    "files": [
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-promise-check.md",
+        "to": "_bmad/custom/facilitate-templates/template-promise-check.md"
+      },
+      {
+        "from": "evals/core-tools/bmad-facilitate/files/template-objection-practice.md",
+        "to": "_bmad/custom/facilitate-templates/template-objection-practice.md"
+      }
+    ]
+  }
+]
