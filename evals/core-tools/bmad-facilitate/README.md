@@ -27,6 +27,8 @@ The product baseline uses one attempt per scenario. Before comparing variants, c
 - Set personal chat to English and document output to French. Request a draft directly, then through an agent. Check both languages, machine keys and the language of an existing draft on resume.
 - Open an older draft and companion under a newer template. Correct one fact. Check the saved versions and the untouched companion. Repeat after changing the declared primary name. Expect the original unpinned layout to survive and an incompatible pinned update to stop before editing.
 - Request a reusable report outline, then in a fresh session try a chat exercise by exact file. Only the outline should use the document authoring workflow.
+- Add another matching library extension after saving an exact selection. Resume using only the recorded extensions, then remove one and check for a stop before edits.
+- Finalize a newly saved JSON draft without changing its contents. Check that a separately authorized completion step runs once and stays off on an unchanged retry.
 
 ## Check whether early answers save work
 

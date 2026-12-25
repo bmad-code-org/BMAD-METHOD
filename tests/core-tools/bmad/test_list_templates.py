@@ -1155,6 +1155,28 @@ def test_selected_workshop_is_identical_in_memory_and_on_disk(tmp_path, capsys):
     assert "missing.md" in failed["error"] and "resolved" not in failed
 
 
+def test_resume_exact_extensions_ignores_later_additions_and_preserves_order(tmp_path, capsys):
+    library = tmp_path / "_bmad/custom/facilitate-templates"
+    library.mkdir(parents=True)
+    base = tmp_path / "base.md"
+    base.write_text(template("session"))
+    first, second = library / "a.md", library / "b.md"
+    first.write_text(extension("session") + "First")
+    second.write_text(extension("session") + "Second")
+    args = ["--project-root", tmp_path, "--exact", base, "--resolve"]
+    saved = query(capsys, *args, "--with-extensions")
+    (library / "later.md").write_text(extension("session") + "Later")
+    assert "Later" in query(capsys, *args, "--with-extensions")["resolved"]["markdown"]
+    pinned = [*args, "--extension", first, "--extension", second]
+    resumed = query(capsys, *pinned)
+    assert resumed["pin"] == saved["pin"]
+    assert resumed["resolved"] == saved["resolved"]
+    second.write_text(extension("other"))
+    assert "resolved" not in query(capsys, *pinned, status=1)
+    second.unlink()
+    assert "resolved" not in query(capsys, *pinned, status=1)
+
+
 def test_pinned_url_avoids_all_libraries_and_loads_required_guidance_only(tmp_path, capsys, monkeypatch):
     source = "https://example.org/sessions/one.md"
     requests = []

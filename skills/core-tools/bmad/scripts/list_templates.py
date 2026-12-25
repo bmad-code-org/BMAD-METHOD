@@ -11,7 +11,8 @@ order within each source. An override names an existing field or H2 to replace.
 Network access is needed only for remote libraries and their declared resources.
 
 --brief lists choices. --template ID selects the effective offering. --exact FILE
-or URL pins a base without overlays unless --with-extensions is requested.
+or URL pins a base. Use --with-extensions for discovery or repeat --extension
+in recorded order to reopen just those files.
 --resolve returns its assembled Markdown, guidance and contextual links in memory.
 --merge PATH materializes that same Markdown for authorized document work.
 """
@@ -978,17 +979,22 @@ def catalog(
     agent=None,
     exact=None,
     with_extensions=False,
+    extensions=(),
     remote=True,
 ) -> dict:
     """Plan the same ordered libraries for the CLI and help index, then resolve each offering once."""
     if exact:
-        if "://" not in exact and not stat.S_ISREG(_mode(Path(exact).expanduser())):
-            raise ValueError(f"{exact}: name an existing template file.")
-        if "://" in exact and not urlsplit(exact).path.split("@")[0].endswith(".md"):
-            raise ValueError(f"{exact}: name a single Markdown URL.")
+        for path in (exact, *extensions):
+            if "://" not in path and not stat.S_ISREG(_mode(Path(path).expanduser())):
+                raise ValueError(f"{path}: name an existing template file.")
+            if "://" in path and not urlsplit(path).path.split("@")[0].endswith(".md"):
+                raise ValueError(f"{path}: name a single Markdown URL.")
         if not with_extensions:
-            result = scan([], exact=exact)
+            # scan applies lower-priority sources first. Pins already list the application order.
+            result = scan(list(reversed(extensions)), exact=exact)
             for template in result["templates"]:
+                if len(template["extensions"]) != len(extensions):
+                    raise ValueError("Restore every recorded extension for this template before resuming.")
                 resolve(template, {})
             return result
     folders = found.folders
@@ -1089,7 +1095,11 @@ def main(argv: list[str]) -> int:
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--template", help="select an ID by library priority")
     selection.add_argument("--exact", help="use one specific file or URL, bypassing libraries")
-    parser.add_argument("--with-extensions", action="store_true", help="include matching library patches with --exact")
+    overlays = parser.add_mutually_exclusive_group()
+    overlays.add_argument(
+        "--with-extensions", action="store_true", help="include matching library patches with --exact"
+    )
+    overlays.add_argument("--extension", action="append", default=[], help="repeat in recorded order with --exact")
     parser.add_argument(
         "--allow-resource", action="append", default=[], help="approve one external resource file or guidance URL"
     )
@@ -1107,6 +1117,8 @@ def main(argv: list[str]) -> int:
         parser.error("--resolve and --merge require --template or --exact")
     if args.with_extensions and not args.exact:
         parser.error("--with-extensions requires --exact")
+    if args.extension and not args.exact:
+        parser.error("--extension requires --exact")
     result = {}
     try:
         project = Path(args.project_root).resolve() if args.project_root else _load_config_utils().find_project_root()
@@ -1120,6 +1132,7 @@ def main(argv: list[str]) -> int:
             agent=args.agent,
             exact=args.exact,
             with_extensions=args.with_extensions,
+            extensions=args.extension,
         )
         selected = result["templates"]
         if args.agent and not args.exact:

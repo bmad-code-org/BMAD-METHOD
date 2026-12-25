@@ -30,7 +30,7 @@ Use the fingerprint of the reviewed files from the last clean check. Add `--chec
 uv run "{skill-root}/scripts/outputs.py" save "{work}" --final "<fingerprint>"
 ```
 
-Stop on any failure. Report changed or partially written paths and reconcile before another save. A stale fingerprint requires a new review. A successful check establishes file integrity only.
+Stop on any failure. Report changed or partially written paths and reconcile before another save. After interruption, check `verify` for a completed final save and use its receipt instead of saving again. A stale fingerprint requires a new review. A successful check establishes file integrity only.
 
 For a new template, verify discovery and resolution at the destination before any completion action. Read `completion.md` in full to verify the save, handle authorized actions and report the outcome. Link saved paths for a person.
 

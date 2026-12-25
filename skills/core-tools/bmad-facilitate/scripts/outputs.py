@@ -624,7 +624,9 @@ def commit_files(work, state, files, changed, directories, retained, final):
         step = "verification"
         if snapshot(root, plan) != files or destination_ids(root, plan) != expected:
             raise ValueError("Saved files changed during verification")
-        updated = dict(state, before=files, final=final, identities=expected, changed=bool(changed))
+        # A native draft can become final without a byte change. A final retry earns no new authority.
+        draft_changed = not state.get("final") and state.get("changed", False)
+        updated = dict(state, before=files, final=final, identities=expected, changed=bool(changed) or draft_changed)
         write_state(work, updated)
         state.update(updated)
     except BaseException as exc:

@@ -586,6 +586,17 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(path.read_text(), "Second.")
         self.cli("save", other, "--final", fingerprint, fail=True)
 
+    def test_native_draft_change_counts_at_first_final_only(self):
+        self.cli("inspect", self.root, "--primary", "data.json", "--prepare", "create")
+        (self.stage / "data.json").write_bytes(CONTENT)
+        self.cli("save", self.work, "--draft")
+        self.cli("save", self.work, "--draft")
+        self.outcome("draft", "--work", self.work, "--usable", status="complete", artifact="draft")
+        self.assertEqual(self.finish()["changed"], [])
+        self.outcome("final", "--work", self.work, status="complete", artifact="final", hook=True)
+        self.assertEqual(self.finish()["changed"], [])
+        self.outcome("final", "--work", self.work, status="complete", artifact="final", hook=False)
+
     def test_unchanged_update_can_be_reviewed_without_enabling_hooks(self):
         path = self.update_primary("Original.")
         before = path.stat()
@@ -963,7 +974,9 @@ class OutputTests(unittest.TestCase):
         with patch("outputs.os.replace", cancel), self.assertRaises(KeyboardInterrupt):
             self.finish()
         self.cli("verify", self.work)
+        self.outcome("final", "--work", self.work, status="complete", artifact="final", hook=True)
         self.assertEqual(self.finish()["changed"], [])
+        self.outcome("final", "--work", self.work, status="complete", artifact="final", hook=False)
         for parent in (self.root, (self.root / NATIVE).parent):
             self.assertFalse((parent / ".bmad-save.lock").exists())
 

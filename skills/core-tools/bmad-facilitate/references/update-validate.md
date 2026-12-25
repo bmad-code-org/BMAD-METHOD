@@ -2,7 +2,7 @@
 
 Start immediately for Resume, Update or Validate. Set `{run}` to the destination folder and identify its primary file. Read the current result, recorded `artifacts`, relevant sources and prior decisions. For an authoring draft keep the authoring template active. The draft's ID belongs to the future offering.
 
-Resolve a recorded `template_source` with `--exact` per `template-selection.md`. Resolve relative pins from the project root. Include the recorded extensions. If the source or extensions are missing or differ, stop before staging or editing, even for a one-line change. Report the discrepancy and ask how to restore the selection.
+Resolve a recorded `template_source` with `--exact` per `template-selection.md`. Resolve relative pins from the project root. Repeat `--extension <file-or-URL>` in recorded order for `template_extensions`. Omit `--with-extensions` to avoid adding newer library rules. If the source or extensions are missing or differ, stop before staging or editing, even for a one-line change. Report the discrepancy and ask how to restore the selection.
 
 For unpinned work use the participant's choice or the recorded ID. Check version changes. Keep the original primary and layout even if the ID now specifies another primary. For a retired ID or untemplated file use the existing structure and agreed requirements. Migrate only by explicit agreement.
 

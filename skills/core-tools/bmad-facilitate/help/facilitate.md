@@ -62,7 +62,7 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Create protects existing files, including companions. Resume continues a saved draft. Limit an edit to one fact and the facilitator flags further consequences in chat. Older drafts keep their version fields and can advance to final status when authorized.
 - If a shared save conflicts, inspect again before retrying. Check interrupted saves for rollback failures and retained originals. Avoid simultaneous edits outside the helper.
 - Ordinary edits keep the recorded template version on each file. Check `version_drift` before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
-- Reviewing an unchanged final file does not enable completion hooks.
+- A draft saved in this run can become final without a change to its bytes. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
 - Validate checks the files without editing, preparing copies, generating views or invoking delivery. It reports gaps and checks it could not run.
 - Progress describes the document. A complete outline leaves the decision to finish with the participant. Reviewers give findings. The facilitator applies accepted changes and rechecks the affected files.
 - Final delivery requires separate authority. Only the verified saved versions go to a configured destination. A failure leaves the local files available.
@@ -74,7 +74,7 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - For existing offerings, use `bmad-customize` to extend or replace the template, or to register another library.
 - To extend a template, put a Markdown file with `extends: <id>` in `_bmad/custom/facilitate-templates/`. A matching heading adds to its section. To replace a section or property, name it in `override` and supply its replacement. Use `override: [Stance, guidance]` to replace both `## Stance` and the guidance path.
 - Include every section when reordering. On a 7.3 document outline, an older extension with its own order and no `override` removes omitted base sections. Check `removed` before using the result.
-- To replace a template by ID, put a new base with that ID in the project folder. When you choose an exact source, managed files record it and any selected extensions. Restore missing sources before editing.
+- To replace a template by ID, put a new base with that ID in the project folder. When you choose an exact source, managed files record it and any selected extensions. On resume, repeat `--extension` in saved order with `--exact` to load only those extensions. Restore missing sources before editing.
 - Add shared folders or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
 - **Template hooks:** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
 
