@@ -668,7 +668,8 @@ def commit_files(work, state, files, changed, directories, retained, final):
                 retained.add(backup.parent)
                 remaining.append(f"Check temporary file at {temporary}")
         message = (
-            f"Save interrupted at {step}. Attempted: {list(attempted)}. Rollback failures: {remaining}. "
+            f"Save interrupted at {step}. Attempted: {', '.join(attempted) or 'none'}. "
+            f"Rollback failures: {', '.join(remaining) or 'none'}. "
             f"Check destination before retrying. {exc}"
         )
         if isinstance(exc, ERRORS):

@@ -52,7 +52,7 @@ def test_rubric_methods_and_guidance_resolve_beside_the_template(tmp_path):
     )
     found = list_templates.scan([str(tmp_path)])["templates"][0]
     assert found["rubric"] == str(tmp_path / "rubric-a.md")
-    assert found["guidance"] == str(tmp_path / "guidance-a.md")
+    assert found["guidance"] == (tmp_path / "guidance-a.md").as_posix()
     assert found["methods"] == str(tmp_path / "methods-a.csv")
 
 
@@ -1005,7 +1005,7 @@ def test_brief_omits_new_fields_and_rubric_general_stays_bare(tmp_path, capsys):
     )
     full = list_templates.scan([str(tmp_path)])["templates"][0]
     assert full["rubric"] == "rubric-general"
-    assert full["guidance"] == str(tmp_path / "guidance-method.md")
+    assert full["guidance"] == (tmp_path / "guidance-method.md").as_posix()
     list_templates.main([str(tmp_path), "--brief"])
     brief = json.loads(capsys.readouterr().out)["templates"][0]
     assert set(brief) == {"id", "label", "description", "not_for", "category", "agents", "output"}
@@ -1714,7 +1714,7 @@ def test_merged_reference_uses_definition_origin(tmp_path, capsys, prefix, alias
     query(capsys, *args, "--merge", out, status=1)
     assert exercise.read_bytes() == b"Original"
     data = query(capsys, *args, "--resolve")["resolved"]
-    assert data["links"] == [{"file": str(patch), "href": "practice.md", "target": str(exercise)}]
+    assert data["links"] == [{"file": str(patch), "href": "practice.md", "target": exercise.as_posix()}]
     scratch = tmp_path / "scratch.md"
     query(capsys, *args, "--merge", scratch)
     assert scratch.read_text() == data["markdown"]
