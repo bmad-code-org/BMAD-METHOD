@@ -252,7 +252,7 @@ def run_setup_python(
             str(skill),
             *extra,
         ],
-        text=True,
+        encoding="utf-8",
         capture_output=True,
         check=False,
         timeout=timeout,

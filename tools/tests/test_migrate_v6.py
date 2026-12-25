@@ -60,7 +60,7 @@ class MigrateV6Tests(unittest.TestCase):
     def run_migrate(self, *extra: str) -> subprocess.CompletedProcess[str]:
         command = [sys.executable, str(self.skill / "scripts" / "migrate_v6.py"), "--project-root", str(self.project)]
         return subprocess.run(
-            [*command, "--skill", str(self.skill), *extra], text=True, capture_output=True, check=False
+            [*command, "--skill", str(self.skill), *extra], encoding="utf-8", capture_output=True, check=False
         )
 
     def migrate(self, *extra: str) -> dict:
