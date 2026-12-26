@@ -1324,9 +1324,15 @@ def search_index(
     limit: int = 5,
 ) -> str:
     """Pure-stdlib BM25 + field-weighted search across topic sections, skills, and templates."""
+    problems: list[dict[str, object]] = index["problems"]  # type: ignore[assignment]
+    lines = [
+        f"Templates unavailable. {issue['problem']}"
+        for issue in problems
+        if issue.get("kind") == "templates" and issue.get("fatal")
+    ]
     q_tokens = list(dict.fromkeys(_tokenize(query)))
     if not q_tokens:
-        return f'No searchable terms in query: "{query}".'
+        return "\n".join([*lines, f'No searchable terms in query: "{query}".'])
 
     mod_filter = {m.casefold() for m in modules} if modules else None
     docs: list[dict[str, object]] = []
@@ -1471,7 +1477,7 @@ def search_index(
         )
 
     if not docs:
-        return f'No documents matched filter for "{query}".'
+        return "\n".join(lines) or f'No documents matched filter for "{query}".'
 
     N = len(docs)
     df: Counter[str] = Counter()
@@ -1504,12 +1510,6 @@ def search_index(
             scored.append((score, d))
 
     scored.sort(key=lambda pair: (-pair[0], str(pair[1]["id"])))
-    problems: list[dict[str, object]] = index["problems"]  # type: ignore[assignment]
-    lines = [
-        f"Templates unavailable. {issue['problem']}"
-        for issue in problems
-        if issue.get("kind") == "templates" and issue.get("fatal")
-    ]
     if not scored:
         if lines:
             return "\n".join([*lines, f'No other matches for "{query}".'])

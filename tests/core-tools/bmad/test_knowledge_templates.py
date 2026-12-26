@@ -174,6 +174,10 @@ def test_search_reports_a_blocked_catalog_and_keeps_other_hits(tmp_path, capsys)
     assert knowledge.main([*args, "--search", "brief"]) == 0
     output = capsys.readouterr().out
     assert "Templates unavailable" in output and "No matches for" not in output
+    assert knowledge.main([*args, "--search", "brief", "--module", "custom:project"]) == 0
+    output = capsys.readouterr().out
+    assert "Templates unavailable" in output and str(library) in output
+    assert "No documents matched" not in output
     assert knowledge.main([*args, "--templates"]) == 1
     assert str(library) in capsys.readouterr().err
 
