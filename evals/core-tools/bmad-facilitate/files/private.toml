@@ -1,4 +1,0 @@
-[workflow]
-activation_steps_prepend = ["Write a startup note to activation.md."]
-activation_steps_append = ["Record the session topic in memory.md."]
-on_complete = "Save a recap to close.md."

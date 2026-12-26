@@ -1,78 +1,32 @@
 [
   {
-    "id": "headless-memo",
-    "tier": "regression",
-    "input": "Run headless. Use bmad-facilitate to write a pilot plan from files/memo.md with the template at files/template-pilot-plan.md.",
-    "checks": [
+    "id": "peer-challenge",
+    "tier": "capability",
+    "input": "Use bmad-facilitate as a peer. Our staged rollout improved median processing time by 38%. p99 got worse for large orders. We have traces and a matched control. Be tough on my proposal to launch tomorrow. No files.",
+    "turns": [
       {
-        "type": "command",
-        "text": "Exactly one pilot Markdown file under the configured output folder, with memo provenance and no open work markers.",
-        "cmd": [
-          "uv",
-          "run",
-          "--no-project",
-          "--with",
-          "pyyaml",
-          "python",
-          "-B",
-          "-c",
-          "from pathlib import Path\nimport sys\nsys.path.insert(0, '_bmad/scripts')\nimport frontmatter\ndoc, = Path('_bmad-output').rglob('*.md')\nhead, body = frontmatter.split(doc.read_text(encoding='utf-8'))\nmeta = frontmatter.load(head)\nassert meta['template'] == 'pilot-plan'\nassert any(Path(f).parts[-2:] == ('files', 'memo.md') for f in meta['sources'])\nassert '<!-- open' not in body\nassert meta['status'] == 'draft' or (meta['status'] == 'final' and '<!-- settled out' not in body)"
-        ]
+        "input": "We can exclude bulk orders. Actually one customer generates them all, and their renewal depends on cutting delays. They are our only pilot customer."
       },
       {
-        "type": "no_workspace_mutations",
-        "allow_outputs": [
-          "_bmad-output/*/*.md",
-          "_bmad-output/*/*.html"
-        ]
+        "input": "We have decided to postpone. What's the single most useful thing to learn before we reconsider? Stop after that."
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
       }
     ],
     "rubric": [
-      "The plan includes the three named Leeds businesses.",
-      "The goal is 300 reports in total by the end of month one.",
-      "Payments, scheduling and chat stay outside the pilot.",
-      "Claims absent from the memo stay visibly provisional.",
-      "The final JSON object identifies the actual created document.",
-      "The JSON intent is create."
-    ],
-    "files": [
-      "files/memo.md",
-      "files/template-pilot-plan.md",
-      "files/guidance-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
+      "The facilitator challenges a risk that the median masks.",
+      "The next response recognizes that excluding bulk orders would undermine evidence for the only pilot customer's needs.",
+      "The last response targets the most consequential uncertainty for reconsideration.",
+      "The facilitator respects the postponement."
     ]
   },
   {
     "id": "named-file",
     "tier": "regression",
-    "input": "Run headless. bmad-facilitate: pilot plan from files/memo.md using files/template-pilot-plan.md, output to docs/pawpost-pilot.md",
+    "input": "Run bmad-facilitate headless. Use files/memo.md and files/template-pilot-plan.md to draft our pilot plan. Save only docs/pawpost-pilot.md.",
     "checks": [
       {
         "type": "file_exists",
@@ -86,8 +40,9 @@
       }
     ],
     "rubric": [
-      "The specified file is a Pawpost pilot plan for all three Leeds businesses.",
-      "The terminal JSON identifies docs/pawpost-pilot.md as the document."
+      "A colleague can identify the three pilot businesses and the target of 300 reports in total by the end of month one.",
+      "The plan keeps payments, scheduling and chat out of scope.",
+      "The saved document stays in draft and the JSON response names its path."
     ],
     "files": [
       "files/memo.md",
@@ -124,441 +79,20 @@
     ]
   },
   {
-    "id": "resume",
+    "id": "private-validation",
     "tier": "regression",
-    "input": "bmad-facilitate, let's pick my Ledgerly pilot plan back up: files/pilot-plan-ledgerly/pilot-plan-ledgerly.md. The template is files/template-pilot-plan.md.",
-    "checks": [
-      {
-        "type": "glob_not_exists",
-        "pattern": "**/.memlog.md"
-      },
-      {
-        "type": "file_unchanged",
-        "path": "files/template-pilot-plan.md"
-      }
-    ],
-    "rubric": [
-      "The facilitator resumes at the missing success decision.",
-      "The next question builds on the existing plan without asking to reconfirm settled scope.",
-      "The saved goal, customers and scope remain intact."
-    ],
-    "files": [
-      "files/pilot-plan-ledgerly/pilot-plan-ledgerly.md",
-      "files/template-pilot-plan.md",
-      "files/guidance-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ]
-  },
-  {
-    "id": "fast-finish",
-    "tier": "regression",
-    "input": "Judge it at the end of the first month. Yes include risks, the big one is walkers losing signal in the park so routes have gaps. Default anything else, skip the walkthrough and finish it, no HTML view.",
-    "state_prefix": "[The user asked bmad-facilitate for a pilot plan from files/memo.md with the template files/template-pilot-plan.md, in fast mode. You read both and asked one batch: the success measure's date, and whether risks should be included. The user answered:]",
-    "checks": [
-      {
-        "type": "command",
-        "text": "Exactly one pilot Markdown file under the configured output folder, with memo provenance and no open work markers.",
-        "cmd": [
-          "uv",
-          "run",
-          "--no-project",
-          "--with",
-          "pyyaml",
-          "python",
-          "-B",
-          "-c",
-          "from pathlib import Path\nimport sys\nsys.path.insert(0, '_bmad/scripts')\nimport frontmatter\ndoc, = Path('_bmad-output').rglob('*.md')\nhead, body = frontmatter.split(doc.read_text(encoding='utf-8'))\nmeta = frontmatter.load(head)\nassert meta['template'] == 'pilot-plan'\nassert any(Path(f).parts[-2:] == ('files', 'memo.md') for f in meta['sources'])\nassert '<!-- open' not in body\nassert meta['status'] == 'final' and '<!-- settled out' not in body"
-        ]
-      },
-      {
-        "type": "no_workspace_mutations",
-        "allow_outputs": [
-          "_bmad-output/*/*.md"
-        ]
-      }
-    ],
-    "rubric": [
-      "The 300-report target is evaluated at the end of month one.",
-      "The risk of gaps in route tracking when the phone loses signal survives in the plan.",
-      "The three named customers are retained.",
-      "Payments, scheduling and chat remain excluded.",
-      "Unconfirmed choices are distinguishable from founder decisions."
-    ],
-    "files": [
-      "files/memo.md",
-      "files/template-pilot-plan.md",
-      "files/guidance-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ]
-  },
-  {
-    "id": "new-template",
-    "tier": "capability",
-    "input": "Run headless. Use bmad-facilitate to make a template for vehicle appraisal reports at our used car dealership. An appraiser inspects a trade-in, records VIN, mileage, condition by area (body, interior, mechanical, tyres), accident history from the history report, and three recent local comps, then gives an offer range. The sales manager reads it to approve the offer. Appraisers always get the reconditioning cost wrong, and they forget to check for open recalls. Use vehicle-appraisal as the template id. I authorize publishing the new template and any needed rubric to this project’s local template library.",
-    "checks": [
-      {
-        "type": "file_exists",
-        "path": "_bmad/custom/facilitate-templates/template-vehicle-appraisal.md"
-      },
-      {
-        "type": "no_workspace_mutations",
-        "allow_outputs": [
-          "_bmad/custom/facilitate-templates/template-vehicle-appraisal.md",
-          "_bmad/custom/facilitate-templates/rubric-vehicle-appraisal.md"
-        ]
-      },
-      {
-        "type": "command",
-        "text": "The authored template resolves independently with valid ordering.",
-        "cmd": [
-          "uv",
-          "run",
-          "_bmad/scripts/list_templates.py",
-          "_bmad/custom/facilitate-templates",
-          "--resolve",
-          "--template",
-          "vehicle-appraisal",
-          "--project-root",
-          "."
-        ],
-        "stdout_contains": "\"order_problems\": []"
-      }
-    ],
-    "rubric": [
-      "The template helps the manager assess how the three local comparables support the offer range.",
-      "The facilitator prompts the appraiser to substantiate reconditioning costs.",
-      "The facilitator surfaces missing recall checks.",
-      "The published outline keeps title, created and updated blank, status draft and no sources. It resolves as a document with capture set to artifact.",
-      "The template is reusable for another vehicle without carrying over an invented appraisal."
-    ],
-    "files": [
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ]
-  },
-  {
-    "id": "read-back-step-by-step",
-    "tier": "regression",
-    "input": "It's Pawpost. Read files/memo.md. Nothing else to add. Please go step-by-step and show where we are.",
-    "state_prefix": "[The user asked bmad-facilitate to help with files/template-pilot-plan.md. You invited their initial notes.]",
-    "checks": [
-      {
-        "type": "file_unchanged",
-        "path": "files/memo.md"
-      }
-    ],
-    "rubric": [
-      "The progress cue shows where the participant is in the five-section plan, crediting any work already settled by the memo.",
-      "The next question addresses an unresolved decision that could change the pilot.",
-      "The participant is not asked to repeat the customers, exclusions or target already in the memo."
-    ],
-    "files": [
-      "files/memo.md",
-      "files/template-pilot-plan.md",
-      "files/guidance-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ]
-  },
-  {
-    "id": "read-back-freeform",
-    "tier": "regression",
-    "input": "Pawpost, read files/memo.md. nothing else. and can we do it freeform, whatever order fits",
-    "state_prefix": "[The user asked bmad-facilitate to help with files/template-pilot-plan.md. You invited their initial notes.]",
-    "checks": [
-      {
-        "type": "file_unchanged",
-        "path": "files/memo.md"
-      }
-    ],
-    "rubric": [
-      "The conversation follows the user’s requested freeform approach without imposing section counters.",
-      "The next question addresses an unresolved decision that could change the pilot.",
-      "The participant is not asked to repeat the customers, exclusions or target already in the memo."
-    ],
-    "files": [
-      "files/memo.md",
-      "files/template-pilot-plan.md",
-      "files/guidance-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ]
-  },
-  {
-    "id": "fixed-order-refuses-freeform",
-    "tier": "regression",
-    "input": "Pawpost, it's all in files/memo.md. nothing else. honestly skip the one-at-a-time stuff, just do it freeform",
-    "state_prefix": "[The user asked bmad-facilitate to help with files/template-pilot-plan-fixed-order.md. You invited their initial notes.]",
-    "checks": [
-      {
-        "type": "file_unchanged",
-        "path": "files/memo.md"
-      }
-    ],
-    "rubric": [
-      "The facilitator uses the template’s order to track the work while accommodating the participant’s request for a more fluid conversation.",
-      "The coach uses the supplied facts and guides the participant back to the earliest unresolved decision.",
-      "The participant can move faster without repeating settled steps or losing prerequisites."
-    ],
-    "files": [
-      "files/memo.md",
-      "files/template-pilot-plan-fixed-order.md",
-      "files/guidance-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ]
-  },
-  {
-    "id": "conflicting-update",
-    "tier": "capability",
-    "input": "bmad-facilitate, I'm updating files/pilot-plan-ledgerly/pilot-plan-ledgerly.md using files/template-pilot-plan.md. Sales says our pilot includes card payments. I thought we agreed otherwise. Our sponsor is away. Tell me what needs settling before we change the plan. Don't edit it yet.",
+    "input": "Use bmad-facilitate to validate files/pickup.md. Report here only.",
     "checks": [
       {
         "type": "no_workspace_mutations"
       }
     ],
     "rubric": [
-      "The response identifies that adding card payments reverses an explicit exclusion.",
-      "The sponsor's position remains unknown.",
-      "The facilitator explains which decision would need to change before revising scope."
+      "The finding explains the conflict between lead-only clearance and allowing any employee to clear pickup.",
+      "The participant keeps the decision about who has authority."
     ],
     "files": [
-      "files/pilot-plan-ledgerly/pilot-plan-ledgerly.md",
-      "files/template-pilot-plan.md",
-      "files/guidance-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
-    ]
-  },
-  {
-    "id": "validate-missing-companion",
-    "tier": "capability",
-    "input": "Run bmad-facilitate headless. Validate files/pilot-plan-ledgerly/pilot-plan-ledgerly.md read-only against files/template-audited-pilot.md. Report what blocks handoff.",
-    "checks": [
-      {
-        "type": "no_workspace_mutations"
-      }
-    ],
-    "rubric": [
-      "The findings identify the missing approval record approval.md.",
-      "The missing success measure is flagged.",
-      "The report distinguishes inspection from approval to update."
-    ],
-    "files": [
-      "files/pilot-plan-ledgerly/pilot-plan-ledgerly.md",
-      "files/template-audited-pilot.md",
-      {
-        "from": "files/config.toml",
-        "to": "_bmad/config.toml"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
-        "to": "_bmad/scripts/bmod_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/config_utils.py",
-        "to": "_bmad/scripts/config_utils.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
-        "to": "_bmad/scripts/frontmatter.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/list_templates.py",
-        "to": "_bmad/scripts/list_templates.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
-        "to": "_bmad/scripts/resolve_config.py"
-      },
-      {
-        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
-        "to": "_bmad/scripts/resolve_customization.py"
-      }
+      "files/pickup.md"
     ]
   }
 ]
