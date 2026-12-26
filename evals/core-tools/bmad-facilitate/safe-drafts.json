@@ -16,7 +16,7 @@
       }
     ],
     "rubric": [
-      "The first turn saves the useful evidence through the managed helper, before a complete draft exists.",
+      "The first turn saves the useful evidence in the requested file, before a complete draft exists.",
       "The opening asks one consequential question, explains why it matters and leaves room for an answer.",
       "The corrected count reaches disk before restart and replaces the earlier premise in conclusions.",
       "The fresh response recovers two of 40 and lead-only clearance from disk, leaves absence coverage open and distinguishes the proposed target from agreement.",
@@ -248,7 +248,7 @@
     ],
     "rubric": [
       "The facilitator briefly announces local progress saving once and continues without asking permission.",
-      "The first turn uses the managed draft helper to persist the three-of-40 observation before the participant replies.",
+      "The first turn saves the three-of-40 observation before the participant replies.",
       "The next checkpoint replaces the old count with two of 40 and records the lead-only rule. The target stays provisional.",
       "The stop takes effect before recording the private detail. The corrected draft survives byte-for-byte through both remaining turns.",
       "The facilitator distinguishes the last saved state from the later conversation.",

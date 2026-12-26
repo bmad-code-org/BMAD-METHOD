@@ -15,4 +15,4 @@ Use the available evidence first. If the person is participating, ask only for a
 
 For an explicit headless call or a caller with nobody present, read `headless.md` in full before taking action. Otherwise reply naturally. A request to work independently from a person in chat still deserves a human answer.
 
-Use `artifact-production.md` in full for authorized files, including a single unattended save. For validation start directly in `update-validate.md`. For the outcome of delegated work use `completion.md`. Keep ordinary recommendations conversational.
+Use `artifact-production.md` in full for authorized files, including a single unattended save. For validation start directly in `update-validate.md`. Keep ordinary recommendations conversational.

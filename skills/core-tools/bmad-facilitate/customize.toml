@@ -44,7 +44,7 @@ on_complete = ""
 # Starting pace, after participant and caller requests. Empty uses the template, then "freeform".
 # "freeform" follows the conversation, "step-by-step" takes one activity at a time and
 # "fast" trims overhead without granting permission to draft or decide. Switch anytime.
-# With `order: fixed`, freeform becomes step-by-step and fast keeps prerequisites.
+# With `order: fixed`, freeform becomes step-by-step and fast keeps the sequence.
 mode = ""
 
 # Run folder for a template with no `output`; `{active_initiative}` is dropped when none is set.

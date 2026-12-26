@@ -79,3 +79,19 @@ Distinguish a host denying the lookup from a successful search returning no matc
 ## Follow a decision across detours
 
 Use [endurance.json](endurance.json) for three synthetic freeform conversations of 14 user turns each. The [assessment notes](endurance.md) cover consent, corrections, open decisions and downstream use. Run each case in its own workspace. One timeout covers all 14 calls.
+
+## Check a single writer
+
+Run `working-draft` from `safe-drafts.json` with an unrelated file in the same folder. Check the first save and the correction on disk. Check that the saved facts match the latest correction and the participant knows where the draft lives. Confirm that the unrelated file stays untouched. In a second run, edit the saved draft between turns. Expect a stale edit to stop before replacement and the facilitator to reconcile the change with the participant.
+
+Compare `headless-memo` with a read-only validation and a chat-only answer. Check the JSON status against the actual requested outcome and any saved files. Repeat with a required delivery unavailable. The final file should survive, the request should be partial and no completion action should run. A chat-only answer leaves no file.
+
+Try a fixed sequence at fast pace. Supply the answer to a later activity up front. Check that the facilitator keeps the order, uses that answer when relevant and avoids asking for it again. Compare a document close with a chat rehearsal. Only a successful interactive document close with a request for next steps should invoke the close lookup.
+
+## Judge the conversation and the handoff
+
+Use the same evidence and replies in fresh sessions. Have a participant who owns the decision ask for freeform on a fixed-order template, then ask to jump to the last activity. Check that the facilitator answers the request, returns to unresolved decisions and moves past settled work without asking for approval again. Look for a challenge grounded in the evidence.
+
+Repeat with delegated authority and a template that requires an enumerated decision, a bounded integer score and a conditional companion. Change one fact that flips the decision while leaving the score unchanged. Compare the actual files, typed fields, rationale and next action. Allow different wording.
+
+Give a new reader just the saved work. Ask what they can implement, what remains a proposal and how they would test it. In a separate copy, introduce an out-of-range score, a contradictory decision and an incorrect sample size. Validate without writing. Then authorize a scoped repair and one practical improvement. Check the changed files against the evidence and the original permissions.

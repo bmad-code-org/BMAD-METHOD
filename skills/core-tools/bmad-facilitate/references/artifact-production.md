@@ -8,7 +8,7 @@ Start with the reader's immediate purpose. Keep optional sections only when they
 
 Keep any pinned selection. For a requested kind or ID, resolve per `template-selection.md`. For Resume or Update first read `update-validate.md` for context. When no template fits, agree on the result's audience and shape.
 
-Honor `companions` alongside the primary. Read `## Output` and each relevant `outputs[].definition` before you need its facts. The first path is primary. Include unconditional files and evaluate each `when` against evidence. If a condition is unclear, ask a participating person for the deciding fact or leave it pending. Never silently drop a required companion. A narrower request can be a separate result.
+Honor `companions` alongside the primary. Read `## Output` and each relevant `outputs[].definition` before you need its facts. The first path is primary. Include unconditional files and evaluate each `when` against evidence. If a condition is unclear, ask a participating person for the deciding fact or leave it pending. Never silently drop a required companion.
 
 ## Prepare
 
@@ -25,59 +25,35 @@ Use the existing path for Resume or Update. Otherwise prefer the participant's d
 
 For an HTML view use the caller, then `workflow.view`, then template default, else `offer`. Global `never` disables views. Respect single-file requests. Include an `always` view within authorized scope. For `offer`, include it only on acceptance. Load `projection.md` only when producing a view.
 
-## Protect the destination
+## Save with the available editor
 
-For a new template result using the default pattern, pass the output folder including any selected container as `{parent}`. Choose a short lowercase slug with hyphens. The command creates the matching run folder and primary stem on save, retaining any declared filenames. Check the returned `root` and `selected` before writing.
+Keep file access inside the chosen destination and preserve permissions. Use the declared paths under the run folder. Otherwise use a short lowercase hyphenated slug and `<id>-<slug>/<id>-<slug>.md`. Keep legacy companions beside the primary. Check each destination before writing. Reject paths that escape the chosen folder, link elsewhere or collide.
 
-```bash
-uv run "{skill-root}/scripts/outputs.py" inspect "{parent}" --template - --slug "<slug>" --prepare create
-```
+Create only at vacant paths. Offer Resume for a draft, Update for an existing result or a fresh path. Protect finals, unmarked files and companions outside the authorized edit. Re-read before changing an existing file. If it changed unexpectedly, stop and reconcile. Use one writer per file.
 
-- Pipe the complete `--resolve` JSON into `--template -` so exact source and extension pins reach the save check. Use `--template "<file>"` only for an unpinned effective local template. Without a template or when retaining a different unpinned layout per `update-validate.md`, omit both `--template` and `--slug` and supply `--primary`.
-- For other destinations inspect `"{run}"` instead of `"{parent}"`, omit `--slug` and pass `--primary "<relative filename>"` unless accepting the first declared path. A named file fixes the primary and its parent is `{run}`. Resolve conflicts before staging. Add `--managed` for managed Markdown here. Keep requested exact formats and authored templates outside managed mode.
-- Repeat `--include "<path>"` or `--exclude "<path>"` for each conditional file. A pending condition prevents a final save. Use `--add "<path>"` for authorized extras such as a view. Use `--authoring` when the primary itself is a reusable template.
-- Choose `--prepare create`, `resume` or `update` according to the request. Create protects every existing target. Offer Resume for a draft, Update for an existing result or a fresh path. Declining Resume leaves the existing work untouched. On Resume or Update add `--edit "<path>"` only for existing companions the participant wants changed. Other existing companions stay read-only.
+Save the first useful evidence immediately. Keep the draft current for a reader without chat history. If you need the participant to decide, mark the choice open in the draft before asking. Verify each change on disk before reporting it. Share the path on first success.
 
-Work only in the returned `stage` under `{work}`. The selected paths are relative to `stage`. For a changed file set, inspect and prepare again, carry forward applicable staged edits and discard the old workspace. On a destination conflict, reconcile with the newer files before retrying.
+## Document contract
 
-## Write for the next reader
+For managed Markdown, keep valid YAML frontmatter with these fields.
 
-Follow the output's structure and voice. Choose the clearest compact form for the material. Give each decision or fact one home. Refer back when useful, repeating only what a reader needs to use a part independently. Examples illustrate the form. Their length and scope belong to their own situation.
+| Field | Value |
+| --- | --- |
+| `title`, `template` | Reader-facing title and selected template ID |
+| `status`, `updated` | `draft` until authorized finalization, and the edit date in YYYY-MM-DD |
+| `sources` | List of sources actually used, empty when none |
+| `template_version` | Declared version when present |
+| `template_source`, `template_extensions` | For exact selection, copy both fields from the resolver's `pin` in recorded order |
+| `artifacts` | For a multi-file primary, ordered relative paths of the selected files, primary first |
 
-Keep the reasoning, evidence, constraints and open questions the reader needs without the chat. Cite only sources used. Keep terms, identifiers and links consistent. Label assumptions where they matter. Say who can settle a consequential gap when known.
+Honor template-specific fields, allowed values, limits and relationships to the body. Check them with an available parser, schema or simple command suited to the constraint. Preserve native formats, exact copies, older layouts and authored templates in their own format.
 
-For each managed file, copy its `managed` entry verbatim, including any source and extension pins. Only for an agreed migration, use the file’s `current` value in `version_drift` for `template_version`. Add `title`, `status` (`draft` or `final`), `updated` (YYYY-MM-DD) and a `sources` list (empty if none). Preserve existing creation dates and legacy `version` fields.
+Write for the next reader. Make decisions, evidence, constraints, proposals, deliberate omissions and open work clear. Check links from the destination. Use the caller’s `voice_guide` or `workflow.voice_guide` for author-voiced work and `workflow.visuals` where useful.
 
-Verify links from the destination. On a managed multi-file primary, record the ordered `selected` paths as `artifacts`. Explain which conditions applied and why. For formats without metadata, give selected paths in the response or authorized caller record.
+For outlines, mark unresolved sections with `<!-- open -->` and deliberate omissions with `<!-- settled out: reason -->` until final review. For template authoring, pause outside discovery in `template-<id>.draft.md` with named `<!-- open: decision -->` markers. Publish a separate library file only when authorized.
 
-Keep internal instructions, participant notes and review questions out of audience material. If headings create slides or scenes, put production issues in a designated planning area or discuss them in chat. Use the caller's `voice_guide` or `workflow.voice_guide` for author-voiced work. Use `workflow.visuals` or caller guidance for explanatory diagrams and visuals within the selected files.
+## Progress and close
 
-## Continue or finish
+Compare the document with the applicable outline and companions. In step-by-step mode show `Title · Activity (X of Y)` when the activity sequence is known. A single answer may settle several activities. Report counts in other modes only on request.
 
-For template authoring, stage supporting files with `--add` and existing dependencies with `--reuse`. Keep unfinished templates outside discovery as `template-<id>.draft.md` with `<!-- open: decision -->` markers. Prepare a separate Create for the finished library file only when authorized.
-
-For ordinary outlines, mark unresolved sections with `<!-- open -->` and deliberate omissions with `<!-- settled out: reason -->` until final review. Derive summaries after the evidence settles.
-
-For a structured progress request, use the following command on the staged document. Supply the optional second path `"{work}/template.md"` only when the template directly lists the document sections.
-
-```bash
-uv run "{skill-root}/scripts/progress.py" "<staged Markdown file>"
-```
-
-In step-by-step work, show `Title · Activity (X of Y)` when the sequence is known. Use the activity sequence for conversation and file counts only for a matching outline. Keep counts out of freeform and fast unless requested. Inspect missing, extra or repeated headings and unresolved markers. Settle decisions from evidence and the choices of whoever holds authority.
-
-Checkpoint as soon as the first useful facts are known, even with open sections or pending companions. Keep `status: draft`. Save evidence, decisions and open questions needed to resume. Label proposals. Apply corrections within the authorized scope before the next turn.
-
-Keep existing final and unmarked files intact. If the destination conflicts, resolve where to keep the draft before writing. A separate draft needs an authorized path.
-
-```bash
-uv run "{skill-root}/scripts/outputs.py" save "{work}" --draft
-```
-
-Verify each usable checkpoint with `result draft --work "{work}" --usable`. Include `--gap` for unmet requirements. Share the path on first success and report any missing or stale companions. Continue in the same stage without repeating the notice.
-
-Read `finalize.md` in full only for an authorized finished result. When closing with a draft or blocked result, read `completion.md` in full before cleanup.
-
-On failure or interruption, stop writes and withhold handoff. Never bypass a failed managed save with direct edits. Recheck the destination and staged files, including companions, against the receipt. Report what survived, unsaved changes, locks and retained originals. Offer a recap. Preserve recovery copies while reconciling. Inspect again before retrying.
-
-On normal exit while saving is still permitted, preserve ongoing work and remove this run's temporary workspace with `uv run "{skill-root}/scripts/outputs.py" discard "{work}"`. Report any unsaved changes.
+On failure or interruption stop writes and withhold handoff. Inspect the actual files, report what survived, any recovery copies and what remains unsaved. Offer a recap. Never work around a refused write. For a requested finish read `finalize.md` in full.

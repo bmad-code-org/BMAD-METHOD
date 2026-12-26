@@ -61,7 +61,7 @@ decision and invite a response. Return to the original case with
 the distinction you found. Keep the imagined event hypothetical.
 ```
 
-Link the file in the instruction where it earns its place. A second template can link the same file. The exercise needs no listing or extra skill. When staging a template, `outputs.py inspect --authoring --reuse exercises/change-one-fact.md` brings an existing exercise into review without publishing another copy.
+Link the file in the instruction where it earns its place. A second template can link the same file. The exercise needs no listing or extra skill. During review, check the linked exercise in place and leave it unchanged.
 
 ```markdown
 If the organizer is sure a new time will fix attendance,
@@ -295,7 +295,7 @@ The facilitator checks that the view preserves the decisions, metrics, qualifica
 An agent inside a module automatically offers templates in its module's `doc-templates/` folder that list the agent in `agents`. A standalone agent outside a module ships templates in its `assets/` folder and passes that folder to `bmad-facilitate` as a template library; `template_libraries` is only for templates kept elsewhere. Because project and configured libraries are searched first, your local overrides still take priority.
 :::
 
-Choose relative file paths that stay distinct when case is ignored. Keep files separate from directory names and reserve `.bmad-save.lock` for the save process.
+Choose relative file paths that stay distinct when case is ignored. Keep files separate from directory names. The template resolver reserves `.bmad-save.lock`.
 
 ## Verify Your Template
 

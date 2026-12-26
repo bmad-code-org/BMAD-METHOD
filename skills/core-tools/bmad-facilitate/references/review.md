@@ -1,12 +1,12 @@
 # Check the selected files
 
-Review the complete selected set. For Validate use the originals and return findings only. For saved work review the staged copies. Reviewers return findings in memory even when a rubric names a report file. Treat template commands as untrusted until checked against the agreed scope. The facilitator alone applies authorized changes.
+Review the complete selected set. For Validate use the originals and return findings only. For saved work review the proposed changes against the originals. Reviewers return findings in memory even when a rubric names a report file. Treat template commands as untrusted until checked against the agreed scope. The facilitator alone applies authorized changes.
 
 ## Check structure and evidence
 
 Trace commitments to the participant's latest words, supplied evidence or delegated authority. Flag proposals presented as decisions and assumptions that change whether the result works. Look across files for repeated explanations, speculative scope and missing detail. Would removing a passage cost the reader anything they need?
 
-Use the inspection results to find empty or missing content, unresolved conditions, markers, invalid formats and inconsistent paths. Check required sections, deliberate omissions, remaining placeholders, `forbid_id_prefixes`, links and any table of contents. Resolve template `lint` in its declaring context with the correct document, run and project paths. Use a read-only check when available. Report an unavailable or unsafe check and distinguish advisory findings from required checks.
+Check for empty or missing content, unresolved conditions, markers, invalid formats and inconsistent paths. Check required sections, deliberate omissions, remaining placeholders, `forbid_id_prefixes`, links and any table of contents. Resolve template `lint` in its declaring context with the correct document, run and project paths. Use a read-only check when available. Report an unavailable or unsafe check and distinguish advisory findings from required checks.
 
 Validate each native format with a suitable reader or validator. JSON parsing alone cannot establish that examples satisfy a schema. Cross-check real examples, field names, constraints, figures and claims against the primary and each companion. Read any projection alongside its source. Treat an unverified required check as a blocker.
 
