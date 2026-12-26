@@ -68,7 +68,7 @@ give me time to reply. React to my words. When I say “cut”, return as
 my coach and tell me which line changed the conversation.
 ```
 
-New templates without output definitions default to conversation. Use `capture: chat` for feedback here or `capture: none` to keep a possible output in reserve. An `## Output` section or `outputs` list defaults to `capture: artifact`. Browsing a template alone never starts a draft.
+New templates without output definitions default to conversation. Use `capture: chat` for feedback here or `capture: none` to keep a possible output in reserve. A top-level `## Output` section or `outputs` list defaults to `capture: artifact`. Headings in code examples have no effect. Browsing a template alone never starts a draft.
 
 At wrap-up, the facilitator lists meaningful open questions and offers to work through them. You can leave them open. Ask for just the result to skip the offer, or say “stop” to end the conversation immediately.
 
@@ -98,7 +98,7 @@ A template can specify additional checks. For example, require a score from 0 to
 
 A finished file alone cannot establish whether an external action already happened. After an interruption, check prior confirmations. Report uncertain actions as pending and avoid repeating them.
 
-Ask “Validate these files without editing them” for findings only. A requested final version is checked again after edits. Sending it elsewhere requires separate authorization and uses the verified saved files.
+Ask “Validate these files” or paste a document for review in chat. Both use your configured standards and return findings without writing files. The facilitator reports any checks it had to skip. A requested final version is checked again after edits. Sending it elsewhere requires separate authorization and uses the verified saved files.
 
 ## Upgrade an existing project
 
@@ -145,7 +145,9 @@ Discovery skips files ending in `.draft.md`, including URLs with a query, fragme
 
 To browse all configured libraries with `list_templates.py`, supply active roots alone. Passing caller paths or `--libraries-of` limits configured libraries to the facilitator and the specified skills, including any named `--agent`. A lookup instruction such as `Search Confluence for team templates` is handled separately. Prefix a folder with `./` to make it unambiguous.
 
-If BMad cannot read a project, configured or caller library or identify a broken rule, it pauses selection by ID. When the catalog is blocked, `knowledge.py --search` explains why and still returns matching skills and topics. Restore access, fix the file or choose an exact file without extensions.
+`knowledge.py --search` searches locally. It reports rejected templates and skips external libraries with a warning. A remote replacement or extension can change what runs even if a local template matches.
+
+If BMad cannot read a project, configured or caller library or identify a broken rule, it pauses selection by ID. Search still returns matching skills and topics. Restore access, fix the file or choose an exact file without extensions.
 
 When you choose an exact file through a symlink, BMad looks for guidance beside the target on both the first run and resume. Keep local resources inside the folder containing the template or extension that declares them. This includes nested guidance and symlink targets. For an outside file or a remote guidance URL declared in a local file, approve that exact resource before reading it. With `list_templates.py`, repeat `--allow-resource <file>` for each approved file. Approve each nested remote URL separately when starting from a local file.
 

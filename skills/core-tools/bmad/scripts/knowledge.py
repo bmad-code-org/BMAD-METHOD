@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7"]
+# dependencies = ["pyyaml>=6.0.2,<7", "markdown-it-py>=3,<5"]
 # ///
 """Report and query the knowledge offered by installed BMad modules and skills.
 
@@ -865,8 +865,11 @@ def _resolve_index_templates(
         problems.append({"kind": "templates", "skill": "bmad-facilitate", "fatal": True, "problem": result["blocked"]})
         return [], []
     for entry in result["unreachable"]:
+        reason = entry["reason"]
+        if "id" in entry:
+            reason = f"Cannot load template `{entry['id']}`. {reason}"
         problems.append(
-            {"kind": "templates", "skill": "bmad-facilitate", "document": entry["source"], "problem": entry["reason"]}
+            {"kind": "templates", "skill": "bmad-facilitate", "document": entry["source"], "problem": reason}
         )
     for path in result["missing"]:
         problems.append(
@@ -882,7 +885,7 @@ def _resolve_index_templates(
         )
     for source in result["tool_sources"]:
         problems.append(
-            {"kind": "templates", "skill": "bmad-facilitate", "problem": f"Check external library separately: {source}"}
+            {"kind": "templates", "skill": "bmad-facilitate", "problem": f"External library not searched: {source}"}
         )
     shipped, custom = [], []
     for tpl in result["templates"]:
@@ -1325,11 +1328,11 @@ def search_index(
 ) -> str:
     """Pure-stdlib BM25 + field-weighted search across topic sections, skills, and templates."""
     problems: list[dict[str, object]] = index["problems"]  # type: ignore[assignment]
-    lines = [
-        f"Templates unavailable. {issue['problem']}"
-        for issue in problems
-        if issue.get("kind") == "templates" and issue.get("fatal")
-    ]
+    lines = []
+    for issue in problems:
+        if issue.get("kind") == "templates":
+            warning = "Templates unavailable." if issue.get("fatal") else "Local template results may be incomplete."
+            lines.append(f"{warning} {issue['problem']}")
     q_tokens = list(dict.fromkeys(_tokenize(query)))
     if not q_tokens:
         return "\n".join([*lines, f'No searchable terms in query: "{query}".'])

@@ -25,9 +25,9 @@ Apply corrections throughout. For a limited edit, change only what the user aske
 
 ## Before you start
 
-When asked to validate existing work, report your findings and leave the work unchanged.
+When asked to validate existing work or review a document in chat, report your findings and leave the work unchanged.
 
-During validation or when the user says “don’t save,” skip anything that writes files or updates memory, including startup actions and temporary files. Pass the same limits back to the calling skill.
+For these requests and whenever the user says “don’t save,” skip anything that writes files or updates memory, including startup actions and temporary files. Pass the same limits back to the calling skill.
 
 `{skill-root}` is this folder. Find `{project-root}` by looking for `_bmad/` in the working directory, then its parents. In a linked worktree, also search up from the parent of the directory returned by `git rev-parse --path-format=absolute --git-common-dir`.
 
@@ -44,6 +44,7 @@ Answer ordinary questions directly. For the tasks below, read each applicable re
 
 - For preparation only, delegated decisions, independent work or unattended calls, read `references/delegation.md`.
 - To resume, update or validate existing work, start with `references/update-validate.md`.
+- For a document review in chat, read `references/review.md`.
 - For guided work, a new document or a template request, follow `references/template-selection.md`. Read the chosen template and required guidance. Load optional exercises as needed. If nothing fits, keep helping directly.
 - Before saving or editing files, read `references/artifact-production.md`.
 

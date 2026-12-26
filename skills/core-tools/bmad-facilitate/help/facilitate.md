@@ -23,7 +23,9 @@ If a chosen library is unavailable, repair it or agree on a different source. Ex
 
 Run `uv run "{project-root}/_bmad/scripts/knowledge.py" --templates --project-root "{project-root}" --root "<skills-root>"` to see the current offerings, including configured libraries. Repeat `--root` for each active folder. Add `--agent <skill-name>` to see one agent’s offerings. With `list_templates.py`, supplying libraries limits configured sources to the facilitator, the named skills and the caller’s paths. Use `./` for a folder that could read like a search instruction. The short description says when the experience helps. `not_for` flags similar requests better handled another way.
 
-If the template catalog is blocked, `knowledge.py --search` reports why and still shows matching skills and topics. Template availability remains unknown. If the facilitator cannot load a template you chose, it explains the problem and asks before improvising. If it picked the exercise itself, it can keep helping directly.
+`knowledge.py --search` searches locally. It flags rejected templates and external libraries it skipped. A local match may differ from the template you run. If the catalog is blocked, search still shows matching skills and topics.
+
+If the facilitator cannot load a template you chose, it explains the problem and asks before improvising. If it picked the exercise itself, it can keep helping directly.
 
 An unreadable project library blocks selection by ID until access returns. Use a separate scratch file for `--merge`. The template and its local resources are protected, including hard links.
 
@@ -65,7 +67,7 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Ordinary edits keep the recorded template version on each file. Compare the recorded and current versions before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
 - A draft saved in this session can become final without changing its contents. An unattended run reports `artifact_status: final` after verified finalization. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
 - After a restart, a native file such as JSON may lack evidence of earlier saves. If a required completion action cannot run, the facilitator reports partial completion.
-- Validation returns findings without changing files, making copies or updating memory. The facilitator skips checks or reviewers that might write and tells you what it could not verify.
+- Validation and document reviews in chat use your configured standards without changing files, making copies or updating memory. The facilitator skips checks or reviewers that might write and tells you what it could not verify.
 - Progress describes the document. A complete outline leaves the decision to finish with the participant. Reviewers give findings. The facilitator applies accepted changes and rechecks the affected files.
 - Final delivery requires separate authority. Only the verified saved versions go to a configured destination. A failure leaves the local files available.
 

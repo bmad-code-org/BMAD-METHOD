@@ -12,7 +12,7 @@ Compare the actual files, recorded `artifacts`, template outputs and companions.
 
 ## Validate
 
-Keep the entire operation read-only, including caller records. Skip preparation, working copies, recording hooks, polish, repairs, rendering, cleanup, delivery and completion actions. Read the applicable workflow review settings and `review.md` in full. Return findings without saving a report. Skip and report any check that might write.
+Keep the entire operation read-only, including caller records. Skip preparation, working copies, recording hooks, polish, repairs, rendering, cleanup, delivery and completion actions. Read `review.md` in full. Return findings without saving a report. Skip and report any check that might write.
 
 Report what the files establish, what blocks use and any unverified checks. Cite the affected file and evidence. Offer Update only in conversation. A validation request alone never authorizes repairs. For an unattended report, use `headless.md` in full.
 

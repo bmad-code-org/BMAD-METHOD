@@ -182,6 +182,38 @@ def test_search_reports_a_blocked_catalog_and_keeps_other_hits(tmp_path, capsys)
     assert str(library) in capsys.readouterr().err
 
 
+def test_search_identifies_a_rejected_template_and_keeps_its_sibling(tmp_path, capsys):
+    library = tmp_path / "_bmad/custom/facilitate-templates"
+    write(library / "pilot.md", template("template", "pilot", "mode: freeform"))
+    write(library / "team.md", "---\nextends: pilot\nmode: fast\n---\n")
+    write(library / "brief.md", template("template", "brief"))
+    args = ["--root", str(tmp_path), "--project-root", str(tmp_path)]
+    assert knowledge.main([*args, "--search", "pilot"]) == 0
+    output = capsys.readouterr().out
+    assert "`pilot`" in output and "override: [mode]" in output
+    assert "No matches for" not in output
+    assert knowledge.main([*args, "--search", "brief"]) == 0
+    assert "[template] `brief`" in capsys.readouterr().out
+
+
+def test_search_warns_about_an_unchecked_library_without_fetching_it(tmp_path, capsys, monkeypatch):
+    import list_templates
+
+    def offline(url):
+        raise AssertionError(f"Unexpected fetch of {url}")
+
+    monkeypatch.setattr(list_templates, "fetch_url", offline)
+    remote = "https://example.invalid/team.md"
+    skill = tmp_path / "skills/bmad-facilitate"
+    write(skill / "SKILL.md", "---\nname: bmad-facilitate\ndescription: Coach.\n---\n")
+    write(skill / "customize.toml", f'[workflow]\ntemplate_libraries=["{remote}"]\n')
+    write(skill / "assets/brief.md", template("template", "brief"))
+    assert knowledge.main(["--root", str(skill.parent), "--project-root", str(tmp_path), "--search", "brief"]) == 0
+    output = capsys.readouterr().out
+    assert "[template] `brief`" in output
+    assert remote in output and "incomplete" in output
+
+
 def test_first_root_wins_and_standalone_agent_is_discoverable(tmp_path, capsys):
     import json
 

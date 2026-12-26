@@ -31,6 +31,8 @@ from urllib.parse import quote, urljoin, urlsplit
 from urllib.parse import unquote as url_unquote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from markdown_it import MarkdownIt
+
 sys.dont_write_bytecode = True  # Keep cache files out of the installed scripts tree.
 
 import bmod_utils  # noqa: E402
@@ -53,8 +55,7 @@ LIST_FIELDS = ("agents", "companions", "forbid_id_prefixes", "facilitation_order
 MODES = ("freeform", "step-by-step", "fast")
 VIEWS = ("offer", "always", "never")
 ALLOWED = {"mode": MODES, "view": VIEWS, "order": ("fixed",)}
-SECTION = re.compile(r"^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
-FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_BLOCKS = MarkdownIt("commonmark").disable("inline")
 NOT_REQUIRED = re.compile(r"^\s*<!--\s*(optional|include when)\b", re.IGNORECASE)
 BUILT = re.compile(r"^\s*<!--\s*built\s*:", re.IGNORECASE)
 TIMEOUT = 30
@@ -312,27 +313,21 @@ READ_ERRORS = (OSError, RuntimeError, ValueError, KeyError, subprocess.Subproces
 
 
 def _headings(text: str):
-    """Yield H2 offsets, titles and first comments outside fenced examples."""
-    fence = None
-    comment = False
+    """Yield top-level ## headings and their first comments, preserving source line offsets."""
+    blocks = _BLOCKS.parse(text)
     start, title, first = None, "", ""
-    for i, line in enumerate(text.splitlines()):
-        marker = FENCE.match(line)
-        if fence:
-            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and line.strip() == marker[1]:
-                fence = None
-        elif comment:
-            comment = "-->" not in line
-        elif marker:
-            fence = marker[1]
-        elif line.lstrip().startswith("<!--"):
-            if not first:
-                first = line
-            comment = "-->" not in line
-        elif match := SECTION.match(line):
+    for i, block in enumerate(blocks):
+        if block.level:
+            continue
+        if block.type == "heading_open" and block.markup == "##":
+            heading = blocks[i + 1].content
+            if not heading:
+                continue
             if start is not None:
                 yield start, title, first
-            start, title, first = i, match[1], ""
+            start, title, first = block.map[0], heading, ""
+        elif not first and block.type == "html_block" and block.content.lstrip().startswith("<!--"):
+            first = block.content.partition("\n")[0]
     if start is not None:
         yield start, title, first
 
@@ -835,8 +830,6 @@ def _guidance(file: str, path: str, allowed: set[Path | str]) -> list[dict]:
 
 def activation(template: dict, allowed=()) -> dict:
     """Read essential guidance and return source-relative links without opening exercises."""
-    from markdown_it import MarkdownIt
-
     origins = template["origins"]["fields"]
     _check_options(template["file"], template["_meta"])
     if errors := template["_order_errors"]:

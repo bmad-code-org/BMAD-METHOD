@@ -1167,6 +1167,17 @@ def test_fenced_examples_cannot_set_section_metadata(tmp_path, capsys):
     assert list_templates.built_ids(source.read_text()) == ["success"]
 
 
+def test_list_example_cannot_change_capture_or_hide_the_following_section(tmp_path, capsys):
+    source = tmp_path / "practice.md"
+    example = "- ```markdown\n  ## Output\n  Example only.\n  ```"
+    source.write_text(template("practice") + example + "\n\n## Success\nDone.\n")
+    result = query(capsys, "--exact", source, "--resolve")
+    assert result["templates"][0]["capture"] == "none"
+    text = result["resolved"]["markdown"]
+    assert example in text
+    assert list_templates.section_ids(text) == ["success"]
+
+
 def test_resume_exact_extensions_ignores_later_additions_and_preserves_order(tmp_path, capsys):
     library = tmp_path / "_bmad/custom/facilitate-templates"
     library.mkdir(parents=True)
