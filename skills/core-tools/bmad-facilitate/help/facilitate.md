@@ -7,15 +7,15 @@ related: [bmad-customize/customization, core-tools/team-adoption]
 
 # Facilitated conversations and templates
 
-Use `bmad-facilitate` directly or through the agent offering an experience. Bring a decision, practice a conversation or learn by doing. The facilitator can recommend a course, challenge a claim or ask about something only you know. If no template fits, the agent can keep thinking with you, give an opinion or do a clear job directly. An unavailable template you chose takes your agreement to replace.
+Tell `bmad-facilitate` or the agent you're working with what you want to accomplish. The facilitator coaches you toward that goal, using a template for guidance when one fits. It can challenge an assumption and rethink its own advice as it learns from you.
 
 You can choose different languages for chat and new documents. Existing documents keep their language unless you ask for translation.
 
 The opening depends on the activity. A rehearsal can start with the first objection. The facilitator uses your files and answers wherever they apply, even if you share them out of order.
 
-Say “just talk, no notes” to keep work in the conversation. Say “stop” to end it. If you later ask to save a decision, the facilitator uses what you agreed and preserves open questions. Chat retention depends on the host.
+Say “just talk, no notes” to keep work in the conversation. Say “stop saving” to keep earlier saves and continue in chat, or “stop” to end it. If you later ask to save a decision, the facilitator uses what you agreed and preserves open questions. Chat retention depends on the host.
 
-When a rehearsal ends, the agent returns to its usual voice. Ask a follow-up or move into a different exercise. An offer to practice leaves the choice with you. The agent can use what you settled in this conversation. Recording limits still apply. A new task needs its own authority.
+When an exercise ends, your coach returns to the previous voice. Your corrections and limits on saving still apply. A new task needs its own permission.
 
 ## Listing available templates
 
@@ -32,10 +32,10 @@ An unreadable project library blocks selection by ID until access returns. Use a
 | Mode / Setting | Behavior |
 |---|---|
 | `freeform` (default) | Follow the participant's thread. Return to earlier decisions when new evidence changes them. |
-| `step-by-step` | Work through one open decision at a time. A single answer can settle several steps. Fixed order uses this instead of freeform. |
+| `step-by-step` | Work through one open activity at a time. A single answer can settle several steps. |
 | `fast` | Focus on the main uncertainty. Keep prerequisites and any fixed order. |
 
-Switch pace at any time. Use `bmad-customize` to save a default `workflow.mode`. Saved documents can show section progress. A complete brief or a deadline still leaves you in control.
+A fixed template leads you step by step. You can jump ahead and return to open decisions later. Switch pace at any time. Use `bmad-customize` to save a default `workflow.mode`. Saved documents can show section progress. A complete brief or a deadline still leaves you in control.
 
 ## Delegating work
 
@@ -45,26 +45,26 @@ Use `headless` when nobody will answer questions. Specify which decisions the fa
 
 The request can be `complete`, `partial` with usable work, or `blocked` with none. A requested draft can be complete while the file stays a draft. A failed delivery leaves the local final intact and the request partial. Only an authorized, verified final can proceed to delivery and completion actions.
 
-## Choosing what to keep
+## What gets saved
 
 For a draft or final, describe who will use it and what they need to do. The facilitator can leave out optional sections, keep a decision in one place and tailor detail to the reader. Ask for a fuller treatment or a specific format when useful.
 
-An explicit file or URL uses that source as supplied. A template ID uses the configured libraries and their extensions. `capture: none` leaves a possible output in reserve. `capture: chat` gives the result in conversation. Browsing templates, asking for an example or previewing a draft in chat leaves your files alone.
+An explicit file or URL uses that source as supplied. A template ID uses the configured libraries and their extensions. With `capture: none` the activity needs no saved result. With `capture: chat` you get the result in the conversation. Ask explicitly to save either. Browsing templates, asking for an example or previewing a draft in chat leaves your files alone.
 
 For a single decision, ask for just that record. For several deliverables, `outputs` names the primary file first and `when` makes a companion conditional. Markdown is the default. A schema can stay JSON. Keep any agreed limits when switching capture.
 
 ## Existing work and verification
 
-- By default a new template result gets a `<template>-<slug>/` folder within the chosen destination. The Markdown file matches the folder name unless the template declares filenames.
+- A template’s declared output paths go directly under the chosen run folder. The default for a new document is `<template>-<slug>/<template>-<slug>.md`.
 - When you ask to work on a document with a document-producing template, the facilitator tells you once that it will keep a local draft and starts without a permission prompt. It chooses a fitting outline, saves the first useful facts before asking the next question and records corrections as you go.
 - Say “no saving” from the start or “stop saving” partway through. Earlier saves stay intact. If saving fails, the facilitator explains what remains in chat and offers a recap.
 - A working draft stays a draft. Finishing, replacing existing work, sending files and running completion actions each need their own authorization.
 - Create protects existing files, including companions. Resume continues a saved draft. Limit an edit to one fact and the facilitator flags further consequences in chat. Older drafts keep their version fields and can advance to final status when authorized.
-- Use one writer per file during a save. Different files can share a folder. If a file changed between turns, inspect it again before editing. After a failure, check the reported paths and any recovery copies.
+- Use one writer per file during a save. Before editing, the facilitator checks the primary file and affected companions together. If one changed unexpectedly, resolve the difference first. After a failure, check the reported paths and any recovery copies.
 - Ordinary edits keep the recorded template version on each file. Compare the recorded and current versions before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
-- A draft saved in this run can become final without a change to its bytes. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
+- A draft saved in this session can become final without changing its contents. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
 - After a restart, a native file such as JSON may lack evidence of earlier saves. If a required completion action cannot run, the facilitator reports partial completion.
-- Validate checks the files without editing, preparing copies, generating views or invoking delivery. It reports gaps and checks it could not run.
+- Validation returns findings without changing files, making copies or updating memory. The facilitator skips checks or reviewers that might write and tells you what it could not verify.
 - Progress describes the document. A complete outline leaves the decision to finish with the participant. Reviewers give findings. The facilitator applies accepted changes and rechecks the affected files.
 - Final delivery requires separate authority. Only the verified saved versions go to a configured destination. A failure leaves the local files available.
 
@@ -77,9 +77,9 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Include every section when reordering. On a 7.3 document outline, an older extension with its own order and no `override` removes omitted base sections. Check `removed` before using the result.
 - To replace a template by ID, put a new base with that ID in the project folder. When you choose an exact source, managed files record it and any selected extensions. On resume, repeat `--extension` in saved order with `--exact` to load only those extensions. Restore missing sources before editing.
 - Add shared folders or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
-- **Template hooks:** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
+- **Template settings.** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
 
-## HTML views and Close
+## Wrapping up
 
 At wrap-up you get the result first. If meaningful questions remain, the facilitator lists them and offers to work through them. No reply is required. Say “just the result” to skip that offer or “stop” to end the exchange.
 

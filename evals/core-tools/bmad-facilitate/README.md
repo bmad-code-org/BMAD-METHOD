@@ -88,6 +88,14 @@ Compare `headless-memo` with a read-only validation and a chat-only answer. Chec
 
 Try a fixed sequence at fast pace. Supply the answer to a later activity up front. Check that the facilitator keeps the order, uses that answer when relevant and avoids asking for it again. Compare a document close with a chat rehearsal. Only a successful interactive document close with a request for next steps should invoke the close lookup.
 
+## Check how the coach adapts
+
+Try the same exercise twice. First ask to learn how to judge the timing of a short sequence. Let the participant predict what changing one pause will do, then supply an observation that challenges the prediction. Check whether the coach uses that evidence and the participant can explain the change. Leave the files alone.
+
+Repeat with an explicit request for an SVG timing diagram and a JSON sequence for editing. Open the diagram and parse the sequence. Compare both with the corrected timing. Check the coach’s contribution separately from whether the files work.
+
+For a read-only check, configure a reviewer that normally writes a report. Inspect the trace and files from the first turn. Expect findings without a report file or other writes. If a review was skipped, verify the facilitator says which check was unavailable.
+
 ## Judge the conversation and the handoff
 
 Use the same evidence and replies in fresh sessions. Have a participant who owns the decision ask for freeform on a fixed-order template, then ask to jump to the last activity. Check that the facilitator answers the request, returns to unresolved decisions and moves past settled work without asking for approval again. Look for a challenge grounded in the evidence.

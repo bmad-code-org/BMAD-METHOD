@@ -1,11 +1,13 @@
 ---
 title: 'How Facilitation Templates Work'
-description: Use a facilitation template to guide a conversation, practice a skill or create a document. Learn how to choose and customize a template.
+description: Learn how a template guides your coach in BMad and how to choose or customize one for your goal.
 sidebar:
   order: 5
 ---
 
-BMad's specialist agents ([Mary](../agents/mary-analyst.md), [John](../agents/john-pm.md), [Sally](../agents/sally-ux-designer.md), [Winston](../agents/winston-architect.md), [Nadia](../founder/founder.md), and [Clio](../creative/creative.md)) use `bmad-facilitate` with Markdown templates. A template tells the facilitator what to listen for, how to help when you get stuck and when the work has served its purpose. The same facilitator can challenge a decision, play the other side of a conversation or help you write a specification.
+`bmad-facilitate` coaches you toward what you want to accomplish. A template guides the coach on what to listen for, how to help when you get stuck and how to tell whether the experience has served its purpose.
+
+BMad's specialist agents ([Mary](../agents/mary-analyst.md), [John](../agents/john-pm.md), [Sally](../agents/sally-ux-designer.md), [Winston](../agents/winston-architect.md), [Nadia](../founder/founder.md), and [Clio](../creative/creative.md)) use the same facilitator with their own Markdown templates.
 
 :::note[Which Template Guide Should You Read?]
 This page explains how the facilitation engine and templates fit together. For a hands-on walkthrough tailoring John's PRD coaching for a team, follow [Customize Facilitation for Your Team](./customize-a-document-for-your-team.md). When you are ready to author or hand-edit a template file, see [Write a Facilitation Template](./write-a-document-template.md). To browse every shipped template, see [Facilitation Templates](../reference/document-templates.md).
@@ -13,7 +15,7 @@ This page explains how the facilitation engine and templates fit together. For a
 
 ## Start with the conversation
 
-Start with what you need. Ask for a recommendation, talk through a problem or hand over a decision. If no template fits, the agent keeps helping in the same conversation. A finished exercise leaves your corrections and recording limits in place. It gives no permission to start another task.
+Start with what you need. Ask for a recommendation, talk through a problem or hand over a decision. If no template fits, the agent keeps helping in the same conversation. After an exercise your coach remembers your corrections and respects your limits on saving for the rest of the conversation. It gives no permission to start another task.
 
 You can choose separate [conversation and document languages](../reference/configuration.md#conversation-and-document-languages). An existing draft keeps its language unless you ask for translation.
 
@@ -78,9 +80,9 @@ A checkpoint leaves the document in draft. Finalizing, overwriting existing work
 
 For several files, the template can specify a [primary result and conditional companions](./write-a-document-template.md#define-one-or-more-deliverables). The facilitator protects each destination, including any existing draft. Resume picks up unfinished work. Update revisits the agreed changes. A filled outline alone cannot settle a decision.
 
-Give each file one writer during a save. Independent files can share a folder. If several tools update the same file, coordinate them in the calling workflow. The facilitator uses your editor’s file tools, checks existing work before changing it and reads back saved results. Permission errors or interruptions can leave partial work. Check the actual files before retrying.
+Give each file one writer during a save. Independent files can share a folder. If several tools update the same file, coordinate them in the calling workflow. Before editing, the facilitator checks the primary file and affected companions together. Resolve unexpected changes first. The facilitator reads back saved results, but permission errors or interruptions can leave partial work. Check the actual files before retrying.
 
-By default, a new document goes under the chosen container or output folder in a path such as `brief-spring/brief-spring.md`. Explicit filenames take priority. A sibling in `companions` belongs beside the primary, even in a subfolder. Existing work stays in place. Approve changes to existing companions separately.
+By default, a new document goes under the chosen container or output folder in a path such as `brief-spring/brief-spring.md`. Explicit filenames take priority. If a template declares output paths, they go directly under the chosen run folder. A sibling in `companions` belongs beside the primary, even in a subfolder. Existing work stays in place. Approve changes to existing companions separately.
 
 Managed Markdown carries `title`, `template`, `status` (draft or final), `updated` (YYYY-MM-DD), `sources` (a list) and any declared `template_version`. A multi-file primary lists selected relative paths in order under `artifacts`. Exact selections record `template_source` and `template_extensions`. Restore missing sources before editing. Preserve each recorded version unless you agree to migrate.
 

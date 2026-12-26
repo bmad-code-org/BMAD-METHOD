@@ -2,17 +2,17 @@
 
 Finish only on request. Read `review.md` in full and review the proposed result, including companions. Keep the current draft intact until the final is ready.
 
-Apply accepted fixes and relevant standards. Preserve voice, evidence, decisions and explicit uncertainty. If a participant retained a material choice, explain its consequence and ask when they are available for questions. Otherwise leave it open. An accepted deferral can stand when the reader knows who can resolve it and when.
+Apply accepted fixes and relevant standards. Preserve voice, evidence, decisions and explicit uncertainty. If an open decision belongs to the user, explain what depends on it and ask them. If they’re unavailable, leave it open. An agreed deferral can stand when the reader knows who can resolve it and when.
 
-When a participant wants to review the result, show the changed substance and consequential omissions before closing. Never treat silence, a zero count or a reviewer verdict as adoption.
+When a participant wants to review the result, show what changed and any important omissions before closing. Never treat silence, zero open items or a reviewer verdict as adoption.
 
 ## Prepare the exact final files
 
-Remove each deliberately excluded section in full, including its marker. Preserve required content and agreed reasons where needed. Rebuild the table of contents and check all affected references.
+Remove each deliberately excluded section in full, including its marker. Preserve required content and agreed reasons where needed. Refresh any table of contents and check affected references.
 
 Set managed Markdown to `status: final` and update its date. On earlier documents, advance existing draft status to final and preserve the original version and layout. Get permission before updating a protected companion. Preserve an authored template's instructions, examples and metadata. Keep native files faithful to their formats.
 
-Build or refresh authorized views per `projection.md`. After changes, repeat affected checks, including template field constraints and consistency across files. Leave work in draft when required checks or decisions are outstanding.
+For authorized views read `projection.md` in full and build or refresh them. After changes, repeat affected checks, including template field constraints and consistency across files. Leave work in draft if a check or decision needed for the agreed purpose is outstanding. Flag decisions needed only for later use separately.
 
 ## Save and hand off
 

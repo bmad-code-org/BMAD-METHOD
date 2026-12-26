@@ -1,6 +1,6 @@
 # Choose and load a template
 
-Before any activation action for template work, check the installed helper.
+Keep selection read-only. Before running startup actions for template work, check the installed helper.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/list_templates.py" --help
@@ -24,9 +24,13 @@ Add `--with-extensions` and the library options below only if they request exten
 uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" --root "<skills folder>" --libraries-of "{skill-root}" <caller libraries> --brief
 ```
 
-Repeat `--root` for active skills folders, project first. Pass supplied library paths and use `--agent <skill-name>` for the caller's offerings. To browse across all agents’ configured libraries, omit the agent, library paths and `--libraries-of`. For automatic selection, look for the participant’s situation and desired result in `description`. Skip candidates whose `not_for` fits. A shared keyword or a suggestion from the caller is insufficient.
+Repeat `--root` for active skills folders, project first. Pass supplied library paths and use `--agent <skill-name>` for the caller's offerings. To browse across all agents’ configured libraries, omit the agent, library paths and `--libraries-of`.
 
-Honor a deliberate choice even outside its usual setting. A comparison ends with advice. For a requested document with several variants, use the smallest one that covers the facts. If scope is still unclear, ask about the work in the person’s terms. Once a variant fits, start the draft without asking them to choose or confirm a template.
+Match the person’s situation and goal to `description`. Skip automatic suggestions whose `not_for` fits. A keyword or caller suggestion alone is insufficient.
+
+Honor a deliberate choice even outside the caller’s offerings. Omit the agent filter when necessary. A comparison ends with advice.
+
+For a requested document with several variants, use the smallest one that covers the facts. If scope is unclear, ask about the work in the person’s terms. Once a variant fits, follow its capture setting and the user’s limits without asking them to confirm the template.
 
 **No fit.** Stay in the caller’s voice and keep working together. Follow the person’s question or produce the requested result within scope. Leave out template roles, progress and output defaults. No substitute selection is needed.
 
@@ -36,7 +40,9 @@ For a title, find its ID in the listing. Replace `--brief` with `--template <id>
 
 ## Before starting
 
-Check diagnostics for issues affecting the chosen base, extensions or order. Flag a displaced team rule or unexpected change of audience or recording before relying on it. Offer `bmad migrate` for earlier customizations. Resolve any named tool source that could change selection before using a lower-priority result. A failed lookup leaves availability unknown. An unreadable project, configured or caller library blocks selection by ID.
+Check diagnostics for issues affecting the chosen base, extensions or order. Flag a displaced team rule or an unexpected change in audience or what gets saved. Offer `bmad migrate` for earlier customizations.
+
+Resolve any named tool source that could change selection before using a lower-priority result. A failed lookup leaves availability unknown. An unreadable project, configured or caller library blocks selection by ID.
 
 Stop if a required source, extension or revision cannot be verified. Keep GitHub resources on the selected repository and revision, including any `@revision` pin.
 
@@ -47,6 +53,6 @@ If you cannot load the effective template or required guidance, distinguish who 
 - **Participant’s choice.** Say what failed. Offer to resolve it or improvise and wait for agreement before substituting. With nobody present, report the unmet requirement.
 - **Automatic suggestion.** Mention a gap if it could change the advice. Keep helping directly without claiming to run the exercise.
 
-Read `resolved.markdown` and `resolved.guidance` in full before taking on the role or starting the work. They include the effective changes. Use `origins` to explain a change and `resolved.links` to locate exercises beside their authors. Load exercises and relevant `methods` questions when useful. Work around missing optional resources. Keep selection read-only.
+Read `resolved.markdown` and `resolved.guidance` in full before taking on the role or starting the work. Use `origins` to explain a change and `resolved.links` to locate exercises beside their authors. Load exercises and relevant `methods` questions when useful. Skip unavailable optional exercises.
 
 For `legacy_document: true`, the template body is the reader’s outline. Use its coaching comments, inputs, optional and conditional sections, built summaries, rubric and readiness criteria. Keep reader order separate from conversation order. Treat clear replacement comments as replacements. Resolve conflicting instructions before proceeding. Leave coaching and steering fields out of the deliverable.

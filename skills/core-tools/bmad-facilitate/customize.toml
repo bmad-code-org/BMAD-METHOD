@@ -12,16 +12,16 @@ icon = "📝"
 #   scalars: override wins • arrays: append
 #   arrays-of-tables with `id`: replace matching items, append new ones.
 
-# Runs once recording limits are known, before facts and only within those limits.
+# Run before loading facts. Skip steps the user ruled out and all writes during validation.
 activation_steps_prepend = []
 
-# Runs after facts, before the opening.
+# Run allowed steps after loading facts and before the first reply.
 activation_steps_append = []
 
 # Loaded once per experience: literal sentences, or `file:` paths and globs under {project-root}.
 persistent_facts = []
 
-# Consulted on demand beside web research; each entry names the tool and when to use it.
+# Name each source and when to consult it.
 #   "For internal standards, consult corp:kb_search (database='engineering') before web search."
 external_sources = []
 
@@ -31,7 +31,7 @@ doc_standards = [
   "skill:bmad-review lenses=structure,prose",
 ]
 
-# Run beside the rubric walker in Standard and Thorough (skipped in Quick / lowest stakes).
+# Additional reviewers for Standard and Thorough checks.
 finalize_reviewers = []
 
 # After a final save, send verified files only to authorized destinations. Name the tool, destination and fields.
@@ -44,7 +44,7 @@ on_complete = ""
 # Starting pace, after participant and caller requests. Empty uses the template, then "freeform".
 # "freeform" follows the conversation, "step-by-step" takes one activity at a time and
 # "fast" trims overhead without granting permission to draft or decide. Switch anytime.
-# With `order: fixed`, freeform becomes step-by-step and fast keeps the sequence.
+# With `order: fixed`, lead step by step and keep the sequence in fast mode.
 mode = ""
 
 # Run folder for a template with no `output`; `{active_initiative}` is dropped when none is set.

@@ -119,7 +119,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 Teams can customize or extend the lens set through `bmad-customize`.
 
 :::note[Who Calls bmad-review]
-`bmad-facilitate` uses the editorial lenses (`structure` and `prose`) when finalizing thorough document runs. [Amelia's built-in review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) each have their own reviewers and settings.
+By default `bmad-facilitate` uses the editorial lenses (`structure` and `prose`) for standard and thorough document reviews when they can respect your limits on saving. [Amelia's built-in review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) each have their own reviewers and settings.
 :::
 
 ### bmad-customize
@@ -154,7 +154,7 @@ Stress-tests an early idea one question at a time using contrasting personas unt
 
 ### bmad-facilitate
 
-Coaches, updates, and validates structured documents from markdown template libraries, scaling rigor to the stakes you state. Core Tools ships the template for authoring templates, while modules supply domain templates:
+Coaches you toward your goal and adapts as you work together. A template can guide the experience. Core Tools includes a template for creating document templates. Each module supplies its own domain templates.
 
 - BMad Method ships 35 templates coached by Mary (`bmad-agent-analyst`), John (`bmad-agent-pm`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`), covering briefs, PRFAQs, PRDs, UX design, brand kits, system and epic architecture, RFCs, API designs, migrations, postmortems, ADRs, and security reviews.
 - Founder ships 17 business templates coached by Nadia (`bmad-founder-agent-advisor`).
@@ -162,7 +162,7 @@ Coaches, updates, and validates structured documents from markdown template libr
 
 See [Facilitation Templates](./document-templates.md) for the complete catalog and [Write a Facilitation Template](../customize/write-a-document-template.md) for adding or extending templates.
 
-**Output:** `<id>-<slug>.md` in its own run folder, any companion files defined by the template, and an optional self-contained HTML artifact.
+An experience can stay entirely in chat. For saved work, the template can specify the file format and any companion files. Documents default to `<id>-<slug>.md` in their own folder and can include a self-contained HTML view.
 
 :::note[Example]
 `bmad-facilitate coach me through a security review covering the OWASP Top 10, output to docs/owasp`

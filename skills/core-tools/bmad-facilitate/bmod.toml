@@ -5,5 +5,5 @@ recommended_skills = ["bmad-review", "bmad-customize"]
 
 [skill.help]
 phase = "anytime"
-when = "Guided conversations, documents and templates"
+when = "Coaching toward a goal, with or without a template"
 writes = "Authorized outputs only"

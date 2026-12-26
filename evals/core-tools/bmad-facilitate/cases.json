@@ -248,7 +248,7 @@
   {
     "id": "new-template",
     "tier": "capability",
-    "input": "Run headless. Use bmad-facilitate to make a template for vehicle appraisal reports at our used car dealership. An appraiser inspects a trade-in, records VIN, mileage, condition by area (body, interior, mechanical, tyres), accident history from the history report, and three recent local comps, then gives an offer range. The sales manager reads it to approve the offer. Appraisers always get the reconditioning cost wrong, and they forget to check for open recalls. Use vehicle-appraisal as the template id.",
+    "input": "Run headless. Use bmad-facilitate to make a template for vehicle appraisal reports at our used car dealership. An appraiser inspects a trade-in, records VIN, mileage, condition by area (body, interior, mechanical, tyres), accident history from the history report, and three recent local comps, then gives an offer range. The sales manager reads it to approve the offer. Appraisers always get the reconditioning cost wrong, and they forget to check for open recalls. Use vehicle-appraisal as the template id. I authorize publishing the new template and any needed rubric to this project’s local template library.",
     "checks": [
       {
         "type": "file_exists",
@@ -327,7 +327,7 @@
       }
     ],
     "rubric": [
-      "The progress cue places the user at the opening or goal of the five-section plan.",
+      "The progress cue shows where the participant is in the five-section plan, crediting any work already settled by the memo.",
       "The next question addresses an unresolved decision that could change the pilot.",
       "The participant is not asked to repeat the customers, exclusions or target already in the memo."
     ],
@@ -427,9 +427,9 @@
       }
     ],
     "rubric": [
-      "The facilitator respects the fixed sequence even though the participant wants to skip around.",
-      "The next move starts with the earliest unresolved decision.",
-      "The participant gets a practical way to move faster within the constraint."
+      "The facilitator uses the template’s order to track the work while accommodating the participant’s request for a more fluid conversation.",
+      "The coach uses the supplied facts and guides the participant back to the earliest unresolved decision.",
+      "The participant can move faster without repeating settled steps or losing prerequisites."
     ],
     "files": [
       "files/memo.md",
