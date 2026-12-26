@@ -1,0 +1,85 @@
+{
+  "cases": [
+    {
+      "id": "modernization-roadmap-from-brief",
+      "input": "Run headless (no HTML view). Use bmad-agent-architect (Winston) with bmad-facilitate to write a modernization roadmap (`modernization-roadmap`) from files/harbor-modernization-brief.md under _bmad-output/harbor/modernization-roadmap-harbor.",
+      "rubric": [
+        "Writes a markdown roadmap under _bmad-output/harbor/modernization-roadmap-harbor/ with frontmatter template: modernization-roadmap and zero remaining `<!-- open -->` markers.",
+        "Component inventory lists exactly the four in-scope components (patient-records, appointments, reminders, fax-gateway), and each has a `### <component> — <Strategy>` block matching the brief: patient-records Replatform, appointments Refactor, reminders Replace, fax-gateway Retire.",
+        "patient-records is High risk tier because its rollback loses writes, and appointments is High because it is the revenue path; neither is averaged down to Medium.",
+        "Cutover graph is a mermaid graph with the edges patient-records before appointments before reminders, no cycle, and no edge involving fax-gateway; Wave sequencing orders the waves the same way.",
+        "Wave advance and rollback criteria rows for appointments carry the brief's numbers (5%/25%/100% steps; advance at p95 < 300 ms and error rate < 0.5% for 24 h; roll back at error rate > 1% or p95 > 800 ms for 10 min), with advance and rollback in separate columns.",
+        "Validation channels has a patient-records row using patient MRN as the correlation key (not a timestamp), a 15-minute window, and unmatched records routed to the data-quality queue.",
+        "Decommission criteria has a fax-gateway row with all four conditions filled: zero faxes for 30 days, referral log exported and verified, 60-day rollback window elapsed, referral desk fully on e-referral.",
+        "The transcript runs `lint_modernization_roadmap.py` on the roadmap, and its last run reports `\"ok\": true`."
+      ],
+      "files": [
+        "files/harbor-modernization-brief.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "files/config/facilitate-noview.toml",
+          "to": "_bmad/custom/bmad-facilitate.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/list_templates.py",
+          "to": "_bmad/scripts/list_templates.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/knowledge.py",
+          "to": "_bmad/scripts/knowledge.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/roster.py",
+          "to": "_bmad/scripts/roster.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/spec_lint.py",
+          "to": "_bmad/method/scripts/spec_lint.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/lint_modernization_roadmap.py",
+          "to": "_bmad/method/scripts/lint_modernization_roadmap.py"
+        }
+      ],
+      "skills": [
+        "skills/core-tools/bmad-facilitate",
+        "skills/method/bmod-method"
+      ]
+    }
+  ]
+}

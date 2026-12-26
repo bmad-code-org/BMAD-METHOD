@@ -156,7 +156,7 @@ Stress-tests an early idea one question at a time using contrasting personas unt
 
 Coaches you toward your goal and adapts as you work together. A template can guide the experience. Core Tools includes a template for creating document templates. Each module supplies its own domain templates.
 
-- BMad Method ships 35 templates coached by Mary (`bmad-agent-analyst`), John (`bmad-agent-pm`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`), covering briefs, PRFAQs, PRDs, UX design, brand kits, system and epic architecture, RFCs, API designs, migrations, postmortems, ADRs, and security reviews.
+- BMad Method ships 36 templates coached by Mary (`bmad-agent-analyst`), John (`bmad-agent-pm`), Sally (`bmad-agent-ux-designer`), and Winston (`bmad-agent-architect`), covering briefs, PRFAQs, PRDs, UX design, brand kits, system and epic architecture, RFCs, API designs, migrations, modernization roadmaps, postmortems, ADRs, and security reviews.
 - Founder ships 17 business templates coached by Nadia (`bmad-founder-agent-advisor`).
 - Creative ships 8 creative and thinking templates coached by Clio (`bmad-creative-agent-director`).
 
