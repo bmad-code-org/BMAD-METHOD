@@ -218,6 +218,8 @@ def _bad_member(code, name) -> bool:
 
 def _alias(code: str) -> str:
     """Short alias for an installed agent code: bmad-agent-analyst -> analyst."""
+    if "-agent-" in code:
+        return code.split("-agent-", 1)[1]
     for prefix in ("bmad-agent-", "bmad-"):
         if code.startswith(prefix):
             return code[len(prefix) :]
@@ -234,12 +236,22 @@ def build_pool(agents: dict, party_members: list, guests: dict | None = None):
         faces the forge can summon by name or via a party group.
     """
     pool, index, installed_codes, custom_codes = {}, {}, [], []
+    alias_owner = {}
 
     def register(code, entry):
         pool[code] = entry
         index[code] = code
         index[code.lower()] = code
-        index[_alias(code).lower()] = code
+        # A short alias two codes claim resolves to neither; the full code still works.
+        alias = _alias(code).lower()
+        owner = alias_owner.setdefault(alias, code)
+        if owner == code:
+            index.setdefault(alias, code)
+        elif owner is not None:
+            alias_owner[alias] = None
+            # Keep the entry when it is also the owner's full code or display name.
+            if index.get(alias) == owner and alias not in (owner.lower(), (pool[owner].get("name") or "").lower()):
+                del index[alias]
         name = entry.get("name")
         if name:
             key = name.lower()
