@@ -11,7 +11,7 @@ Read a ticket, and its remote state if published, before changing it. Commit cha
 - `find`'s `<ref>` is `<epic id>.<entry id>`, an entry id with its epic folder, a tracker id, a file name, or an unbroken title phrase; for looser words, pick from `status`, asking when several fit. Its `story_file` is null until pulled; `plan` is the result/plan path (`<type>-<slug>-result.md`, or legacy `*-plan.md`), existing or not.
 - `tickets.py next [<folder>]` groups open tickets by next step; `tickets.py status [<folder>]` lists every ticket.
 - `<folder>` is an epic folder name, `backlog`, or the container, by default the active one, where `next` and `status` add a `backlog` key to show. On a program or parent initiative they list its child initiatives under `initiatives`.
-- For tracker readiness, sync first (Tracker sync). Pass `--synced` to `next` only after refreshing prerequisites. Flag incomplete data.
+- For tracker readiness, refresh the relevant tickets and prerequisites per Tracker sync before passing `--synced` to `next`. Flag incomplete data.
 
 Act with the user on any non-empty key:
 
@@ -65,9 +65,11 @@ The local result or legacy plan records build progress. On a tracker, mirrored `
 
 ## Tracker sync
 
-Compare before writing. For an audit, report differences and stop without changing the tree or tracker. For sync, query the agreed scope, including published containers, closed items and all pages. Check missing bindings directly. Distinguish confirmed absence from incomplete results or uncertain access.
+Compare before writing. For an audit or folder sync, `query` the agreed scope including published containers, closed items and all pages. Check absent IDs directly. Pipe the listing per `tickets.py reconcile --help` to `tickets.py reconcile [<folder>]`. Leave unreadable fields unknown. Report any uncertainty about access or coverage.
 
-- Show title, body (per `tickets.py body`), parent and prerequisite differences. Ask before resolving conflicts, moving tickets or importing unmatched items. Group decisions. Leave unresolved items untouched, including in headless runs.
+For an audit, report differences and stop without changing the tree or tracker. For sync:
+
+- Show title, body, parent and prerequisite differences. Ignore only verified formatting changes. Group decisions and ask before resolving conflicts, moving tickets or importing unmatched items. Settle identity before proposing dependent changes. Leave unresolved items untouched, including in headless runs.
 - On approval, move per Close, drop, move. To adopt, use `tickets.py add <parent folder>` with type, title, a short description and prerequisites, then mirror its new `ref` and put the full body in the pulled file. Adopt prerequisites first.
 - Refresh verified status and assignee on matched leaves. Query back each authorized `write`. Pipe verified changes to `tickets.py mirror [<folder>]` as a JSON array of `ref` or `tracker_id` plus changed fields (`tracker_id`, `remote`, `tracker_status`, `assignee`, `after` as tracker ID strings). Omitted fields stay unchanged.
 - Map `tracker_status` back to a BMad state. Where a column is shared, keep the verified intent or matching current state. Report container differences separately and respect the closure check.

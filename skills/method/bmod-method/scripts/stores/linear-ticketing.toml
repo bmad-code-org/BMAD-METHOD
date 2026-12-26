@@ -41,6 +41,7 @@ query = """
 List by project, parent, label, state or search terms. Fetch each issue's full description, labels,
 priority, state, assignee, parent, project and relations. Resolve "blocked by" to issue identifiers
 for after. The `covers —` lines in References hold the source requirement ids.
+For reconciliation check Markdown rewrites such as list markers, escaped paths and link brackets.
 """
 
 # BMad type -> this store's type.

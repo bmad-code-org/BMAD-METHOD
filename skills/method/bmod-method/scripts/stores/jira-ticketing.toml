@@ -53,6 +53,7 @@ key,issuetype,summary,status,assignee,parent,labels,issuelinks,resolution,descri
 The `covers —` lines in References hold the source requirement ids. Children:
 `search --jql "parent = <key>"`. Words: `search --jql 'project = <key> AND text ~ "<words>"'`,
 narrowed by issuetype or status per the maps.
+For reconciliation fetch full descriptions, preserving every paragraph when converting rich text.
 """
 
 # BMad type -> this store's type.

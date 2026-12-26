@@ -62,7 +62,36 @@ Sofia and Amelia use the same store settings. Updates happen during the steps yo
 - On sync, Sofia compares the requested scope before changing files. She refreshes verified board state and assignment on matched tickets, reports missing or inaccessible items, and asks before importing issues, changing parents or resolving differences in titles, descriptions or dependencies.
 - On published stories, Amelia records progress locally, updates the tracker and checks the result. If review and active work share a column, a verified build can still unblock dependent stories. Acceptance stays separate.
 
-For a read-only comparison, ask Sofia to audit the ticket tree against the tracker. She reports differences and leaves both sides untouched.
+## Audit a Tracker
+
+Ask Sofia to audit an initiative or epic against the tracker. She reports differences and leaves both sides untouched. To check a saved listing yourself, run
+
+```bash
+uv run _bmad/method/scripts/tickets.py reconcile --tracker listing.json
+```
+
+The listing covers the same folder, including published containers and closed tickets. Match by `tracker_id`. Use your connection's `query` to supply the full published text, the nearest published parent, blocking IDs in `after`, and the mapped BMad state. For example, a listing with one standalone ticket looks like this.
+
+```json
+{
+  "complete": true,
+  "items": [
+    {
+      "tracker_id": "SHOP-12",
+      "title": "Show delivery date",
+      "body": "Show the promised delivery date on the receipt.",
+      "parent": "",
+      "after": [],
+      "assignee": "",
+      "tracker_status": "backlog"
+    }
+  ]
+}
+```
+
+Use empty strings or arrays for confirmed empty values. Omit fields you couldn't read. If access to a ticket is uncertain, include just its ID. Set `complete` to true only after checking all pages and looking up absent IDs directly. For a partial listing, absent IDs remain unknown.
+
+The report groups changed and unknown fields by ID, lists missing, extra and duplicate IDs, and flags local problems. The comparison ignores line endings, trailing newlines and prerequisite order. Check any formatting changes made by your tracker before treating them as equivalent. Exit code 0 means the comparison ran. Look for `"clean": true` to confirm a complete match.
 
 ## Change the Mapping
 

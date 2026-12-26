@@ -300,6 +300,7 @@ def load_container(folder: Path) -> dict:
         "type": kind,
         "title": str(fm.get("title", "") or ""),
         "tracker_id": str(fm.get("tracker_id", "") or ""),
+        "assignee": str(fm.get("assignee", "") or ""),
         "status": status,
         "refined": str(fm.get("refined", "")).lower() != "false",
         "covers": _str_list(fm.get("covers"), where, "covers") if "covers" in fm else None,
@@ -3400,6 +3401,97 @@ def readback_state(row: dict, state: str, config: dict) -> str:
     return state
 
 
+def published_tickets(tree: dict):
+    """In-scope published files, with prerequisites resolved across the whole initiative."""
+    containers = tree["containers"].copy()
+    if root := tree["root"]:
+        containers.setdefault(root["slug"], root)
+    ids = {slug: c["tracker_id"] for slug, c in containers.items()}
+    ids.update({t["key"]: t["tracker_id"] for t in tree["tickets"]})
+    files = [
+        (c, tree["folders"][slug] / f"{slug}.md")
+        for slug, c in containers.items()
+        if c["tracker_id"] and tree["scope"] in (None, slug)
+    ]
+    files.extend((t, tickets_dir(tree["folders"][t["epic"]]) / t["file"]) for t in in_scope(tree) if t["tracker_id"])
+    for row, path in files:
+        parent, parent_id = parent_file(path), ""
+        while parent and not parent_id:
+            parent_id = load_container(parent.parent)["tracker_id"]
+            parent = parent_file(parent)
+        fields = tracker_body(path)
+        del fields["file"]
+        fields.update(
+            parent=parent_id,
+            after=[ids[k] for k in row.get("after", [])],
+            tracker_status=row.get("state") or row["status"] or "backlog",
+            assignee=row["assignee"],
+        )
+        yield row, fields
+
+
+def cmd_reconcile(args) -> dict:
+    """Compare a scoped listing without contacting the tracker or changing the tree."""
+    folder = _folder(args)
+    tree = load_tree(folder, validate_root=True)
+    config = store_config(project_root_for(args, folder), include_workspace=not args.no_workspace)
+    listing = args.input_data
+    if not isinstance(listing, dict) or not isinstance(listing.get("items"), list):
+        raise TicketError("reconcile expects a JSON object with an items array")
+    complete = listing.get("complete", False)
+    if not isinstance(complete, bool):
+        raise TicketError("complete must be true or false")
+    remote, duplicates = {}, set()
+    for n, item in enumerate(listing["items"], 1):
+        tid = item.get("tracker_id") if isinstance(item, dict) else None
+        if isinstance(tid, bool) or not isinstance(tid, (str, int)) or not str(tid).strip():
+            raise TicketError(f"item {n}: expected a tracker_id")
+        key = str(tid).lower()
+        if key in remote:
+            duplicates.add(key)
+        remote[key] = item
+
+    missing, changed, unknown, seen = [], {}, {}, set()
+    for row, expected in published_tickets(tree):
+        tid = row["tracker_id"]
+        key = tid.lower()
+        if key in seen:
+            raise TicketError(f"tracker_id {tid!r} is on more than one ticket")
+        seen.add(key)
+        if key in duplicates:
+            continue
+        if key not in remote and complete:
+            missing.append(tid)
+            continue
+        item = remote.get(key, {})
+        for field, want in expected.items():
+            got = item.get(field)
+            if got is None or (field == "after" and "" in want):
+                unknown.setdefault(tid, []).append(field)
+                continue
+            if field == "after":
+                if not isinstance(got, list):
+                    raise TicketError(f"{tid}: after must be a list of tracker IDs")
+                got, want = {str(i).lower() for i in got}, {i.lower() for i in want}
+            elif field == "parent":
+                got, want = str(got).lower(), want.lower()
+            elif field == "body" and isinstance(got, str):
+                got, want = got.replace("\r\n", "\n").rstrip("\n"), want.rstrip("\n")
+            elif field == "tracker_status":
+                got = readback_state(row, got, config)
+            if got != want:
+                changed.setdefault(tid, []).append(field)
+    report = {
+        "missing": missing,
+        "extra": [remote[k]["tracker_id"] for k in sorted(remote.keys() - seen - duplicates)],
+        "duplicates": [remote[k]["tracker_id"] for k in sorted(duplicates)],
+        "changed": changed,
+        "unknown": unknown,
+        "problems": tree["problems"],
+    }
+    return {"folder": folder.name, "complete": complete, "clean": complete and not any(report.values()), **report}
+
+
 def cmd_mirror(args) -> dict:
     """Write tracker fields to leaf files, never the build's status."""
     folder = _folder(args)
@@ -3977,6 +4069,19 @@ and keep assignment, done and dropped on the tracker. This command never updates
 
 A ticket with no plan gets one holding only frontmatter. `--blocked` sets `blocked_at` (today) and
 `blocked_reason`; without it both are cleared.""",
+    "reconcile": f"""Compare published tickets and containers with a scoped tracker listing. Read only.
+
+{DIR_HELP}
+{PARENT_HELP}
+
+--tracker FILE (default: stdin) takes a JSON object with `complete` (true only after all pages and
+missing IDs were checked) and `items`. Each item has a `tracker_id`, full `title` and `body`, `parent`
+(tracker ID), `after` (blocking tracker IDs), `assignee` and `tracker_status` ({", ".join(STATES)}).
+Use "" or [] for known empty values. Omit unreadable fields. Include just the ID for an inaccessible
+ticket. Use the same scope as the folder, including closed items. Check backlog separately.
+
+`changed` and `unknown` list fields by ID. `missing`, `extra` and `duplicates` list IDs. Exit 0 means the
+comparison ran. Only `clean: true` means the complete listing matched without problems.""",
     "mirror": f"""Write what a tracker returned into leaf files. Tracker stores only.
 
 {DIR_HELP}
@@ -4099,6 +4204,15 @@ def main() -> int:
     )
     p.set_defaults(func=cmd_mark)
     p = sub.add_parser(
+        "reconcile",
+        help="compare published tickets with a tracker listing without writing",
+        description=HELP["reconcile"],
+        formatter_class=raw,
+    )
+    p.add_argument("dir", nargs="?", help="default: the active initiative")
+    p.add_argument("--tracker", default="-", metavar="FILE", help="JSON listing (default: - for stdin)")
+    p.set_defaults(func=cmd_reconcile)
+    p = sub.add_parser(
         "mirror",
         help="write what a tracker returned into leaf files (tracker stores only)",
         description=HELP["mirror"],
@@ -4137,7 +4251,9 @@ def main() -> int:
         stores = command_stores(args)
         if args.func == cmd_mirror:
             mirror_store(args, Path(args.dir))  # Refuse repo stores without waiting for stdin.
-        if args.func in (cmd_add, cmd_mirror):
+        if args.func == cmd_reconcile and args.tracker != "-":
+            args.input_data = json.loads(read_text(Path(args.tracker)))
+        elif args.func in (cmd_add, cmd_mirror, cmd_reconcile):
             try:
                 args.input_data = json.load(sys.stdin)
             except json.JSONDecodeError as e:

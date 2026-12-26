@@ -230,7 +230,7 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 
 ## `tickets.py` Subcommands
 
-`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
+`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
 
 | Subcommand | Purpose |
 | --- | --- |
@@ -241,6 +241,7 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
 | `mark [dir] <ref> <status> [--receipt-only] [--assignee <who>] [--baseline <sha>] [--blocked <reason>]` | Records local progress in the result or legacy plan. Tracker stores require `--receipt-only` and reserve assignment, `done` and `dropped` for the tracker. |
+| `reconcile [dir] [--tracker FILE]` | Compares published tickets with a [tracker listing](./map-your-tracker.md#audit-a-tracker) from a file or standard input. Leaves both sides unchanged. |
 | `mirror [dir]` | Saves verified tracker IDs, links, board states, assignees and prerequisites to leaf files on tracker stores. |
 | `note [dir] <ref> <text>` | Appends a one-line handoff note to an unstarted ticket's entry `notes` or leaf `## Notes` (repo store only; refuses tickets with a plan or status) |
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |

@@ -51,6 +51,7 @@ query = """
 One card: `trelloReadCard get` by url — name, list, labels, description (assignee, parent,
 covers, after live there), checklists; a container's children are its checklist items. Many:
 `trelloSearch` scoped to `board`, or `trelloReadBoard` filtered by the maps.
+For reconciliation separate the board's metadata lines from the ticket body and include archived cards.
 """
 
 # BMad type -> this store's type.

@@ -168,6 +168,73 @@ class TreeCase(unittest.TestCase):
         return parent
 
 
+class ReconcileTests(TreeCase):
+    def setUp(self):
+        super().setUp()
+        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
+            '[tickets]\nstore = "custom"\n[tickets.status]\nin-progress = "Working"\nreview = "Working"\n'
+        )
+        (self.epic / "epic-cart.md").write_text(
+            "---\ntype: epic\ntracker_id: A-1\n---\n# Cart\n\n## Requirements\n\n- R1: Show prices.\n"
+        )
+        self.add("story-items.md", ticket("", 1, tracker_id="A-2", tracker_status="review"))
+        self.add("story-items-result.md", plan(1, "built"))
+        self.add("story-tax.md", ticket("", 2, tracker_id="A-3", after="[1]", assignee="pat"))
+        self.add("story-later.md", ticket("", 3))
+        common = dict(tracker_status="backlog", parent="", after=[], assignee="")
+        story = dict(common, title="x", body="## References\r\n\r\n- covers — R1: Show prices.", parent="A-1")
+        self.items = [
+            dict(common, tracker_id="A-1", title="Cart", body="## Requirements\n\n- R1: Show prices."),
+            dict(story, tracker_id="a-2", tracker_status="in-progress"),
+            dict(story, tracker_id="A-3", after=["A-2"], assignee="pat"),
+        ]
+
+    def compare(self, items, complete=True):
+        result = run("reconcile", str(self.initiative), stdin=json.dumps(dict(complete=complete, items=items)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_full_bodies_published_ancestors_and_shared_review_from_file(self):
+        listing = self.root / "tracker.json"
+        listing.write_text(json.dumps(dict(complete=True, items=self.items)))
+        result = run("reconcile", str(self.epic), "--tracker", str(listing))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["clean"], result.stdout)
+
+    def test_drift_including_partial_body_is_reported_without_writing(self):
+        def snapshot():
+            return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        self.items[0]["title"] = "New cart"
+        self.items[2].update(body="## References", parent="", after=[], assignee="", tracker_status="done")
+        report = self.compare(self.items)
+        self.assertFalse(report["clean"])
+        self.assertEqual(report["changed"]["A-1"], ["title"])
+        self.assertCountEqual(report["changed"]["A-3"], ["body", "parent", "after", "assignee", "tracker_status"])
+        self.assertEqual(snapshot(), before)
+
+    def test_incomplete_or_inaccessible_is_not_missing_and_duplicates_are_ambiguous(self):
+        partial = self.compare([self.items[0], dict(self.items[1], body=None)], complete=False)
+        self.assertFalse(partial["clean"])
+        self.assertEqual(partial["missing"], [])
+        self.assertEqual(partial["unknown"]["A-2"], ["body"])
+        self.assertIn("A-3", partial["unknown"])
+        report = self.compare(
+            [self.items[0], self.items[0], {"tracker_id": "A-2"}, dict(self.items[2], tracker_id="B")]
+        )
+        self.assertEqual(report["duplicates"], ["A-1"])
+        self.assertEqual(report["missing"], ["A-3"])
+        self.assertEqual(report["extra"], ["B"])
+        self.assertIn("A-2", report["unknown"])
+        self.assertFalse(self.compare(self.items, complete=False)["clean"])
+
+    def test_rejects_a_listing_without_ids(self):
+        result = run("reconcile", str(self.epic), stdin='{"items":[{"title":"Cart"}]}')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("tracker_id", result.stderr)
+
+
 class TicketsTests(TreeCase):
     def next(self, *extra):
         r = run("next", str(self.epic), *extra)

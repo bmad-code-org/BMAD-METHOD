@@ -56,6 +56,7 @@ Type, hitl, risk, severity, and status are labels — except done and dropped, t
 [tickets.status]; after is blockedBy; the `covers —` lines in its References hold the source requirement ids. Children: `gh issue view <n>
 --json subIssues`. Words: `gh issue list --search "<words>" --state all`, narrowed by
 --label. An initiative's issues are the ones in its milestone; a standalone ticket has no milestone.
+For reconciliation include closed issues and check for truncated lists of blockers.
 """
 
 # BMad type -> this store's type.

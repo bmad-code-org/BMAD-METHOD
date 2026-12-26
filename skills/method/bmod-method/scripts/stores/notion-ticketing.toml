@@ -53,6 +53,7 @@ query = """
 One page: `notion-fetch` — Title, Type, Status, Assignee, Parent, Blocked by, Covers, Risk,
 Severity, hitl, and the content; after is Blocked by. Many: `notion-query-data-sources` on `database` filtered by any
 property; `notion-search` scoped to `database` for a looser match.
+For reconciliation include the whole page body and follow paginated relations.
 """
 
 # BMad type -> this store's type (Type select options; `setup` creates them).
