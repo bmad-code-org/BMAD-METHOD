@@ -49,17 +49,8 @@ class VendoredFrontmatterTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
 
-            # progress.py
-            prog_dir = base / "prog_pkg"
-            prog_dir.mkdir()
-            shutil.copy2(ROOT / "skills/core-tools/bmad-facilitate/scripts/progress.py", prog_dir)
-            shutil.copy2(CANONICAL, prog_dir)
             doc = base / "doc.md"
             doc.write_text("---\ntitle: D\n---\n\n## One\n\nBody.\n", encoding="utf-8")
-            res = subprocess.run(
-                [sys.executable, str(prog_dir / "progress.py"), str(doc)], capture_output=True, text=True
-            )
-            self.assertEqual(res.returncode, 0, res.stderr)
 
             # shard_tool.py
             shard_dir = base / "shard_pkg"

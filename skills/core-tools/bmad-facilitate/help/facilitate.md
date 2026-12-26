@@ -1,40 +1,91 @@
 ---
-title: "Document Facilitation and Templates"
-when: "Facilitation modes, extends:, companions:, lint:"
-tags: [facilitate, templates, extends, companions, lint, html, modes, freeform, headless]
+title: "Facilitated Conversations and Templates"
+when: "Facilitation, delegation, unattended work, saving, templates and document checks"
+tags: [facilitate, templates, extends, companions, lint, html, modes, freeform, headless, delegation]
 related: [bmad-customize/customization, core-tools/team-adoption]
 ---
 
-# Facilitated Documents from Templates
+# Facilitated conversations and templates
 
-`bmad-facilitate` coaches a user through any structured document from a template, and updates or validates existing documents. Any installed module can ship templates in `doc-templates/`, and projects/users can add or extend templates without editing shipped files.
+Tell `bmad-facilitate` or the agent you're working with what you want to accomplish. The facilitator coaches you toward that goal, using a template for guidance when one fits. It can challenge an assumption and rethink its own advice as it learns from you.
+
+You can choose different languages for chat and new documents. Existing documents keep their language unless you ask for translation.
+
+The opening depends on the activity. A rehearsal can start with the first objection. The facilitator uses your files and answers wherever they apply, even if you share them out of order.
+
+Say “just talk, no notes” to keep work in the conversation. Say “stop saving” to keep earlier saves and continue in chat, or “stop” to end it. If you later ask to save a decision, the facilitator uses what you agreed and preserves open questions. Chat retention depends on the host.
+
+When an exercise ends, your coach returns to the previous voice. Your corrections and limits on saving still apply. A new task needs its own permission.
 
 ## Listing available templates
 
-Never guess or answer template availability from memory: run `uv run "{project-root}/_bmad/scripts/knowledge.py" --templates --project-root "{project-root}" --root "<skills-root>"` (or `uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" --libraries-of "<skill-root>" --root "<skills-root>" --brief` when external URLs or custom `template_libraries` are configured).
+If a chosen library is unavailable, repair it or agree on a different source. Exact files use guidance beside the symlink target. Approve each outside file or remote URL reached from a local template separately, including nested guidance. The resolver accepts one `--allow-resource` per approved file or remote guidance URL declared locally. Output names must be distinct even without case and cannot include `.bmad-save.lock`.
+
+Run `uv run "{project-root}/_bmad/scripts/knowledge.py" --templates --project-root "{project-root}" --root "<skills-root>"` to see the current offerings, including configured libraries. Repeat `--root` for each active folder. Add `--agent <skill-name>` to see one agent’s offerings. With `list_templates.py`, supplying libraries limits configured sources to the facilitator, the named skills and the caller’s paths. Use `./` for a folder that could read like a search instruction. The short description says when the experience helps. `not_for` flags similar requests better handled another way.
+
+`knowledge.py --search` searches locally. It flags rejected templates and external libraries it skipped. A local match may differ from the template you run. If the catalog is blocked, search still shows matching skills and topics.
+
+If the facilitator cannot load a template you chose, it explains the problem and asks before improvising. If it picked the exercise itself, it can keep helping directly.
+
+An unreadable project library blocks selection by ID until access returns. Use a separate scratch file for `--merge`. The template and its local resources are protected, including hard links.
 
 ## Modes and pacing
 
 | Mode / Setting | Behavior |
 |---|---|
-| `freeform` (default) | Works conversationally across sections in any order, updating `{doc}` quietly and playing back settled decisions. |
-| `step-by-step` | Walks sections sequentially with a progress counter (`<title> · <section> (i of N)`). Required when `order: fixed` is set unless `fast` is chosen. |
-| `fast` | Folds opening questions into one batch, drafts remaining sections tagged `[ASSUMPTION]`, and walks assumptions with the user. |
-| `headless` / autonomous | Skips interactive questions when explicitly requested or handed complete inputs, tagging inferred gaps `[ASSUMPTION]` and emitting JSON at close. |
+| `freeform` (default) | Follow the participant's thread. Return to earlier decisions when new evidence changes them. |
+| `step-by-step` | Work through one open activity at a time. A single answer can settle several steps. |
+| `fast` | Focus on the main uncertainty. Keep prerequisites and any fixed order. |
 
-- Every section in the template is settled before Finalize (`required`, `optional`, or `include when` checked against its condition).
-- Unfinished runs resume cleanly in a fresh chat directly from the document file.
-- If no template fits, `bmad-facilitate` builds a fitting structure and offers to save it with `document-template` at Close.
+A fixed template leads you step by step. You can jump ahead and return to open decisions later. Switch pace at any time. Use `bmad-customize` to save a default `workflow.mode`. Saved documents can show section progress. A complete brief or a deadline still leaves you in control.
+
+## Delegating work
+
+Ask for preparation to keep a workshop for later. Ask for a draft to review a proposal. Ask “What do you recommend?” to keep the decision, or “Choose the approach for me” to delegate that choice. You can also ask the facilitator to finish independently and state what it may save or send.
+
+Use `headless` when nobody will answer questions. Specify which decisions the facilitator may make. It separates delegated choices from human agreement and returns one JSON object. Missing approval stays missing.
+
+The request can be `complete`, `partial` with usable work, or `blocked` with none. A requested draft can be complete while the file stays a draft. A failed delivery leaves the local final intact and the request partial. Only an authorized, verified final can proceed to delivery and completion actions.
+
+## What gets saved
+
+For a draft or final, describe who will use it and what they need to do. The facilitator can leave out optional sections, keep a decision in one place and tailor detail to the reader. Ask for a fuller treatment or a specific format when useful.
+
+An explicit file or URL uses that source as supplied. A template ID uses the configured libraries and their extensions. With `capture: none` the activity needs no saved result. With `capture: chat` you get the result in the conversation. Ask explicitly to save either. Browsing templates, asking for an example or previewing a draft in chat leaves your files alone.
+
+For a single decision, ask for just that record. For several deliverables, `outputs` names the primary file first and `when` makes a companion conditional. Markdown is the default. A schema can stay JSON. Keep any agreed limits when switching capture.
+
+## Existing work and verification
+
+- Declared output paths go directly under the chosen run folder. If no filename is given, the primary is `<id>-<slug>.md` inside that folder.
+- When you ask to work on a document with a document-producing template, the facilitator tells you once that it will keep a local draft and starts without a permission prompt. It chooses a fitting outline, saves the first useful facts before asking the next question and records corrections as you go.
+- Say “no saving” from the start or “stop saving” partway through. Earlier saves stay intact. If saving fails, the facilitator explains what remains in chat and offers a recap.
+- A working draft stays a draft. Finishing, replacing existing work, sending files and running completion actions each need their own authorization.
+- Create protects existing files, including companions. Resume continues a saved draft. Older drafts keep their version fields and can advance to final status when authorized.
+- If you ask to change only one fact, the facilitator preserves status, dates and other metadata. It flags any further consequences in chat.
+- Use one writer per file during a save. Before editing, the facilitator checks the primary file and affected companions together. If one changed unexpectedly, resolve the difference first. After a failure, check the reported paths and any recovery copies.
+- Ordinary edits keep the recorded template version on each file. Compare the recorded and current versions before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
+- A draft saved in this session can become final without changing its contents. An unattended run reports `artifact_status: final` after verified finalization. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
+- After a restart, a native file such as JSON may lack evidence of earlier saves. If a required completion action cannot run, the facilitator reports partial completion.
+- Validation and document reviews in chat use your configured standards without changing files, making copies or updating memory. The facilitator skips checks or reviewers that might write and tells you what it could not verify.
+- Progress describes the document. A complete outline leaves the decision to finish with the participant. Reviewers give findings. The facilitator applies accepted changes and rechecks the affected files.
+- Final delivery requires separate authority. Only the verified saved versions go to a configured destination. A failure leaves the local files available.
 
 ## Extending and customizing templates
 
-- **Extend without copying (`extends: <id>`):** Place a file in `_bmad/custom/facilitate-templates/` with `extends: <id>` in frontmatter (or add a gitignored folder inside `{project-root}` to `workflow.template_libraries` in `_bmad/custom/bmad-facilitate.user.toml`, resolved by `list_templates.py`). Added sections go where their comments specify, and upstream template updates still apply.
-- **Replace a template:** Copy it into `_bmad/custom/facilitate-templates/` keeping its `template: <id>` (project copies shadow module templates).
-- **Shared template libraries:** Add local paths or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
-- **Template hooks:** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
+- Ask `bmad-facilitate` to create or resume a reusable document outline with `document-template`. Even after publication, its title and dates stay blank and its status stays `draft` for future documents. For a chat exercise, write a Markdown file and ask to try that exact file.
+- You can reuse an exercise by linking its Markdown file where the facilitator should try it. A template only needs a stable ID, a discovery description and the coaching itself. Save unfinished work outside the library. Discovery skips `.draft.md` files. Resume by naming the saved draft.
+- For existing offerings, use `bmad-customize` to extend or replace the template, or to register another library.
+- To extend a template, put a Markdown file with `extends: <id>` in `_bmad/custom/facilitate-templates/`. A matching heading adds to its section. To replace a section or property, name it in `override` and supply its replacement. Use `override: [Stance, guidance]` to replace both `## Stance` and the guidance path.
+- Include every section when reordering. On a 7.3 document outline, an older extension with its own order and no `override` removes omitted base sections. Check `removed` before using the result.
+- To replace a template by ID, put a new base with that ID in the project folder. When you choose an exact source, managed files record it and any selected extensions. On resume, repeat `--extension` in saved order with `--exact` to load only those extensions. Restore missing sources before editing.
+- Add shared folders or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
+- **Template settings.** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
 
-## HTML views and Close
+## Wrapping up
+
+At wrap-up you get the result first. If meaningful questions remain, the facilitator lists them and offers to work through them. No reply is required. Say “just the result” to skip that offer or “stop” to end the exchange.
 
 - `bmad-facilitate.toml` sets `visuals`, `style`, and `view` (`never` disables HTML globally).
 - `modules.core-tools.design_system` (set in `bmad setup`) steers HTML artifacts across modules unless a template's own `layout` defines a bespoke aesthetic.
-- At Close, interactive runs invoke a fresh-context `bmad` lookup returning 1 primary next step, 0–2 installed alternatives, and a fresh-chat/compact reminder.
+- Ask for next steps after a successful interactive document close to get suggestions from `bmad`. A stop ends the experience without this lookup.

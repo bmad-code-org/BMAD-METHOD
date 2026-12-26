@@ -4,6 +4,10 @@ For Method plans, requirements, and cases for a decision. These rules add to the
 
 ## Opening
 
+When planning together, use the template’s opening to hear the participant’s account first. After reading the sources, invite rough notes and decisions in any order, even in step-by-step mode. End that turn there. Save proposed targets, options and section questions for after their reply.
+
+Skip this invitation if they’ve already given their account, want a direct answer or the template calls for a narrower start.
+
 When the document plans work the ticket tree will hold, a container is active or a ticket is in play, and neither the caller, the template, nor the ticket already fixes the altitude, the opening asks first which level of the tree the document is for: the program, the initiative, or an epic. Templates whose altitude is fixed (`prd-program`, `prd`, `prd-epic`, `charter`, `arch-enterprise`, `arch-spine`, `arch-epic`, `ux-system`, `ux-epic`, `ux-quick`, `brand-identity`, `design-direction`, `website-design`, `ux-audit`) already disambiguate the level, so skip that question when one of them is selected.
 
 ## Inheriting from a parent

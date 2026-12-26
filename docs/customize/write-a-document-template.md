@@ -5,71 +5,122 @@ sidebar:
   order: 7
 ---
 
-Use the `bmad-facilitate` template format to teach BMad new adaptive coaching capabilities and deliverable shapes — from decision workouts and architecture records to visual decks and interactive HTML views — or tailor existing ones to your organization. Each template is a plain markdown file specifying the coaching posture, prompts, review criteria, and output shape, while `bmad-facilitate` settings control template libraries, visuals, voice guides, and HTML views.
+A facilitation template teaches BMad how to help someone through a recurring situation. You can turn a practitioner's judgment into a rehearsal, interview, workshop or guided document. A short conversation that helps someone change their mind can be the whole experience.
 
-If you are new to templates, read [How Facilitation Templates Work](./how-document-templates-work.md) for the overview or follow [Customize Facilitation for Your Team](./customize-a-document-for-your-team.md) for a guided walkthrough. This page covers the full template file format and visual configuration.
+## Add a template to the library
 
-## When to Use This
+For a reusable document outline, ask `bmad-facilitate` to guide you with `document-template`. Describe what the reader needs to learn.
 
-- Your team relies on a document type the shipped templates do not include.
-- Your organization requires a specific format for a postmortem, proposal, or architecture record.
-- A shipped template fits mostly well, and you want to add required sections, policies, or review checks.
-- You want rendered HTML artifacts to follow specific layout guidelines or visual references.
-
-:::note[Prerequisites]
-BMad installed with Core Tools and `bmad setup` run. Project templates live in `_bmad/custom/facilitate-templates/`, and workflow settings live in `_bmad/custom/bmad-facilitate.toml` (team) or `bmad-facilitate.user.toml` (personal). You can ask `bmad-customize` to write any template extension or workflow setting for you; see [Customize BMad](./customize-bmad.md).
-:::
-
-## Add a Template to the Library
-
-The fastest way to author a new template is to ask `bmad-facilitate` directly in chat (for example, "bmad-facilitate, make a template for vehicle appraisal reports"). It coaches you through the structure using all the rules below and saves the file in `_bmad/custom/facilitate-templates/`. If you want a custom agent to offer the template as well, ask Smithy (`bmad-toolsmith`).
-
-To write one by hand, save a markdown file with a `template:` frontmatter field in `_bmad/custom/facilitate-templates/`, placing any rubric or method catalog beside it. No separate registration step is required.
-
-```yaml
----
-title: ""
-template: runbook
-version: 1.0.0
-description: "Step-by-step instructions for one alert or recurring task."
-rubric: rubric-runbook.md
-status: draft
-created: ""
-updated: ""
----
+```text
+Help me create a template for a short event report in Markdown.
+Before suggesting a different time, ask how many people knew about
+the event and how many confirmed they would come.
 ```
+
+Ask to try it before publishing. For a project template, the facilitator can save the new file in `_bmad/custom/facilitate-templates/` when authorized. If you pause, ask to save `template-<id>.draft.md` outside the library. Discovery skips `.draft.md` files. Name your draft to resume it. Unfinished work records the next authoring decision separately from the sections a future participant will see.
+
+For an existing experience, ask `bmad-customize` to [extend or replace it](#extend-a-template) or register another library. To run one, ask the facilitator or its offering agent. See [How Facilitation Templates Work](./how-document-templates-work.md).
+
+## Write the template file
+
+For a chat exercise, write the coaching directly in Markdown. Save this example as `template-explore-turnout.md` and ask the facilitator to try that exact file. Only the two frontmatter fields and the coaching are needed.
+
+```markdown
+---
+template: explore-turnout
+description: Find out what kept people away before rescheduling an event.
+---
+
+Start with the last event. If the organizer blames timing, find out
+how they know people heard about it. If invitations went unread,
+explore how news travels. When people confirmed and stayed home,
+find out what changed after they replied.
+
+Stop when the organizer knows which belief to test next.
+```
+
+### Check when the agent should use it
+
+Try two requests against the short listing. “Nobody came. Should we reschedule?” fits the turnout exercise. “We picked Thursday. Can you word the announcement?” deserves a direct answer. If the agent might confuse them, add `not_for: Announcing a date already chosen.` to the frontmatter.
+
+An explicit request for a particular template still takes priority. When someone asks for guidance without naming one, the agent judges fit before opening the instructions.
+
+### Draw out professional judgment
+
+Recall a real exchange. What was the participant trying to do? What technique helped? Identify the signal that made you intervene and describe your next move. Change one fact and see how the intervention should adapt. Explain what counts as enough and how a beginner might need more help than a peer. Use these considerations when they matter. They need no prescribed headings.
+
+For a longer template, use `## Facilitation` for activities, `## Success` for the change the person should notice and `## Completion` for special stopping conditions. Name prerequisites beside the move that depends on them. Use `## Stance` to shape the caller's approach or `## Character` to take on an identity for the whole experience. A local role can end at a cue such as “cut.”
+
+### Reuse an exercise
+
+Put a technique in a separate file when it helps several experiences. Save this as `exercises/change-one-fact.md` beside the template in its own subfolder.
+
+```markdown
+Keep the goal fixed. Change one observation that might alter the
+decision and invite a response. Return to the original case with
+the distinction you found. Keep the imagined event hypothetical.
+```
+
+Link the file in the instruction where it earns its place. A second template can link the same file. The exercise needs no listing or extra skill. During review, check the linked exercise in place and leave it unchanged.
+
+```markdown
+If the organizer is sure a new time will fix attendance,
+[change one fact](exercises/change-one-fact.md) about who saw
+the invitation. Return to the explanation they want to test.
+```
+
+### Keep an output optional
+
+For a committee note on request, add `capture: none` to the frontmatter and the following section to the body. Without a capture setting, a request to work on the note starts a local draft. Exploring the topic or previewing an example stays in chat. Explicit recording limits always take precedence.
+
+```markdown
+## Output
+
+Write a short committee note. Separate observations from the
+organizer's explanation. Name the next check.
+
+### Ready when
+
+The committee knows what evidence could change the proposed date.
+```
+
+For an existing outline, check the [upgrade rules](./how-document-templates-work.md#upgrade-an-existing-project) before changing the file. Legacy document extensions can set steering fields directly. A tool instruction in a library list should name the tool explicitly, for example `Search team:catalog for templates`. Use a path for a local library.
+
+## Choose properties
 
 | Field | What it holds |
 | --- | --- |
 | `template` | Kebab-case id used to name the run folder and match updates back to the template. |
 | `version` | Optional template version copied into generated documents so later updates know if the template changed. |
-| `description` | Short line (under ~80 characters) describing what the template is for. Quote it if it contains a colon. |
-| `not_for` | Optional short line stating what the template does not cover and which template to use instead. |
+| `description` | Name the situation and the result the participant wants in one line. Quote it if it contains a colon. |
+| `not_for` | Name a similar request that deserves different help, including a direct answer. Omit when there is no realistic confusion. |
 | `mode` | Optional starting mode: `freeform` (default), `step-by-step`, or `fast`. A team or user `mode` setting overrides it. |
 | `order` | Optional. Set `fixed` when section order matters as much as the result; freeform then runs step-by-step, and fast preserves order. |
-| `facilitation_order` | Section ids in the order the coach raises them. See [Order the Sections](#order-the-sections). |
+| `facilitation_order` | Optional explicit ordering of top-level section IDs. Include all sections except the table of contents. Use plain language for local prerequisites. |
 | `guidance` | Optional path relative to the template pointing to shared family rules (such as `guidance-method.md` in Method or `guidance-planning.md` in Founder). |
 | `agents` | Optional list of agent skill names that offer this template (such as `[bmad-agent-pm]`). Any agent the user asks directly can still run it. |
-| `rubric` | Optional path to a review rubric relative to the template, or `rubric-general` for the shipped default rubric. |
+| `rubric` | Optional path to a review rubric relative to the template. Omit for general review. |
 | `methods` | Optional path to a CSV method catalog relative to the template supplying structured coaching questions. |
 | `companions` | Optional list of sibling filenames expected beside the main document (for example, `[DESIGN.md, EXPERIENCE.md]`), tracked across Resume, Progress, Review, and Finalize. |
 | `forbid_id_prefixes` | Optional list of disallowed id prefixes (for example, `[FR]`) checked during Finalize. |
-| `lint` | Optional custom script path or command (supporting `{doc}`, `{run}`, and `{project-root}`) executed during Finalize step 1. |
-| `output` | Optional run folder or `.md` path supporting `{project-root}`, `{output_folder}`, `{active_initiative}`, `{id}`, and `{slug}`. |
+| `lint` | Optional custom script or command supporting `{doc}`, `{run}` and `{project-root}`. Run it on the selected files during review and again after relevant edits. |
+| `capture` | Choose an unrecorded experience (`none`), a reply (`chat`) or a local working draft for document work (`artifact`, which needs a definition). |
+| `output` | Destination folder or filename. Supports `{project-root}`, `{output_folder}`, `{active_initiative}`, `{id}` and `{slug}`. |
+| `outputs` | Ordered deliverables with relative paths, optional definitions and optional conditions for companions. |
 | `style` | Optional visual style guidance for this template's HTML artifact: a CSS file, design-system doc, starter HTML file, reference screenshot path, or verbal aesthetic preference relative to the template. |
 | `layout` | Optional layout guide or reference file for the HTML artifact. Guides appearance and emphasis, never whether HTML is generated. |
 | `view` | Optional default HTML view behavior: `always`, `offer`, or `never`. Team or user `view` settings override it (`never` disables HTML views globally). |
 
-`template` and `version` remain in finished documents, along with any extra frontmatter fields your HTML view displays; orchestration-only fields stay out of the final markdown.
+Managed Markdown can carry template identity, version, sources, status and the selected file list in `artifacts`. Keep native formats free of Markdown frontmatter.
 
-A method catalog CSV uses the header `category,name,key_questions`, separating questions with `|`:
+A method catalog can use these columns with `|` between questions.
 
 ```csv
 category,name,key_questions
 release,Rollback,"How is this change undone?|Who can run the rollback?"
 ```
 
-## Replace a Shipped Template
+### Replace a Shipped Template
 
 `bmad-facilitate` searches `_bmad/custom/facilitate-templates/` and configured libraries before installed modules, and the first match for an id wins. To replace a shipped template outright, copy it (plus any rubric or catalog it references) from the module's `doc-templates/` folder into `_bmad/custom/facilitate-templates/`, keep the same `template:` id, and edit the copy.
 
@@ -91,134 +142,55 @@ template_libraries = ["https://github.com/fernhollow/doc-templates@v1.2.0"]
 | Direct URL to one `.md` file | `https://example.com/templates/runbook.md` |
 | Plain sentence naming an MCP tool | `Search corp:confluence_search in the DOCS space for templates` |
 
-Private libraries that teammates cannot access belong in `bmad-facilitate.user.toml`. If a library cannot be reached, `bmad-facilitate` reports it and continues with the remaining libraries.
+Private libraries that teammates cannot access belong in `bmad-facilitate.user.toml`. If your template library is unavailable, selection by ID pauses. Restore access or choose another source explicitly.
 
 :::caution[Trust Only Sources You Control]
 A template directs the agent during facilitation, so point `template_libraries` only at sources your organization controls. Pin remote GitHub references to a commit SHA or immutable tag with `@ref` when reproducibility matters.
 :::
 
-## Ship Templates in a Module
+### Ship Templates in a Module
 
 Modules ship templates inside a `doc-templates/` folder beside their `bmod.toml` along with any companion rubrics or catalogs. Installed module templates appear automatically with no extra configuration and update alongside the module (as in `bmod-method`, `bmad-founder-agent-advisor`, and `bmad-creative-agent-director`). Prefer adding new ids or `extends:` files inside shared modules, reserving full replacements for project-level `_bmad/custom/facilitate-templates/`.
 
-## Write the Template File
+## Use a format you already have
 
-Every template has three parts: YAML frontmatter, document-level HTML comments that instruct the coach, and `##` section headings with section comments. Comments never appear in the finished document. Whenever a template rule conflicts with general skill defaults, the template wins (except that headless runs never pause to ask questions).
+Provide an exact file for a one-time session. For a reusable experience, explain what to elicit and put the reader's outline in a fenced block under `## Output`. This keeps the order of the conversation independent from the order of the result.
 
-```markdown
+````markdown
 ---
-title: ""
-template: runbook
-version: 1.0.0
-description: "Step-by-step instructions for one alert or recurring task."
-facilitation_order: [when-to-use, severity, steps, rollback, escalation]
-status: draft
-created: ""
-updated: ""
----
-
-<!-- purpose: Let an on-call operator handle one alert or task without help. -->
-
-<!-- stance: Walk the procedure as the operator would and ask what they check after each step. -->
-
-<!-- inputs: The alert or task, the access it needs, the exact commands. Only the user knows the failures they have seen. -->
-
-<!-- writing:
-  - Numbered steps, one action each, with its expected result.
-  - Commands copied exactly.
--->
-
-<!-- done when: Someone new to the system can follow it alone and knows when to escalate. -->
-
-# {title}
-
-## When to use
-<!-- The alert, symptom or schedule that starts this runbook. -->
-
-## Severity
-<!-- The user must pick exactly one of: sev1, sev2, sev3. -->
-
-## Steps
-<!-- Numbered actions with expected results. When a step says "check the dashboard", ask which one and what a good reading is. diagram: flowchart -->
-
-## Rollback
-<!-- include when: a step changes production. How to undo each change. -->
-
-## Escalation
-<!-- optional. Who to call and when. -->
-```
-
-Document-level comments above the first heading are all optional:
-
-| Key | What it tells the coach |
-| --- | --- |
-| `purpose` | The decision or job the finished document serves. |
-| `stance` | How to coach this document, including mode behavior. |
-| `opening` | How to begin the session (for example, opening questions, records to ask for first, or skipping the brain dump for a strict questionnaire). |
-| `inputs` | Facts that must be asked in every interactive mode unless already supplied. |
-| `writing` | Writing constraints specific to this document. |
-| `companions` | Sibling files written beside the document, when to create them, and what each holds. |
-| `done when` | The test that ends questioning and informs final review. |
-| `layout` | Visual and structural guidance for the rendered HTML artifact. |
-| `next` | Suggested follow-up actions once the document is finalized. |
-
-In the markdown body, `{title}` is the only placeholder.
-
-Each `##` section carries one comment describing what goes in the section. Add `diagram:` when a diagram communicates better than prose (naming a Mermaid type such as `flowchart`, `sequence`, `state`, `timeline`, `gantt`, `er`, `mindmap`, `quadrant`, `journey`, or `pie`, or describing what to sketch). Start a section comment with `optional` or `include when:` for conditional sections, or `built:` for sections synthesized automatically after earlier sections settle (such as an executive summary or glossary).
-
-### Order the Sections
-
-`facilitation_order` lists every `##` section id (lowercase heading, punctuation dropped, spaces replaced with hyphens, so `What's next?` becomes `whats-next`). It controls the order the coach discusses sections rather than their final order in the document, allowing an executive summary at the top of the file to be drafted last.
-
-Every section is resolved before Finalize in every mode: required sections are filled, optional sections are offered to the user, and `include when:` sections are checked against their condition. Omitted sections are listed at the end with reasons.
-
-Keep section comments focused on what belongs in the section and what to press on rather than pasting sample text that the model might imitate verbatim. A comment can also enforce fixed choices directly ("The user must pick a team from `docs/teams.md`"). See [Facilitation Templates](../reference/document-templates.md) for shipped templates that demonstrate each pattern.
-
-### Choose How a Run Walks the Sections
-
-Every run starts in one of three modes:
-
-| Mode | How it runs |
-| --- | --- |
-| `freeform` (default) | Follows the user's thread conversationally across sections, updates the document in the background, and confirms major decisions as they settle. |
-| `step-by-step` | Works through one section at a time in `facilitation_order` and settles each before opening the next. Among shipped Method templates, `srs` and `brd` set `mode: step-by-step`. |
-| `fast` | Drafts the complete document first, then reviews assumptions with the user. Among shipped Method templates, `ux-quick`, `prototype-plan`, and `decision-record` set `mode: fast`. |
-
-A team or personal `mode` set on `bmad-facilitate` via `bmad-customize` overrides each template's default, and the user can switch modes mid-run.
-
-Set `order: fixed` when earlier sections must settle before later ones are worked (for example, defending a PRFAQ press release before writing FAQs). On a fixed-order template, freeform runs as step-by-step and fast still preserves order. Shipped templates using `order: fixed` are Mary's `prfaq` and `opportunity`, the `experiment` card shared by Mary and John, Sally's `ux-audit`, Winston's `tech-evaluation` and `postmortem`, and Nadia's `cofounder-agreement`, `startup-diagnostic`, `positioning`, `first-hire`, and `validation-experiment`.
-
-In `step-by-step` runs, chat messages open with a progress header such as `PRFAQ · Customer FAQ (2 of 4)`. In `freeform` and `fast` runs, progress counters stay out of chat while completeness is verified before Finalize.
-
-Add a bare `## Table of Contents` heading directly beneath the title on long templates so the skill generates and verifies a linked table of contents during Finalize.
-
-## Use a Format You Already Have
-
-A markdown file with no comments still works: every heading becomes a required section in document order. Save your existing document structure in `_bmad/custom/facilitate-templates/` with `template` and `description` frontmatter, then add comments later whenever you want targeted coaching or conditional sections.
-
-```markdown
----
-title: ""
 template: design-note
-version: 1.0.0
-description: "Recording the design of a change before building it."
-status: draft
+description: Decide how to change a system and record the reasoning.
 ---
 
-# {title}
+Agree on the constraint first. Ask for the strongest reason to leave
+the system alone. If the proposed fix would leave that constraint
+untouched, reconsider the change.
 
-## Background
+## Output
+
+Write for the person implementing the decision. Lead with the proposal.
+
+```markdown
+# Design note
 
 ## Proposal
 
-## Rollout plan
+## Constraint and evidence
 
-## Risks
+## Rollout
+<!-- Include who can stop the rollout and why. -->
 ```
+
+### Ready when
+
+A colleague can explain why the change is worth making and when to stop.
+````
+
+Use a block comment for a local writing cue. Keep coaching and the decision to proceed in the main prose. Set `order: fixed` when the sequence itself matters. Use `mode: fast` to focus the conversation while preserving prerequisites. Asking to work on a document leaves you in control of its decisions unless you [delegate them](./how-document-templates-work.md#choose-who-decides).
 
 ## Extend a Template
 
-An extension modifies a shipped template without copying it, so future updates to the base template still reach you. Save a markdown file with `extends: <id>` in `_bmad/custom/facilitate-templates/` (or ask `bmad-customize` to write it). On every run, `bmad-facilitate` merges matching extensions ahead of the base template so extension rules take precedence.
+An extension adds to a template while keeping future updates to the original. Save a Markdown file with `extends: <id>` under `_bmad/custom/facilitate-templates/` or ask `bmad-customize` to write it. Selecting a template by ID applies matching extensions. Naming an exact file or URL skips them unless you ask for them.
 
 ```markdown
 ---
@@ -236,24 +208,38 @@ _Reviewer comments go here._
 
 | In an extension | Effect |
 | --- | --- |
-| A `##` section | Inserts a new section where its comment places it, or adds to / replaces an existing section with the same heading. Required unless the comment begins with `optional` or `include when:`. |
-| `facilitation_order` frontmatter | Replaces the entire section order and removes any base section omitted from the list. Set it only when reordering or dropping base sections. |
-| `stance`, `inputs`, `writing`, or `done when` comments | Appended to the base template's comments, winning wherever they conflict. |
-| Frontmatter keys (`description`, `not_for`, `guidance`, `rubric`, `methods`, `output`, `style`, `layout`, `view`, `mode`, `order`, `companions`, `forbid_id_prefixes`, `lint`) | Replaces the base template's value. An empty value (`mode: ""`, `order: ""`, `lint: ""`, `companions: []`, `forbid_id_prefixes: []`) clears the base value. |
+| A `##` section | Adds a section or appends to the matching heading. Use a comment to describe placement in a document. |
+| `facilitation_order` | Reorders discussion. Include every section ID. Only [legacy document extensions](./how-document-templates-work.md#upgrade-an-existing-project) without `override` can remove base sections by omission. Use a full copy for new removals. |
+| A new frontmatter key | Adds a setting. Resolve file references relative to the extension that supplies them. |
+| `override` | Replaces each named property or heading. Supply the complete replacement, including every file if you replace `outputs`. |
 
-This short extension adds an opening quote and enables HTML views by default on every PRD while keeping John's shipped PRD updates flowing:
+For example, if the original workshop defines both `## Stance` and `guidance`, this extension replaces both while keeping the rest of the workshop.
 
 ```markdown
 ---
-extends: prd
-view: always
+extends: decision-workshop
+override: [Stance, guidance]
+guidance: team-guide.md
 ---
 
-## Quote
-<!-- First, right under the title. Ask the user for a quote unique to this product before anything else. -->
+## Stance
+
+Be a budget coach. Ask which other commitment would lose funding.
 ```
 
-When two extensions conflict, the first in library search order wins. Rules that apply across all templates belong on `bmad-facilitate` (`persistent_facts`, `doc_standards`, and `finalize_reviewers`) rather than in individual template extensions.
+Both targets must already exist. If the workshop has no guidance yet, use `override: [Stance]` and keep `guidance: team-guide.md` to add it. Keep `team-guide.md` beside the extension. Missing required guidance stops the workshop. Link an optional exercise in the prose where people might need it instead.
+
+To keep a normally saved experience in reserve, add `capture: none` to an extension. Use `override: [capture]` only if the base already declares that property.
+
+The resolver applies extensions from lower to higher priority, in filename order within a folder. Two files in one library cannot both replace the same target. Put rules for every template in the facilitator's workflow settings.
+
+To check a selection without saving a document, run this command from the project root. Substitute your active skills folder and repeat `--root` if you have several, project first.
+
+```bash
+uv run _bmad/scripts/list_templates.py --project-root . --root .agents/skills --template prd --resolve
+```
+
+Read `resolved.markdown` for the combined instructions, `resolved.guidance` for required reading and `resolved.links` for optional resources. The selected template's `origins` identify where changes came from. To inspect a particular file, replace `--template prd` with `--exact path/to/template.md`. Add `--with-extensions` to keep that base and include the team's extensions.
 
 ## Visuals and Voice Guide Settings
 
@@ -262,9 +248,32 @@ When two extensions conflict, the first in library search order wins. Rules that
 - `visuals` holds one instruction governing how aggressively documents use tables, Mermaid diagrams, inline SVGs, and generated images. By default, `bmad-facilitate` creates a visual whenever a diagram communicates faster than prose. Replace `visuals` (for example, `"Tables and Mermaid diagrams only. No image files."`) to restrict output forms; template-specific `diagram:` and `writing` comments still win on their own sections.
 - `voice_guide` holds an optional path to a personal writing or speaking voice guide (such as `{project-root}/creative/voice-bible.md` or another explicit path), normally set in `_bmad/custom/bmad-facilitate.user.toml`. When set, first-person author-voiced documents across modules follow your voice rather than a neutral register (Creative module runs also support `modules.creative.voice_guide`).
 
-## Control Self-Contained HTML Views
+## Define one or more deliverables
 
-Every document stays markdown during drafting so the coach can iterate, review, and diff it cleanly. At Close, `bmad-facilitate` can also author a single, strictly self-contained `.html` artifact from the finalized markdown and companions: all CSS, JavaScript, and local images are inlined directly into the file with zero external network requests, and the view never renders raw markdown client-side.
+For a single record, describe its audience, structure and voice under `## Output`. Use `### Ready when` to explain what the reader must be able to do. A conversation without an output definition can stand alone. Set `capture: none` to keep an output available on request.
+
+For several files, use a list like this in the template frontmatter.
+
+```yaml
+outputs:
+  - path: contract.md
+    definition: outputs/contract.md
+  - path: event.schema.json
+    definition: outputs/schema.md
+  - path: rollout.md
+    definition: outputs/rollout.md
+    when: An existing reader must change to handle the new event.
+```
+
+Each `path` starts in the destination folder. Each `definition` points to writing instructions beside the template or extension that declares it. You can also put the requirements in the template itself. Use distinct paths. The first file is the primary agreement and always applies.
+
+The contract and schema travel together. If every existing reader can handle the new event, the team needs only those two files. If a reader would break, the rollout becomes required. If nobody knows yet, the facilitator keeps that question open. The team can keep a draft until the uncertainty is resolved.
+
+Keep the contract readable without the conversation. State which choices the team made, what evidence changed the decision and what would reopen it. Test the same examples against the schema. Keep JSON valid for its consumer.
+
+### Control Self-Contained HTML Views
+
+For a requested HTML view, the facilitator prepares one self-contained `.html` file from the reviewed material. It embeds CSS, JavaScript and local images, makes no external network requests and renders the finished content directly. Changes to the primary or companions require a fresh view and another check.
 
 Three layers control how HTML artifacts look and whether they are generated:
 
@@ -280,12 +289,16 @@ For example, adding a `layout` comment above the first heading shapes how a temp
 <!-- layout: The sheet is the deliverable. Keep to one printable page, give key stats visual callouts, and let this character's world set the palette and typography. -->
 ```
 
-HTML artifacts are fidelity-checked against the finalized markdown and companions before presentation so no unsupported facts enter and no settled decisions, metrics, rules, or open questions are dropped.
+The facilitator checks that the view preserves the decisions, metrics, qualifications and commitments its reader needs. Internal review notes stay out of the presentation.
 
 :::tip[Templates Bundled with an Agent]
 An agent inside a module automatically offers templates in its module's `doc-templates/` folder that list the agent in `agents`. A standalone agent outside a module ships templates in its `assets/` folder and passes that folder to `bmad-facilitate` as a template library; `template_libraries` is only for templates kept elsewhere. Because project and configured libraries are searched first, your local overrides still take priority.
 :::
 
+Choose relative file paths that stay distinct when case is ignored. Keep files separate from directory names. The template resolver reserves `.bmad-save.lock`.
+
 ## Verify Your Template
 
-Ask the BMad Agent or `bmad-customize` to show the merged template and confirm your library is active (see [Configuration and Customization Reference](../reference/configuration.md)), then ask `bmad-facilitate` or the assigned agent to start a run with your new template id.
+Try the same situation twice. A notice buried in a newsletter and twenty confirmed guests stranded by a canceled bus should lead to different questions. Correct the organizer's initial account and check whether the next move changes. Try an unfamiliar case too.
+
+Ask the facilitator to resolve the new ID and check each resource beside its declaring file. Ask the intended agent to list its offerings and try the experience by name. Check both “that was enough” and “can you write that up?” before distributing it. Add a version for publication. Keep sample conversations and private case details outside the template.

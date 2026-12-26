@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pytest>=8.0"]
+# dependencies = ["pytest>=8.0", "pyyaml>=6.0.2,<7", "markdown-it-py>=3,<5"]
 # ///
 """Tests for list_templates.py. Run: uv run --with pytest pytest tests/core-tools/bmad/test_list_templates.py
 
@@ -10,6 +10,7 @@ how an unreadable source is reported.
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -51,7 +52,7 @@ def test_rubric_methods_and_guidance_resolve_beside_the_template(tmp_path):
     )
     found = list_templates.scan([str(tmp_path)])["templates"][0]
     assert found["rubric"] == str(tmp_path / "rubric-a.md")
-    assert found["guidance"] == str(tmp_path / "guidance-a.md")
+    assert found["guidance"] == (tmp_path / "guidance-a.md").as_posix()
     assert found["methods"] == str(tmp_path / "methods-a.csv")
 
 
@@ -305,7 +306,7 @@ def test_roots_alone_are_enough(tmp_path, capsys):
 
 def test_folder_picks_which_module_templates_are_searched(tmp_path, capsys):
     module(tmp_path, "bmod-x", ("t.md", template("doc")))
-    module(tmp_path, "bmod-y", ("t.md", template("note")), folder="ingest-templates")
+    module(tmp_path, "bmod-y", ("t.md", template("note")), record='[bmod]\ncode = "y"\n', folder="ingest-templates")
     assert list_templates.main(["--root", str(tmp_path), "--folder", "ingest-templates"]) == 0
     assert ids(json.loads(capsys.readouterr().out)) == ["note"]
 
@@ -332,15 +333,15 @@ def test_a_module_extension_applies_to_a_template_found_earlier(tmp_path):
     assert result["templates"][0]["extensions"] == [str(folder / "track.md")]
 
 
-def test_extensions_stay_in_search_order_and_the_first_value_wins(tmp_path):
+def test_extensions_apply_in_reverse_priority_and_the_first_library_wins(tmp_path):
     local, shared = tmp_path / "local", tmp_path / "shared"
     local.mkdir()
     shared.mkdir()
-    (local / "x.md").write_text(extension("a", "output: docs/ours/{slug}\n"))
-    (shared / "x.md").write_text(extension("a", "output: docs/theirs/{slug}\nrubric: r.md\n"))
+    (local / "x.md").write_text(extension("a", "override: [output]\noutput: docs/ours/{slug}\n"))
+    (shared / "x.md").write_text(extension("a", "override: [rubric]\noutput: docs/theirs/{slug}\nrubric: r.md\n"))
     (shared / "t.md").write_text(template("a", extra="rubric: base.md\n"))
     found = list_templates.scan([str(local), str(shared)])["templates"][0]
-    assert found["extensions"] == [str(local / "x.md"), str(shared / "x.md")]
+    assert found["extensions"] == [str(shared / "x.md"), str(local / "x.md")]
     assert found["output"] == "docs/ours/{slug}"
     assert found["rubric"] == str(shared / "r.md")
 
@@ -534,7 +535,7 @@ def test_sections_of_a_later_extension_join_an_earlier_extensions_order(tmp_path
     shared.mkdir()
     (shared / "t.md").write_text(ORDERED)
     (local / "a.md").write_text(
-        "---\nextends: t\nfacilitation_order: [summary, problem, what-makes-it-different, vision, sign-off]\n---\n\n## Sign-off\n"
+        "---\nextends: t\noverride: [facilitation_order]\nfacilitation_order: [summary, problem, what-makes-it-different, vision, sign-off]\n---\n\n## Sign-off\n"
     )
     (shared / "b.md").write_text("---\nextends: t\n---\n\n## Budget owner\n")
     found = list_templates.scan([str(local), str(shared)])["templates"][0]
@@ -544,7 +545,7 @@ def test_sections_of_a_later_extension_join_an_earlier_extensions_order(tmp_path
 
 def test_an_extension_sets_the_layout_and_whether_it_renders(tmp_path):
     (tmp_path / "t.md").write_text(template("t", extra="layout: slides\n"))
-    (tmp_path / "e.md").write_text(extension("t", "layout: page.html\nview: always\n"))
+    (tmp_path / "e.md").write_text(extension("t", "override: [layout]\nlayout: page.html\nview: always\n"))
     found = list_templates.scan([str(tmp_path)])["templates"][0]
     assert found["layout"] == str(tmp_path / "page.html")
     assert found["view"] == "always"
@@ -569,7 +570,7 @@ def test_an_extension_clears_order_with_an_empty_value_and_the_merge_says_so(tmp
     lib.mkdir()
     custom.mkdir()
     (lib / "t.md").write_text(template("t", extra="order: fixed\n"))
-    (custom / "e.md").write_text(extension("t", 'order: ""\n'))
+    (custom / "e.md").write_text(extension("t", 'override: [order]\norder: ""\n'))
     list_templates.main([str(custom), str(lib), "--template", "t", "--merge", str(tmp_path / "m.md")])
     assert json.loads(capsys.readouterr().out)["templates"][0]["order"] == ""
     assert list_templates.read_fields((tmp_path / "m.md").read_text())["order"] == ""
@@ -664,15 +665,13 @@ def test_the_teams_style_beats_the_templates(tmp_path, capsys):
     )
 
 
-def test_an_extensions_bad_value_is_named_and_the_templates_kept(tmp_path):
+@pytest.mark.parametrize("field", ["mode: quick", "order: true"])
+def test_an_invalid_patch_is_reported_at_its_origin(tmp_path, field):
     (tmp_path / "t.md").write_text(template("t", extra="mode: fast\norder: fixed\n"))
-    (tmp_path / "e.md").write_text(extension("t", "mode: quick\norder: true\n"))
-    found = list_templates.scan([str(tmp_path)])["templates"][0]
-    assert (found["mode"], found["order"]) == ("fast", "fixed")
-    assert found["order_problems"] == [
-        f"`mode` in {tmp_path / 'e.md'} is `quick`, not one of freeform, step-by-step, fast, so it is ignored",
-        f"`order` in {tmp_path / 'e.md'} is `true`, not one of fixed, so it is ignored",
-    ]
+    (tmp_path / "e.md").write_text(extension("t", field + "\n"))
+    result = list_templates.scan([str(tmp_path)])
+    assert not result["templates"]
+    assert "e.md" in result["unreachable"][0]["reason"] and field.split(":")[0] in result["unreachable"][0]["reason"]
 
 
 def test_an_order_other_than_fixed_is_named_and_cleared(tmp_path, capsys):
@@ -694,25 +693,29 @@ def test_a_bare_layout_name_stays_a_name(tmp_path):
     assert list_templates.scan([str(tmp_path)])["templates"][0]["layout"] == "slides"
 
 
-def test_a_template_section_an_extension_order_leaves_out_is_removed(tmp_path):
+def test_a_partial_reorder_keeps_every_section_and_reports_the_omissions(tmp_path):
     (tmp_path / "t.md").write_text(ORDERED)
     (tmp_path / "e.md").write_text(
-        "---\nextends: t\nfacilitation_order: [problem, security-sign-off, summary]\n---\n\n## Security sign-off\n"
+        "---\nextends: t\noverride: [facilitation_order]\nfacilitation_order: [problem, security-sign-off, summary]\n---\n\n## Security sign-off\n"
     )
     found = list_templates.scan([str(tmp_path)])["templates"][0]
     assert found["facilitation_order"] == ["problem", "security-sign-off", "summary"]
-    assert found["removed"] == ["what-makes-it-different", "vision"]
-    assert found["order_problems"] == []
+    text = list_templates.merged(found)
+    assert "## Vision" in text and "## What makes it different?" in text
+    assert set(found["order_problems"]) == {
+        "heading `vision` is not listed",
+        "heading `what-makes-it-different` is not listed",
+    }
 
 
 def test_an_extension_order_must_list_the_extensions_own_sections(tmp_path):
     (tmp_path / "t.md").write_text(ORDERED)
     (tmp_path / "e.md").write_text(
-        "---\nextends: t\nfacilitation_order: [problem, what-makes-it-different, vision, summary]\n---\n\n## Security sign-off\n"
+        "---\nextends: t\noverride: [facilitation_order]\nfacilitation_order: [problem, what-makes-it-different, vision, summary]\n---\n\n## Security sign-off\n"
     )
     found = list_templates.scan([str(tmp_path)])["templates"][0]
     assert found["order_problems"] == ["heading `security-sign-off` is not listed"]
-    assert found["removed"] == []
+    assert "## Security sign-off" in list_templates.merged(found)
 
 
 def test_brief_keeps_only_what_choosing_needs(tmp_path, capsys):
@@ -768,13 +771,13 @@ def test_template_keeps_one_and_an_unknown_id_exits_1(tmp_path, capsys):
     assert "no template" in json.loads(capsys.readouterr().out)["error"]
 
 
-def test_merge_writes_one_file_with_the_customizations_first(tmp_path, capsys):
+def test_merge_materializes_the_effective_order_and_all_sections(tmp_path, capsys):
     lib, custom, run = tmp_path / "lib", tmp_path / "custom", tmp_path / "run"
     lib.mkdir()
     custom.mkdir()
     (lib / "t.md").write_text(ORDERED.replace("description:", "rubric: r.md\ndescription:"))
     (custom / "e.md").write_text(
-        "---\nextends: t\nview: always\nfacilitation_order: [codename, problem, summary]\n---\n\n"
+        "---\nextends: t\noverride: [facilitation_order]\nview: always\nfacilitation_order: [codename, problem, what-makes-it-different, vision, summary]\n---\n\n"
         "<!-- inputs: Ask for a codename first. -->\n\n## Codename\n<!-- First. -->\n"
     )
     list_templates.main([str(custom), str(lib), "--template", "t", "--merge", str(run / ".template.md")])
@@ -784,23 +787,22 @@ def test_merge_writes_one_file_with_the_customizations_first(tmp_path, capsys):
     assert "_text" not in result["templates"][0]
     front = list_templates.read_fields(text)
     assert front["view"] == "always"
-    assert front["facilitation_order"] == ["codename", "problem", "summary"]
+    assert front["facilitation_order"] == ["codename", "problem", "what-makes-it-different", "vision", "summary"]
     assert front["rubric"] == (lib / "r.md").resolve().as_posix()
     assert "extends" not in front
-    assert text.startswith("---\ntemplate: t\nrubric: "), "a changed value stays where it was"
-    assert '\ndescription: "Use it."\n' in text, "untouched lines keep their quoting"
-    assert (
-        text.index("Ask for a codename first.")
-        < text.index(f"The template, from {lib / 't.md'}")
-        < text.index("## Problem")
-    )
-    assert "## Vision" not in text and "## What makes it different?" not in text
-    assert "## Summary" in text
+    assert front["description"] == "Use it."
+    assert front["template"] == "t"
+    assert text.index("Ask for a codename first.") < text.index("## Problem")
+    assert all("## " + h in text for h in ("Vision", "What makes it different?", "Summary", "Codename"))
 
 
-def test_merge_keeps_a_heading_inside_a_fence_and_the_title(tmp_path):
-    text = "# {title}\n\n## Keep\n\n```\n## Drop\n```\n\n## Drop\nGone.\n\n## After\n"
-    assert list_templates.drop_sections(text, ["drop"]) == "# {title}\n\n## Keep\n\n```\n## Drop\n```\n\n## After\n"
+def test_merge_ignores_fenced_sections_even_during_explicit_replacement(tmp_path):
+    text = template("a") + "## Keep\n\n```\n## Replace\n```\n\n## Replace\nGone.\n\n## After\n"
+    (tmp_path / "base.md").write_text(text)
+    (tmp_path / "patch.md").write_text("---\nextends: a\noverride: [Replace]\n---\n## Replace\nNew.")
+    merged = list_templates.merged(list_templates.scan([str(tmp_path)])["templates"][0])
+    assert "```\n## Replace\n```" in merged and "## Replace\n\nNew." in merged
+    assert "Gone." not in merged and "# {title}" in merged and "## After" in merged
 
 
 def test_a_heading_inside_a_code_fence_is_not_a_section():
@@ -864,14 +866,15 @@ def test_libraries_of_reads_a_skills_template_libraries_and_its_overrides(tmp_pa
     assert found[0]["extensions"] == [str(custom / "e.md")]
 
 
-def test_an_extension_order_that_is_not_a_list_is_reported_beside_a_good_one(tmp_path):
+def test_an_extension_order_that_is_not_a_list_reports_the_origin(tmp_path):
     (tmp_path / "t.md").write_text(ORDERED)
-    (tmp_path / "e.md").write_text("---\nextends: t\nfacilitation_order: problem\n---\n\n## Extra\n")
-    found = list_templates.scan([str(tmp_path)])["templates"][0]
-    assert found["facilitation_order"][:4] == ["problem", "what-makes-it-different", "vision", "summary"]
-    assert found["order_problems"] == [
-        f"`facilitation_order` in {tmp_path / 'e.md'} is ignored: it must be a list of section ids, such as `[problem, scope]`"
-    ]
+    (tmp_path / "e.md").write_text(
+        "---\nextends: t\noverride: [facilitation_order]\nfacilitation_order: problem\n---\n"
+    )
+    result = list_templates.scan([str(tmp_path)])
+    assert not result["templates"]
+    assert "e.md" in result["unreachable"][0]["reason"]
+    assert "facilitation_order" in result["unreachable"][0]["reason"]
 
 
 def test_sources_may_sit_on_both_sides_of_an_option(tmp_path, capsys):
@@ -966,7 +969,10 @@ def test_extension_can_override_preserve_or_clear_companions_prefixes_and_lint(t
 
     # Explicit override replaces values.
     (custom / "e.md").write_text(
-        extension("a", 'companions: ["{id}-{slug}-notice.md"]\nforbid_id_prefixes: [REQ]\nlint: ext_lint.py\n')
+        extension(
+            "a",
+            'override: [companions, forbid_id_prefixes, lint]\ncompanions: ["{id}-{slug}-notice.md"]\nforbid_id_prefixes: [REQ]\nlint: ext_lint.py\n',
+        )
     )
     overridden = list_templates.scan([str(custom), str(lib)])["templates"][0]
     assert overridden["companions"] == ["{id}-{slug}-notice.md"]
@@ -974,7 +980,11 @@ def test_extension_can_override_preserve_or_clear_companions_prefixes_and_lint(t
     assert overridden["lint"] == str(custom / "ext_lint.py")
 
     # Explicit empty values clear base values and propagate into merged frontmatter.
-    (custom / "e.md").write_text(extension("a", 'companions: []\nforbid_id_prefixes: []\nlint: ""\n'))
+    (custom / "e.md").write_text(
+        extension(
+            "a", 'override: [companions, forbid_id_prefixes, lint]\ncompanions: []\nforbid_id_prefixes: []\nlint: ""\n'
+        )
+    )
     list_templates.main([str(custom), str(lib), "--template", "a", "--merge", str(run / "template.md")])
     cleared = json.loads(capsys.readouterr().out)["templates"][0]
     assert cleared["companions"] == []
@@ -995,7 +1005,7 @@ def test_brief_omits_new_fields_and_rubric_general_stays_bare(tmp_path, capsys):
     )
     full = list_templates.scan([str(tmp_path)])["templates"][0]
     assert full["rubric"] == "rubric-general"
-    assert full["guidance"] == str(tmp_path / "guidance-method.md")
+    assert full["guidance"] == (tmp_path / "guidance-method.md").as_posix()
     list_templates.main([str(tmp_path), "--brief"])
     brief = json.loads(capsys.readouterr().out)["templates"][0]
     assert set(brief) == {"id", "label", "description", "not_for", "category", "agents", "output"}
@@ -1027,3 +1037,952 @@ def test_label_defaults_with_acronyms_and_explicit_override_never_leaks_on_merge
     list_templates.main([str(custom), str(lib), "--template", "t", "--merge", str(run / "ext.md")])
     capsys.readouterr()
     assert list_templates.read_fields((run / "ext.md").read_text())["label"] == "Overridden Label"
+
+
+def query(capsys, *args, status=0):
+    assert list_templates.main([str(a) for a in args]) == status
+    return json.loads(capsys.readouterr().out)
+
+
+def test_denied_project_listing_leaves_availability_unknown(tmp_path, capsys, monkeypatch):
+    library = tmp_path / "_bmad/custom/facilitate-templates"
+    library.mkdir(parents=True)
+    (library / "visit.md").write_text(template("visit"))
+    args = ["--project-root", tmp_path, "--root", tmp_path / "skills"]
+
+    def deny_library(listing):
+        def guarded(path):
+            if Path(path) == library:
+                raise PermissionError("Cannot list project library")
+            return listing(path)
+
+        return guarded
+
+    with monkeypatch.context() as denied:
+        for name in ("listdir", "scandir"):
+            denied.setattr(os, name, deny_library(getattr(os, name)))
+        brief = query(capsys, *args, "--brief", status=1)
+        assert "blocked" in brief and not brief["templates"]
+        assert brief["unreachable"] == [{"source": str(library), "reason": "Cannot list project library"}]
+        assert not brief["missing"]
+        result = query(capsys, *args, "--template", "visit", "--resolve", status=1)
+        assert "no template" not in result["error"] and "resolved" not in result
+        assert result["unreachable"] == brief["unreachable"]
+
+        fallback = tmp_path / "other.md"
+        fallback.write_text(template("visit", "Another version."))
+        out = tmp_path / "combined.md"
+        query(capsys, *args, fallback, "--template", "visit", "--merge", out, status=1)
+        assert not out.exists()
+        assert ids(query(capsys, *args, "--exact", fallback, "--resolve")) == ["visit"]
+
+    assert ids(query(capsys, *args, "--template", "visit", "--resolve")) == ["visit"]
+
+
+def test_unreadable_project_file_never_uses_another_copy(tmp_path, capsys, monkeypatch):
+    project = tmp_path / "_bmad/custom/facilitate-templates"
+    project.mkdir(parents=True)
+    explicit = project / "requested.md"
+    explicit.write_text(template("visit"))
+    fallback = tmp_path / "fallback.md"
+    fallback.write_text(template("visit"))
+    read = Path.read_text
+
+    def deny_requested(path, *args, **kwargs):
+        if path == explicit:
+            raise PermissionError("Access denied")
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", deny_requested)
+    args = ["--project-root", tmp_path, fallback]
+    for selector in (["--template", "visit"], ["--exact", explicit, "--with-extensions"]):
+        result = query(capsys, *args, *selector, "--resolve", status=1)
+        assert "Access denied" in result["unreachable"][0]["reason"]
+        assert "no template" not in result["error"] and "resolved" not in result
+    assert ids(query(capsys, *args, "--exact", fallback, "--resolve")) == ["visit"]
+
+
+def test_selected_workshop_is_identical_in_memory_and_on_disk(tmp_path, capsys):
+    base = tmp_path / "base"
+    custom = tmp_path / "_bmad/custom/facilitate-templates"
+    for folder in [base, custom]:
+        folder.mkdir(parents=True)
+        (folder / "pointers").mkdir()
+        (folder / "pointers" / "practice.md").write_text("Hold this exercise until needed.")
+    path = base / "talk.md"
+    path.write_text(
+        "---\ntemplate: talk\ndescription: Discuss it.\ncapture: none\nguidance: rules.md\n---\n"
+        "## Facilitation\nFirst [try](pointers/practice.md).\n\n## Output\nOnly on request."
+    )
+    (base / "rules.md").write_text("Base guidance.")
+    (custom / "rules.md").write_text("Support a novice.")
+    patch = custom / "patch.md"
+    patch.write_text(
+        "---\nextends: talk\noverride: [guidance]\nguidance: rules.md\n---\n"
+        "## Facilitation\nThen [practice](pointers/practice.md).\n\n## Success\nSomeone learned."
+    )
+    args = [base, "--project-root", tmp_path]
+    before = {file: file.read_bytes() for file in tmp_path.rglob("*") if file.is_file()}
+    result = query(capsys, *args, "--template", "talk", "--resolve")
+    assert {file: file.read_bytes() for file in tmp_path.rglob("*") if file.is_file()} == before
+    selected = result["templates"][0]
+    assert selected["capture"] == "none"
+    assert selected["origins"]["sections"]["Facilitation"] == [str(path), str(patch)]
+    assert selected["origins"]["fields"]["guidance"] == str(patch)
+    loaded = result["resolved"]
+    assert loaded["guidance"] == [{"file": (custom / "rules.md").as_posix(), "text": "Support a novice."}]
+    assert [x["target"] for x in loaded["links"]] == [
+        (f / "pointers" / "practice.md").as_posix() for f in (base, custom)
+    ]
+    assert "Hold this exercise" not in json.dumps(loaded)
+    assert loaded["markdown"].count("## Facilitation") == 1
+    assert loaded["markdown"].index("First") < loaded["markdown"].index("Then") < loaded["markdown"].index("## Output")
+    saved = tmp_path / "materialized.md"
+    query(capsys, *args, "--template", "talk", "--merge", saved)
+    assert saved.read_text() == loaded["markdown"]
+    (custom / "alternate.md").write_text(template("talk", "Replaced.", extra="guidance: rules.md\n"))
+    assert query(capsys, *args, "--template", "talk")["templates"][0]["description"] == "Replaced."
+    exact = query(capsys, *args, "--exact", path, "--resolve")
+    assert exact["pin_root"] == tmp_path.resolve().as_posix()
+    assert exact["pin"] == {"template_source": path.relative_to(tmp_path).as_posix(), "template_extensions": []}
+    assert "Then" not in exact["resolved"]["markdown"]
+    assert exact["resolved"]["guidance"][0]["text"] == "Base guidance."
+    applied = query(capsys, *args, "--exact", path, "--with-extensions", "--resolve")
+    assert applied["pin"]["template_extensions"] == [patch.relative_to(tmp_path).as_posix()]
+    assert "pin" not in result
+    assert applied["resolved"] == loaded
+    failed = query(capsys, *args, "--exact", base / "missing.md", "--resolve", status=1)
+    assert "missing.md" in failed["error"] and "resolved" not in failed
+
+
+def test_fenced_examples_cannot_set_section_metadata(tmp_path, capsys):
+    source = tmp_path / "workshop.md"
+    source.write_text(
+        template("workshop", extra="facilitation_order: [facilitation, success]\n")
+        + "## Facilitation\n```md\n<!-- built: example -->\n```\n<!-- optional -->\n"
+        + "## Success\n~~~\n<!-- optional -->\n~~~\n<!-- built: real -->\n"
+    )
+    query(capsys, "--exact", source, "--resolve")
+    assert list_templates.sections(source.read_text()) == [("facilitation", True), ("success", False)]
+    assert list_templates.built_ids(source.read_text()) == ["success"]
+
+
+def test_list_example_cannot_change_capture_or_hide_the_following_section(tmp_path, capsys):
+    source = tmp_path / "practice.md"
+    example = "- ```markdown\n  ## Output\n  Example only.\n  ```"
+    source.write_text(template("practice") + example + "\n\n## Success\nDone.\n")
+    result = query(capsys, "--exact", source, "--resolve")
+    assert result["templates"][0]["capture"] == "none"
+    text = result["resolved"]["markdown"]
+    assert example in text
+    assert list_templates.section_ids(text) == ["success"]
+
+
+def test_resume_exact_extensions_ignores_later_additions_and_preserves_order(tmp_path, capsys):
+    library = tmp_path / "_bmad/custom/facilitate-templates"
+    library.mkdir(parents=True)
+    base = tmp_path / "base.md"
+    base.write_text(template("session"))
+    first, second = library / "a.md", library / "b.md"
+    first.write_text(extension("session") + "First")
+    second.write_text(extension("session") + "Second")
+    args = ["--project-root", tmp_path, "--exact", base, "--resolve"]
+    saved = query(capsys, *args, "--with-extensions")
+    (library / "later.md").write_text(extension("session") + "Later")
+    assert "Later" in query(capsys, *args, "--with-extensions")["resolved"]["markdown"]
+    pinned = [*args, "--extension", first, "--extension", second]
+    resumed = query(capsys, *pinned)
+    assert resumed["pin"] == saved["pin"]
+    assert resumed["resolved"] == saved["resolved"]
+    second.write_text(extension("other"))
+    assert "resolved" not in query(capsys, *pinned, status=1)
+    second.unlink()
+    assert "resolved" not in query(capsys, *pinned, status=1)
+
+
+def test_pinned_url_avoids_all_libraries_and_loads_required_guidance_only(tmp_path, capsys, monkeypatch):
+    source = "https://example.org/sessions/one.md"
+    requests = []
+
+    def fetch(url):
+        requests.append(url)
+        if url == source:
+            return template("one", extra="guidance: guide.md\n") + "[Later](exercise.md)"
+        assert url == "https://example.org/sessions/guide.md"
+        return "Look for an exception."
+
+    monkeypatch.setattr(list_templates, "fetch_url", fetch)
+    result = query(
+        capsys, "https://example.org/other.md", "--libraries-of", tmp_path / "absent", "--exact", source, "--resolve"
+    )
+    assert requests == [source, "https://example.org/sessions/guide.md"]
+    assert result["resolved"]["links"][0]["target"] == "https://example.org/sessions/exercise.md"
+
+
+@pytest.mark.parametrize(
+    ("extra", "body", "expected"),
+    [
+        ("", "One question.", "none"),
+        ("", "~~~markdown\n## Output\n~~~\n<!--\n## Output\n-->", "none"),
+        ("", "## Output\n# Record\n", "artifact"),
+        ("capture: chat\n", "## Output\nFeedback only.", "chat"),
+        ("capture: none\n", "## Output\nHold.", "none"),
+        ("output: notes.md\n", "Discuss.", "none"),
+    ],
+)
+def test_capture_depends_on_effective_output_and_not_destination_or_examples(tmp_path, capsys, extra, body, expected):
+    file = tmp_path / "base.md"
+    file.write_text(f"---\ntemplate: demo\ndescription: Talk.\n{extra}---\n{body}")
+    assert query(capsys, "--exact", file, "--resolve")["templates"][0]["capture"] == expected
+
+
+def test_conditional_output_inventory_is_replaced_as_a_unit_at_the_origin(tmp_path, capsys):
+    local = tmp_path / "local"
+    local.mkdir()
+    base = tmp_path / "base.md"
+    base.write_text(template("plan", extra="outputs: [{path: old.md}]\n"))
+    (local / "replace.md").write_text(
+        "---\nextends: plan\noverride: [outputs]\noutputs:\n"
+        "  - path: record.md\n  - path: data.json\n    definition: defs/data.md\n    when: Has data.\n---\n"
+    )
+    result = query(capsys, local, base, "--template", "plan", "--resolve")
+    selected = result["templates"][0]
+    assert selected["capture"] == "artifact"
+    expected = [
+        {"path": "record.md"},
+        {"path": "data.json", "definition": (local / "defs/data.md").as_posix(), "when": "Has data."},
+    ]
+    assert selected["outputs"] == expected == list_templates.read_fields(result["resolved"]["markdown"])["outputs"]
+    assert "old.md" not in result["resolved"]["markdown"]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        "description: missing-id\n",
+        "template: bad\n",
+        "template: bad\ndescription: missing closing fence",
+        "template: bad\ndescription: x\ncapture: artifact\n",
+        "template: bad\ndescription: x\noutputs: [{path: a, when: optional}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: a}, {path: a}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: Design.md}, {path: design.md}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: Mock}, {path: mock/item.html}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: mock/item.html}, {path: MOCK}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: .BMAD-SAVE.lock}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: study/.bmad-save.lock/demo.md}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: ../a}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: a.md}, {path: a.md/file.md}]\n",
+        "template: bad\ndescription: x\noutputs: [{path: a.md/file.md}, {path: a.md}]\n",
+        "template: bad\ndescription: x\nfacilitation_order: [a, [b]]\n",
+        "template: bad\ndescription: x\nguidance: [guide.md]\n",
+        "template: bad\ndescription: x\nextends: other\n",
+    ],
+)
+def test_bad_exact_sources_never_create_a_merge(tmp_path, capsys, fields):
+    file = tmp_path / "bad.md"
+    file.write_text("---\n" + fields + "---\nStart.")
+    out = tmp_path / "output.md"
+    result = query(capsys, "--exact", file, "--merge", out, status=1)
+    assert not out.exists() and result["unreachable"] and "bad.md" in result["error"]
+
+
+def test_essential_guidance_fails_closed_and_optional_exercise_stays_lazy(tmp_path, capsys):
+    t = tmp_path / "demo.md"
+    t.write_text(template("demo", extra="guidance: required.md\n") + "[Exercise](optional.md)")
+    args = ["--exact", t, "--resolve"]
+    assert "required.md" in query(capsys, *args, status=1)["error"]
+    g = tmp_path / "required.md"
+    g.write_text("---\nguidance: nested.md\n---\nPractice.")
+    nested = tmp_path / "nested.md"
+    nested.write_text("---\nguidance: required.md\n---\nCircle.")
+    assert "cycle" in query(capsys, *args, status=1)["error"]
+    nested.write_text("Resolved.")
+    loaded = query(capsys, *args)["resolved"]
+    assert len(loaded["guidance"]) == 2
+    assert "warning" in loaded["links"][0]
+
+
+def test_patches_apply_low_to_high_with_ordered_additions_and_explicit_conflicts(tmp_path, capsys):
+    local, shared = tmp_path / "local", tmp_path / "shared"
+    local.mkdir()
+    shared.mkdir()
+    (shared / "base.md").write_text(template("topic") + "## Stance\nBase.")
+    (shared / "add.md").write_text("---\nextends: topic\n---\n## Stance\nShared.")
+    for name in ["second", "first"]:
+        (local / (name + ".md")).write_text("---\nextends: topic\n---\n## Stance\n" + name)
+    args = [local, shared, "--template", "topic", "--resolve"]
+    text = query(capsys, *args)["resolved"]["markdown"]
+    assert text.index("Base.") < text.index("Shared.") < text.index("first") < text.index("second")
+    replacement = "---\nextends: topic\noverride: [Stance]\n---\n## Stance\nReplace."
+    (local / "first.md").write_text(replacement)
+    text = query(capsys, *args)["resolved"]["markdown"]
+    assert "Base." not in text and "Shared." not in text and "second" in text
+    (local / "second.md").write_text(replacement)
+    error = query(capsys, *args, status=1)["unreachable"][0]["reason"]
+    assert all(s in error for s in ("first.md", "second.md", "Stance"))
+    (local / "second.md").write_text(replacement.replace("Stance", "Unknown"))
+    assert "Unknown" in query(capsys, *args, status=1)["unreachable"][0]["reason"]
+
+
+def test_metadata_cannot_replace_an_existing_value_implicitly(tmp_path, capsys):
+    (tmp_path / "a.md").write_text(template("a", extra="outputs: [{path: first.md}]\n"))
+    (tmp_path / "e.md").write_text(extension("a", "outputs: [{path: second.md}]\n"))
+    failure = query(capsys, tmp_path, "--template", "a", "--resolve", status=1)
+    assert "override: [outputs]" in failure["unreachable"][0]["reason"]
+
+
+def test_hashes_in_a_title_do_not_change_output_capture(tmp_path, capsys):
+    file = tmp_path / "t.md"
+    file.write_text(template("talk") + "\n## C#\nLanguage.\n## Output#\nA concept.")
+    data = query(capsys, "--exact", file, "--resolve")
+    assert data["templates"][0]["capture"] == "none"
+    assert "## C#\n" in data["resolved"]["markdown"]
+    file.write_text(template("talk") + "\n  ## Output ##\nA short note.")
+    assert query(capsys, "--exact", file, "--resolve")["templates"][0]["capture"] == "artifact"
+    file.write_text(template("talk") + "\n## Output\n")
+    assert "## Output" in str(query(capsys, "--exact", file, "--resolve", status=1)["unreachable"])
+
+
+@pytest.mark.parametrize("key", ["output", "version", "lint"])
+def test_override_cannot_clear_a_value_with_the_wrong_type(tmp_path, capsys, key):
+    (tmp_path / "t.md").write_text(template("one", extra=f"{key}: original\n"))
+    (tmp_path / "change.md").write_text(extension("one", f"override: [{key}]\n{key}: [bad]\n"))
+    error = query(capsys, tmp_path, "--template", "one", "--resolve", status=1)["unreachable"][0]["reason"]
+    assert "change.md" in error and key in error
+
+
+@pytest.mark.parametrize("field", ["rubric", "methods", "layout", "style", "lint"])
+def test_merge_leaves_local_template_dependencies_untouched(tmp_path, capsys, field):
+    source = tmp_path / "template.md"
+    resource = tmp_path / ("check.py" if field == "lint" else "guide.md")
+    resource.write_text("Original")
+    source.write_text(template("demo", extra=f"{field}: {resource.name}\n"))
+    query(capsys, "--exact", source, "--merge", resource, status=1)
+    assert resource.read_text() == "Original"
+
+
+@pytest.mark.parametrize("kind", ["hardlink_to", "symlink_to"])
+def test_merge_does_not_follow_alias_to_selected_input(tmp_path, capsys, kind):
+    source = tmp_path / "template.md"
+    source.write_text(template("demo"))
+    target = tmp_path / "scratch.md"
+    try:
+        getattr(target, kind)(source)
+    except OSError as exc:
+        pytest.skip(str(exc))
+    query(capsys, "--exact", source, "--merge", target, status=1)
+    assert source.read_text() == template("demo")
+
+
+def test_merge_cannot_replace_an_input_resource(tmp_path, capsys):
+    path = tmp_path / "base.md"
+    path.write_text(template("one", extra="guidance: guide.md\n") + "[Try it](practice.md)")
+    for name in ["guide.md", "practice.md"]:
+        target = tmp_path / name
+        target.write_text("Original")
+        query(capsys, "--exact", path, "--merge", target, status=1)
+        assert target.read_text() == "Original"
+
+
+@pytest.mark.parametrize("option", ["order", "view", "mode"])
+def test_invalid_template_settings_block_activation(tmp_path, capsys, option):
+    path = tmp_path / "workshop.md"
+    path.write_text(template("workshop", extra=f"{option}: unsupported\n"))
+    failure = query(capsys, tmp_path, "--template", "workshop", "--resolve", status=1)
+    assert "workshop.md" in failure["error"] and option in failure["error"]
+
+
+def test_incomplete_order_stops_at_the_patch_that_supplied_it(tmp_path, capsys):
+    (tmp_path / "base.md").write_text(template("demo") + "\n## Stance\nTeach.\n## Success\nThey understand.")
+    (tmp_path / "change.md").write_text("---\nextends: demo\nfacilitation_order: [stance]\n---\n")
+    failure = query(capsys, tmp_path, "--template", "demo", "--resolve", status=1)
+    assert "change.md" in failure["error"] and "success" in failure["error"]
+
+
+def test_authoring_drafts_in_any_library_are_visible_only_by_exact_path(tmp_path):
+    library = tmp_path / "team-coaching"
+    library.mkdir()
+    draft = library / "template-interview.draft.md"
+    draft.write_text(template("interview") + "<!-- open: trial -->")
+    assert not ids(list_templates.scan([str(library)]))
+    assert not ids(list_templates.scan([str(draft)]))
+    assert ids(list_templates.scan([], exact=str(draft))) == ["interview"]
+    final = library / "template-interview.md"
+    final.write_text(template("interview"))
+    active = list_templates.scan([str(library)])
+    assert ids(active) == ["interview"]
+    assert Path(active["templates"][0]["file"]) == final
+    assert not active["unreachable"]
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "~/private.md",
+        "{project-root}/private.md",
+        "file:///private.md",
+        "//other.invalid/f.md",
+        "https://github.com/team/library/blob/v1/f.md",
+    ],
+)
+@pytest.mark.parametrize("nested", [False, True])
+def test_remote_guidance_boundary(tmp_path, capsys, monkeypatch, target, nested):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "private.md").write_text("Invented fixture.")
+    original = Path.open
+
+    def guarded(path, *args, **kwargs):
+        if path == tmp_path / "private.md":
+            pytest.fail("read a local resource")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guarded)
+    source = "https://library.invalid/demo.md"
+    seen = []
+
+    def fetch(url):
+        seen.append(url)
+        if url == source:
+            first = "guide.md" if nested else target
+            return template("demo", extra=f'guidance: "{first}"\n')
+        return f'---\nguidance: "{target}"\n---\nExercise.'
+
+    monkeypatch.setattr(list_templates, "fetch_url", fetch)
+    monkeypatch.setattr(list_templates, "run_gh", lambda args: pytest.fail("unexpected repository request"))
+    result = query(capsys, "--exact", source, "--resolve", status=1)
+    assert "resolved" not in result and "Invented fixture" not in str(result)
+    assert seen == ([source, "https://library.invalid/guide.md"] if nested else [source])
+
+
+def test_guidance_chain_limit(capsys, monkeypatch):
+    seen = []
+
+    def fetch(url):
+        seen.append(url)
+        assert len(seen) < 20
+        if len(seen) == 1:
+            return template("demo", extra="guidance: first.md\n")
+        return f"---\nguidance: guide-{len(seen)}.md\n---\nNext."
+
+    monkeypatch.setattr(list_templates, "fetch_url", fetch)
+    result = query(capsys, "--exact", "https://library.invalid/demo.md", "--resolve", status=1)
+    assert "limit" in result["error"]
+
+
+@pytest.mark.parametrize("configured", [True, False])
+@pytest.mark.parametrize("invalid", ["extends: [", "template: [", "extends: [demo]", "template: [demo]"])
+def test_unknown_team_override_blocks_fallback(tmp_path, capsys, configured, invalid):
+    team = tmp_path / ("shared" if configured else list_templates.PROJECT_LIBRARY)
+    team.mkdir(parents=True)
+    (team / "policy.md").write_text(f"---\n{invalid}\n---\nFollow team policy.")
+    base = tmp_path / "base.md"
+    base.write_text(template("demo"))
+    args = ["--project-root", tmp_path, base]
+    if configured:
+        skill = tmp_path / "coach"
+        skill.mkdir()
+        (skill / "customize.toml").write_text('[workflow]\ntemplate_libraries=["shared"]\n')
+        args.extend(["--libraries-of", skill])
+    for select in (["--template", "demo"], ["--exact", base, "--with-extensions"]):
+        result = query(capsys, *args, *select, "--resolve", status=1)
+        assert result["unreachable"][0]["library"] == str(team)
+        out = tmp_path / "preview.md"
+        query(capsys, *args, *select, "--merge", out, status=1)
+        assert not out.exists()
+    assert ids(query(capsys, *args, "--exact", base, "--resolve")) == ["demo"]
+
+
+def test_unrelated_invalid_team_override_is_scoped(tmp_path, capsys):
+    team = tmp_path / list_templates.PROJECT_LIBRARY
+    team.mkdir(parents=True)
+    (team / "policy.md").write_text("---\nextends: other\noverride: [absent]\n---\nChange.")
+    (team / "other.md").write_text(template("other"))
+    base = tmp_path / "base.md"
+    base.write_text(template("demo"))
+    result = query(capsys, "--project-root", tmp_path, base, "--template", "demo", "--resolve")
+    assert result["unreachable"][0]["library"] == str(team)
+
+
+@pytest.mark.parametrize("kind", ["hardlink_to", "symlink_to"])
+def test_merge_protects_home_guidance_alias(tmp_path, capsys, monkeypatch, kind):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    guide = tmp_path / "guide"
+    guide.write_text("Original")
+    source = tmp_path / "base.md"
+    source.write_text(template("demo", extra="guidance: ~/guide\n"))
+    alias = tmp_path / "alias.md"
+    getattr(alias, kind)(guide)
+    result = query(capsys, "--exact", source, "--merge", alias, status=1)
+    assert "merge destination separate from the template and its resources" in result["error"]
+    assert guide.read_text() == "Original"
+
+
+def test_guidance_size_limit(tmp_path, capsys, monkeypatch):
+    import io
+
+    source = tmp_path / "demo.md"
+    source.write_text(template("demo", extra="guidance: guide.md\n"))
+    (tmp_path / "guide.md").write_bytes(b"x" * (list_templates.READ_LIMIT + 1))
+    assert "byte limit" in query(capsys, "--exact", source, "--resolve", status=1)["error"]
+
+    class Response(io.BytesIO):
+        def read(self, size=-1):
+            assert size == list_templates.READ_LIMIT + 1
+            return super().read(size)
+
+    class Offline:
+        def open(self, request, timeout):
+            return Response(b"x" * (list_templates.READ_LIMIT + 1))
+
+    monkeypatch.setattr(list_templates, "build_opener", lambda handler: Offline())
+    result = query(capsys, "--exact", "https://library.invalid/demo.md", "--resolve", status=1)
+    assert "byte limit" in result["unreachable"][0]["reason"]
+
+
+def test_github_guidance_stays_with_the_selected_revision(capsys, monkeypatch):
+    source = "https://github.com/o/r/blob/v1/demo.md"
+    for path in ("guide.md", "../v2/guide.md", "https://github.com/o/other/blob/v1/guide.md"):
+        calls = []
+        monkeypatch.setattr(
+            list_templates,
+            "run_gh",
+            fake_gh(calls, ("demo.md", template("demo", extra=f"guidance: {path}\n")), ("guide.md", "Practice.")),
+        )
+        allowed = path == "guide.md"
+        result = query(capsys, "--exact", source, "--resolve", status=0 if allowed else 1)
+        assert len(calls) == (2 if allowed else 1)
+        if allowed:
+            assert result["resolved"]["guidance"][0]["text"] == "Practice."
+
+
+@pytest.mark.parametrize("definition", ["## Output\nKeep the outline.", ""])
+def test_legacy_outline_migration(tmp_path, capsys, definition):
+    source = tmp_path / "outline.md"
+    declaration = "" if definition else "outputs: [{path: report.md}]\n"
+    source.write_text(template("outline", extra=declaration) + "\n## Decisions\nKeep these.\n" + definition)
+    result = query(capsys, "--exact", source, "--resolve")
+    assert result["templates"][0]["capture"] == "artifact"
+    assert "Keep these." in result["resolved"]["markdown"]
+
+
+def test_remote_redirect_is_never_followed(monkeypatch, capsys):
+    from urllib.request import HTTPHandler
+
+    def offline(handler, request):
+        import io
+        from urllib.response import addinfourl
+
+        assert request.host == "library.invalid"
+        response = addinfourl(io.BytesIO(), {"location": "http://other.invalid/f.md"}, request.full_url, 302)
+        response.msg = "Moved"
+        return response
+
+    monkeypatch.setattr(HTTPHandler, "http_open", offline)
+    monkeypatch.setenv("no_proxy", "*")
+    result = query(capsys, "--exact", "http://library.invalid/f.md", "--resolve", status=1)
+    assert "redirect" in result["unreachable"][0]["reason"]
+
+
+def test_guidance_combined_budget(capsys, monkeypatch):
+    seen = []
+
+    def fetch(url):
+        seen.append(url)
+        if len(seen) == 1:
+            return template("demo", extra="guidance: first.md\n")
+        assert len(seen) <= 6
+        return f"---\nguidance: guide-{len(seen)}.md\n---\n".ljust(list_templates.READ_LIMIT, "x")
+
+    monkeypatch.setattr(list_templates, "fetch_url", fetch)
+    result = query(capsys, "--exact", "https://library.invalid/demo.md", "--resolve", status=1)
+    assert "combined" in result["error"] and "resolved" not in result
+
+
+def test_origin_suffix_pin_survives_nested_guidance(capsys, monkeypatch):
+    calls = []
+    files = [
+        ("demo.md", template("demo", extra="guidance: guide.md\n")),
+        ("guide.md", "---\nguidance: more.md\n---\nFirst"),
+        ("more.md", "Second"),
+    ]
+    monkeypatch.setattr(list_templates, "run_gh", fake_gh(calls, *files))
+    source = "https://github.com/o/r/blob/main/demo.md@v1"
+    result = query(capsys, "--exact", source, "--resolve")
+    assert [c[-1] for c in calls] == [f"repos/o/r/contents/{p}?ref=v1" for p, _ in files]
+    assert all("/blob/v1/" in g["file"] for g in result["resolved"]["guidance"])
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.org/demo.draft.md?ref=main",
+        "https://example.org/demo.draft.md#top",
+        "https://github.com/o/r/blob/main/demo.draft.md@v1",
+    ],
+)
+def test_origin_draft_url_is_exact_only(monkeypatch, url):
+    monkeypatch.setattr(list_templates, "fetch_url", lambda _: template("draft"))
+    monkeypatch.setattr(list_templates, "run_gh", fake_gh([], ("demo.draft.md", template("draft"))))
+    assert not ids(list_templates.scan([url]))
+    assert ids(list_templates.scan([], exact=url)) == ["draft"]
+
+
+@pytest.mark.parametrize("kind", ["parent", "symlink", "nested", "extension"])
+def test_origin_guidance_stays_inside_declaring_library(tmp_path, capsys, kind):
+    library = tmp_path / "lib"
+    library.mkdir()
+    secret = tmp_path / "outside.txt"
+    secret.write_text("Private sentinel")
+    source = library / "base.md"
+    target = "../outside.txt"
+    if kind == "symlink":
+        target = "alias.txt"
+        (library / target).symlink_to(secret)
+    if kind == "nested":
+        target = "sub/start.md"
+        (library / "sub").mkdir()
+        (library / target).write_text("---\nguidance: ../../outside.txt\n---\nStart.")
+    if kind == "extension":
+        source = tmp_path / "base.md"
+        source.write_text(template("demo"))
+        (library / "patch.md").write_text("---\nextends: demo\nguidance: ../outside.txt\n---\nExtra.")
+        args = [library, source, "--template", "demo"]
+    else:
+        source.write_text(template("demo", extra=f"guidance: {target}\n"))
+        args = ["--exact", source]
+    blocked = query(capsys, *args, "--resolve", status=1)
+    assert "Private sentinel" not in str(blocked) and "outside" in blocked["error"]
+    allowed = query(capsys, *args, "--resolve", "--allow-resource", secret)
+    assert allowed["resolved"]["guidance"][-1]["text"] == "Private sentinel"
+
+
+def test_origin_directory_does_not_follow_external_template(tmp_path):
+    library = tmp_path / "lib"
+    library.mkdir()
+    source = tmp_path / "outside.md"
+    source.write_text(template("external"))
+    link = library / "link.md"
+    link.symlink_to(source)
+    assert not ids(list_templates.scan([str(library)]))
+    assert ids(list_templates.scan([], exact=str(link))) == ["external"]
+
+
+@pytest.mark.parametrize("mode", ["--resolve", "--merge"])
+def test_origin_broken_caller_blocks_installed_fallback(tmp_path, capsys, mode):
+    root = tmp_path / "skills"
+    module(root, "bmod-x", ("base.md", template("demo", "Installed")))
+    caller = tmp_path / "caller.md"
+    caller.write_text("---\ntemplate: [\n---\nBroken")
+    out = tmp_path / "merged.md"
+    args = [caller, "--root", root, "--template", "demo", mode]
+    if mode == "--merge":
+        args.append(out)
+    result = query(capsys, *args, status=1)
+    assert "blocked" in result and "resolved" not in result and not out.exists()
+    caller.write_text(template("demo", "Caller"))
+    assert query(capsys, *args)["templates"][0]["description"] == "Caller"
+
+
+@pytest.mark.parametrize("prefix", ["", "!"])
+@pytest.mark.parametrize("alias", ["direct", "symlink_to", "hardlink_to"])
+def test_origin_protects_cross_section_references(tmp_path, capsys, prefix, alias):
+    source = tmp_path / "base.md"
+    source.write_text(
+        template("demo") + f"## Facilitation\n{prefix}[Try][exercise]\n\n## Success\n[exercise]: practice.md\n"
+    )
+    exercise = tmp_path / "practice.md"
+    exercise.write_bytes(b"Original")
+    destination = exercise
+    if alias != "direct":
+        destination = tmp_path / "alias.md"
+        getattr(destination, alias)(exercise)
+    args = ["--exact", source]
+    query(capsys, *args, "--merge", destination, status=1)
+    assert destination.read_bytes() == exercise.read_bytes() == b"Original"
+    resolved = query(capsys, *args, "--resolve")["resolved"]
+    assert resolved["links"][0]["target"] == exercise.as_posix()
+    scratch = tmp_path / "scratch.md"
+    query(capsys, *args, "--merge", scratch)
+    assert scratch.read_text() == resolved["markdown"]
+
+
+def test_origin_one_approval_does_not_expand_library(tmp_path, capsys):
+    library = tmp_path / "lib"
+    library.mkdir()
+    source = library / "base.md"
+    source.write_text(template("demo", extra="guidance: ../guide.txt\n"))
+    guide = tmp_path / "guide.txt"
+    guide.write_text("---\nguidance: second.txt\n---\nFirst")
+    sibling = tmp_path / "second.txt"
+    sibling.write_text("Private sentinel")
+    args = ["--exact", source, "--resolve", "--allow-resource", guide]
+    assert "Private sentinel" not in str(query(capsys, *args, status=1))
+    guide.write_text("[Try](second.txt)")
+    link = query(capsys, *args)["resolved"]["links"][0]
+    assert "Outside" in link["warning"]
+    assert "warning" not in query(capsys, *args, "--allow-resource", sibling)["resolved"]["links"][0]
+
+
+def test_origin_installed_authoring_and_nested_sibling(tmp_path, capsys):
+    root = SCRIPTS.parents[1]
+    args = ["--root", root, "--project-root", tmp_path, "--template", "document-template", "--resolve"]
+    result = query(capsys, *args)["resolved"]
+    assert "template: document-template" in result["markdown"]
+    (tmp_path / "sub").mkdir()
+    source = tmp_path / "base.md"
+    source.write_text(template("demo", extra="guidance: sub/start.md\n"))
+    (tmp_path / "sub/start.md").write_text("---\nguidance: ../end.md\n---\nFirst")
+    (tmp_path / "end.md").write_text("Last")
+    assert query(capsys, "--exact", source, "--resolve")["resolved"]["guidance"][-1]["text"] == "Last"
+
+
+@pytest.mark.parametrize("prefix", ["", "!"])
+@pytest.mark.parametrize("alias", ["direct", "symlink_to", "hardlink_to"])
+@pytest.mark.parametrize("separate", [False, True])
+def test_merged_reference_uses_definition_origin(tmp_path, capsys, prefix, alias, separate):
+    library = tmp_path / "base"
+    library.mkdir()
+    custom = tmp_path / "project" if separate else library
+    custom.mkdir(exist_ok=True)
+    (library / "base.md").write_text(template("demo") + f"## Facilitation\n{prefix}[Try][exercise]\n")
+    patch = custom / "extra.md"
+    patch.write_text(extension("demo") + "[exercise]: practice.md\n")
+    exercise = custom / "practice.md"
+    exercise.write_bytes(b"Original")
+    out = exercise
+    if alias != "direct":
+        out = tmp_path / "alias.md"
+        try:
+            getattr(out, alias)(exercise)
+        except OSError as exc:
+            pytest.skip(str(exc))
+    args = [custom, library, "--template", "demo"]
+    query(capsys, *args, "--merge", out, status=1)
+    assert exercise.read_bytes() == b"Original"
+    data = query(capsys, *args, "--resolve")["resolved"]
+    assert data["links"] == [{"file": str(patch), "href": "practice.md", "target": exercise.as_posix()}]
+    scratch = tmp_path / "scratch.md"
+    query(capsys, *args, "--merge", scratch)
+    assert scratch.read_text() == data["markdown"]
+
+
+def test_broken_draft_is_ignored_until_selected_exactly(tmp_path, capsys):
+    (tmp_path / "live.md").write_text(template("demo"))
+    draft = tmp_path / "abandoned.draft.md"
+    try:
+        draft.symlink_to(tmp_path / "missing.md")
+    except OSError as exc:
+        pytest.skip(str(exc))
+    data = query(capsys, tmp_path, "--template", "demo", "--resolve")
+    assert data["unreachable"] == []
+    query(capsys, "--exact", draft, "--resolve", status=1)
+
+
+def test_pinned_directory_does_not_follow_listing_revision(capsys, monkeypatch):
+    calls = []
+    data = fake_gh(
+        calls,
+        ("t/a.md", template("demo", extra="guidance: rules.md\n")),
+        ("t/rules.md", "---\nguidance: nested.md\n---\nFirst"),
+        ("t/nested.md", "Second"),
+    )
+    monkeypatch.setattr(list_templates, "run_gh", data)
+    result = query(capsys, "https://github.com/o/r/tree/main/t@release", "--template", "demo", "--resolve")
+    assert result["templates"][0]["file"] == "https://github.com/o/r/blob/release/t/a.md"
+    assert [g["file"] for g in result["resolved"]["guidance"]] == [
+        f"https://github.com/o/r/blob/release/t/{name}.md" for name in ("rules", "nested")
+    ]
+    assert all(args[-1].endswith("?ref=release") for args in calls)
+
+
+def test_local_guidance_needs_consent_before_remote_read(tmp_path, capsys, monkeypatch):
+    source = tmp_path / "local.md"
+    url = "https://example.org/guide.md"
+    source.write_text(template("demo", extra=f"guidance: {url}\n"))
+    calls = []
+    monkeypatch.setattr(list_templates, "fetch_url", lambda target: calls.append(target) or "Remote exercise")
+    query(capsys, "--exact", source, "--resolve", status=1)
+    query(capsys, "--exact", source, "--resolve", "--allow-resource", url + "x", status=1)
+    assert calls == []
+    resolved = query(capsys, "--exact", source, "--resolve", "--allow-resource", url)
+    assert resolved["resolved"]["guidance"] == [{"file": url, "text": "Remote exercise"}]
+    assert calls == [url]
+
+
+@pytest.mark.parametrize("mode", ["--resolve", "--merge"])
+def test_missing_caller_markdown_with_spaces_is_a_path(tmp_path, monkeypatch, capsys, mode):
+    monkeypatch.chdir(tmp_path)
+    root = tmp_path / "skills"
+    module(root, "bmod-x", ("base.md", template("demo", "Installed")))
+    args = ["Team Rules.md", "--project-root", tmp_path, "--root", root, "--template", "demo", mode]
+    if mode == "--merge":
+        args.append("preview.md")
+    result = query(capsys, *args, status=1)
+    assert result["missing"] and not result["tool_sources"] and "blocked" in result
+    assert not (tmp_path / "preview.md").exists()
+    (tmp_path / "Team Rules.md").write_text(template("demo", "My team"))
+    assert query(capsys, *args)["templates"][0]["description"] == "My team"
+
+
+LEGACY = 'version: 1.0.0\nstatus: draft\ncreated: ""\nupdated: ""\n'
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        (LEGACY, "artifact"),
+        (LEGACY + "capture: none\n", "none"),
+        (LEGACY + "capture: chat\n", "chat"),
+        (LEGACY.replace('created: ""', "created: 2026-01-01"), "none"),
+        ("output: report.md\n", "none"),
+        ("", "none"),
+    ],
+)
+def test_document_skeleton_is_a_default_only(tmp_path, capsys, header, expected):
+    source = tmp_path / "guide.md"
+    source.write_text(template("guide", extra=header) + "\n## Findings\nExplain.")
+    result = query(capsys, "--exact", source, "--resolve")
+    assert result["templates"][0]["capture"] == expected
+    assert result["templates"][0]["legacy_document"] == (header.startswith(LEGACY))
+
+
+def test_legacy_override_keeps_the_outline_and_resource_author(tmp_path, capsys):
+    base = tmp_path / "installed"
+    base.mkdir()
+    (base / "guide.md").write_text(
+        template("guide", extra=LEGACY + "rubric: rules.md\nfacilitation_order: [one, two]\n")
+        + "\n## One\nFirst.\n## Two\nLast."
+    )
+    patch = tmp_path / "team.md"
+    patch.write_text("---\nextends: guide\nrubric: team.md\nfacilitation_order: [two, one]\n---\n## Two\nExtra.")
+    args = [tmp_path, base, "--template", "guide", "--resolve"]
+    data = query(capsys, *args)
+    selected = data["templates"][0]
+    assert selected["rubric"] == str(patch)
+    assert selected["facilitation_order"] == ["two", "one"]
+    assert selected["capture"] == "artifact"
+    assert "## One\n\nFirst.\n\n## Two\n\nLast.\n\nExtra." in data["resolved"]["markdown"]
+    patch.write_text("---\nextends: guide\nfacilitation_order: [one]\n---\n")
+    trimmed = query(capsys, *args)
+    assert trimmed["templates"][0]["removed"] == ["two"]
+    assert "## Two" not in trimmed["resolved"]["markdown"]
+    assert "Last." not in trimmed["resolved"]["markdown"]
+    assert "Two" not in trimmed["templates"][0]["origins"]["sections"]
+    dest = tmp_path / "preview" / "merged.md"
+    query(capsys, *args[:-1], "--merge", dest)
+    assert dest.read_text() == trimmed["resolved"]["markdown"]
+    assert "## Two" in (base / "guide.md").read_text()
+    patch.write_text("---\nextends: guide\noverride: [facilitation_order]\nfacilitation_order: [one]\n---\n")
+    assert "not listed" in query(capsys, *args, status=1)["error"]
+
+
+def test_repeated_configured_library_keeps_project_base(tmp_path, capsys, monkeypatch):
+    skill = tmp_path / "bmad-example"
+    skill.mkdir()
+    (skill / "customize.toml").write_text('[workflow]\ntemplate_libraries = ["shared"]\n')
+    (tmp_path / "shared").mkdir()
+    (tmp_path / "shared/template.md").write_text(template("guide"))
+    child = tmp_path / "src"
+    child.mkdir()
+    monkeypatch.chdir(child)
+    args = ["--project-root", tmp_path, "--libraries-of", skill, "shared", "--brief"]
+    assert ids(query(capsys, *args)) == ["guide"]
+    (child / "shared").mkdir()
+    (child / "shared/team.md").write_text(template("unrelated"))
+    assert ids(query(capsys, *args)) == ["guide"]
+    assert ids(query(capsys, *args, "--agent", "bmad-other")) == []
+    assert "blocked" in query(capsys, *args, "missing", status=1)
+
+
+def test_missing_caller_directory_with_spaces_blocks_fallback(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "base.md").write_text(template("guide"))
+    data = query(capsys, "Team Library", tmp_path, "--template", "guide", "--resolve", status=1)
+    assert "Team Library" in data["blocked"]
+
+
+def test_conflicting_reference_authors_cannot_redirect_a_link(tmp_path, capsys):
+    base = tmp_path / "base"
+    base.mkdir()
+    (base / "guide.md").write_text(template("guide") + "## Try\n[Read][rules]\n\n[rules]: policy.md")
+    (tmp_path / "patch.md").write_text(extension("guide") + "## More\n[rules]: policy.md")
+    for folder in (base, tmp_path):
+        (folder / "policy.md").write_text("Original")
+    dest = tmp_path / "policy.md"
+    args = [tmp_path, base, "--template", "guide"]
+    error = query(capsys, *args, "--resolve", status=1)["error"]
+    assert "guide.md" in error and "patch.md" in error
+    query(capsys, *args, "--merge", dest, status=1)
+    assert dest.read_text() == "Original"
+
+
+def test_exact_symlink_and_extension_reopen_with_same_resources(tmp_path, capsys):
+    team = tmp_path / "team"
+    shared = tmp_path / "shared"
+    for folder in (team, shared):
+        folder.mkdir()
+        (folder / "guide.md").write_text(folder.name)
+    (shared / "demo.md").write_text(template("demo", extra="guidance: guide.md\n"))
+    (shared / "extra.md").write_text(extension("demo") + "## Try\n[Ask](guide.md)")
+    for name in ("demo.md", "extra.md"):
+        (team / name).symlink_to(shared / name)
+    args = ["--project-root", tmp_path, "--resolve", "--with-extensions"]
+    first = query(capsys, *args, "--exact", team / "demo.md", team / "extra.md")
+    pin = first["pin"]
+    again = query(capsys, *args, "--exact", tmp_path / pin["template_source"], tmp_path / pin["template_extensions"][0])
+    assert first["resolved"] == again["resolved"]
+    assert first["resolved"]["guidance"][0]["text"] == "shared"
+    assert first["resolved"]["links"][0]["target"] == (shared / "guide.md").as_posix()
+
+
+def test_local_approval_does_not_follow_remote_siblings(tmp_path, capsys, monkeypatch):
+    source = tmp_path / "local.md"
+    url = "https://example.org/guide.md"
+    second = "https://example.org/other.md"
+    source.write_text(template("demo", extra=f"guidance: {url}\n"))
+    calls = []
+
+    def fetch(path):
+        calls.append(path)
+        return "---\nguidance: other.md\n---\nFirst" if path == url else "Second"
+
+    monkeypatch.setattr(list_templates, "fetch_url", fetch)
+    args = ["--exact", source, "--resolve", "--allow-resource", url]
+    assert second in query(capsys, *args, status=1)["error"]
+    assert calls == [url]
+    loaded = query(capsys, *args, "--allow-resource", second)
+    assert [g["text"] for g in loaded["resolved"]["guidance"]] == ["First", "Second"]
+
+
+def test_github_listing_skips_draft_before_read(monkeypatch):
+    calls = []
+    gh = fake_gh(calls, ("t/ok.md", template("ok")), ("t/bad.draft.md", ""))
+
+    def read(args):
+        if "bad.draft.md" in args[-1]:
+            raise ValueError("Unreadable draft")
+        return gh(args)
+
+    monkeypatch.setattr(list_templates, "run_gh", read)
+    assert ids(list_templates.scan(["https://github.com/o/r/tree/v1/t"])) == ["ok"]
+    assert len(calls) == 2
+
+
+def test_legacy_library_instruction_without_colon(tmp_path, capsys):
+    sentence = "Search Confluence for team templates"
+    skill = tmp_path / "coach"
+    skill.mkdir()
+    (skill / "customize.toml").write_text(f'[workflow]\ntemplate_libraries=["{sentence}"]\n')
+    result = query(capsys, "--project-root", tmp_path, "--libraries-of", skill, "--brief")
+    assert result["tool_sources"] == [sentence]
+    assert not result["missing"]
+
+
+def test_migrate_ordered_outline_with_outputs(tmp_path, capsys):
+    source = tmp_path / "ordered.md"
+    fields = "facilitation_order: [decisions]\noutputs: [{path: report.md}]\n"
+    source.write_text(template("ordered", extra=fields) + "## Decisions\nKeep these.")
+    result = query(capsys, "--exact", source, "--resolve")
+    assert result["templates"][0]["capture"] == "artifact"
+    assert result["templates"][0]["facilitation_order"] == ["decisions"]

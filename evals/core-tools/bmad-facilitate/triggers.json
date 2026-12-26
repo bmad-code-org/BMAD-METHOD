@@ -1,0 +1,26 @@
+[
+  {
+    "query": "Use bmad-facilitate. I'm new to product work and want to work out what success looks like.",
+    "should_trigger": true
+  },
+  {
+    "query": "John, help me choose a product success measure.",
+    "should_trigger": false
+  },
+  {
+    "query": "/bmad-facilitate I want to practise a difficult conversation. Stay in character until I say cut.",
+    "should_trigger": true
+  },
+  {
+    "query": "Make the PRD template ask our team about retention.",
+    "should_trigger": false
+  },
+  {
+    "query": "Run bmad-facilitate headless on the pilot plan. Use my notes.",
+    "should_trigger": true
+  },
+  {
+    "query": "Clio, rehearse the first minute of my talk with me.",
+    "should_trigger": false
+  }
+]

@@ -1,26 +1,16 @@
-# Headless Runs
+# Run without a participant
 
-Load this reference when running headless or autonomous without a live user in the loop.
+Skip greetings, questions, offers and interactive lookups. Include only requested or required views. Use supplied evidence and delegated judgment. If a step needs a person, report what is missing and continue the work that can proceed.
 
-## Triggers and Boundaries
+Follow `delegation.md`. Check the template and the caller’s limits on saving before startup actions. A template, persona or configured destination grants no extra permission. On a Create collision preserve the existing files and report the conflict. Never silently change the path, switch to Update or invent a participant's answer.
 
-Headless mode applies when the caller asks for headless execution, the user requests autonomous output ("just give me X"), or no person is present (when unsure, stay interactive). Fast mode is interactive and still asks its batch of questions; headless asks nothing.
+## Return to the caller
 
-## Execution
+Return one JSON object without surrounding prose. Keep any no-save limit in force for the caller too.
 
-Dispatch by intent (keep Validate strictly read-only):
+Set `status` to `complete` when the request is fulfilled, `partial` when usable work remains but a requirement is unmet, or `blocked` when nothing usable is available. A useful draft can fulfill a draft request. If a required action remains pending, the request is partial even when the file is final. Validation can succeed while reporting defects.
 
-- **Create:** follow activation, template merge, and Create setup (loading any `guidance` and `methods` files). Fill every section without asking, inferring missing inputs as best guesses tagged `[ASSUMPTION: ...]`, pick reviewers from stakes alone, then load `finalize.md` and run Review, Finalize steps 1–6, step 8, and Close (moving standing `[ASSUMPTION]` tags into an assumptions section or closing `## Assumptions` during Polish).
-- **Update:** follow `update-validate.md` (Context Extraction and Update) without asking, pick reviewers from stakes alone, then load `finalize.md` and run Review, Finalize steps 1–6, step 8, and Close.
-- **Validate:** follow `update-validate.md` (Context Extraction and Validate) read-only. Load `finalize.md` for Review (plus deterministic checks as needed) without editing files, and skip Polish and Close.
-
-## Return Contract
-
-If a person is actually present for review, close interactively and offer fast mode's assumption walkthrough. Otherwise finish with a single JSON payload (omitting keys for absent files).
-
-Set JSON `"status"` to `"complete"` (persisting frontmatter `status: final` on Create/Update), `"partial"` (keeping frontmatter `status: draft` when critical inputs were guessed or open questions remain), or `"blocked"` (when unclear intent yields no file).
-
-- **Always include:** `status`, `intent`, `template`, `assumptions`, `open_questions`, `external_handoffs` (each with `directive`, `tool`, `url`, `status`), plus `reason` when `blocked`.
-- **Create adds:** `document`, `companions`.
-- **Update adds:** `document`, `companions`, `changes_summary`, `conflicts_with_prior_decisions`.
-- **Validate adds:** `document`, `reviews`, `findings_summary` (by severity), `offer_to_update: true`.
+- Set `artifact_status` to `final` when this run verified finalization, even if the file contents stayed the same. Otherwise report the verified state of files saved this run (`draft` or `final`), or `none` without a save.
+- Include `intent`, `template` (ID or null) and `result` (the requested response or a short account of actual work). Give a `reason` for partial or blocked results. Respect limits on recaps.
+- Use the requested intent, such as `prepare`, `draft`, `decide`, `create`, `resume`, `update` or `validate`. Include arrays for `assumptions`, `delegated_decisions`, `open_questions` and `external_handoffs`. Keep proposals and human decisions distinct in the result. Each handoff gives `directive`, `tool`, `status` and the actual `url` if known. Report skipped or failed actions honestly.
+- After a verified save or finalization, put the primary path (any format) in `document` and other saved paths in `companions`. For Update include `changes_summary` and `conflicts_with_prior_decisions`. For Validate give `inspected_document`, `reviews`, `findings_summary` by severity and readiness for use. A successful inspection can find an unusable document.

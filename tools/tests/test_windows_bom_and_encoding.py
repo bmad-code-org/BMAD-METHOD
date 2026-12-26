@@ -219,25 +219,18 @@ class WindowsCp1252StdoutTests(unittest.TestCase):
     def test_scripts_emit_non_ascii_json_under_cp1252_pipe(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            # 1. progress.py with em-dash and curly quotes in headings
+            # shard_tool.py with em-dash and curly quotes in headings
             doc = root / "doc.md"
             doc.write_text(
                 "# Plan — “Phase 1” Café\n\n## Goals — Overview\n\n<!-- open -->\n", encoding="utf-8", newline="\n"
             )
-            res = _run_as_windows_cp1252(
-                REPO_ROOT / "skills/core-tools/bmad-facilitate/scripts/progress.py", [str(doc)]
-            )
-            self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
-            self.assertIn("Goals — Overview", res.stdout.decode("utf-8"))
-
-            # 2. shard_tool.py outline with em-dash heading
             res = _run_as_windows_cp1252(
                 REPO_ROOT / "skills/core-tools/bmad-shard-pro/scripts/shard_tool.py", ["outline", str(doc)]
             )
             self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
             self.assertIn("Goals — Overview", res.stdout.decode("utf-8"))
 
-            # 3. convert_cases.py writing non-ASCII JSON to stdout
+            # convert_cases.py writing non-ASCII JSON to stdout
             evals = root / "evals.json"
             evals.write_text(
                 json.dumps({"evals": [{"id": 1, "prompt": "Explain — “café”", "expected_output": "Clear"}]}),

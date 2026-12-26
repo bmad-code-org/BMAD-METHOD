@@ -1,21 +1,27 @@
-# Update, Validate, and Untemplated Documents
+# Existing work
 
-Load this reference when updating an existing document, validating one read-only, or handling a file that names no template. Keep `{scratch}` as the hashed temp directory for `{doc}`'s absolute path and delete it at Close.
+Set `{run}` to the destination folder and identify the primary file. Check relevant sources and prior decisions. For an authoring draft keep the authoring template active. The draft's ID belongs to the future offering.
 
-## Context Extraction
+Resolve a recorded `template_source` with `--exact` per `template-selection.md`. Resolve relative pins from the project root. Repeat `--extension <file-or-URL>` in recorded order for `template_extensions`. Omit `--with-extensions` to avoid adding newer library rules. A path alone cannot prove its contents stayed the same. If a source or extension is missing or conflicts with the recorded selection, stop before editing. Offer restoration or explicit migration to a verified selection.
 
-Set `{run}` to the document's folder. Read `{doc}` in full, every file listed in template `companions:` or matching companion files beside it, any non-hidden detail addenda in `{run}`, and frontmatter `sources`, leaving hidden files untouched.
+For unpinned work use the participant's choice or the recorded ID. Check version changes. Keep the original primary and layout even if the ID now specifies another primary. For a retired ID or untemplated file use the existing structure and agreed requirements. Migrate only by explicit agreement.
 
-## Update
+## Inspect without writing
 
-Merge the template named in `{doc}`'s frontmatter into `{scratch}/template.md` (if absent or no longer found in the libraries, follow `## A Document No Template Names` to keep existing headings or match the closest template), noting when the template's `version` is newer than `{doc}`'s. If an addendum holds live detail the template lacks a slot for, fold it into the fitting section or the next detail level down and tell the user what moved.
-
-Facilitate changes proportionally to the delta so edits never drift from intent; if the change overturns the document's core scope, offer Create instead. Surface contradictions with prior decisions before editing, then load `finalize.md` for Review, Finalize, and Close.
+Compare the actual files, recorded `artifacts`, template outputs and companions. Report missing or newly applicable files. Resolve these gaps before finalizing. Preserve the current paths and version fields unless the participant requests migration. For pinned work, stop on a layout conflict until the recorded selection is restored. Leave unrelated files alone.
 
 ## Validate
 
-Extract full context first so validation accounts for prior decisions and rejected alternatives, and merge `{doc}`'s frontmatter template into `{scratch}/template.md` when named and found (if absent or retired, follow `## A Document No Template Names`). Load `finalize.md` and run its read-only structural checks (step 1's open markers, placeholders, companions, any `forbid_id_prefixes:`, TOC alignment, and any read-only custom `lint:` hook) alongside its Review section against `{doc}`'s stakes and template `purpose`/`done when` without editing files, flagging what needs user input and offering Update from the findings.
+Keep the entire operation read-only, including caller records. Skip preparation, working copies, recording hooks, polish, repairs, rendering, cleanup, delivery and completion actions. Read `review.md` in full. Return findings without saving a report. Skip and report any check that might write.
 
-## A Document No Template Names
+Report what the files establish, what blocks use and any unverified checks. Cite the affected file and evidence. Offer Update only in conversation. A validation request alone never authorizes repairs. For an unattended report, use `headless.md` in full.
 
-Run the full `list_templates.py --brief` command from `SKILL.md` (passing libraries, `--project-root`, and active `--root` folders), select the closest match by `description` and `not_for` (naming why), or fall back to the document's own headings when none is close. Use a close template as a quality bar for purpose, altitude, scope, and `done when`, proposing cuts or additions while leaving existing headings unchanged until the user accepts reshaping.
+## Resume or update
+
+Resume from the saved files. Identify what is settled, open or deliberately deferred. Flag conflicts or missing work. Never reconstruct unsaved decisions from guesses. Follow the participant's current concern. For Update identify the requested change and flag conflicts with prior decisions before editing. Preserve unrelated edits, sources and detail.
+
+For a limited edit, compare the proposed change with the original. Keep only the requested difference. Preserve status, dates and other metadata unless the request includes them. Report any resulting conflicts in chat.
+
+Otherwise recalculate dependent conclusions, selected files and views when evidence changes. Leave superseded files untouched unless the participant explicitly requests removal.
+
+For authorized changes, follow `artifact-production.md` from Prepare, including the check of the whole set before the first edit.

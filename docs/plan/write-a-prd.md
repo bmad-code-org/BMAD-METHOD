@@ -31,15 +31,15 @@ Skip a PRD when one person makes the calls and the goal fits in a few paragraphs
 
 ### 1. Start with Everything You Have
 
-Ask for John by name, describe what you want to achieve, and point him at any existing material such as a product brief, research notes, call summaries, or an existing PRD from Confluence or Notion. You do not need to know which document type fits: John proposes the right one, explains why, names close alternatives, and waits for your confirmation before starting. If you already ask for "a PRD", he skips that selection step.
+Ask for John by name, describe what you want to achieve and point him at any existing material such as a product brief, research notes or an existing PRD. For a PRD request, John chooses a fitting outline, tells you once that he’ll keep a local draft and saves the first useful facts. You can ask for a chat-only preview or say “no saving.”
 
 If no active initiative is set yet, John first offers to set one up with the `bmad` skill so the PRD and the initiative Sofia later writes share the same folder.
 
-Next, John asks whether this is a new product or a change to an existing one (unless you already said) and invites a quick brain dump: who the product is for, what they do with it, what must be true when it ships, and any files he should read. In a separate reply, he plays back the purpose, audience, and stakes he heard so you can correct him early. Before drafting any section, he asks the few big questions whose answers ripple across the whole document, such as who buys it or what it must never do.
+If you have more to add, John invites rough notes and decisions in any order. When a parent PRD already settles the broader plan, he asks only what this document adds. Even in step-by-step mode, he uses your answers wherever they apply, briefly acknowledges settled sections and asks about gaps that could change the plan. He updates the draft as you go.
 
 ### 2. Choose the Mode
 
-By default, John works in `freeform` mode: you talk naturally across topics while he updates the document quietly in the background and plays back major decisions as they settle. You can switch anytime to `step-by-step` to walk through sections in order, or ask for `fast` mode so he asks only the high-impact questions and drafts the rest with `[ASSUMPTION]` tags for you to review. To change the default mode for yourself or your team, invoke `bmad-customize` and tell it which mode you prefer for planning documents.
+In `freeform` mode, talk naturally across topics. Choose `step-by-step` to walk through sections in order. In `fast` mode, John focuses on the most consequential uncertainty. Ask for a specific draft and he can produce it immediately when the evidence supports it. Speed gives no extra permission to finish or publish. To change your default mode, ask `bmad-customize`.
 
 In every mode, John asks only for judgment calls that belong to you and looks up other facts himself. The stakes of the project change how hard he pushes and what he fills in on his own:
 
@@ -49,7 +49,7 @@ In every mode, John asks only for judgment calls that belong to you and looks up
 | Internal, investor pitch, publication, or public launch | He fills gaps himself, marks each with `[ASSUMPTION]`, and pushes back harder as stakes rise |
 | Regulated or contracted | He asks instead of guessing and invents no regulation, citation, or threshold |
 
-Read every `[ASSUMPTION]` tag carefully: any guess that only a stakeholder can confirm is a question for that person, not something to accept blindly. Confirm items one by one, because a blanket "accept everything" leaves tags open. When you finalize, John walks through any assumption that blocks a decision one at a time and moves lower-priority unknowns to open questions. If a document finishes in an unattended (non-interactive) run, or if you approve a batch at once, any unconfirmed tags are collected into a closing Assumptions list so nothing hides in the prose.
+Read each `[ASSUMPTION]` tag carefully. If only a stakeholder can confirm a guess, ask that person. Blanket approval and silence leave individual assumptions unconfirmed. John keeps those uncertainties visible, including when nobody is available to answer.
 
 Document length stays bounded by its level: roughly 2,000 words for an initiative PRD, up to 3,000 for a program PRD, and roughly 2,000 for an epic PRD. Extra detail belongs one level down rather than bloating the parent document.
 
@@ -99,7 +99,7 @@ First: E01, because E02 has nothing to act on without check-ins.
 
 ## Finalize, Validate, and Update
 
-Finalizing settles every assumption that blocks a decision and asks you to verify the three calls John is least confident about. You can pause and resume in a fresh chat anytime because the document marks which sections are still open. Each open question records an owner, when an answer is needed, and what it blocks; John never guesses names, owners, or dates.
+Before finalizing, John explains the consequences of decisions you kept and asks for your judgment when you’re available. Unanswered questions stay open. If you agree to defer a decision, say who can resolve it and when. John leaves unknown names and dates open. You can pause and resume from the saved draft in a fresh chat.
 
 Ask John to **validate** a PRD to get a review report in chat without editing the file, with an option to apply fixes afterward. Ask him to **update** a PRD when requirements change so he reconciles conflicts with earlier decisions before editing anything. When a PRD changes after Sofia has already created the initiative, bring the updated PRD back to Sofia; see [Learn and Adjust](../learn/learn-and-adjust.md#a-change-mid-flight).
 

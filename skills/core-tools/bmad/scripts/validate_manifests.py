@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7"]
+# dependencies = ["pyyaml>=6.0.2,<7", "markdown-it-py>=3,<5"]
 # ///
 """Check every bmod.toml and help/ tree under skills/ against the runtime that has to read it.
 

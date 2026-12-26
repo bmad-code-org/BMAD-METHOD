@@ -44,6 +44,7 @@ Use `bmad-customize` for per-skill files, `rules.toml` or `rules.user.toml`, cen
 - Keep override files sparse; copying the whole `customize.toml` freezes shipped defaults on updates.
 - Never invent fields absent from `customize.toml`; cross-skill rules automatically ignore keys absent on a matched skill outside open `{}` tables.
 - On agents, `agent.name` and `agent.title` stay fixed so agent names remain predictable.
+- In a Markdown template extension, list existing properties and sections you replace in `override`. For example, changing an existing mode takes both `override: [mode]` and `mode: fast`. Leave additions out of `override`.
 
 ## Troubleshooting and resetting
 

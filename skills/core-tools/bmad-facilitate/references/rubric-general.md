@@ -1,11 +1,11 @@
-Rate each strong, adequate, thin or broken, judged against the document's purpose and stakes:
+Rate each dimension strong, adequate, thin or broken against the intended use and stakes.
 
-1. Serves its purpose: it does the job it exists for, for the reader it names.
-2. Usable: the reader can act on it or enjoy it without this conversation.
-3. Earned: no padding, boilerplate or theater; each section pays for its place, and no paragraph walks through what a table or picture would show at a glance.
-4. Honest: what is unknown or inferred says so; open items fit the stakes.
-5. Fit: voice, terms, depth and length suit the reader and the stakes.
+1. Purpose. Does the result accomplish what the person asked for?
+2. Usability. Can someone use it without this conversation?
+3. Relevance. Does each part earn its place?
+4. Evidence. Can someone tell what is known, assumed or still undecided?
+5. Fit. Does the format suit the task and the people using it? For writing, consider voice, terms, depth and length.
 
-Then check the template's `Done when` lines.
+Check the template's readiness criteria.
 
-Write review-rubric.md: a two-sentence verdict, the three fixes that matter most, then findings by dimension with severity, location and fix.
+Return findings in memory. Give a short verdict and the fixes that matter most, with severity, location and reason. Leave edits to the facilitator.

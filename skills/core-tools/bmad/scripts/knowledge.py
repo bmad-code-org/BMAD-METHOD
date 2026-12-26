@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7"]
+# dependencies = ["pyyaml>=6.0.2,<7", "markdown-it-py>=3,<5"]
 # ///
 """Report and query the knowledge offered by installed BMad modules and skills.
 
@@ -98,7 +98,7 @@ from config_utils import (  # noqa: E402
     resolve_knowledge_sources,
 )
 from list_templates import MODULE_FOLDER as TEMPLATES_DIR  # noqa: E402
-from list_templates import format_label, listed, owners, read_fields, scalar  # noqa: E402
+from list_templates import catalog, format_label, listed, read_fields, scalar  # noqa: E402
 from list_templates import scan as scan_templates  # noqa: E402
 
 TOPICS_DIR = "help"
@@ -273,7 +273,12 @@ def main(argv: list[str] | None = None) -> int:
             print(text, file=stream)
             return code
         if args.templates:
-            index = build_index(roots, project_root=project_root)
+            index = build_index(roots, project_root=project_root, template_agent=args.agent, remote_templates=True)
+            for issue in index["problems"]:
+                if issue["kind"] == "templates":
+                    print(issue["problem"], file=sys.stderr)
+                    if issue.get("fatal"):
+                        return 1
             modules = _split_csv(args.module)
             print(render_templates(index, modules=modules or None, agent=args.agent, query=args.query))
             return 0
@@ -840,98 +845,53 @@ def _resolve_index_templates(
     problems: list[dict[str, object]],
     *,
     project_root: Path | None,
+    agent: str | None = None,
+    remote: bool = False,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """Resolve custom and shipped facilitation templates together with `list_templates.scan()`."""
-    sources: list[str] = []
-    source_meta: dict[str, tuple[str, str | None]] = {}
-
-    def _add_template_dir(tpl_dir: Path, mod_code: str, owner: Path | None, skill: str | None) -> None:
-        try:
-            candidates = sorted(tpl_dir.glob("*.md"))
-        except OSError:
-            return
-        valid_files: list[str] = []
-        had_error = False
-        for path in candidates:
-            try:
-                raw = read_document(path, owner) if owner is not None else path.read_bytes()
-                raw.decode("utf-8-sig")
-                valid_files.append(str(path))
-            except (OSError, ValueError, UnicodeError) as error:
-                had_error = True
-                problems.append(
-                    {
-                        "kind": "document",
-                        "skill": owner.name if owner is not None else mod_code,
-                        "document": str(path),
-                        "problem": f"{path}: {error}",
-                    }
-                )
-        if not had_error:
-            s = str(tpl_dir)
-            sources.append(s)
-            source_meta[s] = (mod_code, skill)
-        else:
-            for fpath in valid_files:
-                sources.append(fpath)
-                source_meta[fpath] = (mod_code, skill)
-
-    if project_root is not None:
-        proj_tpl_dir = project_root / "_bmad" / "custom" / "facilitate-templates"
-        try:
-            if proj_tpl_dir.is_dir():
-                _add_template_dir(proj_tpl_dir, "custom:project", None, None)
-        except OSError:
-            pass
-
+    """Use the execution catalog, retaining the module attribution of each installed library."""
+    source_meta = {}
     for module in found.modules:
-        places: list[tuple[Path, Path, str | None]] = [(module.folder / TEMPLATES_DIR, module.folder, None)]
-        places += [
-            (found.folders[name] / ASSETS_DIR, found.folders[name], name)
-            for name in module.skills
-            if name in found.folders
-        ]
-        for place, owner, skill in places:
-            _add_template_dir(place, module.code, owner, skill)
+        source_meta[str(module.folder / TEMPLATES_DIR)] = module.code
+        for name in module.skills:
+            if name in found.folders:
+                source_meta[str(found.folders[name] / ASSETS_DIR)] = module.code
 
-    if not sources:
+    try:
+        result = catalog(project=project_root, found=found, agent=agent, remote=remote)
+    except (OSError, ValueError, RuntimeError) as error:
+        problems.append({"kind": "templates", "skill": "bmad-facilitate", "fatal": True, "problem": str(error)})
         return [], []
-
-    res = scan_templates(sources)
-    for entry in res.get("unreachable", []):
-        src = str(entry.get("source", ""))
-        reason = str(entry.get("reason", ""))
-        mod_code, skill = source_meta.get(src) or source_meta.get(str(Path(src).parent), ("", None))
+    if "blocked" in result:
+        problems.append({"kind": "templates", "skill": "bmad-facilitate", "fatal": True, "problem": result["blocked"]})
+        return [], []
+    for entry in result["unreachable"]:
+        reason = entry["reason"]
+        if "id" in entry:
+            reason = f"Cannot load template `{entry['id']}`. {reason}"
+        problems.append(
+            {"kind": "templates", "skill": "bmad-facilitate", "document": entry["source"], "problem": reason}
+        )
+    for path in result["missing"]:
+        problems.append(
+            {"kind": "templates", "skill": "bmad-facilitate", "problem": f"Missing template library: {path}"}
+        )
+    for item in result["orphaned"]:
         problems.append(
             {
-                "kind": "document",
-                "skill": skill or mod_code or "templates",
-                "document": src,
-                "problem": f"{src}: {reason}",
+                "kind": "templates",
+                "skill": "bmad-facilitate",
+                "problem": f"{item['file']}: check missing base {item['extends']}",
             }
         )
-    shadowed = res.get("shadowed", [])
-    shadowed_skills: dict[str, list[str]] = {}
-    for sh in shadowed:
-        _, sh_skill = source_meta.get(str(sh.get("source", "")), ("", None))
-        if sh_skill:
-            shadowed_skills.setdefault(str(sh.get("kept", "")), []).append(sh_skill)
-
-    shipped: list[dict[str, object]] = []
-    custom: list[dict[str, object]] = []
-    for tpl in res.get("templates", []):
-        src = str(tpl.get("source", ""))
-        mod_code, implicit_skill = source_meta.get(src, ("", None))
-        tid = str(tpl.get("id") or "")
-        if not tid:
-            continue
-        agents = owners(tpl, shadowed)
-        if not agents:
-            agents = list(
-                dict.fromkeys(
-                    [*([implicit_skill] if implicit_skill else []), *shadowed_skills.get(str(tpl.get("file", "")), [])]
-                )
-            )
+    for source in result["tool_sources"]:
+        problems.append(
+            {"kind": "templates", "skill": "bmad-facilitate", "problem": f"External library not searched: {source}"}
+        )
+    shipped, custom = [], []
+    for tpl in result["templates"]:
+        mod_code = source_meta.get(tpl["source"], "custom:project")
+        tid = tpl["id"]
+        agents = tpl["agents"]
         item: dict[str, object] = {
             "module": mod_code,
             "id": tid,
@@ -1040,6 +1000,8 @@ def build_index(
     roots: list[Path],
     *,
     project_root: Path | None = None,
+    template_agent: str | None = None,
+    remote_templates: bool = False,
 ) -> dict[str, object]:
     """Build the unified 3-layer knowledge index across modules, skills, topics, and templates."""
     found = scan(roots)
@@ -1142,7 +1104,9 @@ def build_index(
                     mod_code = str(skill_entry["module"]) if skill_entry["module"] else None
                     _add_topic(read_topic_entry(path, folder, skill_name, mod_code, "skill", problems))
 
-    templates, custom_templates = _resolve_index_templates(found, problems, project_root=project_root)
+    templates, custom_templates = _resolve_index_templates(
+        found, problems, project_root=project_root, agent=template_agent, remote=remote_templates
+    )
     custom_topics, config_sources = collect_custom_knowledge(project_root, problems)
     topics.extend(custom_topics)
 
@@ -1363,9 +1327,15 @@ def search_index(
     limit: int = 5,
 ) -> str:
     """Pure-stdlib BM25 + field-weighted search across topic sections, skills, and templates."""
+    problems: list[dict[str, object]] = index["problems"]  # type: ignore[assignment]
+    lines = []
+    for issue in problems:
+        if issue.get("kind") == "templates":
+            warning = "Templates unavailable." if issue.get("fatal") else "Local template results may be incomplete."
+            lines.append(f"{warning} {issue['problem']}")
     q_tokens = list(dict.fromkeys(_tokenize(query)))
     if not q_tokens:
-        return f'No searchable terms in query: "{query}".'
+        return "\n".join([*lines, f'No searchable terms in query: "{query}".'])
 
     mod_filter = {m.casefold() for m in modules} if modules else None
     docs: list[dict[str, object]] = []
@@ -1510,7 +1480,7 @@ def search_index(
         )
 
     if not docs:
-        return f'No documents matched filter for "{query}".'
+        return "\n".join(lines) or f'No documents matched filter for "{query}".'
 
     N = len(docs)
     df: Counter[str] = Counter()
@@ -1544,9 +1514,11 @@ def search_index(
 
     scored.sort(key=lambda pair: (-pair[0], str(pair[1]["id"])))
     if not scored:
+        if lines:
+            return "\n".join([*lines, f'No other matches for "{query}".'])
         return f'No matches for "{query}". Try `--digest` or `--templates`.'
 
-    lines = [f'# Search: "{query}" ({len(scored)} hits, showing top {min(limit, len(scored))})']
+    lines.append(f'# Search: "{query}" ({len(scored)} hits, showing top {min(limit, len(scored))})')
     for _, d in scored[:limit]:
         lines.append("")
         lines.append(f"## [{d['kind']}] `{d['id']}` — {d['title']}")

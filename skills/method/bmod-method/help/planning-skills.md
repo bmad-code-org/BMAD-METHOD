@@ -7,6 +7,8 @@ related: [method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-i
 
 # Planning Skills in Detail
 
+When you plan together, you can share rough notes and decisions in any order, even in step-by-step mode. The facilitator invites anything you have to add unless the template needs a more specific start. For example, a contracted requirements baseline starts with the governing documents and who approves it.
+
 ## Sofia — Product Owner (`bmad-agent-po`)
 
 Sofia owns the **Minimal Altitude SOT** (`program-*.md`, `initiative-*.md`, `epic-*.md`), slicing, Epic Inception orchestration, Refined Story authoring, and board management (`method/ticketing-and-epics`).
