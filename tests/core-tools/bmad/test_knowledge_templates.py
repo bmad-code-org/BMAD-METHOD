@@ -151,6 +151,33 @@ def test_help_and_execution_use_the_same_libraries_and_owners(tmp_path, capsys):
     assert "Focus." not in json.loads(capsys.readouterr().out)["resolved"]["markdown"]
 
 
+def test_search_reports_a_blocked_catalog_and_keeps_other_hits(tmp_path, capsys):
+    root = tmp_path / "skills"
+    record = root / "bmod-demo"
+    write(record / "bmod.toml", f'[bmod]\ncode="demo"\nversion="1.0.0"\nupdate_source="{SOURCE}"\nskills=["coach"]\n')
+    write(root / "coach/bmod.toml", f'[skill]\nbmod="bmod-demo"\nsource="{SOURCE}"\n')
+    write(record / "doc-templates/brief.md", template("template", "brief"))
+    write(record / "help/coaching.md", "# Coaching\nPractice with a colleague.")
+    write(root / "coach/SKILL.md", "---\nname: coach\ndescription: Practice together.\n---\n")
+    args = ["--root", str(root), "--project-root", str(tmp_path)]
+
+    assert knowledge.main([*args, "--search", "brief"]) == 0
+    assert "[template] `brief`" in capsys.readouterr().out
+
+    library = tmp_path / "_bmad/custom/facilitate-templates"
+    write(library, "not a directory")
+    assert knowledge.main([*args, "--search", "practice"]) == 0
+    output = capsys.readouterr().out
+    assert "[topic] `demo/coaching`" in output and "[skill] `coach`" in output
+    assert "Templates unavailable" in output and str(library) in output
+
+    assert knowledge.main([*args, "--search", "brief"]) == 0
+    output = capsys.readouterr().out
+    assert "Templates unavailable" in output and "No matches for" not in output
+    assert knowledge.main([*args, "--templates"]) == 1
+    assert str(library) in capsys.readouterr().err
+
+
 def test_first_root_wins_and_standalone_agent_is_discoverable(tmp_path, capsys):
     import json
 

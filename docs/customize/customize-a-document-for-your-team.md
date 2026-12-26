@@ -157,6 +157,8 @@ your-project/
 
 ## Quick Reference
 
+In an extension, list existing properties you replace or clear in `override`. For example, to change `mode: freeform` to `mode: fast`, include both `override: [mode]` and `mode: fast`. If the base has no `mode`, add just `mode: fast`.
+
 | Goal | How to do it |
 | --- | --- |
 | Add a section to every PRD | Add a new heading in an `extends: prd` file with a comment placing it and describing what to ask |

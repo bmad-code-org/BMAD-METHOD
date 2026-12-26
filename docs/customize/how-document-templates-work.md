@@ -44,7 +44,9 @@ Ask for a recommendation when you want advice and intend to choose yourself. You
 
 Use `headless` for a caller that needs one JSON response without follow-up questions. Say which decisions the facilitator can make. It can prepare an interview independently. It cannot supply a customer's actual testimony.
 
-The response separates `status` for the request from `artifact_status` for the files saved in this run. A useful draft can fulfill a draft request (`complete`, `draft`). If a required approval is missing and you authorized a fallback draft, the same file can be a partial result (`partial`, `draft`). Without usable work the request is `blocked`. A read-only check can succeed while reporting defects (`complete`, `none`).
+The response separates `status` for the request from `artifact_status` for files saved or finalized in this run. A useful draft can fulfill a draft request (`complete`, `draft`). If a required approval is missing and you authorized a fallback draft, the same file can be a partial result (`partial`, `draft`). Without usable work the request is `blocked`. A read-only check can succeed while reporting defects (`complete`, `none`).
+
+When a JSON draft passes final review and you authorize finalization, `artifact_status` becomes `final` even if the contents stay identical. A pending delivery can still leave the request `partial`.
 
 ## Choose what to keep
 
@@ -72,7 +74,9 @@ At wrap-up, the facilitator lists meaningful open questions and offers to work t
 
 ## Saving, resuming and checking work
 
-“John, let's work on a PRD” is enough to start a local working draft. When you ask to work on a document using a document-producing template, the facilitator tells you once that it will save progress and gets started without asking permission. It saves the first useful facts immediately and updates the draft as you correct them. Proposals stay labeled until you accept them. If you ask to change only one fact, the facilitator flags any conflicting passages in chat and leaves them untouched.
+“John, let's work on a PRD” is enough to start a local working draft. When you ask to work on a document using a document-producing template, the facilitator tells you once that it will save progress and gets started without asking permission. It saves the first useful facts immediately and updates the draft as you correct them. Proposals stay labeled until you accept them.
+
+If you ask to change only one fact, the facilitator leaves status, dates and other metadata untouched. It flags conflicting passages in chat.
 
 “What goes in a PRD?” and “Show me a draft in chat only” stay in chat. So do exploratory conversations and template previews. Say “no saving” to keep the whole session in chat. Say “stop saving” partway through to preserve earlier saves and prevent further writes. If you later ask to save just one decision, only that decision goes into the file.
 
@@ -82,9 +86,13 @@ For several files, the template can specify a [primary result and conditional co
 
 Give each file one writer during a save. Independent files can share a folder. If several tools update the same file, coordinate them in the calling workflow. Before editing, the facilitator checks the primary file and affected companions together. Resolve unexpected changes first. The facilitator reads back saved results, but permission errors or interruptions can leave partial work. Check the actual files before retrying.
 
-By default, a new document goes under the chosen container or output folder in a path such as `brief-spring/brief-spring.md`. Explicit filenames take priority. If a template declares output paths, they go directly under the chosen run folder. A sibling in `companions` belongs beside the primary, even in a subfolder. Existing work stays in place. Approve changes to existing companions separately.
+The default run folder already includes the template ID and slug. For example, a new brief goes in `brief-spring/brief-spring.md` under the chosen container or output folder. If you select a folder named `reports` instead, the default path is `reports/brief-spring.md`.
+
+Explicit filenames take priority. Declared output paths go directly under the chosen run folder. A sibling in `companions` belongs beside the primary, even in a subfolder. Existing work stays in place. Approve changes to existing companions separately.
 
 Managed Markdown carries `title`, `template`, `status` (draft or final), `updated` (YYYY-MM-DD), `sources` (a list) and any declared `template_version`. A multi-file primary lists selected relative paths in order under `artifacts`. Exact selections record `template_source` and `template_extensions`. Restore missing sources before editing. Preserve each recorded version unless you agree to migrate.
+
+A reusable outline created with `document-template` keeps `title`, `created` and `updated` blank, `status: draft` and no `sources`, even when published. These fields belong to future documents.
 
 A template can specify additional checks. For example, require a score from 0 to 100, a decision from an allowed list and the same decision in the summary. The facilitator checks the saved values with tools appropriate to the format. Specify a required validator in the template when your team needs one.
 
@@ -137,7 +145,7 @@ Discovery skips files ending in `.draft.md`, including URLs with a query, fragme
 
 To browse all configured libraries with `list_templates.py`, supply active roots alone. Passing caller paths or `--libraries-of` limits configured libraries to the facilitator and the specified skills, including any named `--agent`. A lookup instruction such as `Search Confluence for team templates` is handled separately. Prefix a folder with `./` to make it unambiguous.
 
-If BMad cannot read a project, configured or caller library or identify a broken rule, it pauses selection by ID. Restore access, fix the file or choose an exact file without extensions.
+If BMad cannot read a project, configured or caller library or identify a broken rule, it pauses selection by ID. When the catalog is blocked, `knowledge.py --search` explains why and still returns matching skills and topics. Restore access, fix the file or choose an exact file without extensions.
 
 When you choose an exact file through a symlink, BMad looks for guidance beside the target on both the first run and resume. Keep local resources inside the folder containing the template or extension that declares them. This includes nested guidance and symlink targets. For an outside file or a remote guidance URL declared in a local file, approve that exact resource before reading it. With `list_templates.py`, repeat `--allow-resource <file>` for each approved file. Approve each nested remote URL separately when starting from a local file.
 

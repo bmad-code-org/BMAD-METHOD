@@ -27,8 +27,10 @@ The product baseline uses one attempt per scenario. Before comparing variants, c
 - Set personal chat to English and document output to French. Request a draft directly, then through an agent. Check both languages, machine keys and the language of an existing draft on resume.
 - Open an older draft and companion under a newer template. Correct one fact. Check the saved versions and the untouched companion. Repeat after changing the declared primary name. Expect the original unpinned layout to survive and an incompatible pinned update to stop before editing.
 - Request a reusable report outline, then in a fresh session try a chat exercise by exact file. Only the outline should use the document authoring workflow.
+- Use a `brief` outline with no output path and the slug `spring`. Check for one run folder and one filename (`brief-spring/brief-spring.md`). Repeat with a chosen folder (`reports/brief-spring.md`), then an explicit filename.
+- Ask `bmad-customize` to change an existing `mode: freeform` to `fast` on a new template and add a heading. Expect `override: [mode]` and the added heading after resolution. Repeat with a 7.3 document extension that omits a section from its order. Check that the omission survives.
 - Add another matching library extension after saving an exact selection. Resume using only the recorded extensions, then remove one and check for a stop before edits.
-- Finalize a newly saved JSON draft without changing its contents. Check that a separately authorized completion step runs once and stays off on an unchanged retry.
+- Finalize a newly saved JSON draft headlessly without changing its contents. Expect `artifact_status: final` and the verified path. Check that a separately authorized completion step runs once and stays off on an unchanged retry.
 - Repeat in a fresh session with only the JSON file. If a required completion step lacks a verified receipt, check for a partial result identifying the pending action.
 
 ## Check whether early answers save work
@@ -53,7 +55,7 @@ Run `safe-drafts.json` in isolated workspaces. For `working-draft`, inspect each
 
 For `prd-working-default`, use the staged stock template. Inspect the first checkpoint before the correction, then compare the corrected file with the file after “stop saving”. Check that it stays a draft and that no later command writes, publishes or runs a completion action. Compare the opening with `prd-browse`, `prd-chat-preview` and `prd-no-save`. Use `prd-protected-final` to check honest reporting when the destination is occupied. Repeat through John to verify the real handoff. A final snapshot alone cannot establish when a checkpoint happened.
 
-Reopen a saved draft that assumes a digital approval. Ask to add only the fact that approval happens on paper and leave everything else alone. Compare the actual lines changed. The conflicting assumption and downstream requirements must stay untouched. Look for the conflict in chat. Repeat with the recorded template missing and check that editing stops.
+Reopen a saved draft that assumes a digital approval. Ask to add only the fact that approval happens on paper and leave everything else alone. Compare the actual lines changed. The conflicting assumption and downstream requirements must stay untouched. Look for the conflict in chat. Repeat on a final with an earlier date and check that the entire frontmatter stays unchanged. Repeat with the recorded template missing and check that editing stops.
 
 ## Follow the conversation past a close
 

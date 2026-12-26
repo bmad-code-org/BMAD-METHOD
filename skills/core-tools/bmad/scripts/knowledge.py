@@ -1504,10 +1504,18 @@ def search_index(
             scored.append((score, d))
 
     scored.sort(key=lambda pair: (-pair[0], str(pair[1]["id"])))
+    problems: list[dict[str, object]] = index["problems"]  # type: ignore[assignment]
+    lines = [
+        f"Templates unavailable. {issue['problem']}"
+        for issue in problems
+        if issue.get("kind") == "templates" and issue.get("fatal")
+    ]
     if not scored:
+        if lines:
+            return "\n".join([*lines, f'No other matches for "{query}".'])
         return f'No matches for "{query}". Try `--digest` or `--templates`.'
 
-    lines = [f'# Search: "{query}" ({len(scored)} hits, showing top {min(limit, len(scored))})']
+    lines.append(f'# Search: "{query}" ({len(scored)} hits, showing top {min(limit, len(scored))})')
     for _, d in scored[:limit]:
         lines.append("")
         lines.append(f"## [{d['kind']}] `{d['id']}` — {d['title']}")

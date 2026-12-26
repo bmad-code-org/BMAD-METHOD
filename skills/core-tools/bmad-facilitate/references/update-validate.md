@@ -20,6 +20,8 @@ Report what the files establish, what blocks use and any unverified checks. Cite
 
 Resume from the saved files. Identify what is settled, open or deliberately deferred. Flag conflicts or missing work. Never reconstruct unsaved decisions from guesses. Follow the participant's current concern. For Update identify the requested change and flag conflicts with prior decisions before editing. Preserve unrelated edits, sources and detail.
 
-For a limited edit, compare the proposed change with the original. Keep only the requested difference, even if other passages now conflict. Report those conflicts in chat. Otherwise recalculate dependent conclusions, selected files and views when evidence changes. Leave superseded files untouched unless the participant explicitly requests removal.
+For a limited edit, compare the proposed change with the original. Keep only the requested difference. Preserve status, dates and other metadata unless the request includes them. Report any resulting conflicts in chat.
+
+Otherwise recalculate dependent conclusions, selected files and views when evidence changes. Leave superseded files untouched unless the participant explicitly requests removal.
 
 For authorized changes, follow `artifact-production.md` from Prepare, including the check of the whole set before the first edit.

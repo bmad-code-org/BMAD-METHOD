@@ -1495,13 +1495,15 @@ def test_unrelated_invalid_team_override_is_scoped(tmp_path, capsys):
 @pytest.mark.parametrize("kind", ["hardlink_to", "symlink_to"])
 def test_merge_protects_home_guidance_alias(tmp_path, capsys, monkeypatch, kind):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     guide = tmp_path / "guide"
     guide.write_text("Original")
     source = tmp_path / "base.md"
     source.write_text(template("demo", extra="guidance: ~/guide\n"))
     alias = tmp_path / "alias.md"
     getattr(alias, kind)(guide)
-    query(capsys, "--exact", source, "--merge", alias, status=1)
+    result = query(capsys, "--exact", source, "--merge", alias, status=1)
+    assert "merge destination separate from the template and its resources" in result["error"]
     assert guide.read_text() == "Original"
 
 

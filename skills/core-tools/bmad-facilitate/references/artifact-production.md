@@ -27,7 +27,7 @@ For an HTML view use the caller, then `workflow.view`, then template default, el
 
 ## Save with the available editor
 
-Use declared output paths directly inside the chosen run folder. When no path is specified, default to `<id>-<slug>/<id>-<slug>.md` with a short lowercase hyphenated slug. Keep legacy companions beside the primary.
+Inside the chosen run folder, use declared output paths as given. If the primary has no filename, use `<id>-<slug>.md` with a short lowercase hyphenated slug. Keep legacy companions beside the primary.
 
 Check each destination before writing. Preserve permissions. Reject paths that escape the chosen folder, link elsewhere or collide.
 
@@ -35,13 +35,17 @@ Create only at vacant paths. Offer Resume for a draft, Update for an existing re
 
 Before the first edit, check the primary and affected companions together for unexpected changes.
 
-Preserve native formats, exact copies, older layouts and authored templates. Check required fields, allowed values, limits and consistency with the content using a suitable parser, schema or simple command.
+Preserve native formats, exact copies and older layouts. Check required fields, allowed values, limits and consistency with the content using a suitable parser, schema or simple command.
 
 Save the first useful evidence immediately. If you need a decision or confirmation, mark it open in the draft before asking, wherever the format permits. Keep any summary of open questions consistent with the rest of the work. Verify each change on disk before reporting it. Share the path on first success.
 
 ## Written documents
 
-Give each managed Markdown file, including each companion, its own YAML frontmatter. Verify these fields in every file. Only the primary lists `artifacts`.
+When authoring a template, follow its own format through publication. Skip the document fields below. Keep unfinished work outside the library in `template-<id>.draft.md` with named `<!-- open: decision -->` markers. Publish a separate library file only when authorized.
+
+For a limited edit, leave all metadata untouched unless the participant specifically asks to change it.
+
+For other managed Markdown documents, write and verify YAML frontmatter in each file, including companions. Only the primary lists `artifacts`.
 
 | Field | Value |
 | --- | --- |
@@ -55,8 +59,6 @@ Give each managed Markdown file, including each companion, its own YAML frontmat
 Keep optional sections only when they serve the reader’s purpose. Make decisions, evidence, constraints, proposals, deliberate omissions and open work clear. Check links from the destination. For author-voiced work use the caller’s `voice_guide` or `workflow.voice_guide`. For visuals use the caller’s instructions or `workflow.visuals`.
 
 For outlines, mark unresolved sections with `<!-- open -->` and deliberate omissions with `<!-- settled out: reason -->` until final review.
-
-For template authoring, keep unfinished work outside the library in `template-<id>.draft.md` with named `<!-- open: decision -->` markers. Publish a separate library file only when authorized.
 
 ## Progress and close
 

@@ -23,7 +23,7 @@ If a chosen library is unavailable, repair it or agree on a different source. Ex
 
 Run `uv run "{project-root}/_bmad/scripts/knowledge.py" --templates --project-root "{project-root}" --root "<skills-root>"` to see the current offerings, including configured libraries. Repeat `--root` for each active folder. Add `--agent <skill-name>` to see one agent’s offerings. With `list_templates.py`, supplying libraries limits configured sources to the facilitator, the named skills and the caller’s paths. Use `./` for a folder that could read like a search instruction. The short description says when the experience helps. `not_for` flags similar requests better handled another way.
 
-A blocked search leaves availability unknown. If the facilitator cannot load a template you chose, it explains the problem and asks before improvising. If it picked the exercise itself, it can keep helping directly.
+If the template catalog is blocked, `knowledge.py --search` reports why and still shows matching skills and topics. Template availability remains unknown. If the facilitator cannot load a template you chose, it explains the problem and asks before improvising. If it picked the exercise itself, it can keep helping directly.
 
 An unreadable project library blocks selection by ID until access returns. Use a separate scratch file for `--merge`. The template and its local resources are protected, including hard links.
 
@@ -55,14 +55,15 @@ For a single decision, ask for just that record. For several deliverables, `outp
 
 ## Existing work and verification
 
-- A template’s declared output paths go directly under the chosen run folder. The default for a new document is `<template>-<slug>/<template>-<slug>.md`.
+- Declared output paths go directly under the chosen run folder. If no filename is given, the primary is `<id>-<slug>.md` inside that folder.
 - When you ask to work on a document with a document-producing template, the facilitator tells you once that it will keep a local draft and starts without a permission prompt. It chooses a fitting outline, saves the first useful facts before asking the next question and records corrections as you go.
 - Say “no saving” from the start or “stop saving” partway through. Earlier saves stay intact. If saving fails, the facilitator explains what remains in chat and offers a recap.
 - A working draft stays a draft. Finishing, replacing existing work, sending files and running completion actions each need their own authorization.
-- Create protects existing files, including companions. Resume continues a saved draft. Limit an edit to one fact and the facilitator flags further consequences in chat. Older drafts keep their version fields and can advance to final status when authorized.
+- Create protects existing files, including companions. Resume continues a saved draft. Older drafts keep their version fields and can advance to final status when authorized.
+- If you ask to change only one fact, the facilitator preserves status, dates and other metadata. It flags any further consequences in chat.
 - Use one writer per file during a save. Before editing, the facilitator checks the primary file and affected companions together. If one changed unexpectedly, resolve the difference first. After a failure, check the reported paths and any recovery copies.
 - Ordinary edits keep the recorded template version on each file. Compare the recorded and current versions before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
-- A draft saved in this session can become final without changing its contents. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
+- A draft saved in this session can become final without changing its contents. An unattended run reports `artifact_status: final` after verified finalization. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
 - After a restart, a native file such as JSON may lack evidence of earlier saves. If a required completion action cannot run, the facilitator reports partial completion.
 - Validation returns findings without changing files, making copies or updating memory. The facilitator skips checks or reviewers that might write and tells you what it could not verify.
 - Progress describes the document. A complete outline leaves the decision to finish with the participant. Reviewers give findings. The facilitator applies accepted changes and rechecks the affected files.
@@ -70,7 +71,7 @@ For a single decision, ask for just that record. For several deliverables, `outp
 
 ## Extending and customizing templates
 
-- Ask `bmad-facilitate` to create or resume a reusable document outline with `document-template`. For a chat exercise, write a Markdown file and ask to try that exact file.
+- Ask `bmad-facilitate` to create or resume a reusable document outline with `document-template`. Even after publication, its title and dates stay blank and its status stays `draft` for future documents. For a chat exercise, write a Markdown file and ask to try that exact file.
 - You can reuse an exercise by linking its Markdown file where the facilitator should try it. A template only needs a stable ID, a discovery description and the coaching itself. Save unfinished work outside the library. Discovery skips `.draft.md` files. Resume by naming the saved draft.
 - For existing offerings, use `bmad-customize` to extend or replace the template, or to register another library.
 - To extend a template, put a Markdown file with `extends: <id>` in `_bmad/custom/facilitate-templates/`. A matching heading adds to its section. To replace a section or property, name it in `override` and supply its replacement. Use `override: [Stance, guidance]` to replace both `## Stance` and the guidance path.
