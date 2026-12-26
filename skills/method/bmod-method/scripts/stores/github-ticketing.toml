@@ -1,9 +1,3 @@
-# Store starter: GitHub Issues. `scripts/read_store.py` reads this file as the base layer; the project's
-# _bmad/custom/ticketing-store-config.toml names the store, fills the empty fields below, and replaces
-# any other key here, key by key.
-# It updates with the skill and holds only what is specific to this store: the rules every store shares
-# are in references/board.md. Comments and `description` are never loaded; `description` is for choosing a store.
-#
 # One tool: the gh CLI, 2.94 or later (sub-issues and dependencies). Labels carry type and status,
 # sub-issues carry hierarchy, blocked-by relations carry blocking, milestones put initiatives on the roadmap.
 # Using the defaults below: the repo needs the type, status, and hitl labels; `setup` creates them.

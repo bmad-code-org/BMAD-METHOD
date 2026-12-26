@@ -1672,6 +1672,64 @@ covers = ["R2", "R3"]
         self.assertEqual(r.returncode, 2)
         self.assertIn("write verb", r.stderr)
 
+    def test_tracker_receipt_uses_local_identity_and_keeps_assignment_on_the_tracker(self):
+        self.write_store("linear")
+        original = ticket("", 2, tracker_id="OPS-8", tracker_status="in-progress", assignee="ana")
+        self.add("story-shell.md", original)
+        args = ("--receipt-only", str(self.epic), "OPS-8")
+        start = self.mark(*args, "in-progress", "--baseline", "abc")
+        receipt = Path(start["plan"])
+        self.assertIn("\nticket: 2\n", receipt.read_text(encoding="utf-8"))
+        self.assertNotIn("assignee:", receipt.read_text(encoding="utf-8"))
+        blocked = self.mark(*args, "blocked", "--blocked", "no test data")
+        self.assertEqual(blocked["blocked_reason"], "no test data")
+        built = self.mark(*args, "built", "--baseline", "def")
+        self.assertEqual((built["baseline_revision"], built["blocked_reason"]), ("abc", ""))
+        self.assertEqual((tk(self.epic) / "story-shell.md").read_text(), original)
+        self.assertEqual(self.mirror([{"tracker_id": "OPS-8", "assignee": "jo"}]).returncode, 0)
+        self.assertIn("\ntracker_id: OPS-8\n", (tk(self.epic) / "story-shell.md").read_text(encoding="utf-8"))
+        row = json.loads(run("find", str(self.epic), "2").stdout)
+        self.assertEqual(
+            (row["store"], row["status"], row["state"], row["assignee"]), ("linear", "built", "in-progress", "jo")
+        )
+        for change in [("done",), ("dropped",), ("built", "--assignee", "ana")]:
+            self.assertEqual(run("mark", *args, *change).returncode, 2)
+        self.assertEqual(self.status_rows(self.epic)[0]["status"], "built")
+
+    def test_find_reports_a_result_naming_the_tracker_id_and_mark_preserves_it(self):
+        self.write_store("linear")
+        self.add("story-shell.md", ticket("", 2, tracker_id="OPS-8"))
+        self.add("story-shell-result.md", plan("OPS-8", "built"))
+        row = json.loads(run("find", str(self.epic), "OPS-8").stdout)
+        self.assertIn("story-shell-result.md", row["problems"][0])
+        self.assertIn("OPS-8", row["problems"][0])
+        self.assertEqual(row["status"], "")
+        result = run("mark", "--receipt-only", str(self.epic), "2", "in-progress")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(Path(row["plan"]).read_text(encoding="utf-8"), plan("OPS-8", "built"))
+
+    def test_readback_of_shared_review_status_preserves_readiness_only_for_a_built_receipt(self):
+        self.write_store("linear")
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="in-progress"))
+        self.add("story-scaffold-result.md", plan(1, "built"))
+        progress = [{"tracker_id": "OPS-8", "tracker_status": "in-progress"}]
+        self.assertEqual(self.mirror(progress).returncode, 0)
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
+            '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
+        )
+        for _ in range(2):
+            self.assertEqual(self.mirror(progress).returncode, 0)
+            self.assertEqual(self.status_rows(self.epic)[0]["state"], "review")
+            self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+        self.assertEqual(self.mirror([{"tracker_id": "OPS-8", "tracker_status": "done"}]).returncode, 0)
+        row = self.status_rows(self.epic)[0]
+        self.assertEqual((row["status"], row["state"]), ("built", "done"))
+        self.add("story-scaffold-result.md", plan(1, "in-progress"))
+        self.assertEqual(self.mirror(progress).returncode, 0)
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+
     def test_next_on_tracker_store_needs_synced_flag(self):
         self.write_store("linear")
         self.seed()

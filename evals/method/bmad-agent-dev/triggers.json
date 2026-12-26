@@ -4,6 +4,10 @@
     "should_trigger": true
   },
   {
+    "query": "Check our ticket tree for drift against Jira. Give me a read-only report.",
+    "should_trigger": false
+  },
+  {
     "query": "fix the bug where empty passwords pass login validation",
     "should_trigger": true
   },

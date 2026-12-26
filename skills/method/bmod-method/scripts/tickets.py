@@ -449,7 +449,10 @@ def join_plans(rows: list[dict], plans: list[tuple[str, dict]], where: str, prob
         if row is None and isinstance(ticket, str) and ticket:
             row = next((r for r in rows if r["file"] == f"{ticket}.md"), None)
         if row is None:
-            problems.append(f"{where}/{name}: ticket {ticket!r} names no entry or leaf file in {where}; skipped")
+            problems.append(
+                f"{where}/{name}: ticket {ticket!r} names no entry or leaf file in {where}; skipped. "
+                "Set ticket to the local entry ID or file stem."
+            )
             if _id(ticket) is not None:
                 orphans.append(ticket)
             continue
@@ -1401,25 +1404,36 @@ def project_root_for(args, start: Path) -> Path | None:
     )
 
 
-def store_config(project_root: Path | None, *, include_workspace: bool = True) -> dict:
-    """The merged `[tickets]` table across workspace and repo store configs, empty when there is none."""
-    if not project_root:
-        return {}
+STORE_STARTERS = Path(__file__).with_name("stores")
+
+
+def store_settings(project_root: Path, starters: Path = STORE_STARTERS, *, include_workspace: bool = True) -> dict:
+    """Resolve starter, workspace and project in one place for both CLIs."""
     roots = find_bmad_roots(project_root, include_workspace=include_workspace) or (project_root,)
     merged: dict = {}
     for root in roots:
         cfg = root / "_bmad" / "custom" / "ticketing-store-config.toml"
         if not cfg.is_file():
             continue
-        tickets = tomllib.loads(read_text(cfg)).get("tickets", {})
-        if isinstance(tickets, dict):
-            merged = _merge_dicts(merged, tickets)
+        merged = _merge_dicts(merged, tomllib.loads(read_text(cfg)))
+    tickets = merged.setdefault("tickets", {})
+    if not isinstance(tickets, dict):
+        raise TicketError("ticketing-store-config.toml: expected a [tickets] table")
+    store = tickets.get("store")
+    if not isinstance(store, str) or not store:
+        tickets["store"] = store = "repo"
+    starter = starters / f"{store}-ticketing.toml"
+    if re.fullmatch(r"[a-z0-9][a-z0-9-]*", store) and starter.is_file():
+        return _merge_dicts(tomllib.loads(read_text(starter)), merged)
     return merged
 
 
+def store_config(project_root: Path | None, *, include_workspace: bool = True) -> dict:
+    return store_settings(project_root, include_workspace=include_workspace)["tickets"] if project_root else {}
+
+
 def store_name(project_root: Path | None, *, include_workspace: bool = True) -> str:
-    store = store_config(project_root, include_workspace=include_workspace).get("store", "repo")
-    return store if isinstance(store, str) and store else "repo"
+    return store_config(project_root, include_workspace=include_workspace).get("store", "repo")
 
 
 def central_config(project_root: Path, *, include_workspace: bool = True) -> dict:
@@ -2879,6 +2893,8 @@ def cmd_find(args) -> dict:
     container = home / f"{home.name}.md"  # an epic's file, or the initiative's for a leaf directly under one
     return {
         **row,
+        "store": store_name(project_root_for(args, folder), include_workspace=not args.no_workspace),
+        **({"problems": tree["problems"]} if tree["problems"] else {}),
         "folder": home.name,
         "description": entry.get("description", ""),
         "verify": entry.get("verify", ""),
@@ -3263,8 +3279,10 @@ def cmd_mark(args) -> dict:
     """Write status, assignee, baseline_revision, and blocked fields to the ticket's result/plan; never to its leaf file."""
     folder = _folder(args)
     store = store_name(project_root_for(args, folder), include_workspace=not getattr(args, "no_workspace", False))
-    if store != "repo":
-        raise StoreRefusal(f"store is {store}: change status through the store's write verb, not this script")
+    if store != "repo" and (not args.receipt_only or args.assignee is not None or args.status in ("done", "dropped")):
+        raise StoreRefusal(
+            f"store is {store}: use the store's write verb for board changes, --receipt-only for build progress"
+        )
     t, tree = locate(args, folder, args.ref)
     path = plan_path(t, tree)
     blocked = {"blocked_at": "", "blocked_reason": ""}
@@ -3273,7 +3291,9 @@ def cmd_mark(args) -> dict:
     baseline = getattr(args, "baseline", None)
     created = not t.get("plan")
     if created:
-        assignee = args.assignee if args.assignee is not None else t["assignee"]
+        assignee = args.assignee
+        if assignee is None and store == "repo":
+            assignee = t["assignee"]
         fields = {
             "title": quoted(t["title"]),
             "ticket": t["id"] if t["id"] is not None else quoted(t["file"][:-3]),
@@ -3363,18 +3383,27 @@ def container_named(tree: dict, name: str, by_ref: bool) -> dict | None:
     return None
 
 
-def mirror_store(args, folder: Path) -> tuple[Path | None, str]:
+def mirror_store(args, folder: Path) -> tuple[Path | None, dict]:
     root = project_root_for(args, folder)
-    store = store_name(root, include_workspace=not getattr(args, "no_workspace", False))
-    if store == "repo":
+    config = store_config(root, include_workspace=not args.no_workspace)
+    if config.get("store", "repo") == "repo":
         raise StoreRefusal("store is repo: there is no tracker to mirror")
-    return root, store
+    return root, config
+
+
+def readback_state(row: dict, state: str, config: dict) -> str:
+    """A shared Started column cannot distinguish active work from a finished build."""
+    statuses = config.get("status", {})
+    if state == "in-progress" and row.get("status") in ("built", "in-review"):
+        if statuses.get("review") and statuses["review"] == statuses.get("in-progress"):
+            return "review"
+    return state
 
 
 def cmd_mirror(args) -> dict:
     """Write tracker fields to leaf files, never the build's status."""
     folder = _folder(args)
-    root, store = mirror_store(args, folder)
+    root, config = mirror_store(args, folder)
     items = args.input_data
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         raise TicketError("mirror reads a JSON array of objects on stdin")
@@ -3419,6 +3448,10 @@ def cmd_mirror(args) -> dict:
         if id(hit[0]) in seen:
             raise TicketError(f"{where}: {ref_name(*hit)} is named twice")
         seen.add(id(hit[0]))
+        if "ref" not in item:
+            values.pop("tracker_id")  # This is the lookup key, not a new binding.
+        if "tracker_status" in values:
+            values["tracker_status"] = readback_state(hit[0], values["tracker_status"], config)
         work.append((*hit, values))
     undo, mirrored = {}, []
     try:
@@ -3443,7 +3476,7 @@ def cmd_mirror(args) -> dict:
         raise TicketError(f"nothing was mirrored: {e}", **({"unmatched": unmatched} if unmatched else {})) from e
     return {
         "folder": folder.name,
-        "store": store,
+        "store": config["store"],
         "mirrored": mirrored,
         "containers": containers,
         "unmatched": unmatched,
@@ -3908,7 +3941,8 @@ Output: `declared_ids`, `parked_ids`, `uncovered_ids`, `dangling_covers`, `cover
 {BACKLOG_HELP}
 {REF_HELP}
 
-Output: the ticket's row; its entry's `description`, `verify`, `references`, and `notes`, all empty once
+Output: the ticket's row, `store` and any `problems` including unlinked results; its entry's
+`description`, `verify`, `references`, and `notes`, all empty once
 the entry is pulled, when `story_file` holds them; `okrs`, `invariants`, and `context` (from the entry,
 overridden by the story file when pulled); `unknown`; its `folder`; and the absolute paths
 `epic_file` (the file of the container it is under, null in a backlog folder), `story_file` (null until
@@ -3933,7 +3967,8 @@ Output: `file` (absolute path), `title` (the frontmatter's, else the `# ` line's
 <dir> is the epic folder and <id> the entry's id. The file is `<type>-<slug of the title>.md` in the
 epic's `tickets/` folder: `after` and `hitl` always, other fields only when the entry sets them, no status.
 {PARENT_HELP}""",
-    "mark": f"""Set a ticket's status in its plan; never in its leaf file. Repo store only.
+    "mark": f"""Record progress in the local result or legacy plan. Tracker stores require --receipt-only
+and keep assignment, done and dropped on the tracker. This command never updates a tracker.
 
 {DIR_HELP}
 {PARENT_HELP}
@@ -4049,13 +4084,14 @@ def main() -> int:
     p.set_defaults(func=cmd_pull)
     p = sub.add_parser(
         "mark",
-        help="set a ticket's status in its plan (repo store only)",
+        help="record local build progress (tracker stores require --receipt-only)",
         description=HELP["mark"],
         formatter_class=raw,
     )
     p.add_argument("dir", nargs="?", help="default: the active initiative")
     p.add_argument("ref")
     p.add_argument("status", choices=STATUSES)
+    p.add_argument("--receipt-only", action="store_true", help="record build progress locally on a tracker store")
     p.add_argument("--assignee")
     p.add_argument("--baseline", metavar="SHA", help="set baseline_revision when not already recorded")
     p.add_argument(

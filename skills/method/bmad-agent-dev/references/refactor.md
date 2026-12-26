@@ -31,5 +31,3 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
    - For wide signature or schema changes, use expand–contract steps (add the new path alongside the old, migrate callers, then remove the old path) so checks stay green at every step.
    - When behavior tests become obsolete during cleanup, update or replace them in place rather than stacking duplicate test suites.
 4. **Verify, review, and finalize:** Read `{{ rendered("references/verify-review.md") }}` fully and follow it.
-
-**Ticket CLI (when ticketed):** Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` for `find`, `mark <ref> in-progress --baseline <sha>`, or `mark <ref> blocked --blocked "<reason>"`; if `mark` exits `2` on a tracker store, update `<slug>-result.md` frontmatter directly without modifying ticket files.

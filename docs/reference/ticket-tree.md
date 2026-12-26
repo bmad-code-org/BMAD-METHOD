@@ -180,7 +180,7 @@ On the repository store, a ticket's live `status` lives in its local result file
 | `in-progress` | Build (`tickets.py mark <ref> in-progress --baseline <sha>`) | `in-progress` |
 | `blocked` | `bmad-agent-dev` when it halts on an unresolved blocker or check failure, with `blocked_reason` | `in-progress` |
 | `in-review`, `built` | `bmad-agent-dev` writes `built` as its final status (`in-review` is written by legacy `bmad-build` / `bmad-build-auto`) | `review` |
-| `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
+| `done` | Sofia when you tell her (any store), or an orchestrator through the configured store | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 
 Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
@@ -193,9 +193,13 @@ Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
 | `status` | One of the statuses above |
 | `baseline_revision` | Commit SHA recorded before implementation begins (used by code review and retrospective) |
 | `interactive`, `review`, `review_model` | Whether the run was interactive (`true`/`false`), executed review level (`none`, `low`, `medium`, `high`, or custom), and optional reviewer target when used (`bmad-agent-dev`; legacy result files may carry `mode`) |
-| `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
+| `assignee`, `blocked_at`, `blocked_reason` | Block details and repository-store assignment. Tracker assignment stays in the leaf file. |
 
-On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (unless `review=none`) `## Review` into `<type>-<slug>-result.md` (and parent `epic-<slug>-result.md` when orchestrated; `ready-for-dev` checkpoints record specification sections instead), while standalone `bmad-code-review` appends dated findings under `## Code Review` and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` result file still places an open story in Blocked).
+On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (unless `review=none`) `## Review` into `<type>-<slug>-result.md` (and parent `epic-<slug>-result.md` when orchestrated; `ready-for-dev` checkpoints record specification sections instead), while standalone `bmad-code-review` appends dated findings under `## Code Review` and never alters `status`.
+
+On tracker stores, `tickets.py mark --receipt-only` records the build under the local entry ID or file stem. It sends nothing to the tracker. Amelia updates the published issue through the configured connection, verifies the change and runs `tickets.py mirror`. A `built` result remains local after acceptance.
+
+The mirrored `tracker_status` drives readiness. If review shares the in-progress column, mirroring that column for a built story preserves `review`, so dependent stories can start. A distinct tracker state takes precedence. A blocked result still places an open story in Blocked.
 
 ## What Is Ready
 
@@ -233,11 +237,11 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
 | `trace [dir]` | Checks end-to-end coverage of declared requirements, invariants, OKRs, and story `context:` file paths (plus result/plan ID coverage) across an epic, initiative, program, or `backlog/` |
-| `find [dir] <ref>` | Resolves one ticket: its entry, `okrs`, `invariants`, `context`, epic file, leaf file (if present), `refined` state, prerequisites, and result/plan path (`plan` key) |
+| `find [dir] <ref>` | Resolves the ticket, store, prerequisites, local files and result path (`plan`). Check `problems` for unlinked results. |
 | `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
-| `mark [dir] <ref> <status> [--assignee <who>] [--baseline <sha>] [--blocked <reason>]` | Writes `status` (plus optional assignee, baseline SHA, or block reason) to the ticket's `<stem>-result.md` file (or existing legacy `*-plan.md`), creating a frontmatter-only result file if needed (repo store only) |
-| `mirror [dir]` | Writes tracker ids, remote links, and tracker statuses into leaf files (tracker stores only) |
+| `mark [dir] <ref> <status> [--receipt-only] [--assignee <who>] [--baseline <sha>] [--blocked <reason>]` | Records local progress in the result or legacy plan. Tracker stores require `--receipt-only` and reserve assignment, `done` and `dropped` for the tracker. |
+| `mirror [dir]` | Saves verified tracker IDs, links, board states, assignees and prerequisites to leaf files on tracker stores. |
 | `note [dir] <ref> <text>` | Appends a one-line handoff note to an unstarted ticket's entry `notes` or leaf `## Notes` (repo store only; refuses tickets with a plan or status) |
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
 | `move <from> <ref> <to>` | Moves an entry, its leaf file, and its plan to another folder under that folder's `next_id` and rewrites every `after` pointing to it |
@@ -256,4 +260,4 @@ A multi-file move or mirror is consistent for cooperating CLI readers during nor
 
 Direct editor writes do not acquire these locks. Give each result file one active writer, and coordinate parent/worker handoffs before editing it. A `next` followed by `mark` is not an atomic assignment: one dispatcher must own assignment within a shared store.
 
-Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).
+Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` without `--receipt-only` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).

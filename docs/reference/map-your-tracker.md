@@ -56,13 +56,13 @@ Statuses map by board state:
 
 ## How Changes Flow
 
-Nothing syncs automatically in the background; Sofia publishes and mirrors tracker state during the board steps you run with her:
+Sofia and Amelia use the same store settings. Updates happen during the steps you run with them.
 
 - By default, Sofia offers to publish the entire approved breakdown once validated (`publication = "at_inception"`). If you prefer publishing each ticket only when work starts, ask `bmad-customize` to set `bmad-agent-po` publication to `on_start` (which writes `publication = "on_start"` under `[workflow]` in `_bmad/custom/bmad-agent-po.toml`).
-- On sync, Sofia pulls status, assignee, and blocking links back into local leaf files. Stories added directly in the tracker under a published epic are imported as new entries, and conflicting descriptions are shown side by side so you choose which to keep.
-- Tracker status never overwrites local build result file state or bypasses checkpoints, and Sofia does not push local commits to Git.
+- On sync, Sofia compares the requested scope before changing files. She refreshes verified board state and assignment on matched tickets, reports missing or inaccessible items, and asks before importing issues, changing parents or resolving differences in titles, descriptions or dependencies.
+- On published stories, Amelia records progress locally, updates the tracker and checks the result. If review and active work share a column, a verified build can still unblock dependent stories. Acceptance stays separate.
 
-Sofia publishes trees authored in BMad rather than importing pre-existing tracker epics wholesale.
+For a read-only comparison, ask Sofia to audit the ticket tree against the tracker. She reports differences and leaves both sides untouched.
 
 ## Change the Mapping
 
@@ -72,7 +72,7 @@ The easiest way to update your tracker mapping is to ask Sofia in chat:
 /bmad-agent-po reconfigure the ticket store
 ```
 
-Sofia updates `_bmad/custom/ticketing-store-config.toml`, which survives skill updates. If you prefer inspecting or editing that file directly, each key overrides the tracker's default. For example, to map initiatives to a custom Jira hierarchy level:
+Sofia saves your team's settings in `_bmad/custom/ticketing-store-config.toml`. Each project key overrides the workspace and starter defaults. For example, this project publishes initiatives to a custom Jira hierarchy level.
 
 ```toml
 [tickets]
@@ -84,4 +84,10 @@ site = "your-company.atlassian.net"
 initiative = "Initiative"
 ```
 
-Use the exact issue-type or property name configured on your tracker site. Status overrides follow the same pattern under `[tickets.status]`, where an omitted BMad state inherits the previous state's tracker value.
+Use the exact names from your tracker. Omitted keys keep their inherited values. To share a column, set both `in-progress` and `review` under `[tickets.status]` to that column's name.
+
+For a different client or workflow, override individual `setup`, `query` or `write` instructions under `[verbs]`. A custom store can supply all three. Keep credentials in the client. To inspect the effective mapping and operations from your project root, run
+
+```bash
+uv run _bmad/method/scripts/read_store.py --project-root . -k tickets -k verbs
+```

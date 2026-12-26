@@ -122,7 +122,7 @@ Sofia walks you through connecting your tracker and saves the project's tracker 
 | Notion | Tickets publish as rows in a Notion database. |
 | Trello | Tickets publish as cards. |
 
-Even with a tracker connected, the markdown files remain the working source for BMad skills while the tracker gives the team visibility. Setup checks authentication, offers to create any needed labels or fields, and verifies the connection with a test ticket. See [Map Your Tracker to the Ticket Tree](../reference/map-your-tracker.md) for how each level and status maps. To change your tracker later:
+Setup checks which account, project, issue types and states you can use. With permission, Sofia tests a small example and reads back both ends of a dependency, the parent, assignment and transitions. She reports unverified operations. See [Map Your Tracker to the Ticket Tree](../reference/map-your-tracker.md) for the defaults and project overrides. To switch trackers later, ask Sofia to reconfigure the store.
 
 ```text wrap
 /bmad-agent-po reconfigure the ticket store
@@ -131,7 +131,7 @@ Even with a tracker connected, the markdown files remain the working source for 
 :::note[Repo is the default and the most tested]
 Storing tickets in the repository is the default and the most thoroughly tested path. External tracker integrations are still maturing, so trying them and sharing feedback on what worked or broke is genuinely helpful.
 
-Automatic webhooks are not built in yet, so your tracker and local ticket files stay in sync when you run Sofia rather than syncing silently in the background.
+Sofia syncs the board on request. Amelia updates progress for published stories as she works. Neither agent runs a background sync.
 :::
 
 ## Use Sofia

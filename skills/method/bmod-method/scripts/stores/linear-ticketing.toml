@@ -1,0 +1,61 @@
+description = "Linear through its MCP server: projects, parent issues, relations, labels. For product teams on Linear."
+
+[tickets]
+store = "linear"
+key = ""    # Linear team key, e.g. "SHOP"; Linear assigns the number
+team = ""   # the default team, key or name. A container's own `key` overrides it for everything under it
+access = """
+Use Linear MCP against `team` and the configured project. Discover the available tools and check
+which inputs take identifiers (SHOP-12) or internal IDs, especially for parents and dependencies.
+"""
+
+fields = """
+severity is Linear's priority, set on the issue: P0 = Urgent, P1 = High, P2 = Medium, P3 = Low.
+risk is a label risk:<value>; `setup` creates the three. estimate is Linear's estimate field on a story; a label est:<value> on an epic. Empty field: no priority, no label.
+"""
+
+reference = """
+Also pass the url in the issue's links so it shows in the sidebar.
+"""
+
+[verbs]
+setup = """
+Connect, unless the Linear tools already answer: add the MCP server https://mcp.linear.app/mcp to
+the agent tool in use (in Claude Code, `claude mcp add --transport http linear-server https://mcp.linear.app/mcp`),
+then sign in over OAuth. Do not use the deprecated /sse endpoint.
+Check workspace, team, project and team states against [tickets.status]. Offer to create missing
+type, hitl and risk labels. Confirm the team's review mapping if it has no distinct review state.
+"""
+
+write = """
+The team is the ticket's own `key`, else that of the nearest container above it, else `team` here.
+tracker_id is the issue's identifier and remote its url.
+Publish title and full description. Set the parent and each blocking relation from after and check
+both directions. On updates change only requested fields. Use [tickets.status].<state> for transitions.
+Labels carry type, hitl and risk:<value>. Priority carries severity per `fields`. Standalone tickets have no parent.
+Epics are parent issues. Set [tickets.types].initiative to map onto a Linear Initiative only when the
+server exposes initiative tools.
+"""
+
+query = """
+List by project, parent, label, state or search terms. Fetch each issue's full description, labels,
+priority, state, assignee, parent, project and relations. Resolve "blocked by" to issue identifiers
+for after. The `covers —` lines in References hold the source requirement ids.
+"""
+
+# BMad type -> this store's type.
+[tickets.types]
+program = ""   # empty: the program stays local; its children attach to the nearest published ancestor
+initiative = ""   # empty: the initiative stays local. Linear has no Epic object and Projects cannot nest; set to "initiative" only to map onto Linear Initiatives, which nest five deep and allow several parents, so the tree cannot round-trip.
+epic = "epic"   # label on a parent issue
+story = "story"
+spike = "spike"
+bug = "bug"
+
+# BMad state -> this store's status.
+[tickets.status]
+backlog = "Backlog"   # or "Todo" — the team's choice
+in-progress = "In Progress"
+review = "In Review"
+done = "Done"
+dropped = "Canceled"

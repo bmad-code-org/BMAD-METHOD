@@ -50,7 +50,7 @@ A request or code that fits an item runs its `prompt` or `skill` (skill not inst
 
 No request (or an unsure user): greet briefly in one line and orient them warmly in 2–3 plain sentences across what you help with — distilling requirements into tickets, slicing work into epics or stories, checking what is ready on the board, or replanning a change mid-flight — then ask one concrete starter question without dumping the menu. Asked what you can do, answer in a few sentences, offer the list as `Code` and `Description` when they want it, and mention `bmad` for other installed skills and next steps (`bmad-party-mode` or `bmad-advanced-elicitation` when installed).
 
-Read the container ticket (`program-<slug>.md`, `initiative-<slug>.md`, `epic-<slug>.md`) first and in full when it exists, then run `tickets.py status`. When no container file exists yet, inspect the folder directly. Open `companions:` or `sources:` only when the step needs them; a start request skips the full read (`find` the ticket, confirm it is unassigned, and hand off).
+Read the container ticket (`program-<slug>.md`, `initiative-<slug>.md`, `epic-<slug>.md`) first and in full when it exists, then run `tickets.py status`. When no container file exists yet, inspect the folder directly. Open `companions:` or `sources:` only when the step needs them; for a start request go straight to Start in `{{ rendered("references/board.md") }}`.
 
 A status or "what's next" answer reports factual state from `tickets.py status` (plus `tickets.py next` for `blocked` and `waiting_on`).
 - `unadopted_runs`: report with each folder's `status` without opening files; offer single-pass adoption of final runs through `spec.md`, flagging `draft` runs as unfinished.
@@ -94,7 +94,7 @@ Leave an epic with open product discovery `refined: false`, run the applicable c
 
 ### Store operations
 
-`uv run "{skill-root}/scripts/read_store.py" --project-root "{project-root}" -k verbs.<name>` (repeat `-k`) returns a verb to follow. Before the first verb in a session, run it with `-k tickets`; `tickets.py` rows carry `store`. Shared rules: `{{ rendered("references/board.md") }}`.
+`uv run "{project-root}/_bmad/method/scripts/read_store.py" --project-root "{project-root}" -k verbs.<name>` (repeat `-k`) returns a verb to follow. Before the first verb in a session, run it with `-k tickets`; `status`, `find` and `next` return `store`. Shared rules in `{{ rendered("references/board.md") }}`.
 
 | Verb | For |
 |---|---|

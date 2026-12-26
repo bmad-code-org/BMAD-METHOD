@@ -76,6 +76,8 @@ Then run in order:
 
 ## Dispatch
 
+For work on a BMad ticket or epic, read `{{ rendered("references/ticket-progress.md") }}` before starting. Use it for every ticket update. Read-only tasks leave both the tree and tracker untouched.
+
 {% for item in agent.menu %}
 {% if item.code != "ORCHESTRATE" or workflow.interactive or workflow.orchestrator %}
 {% set m_skill = item.get("skill", "") | trim %}

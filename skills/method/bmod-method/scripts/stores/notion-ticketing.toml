@@ -1,9 +1,3 @@
-# Store starter: Notion. `scripts/read_store.py` reads this file as the base layer; the project's
-# _bmad/custom/ticketing-store-config.toml names the store, fills the empty fields below, and replaces
-# any other key here, key by key.
-# It updates with the skill and holds only what is specific to this store: the rules every store shares
-# are in references/board.md. Comments and `description` are never loaded; `description` is for choosing a store.
-#
 # One tool: Notion's official MCP server. One database holds every ticket; properties carry type,
 # status, assignee, and hitl; two self-relations carry hierarchy (Parent) and blocking (Blocked by);
 # a board view grouped by Status is the kanban. `setup` creates all of it.

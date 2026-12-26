@@ -45,6 +45,8 @@ Work starts at the lowest level that holds it and moves up when it proves bigger
 
 ## Status
 
+- Both agents read the resolved connection with `_bmad/method/scripts/read_store.py`. Sofia owns publication, sync and acceptance. Amelia records progress with `mark` (add `--receipt-only` on tracker stores) and updates the bound issue through the configured verbs. Query before mirroring. Shared progress and review columns preserve review on readback of a built story. Surface pending updates and unlinked results from `find` before reporting success.
+
 - On the repo store, a leaf's status lives in its result/plan file's `status`. An older leaf file can still carry `status`; `tickets.py` reads it only when no result/plan file exists. An entry with no file and no receipt/plan is `planned`, and it is ready to start once its prerequisites are done or in review; an epic file's `after` still waits for that epic to be done. No pull is needed.
 - The board state comes from `status`: none, `draft`, `ready-for-dev` → `backlog`; `in-progress`, `blocked` → `in-progress`; `in-review`, `built` → `review`; `done` and `dropped` are themselves.
 - `assignee`, `baseline_revision`, `blocked_at`, and `blocked_reason` also sit in the result/plan file's frontmatter. `tickets.py mark` writes them (`--baseline <sha>` records `baseline_revision` when unset). Given a leaf with no receipt/plan, `mark` creates `<type>-<slug>-result.md` with only its frontmatter. On a tracker store the assignee is the tracker's: `tickets.py mirror` writes it into the leaf file, and a receipt/plan with no `assignee` key leaves it there.
@@ -53,11 +55,11 @@ Work starts at the lowest level that holds it and moves up when it proves bigger
 |---|---|
 | `ready-for-dev`, `in-progress`, `built` | `bmad-agent-dev` as it works (`draft` and `in-review` remain supported for legacy `bmad-build` / `bmad-build-auto`) |
 | `blocked` | `bmad-agent-dev` when it halts on an unresolved blocker or check failure, with `blocked_reason` in the receipt/plan |
-| `done` | the user, or an orchestrator, through `tickets.py mark` |
+| `done` | the user, or an orchestrator, through the configured store |
 | `dropped` | `bmad-agent-po`, when the user says so |
 
 - An open ticket follows its type's template. A done or dropped ticket and its receipt/plan are the record: no skill reshapes them to a newer template.
-- No skill moves a ticket past `built`: the build's last status, meaning the build finished and nobody has called it done. When the user tells a skill that a ticket is done, the skill runs `mark` for them. `bmad-code-review` never changes `status`.
+- No skill moves a ticket past `built`: the build's last status, meaning the build finished and nobody has called it done. On acceptance, use `mark` on the repo store or transition, query and mirror on a tracker. `bmad-code-review` never changes `status`.
 
 ### Container status metadata
 

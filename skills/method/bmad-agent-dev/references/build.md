@@ -8,7 +8,7 @@ Implement the approved change, verify its observable behavior and record the evi
 Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`), or final reply, read `{{ rendered("references/factory-contract.md") }}` fully and end with its 5-key fenced `json` summary.
 {% endif %}
 
-1. Read the input (ticket via Ticket CLI below, story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, intent file, or prompt), any linked `context:`, `references:`, `companions:`, and `sources:` docs, plus `TESTING.md` and any other repo guides (`ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`) relevant to this change if present.
+1. Read the input (ticket via `tickets.py find`, story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, intent file, or prompt), any linked `context:`, `references:`, `companions:`, and `sources:` docs, plus `TESTING.md` and any other repo guides (`ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`) relevant to this change if present.
 {% if workflow.interactive %}
    - If the input carries no `context:` or `references:` links, check `{{ initiative_folder }}` (and the input's enclosing epic folder when nested under `tickets/`) for matching `<folder>/<folder>.md` primary docs such as `research-*/` reports. Read clearly relevant ones and note what you loaded; ask once only when candidate docs are ambiguous.
 {% else %}
@@ -40,9 +40,9 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 - For a BMad ticket, mark it `in-progress` with `--baseline <sha>` before editing.
 - Follow existing codebase patterns and interfaces, leave unrelated code untouched, and keep workflow notes or ticket metadata out of source code.
 {% if workflow.interactive %}
-- Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, pause and flag the contradiction to the user instead of silently editing the spec (if the user approves amending the spec, update affected requirements and verification items together). Record any minor local judgment call in `<slug>-result.md` (when written) and the closing reply as `Ruling: <decision> - <why> - <cost if wrong>`.
+- Keep ticket content, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, pause and flag the contradiction to the user instead of silently editing the spec (if the user approves amending the spec, update affected requirements and verification items together). Record any minor local judgment call in `<slug>-result.md` (when written) and the closing reply as `Ruling: <decision> - <why> - <cost if wrong>`.
 {% else %}
-- Keep ticket files, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, mark any ticket `blocked` with `--blocked "<reason>"`, stop without silently editing the spec, and emit the closing `json` summary from `factory-contract.md`.
+- Keep ticket content, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, mark any ticket `blocked` with `--blocked "<reason>"`, stop without silently editing the spec, and emit the closing `json` summary from `factory-contract.md`.
 - For minor reversible ambiguities, make the call, record `Ruling: <decision> - <why> - <cost if wrong>` in `<slug>-result.md` (when written) and the closing reply, and continue; reserve `status: blocked` for genuine safety stops (irreversible actions, security decisions, external side effects, spec contradictions, missing or unreproduced bug repros, or unresolved failing checks).
 {% endif %}
 {% if workflow.interactive %}
@@ -59,7 +59,3 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 ## 3. Verify, Review, and Finalize
 
 Read `{{ rendered("references/verify-review.md") }}` fully and follow it.
-
-## Ticket CLI
-
-- **Working a BMad ticket** (only when the user names a ticket ref like `2.3` or a file under `tickets/` or `backlog/`): run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` for `find <ref>`, `mark <ref> in-progress --baseline <sha>`, `mark <ref> built`, `mark <ref> blocked --blocked "<reason>"`, and `note <ref> "<text>"`. On exit `2` (tracker store), update `<slug>-result.md` frontmatter directly.

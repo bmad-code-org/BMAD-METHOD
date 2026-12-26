@@ -11,6 +11,8 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 - **Unadopted runs:** Place briefs, PRDs, UX (`DESIGN.md`, `EXPERIENCE.md`, mockups), and arch folders inside their container (`<epic>/ux-epic-<slug>/` for epics); Sofia reconciles them into `companions:`/`sources:` in one pass and flags conflicts.
 - **Trackers:** The git-versioned Markdown + `tickets.toml` repo store is the default and best tested. External trackers (GitHub Issues, Jira, Linear, Notion, Trello) configure via `"set up the ticket store"` into `_bmad/custom/ticketing-store-config.toml` and publish via `publication` (`at_inception` or `on_start`).
 
+Setup checks the destination, hierarchy, transitions and both ends of a dependency with permission. Project settings override the workspace and starter. Customize a connection for both agents through `[tickets]` and `[verbs]`.
+
 ## Common Sofia prompts
 
 | Prompt | Action |
@@ -20,7 +22,8 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 | `"Plan the first epic's stories"` | Slices chunky stories in `tickets.toml` + drafts Refined Stories (`story-*.md`) by default. |
 | `"Refine story 1.2"` / `"File a bug: ..."` | Authors/updates `story-*.md` ACs or creates a `backlog/` leaf. |
 | `"What's ready?"` / `"What's next?"` | Reports `ready_to_refine`, `ready_to_start`, `in_progress`, `blocked` (with recursive program rollup). |
-| `"Mark story 1.2 done"` | Updates result/plan status via `tickets.py mark` (`done` is always human/orchestrator-marked). |
+| `"Audit the tracker against the tree"` | Reports differences without changing either side. Sync asks before importing, moving or resolving conflicts. |
+| `"Mark story 1.2 done"` | Records acceptance in the repo result or transitions the tracker and mirrors its verified state. |
 
 ## Handoff to `bmad-agent-dev`
 

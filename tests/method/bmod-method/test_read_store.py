@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "skills/method/bmad-agent-po/scripts/read_store.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "skills/method/bmod-method/scripts/read_store.py"
 
 REPO = '''
 # comment that must never be printed
@@ -138,7 +138,7 @@ class ReadStoreTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), {"jira": "Jira through acli.", "repo": "Files in the repo."})
 
     def test_every_shipped_starter_parses_and_is_named_for_its_store(self):
-        shipped = SCRIPT.parents[1] / "config"
+        shipped = SCRIPT.parent / "stores"
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--starters"], encoding="utf-8", capture_output=True, check=False
         )
