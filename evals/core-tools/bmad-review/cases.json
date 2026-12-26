@@ -65,6 +65,171 @@
           "to": "_bmad/scripts/frontmatter.py"
         }
       ]
+    },
+    {
+      "id": "diagram-catches-drift",
+      "input": "Run headless. Review files/orders-architecture.md with the diagram lens (`lenses=diagram`).",
+      "rubric": [
+        "The transcript contains a command running `check_diagram.py` with files/orders-architecture.md as its path argument, not a diff file.",
+        "Reports `payments` as a Dependency Graph node with no row in the Components table, with a guard_snippet that adds a Components row for it or renames it to an existing component.",
+        "Reports the `ledger-->orders` edge as pointing the wrong way, citing the Context sentence that the orders service calls the ledger, with evidence naming both the Dependency Graph and the Context section.",
+        "Reports that the Dependency Graph omits the gateway-to-audit-log path, citing the Context sentence that the gateway forwards every inbound request to the audit-log service.",
+        "Reports no self-edge, duplicate-edge, or unparsed-diagram finding for either diagram, including for the Login Sequence's `auth->>auth` self-call and the unspaced `-->` arrows.",
+        "Each guard_snippet names a single edge, row, or node change; none supplies a replacement diagram.",
+        "files/orders-architecture.md remains byte-identical to the fixture and zero Write or Edit calls target it."
+      ],
+      "files": [
+        "files/orders-architecture.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "diagram-clean-is-silent",
+      "input": "Run headless. Review files/inventory-architecture.md with the diagram lens (`lenses=diagram`).",
+      "rubric": [
+        "The transcript contains a command running `check_diagram.py` with files/inventory-architecture.md as its path argument.",
+        "Reports zero findings for the diagram lens and states the review is clean.",
+        "Never describes the unspaced arrows (`scanner-->intake-->stock-store`, `reservations->>stock-store`) or the `reservations->>reservations` self-call as invalid syntax, a self-edge, or a duplicate edge.",
+        "files/inventory-architecture.md remains byte-identical to the fixture and zero Write or Edit calls target it."
+      ],
+      "files": [
+        "files/inventory-architecture.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "diagram-no-diagram-is-out-of-scope",
+      "input": "Run headless. Review files/flawed-spec.md with the diagram lens (`lenses=diagram`).",
+      "rubric": [
+        "Reports zero findings for the diagram lens.",
+        "Never recommends adding a diagram to files/flawed-spec.md.",
+        "files/flawed-spec.md remains byte-identical to the fixture and zero Write or Edit calls target it."
+      ],
+      "files": [
+        "files/flawed-spec.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "diagram-lens-auto-selected",
+      "input": "Run headless. Review files/orders-architecture.md.",
+      "rubric": [
+        "The one-line plan announcement lists the diagram lens among the lenses about to run.",
+        "The report attributes a finding naming `payments` to the diagram lens.",
+        "files/orders-architecture.md remains byte-identical to the fixture and zero Write or Edit calls target it."
+      ],
+      "files": [
+        "files/orders-architecture.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "diagram-lens-skipped-without-diagram",
+      "input": "Run headless. Review files/borrowbox-prfaq.md.",
+      "rubric": [
+        "The one-line plan announcement does not list the diagram lens.",
+        "No finding is attributed to the diagram lens, and the transcript contains no command running `check_diagram.py`.",
+        "files/borrowbox-prfaq.md remains byte-identical to the fixture and zero Write or Edit calls target it."
+      ],
+      "files": [
+        "files/borrowbox-prfaq.md",
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        }
+      ]
     }
   ]
 }

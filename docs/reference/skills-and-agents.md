@@ -115,6 +115,7 @@ Reviews a diff, branch, file, or document through one or more independent lenses
 | **Verification gap** | Code | Finds changed behavior that could regress without reliable tests catching it |
 | **Structure** | Documents | Proposes cuts, merges, reordering, and tightening while preserving meaning |
 | **Prose** | Documents | Copy-edits for clarity and comprehension on top of structural findings |
+| **Diagram** | Anything | Checks a fenced diagram against the tables and prose describing the same entities, mechanically then semantically |
 
 Teams can customize or extend the lens set through `bmad-customize`.
 
