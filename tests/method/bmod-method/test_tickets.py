@@ -2830,6 +2830,19 @@ class ActiveInitiativeTests(TreeCase):
             self.assertFalse(list(target.rglob("*-result.md")))
             self.assertEqual(self.ok(run("status", folder, cwd=self.root))["store"], "linear")
 
+    def test_move_resolves_a_short_destination_in_the_source_project(self):
+        other = Path(self.elsewhere())
+        shutil.copytree(self.root, other, dirs_exist_ok=True)
+        source = self.add_epic("epic-pricing")
+        self.ok(run("add", str(source), stdin='{"type":"story","title":"Pricing contract"}'))
+        self.ok(run("pull", str(source), "1"))
+        self.ok(run("mark", str(source), "1", "in-progress"))
+        moved = self.ok(run("move", str(source), "1", self.epic.name, cwd=other))
+        dest = tk(self.epic)
+        for name in ("tickets.toml", moved["file"], moved["plan"]):
+            self.assertFalse((other / dest.relative_to(self.root) / name).exists(), name)
+            self.assertTrue((dest / name).is_file(), name)
+
     def test_external_parent_path_survives_pull_and_move(self):
         project = Path(self.elsewhere())
         (project / "_bmad").mkdir()

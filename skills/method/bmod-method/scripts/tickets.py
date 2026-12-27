@@ -885,23 +885,26 @@ def find_bmad_roots(start: Path, *, include_workspace: bool = True) -> tuple[Pat
     return core_config().find_bmad_roots(start, include_workspace=include_workspace)
 
 
-def load_shared(args) -> set[Path]:
-    """Resolve the ticket path before choosing the connection that governs it."""
-    global frontmatter, connection
-    explicit = args.project_root
-    workspace = not args.no_workspace
+def resolve_source(args) -> Path:
+    """Resolve the ticket path before choosing the project that governs it."""
     given = args.src if args.func == cmd_move else args.dir
-    if not given and args.func == cmd_body and args.ref.endswith(".md"):
-        given = args.ref
+    args.body_path = None
+    if args.func == cmd_body:
+        # A concurrent move must not switch a reference to a file after locking.
+        path = Path(args.ref)
+        if path.suffix == ".md" and path.is_file() and (given is None or len(path.parts) > 1):
+            args.body_path = path.resolve()
+
+    explicit = args.project_root
+    workspace = not getattr(args, "no_workspace", False)
     root = Path(explicit).resolve() if explicit else find_project_root(Path.cwd(), include_workspace=workspace)
-    if not root and given:
-        root = find_project_root(Path(given), include_workspace=workspace)
+    if not root and (args.body_path or given):
+        root = find_project_root(args.body_path or Path(given), include_workspace=workspace)
     if not root:
         raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
     args.project_root = root
-    stores = command_stores(args)
-    if given and not explicit:
-        source = Path(args.src if args.func == cmd_move else getattr(args, "body_path", None) or args.dir)
+    source = args.body_path or locate_dir(args, given)
+    if (args.body_path or given) and not explicit:
         target = find_project_root(source, include_workspace=workspace)
         if target and target != root:
             shared = target in root.parents and source.is_relative_to(
@@ -909,9 +912,16 @@ def load_shared(args) -> set[Path]:
             )
             if not shared:
                 args.project_root = target
+    return source
+
+
+def load_shared(args) -> set[Path]:
+    """Use the same project for path resolution and the tracker connection."""
+    global frontmatter, connection
+    stores = command_stores(args)
     sibling = Path(__file__).with_name("frontmatter.py")
     frontmatter = load_helper(sibling if sibling.is_file() else core_scripts() / "frontmatter.py")
-    connection = store_config(args.project_root, include_workspace=workspace)
+    connection = store_config(args.project_root, include_workspace=not args.no_workspace)
     return stores
 
 
@@ -1026,7 +1036,7 @@ def resolve_active_initiative(store_root: Path, config: dict) -> tuple[Path, str
     return folder, source
 
 
-def locate_dir(args, name: str | None) -> Path:
+def locate_dir(args, name: str | None, *, destination: bool = False) -> Path:
     """Resolve once before locking. Explicit paths work without the active initiative."""
     if name is None:
         config = central_config(args.project_root, include_workspace=not args.no_workspace)
@@ -1036,7 +1046,9 @@ def locate_dir(args, name: str | None) -> Path:
         args.backlog = backlog if backlog.is_dir() and backlog != folder else None
         return folder
 
-    folder = Path(name).resolve()
+    # A short move destination belongs to the selected project, even from another checkout.
+    start = args.project_root if destination and name == Path(name).name else Path.cwd()
+    folder = (start / name).resolve()
     if folder.is_dir():
         return container_of(folder)
     if Path(name).is_absolute():
@@ -1052,11 +1064,12 @@ def locate_dir(args, name: str | None) -> Path:
         bases.append(active)
         if (active / TICKETS).is_dir():
             bases.append(active / TICKETS)
-    bases.append(root)
+    if root != start:
+        bases.append(root)
     for base in bases:
         if (base / name).is_dir():
             return container_of((base / name).resolve())
-    raise TicketError(f"not a folder: {name} (looked under {', '.join(map(str, [Path.cwd(), *bases]))})")
+    raise TicketError(f"not a folder: {name} (looked under {', '.join(map(str, [start, *bases]))})")
 
 
 # ---------------------------------------------------------------- commands
@@ -2078,24 +2091,19 @@ def store_locks(stores, timeout: float = 30):
 
 
 def command_stores(args) -> set[Path]:
-    """Freeze path arguments before locking; command reads still happen under the lock."""
+    """Freeze all paths before locking, including a move's destination in the selected project."""
+    source = resolve_source(args)
+    if args.body_path:
+        return {physical_store(source.parent)}
     if args.func == cmd_move:
-        args.src, args.to = str(locate_dir(args, args.src)), str(locate_dir(args, args.to))
-        folders = [Path(args.src), Path(args.to)]
-    else:
-        if args.func == cmd_body:
-            # Freeze the path vs. reference decision even if a concurrent move changes file existence.
-            path = Path(args.ref)
-            if path.suffix == ".md" and path.is_file() and (args.dir is None or len(path.parts) > 1):
-                args.body_path = path.resolve()
-                return {physical_store(args.body_path.parent)}
-            args.body_path = None
-        folder = locate_dir(args, args.dir)
-        args.dir = str(folder)
-        folders = [folder]
-        if getattr(args, "backlog", None):
-            folders.append(args.backlog)
-    return {physical_store(p) for p in folders}
+        dest = locate_dir(args, args.to, destination=True)
+        args.src, args.to = str(source), str(dest)
+        return {physical_store(source), physical_store(dest)}
+    args.dir = str(source)
+    stores = {physical_store(source)}
+    if getattr(args, "backlog", None):
+        stores.add(physical_store(args.backlog))
+    return stores
 
 
 def writable_metadata(path: Path) -> os.stat_result:
@@ -3039,7 +3047,8 @@ template's order. An `after` naming nothing, or one that makes a cycle, writes n
 Output: `folder`, `id`, `ref` (as find on the initiative resolves it), and `entry`, the table written.""",
     "move": f"""Move an entry to another folder, with its leaf file and plan.
 
-<from> and <to> are folders as <dir> is for the other commands; <ref> names an entry in <from>.
+<ref> names an entry in <from>. A short <to> folder name uses the source project or --project-root.
+Use an explicit path to move to a different project.
 {PARENT_HELP}
 {REF_HELP}
 

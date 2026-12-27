@@ -46,6 +46,7 @@ For a readiness check, Sofia uses the board. For planning, she follows the ticke
 - **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-agent-dev` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
 - **Requirement IDs** can introduce text with a space or a period and a space, as in `REQ-01 Save the order` or `E01-REQ-01. Save the order`.
 - **Traceability** — `tickets.py trace [dir]` checks ID coverage, local context paths and citations. It flags a plan whose `ticket` names no entry and empty completed results (`empty_result`). Plans without `ticket` are ignored. Sofia checks custom requirements and external links against the source. Verify actual test outcomes before accepting work.
+- **Moving tickets** — `tickets.py move` looks up a short destination name in the source project unless you set `--project-root`. Use an explicit path for another project.
 
 ## Concurrent ticket commands
 
