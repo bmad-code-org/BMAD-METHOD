@@ -977,8 +977,8 @@ def _conversation(workflow: str, guidance: dict, entry: Path | _InMemory) -> str
     if isinstance(entry, _InMemory):
         blocks.append("## Selected work\n\n" + json.dumps(entry.selected, ensure_ascii=False))
         blocks.append(
-            "For rendered:// links repeat this command with --section followed by the full link or the relative path after the skill name. "
-            "Use the requested records and continue the user's task within their recording limits."
+            "For `rendered://` links, rerun this command with `--section <link>`. "
+            "Pass the full command when delegating. Respect the user's recording limits."
         )
     if not blocks:
         return workflow
