@@ -132,7 +132,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on unrefined tickets with `refined: false` that have no existing `ready-for-dev` result file yet; resumes directly on the next run) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 | `done_checkpoint` | Honored by `bmad-agent-dev` (flags for human sign-off at `built`) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 
-Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
+Optional keys include `okrs`, `invariants`, `context` (project-relative paths, absolute paths to external files or links to governing material), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
 
 Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `covers`, `after`, and `hitl` aligned with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
 
@@ -238,9 +238,9 @@ For document links, read `sources:` and `companions:` from the container ticket.
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
-| `trace [dir]` | Checks requirements, invariants, OKRs, story `context:` paths, and result or plan coverage across an epic, initiative, program, or `backlog/`. Once a `*-result.md` has a body, it must cite the story’s `covers`, `invariants`, and `okrs` IDs there. |
+| `trace [dir]` | Checks declared IDs, invariant and OKR mappings, local context files and citations in plans or results. A result with a body must cite the story’s `covers`, `invariants` and `okrs` IDs there. |
 | `find [dir] <ref>` | Resolves the ticket, store, prerequisites, local files and result path (`plan`). Check `problems` for unlinked results. |
-| `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
+| `body [dir] <ref>` | Previews the title and Markdown body for a tracker. Verify any `unchecked_covers` against the parent before publishing. |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
 | `mark [dir] <ref> <status> [--receipt-only] [--assignee <who>] [--baseline <sha>] [--blocked <reason>]` | Records local progress in the result or legacy plan. Tracker stores require `--receipt-only` and reserve assignment, `done` and `dropped` for the tracker. |
 | `reconcile [dir] [--tracker FILE]` | Compares published tickets with a [tracker listing](./map-your-tracker.md#audit-a-tracker) from a file or standard input. Leaves both sides unchanged. |
@@ -248,6 +248,10 @@ For document links, read `sources:` and `companions:` from the container ticket.
 | `note [dir] <ref> <text>` | Appends a one-line handoff note to an unstarted ticket's entry `notes` or leaf `## Notes` (repo store only; refuses tickets with a plan or status) |
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
 | `move <from> <ref> <to>` | Moves an entry, its leaf file, and its plan to another folder under that folder's `next_id` and rewrites every `after` pointing to it |
+
+A clean trace confirms that the recognized links and citations line up. Read the test outcomes before accepting work. A result can cite an ID even when its test failed.
+
+If `trace` finds no declarations in a container that needs them, it flags `unchecked_spec`. Check the team's actual requirements against the children, including promises with no story. The command checks local paths and lists external links under `unchecked_context` for you or your configured tools to verify. Either condition prevents a clean trace.
 
 For a ticket folder outside the repository, run from the project or pass `--project-root <project>` before the subcommand. The CLI keeps that project's tracker settings when resolving a folder under `output_folder`.
 

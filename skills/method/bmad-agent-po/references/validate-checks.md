@@ -1,18 +1,15 @@
 # Validation checks
 
-`validate.md` assigns sections to agents.
+`validate.md` assigns sections to agents. For Set, Tree and Closure run `tickets.py trace <folder>` and investigate any gaps or drift. It checks links and ID mentions. Read the actual criteria and evidence to judge coverage.
+
+For custom formats or `unchecked_spec`, compare the parent's promises with the children in both directions, preserving the team's wording and IDs. Flag missing work and unsupported claims. Keep the team's format. Distinguish what you verified directly from anything still unknown.
 
 ## Ticket
 
-- References and `context:` paths open (`tickets.py trace` reports zero `missing_context`); no unfilled placeholders; assumptions marked.
+- Verify relevant references and `context:` paths, including `unchecked_context` links through the configured connection. Flag missing or inaccessible material, placeholders and unmarked assumptions.
 - Nothing contradicts its epic file, its companions, the architecture, or a recorded decision.
-{% if workflow.ticket_template %}
-- A Refined Story points back to the epic ticket when an epic exists, follows the configured template's criteria format, cites verbatim `E0X-REQ-xx`, `REQ-NN`, `INV-N`, `(OKR-N)`, or legacy `R<n>` IDs, and links relevant UX/contract files in `References` and `context:` (unless declined).
-- Each unrefined entry has a 1–2 sentence outcome `description`, `unknown` when one is known, and a `verify` a non-builder can run; bugs, `refine = true` entries, and leaves with no entry carry full criteria before execution (legacy `R<n>` / GWT tickets stay valid).
-{% else %}
-- A Refined Story points back to the epic ticket when an epic exists (never duplicating parent spec prose; standalone `backlog/` stories and bugs invent no epic ids), uses flat atomic EARS clauses and compact I/O verification, cites verbatim IDs (`E0X-REQ-xx`, `REQ-NN`, `INV-N`, `(OKR-N)`, or legacy `R<n>`), and links UX/contract files (unless declined).
-- Each unrefined entry has a 1–2 sentence outcome `description`, `unknown` when one is known, and a `verify` a non-builder can run; bugs, `refine = true` entries, and leaves with no entry need full criteria before execution (legacy `R<n>` / GWT tickets stay valid).
-{% endif %}
+- A Refined Story points back to its epic when present, preserves requirement, measurement and invariant IDs verbatim, and links relevant design and contract documents unless declined. Use the configured criteria format (default EARS and compact I/O verification). Keep legacy stories intact.
+- An entry has a short outcome, a `verify` a non-builder can run and any known `unknown`. Bugs, `refine = true` entries and standalone leaves need full criteria before execution.
 - A ticket needing full criteria and covering an id in a `Source conflict:` line with no later `Decision:` has `refined: false`.
 
 {% if workflow.checks.ticket %}
@@ -23,13 +20,7 @@
 
 Every entry in the epic's `tickets.toml`, draft or committed, pulled or not.
 
-{% if workflow.ticket_template %}
-- Tickets cover every active epic requirement, `IF ... THEN` failure path, `(OKR-N)` measurement, and invariant not parked with the user; `tickets.py trace <epic-folder>` reports zero `uncovered_ids`, `dangling_covers`, `covers_drift`, `unmapped_okrs`, or `missing_context`.
-- Once leaf files exist under the configured template's format, every covered requirement and binding invariant is proven by at least one criterion or verification check.
-{% else %}
-- Tickets cover every active epic `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>`) including `IF ... THEN` failure paths and `(OKR-N)` measurement clauses not parked with the user; `tickets.py trace <epic-folder>` reports zero `uncovered_ids`, `dangling_covers`, `covers_drift`, `unmapped_okrs`, or `missing_context`.
-- Once story files exist, every covered item and binding `INV-N` is proven by at least one EARS/verification check (legacy `R<n>` / GWT trees stay valid).
-{% endif %}
+- Account for every active requirement, failure path, measurement and binding invariant. Once story files exist, each claim needs a corresponding criterion or verification check. Honor explicit deferrals agreed with the user.
 - When `prd-epic` provides `Chunky story slice map`, entries adopt its story names, boundaries, and 100% REQ + OKR + `INV-N` coverage verbatim unless a dated `Decision:` records a conflict.
 - Every entry's `description` is 1–2 outcome sentences (never a mini-spec); stories are cohesive, end-to-end verifiable journeys with no horizontal micro-stories and no standalone setup or go-live story unless explicitly requested (except intentional expand–contract migration slices where each slice lands and verifies end-to-end safely).
 - Every UI-bearing entry cites the UX artifacts relevant to that entry (`DESIGN.md`, relevant `EXPERIENCE.md#<section>`, and promoted mockups or wireframes for its surfaces) in `references` and `context` (unless a dated `Decision:` records UX was declined); shared UX, architecture, and integration work is covered without gaps; results satisfy `Done when`; citing an id alone is not coverage.
@@ -44,14 +35,9 @@ Every entry in the epic's `tickets.toml`, draft or committed, pulled or not.
 
 The container (`program` or `initiative`), its `tickets.toml` (draft or committed), and child files once written.
 
-{% if workflow.ticket_template %}
-- Every parent `INIT-01..`, `CAP-N`, `E01..`, `OKR-N`, and baseline (including long-horizon targets) maps verbatim to an owning child (`covers`, `okrs`, `Invariants`, or `Constraints`) or explicit `Parked:` / `Open question:` gap, and `tickets.py trace <container>` reports `clean: true` outside unrefined stubs.
-{% else %}
-- Every parent `INIT-01..`, `CAP-N`, `E01..`, `OKR-N`, and baseline (including long-horizon targets) maps verbatim to an owning child (`covers`, `okrs`, `Invariants`) or explicit `Parked:` / `Open question:` gap, and `tickets.py trace <container>` reports `clean: true` outside unrefined stubs.
-{% endif %}
+- Every parent capability, OKR and baseline maps to an owning child or an explicit deferral or open question. Preserve IDs verbatim. Unrefined stubs can wait for detail.
 - When a `prd-program` (`INIT-01`..) or `prd` (`CAP-N`, `E01`..) map exists, names, verbatim IDs, and boundaries match (barring a recorded `Decision:`); on non-PRD slices, 1 capability = 1 epic (single-story capabilities stay stories; no rollout, migration, or pilot phases cut as epics or initiatives).
-- Each child's `covers` cites parent IDs verbatim without minting `R<n>` wrappers (legacy `R<n>` trees stay valid untouched); a grandchild's `covers` resolves through its parent's `Capabilities` or `Requirements`.
-- Every source id on a `Capabilities` or `Requirements` line exists in `sources:`; every parent id exists in the parent's `Capabilities` or `Requirements`; relevant final material is reconciled or explicitly deferred and drafts flagged; upstream inputs sit in `sources:` and adopted design, architecture, or test contracts sit in `companions:`.
+- Each child's `covers` resolves to its immediate parent. Trace each source ID back to a listed source. Reconcile or explicitly defer relevant final material and flag drafts. Record inputs in `sources:` and contracts needed downstream in `companions:`.
 - Every unit the source touches is an epic, out of scope, or a touch point (consumed or configured only, named in the initiative's Boundaries with its owner).
 - Each decision several epics adopt has one home: an architecture spine section, or an opening-epic entry (first `[[epic]]`) the others wait on.
 - Every written epic file has Outcome, `Done when` (target OKR band and deliverables), Boundaries, its `covers`, and references; one with `refined: false` needs no Requirements or breakdown yet; the initiative's `tickets.toml` lists every epic in build order, each `after` naming what it needs, and `tickets.py status` shows no cycle or `order_conflict`.
@@ -77,7 +63,7 @@ An item is a set entry, a tree epic, or a program's or parent initiative's child
 
 ## Closure
 
-- Verify the container's `Done when`, requirements or capabilities, invariants (or legacy Constraints), OKRs, and companions against implementation evidence, not child status; explain dropped work and confirm remaining scope with the user.
+- Check each acceptance condition, invariant, OKR and relevant companion against the implementation and actual test outcomes. A cited ID or `built` status can accompany a failed test. Report failed or missing proof, explain dropped work and confirm remaining scope with the user.
 
 {% if workflow.checks.closure %}
 {{ workflow.checks.closure }}

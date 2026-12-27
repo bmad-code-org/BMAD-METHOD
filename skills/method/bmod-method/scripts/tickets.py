@@ -1405,8 +1405,13 @@ def _section_declared_items(lines: list[str], *, allow_constraint: bool = False)
     return out
 
 
-def declared_spec_items(sections: dict) -> list[tuple[str, str]]:
-    return [item for section in SPEC_SECTIONS for item in _section_declared_items(sections.get(section, []))]
+def declared_spec_items(sections: dict) -> dict[str, str]:
+    """The same declarations supply coverage and the lines we can quote to a tracker."""
+    items = {}
+    for section in SPEC_SECTIONS:
+        for key, line in _section_declared_items(sections.get(section, [])):
+            items.setdefault(key, line)
+    return items
 
 
 def _parked_ids(notes: str) -> set[str]:
@@ -1461,9 +1466,7 @@ class Coverage:
         self.folder = folder
         self.root = root
         sections = markdown_sections(root["body"]) if root else {}
-        items = declared_spec_items(sections)
-        self.ids = _dedup([item for item, _ in items])
-        self.declared = set(self.ids)
+        self.declared = declared_spec_items(sections)
         self.parked = _parked_ids("\n".join(sections.get("notes", [])))
         self.invariants = _container_invariants(sections)
         if root and inherited is None:
@@ -1475,7 +1478,7 @@ class Coverage:
         listed = [okr for okr in root["okrs"] if OKR_RE.fullmatch(okr)] if root else []
         self.okrs = _dedup([*OKR_RE.findall(okrs or done_when), *listed])
         self.requirements: dict[str, list[str]] = {}
-        for item, line in items:
+        for item, line in self.declared.items():
             for okr in set(OKR_RE.findall(line)):
                 self.requirements.setdefault(okr, []).append(item)
         # An epic can also claim an initiative's OKR in a requirement or its completion criteria.
@@ -1501,12 +1504,14 @@ class Coverage:
         return credited
 
     def report(self, okr_coverage: dict, mapped: set[str], clean: bool, *, stub: bool = False, **details) -> dict:
-        uncovered = [i for i in self.ids if i not in self.covered and i not in self.parked] if not stub else []
+        unchecked = self.root is not None and not self.declared and not stub
+        uncovered = [i for i in self.declared if i not in self.covered and i not in self.parked] if not stub else []
         unmapped = [o for o in self.okrs if o not in mapped and o not in self.parked] if not stub else []
         return {
             "folder": self.folder.name,
             "container_type": self.root["type"] if self.root else None,
-            "declared_ids": self.ids,
+            "declared_ids": list(self.declared),
+            "unchecked_spec": unchecked,
             "parked_ids": sorted(self.parked),
             "uncovered_ids": uncovered,
             "dangling_covers": self.dangling,
@@ -1516,7 +1521,7 @@ class Coverage:
             "okr_coverage": okr_coverage,
             "declared_invariants": self.invariants,
             **details,
-            "clean": clean and not (uncovered or unmapped or self.dangling or self.drift),
+            "clean": clean and not (unchecked or uncovered or unmapped or self.dangling or self.drift),
         }
 
 
@@ -1526,25 +1531,16 @@ def _norm_ctx_path(raw: str) -> str:
         cleaned = cleaned[len("{project-root}/") :]
     while cleaned.startswith("./"):
         cleaned = cleaned[2:]
-    return cleaned.lstrip("/")
+    return cleaned
 
 
 def _context_exists(raw_path: str, folder: Path, project_root: Path | None) -> bool:
-    if raw_path.startswith(("http://", "https://")):
-        return True
-    clean = raw_path.split("#", 1)[0].strip()
-    if not clean:
-        return False
-    if clean.startswith("{project-root}"):
-        clean = clean.removeprefix("{project-root}").lstrip("/")
-        return bool(clean and project_root is not None and (project_root / clean).is_file())
-    clean = clean.lstrip("/")
-    if not clean:
-        return False
-    candidates = [folder / clean, tickets_dir(folder) / clean]
-    if project_root is not None:
-        candidates.insert(0, project_root / clean)
-    return any(cand.is_file() for cand in candidates)
+    path = raw_path.partition("#")[0].strip()
+    if path.startswith("{project-root}/"):
+        return project_root is not None and (project_root / path.removeprefix("{project-root}/").lstrip("/")).is_file()
+    if Path(path).is_absolute():
+        return Path(path).is_file()
+    return any(base and (base / path).is_file() for base in (project_root, folder, tickets_dir(folder)))
 
 
 def _plan_coverage(ticket: dict, ref: str) -> tuple[dict | None, list[str]]:
@@ -1577,13 +1573,16 @@ def _plan_coverage(ticket: dict, ref: str) -> tuple[dict | None, list[str]]:
 
 def _trace_stories(coverage: Coverage, tree: dict, project_root: Path | None) -> tuple[dict, bool, set[str]]:
     active = [t for t in in_scope(tree) if t["state"] != "dropped"]
-    dangling_invariants, missing_context, plan_coverage = [], [], []
+    dangling_invariants, missing_context, unchecked_context, plan_coverage = [], [], [], []
     stories = []
     for t in active:
         ref = row_ref(t, tree) or t["key"]
         credited = coverage.record(ref, t["file"], t["entry_covers"], t["file_covers"])
         stories.append((ref, credited, t["okrs"]))
-        missing = [p for p in t["context"] if not _context_exists(p, coverage.folder, project_root)]
+        links = [p for p in t["context"] if "://" in p]
+        if links:
+            unchecked_context.append({"ref": ref, "paths": links})
+        missing = [p for p in t["context"] if "://" not in p and not _context_exists(p, coverage.folder, project_root)]
         if missing:
             missing_context.append({"ref": ref, "missing": missing})
         plan_invs = []
@@ -1610,6 +1609,7 @@ def _trace_stories(coverage: Coverage, tree: dict, project_root: Path | None) ->
     clean = (
         not dangling_invariants
         and not missing_context
+        and not unchecked_context
         and all(p.get("legacy_done") or not (p["missing_ids"] or p["missing_context"]) for p in plan_coverage)
     )
     result = coverage.report(
@@ -1619,6 +1619,7 @@ def _trace_stories(coverage: Coverage, tree: dict, project_root: Path | None) ->
         stub=bool(coverage.root and not coverage.root["refined"] and not active),
         dangling_invariants=dangling_invariants,
         missing_context=missing_context,
+        unchecked_context=unchecked_context,
         plan_coverage=plan_coverage,
     )
     if coverage.root:
@@ -1863,67 +1864,38 @@ def parent_file(path: Path) -> Path | None:
     return own if own.is_file() and own != path else None
 
 
-def _publish_spec(body: str) -> tuple[dict, list[str]]:
-    """Index the parent's publishable requirements, including legacy lines without canonical IDs."""
-    sections = markdown_sections(body)
-    spec_by_id: dict[str, str] = {}
-    for item_id, line in declared_spec_items(sections):
-        spec_by_id.setdefault(item_id, line)
-    legacy_items: list[str] = []
-    for raw_line in sections.get("requirements", []):
-        cleaned = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", raw_line.strip())
-        if not cleaned:
-            continue
-        no_wrap = re.sub(r"^[`*]+", "", cleaned)
-        if DECLARED_ID_RE.match(no_wrap):
-            continue
-        legacy_items.append(cleaned)
-    return spec_by_id, legacy_items
-
-
-def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_spec=None) -> dict:
+def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_spec: dict | None = None) -> dict:
     """The title and body Publish sends for a ticket file; see the `body` command's help."""
     if document is None:
         text = read_text(path)
         fm = parse_frontmatter(text, path.name)
     else:
         text, fm = document
-    lines = body_of(text).split("\n")
+    lines = body_of(text).rstrip("\n").split("\n")
     heading = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
     title = str(fm.get("title") or "") or (lines[heading][2:].strip() if heading is not None else "")
     description = next((i for i, line in enumerate(lines) if line.strip() == "## Description"), None)
     for i in sorted({heading, description} - {None}, reverse=True):
         del lines[i : i + (2 if i + 1 < len(lines) and not lines[i + 1].strip() else 1)]
-    covers = fm.get("covers", "")
-    if covers == "":
-        covers = []
-    if not isinstance(covers, list):
-        raise TicketError(f"{path.name}: covers must be a list")
-    added = []
+    result = {"file": str(path), "title": title}
+    covers = _str_list(fm.get("covers"), path.name, "covers")
     if covers:
         parent = parent_file(path)
         if parent is None:
-            raise TicketError(f"{path.name}: covers {', '.join(map(str, covers))} but no parent file holds them")
-        spec_by_id, legacy_items = parent_spec or _publish_spec(COMMENT_RE.sub("", body_of(read_text(parent))))
-        missing = []
-        for c in map(str, covers):
-            resolved_id = _resolve_declared_id(c, spec_by_id)
-            hit = spec_by_id[resolved_id] if resolved_id is not None else None
-            if hit is None:
-                hit = next(
-                    (x for x in legacy_items if re.match(rf"{re.escape(c)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", x)),
-                    None,
-                )
-            if hit is None:
-                missing.append(c)
-            else:
-                added.append(f"- covers — {hit}")
-        if missing:
+            raise TicketError(f"{path.name}: covers {', '.join(covers)} but no parent file holds them")
+        if parent_spec is None:
+            parent_spec = declared_spec_items(markdown_sections(load_container(parent.parent)["body"]))
+        # Never quote arbitrary text from an unrecognized template. Keep its IDs for the owner to verify.
+        if not parent_spec:
+            result["unchecked_covers"] = covers
+        resolved = {c: _resolve_declared_id(c, parent_spec) for c in covers}
+        missing = [c for c in covers if not resolved[c]]
+        if parent_spec and missing:
             raise TicketError(
                 f"{path.name}: covers {', '.join(missing)}, which {parent.name}'s Requirements or Capabilities does not hold",
                 missing=missing,
             )
-    if added:
+        added = [f"- covers — {parent_spec.get(resolved[c], c)}" for c in covers]
         refs = next((i for i, line in enumerate(lines) if line.strip() == "## References"), None)
         if refs is None:
             lines += ["", "## References", "", *added]
@@ -1934,7 +1906,7 @@ def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_sp
                 lines[refs + 1 : refs + 1] = ["", *added]
             else:
                 lines[last + 1 : last + 1] = added
-    return {"file": str(path), "title": title, "body": "\n".join(lines).strip("\n") + "\n"}
+    return {**result, "body": "\n".join(lines).strip("\n") + "\n"}
 
 
 def cmd_body(args) -> dict:
@@ -2349,12 +2321,16 @@ def published_tickets(tree: dict):
             return "", None
         container = parents.get(path.parent) or load_container(path.parent)
         tracker_id = container["tracker_id"] or parent_info(parent_file(path))[0]
-        return tracker_id, _publish_spec(container["body"])
+        return tracker_id, declared_spec_items(markdown_sections(container["body"]))
 
     for row, path in files:
         parent_id, spec = parent_info(parent_file(path))
-        fields = tracker_body(path, row["document"], spec)
-        del fields["file"]
+        try:
+            fields = tracker_body(path, row["document"], spec)
+            del fields["file"]
+        except TicketError as error:
+            tree["problems"].append(str(error))
+            fields = {"title": row["title"], "body": None}
         fields.update(
             parent=parent_id,
             after=[ids[k] for k in row.get("after", [])],
@@ -2385,7 +2361,7 @@ def cmd_reconcile(args) -> dict:
             duplicates.add(key)
         remote[key] = item
 
-    missing, changed, unknown, seen = [], {}, {}, set()
+    missing, changed, unknown, unchecked, seen = [], {}, {}, {}, set()
     for row, expected in published_tickets(tree):
         tid = row["tracker_id"]
         key = tid.lower()
@@ -2398,9 +2374,11 @@ def cmd_reconcile(args) -> dict:
             missing.append(tid)
             continue
         item = remote.get(key, {})
+        if claims := expected.pop("unchecked_covers", None):
+            unchecked[tid] = claims
         for field, want in expected.items():
             got = item.get(field)
-            if got is None or (field == "after" and "" in want):
+            if want is None or got is None or (field == "after" and "" in want):
                 unknown.setdefault(tid, []).append(field)
                 continue
             if field == "after":
@@ -2421,6 +2399,7 @@ def cmd_reconcile(args) -> dict:
         "duplicates": [remote[k]["tracker_id"] for k in sorted(duplicates)],
         "changed": changed,
         "unknown": unknown,
+        "unchecked_covers": unchecked,
         "problems": tree["problems"],
     }
     return {"folder": folder.name, "complete": complete, "clean": complete and not any(report.values()), **report}
@@ -2950,7 +2929,9 @@ roll up across open children (`waiting_on`-blocked children excluded from `ready
     "trace": f"""Trace requirements, covers drift, OKRs, context files, and result or plan coverage.
 
 {DIR_HELP} With no <dir>, `backlog` holds the same trace view of the backlog folder.
-Once a result has a body, cite its story's covers, invariants and OKR IDs there.
+A clean trace checks ID references, not test outcomes. Inspect the result for evidence.
+`unchecked_spec` means no declarations were recognized. Verify the actual contract and
+`unchecked_context` links separately. Either makes the trace incomplete (`clean: false`).
 
 Output: `declared_ids`, `parked_ids`, `uncovered_ids`, `dangling_covers`, `covers_drift`,
 `declared_okrs`, `unmapped_okrs`, `okr_coverage`, `declared_invariants`, `missing_context`,
@@ -2977,12 +2958,12 @@ the entry is pulled), and `plan` (where its plan is or goes; it may not exist ye
 A path to a ticket file, a container's own file included, is read as it is; with <dir>, a bare file name
 names a ticket in it.
 
-The body is the file without its frontmatter, its first `# ` line, or its `## Description` heading. Each
-`covers` id adds `- covers — <the line>` to the end of References, the line being the one in the parent's
-Requirements that starts with that id, its list marker dropped. A covered id the parent's Requirements
-lacks is an error naming it under `missing`. The file is not changed.
+The preview removes frontmatter, the title and the Description heading. References quote each
+covered declaration from Requirements or Capabilities. An absent ID there is an error (`missing`).
+With no recognized declarations, References cite IDs alone. Verify `unchecked_covers` against
+the original source before publishing. The file is unchanged.
 
-Output: `file` (absolute path), `title` (the frontmatter's, else the `# ` line's), and `body`.""",
+Output: `file` (absolute path), `title`, `body` and, when needed, `unchecked_covers`.""",
     "pull": f"""Write an entry's leaf file from its entry.
 
 <dir> is the epic folder and <id> the entry's id. The file is `<type>-<slug of the title>.md` in the
@@ -3009,7 +2990,8 @@ missing IDs were checked) and `items`. Each item has a `tracker_id`, full `title
 Use "" or [] for known empty values. Omit unreadable fields. Include just the ID for an inaccessible
 ticket. Use the same scope as the folder, including closed items. Check backlog separately.
 
-`changed` and `unknown` list fields by ID. `missing`, `extra` and `duplicates` list IDs. Exit 0 means the
+`changed` and `unknown` list fields by ID. Verify `unchecked_covers` against their original sources.
+`missing`, `extra` and `duplicates` list IDs. Exit 0 means the
 comparison ran. Only `clean: true` means the complete listing matched without problems.""",
     "mirror": f"""Write what a tracker returned into leaf files. Tracker stores only.
 

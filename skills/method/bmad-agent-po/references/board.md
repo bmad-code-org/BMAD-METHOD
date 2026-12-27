@@ -29,7 +29,8 @@ On the repo store, approval commits (Conventions in `workflow.md`) and `publicat
 
 Publish to a tracker through `write`:
 
-- Write the leaf's file first (`tickets.py pull` if none), then send the `title` and `body` that `tickets.py body [<folder>] <ref>` prints, or `tickets.py body <file>` for a container. The body leaves out the frontmatter, the `# <title>` line and the `## Description` heading, since the tracker shows the title and labels the description, and adds a `covers — <Requirements line>` line to References for each covered requirement. The file keeps its own form.
+- Write the leaf first (`tickets.py pull` if needed). Preview the `title` and `body` with `tickets.py body [<folder>] <ref>` or `tickets.py body <file>` for a container. Publish only those two fields as the content.
+- The preview quotes recognized parent requirements and uses IDs alone for `unchecked_covers`. Verify those IDs against the parent or configured source before publishing. Keep the team's format and hold any ticket whose claims you cannot verify.
 - Create parents and prerequisites first, adding local prerequisites to the scope. An `after` naming a sibling's id or `<epic id>.<entry id>` is that entry's remote item; `epic-<slug>` is the epic's.
 - A type mapped to `""` is never sent; its children attach to the nearest published ancestor. Say so once.
 - Offer `setup` at first publish, or when the tracker lacks something the maps or `fields` name.
@@ -65,7 +66,7 @@ The local result or legacy plan records build progress. On a tracker, mirrored `
 
 ## Tracker sync
 
-Compare before writing. For an audit or folder sync, `query` the agreed scope including published containers, closed items and all pages. Check absent IDs directly. Pipe the listing per `tickets.py reconcile --help` to `tickets.py reconcile [<folder>]`. Leave unreadable fields unknown. Report any uncertainty about access or coverage.
+Compare before writing. For an audit or folder sync, `query` the agreed scope including published containers, closed items and all pages. Check absent IDs directly. Pipe the listing per `tickets.py reconcile --help` to `tickets.py reconcile [<folder>]`. For `unchecked_covers`, verify the IDs as in Publish. Separate confirmed differences from unavailable fields and unresolved coverage.
 
 For an audit, report differences and stop without changing the tree or tracker. For sync:
 

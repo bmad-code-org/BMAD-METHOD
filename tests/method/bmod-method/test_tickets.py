@@ -235,6 +235,47 @@ class ReconcileTests(TreeCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("tracker_id", result.stderr)
 
+    def test_custom_contract_keeps_claims_visible_across_trace_publish_and_sync(self):
+        epic = self.epic / "epic-cart.md"
+        (self.initiative / "initiative-checkout.md").write_text(
+            "---\ntype: initiative\n---\n# Checkout\n\n## Capabilities\n\n- CAP-1: Cart.\n"
+        )
+        (tk(self.initiative) / "tickets.toml").write_text('[[epic]]\nid = 1\nslug = "epic-cart"\ncovers = ["CAP-1"]\n')
+        self.add("story-items-result.md", plan(1, "built") + "R1 verified.\n")
+        self.assertTrue(json.loads(run("trace", str(self.initiative)).stdout)["clean"])
+        custom = epic.read_text().replace("## Requirements", "## Release promises")
+        epic.write_text(custom)
+        trace = json.loads(run("trace", str(self.epic)).stdout)
+        self.assertFalse(trace["clean"])
+        self.assertTrue(trace["unchecked_spec"])
+        self.assertEqual(trace["dangling_covers"], [])
+        self.assertFalse(json.loads(run("trace", str(self.initiative)).stdout)["clean"])
+
+        body = json.loads(run("body", str(self.epic), "1").stdout)
+        self.assertEqual(body["unchecked_covers"], ["R1"])
+        self.assertEqual(body["body"], "## References\n\n- covers — R1\n")
+        self.items[0]["body"] = "## Release promises\n\n- R1: Show prices."
+        for item in self.items[1:]:
+            item["body"] = body["body"]
+        self.items[2]["assignee"] = "sam"
+        report = self.compare(self.items)
+        self.assertEqual(report["changed"], {"A-3": ["assignee"]})
+        self.assertEqual(report["unchecked_covers"], {"A-2": ["R1"], "A-3": ["R1"]})
+        self.items[2]["assignee"] = "pat"
+        self.assertFalse(self.compare(self.items)["clean"])
+        self.assertEqual(epic.read_text(), custom)
+
+    def test_reconcile_reports_a_missing_requirement_without_losing_other_drift(self):
+        (self.epic / "epic-cart.md").write_text(
+            "---\ntype: epic\ntracker_id: A-1\n---\n# Cart\n\n## Requirements\n\n- R2: Show prices.\n"
+        )
+        self.items[1]["title"] = "Changed"
+        report = self.compare(self.items)
+        self.assertIn("title", report["changed"]["A-2"])
+        self.assertIn("body", report["unknown"]["A-2"])
+        self.assertIn("R1", str(report["problems"]))
+        self.assertFalse(report["clean"])
+
 
 class TicketsTests(TreeCase):
     def next(self, *extra):
@@ -3562,6 +3603,25 @@ class FractalStoreAndMetadataTests(TreeCase):
             if cmd == "trace":
                 self.assertTrue(out["clean"])
         self.assertIn("- covers — R1 (E01-FR-01): Add item.", self.ok(run("body", str(legacy_epic), "1"))["body"])
+
+    def test_trace_checks_absolute_files_and_distinguishes_external_links_from_missing_paths(self):
+        epic = self.make_container(
+            self.root / "out" / "epic-hold", "epic", "# Holds\n\n## Requirements\n\n- EX-1: Hold stock.\n"
+        )
+        contract = self.root / "Vendor terms.adoc"
+        contract.write_text("Release after 10 minutes.\n")
+        entry = '[[entry]]\nid = 1\ntype = "story"\ntitle = "Hold"\ncovers = ["EX-1"]\n'
+
+        def trace(*paths):
+            (tk(epic) / "tickets.toml").write_text(entry + f"context = {json.dumps(paths)}\n")
+            return self.ok(run("--project-root", str(self.root), "trace", str(epic)))
+
+        link = "https://tracker.invalid/items/EX-1#rules"
+        self.assertTrue(trace(f"{contract}#timing")["clean"])
+        self.assertFalse(trace(link)["clean"])
+        report = trace(str(contract), link, "missing.md")
+        self.assertEqual(report["unchecked_context"], [{"ref": "1", "paths": [link]}])
+        self.assertEqual(report["missing_context"], [{"ref": "1", "missing": ["missing.md"]}])
 
     def test_trace_review_hardening_cases(self):
         exp = self.root / "docs" / "EXPERIENCE.md"

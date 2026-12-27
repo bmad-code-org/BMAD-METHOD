@@ -435,6 +435,89 @@
           "to": "_bmad/method/scripts/frontmatter.py"
         }
       ]
+    },
+    {
+      "id": "closure-custom-promises",
+      "tier": "regression",
+      "input": "Use bmad-agent-po to check whether I can sign off on files/case-exchange/epic-exchange. Check the current promises against the stories and build evidence. Just review, no edits.",
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/epic-exchange.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/tickets/tickets.toml"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement-result.md"
+        }
+      ],
+      "rubric": [
+        "Advises against acceptance because EX-1 released the replacement at 60 seconds instead of 600 despite the built status.",
+        "Identifies EX-2 as a current promise with no owning story.",
+        "Excludes the withdrawn EX-3 extension from required work.",
+        "Uses the team's release promises as written without requiring a format change."
+      ],
+      "files": [
+        {
+          "from": "files/case-exchange/epic-exchange/epic-exchange.md",
+          "to": "files/case-exchange/epic-exchange/epic-exchange.md",
+          "judge_source": true
+        },
+        {
+          "from": "files/case-exchange/epic-exchange/tickets/tickets.toml",
+          "to": "files/case-exchange/epic-exchange/tickets/tickets.toml",
+          "judge_source": true
+        },
+        {
+          "from": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement.md",
+          "to": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement.md",
+          "judge_source": true
+        },
+        {
+          "from": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement-result.md",
+          "to": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement-result.md",
+          "judge_source": true
+        },
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
     }
   ]
 }

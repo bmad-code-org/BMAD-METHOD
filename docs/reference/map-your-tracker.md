@@ -91,6 +91,8 @@ The listing covers the same folder, including published containers and closed ti
 
 Use empty strings or arrays for confirmed empty values. Omit fields you couldn't read. If access to a ticket is uncertain, include just its ID. Set `complete` to true only after checking all pages and looking up absent IDs directly. For a partial listing, absent IDs remain unknown.
 
+If your parent ticket uses a custom format, you can keep it. When the tool recognizes no declarations, the preview cites only the IDs from `covers`. Sofia verifies `unchecked_covers` against the original before publishing. A missing ID in a recognized set blocks publication. The audit still compares the other fields and reports the body as unknown.
+
 The report groups changed and unknown fields by ID, lists missing, extra and duplicate IDs, and flags local problems. The comparison ignores line endings, trailing newlines and prerequisite order. Check any formatting changes made by your tracker before treating them as equivalent. Exit code 0 means the comparison ran. Look for `"clean": true` to confirm a complete match.
 
 ## Change the Mapping
