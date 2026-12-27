@@ -371,6 +371,7 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
             title=str(fm.get("title") or row.get("title", "")),
             status=status,
             tracker_status=tracker_status,
+            reopen_id=fm.get("reopen_id"),
             assignee=str(fm.get("assignee") or ""),
             refined=_flag(fm.get("refined")),
             refine=row["refine"] or fm["type"] == "bug",
@@ -392,6 +393,14 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
         if row["file"] or row.get("plan"):
             row["state"] = board_state(row)
     return out
+
+
+def current_handoff(row: dict, receipt: dict) -> str:
+    """Bind the receipt to the most recent reopen without rewriting build proof during sync."""
+    build = receipt.get("handoff_id")
+    if build and row.get("reopen_id"):
+        return f"{build}.{row['reopen_id']}"
+    return str(build or "")
 
 
 def board_state(row: dict) -> str:
@@ -442,8 +451,8 @@ def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str,
             problems.append(f"{e}; the ticket reads as blocked until the plan is fixed")
             fields.update(status="blocked", blocked_reason=f"{name} has an unknown status {fields['status']!r}")
         row.update(plan=name, plan_document=(text, fm), **fields)
-        if fm.get("handoff_id"):
-            row["handoff_id"] = str(fm["handoff_id"])
+        if handoff := current_handoff(row, fm):
+            row["handoff_id"] = handoff
     return orphans
 
 
@@ -1676,6 +1685,8 @@ def _trace_branch(coverage: Coverage, project_root: Path | None, seen: set[Path]
     if kind == "epics":
         okr_coverage = {okr: {"epics": claims[okr], "story_covered_epics": supported[okr]} for okr in coverage.okrs}
     result = coverage.report(okr_coverage, mapped, all(r["clean"] for r in results), **{kind: results})
+    if kind == "epics" and (problems := tree["folder_problems"][folder.name]):
+        result.update(problems=problems, clean=False)
     return result, bool(results), mapped
 
 
@@ -2221,9 +2232,10 @@ def cmd_mark(args) -> dict:
         "created": created,
         **{k: fm.get(k, "") for k in PLAN_FIELDS},
     }
-    for key in ("baseline_revision", "handoff_id"):
-        if fm.get(key):
-            out[key] = fm[key]
+    if fm.get("baseline_revision"):
+        out["baseline_revision"] = fm["baseline_revision"]
+    if handoff := current_handoff(t, fm):
+        out["handoff_id"] = handoff
     return out
 
 
@@ -2442,7 +2454,7 @@ def cmd_mirror(args) -> dict:
         if isinstance(name, bool) or not isinstance(name, (int, str)) or name == "":
             raise TicketError(f"item {n}: give a ref, or the tracker_id of a ticket that already carries it")
         values = _mirror_values(item, where)
-        hit = miss = container = None
+        miss = container = None
         for tree in trees:
             try:
                 if "ref" in item and tree is not trees[0] and str(name).strip().isdigit():
@@ -2453,28 +2465,32 @@ def cmd_mirror(args) -> dict:
                 miss = miss or e
                 container = container or container_named(tree, str(name), "ref" in item)
                 continue
-            hit = (t, tree)
             break
-        if hit is None:
+        else:
             if container:
                 # A container's file is Sofia's to edit; the row shows what the tracker says against it.
                 containers.append({"ref": name, **container, "tracker_status": item.get("tracker_status", "")})
             else:
                 unmatched.append({"ref": name, "error": str(miss)})
             continue
-        if id(hit[0]) in seen:
-            raise TicketError(f"{where}: {ref_name(*hit)} is named twice")
-        seen.add(id(hit[0]))
+        if id(t) in seen:
+            raise TicketError(f"{where}: {ref_name(t, tree)} is named twice")
+        seen.add(id(t))
         if "ref" not in item:
             values.pop("tracker_id")  # This is the lookup key, not a new binding.
         if "tracker_status" in values:
-            values["tracker_status"] = readback_state(hit[0], values["tracker_status"])
-            if item["tracker_status"] == "review" and shared_review_column():
+            state = values["tracker_status"] = readback_state(t, values["tracker_status"])
+            reopened = item["tracker_status"] == "reopened" or (
+                state == "in-progress" and t["tracker_status"] in ("done", "dropped")
+            )
+            if reopened and t.get("handoff_id") and shared_review_column():
+                values.update(reopen_id=quoted(uuid4().hex), handoff_id="")
+            elif item["tracker_status"] == "review" and shared_review_column():
                 handoff = item.get("handoff_id")
-                if handoff != hit[0].get("handoff_id"):
+                if handoff != t.get("handoff_id"):
                     raise TicketError(f"{where}: handoff_id does not match this build; verify review again")
                 values["handoff_id"] = quoted(handoff) if handoff else ""
-        work.append((*hit, values))
+        work.append((t, tree, values))
     undo, mirrored = {}, []
     try:
         for t, tree, values in work:
@@ -3011,7 +3027,8 @@ changed fields: `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}), 
 An empty string removes a field. The build's `status` stays local.
 For a shared column, capture the `handoff_id` from `mark` or `find` before verifying review.
 Include that ID with `tracker_status: review`. A stale or missing ID cannot confirm a tagged build.
-Send `reopened` for a verified return to work. It stores `in-progress` and resets the review.
+Send `reopened` for a verified return to work. This stores `in-progress` and invalidates the old ID.
+Read the fresh ID from `find` before verifying the next handoff.
 
 `after` replaces the full list. Use numbers for sibling IDs and strings for tracker IDs or other
 references. Omit it if the same tickets are prerequisites.

@@ -1963,6 +1963,31 @@ covers = ["R2", "R3"]
         self.assertEqual(self.mirror([dict(reopened, tracker_status="in-progress")]).returncode, 0)
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
 
+    def test_reopen_revokes_a_delayed_review_before_another_build_starts(self):
+        self.share_review_column()
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="in-progress"))
+        args = ("--receipt-only", str(self.epic), "1")
+        self.mark(*args, "in-progress")
+        built = self.mark(*args, "built")
+        review = dict(tracker_id="OPS-8", tracker_status="review", handoff_id=built["handoff_id"])
+        proof = Path(built["plan"]).read_bytes()
+        self.assertEqual(self.mirror([review]).returncode, 0)
+        for states in (("reopened",), ("done", "in-progress")):
+            for state in states:
+                self.assertEqual(self.mirror([dict(tracker_id="OPS-8", tracker_status=state)]).returncode, 0)
+            self.assertEqual(Path(built["plan"]).read_bytes(), proof)
+            rejected = self.mirror([review])
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("handoff_id", rejected.stderr)
+            self.assertEqual(self.next("--synced")["ready_to_start"], [])
+            fresh = json.loads(run("find", str(self.epic), "1").stdout)["handoff_id"]
+            self.assertNotEqual(fresh, review["handoff_id"])
+            self.assertEqual(self.mark(*args, "built")["handoff_id"], fresh)
+            review["handoff_id"] = fresh
+            self.assertEqual(self.mirror([review]).returncode, 0)
+            self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+
     def test_shared_column_pending_start_cannot_reuse_a_previous_builds_review(self):
         self.share_review_column()
         self.breakdown_epic()
@@ -3732,6 +3757,12 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(tr["uncovered_ids"], [])
         self.assertEqual(tr["unmapped_okrs"], [])
         self.assertEqual(len(tr["epics"]), 2)
+
+        self.add("orphan-result.md", plan(42, "built"), init)
+        orphan = self.ok(run("trace", str(init)))
+        self.assertFalse(orphan["clean"])
+        self.assertIn("orphan-result.md", orphan["problems"][0])
+        self.assertEqual(orphan["epics"], tr["epics"])
 
         # Legacy v7.0/v7.1 compatibility: R1/R2 + GWT story without okrs/invariants/context works cleanly.
         legacy_epic = self.make_container(

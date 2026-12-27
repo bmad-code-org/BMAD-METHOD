@@ -207,7 +207,11 @@ On tracker stores, `tickets.py mark --receipt-only` records the build under the 
 
 On a tracker, mirrored status and assignment take precedence over an older local result. Switching to `repo` restores local status and assignment without erasing the binding.
 
-If review shares the active column, `mark` gives each completed build a local `handoff_id`. Capture that ID from `mark` or `find` before checking the tracker. Send it with the verified `review` to `mirror`. If another build has replaced it, the stale update fails without writing. An active refresh preserves review only for the matching build. If history confirms a return to work between reads, send `tracker_status: reopened` to `mirror` or `reconcile`. This means `in-progress` even if the column still looks the same. Reopens and rebuilds hold dependents until a fresh handoff.
+If review shares the active column, capture the local `handoff_id` from `mark` or `find` before checking the tracker. Send it with the verified `review` to `mirror`. An ordinary active refresh preserves a confirmed review for the same build.
+
+When history shows work resumed between reads, send `tracker_status: reopened` to `mirror` or `reconcile`, even if the column looks unchanged. Mirroring a reopen invalidates the previous ID without editing the result. After a reopen or rebuild, use the fresh ID from `find` or `mark` to verify the next handoff. A stale confirmation fails without writing, and dependents stay on hold.
+
+Before switching to an older CLI, pause dispatch and verify all pending tracker handoffs. Older versions can release work based on a previous review.
 
 ## What Is Ready
 
@@ -257,7 +261,7 @@ For document links, read `sources:` and `companions:` from the container ticket.
 
 A clean trace confirms that the recognized links and citations line up. Read the test outcomes before accepting work. A result can cite an ID even when its test failed.
 
-A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`, even when it occupies the eventual result path. A `built` or `done` result with an empty or comment-only body fails the check, including at a legacy `-plan.md` path. Look for `empty_result` in `plan_coverage`. An unlinked result or invalid plan status appears in `problems` and prevents a clean trace. Starting or blocking work can leave a status stub.
+A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`, even when it occupies the eventual result path. A `built` or `done` result with an empty or comment-only body fails the check, including at a legacy `-plan.md` path. Look for `empty_result` in `plan_coverage`. An unlinked result or invalid plan status appears in its folder’s `problems` and prevents a clean trace, including when the result sits directly under an initiative. Starting or blocking work can leave a status stub.
 
 If `trace` finds no declarations in a container that needs them, it flags `unchecked_spec`. Check the team's actual requirements against the children, including promises with no story. The command checks local paths and lists external links under `unchecked_context` for you or your configured tools to verify. Either condition prevents a clean trace.
 
