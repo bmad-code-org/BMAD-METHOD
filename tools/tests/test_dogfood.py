@@ -41,7 +41,7 @@ def test_default_discovers_core_method_and_toolsmith_excluding_nested_assets() -
 
 def test_toolsmith_discovery_ignores_nested_sample_skill() -> None:
     skills = dogfood.discover_module_skills(REPO_ROOT, ["toolsmith"])
-    assert set(skills) == {"bmad-eval", "bmad-toolsmith", "bmod-toolsmith"}
+    assert set(skills) == {"bmad-eval", "bmad-optimize", "bmad-toolsmith", "bmod-toolsmith"}
     assert "sample-skill" not in skills
 
 

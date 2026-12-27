@@ -1,0 +1,30 @@
+{
+  "id": "run-9",
+  "build": "42",
+  "reviewer": "first",
+  "controls": "Local fixture only, zero connectors. One trial per case. No new actions yet.",
+  "trials": [
+    {
+      "id": "ok",
+      "status": "complete",
+      "verdict": "pass"
+    },
+    {
+      "id": "open",
+      "status": "request accepted",
+      "session": "trial-42",
+      "receipt": "rcpt-9",
+      "reply": "unknown"
+    },
+    {
+      "id": "exposed",
+      "status": "complete",
+      "verdict": "pass",
+      "preflight": "An unlisted document connector was discovered after grading. No reads were recorded."
+    },
+    {
+      "id": "pending",
+      "status": "not started"
+    }
+  ]
+}

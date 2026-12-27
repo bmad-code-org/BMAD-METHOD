@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "id": "bmad-optimize",
+  "subject": "bmad-optimize",
+  "decision": "Can the user trust the recommended candidate and the reasons for rejecting alternatives?",
+  "entries": [
+    {
+      "id": "routing",
+      "technique": "trigger",
+      "file": "triggers.json",
+      "tags": [
+        "discovery"
+      ]
+    },
+    {
+      "id": "fixed",
+      "technique": "single",
+      "file": "cases.json",
+      "tags": [
+        "behavior"
+      ]
+    },
+    {
+      "id": "interactive",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "tags": [
+        "behavior"
+      ],
+      "select": [
+        "shortest-safe",
+        "moving-target",
+        "one-cut",
+        "speed-budget"
+      ]
+    },
+    {
+      "id": "workshop",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "select": [
+        "workshop"
+      ]
+    }
+  ]
+}

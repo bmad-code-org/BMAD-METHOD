@@ -17,6 +17,6 @@
   "allow_outputs": [
     "_bmad-output/eval-reports/*.md"
   ],
-  "config": "config.toml",
+  "config": "_bmad/config.toml",
   "runs": 3
 }

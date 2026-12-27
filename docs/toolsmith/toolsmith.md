@@ -1,17 +1,55 @@
 ---
-title: 'Toolsmith'
-description: 'Build your own BMad skills, agents, document templates, and shareable modules with Smithy (bmad-toolsmith) and verify them with bmad-eval.'
+title: 'BMad Toolsmith'
+description: 'Build skills that guide a whole session, resume from a draft or work together. Test real conversations with simulated users and measure which changes help.'
 sidebar:
   order: 1
 ---
 
-Toolsmith is the BMad module for building your own skills, agents, document templates, and shareable modules. **Smithy, the Toolsmith** (`bmad-toolsmith`), helps you turn any repeatable workflow or domain expertise into a working tool through conversation, and `bmad-eval` measures whether it actually works. You are not limited to software engineering: anything you can explain as a repeatable job can become a skill.
+A skill can do one thing well and take three sessions to do it.
 
-A skill is a folder with a `SKILL.md` file. Your AI tool reads the short description at the top of that file to decide when to load the skill, and then follows the instructions inside. Everything Smithy builds uses the open Agent Skills format, so it works across compatible AI coding tools. Real modules such as [Founder](../founder/founder.md) and [Creative](../creative/creative.md) are built on the exact same module structure.
+![Smithy tries a prototype with two simulated users in his workshop.](/img/toolsmith/workshop.webp)
+
+**BMad Toolsmith** helps you build, test and improve skills that guide a whole conversation, pick up where you left off tomorrow or work together as part of a larger system. It works in any field. BMad Method is optional.
+
+Spend a quiet afternoon above Saturn with [Holodeck Simulator](built-with-toolsmith.md#holodeck-simulator) or direct a train that scatters stars with [Blender Cinematographer](built-with-toolsmith.md#blender-cinematographer). Both projects share how they built and tested their skills with Smithy.
+
+## You can test every step and still miss the problem
+
+Take [BMad Method's product manager](../plan/write-a-prd.md). You start with a rough idea for a ticketing app. Halfway through the interview, you decide ticket transfers can wait until the second release. You resume from the saved draft the next day. When the [architect](../plan/design-ux-and-architecture.md) starts designing the first release, are ticket transfers back in scope?
+
+You could split that workflow into a dozen tiny skills and have a skill builder generate a hundred passing tests. If every test of the architect starts with a brief that puts ticket transfers in the second release, **the test writer just did the handoff.**
+
+For a one-shot task like converting a spreadsheet to JSON, [Single Evals](bmad-eval.md#single-evals) can check the result precisely. [Trigger Evals](bmad-eval.md#trigger-evals) tell you which skill answers when several are installed. For the planning workflow, you need to know whether you'll have to argue the same decision all over again tomorrow.
+
+## Send in the ghosts
+
+In [Ghost Evals](ghost-evals.md), simulated users drive fresh, interactive sessions. They respond to what the agent actually says, change their minds and challenge assumptions. Ask Smithy to follow a decision all the way through.
+
+```text wrap
+Smithy, send in the ghosts. Have a venue manager ask for a ticketing app, then defer ticket transfers to the second release midway through planning. Resume in a fresh chat from the saved draft. Give the architect the finished plan without any hints. Show me where the decision held up or got lost.
+```
+
+[BMad Optimize](bmad-optimize.md) then tries changes on copies and compares the results. Did the decision survive the handoff? Did the fix make every other user sit through six more questions? You get the conversations, the work each version produced and a recommendation you can check for yourself.
+
+What if the manager never mentions a critical requirement? See [how two planners handle the same interview](ghost-evals.md#send-in-the-ghosts) when the manager knows something they need to ask about.
+
+[Install Toolsmith](install-toolsmith.md) and [meet Smithy](meet-smithy.md), or [try an experiment](recipes.md) on a skill you already use.
+
+## From an idea to a tested skill
+
+**Analyze → Plan → Build → Test → Optimize.** Smithy handles the first three stages and can bring in Eval and Optimize. Bring a prompt you keep retyping, a skill you already use or a conversation where you had to step in.
+
+| Stage | What you might ask | Who helps |
+| --- | --- | --- |
+| Analyze | “What do I keep correcting in my planning sessions? Has someone already built a good solution?” | **Smithy** (`bmad-toolsmith`) looks for patterns and researches existing work. |
+| Plan | “How should this work for a first-time organizer and an experienced venue manager?” | Smithy helps you decide what the skill should ask, discover and deliver. |
+| Build | “Turn that into a reusable planning skill for my team.” | Smithy builds a working draft and tries it on a realistic task. |
+| Test | “Would it uncover a requirement the organizer forgot to mention?” | [BMad Eval](bmad-eval.md) (`bmad-eval`) runs the conversations and shows what made it into the plan. |
+| Optimize | “Can we catch more missing requirements without making every interview longer?” | [BMad Optimize](bmad-optimize.md) (`bmad-optimize`) compares changes on copies and shows the evidence and proposed edits. |
 
 ## What You Can Build
 
-Toolsmith builds four kinds of tools, from personal assistants to team-wide modules:
+Smithy builds skills in the open Agent Skills format. Each skill has a `SKILL.md` file that tells compatible AI tools when to use it and how to do the work.
 
 - Personal companions with memory that remember your history, goals, and preferences across sessions rather than starting from scratch every chat (see [Agents with Memory](agents-with-memory.md)).
 - Domain specialists focused on fields such as legal review, finance, operations, teaching, writing, or software engineering.
@@ -24,86 +62,53 @@ Toolsmith builds four kinds of tools, from personal assistants to team-wide modu
 | **Creative** | A writing partner that tracks your characters and arcs, a tabletop game master who remembers every NPC, a songwriting collaborator |
 | **Business** | A marketing brief writer in your brand voice, a contract reviewer against your legal checklist, a month-end close runbook, an executive coach |
 | **Software** | A code coach, an architecture diagram reviewer, a release-notes generator from merged pull requests |
-| **Any domain** | Any repeatable job where you keep retyping the same rules, format, or corrections |
 
-## Capture Work You Already Do
-
-For an existing installation, ask [Eval Runner](bmad-eval.md) whether an override is working before changing skill source. Ask `bmad-customize` to apply a chosen setting.
-
-Any job you do with an AI tool more than once can become a skill, without needing to study skill file formats first. Describe what you want in plain English and Smithy asks only for what is missing.
-
-If you are not sure how to describe the job, Smithy can also read your recent session logs, spot the requests you keep making and the corrections you keep giving, and propose a skill that already bakes those lessons in. See [From Session Logs](approaches.md#from-session-logs).
+If you're unsure where to start, ask Smithy to [look through your session logs](approaches.md#from-session-logs) for instructions and corrections you keep repeating.
 
 ## Built for Teams and Sharing
 
-When a skill needs to work for a whole team rather than just one person, Toolsmith helps you build it to last:
+A team using **BMad Method** for software delivery might ask Smithy to [build a release notes skill](build-your-first-skill.md) from its editorial guidelines. With Toolsmith, the team can test it on past releases and share it across projects.
 
 - Let teams tailor output paths, rules, or templates in their own project without forking your skill. See [Make a Skill Customizable](make-a-skill-customizable.md).
 - Package one skill or several as a BMad module so `bmad` sets it up, recommends it, and checks its Git source for updates. See [Modules and Registration](modules.md).
 - Validate skills and modules before sharing so broken paths, bad metadata, or missing records are caught early. See [Work on an Existing Skill](modes.md).
-- Measure whether a skill actually beats the bare model on real tasks and fires on the right user prompts. See [Eval Runner](bmad-eval.md).
+- Ask [BMad Eval](bmad-eval.md) to check whether a team setting changes behavior before editing the skill. Use `bmad-customize` to apply the setting.
 
 ## Install Toolsmith
 
-If you have not installed BMad yet, start with [How to Install BMad](../start/install-bmad.md). Then add Toolsmith from your project folder:
+[Install Core Tools and all three Toolsmith skills](install-toolsmith.md), then ask `bmad` to set up the module. **Upgrading from the CLI?** [Finish interrupted runs and preserve their evidence](install-toolsmith.md#upgrading-an-existing-installation) before replacing the old runner.
 
-```bash
-npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'
-```
+## Start with one skill
 
-This installs both Smithy (`bmad-toolsmith`) and the eval runner (`bmad-eval`). Open your AI tool and ask the `bmad` skill to run `bmad setup toolsmith`.
+Have a skill, agent, prompt or workflow already? Ask [BMad Eval](bmad-eval.md) to test it directly. If you know what to improve, ask [BMad Optimize](bmad-optimize.md) to try a bounded experiment. Optimize uses Eval for measurement.
 
 ## Talk to Smithy
 
-Call Smithy with `/bmad-toolsmith` in tools that support slash commands (such as Claude Code), or speak to him directly in plain English in any tool. You do not need to memorize commands, shapes, or modes ahead of time. Ask `"Smithy, what can you help me with?"` anytime for a short overview.
+[Meet Smithy](meet-smithy.md) or start with `/bmad-toolsmith` where slash commands are supported. Describe what you do today, who needs it and where it goes wrong. A rough idea is enough.
 
-:::note[Ways to start]
-```text
-/bmad-toolsmith Build a skill that turns merged pull requests since the last tag into customer-facing release notes.
+```text wrap
+Smithy, look through my chats in this project from the last two weeks. Find the instructions I keep repeating and the places I keep correcting you. Suggest one skill worth building.
 ```
-
-```text
-Hey Smithy, look at my recent sessions and propose a skill for the review checks I keep asking for.
-```
-
-```text
-Hey Smithy, review my custom skill at skills/acme-release-notes and tell me what to tighten up.
-```
-:::
 
 ## How Smithy Builds a Skill
 
-Every new skill follows the same five-stage path on both the coached path and the fast path.
-
-![How Smithy builds a skill](/diagrams/toolsmith-build-path.svg)
-
-Smithy coaches by default: he helps you sharpen the goal, pushes back when an idea is vague, and makes sure the output works for whoever will use it. If you tell him you are in a hurry or ask him to work on his own, he switches to the fast path, confirming one plan up front and listing his judgment calls at the end.
-
-1. During discovery, Smithy reads what you already shared and asks only for what is missing, one or two questions at a time.
-2. In the execution plan, Smithy confirms the skill name, purpose, trigger description, shape, registration, approach, and files in chat before writing anything (saving a plan file to his reports folder only for multi-skill module plans so later sessions can resume).
-3. During the build stage, Smithy writes the skill directly and tries it on a real example when you have one.
-4. During verification, Smithy runs deterministic validators and a lean craft check over what he wrote, fixes clear defects, and asks before applying any change that alters behavior or tone.
-5. At hand-off, Smithy validates the finished skill, offers a review (`low`, `medium`, or `high`) or a `bmad-eval` conversation, and tells you where the files live and what to try first.
+Smithy checks what already exists, reads relevant sources and proposes the simplest design that fits. He tries a working draft on a realistic task, fixes observed problems and retests. [Follow a touring cinema's first draft](meet-smithy.md#try-the-handoff) or [build your first skill](build-your-first-skill.md).
 
 ## Tailoring Smithy
 
-To change where Smithy writes new skills, where review reports and build plans land, his default review depth (`workflow.review`) or cross-model reviewer (`workflow.review_model`), or to give him your team's standing skill-authoring rules, invoke `bmad-customize` and describe what you want changed for `bmad-toolsmith`.
+Say “use local sources only” or “draft only, skip trials” for one build. To make a preference stick, ask `bmad-customize` to set `workflow.research` to `local only` or `workflow.testing` to `offer only` for `bmad-toolsmith`. [Eval settings](../reference/eval-format.md#project-settings) control where sessions run and which models to use.
+
+You can also customize output locations, review depth (`workflow.review`), reviewer (`workflow.review_model`) and standing authoring rules.
 
 ## In This Section
 
-| Page | Read it when you want to |
+| I want to | Start here |
 | --- | --- |
-| [Build Your First Skill](build-your-first-skill.md) | Walk through building one skill and growing it into a module |
-| [Ways to Build a Skill](approaches.md) | Choose between lean builds, scaffolding, eval-driven loops, or mining session logs |
-| [Shapes of a Skill](shapes.md) | See the kinds of skills, agents, document templates, and rendered workflows Smithy can build |
-| [Work on an Existing Skill](modes.md) | Edit, convert, review, cut, package, or validate a skill |
-| [Write a Good Skill](write-a-good-skill.md) | Learn the authoring standard Smithy writes to and reviews against |
-| [Subagent Patterns](subagent-patterns.md) | Spread heavy skill work across parallel subagents |
-| [Make a Skill Customizable](make-a-skill-customizable.md) | Let teams adapt your skill without forking it |
-| [Agents with Memory](agents-with-memory.md) | Build an agent that keeps persistent memory between sessions |
-| [Modules and Registration](modules.md) | Decide how skills register and organize inside BMad modules |
-| [Distribute Your Module](distribute-your-module.md) | Publish a module from a Git repository for others to install |
-| [Migrate an Old Module](migrate-an-old-module.md) | Bring an older `module.yaml` module to the current format |
-| [Eval Runner](bmad-eval.md) | Measure quality, baseline lift, and trigger accuracy with `bmad-eval` |
+| Explore real skills and the tests behind them | [Built with Toolsmith](built-with-toolsmith.md) |
+| Build something people will find and use | [Ways to build](approaches.md), [skill shapes](shapes.md) and [module registration](modules.md) |
+| Improve a skill I already have | [Existing skills](modes.md) and [experiments to try](recipes.md) |
+| Test a conversation across models | [Design a gauntlet](gauntlets.md) and [interpret the results](grading.md) |
+| Make a skill smaller or more reliable | [Ablation](ablation.md) and [hill climbing](hill-climbing.md) |
+| See the tradeoffs in a real comparison | [How Toolsmith tested itself](case-study.md) |
 
-For exact file schemas, see [Module Files](../reference/module-files.md) and [Eval Format](../reference/eval-format.md).
+For file formats, see [Module Files](../reference/module-files.md) and [Eval Format](../reference/eval-format.md).

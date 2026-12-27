@@ -2,13 +2,13 @@
 code = "toolsmith"
 version = "7.3.1-next"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
-skills = ["bmad-toolsmith", "bmad-eval"]
-required_skills = [{ skill = "bmad", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+skills = ["bmad-toolsmith", "bmad-eval", "bmad-optimize"]
+required_skills = [{ skill = "bmad", version = "7.3.1", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
 pre_install_message = ""
-post_install_message = """Toolsmith is installed.
-Ask Smithy to build or refine a skill, agent, coached document template or BMod. Ask bmad-eval to compare an override with your team defaults or measure a skill on real requests."""
+post_install_message = """BMad Toolsmith is installed.
+Give Smithy a task you keep repeating. Ask BMad Eval to send in the ghosts or BMad Optimize to try a change and measure what improves."""
 tour_highlights = [
-  { skills = ["bmad-toolsmith"], text = "**Build and review** skills, agents and BMods. Start with a task and who needs the result." },
-  { skills = ["bmad-toolsmith"], text = "**Personal memory** can carry decisions across sessions with owner consent and separate scheduled tasks." },
-  { skills = ["bmad-eval"], text = "**Test skills and overrides** with paired trials, routing tests and evidence you can inspect." },
+  { skills = ["bmad-toolsmith"], text = "**Teach your agents how you work.** Show Smithy a task you do often and turn it into a skill you can share." },
+  { skills = ["bmad-eval"], text = "**Send in the ghosts.** See where simulated users get stuck in live conversations, then compare revisions on the same scenarios." },
+  { skills = ["bmad-optimize"], text = "**Improve by experiment.** Try smaller or better instructions in a copy. Review the evidence before adopting a change." },
 ]

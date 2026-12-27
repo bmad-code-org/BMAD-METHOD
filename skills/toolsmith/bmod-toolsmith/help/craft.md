@@ -22,7 +22,7 @@ related: [toolsmith/shapes, toolsmith/modes-and-approaches, bmad-eval/evals]
 
 ## Scripts vs. prose
 
-Let the model choose native tools for routine work. Supply an inline command when exact flags matter. Check existing tools before bundling code for reliable state changes, exact transforms or recurring work at scale. A useful one-off helper can stay temporary.
+The model can choose native tools or write temporary code for the input at hand. Supply an inline command when exact flags matter. Before shipping a helper, ask what would fail without it. When reviewing one, trace other callers and test the simpler approach if the tradeoff is unclear.
 
 When a skill script reads or writes YAML frontmatter, copy Toolsmith's `frontmatter-template.py` into `scripts/frontmatter.py` unchanged and import sibling `frontmatter`. Run skill scripts via `uv run "{skill-root}/scripts/<name>.py"` and runtime scripts via `uv run "{project-root}/_bmad/scripts/<name>.py"`; never bare `scripts/` or `python3`.
 

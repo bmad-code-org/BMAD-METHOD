@@ -2,7 +2,7 @@
 title: 'Distribute Your Module'
 description: 'Publish a module from a Git repository so others can install it with the Skills CLI, set it up with bmad, and receive updates.'
 sidebar:
-  order: 11
+  order: 27
 ---
 
 Use Smithy's package mode and a Git repository to publish a module that anyone can add with `npx skills add`. There is no separate build step or required publishing portal.

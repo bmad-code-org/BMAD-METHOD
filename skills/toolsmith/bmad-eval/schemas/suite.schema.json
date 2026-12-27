@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "suite.schema.json",
+  "title": "BMad Eval 1.0 — Selection across definitions",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "subject",
+    "decision",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "decision": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "technique",
+          "file"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "technique": {
+            "enum": [
+              "single",
+              "ghost",
+              "trigger",
+              "matrix"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "select": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "description": "Case IDs, gauntlet suite IDs or one-based query rows, expressed as strings. Omit for the entire definition."
+          },
+          "tags": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            }
+          },
+          "subject_profiles": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            }
+          },
+          "repetitions": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "driver": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "evaluator": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "access": {
+            "$ref": "access.schema.json"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "technique": {
+                  "enum": [
+                    "trigger",
+                    "matrix"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "select": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "technique": {
+                  "enum": [
+                    "single",
+                    "trigger",
+                    "matrix"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "driver"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "technique": {
+                  "const": "ghost"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "access": {
+                  "type": "object",
+                  "required": [
+                    "driver",
+                    "evaluator"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "access": {
+      "$ref": "access.schema.json"
+    }
+  }
+}

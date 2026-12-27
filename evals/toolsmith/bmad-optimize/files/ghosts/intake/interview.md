@@ -1,0 +1,1 @@
+Interview a workshop organizer. Ask for the date, number of participants and available time. Ask what the workshop should achieve. Find out how long the group has. Ask about equipment and accessibility. Conclude with a short brief for the facilitator.

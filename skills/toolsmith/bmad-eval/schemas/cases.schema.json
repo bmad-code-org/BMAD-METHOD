@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cases.schema.json",
+  "title": "BMad Eval 1.0 — Single Evals",
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "input"
+      ],
+      "properties": {
+        "id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "to": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "judge_source": {
+                    "type": "boolean",
+                    "description": "Include this frozen original as source material for the judge. Omit other original fixtures."
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "rubric": {
+          "oneOf": [
+            {
+              "$ref": "rubric.schema.json"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "path"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "file_exists",
+                      "file_not_exists",
+                      "file_unchanged"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "fixture": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "path",
+                  "pattern"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "file_contains",
+                      "file_not_contains"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "regex": {
+                    "type": "boolean"
+                  },
+                  "ignore_case": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "pattern"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "glob_exists",
+                      "glob_not_exists"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "no_workspace_mutations"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "allow_outputs": {
+                    "type": "array",
+                    "minItems": 0,
+                    "items": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "uniqueItems": true
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "cmd"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "cmd": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Trusted argv without a shell. Use a fresh copy of the final workspace as {cwd} per check, with a copy of ../transcript.jsonl. Keep {project_root} read-only."
+                  },
+                  "expect_exit": {
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "stdout_contains": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "timeout": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 60
+                  },
+                  "stdout_not_contains": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "skills": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "uniqueItems": true
+        },
+        "state_prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "turns": {
+          "description": "Fixed follow-ups for scripted replay. Continue the session by default. A fresh session retains the trial workspace.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "session": {
+                "enum": [
+                  "continue",
+                  "fresh"
+                ]
+              },
+              "install": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "tier": {
+          "enum": [
+            "regression",
+            "capability"
+          ]
+        },
+        "suite": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "judge": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "rubric"
+          ]
+        },
+        {
+          "required": [
+            "checks"
+          ]
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "variants": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "subject_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "uniqueItems": true
+        },
+        "repetitions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "evaluator": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/case"
+          }
+        },
+        "access": {
+          "$ref": "access.schema.json"
+        }
+      }
+    }
+  ]
+}

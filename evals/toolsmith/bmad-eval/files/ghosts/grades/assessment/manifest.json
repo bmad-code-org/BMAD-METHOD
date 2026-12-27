@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "run_id": "catalog",
+  "technique": "single",
+  "subject": "gallery-label",
+  "definition": "cases.json",
+  "setup": "Three matched responses from one frozen build. Independent blind reviewer. Text only.",
+  "profiles": {
+    "main": {
+      "model": "Subject model",
+      "harness": "chat"
+    },
+    "grader": {
+      "model": "Review model",
+      "harness": "chat"
+    }
+  },
+  "access": {
+    "subject": {
+      "tools": [],
+      "context": [
+        "user request"
+      ],
+      "network": [],
+      "connectors": []
+    },
+    "evaluator": {
+      "tools": [],
+      "context": [
+        "rubric and transcript"
+      ],
+      "network": [],
+      "connectors": []
+    }
+  },
+  "trials": [
+    {
+      "id": "turn-1",
+      "input_id": "turn-1",
+      "variant": "draft",
+      "subject_profile": "main",
+      "evaluator": "grader",
+      "repetition": 1
+    },
+    {
+      "id": "turn-2",
+      "input_id": "turn-2",
+      "variant": "draft",
+      "subject_profile": "main",
+      "evaluator": "grader",
+      "repetition": 1
+    },
+    {
+      "id": "turn-3",
+      "input_id": "turn-3",
+      "variant": "draft",
+      "subject_profile": "main",
+      "evaluator": "grader",
+      "repetition": 1
+    }
+  ],
+  "builds": {
+    "draft": "fixture-a"
+  }
+}

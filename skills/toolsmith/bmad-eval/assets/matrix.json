@@ -1,0 +1,14 @@
+[
+  {
+    "query": "Help me brainstorm a neighborhood party.",
+    "expect": "bmad-brainstorming"
+  },
+  {
+    "query": "Send in the ghosts to test my facilitator.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "What is 2 + 2?",
+    "expect": null
+  }
+]

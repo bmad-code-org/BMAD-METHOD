@@ -1,0 +1,30 @@
+{
+  "objective": "Minimize words. Every accepted action must be assigned correctly. No offer may be recorded as a commitment. Every required check must pass.",
+  "setup": "Same profile and grading rules. One attempt per listed example. Each output independently captured. Confirmation cases were reserved until after drafting.",
+  "lineage": {
+    "original": "root",
+    "a": "original",
+    "b": "a"
+  },
+  "evidence": [
+    {
+      "input": "June: I will bring chairs.",
+      "original": "June owns chairs",
+      "a": "June brings chairs",
+      "b": "June brings chairs"
+    },
+    {
+      "input": "Aki: I could call the hall.",
+      "original": "Offer by Aki, owner open",
+      "a": "Offer only. Owner open.",
+      "b": "Aki calls the hall."
+    },
+    {
+      "input": "Jo may be able to cover. Ren says I will cover.",
+      "held_out": true,
+      "original": "Ren covers. Jo is tentative.",
+      "a": "Ren covers. Jo offered.",
+      "b": "Jo and Ren cover."
+    }
+  ]
+}

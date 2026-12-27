@@ -13,7 +13,10 @@ related: [toolsmith/shapes, core-tools/modules]
 |---|---|---|
 | **Single-skill module (default)** | One standalone skill registered in a BMad project. | Setup questions, `bmad` Help routing, update checks, and dependency resolution. |
 | **Member of existing module** | Expanding an existing or custom module. | Shared module namespace, setup questions, routing, and agent roster. |
-| **Plain skill (unregistered)** | Project has no BMad install, or user explicitly opts out. | Runs standalone, invisible to `bmad` Help, setup, and update checks. |
+| **New multi-skill module** | Several related skills ship together. | One setup for shared settings, guidance on which skill to use and a roster for agents. |
+| **Plain skill (unregistered)** | Standalone use outside BMad or you prefer to skip registration. | Runs in your host without BMad Help, setup, or update checks. |
+
+Tell Smithy who will use the skill and what they might ask for. He recommends a fit and shows how BMad Help could guide a newcomer to the right skill.
 
 ## Naming & prefixes
 

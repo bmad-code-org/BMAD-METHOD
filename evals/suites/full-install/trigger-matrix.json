@@ -331,6 +331,38 @@
     "expect": "bmad-eval"
   },
   {
+    "query": "send in the ghosts",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Does 'send in the ghosts' trigger the right skill? Check it against the whole install for routing collisions.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Compare both versions of my intake workflow. Have a new customer answer each question based on what the agent actually asks.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Compare both versions of my intake workflow. Replay the exact customer messages in cases.json in the same order each time.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Edit my intake workflow's SKILL.md so it skips questions the customer already answered.",
+    "expect": "bmad-toolsmith"
+  },
+  {
+    "query": "Try my brainstorming facilitator on two models. Play a shy organizer in each session and see if the final notes still respect their veto on icebreakers.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Help me brainstorm a neighborhood party for shy people. No icebreakers, please.",
+    "expect": "bmad-brainstorming"
+  },
+  {
+    "query": "Revisit the last GhostEvals report. Show me the turns and files that explain why the novice did worse. Don't start any new sessions.",
+    "expect": "bmad-eval"
+  },
+  {
     "query": "change the PRD template so it asks about compliance",
     "expect": "bmad-customize"
   },
@@ -539,5 +571,73 @@
   {
     "query": "Use bmad-facilitate to help me fill in this handoff using the installed template.",
     "expect": "bmad-facilitate"
+  },
+  {
+    "query": "I keep fixing volunteer shift notes. Can you turn these examples into a reusable skill?",
+    "expect": "bmad-toolsmith"
+  },
+  {
+    "query": "Implement the agreed change to this agent's instructions. Keep the current tests as they are.",
+    "expect": "bmad-toolsmith"
+  },
+  {
+    "query": "Smithy, review this skill for unnecessary steps and leave me a report. No edits.",
+    "expect": "bmad-toolsmith"
+  },
+  {
+    "query": "Test my event helper. I'm unsure what to check first.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Design a suite for this customer support prompt. I care about fixed answers and how it handles a caller changing their mind.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Compare the saved traces of these two interview agents. Regrade what happened without starting new chats.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "How do I keep our live test users from seeing my team's connected files? Help me set up the evaluation rooms.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Measure which of our installed skills answers each request in this trigger matrix. Leave all descriptions alone.",
+    "expect": "bmad-eval"
+  },
+  {
+    "query": "Hill climb my coached interview prompt for two rounds. Keep the best version in a copy.",
+    "expect": "bmad-optimize"
+  },
+  {
+    "query": "Use ablation to find the shortest reliable instructions for my handoff agent.",
+    "expect": "bmad-optimize"
+  },
+  {
+    "query": "Tune my release-notes skill's triggers until false positives go down without losing valid requests. Try two variants.",
+    "expect": "bmad-optimize"
+  },
+  {
+    "query": "The ghost tests show users repeating themselves. Try fixes, remeasure each one, and show me the best patch.",
+    "expect": "bmad-optimize"
+  },
+  {
+    "query": "Find the cheapest version of this agent that keeps every required behavior. Stop after two stalled rounds.",
+    "expect": "bmad-optimize"
+  },
+  {
+    "query": "Run the trigger optimization loop on skills/release-notes and tell me the hit rate.",
+    "expect": "bmad-optimize"
+  },
+  {
+    "query": "Please optimize this SQL query and explain why it's slow.",
+    "expect": null
+  },
+  {
+    "query": "Our café needs a volunteer for closing time. Write a short call for help.",
+    "expect": null
+  },
+  {
+    "query": "bmad-eval, send in the ghosts.",
+    "expect": "bmad-eval"
   }
 ]

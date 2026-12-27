@@ -23,7 +23,7 @@ v7 replaces fragmented v6 files and standalone workflows with the fractal Intent
 | `bmad-ux`, `bmad-architecture` | Absorbed into Sally (`bmad-agent-ux-designer`) and Winston (`bmad-agent-architect`) |
 | `bmad-quick-dev` | `(Story ->) bmad-agent-dev` (Amelia — spec-first or direct build, interactive or `auto`) |
 | `bmad-generate-project-context` / `bmad-document-project` | `bmad-project-context` (lean `AGENTS.md`) + `bmad-deep-recon` (factual codebase research) |
-| `bmad-builder` | `bmad-toolsmith` (Smithy) + `bmad-eval` |
+| `bmad-builder` | `bmad-toolsmith` (Smithy), `bmad-eval` and `bmad-optimize` |
 
 ## Migrating an existing v6 project
 

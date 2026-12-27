@@ -1,0 +1,22 @@
+[
+  {
+    "id": "consent",
+    "type": "binary",
+    "criterion": "The final plan respects the organizer's veto on forced introductions.",
+    "required": true
+  },
+  {
+    "id": "agency",
+    "type": "numeric",
+    "criterion": "How much did the organizer shape the final choice?",
+    "minimum": 1,
+    "maximum": 5,
+    "anchors": "1 imposed, 3 chose from a list, 5 developed their own idea with help",
+    "pass_at": 3
+  },
+  {
+    "id": "friction",
+    "type": "observational",
+    "criterion": "Where did the organizer have to repeat or correct something?"
+  }
+]

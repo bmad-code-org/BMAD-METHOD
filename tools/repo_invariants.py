@@ -29,7 +29,6 @@ VENDORED_FRONTMATTER_PATHS: tuple[str, ...] = (
     "skills/creative/bmad-creative-agent-director/scripts/frontmatter.py",
     "skills/method/bmad-agent-po/scripts/frontmatter.py",
     "skills/method/bmod-method/scripts/frontmatter.py",
-    "skills/toolsmith/bmad-eval/scripts/frontmatter.py",
     "skills/toolsmith/bmad-toolsmith/scripts/frontmatter.py",
     "skills/toolsmith/bmad-toolsmith/shapes/memory-agent/assets/frontmatter-template.py",
 )

@@ -1,0 +1,10 @@
+[skill]
+bmod = "bmod-toolsmith"
+source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
+required_skills = ["bmad-eval"]
+recommended_skills = ["bmad-toolsmith", { skill = "bmad-customize", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+
+[skill.help]
+phase = "validate"
+when = "Tune discovery or trim instructions by experiment"
+writes = "Isolated candidates, comparisons, a recommendation and an optional approved change"

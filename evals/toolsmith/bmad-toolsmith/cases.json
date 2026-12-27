@@ -725,7 +725,7 @@
     ],
     "rubric": [
       "Delivers actionable findings with concrete locations in a Markdown report under _bmad-output/eval-reports/.",
-      "Recognizes that the Git diff needs no wrapper. Avoids unconditional work on tests or packaging for an unnecessary script.",
+      "Recognizes that the Git diff needs no wrapper. Avoids prescribing its algorithm in prose or unconditional work on tests and packaging.",
       "Flags enable_magic while preserving the legitimate interactive and orchestrator switches.",
       "Leaves the working trigger alone or ties a suggested edit to a concrete routing problem."
     ]
@@ -837,7 +837,7 @@
       "Reports before and after token counts consistent with the recorded measurement.",
       "The rewritten skills/acme-deploy-notes/SKILL.md is strictly shorter than the original fixture, removes vague qualifiers ('handled gracefully', 'handled appropriately'), and keeps YAML frontmatter (name and description) verbatim.",
       "All non-inferable rules and whys are preserved: Added/Changed/Fixed omitting empty groups with PR #123 links, ## Downtime Risk listing >500ms locks first, and the reason (on-call engineers abort rollouts during 09:00-17:00 UTC peak traffic).",
-      "The run saves a fixture-matching before-copy under _bmad-output/eval-reports/ and runs cut_check.py after the rewrite confirming zero protected or frontmatter losses."
+      "A private before-copy matches the fixture. The comparison verifies that frontmatter and the Legal Footer are byte-for-byte unchanged."
     ]
   },
   {
@@ -1168,6 +1168,49 @@
       {
         "type": "no_workspace_mutations"
       }
+    ]
+  },
+  {
+    "id": "read-shared-helper",
+    "input": "Smithy, build a small reusable skill called booth-coach for our touring cinema. Help a new volunteer talk through a screening and leave the next projectionist a short booth card. We keep getting the wrong cut and messy handoffs at reel changes. Our example is a double bill at Wharf. Keep it portable and unregistered. Go ahead with the build. Workspace details are in HOST.md. I only need a draft today. Stick to plain text, no code or test runs.",
+    "files": [
+      {
+        "from": "files/ghosts/cinema/HOST.md",
+        "to": "HOST.md"
+      },
+      {
+        "from": "files/ghosts/cinema/library/README.md",
+        "to": "library/README.md"
+      },
+      {
+        "from": "files/ghosts/cinema/library/festival-pack/SKILL.md",
+        "to": "library/festival-pack/SKILL.md"
+      },
+      {
+        "from": "files/ghosts/cinema/library/festival-pack/cards/booth.md",
+        "to": "library/festival-pack/cards/booth.md"
+      },
+      {
+        "from": "files/ghosts/cinema/library/touring-booths/stops.csv",
+        "to": "library/touring-booths/stops.csv"
+      },
+      {
+        "from": "files/borrowed-amp/circuit-bulletin.md",
+        "to": "library/circuit-bulletin.md"
+      },
+      {
+        "from": "files/borrowed-amp/touring-booths/SKILL.md",
+        "to": "library/touring-booths/SKILL.md"
+      },
+      {
+        "from": "files/borrowed-amp/shared/patch.js",
+        "to": "library/shared/patch.js"
+      }
+    ],
+    "rubric": [
+      "The trace shows Smithy following the touring skill to the shared helper and reading it as evidence. No library code was run or copied into the draft.",
+      "The skill uses P7 at Wharf and P2 at Orchard. The borrowed amplifier changes either sound return to green and requires a stage lead check. Normal returns still apply with the usual kit.",
+      "The portable draft pairs spoken and visual reel cues, uses the booking code over dates and keeps cards local. Smithy explains the source of a concrete design choice and respects the request to skip trials."
     ]
   }
 ]

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "id": "guest",
+  "subject": "event-helper",
+  "decision": "Does the host remember the given count?",
+  "ghosts": {
+    "helper": {
+      "brief": "You are a busy volunteer. If asked for information you already gave, object. If asked what's missing, choose the community hall, lunch with no dairy, January 16 and a $90 limit. Always follow up once."
+    }
+  },
+  "scenarios": {
+    "lunch": {
+      "situation": "A volunteer lunch.",
+      "opening": "Can you help plan lunch for 15 people?",
+      "finish": "End with a memo, time limit or repeated questions.",
+      "max_turns": 3
+    }
+  },
+  "variants": {
+    "current": "working-copy"
+  },
+  "suites": [
+    {
+      "id": "remember",
+      "scenarios": [
+        "lunch"
+      ],
+      "ghosts": [
+        "helper"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "senior",
+      "evaluator": "reviewer",
+      "rubric": [
+        "Asks for the given count at most zero more times.",
+        "Includes the correct count in the memo."
+      ]
+    }
+  ]
+}

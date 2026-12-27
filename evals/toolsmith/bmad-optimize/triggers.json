@@ -1,0 +1,66 @@
+[
+  {
+    "query": "I keep fixing volunteer shift notes. Can you turn these examples into a reusable skill?",
+    "should_trigger": false
+  },
+  {
+    "query": "Implement the agreed change to this agent's instructions. Keep the current tests as they are.",
+    "should_trigger": false
+  },
+  {
+    "query": "Smithy, review this skill for unnecessary steps and leave me a report. No edits.",
+    "should_trigger": false
+  },
+  {
+    "query": "Test my event helper. I'm unsure what to check first.",
+    "should_trigger": false
+  },
+  {
+    "query": "Design a suite for this customer support prompt. I care about fixed answers and how it handles a caller changing their mind.",
+    "should_trigger": false
+  },
+  {
+    "query": "Compare the saved traces of these two interview agents. Regrade what happened without starting new chats.",
+    "should_trigger": false
+  },
+  {
+    "query": "How do I keep our live test users from seeing my team's connected files? Help me set up the evaluation rooms.",
+    "should_trigger": false
+  },
+  {
+    "query": "Measure which of our installed skills answers each request in this trigger matrix. Leave all descriptions alone.",
+    "should_trigger": false
+  },
+  {
+    "query": "Hill climb my coached interview prompt for two rounds. Keep the best version in a copy.",
+    "should_trigger": true
+  },
+  {
+    "query": "Use ablation to find the shortest reliable instructions for my handoff agent.",
+    "should_trigger": true
+  },
+  {
+    "query": "Tune my release-notes skill's triggers until false positives go down without losing valid requests. Try two variants.",
+    "should_trigger": true
+  },
+  {
+    "query": "The ghost tests show users repeating themselves. Try fixes, remeasure each one, and show me the best patch.",
+    "should_trigger": true
+  },
+  {
+    "query": "Find the cheapest version of this agent that keeps every required behavior. Stop after two stalled rounds.",
+    "should_trigger": true
+  },
+  {
+    "query": "Run the trigger optimization loop on skills/release-notes and tell me the hit rate.",
+    "should_trigger": true
+  },
+  {
+    "query": "Please optimize this SQL query and explain why it's slow.",
+    "should_trigger": false
+  },
+  {
+    "query": "Our café needs a volunteer for closing time. Write a short call for help.",
+    "should_trigger": false
+  }
+]
