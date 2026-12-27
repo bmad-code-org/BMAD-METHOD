@@ -64,12 +64,12 @@ Work starts at the lowest level that holds it and moves up when it proves bigger
 
 ### Container status metadata
 
-`tickets.py status` emits seven factual, template-agnostic metadata fields on every container (and `backlog/`), leaving `next` unchanged:
+`tickets.py status` checks the shape of `sources:` and `companions:` without following links or scanning for documents. Sofia checks planning material against the ticket, its decisions and the configured sources when the task calls for it. A board lookup needs only ticket data.
+
+Container and `backlog/` metadata include the following fields.
 
 - `container_type`: `"program"`, `"initiative"`, `"epic"`, or `null` (`backlog/`).
 - `has_spec`: `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements`, `## Capabilities`, or `## Capabilities Matrix` has non-empty content after HTML comment removal.
-- `unadopted_runs`: container-local `[{path, template, status}]` for non-reserved, non-container run folders with a frontmatter `.md` not yet listed in `sources:` or `companions:`. `template` comes verbatim from frontmatter `template:` (falling back to the run-folder prefix, never a hardcoded template enum); `status` falls back to sibling `DESIGN.md` when the wrapper's `status` is empty.
-- `companions`: `[{path, template}]` from frontmatter `companions:`, keeping `path` verbatim and reading `template` from the `.md` file, its sibling primary `.md` doc, or prefix fallback (`""` for URLs or unprefixed/missing files).
 - `unrefined_epics`: open epic slugs with `refined: false` (`[<folder>]` on an unrefined epic; rolled up as `<child>/<epic>` on programs and parent initiatives).
 - `ready_entries`: ready-to-start entry refs (`<child>/<ref>` on program/parent rollup; rewritten to `file` inside `backlog` under active `status`).
 - `open_questions_count`: count of active `Open question:` / `Unknown:` lines on the container (plus open child epics on an initiative) and open in-scope tickets' `unknown` items, excluding HTML comments and `done`/`dropped` items.

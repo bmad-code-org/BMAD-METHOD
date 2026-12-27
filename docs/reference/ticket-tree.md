@@ -216,17 +216,17 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 
 ## Container Status Metadata
 
-`tickets.py status` emits seven template-agnostic metadata fields on every container (and `backlog/`):
+`tickets.py status` reports board state for each container and `backlog/`. It checks that `sources:` and `companions:` are lists of strings without opening the linked documents.
 
 | Field | Meaning |
 | --- | --- |
 | `container_type` | `"program"`, `"initiative"`, `"epic"`, or `null` (`backlog/`) |
 | `has_spec` | `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements`, `## Capabilities`, or `## Capabilities Matrix` has non-empty content |
-| `unadopted_runs` | Container-local `[{path, template, status}]` entries for non-reserved run folders with frontmatter not yet listed in `sources:` or `companions:` |
-| `companions` | `[{path, template}]` entries resolved from frontmatter `companions:` |
 | `unrefined_epics` | Open epic slugs with `refined: false` (`<child>/<epic>` on program rollups) |
 | `ready_entries` | Ready-to-start entry refs (`<child>/<ref>` on program rollups, or file names under `backlog/`) |
 | `open_questions_count` | Count of active `Open question:` / `Unknown:` lines on the container (and open child epics) plus open tickets' `unknown` fields |
+
+For document links, read `sources:` and `companions:` from the container ticket. Ask Sofia to check the planning material to find related work that the ticket doesn't mention. She follows relevant links, checks nearby files and uses your configured tracker connection when needed. She flags conflicts, drafts and sources she couldn't verify.
 
 ## `tickets.py` Subcommands
 

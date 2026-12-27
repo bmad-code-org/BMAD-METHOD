@@ -10,6 +10,7 @@ import unicodedata
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[3] / "skills/method/bmod-method/scripts/tickets.py"
 CONFIG_UTILS = SCRIPT.parents[3] / "core-tools" / "bmad" / "scripts" / "config_utils.py"
@@ -2818,11 +2819,6 @@ class FractalStoreAndMetadataTests(TreeCase):
             "program",
             "# Shop Program\n\n## Requirements\n\nR1: Unified shop.\n\n## Notes\n\n- Open question: Program Q1\n",
         )
-        # Program-local run folder (must appear in program's unadopted_runs, never children's)
-        prog_run = prog / "prd-program"
-        prog_run.mkdir()
-        (prog_run / "prd-program.md").write_text("---\ntemplate: prd-program\nstatus: draft\n---\n")
-
         # Child 1: listed initiative-a with one refined/ready entry and one unrefined epic
         init_a = self.make_container(
             prog / "tickets" / "initiative-a",
@@ -2840,9 +2836,6 @@ class FractalStoreAndMetadataTests(TreeCase):
             '[[entry]]\nid = 2\ntype = "story"\ntitle = "A1 unknown"\nunknown = "Need API"\n'
         )
         (tk(init_a) / "tickets.toml").write_text('[[epic]]\nid = 1\nslug = "epic-a1"\n')
-        child_run = init_a / "prd-a"
-        child_run.mkdir()
-        (child_run / "prd-a.md").write_text("---\ntemplate: prd\nstatus: complete\n---\n")
 
         # Child 2: unlisted nested initiative-b
         init_b = self.make_container(prog / "tickets" / "initiative-b", "initiative", "# Init B\n")
@@ -2871,10 +2864,6 @@ class FractalStoreAndMetadataTests(TreeCase):
         st = self.ok(run("status", str(prog)))
         self.assertEqual(st["container_type"], "program")
         self.assertTrue(st["has_spec"])
-        self.assertEqual(
-            st["unadopted_runs"], [{"path": "prd-program/prd-program.md", "template": "prd-program", "status": "draft"}]
-        )
-        self.assertEqual(st["companions"], [])
         self.assertEqual(
             [(r["id"], r["slug"], r["folder"]) for r in st["initiatives"]],
             [
@@ -2906,8 +2895,6 @@ class FractalStoreAndMetadataTests(TreeCase):
             "counts",
             "container_type",
             "has_spec",
-            "unadopted_runs",
-            "companions",
             "unrefined_epics",
             "ready_entries",
             "open_questions_count",
@@ -3011,8 +2998,6 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(st["initiatives"], [])
         self.assertEqual(st["counts"], {"total": 0})
         self.assertFalse(st["has_spec"])
-        self.assertEqual(st["unadopted_runs"], [])
-        self.assertEqual(st["companions"], [])
         self.assertEqual(st["unrefined_epics"], [])
         self.assertEqual(st["ready_entries"], [])
         self.assertEqual(st["open_questions_count"], 0)
@@ -3162,140 +3147,27 @@ class FractalStoreAndMetadataTests(TreeCase):
             (mis / sub_name).mkdir()
             self.fails(run("status", str(mis)), "uses the earlier layout")
 
-    def test_unadopted_runs_custom_templates_and_ignores(self):
-        epic = self.make_container(self.root / "out" / "epic-runs", "epic")
-        # Non-matching run filename with template:
-        prd = epic / "prd-cart"
-        prd.mkdir()
-        (prd / "prd-epic-cart.md").write_text("---\ntemplate: prd-epic\nstatus: complete\n---\n")
-        # Custom template
-        arch = epic / "arch-security-test-auth"
-        arch.mkdir()
-        (arch / "arch-security-test-auth.md").write_text("---\ntemplate: arch-security-test\n---\n")
-        # Legacy UX wrapper (empty status) + sibling DESIGN.md (status: final)
-        ux = epic / "ux-cart"
-        ux.mkdir()
-        (ux / "ux-cart.md").write_text("---\n---\n")
-        (ux / "DESIGN.md").write_text("---\nstatus: final\n---\n")
-        # Tier-3 fallback: no <dir>.md and no template:, picks first sorted .md with frontmatter
-        custom = epic / "research-market"
-        custom.mkdir()
-        (custom / "00-readme.md").write_text("# No frontmatter\n")
-        (custom / "01-notes.md").write_text("---\nstatus: draft\n---\n")
-        # Ignored folders (misnested program-*/initiative-*/epic-* beside <folder>.md are rejected by tickets_dir)
-        for ignored in ("tickets", "backlog", ".git", "_scratch"):
-            (epic / ignored).mkdir(exist_ok=True)
-        (epic / "plain-dir").mkdir()
-        (epic / "plain-dir" / "notes.md").write_text("# No frontmatter here\n")
-        (epic / "imposter-dir").mkdir()
-        (epic / "imposter-dir" / "imposter-dir.md").write_text("---\ntype: epic\n---\n")
-        (epic / "imposter-dir" / "DESIGN.md").write_text("---\nstatus: final\n---\n")
-
-        st = self.ok(run("status", str(epic)))
-        self.assertEqual(
-            st["unadopted_runs"],
-            [
-                {
-                    "path": "arch-security-test-auth/arch-security-test-auth.md",
-                    "template": "arch-security-test",
-                    "status": "",
-                },
-                {"path": "prd-cart/prd-epic-cart.md", "template": "prd-epic", "status": "complete"},
-                {"path": "research-market/01-notes.md", "template": "research", "status": "draft"},
-                {"path": "ux-cart/ux-cart.md", "template": "ux", "status": "final"},
-            ],
+    def test_status_does_not_open_planning_documents(self):
+        epic = self.make_container(
+            self.root / "out" / "epic-exchange",
+            "epic",
+            sources='["https://example.com/terms#returns"]',
+            companions="[ux/DESIGN.md]",
         )
+        for name in ("ux/DESIGN.md", "prd-exchange/prd-exchange.md"):
+            doc = epic / name
+            doc.parent.mkdir()
+            doc.write_text("---\nstatus: final\n---\n")
 
-        # Adopt via sources: and companions: (including dir-level adoption)
-        (epic / "epic-runs.md").write_text(
-            "---\n"
-            "type: epic\n"
-            "sources: [prd-cart/prd-epic-cart.md, research-market]\n"
-            "companions: [arch-security-test-auth/arch-security-test-auth.md, ux-cart/DESIGN.md]\n"
-            "---\n"
-        )
-        st = self.ok(run("status", str(epic)))
-        self.assertEqual(st["unadopted_runs"], [])
-        self.assertEqual(
-            st["companions"],
-            [
-                {"path": "arch-security-test-auth/arch-security-test-auth.md", "template": "arch-security-test"},
-                {"path": "ux-cart/DESIGN.md", "template": "ux"},
-            ],
-        )
+        tickets = load_tickets()
+        with patch.object(tickets, "read_text", wraps=tickets.read_text) as reads:
+            status = tickets.status_view(epic)
+        self.assertEqual({call.args[0] for call in reads.call_args_list}, {epic / "epic-exchange.md"})
+        self.assertNotIn("unadopted_runs", status)
+        self.assertNotIn("companions", status)
 
-    def test_companions_fragment_project_root_url_non_md_and_errors(self):
-        # External output_folder + --project-root
-        ext_tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(ext_tmp.cleanup)
-        ext_out = Path(ext_tmp.name)
-        epic = self.make_container(ext_out / "epic-cart", "epic")
-
-        ux = epic / "ux-epic-cart"
-        ux.mkdir()
-        (ux / "ux-epic-cart.md").write_text("---\ntemplate: ux-epic\n---\n")
-        (ux / "EXPERIENCE.md").write_text("# Experience\n")
-
-        arch = self.root / "docs" / "arch-epic-cart"
-        arch.mkdir(parents=True)
-        (arch / "arch-epic-cart.md").write_text("---\ntemplate: arch-epic\n---\n")
-        # Invalid binary / non-md file must never trigger frontmatter parse
-        (arch / "contract.yaml").write_bytes(b"openapi: 3.0.0\n# \xff\n")
-
-        broken = epic / "ux-broken"
-        broken.mkdir()
-        (broken / "ux-broken.md").write_text("---\ntemplate: ux-custom\n---\n")
-        (broken / "bad.md").write_bytes(b"---\ntemplate: x\n---\n\xff")
-
-        # Existing non-md in a run folder with no sibling .md still resolves prefix fallback
-        arch_raw = epic / "arch-raw"
-        arch_raw.mkdir()
-        (arch_raw / "contract.yaml").write_text("openapi: 3.0.0\n")
-
-        # Existing plain hyphenated file directly in container must not guess "api" from stem
-        (epic / "api-spec.md").write_text("# API Spec\n")
-
-        companions = [
-            "ux-epic-cart/EXPERIENCE.md#checkout",
-            "{project-root}/docs/arch-epic-cart/contract.yaml",
-            "https://example.com/spec#auth",
-            "ux-broken/bad.md",
-            "arch-raw/contract.yaml",
-            "api-spec.md",
-            "{project-root}/contract.yaml",
-            "{project-root}/missing-prefix/doc.md",
-            "missing-prefix/doc.md",
-            "plain.md",
-        ]
-        (epic / "epic-cart.md").write_text(
-            "---\ntype: epic\ncompanions:\n" + "".join(f'  - "{c}"\n' for c in companions) + "---\n"
-        )
-        st = self.ok(run("--project-root", str(self.root), "status", str(epic)))
-        # ux-epic-cart, ux-broken, and arch-raw were adopted via companions:
-        self.assertEqual(st["unadopted_runs"], [])
-        self.assertEqual(
-            st["companions"],
-            [
-                {"path": "ux-epic-cart/EXPERIENCE.md#checkout", "template": "ux-epic"},
-                {"path": "{project-root}/docs/arch-epic-cart/contract.yaml", "template": "arch-epic"},
-                {"path": "https://example.com/spec#auth", "template": ""},
-                {"path": "ux-broken/bad.md", "template": "ux-custom"},
-                {"path": "arch-raw/contract.yaml", "template": "arch"},
-                {"path": "api-spec.md", "template": ""},
-                {"path": "{project-root}/contract.yaml", "template": ""},
-                {"path": "{project-root}/missing-prefix/doc.md", "template": ""},
-                {"path": "missing-prefix/doc.md", "template": ""},
-                {"path": "plain.md", "template": ""},
-            ],
-        )
-
-        # Also verify via active_initiative with external output_folder (no explicit --project-root)
-        self.configure("epic-cart", output_folder=ext_out.as_posix())
-        st_active = self.ok(run("status", cwd=self.root))
-        self.assertEqual(st_active["companions"], st["companions"])
-        self.assertEqual(st_active["unadopted_runs"], [])
-
-        # Invalid sources: / companions: values fail naming the field
+    def test_status_validates_source_and_companion_lists(self):
+        epic = self.make_container(self.root / "out" / "epic-cart", "epic")
         for bad_fm, field in (
             ("sources: single.md", "sources"),
             ("companions: single.md", "companions"),
@@ -3382,8 +3254,6 @@ class FractalStoreAndMetadataTests(TreeCase):
         direct = self.ok(run("status", str(backlog)))
         self.assertIsNone(direct["container_type"])
         self.assertFalse(direct["has_spec"])
-        self.assertEqual(direct["unadopted_runs"], [])
-        self.assertEqual(direct["companions"], [])
         self.assertEqual(direct["unrefined_epics"], [])
         self.assertEqual(direct["ready_entries"], ["3", "bug-b.md"])
         self.assertEqual(direct["open_questions_count"], 0)

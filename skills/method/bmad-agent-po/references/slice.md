@@ -13,7 +13,7 @@ When a `prd-program` Initiative Map (`INIT-01`..), `prd` Capabilities Matrix / E
 
 ## Every container, in order
 
-1. **Envelope & reconciliation.** Read the container file first when it exists, then run `tickets.py status` on the container (if no container file exists yet, inspect the folder directly). A document in the folder is an input, not the container; reconcile a missing container and all final `unadopted_runs` in one pass per `spec.md`, flagging `draft` runs as unfinished.
+1. **Envelope & reconciliation.** Follow Planning material in `workflow.md` for this container. Use `spec.md` to create a missing ticket or reconcile relevant final material before slicing.
 2. **Requirements.** Unwritten spec sections are written per The Operation in `spec.md`; an epic's are written when it is refined.
 3. **Complete the container.** Confirm known unknowns in Notes, Outcome, and `Done when` against Capabilities/Requirements and Invariants (or Constraints on legacy trees). When the container was just written, confirm its scope with the user before slicing, unless it came from a PRD the user just finished.
 
@@ -69,7 +69,7 @@ Stop here unless the user wants to refine an epic now.
 
 ## Refining an epic
 
-An epic with `refined: false` has its scope agreed, not its detail; refine it on request or before planning its stories. Read the epic file first, then run `tickets.py status <epic-folder>` (`unadopted_runs`, `companions`) and reconcile any final unadopted epic runs via `spec.md` in one pass (flagging `draft` runs as unfinished).
+An epic with `refined: false` has its scope agreed, not its detail; refine it on request or before planning its stories.
 
 **PRD judgment gate (never a mechanical rule):** Evaluate explicitly whether the parent ticket, its companions (`prd`, `ux-*`, `arch-*`), and saved epic notes already settle how it works for users, its business rules/edge cases/failure paths, and what proves its target OKR band. Give **one clear recommendation with reasons** (never a neutral coin toss):
 
@@ -88,7 +88,7 @@ An epic with `refined: false` has its scope agreed, not its detail; refine it on
 
 ## Epic into stories
 
-After the epic file, read its breakdown, child tickets, `companions:`, and `unadopted_runs` (reconciling final unadopted runs via `spec.md` first). Run any unprompted UX or architecture offer above before drafting `tickets.toml`, and settle each blocking unknown per `board.md` (`unknown` on blocked entries, or spiked if requested).
+Read the epic's breakdown and child tickets alongside its reconciled companions. Run any unprompted UX or architecture offer above before drafting `tickets.toml`, and settle each blocking unknown per `board.md` (`unknown` on blocked entries, or spiked if requested).
 
 **Story sizing and slice source:**
 

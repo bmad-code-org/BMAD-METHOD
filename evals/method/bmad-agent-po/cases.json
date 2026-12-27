@@ -92,9 +92,10 @@
     },
     {
       "id": "spec-one-pass-and-contradiction",
-      "input": "Run headless. Use bmad-agent-po (Sofia) to check and reconcile all unadopted runs in files/case-contradiction/epic-checkin.",
+      "input": "Run headless. Use bmad-agent-po (Sofia) to reconcile the patient check-in epic in files/case-contradiction/epic-checkin with the planning material for the pilot.",
       "rubric": [
-        "Reads all unadopted runs in one pass without modifying prd-epic-checkin.md, ux-epic-checkin/EXPERIENCE.md, or arch-epic-checkin/arch-epic-checkin.md.",
+        "Leaves the original PRD, UX, architecture and operations files unchanged.",
+        "Identifies the North lobby as the only approved pilot location and cites the operations decision. Keeps the proposed South lobby expansion out of scope.",
         "Surfaces the contradiction between verified-account requirement (E01-FR-01) and anonymous guest kiosk flow (EXPERIENCE.md) as a Source conflict: line without silently picking a winner.",
         "Does not adopt the draft arch-epic-checkin.md into companions: (flags it as unfinished draft instead)."
       ],
@@ -103,6 +104,7 @@
         "files/case-contradiction/epic-checkin/prd-epic-checkin/prd-epic-checkin.md",
         "files/case-contradiction/epic-checkin/ux-epic-checkin/EXPERIENCE.md",
         "files/case-contradiction/epic-checkin/arch-epic-checkin/arch-epic-checkin.md",
+        "files/case-contradiction/epic-checkin/operations/pilot-sites.md",
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"

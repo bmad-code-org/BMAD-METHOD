@@ -488,6 +488,13 @@ def initiative_folders(parent: Path) -> list[Path]:
     return sorted(d for d in td.glob("initiative-*") if _child_container_target(d) is not None)
 
 
+def _safe_frontmatter(path: Path) -> dict:
+    try:
+        return parse_frontmatter(read_text(path), path.name)
+    except (OSError, UnicodeDecodeError, TicketError):
+        return {}
+
+
 def read_header(folder: Path, *, strict: bool = True) -> tuple[dict | None, dict]:
     """Read a folder's own ticket and breakdown. Leaf commands tolerate older untyped initiatives."""
     breakdown = load_breakdown(folder)
@@ -495,7 +502,7 @@ def read_header(folder: Path, *, strict: bool = True) -> tuple[dict | None, dict
     if is_container(folder):
         if strict or "initiative" in breakdown or folder.name.startswith("program-"):
             root = load_container(folder)
-        elif (_safe_frontmatter(folder / f"{folder.name}.md") or {}).get("type") == "program":
+        elif _safe_frontmatter(folder / f"{folder.name}.md").get("type") == "program":
             root = load_container(folder)
     return root, breakdown
 
@@ -1117,176 +1124,24 @@ def next_view(folder: Path) -> dict:
     }
 
 
-def _safe_frontmatter(path: Path) -> dict | None:
-    try:
-        text = read_text(path)
-        frontmatter.split(text)
-    except (OSError, UnicodeDecodeError, ValueError):
-        return None
-    try:
-        return parse_frontmatter(text, path.name)
-    except TicketError:
-        return None
-
-
-def _primary_doc(run_dir: Path) -> tuple[Path, dict] | None:
-    docs: list[tuple[Path, dict]] = []
-    try:
-        entries = sorted(run_dir.iterdir(), key=lambda p: p.name)
-    except OSError:
-        return None
-    for p in entries:
-        if p.is_file() and p.suffix == ".md":
-            fm = _safe_frontmatter(p)
-            if fm is not None and fm.get("type") not in CONTAINER_TYPES:
-                docs.append((p, fm))
-    if not docs:
-        return None
-    preferred = run_dir / f"{run_dir.name}.md"
-    for p, fm in docs:
-        if p == preferred:
-            return p, fm
-    for p, fm in docs:
-        if str(fm.get("template", "") or "").strip():
-            return p, fm
-    return docs[0]
-
-
-def _is_container_dir(d: Path) -> bool:
-    if CONTAINER_DIR_RE.match(d.name):
-        return True
-    own = d / f"{d.name}.md"
-    if own.is_file():
-        fm = _safe_frontmatter(own)
-        if fm is not None and fm.get("type") in CONTAINER_TYPES:
-            return True
-    return False
-
-
-def _prefix_template(name: str) -> str:
-    if "{" in name or "}" in name:
-        return ""
-    prefix, sep, _ = name.partition("-")
-    if not sep or not prefix or prefix in CONTAINER_TYPES or not re.match(r"^[A-Za-z0-9_]+$", prefix):
-        return ""
-    return prefix
-
-
-def _expand_ref_candidates(raw: str, folder: Path, project_root: Path | None) -> list[Path]:
-    clean = raw.split("#", 1)[0].strip()
-    if not clean or "://" in clean:
-        return []
-    if "{project-root}" in clean:
-        if project_root is None:
-            return []
-        clean = clean.replace("{project-root}", str(project_root))
-    out: list[Path] = []
-    for base in (folder, *([project_root] if project_root is not None else [])):
-        try:
-            resolved = (base / clean).resolve()
-        except OSError:
-            continue
-        if resolved not in out:
-            out.append(resolved)
-    return out
-
-
-def _unadopted_runs(folder: Path, project_root: Path | None, adopted_refs: list[str]) -> list[dict]:
-    adopted_cands = [cand for raw in adopted_refs for cand in _expand_ref_candidates(raw, folder, project_root)]
-    runs = []
-    for d in sorted(folder.iterdir(), key=lambda p: p.name):
-        if not d.is_dir() or d.name in (TICKETS, "backlog") or d.name.startswith((".", "_")) or _is_container_dir(d):
-            continue
-        primary = _primary_doc(d)
-        if primary is None:
-            continue
-        d_res = d.resolve()
-        if any(cand == d_res or cand.is_relative_to(d_res) for cand in adopted_cands):
-            continue
-        doc_path, doc_fm = primary
-        template = str(doc_fm.get("template", "") or "").strip() or _prefix_template(d.name)
-        status = str(doc_fm.get("status", "") or "").strip()
-        if not status:
-            design = d / "DESIGN.md"
-            if design.is_file() and design != doc_path:
-                design_fm = _safe_frontmatter(design)
-                if design_fm is not None:
-                    status = str(design_fm.get("status", "") or "").strip()
-        runs.append({"path": doc_path.relative_to(folder).as_posix(), "template": template, "status": status})
-    return runs
-
-
-def _companion_template(raw: str, folder: Path, project_root: Path | None) -> str:
-    clean = raw.split("#", 1)[0].strip()
-    if not clean or "://" in clean:
-        return ""
-    cands = _expand_ref_candidates(raw, folder, project_root)
-    resolved = next((c for c in cands if c.exists()), None)
-    if resolved is None:
-        return ""
-    folder_res = folder.resolve()
-    root_res = project_root.resolve() if project_root is not None else None
-    if resolved.is_dir():
-        primary = _primary_doc(resolved)
-        if primary is not None:
-            t = str(primary[1].get("template", "") or "").strip()
-            if t:
-                return t
-        return _prefix_template(resolved.name)
-    if resolved.is_file() and resolved.suffix == ".md":
-        fm = _safe_frontmatter(resolved)
-        if fm is not None:
-            t = str(fm.get("template", "") or "").strip()
-            if t:
-                return t
-    parent = resolved.parent
-    is_run_parent = (
-        parent != folder_res
-        and (root_res is None or parent != root_res)
-        and parent.name not in (TICKETS, "backlog")
-        and not parent.name.startswith((".", "_"))
-        and not _is_container_dir(parent)
-    )
-    if is_run_parent:
-        primary = _primary_doc(parent)
-        if primary is not None:
-            t = str(primary[1].get("template", "") or "").strip()
-            if t:
-                return t
-        return _prefix_template(parent.name)
-    return ""
-
-
-def container_metadata(
-    folder: Path,
-    project_root: Path | None = None,
-    *,
-    root: dict | None = None,
-    tree: dict | None = None,
-) -> dict:
+def container_metadata(root: dict | None, tree: dict | None = None) -> dict:
     closed = ("done", "dropped")
     meta = {
         "container_type": root["type"] if root else None,
         "has_spec": False,
-        "unadopted_runs": [],
-        "companions": [],
         "unrefined_epics": [],
         "ready_entries": [],
         "open_questions_count": 0,
     }
     if root:
-        where = f"{folder.name}/{folder.name}.md"
+        where = f"{root['slug']}/{root['slug']}.md"
         _, fm = root["document"]
         sections = markdown_sections(root["body"])
         meta["has_spec"] = root["refined"] and any(
             line.strip() for name in SPEC_SECTIONS for line in sections.get(name, [])
         )
-        sources = _str_list(fm.get("sources"), where, "sources")
-        companions = _str_list(fm.get("companions"), where, "companions")
-        meta["unadopted_runs"] = _unadopted_runs(folder, project_root, [*sources, *companions])
-        meta["companions"] = [
-            {"path": raw, "template": _companion_template(raw, folder, project_root)} for raw in companions
-        ]
+        for field in ("sources", "companions"):
+            _str_list(fm.get(field), where, field)
         if root["status"] in closed:
             return meta
         meta["open_questions_count"] = len(OPEN_QUESTION_RE.findall(root["body"]))
@@ -1301,7 +1156,7 @@ def container_metadata(
             if root and not child["refined"]:
                 meta["unrefined_epics"].append(slug)
     elif root and root["type"] == "epic" and not root["refined"]:
-        meta["unrefined_epics"].append(folder.name)
+        meta["unrefined_epics"].append(root["slug"])
 
     def open_ticket(t):
         return t["state"] not in closed and tree["containers"].get(t["epic"], {}).get("status") not in closed
@@ -1368,7 +1223,6 @@ def _parent_data(folder: Path, seen: set[Path], root: dict | None, breakdown: di
 
 def status_view(
     folder: Path,
-    project_root: Path | None = None,
     *,
     header: tuple | None = None,
     seen: set[Path] | None = None,
@@ -1379,11 +1233,11 @@ def status_view(
         tree = load_tree(folder, header=(root, breakdown))
         if not details:
             return {"counts": counts(tree["tickets"])}
-        return _ticket_status(folder, project_root, tree)
+        return _ticket_status(folder, tree)
 
     seen = (seen or set()) | {folder.resolve()}
     view, children = _parent_data(folder, seen, root, breakdown)
-    meta = container_metadata(folder, project_root, root=root) if details else {}
+    meta = container_metadata(root) if details else {}
     active = details and not (root and root["status"] in ("done", "dropped"))
     total = {"total": 0}
     for row in view["initiatives"]:
@@ -1392,7 +1246,7 @@ def status_view(
         if child is None:
             continue
         include = active and row["status"] not in ("done", "dropped")
-        result = status_view(child, project_root, header=(container, load_breakdown(child)), seen=seen, details=include)
+        result = status_view(child, header=(container, load_breakdown(child)), seen=seen, details=include)
         row["counts"] = result["counts"]
         for key, value in row["counts"].items():
             total[key] = total.get(key, 0) + value
@@ -1430,7 +1284,7 @@ def counts(tickets: list[dict]) -> dict:
     return out
 
 
-def _ticket_status(folder: Path, project_root: Path | None, tree: dict) -> dict:
+def _ticket_status(folder: Path, tree: dict) -> dict:
     declared = declared_after(tree)
     tickets = in_scope(tree)
     blocks = {}
@@ -1466,7 +1320,7 @@ def _ticket_status(folder: Path, project_root: Path | None, tree: dict) -> dict:
             out["epics"].append(row)
     else:
         out["next_id"] = next_id(tree, tree["scope"])
-    out.update(container_metadata(folder, project_root, root=tree["root"], tree=tree))
+    out.update(container_metadata(tree["root"], tree))
     return out
 
 
@@ -1841,9 +1695,8 @@ def cmd_trace(args) -> dict:
 
 def cmd_status(args) -> dict:
     folder = Path(args.dir)
-    root = args.project_root
-    store = store_name(root, include_workspace=not args.no_workspace)
-    return with_backlog(args, {"store": store, **status_view(folder, root)}, lambda b: status_view(b, root))
+    store = store_name(args.project_root, include_workspace=not args.no_workspace)
+    return with_backlog(args, {"store": store, **status_view(folder)}, status_view)
 
 
 PULLED = """{frontmatter}
@@ -3084,16 +2937,14 @@ it does not list, each with its declared `after`, and `refined`, false only when
 `gated_by`, `blocks`, or `next_id`.
 
 Metadata on every `status` response: `container_type` (`"program"`, `"initiative"`, `"epic"`, or null on
-`backlog/`), `has_spec`, `unadopted_runs` (`[{{path, template, status}}]`), `companions`
-(`[{{path, template}}]`), `unrefined_epics`, `ready_entries`, and `open_questions_count`. `template` comes
-from frontmatter `template:` (checking a companion's sibling primary doc before prefix fallback).
+`backlog/`), `has_spec`, `unrefined_epics`, `ready_entries`, and `open_questions_count`.
 
 On a program or parent initiative: `initiatives`, one row per listed child initiative in build order then
 any unlisted `tickets/initiative-*` folder, each with `id`, `slug`, `title`, `after` (as `[{{initiative,
 needs}}]`), `folder` (null until found in `tickets/` or beside a legacy parent), and `waiting_on`, the
 initiatives it is after whose file is not `status: done`; a row with a folder also has that file's `status`
 and `counts`, its tickets by state. `order_conflict` lists an initiative after one later in build order.
-`counts` aggregates all existing children, `has_spec`/`unadopted_runs`/`companions` stay container-local,
+`counts` aggregates all existing children, `has_spec` stays container-local,
 and `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count`
 roll up across open children (`waiting_on`-blocked children excluded from `ready_entries`).""",
     "trace": f"""Trace requirements, covers drift, OKRs, context files, and result or plan coverage.

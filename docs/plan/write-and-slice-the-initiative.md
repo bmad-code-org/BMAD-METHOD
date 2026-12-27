@@ -22,7 +22,9 @@ Sofia sizes new work before creating folders so you never get more hierarchy tha
 - Multiple related capabilities become an initiative (`initiative-<slug>/`).
 - Several coordinated initiatives roll up into a program (`program-<slug>/`) that nests each child initiative inside its own `tickets/` folder.
 
-Tell Sofia what you want and name your inputs: "write the initiative from prd-check-in/", "distill this PRD", or "write the requirements from these notes". She accepts a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph, and she can combine multiple inputs at once. When no active initiative is set yet, she creates the folder and records it as active.
+Tell Sofia what you want and name your inputs. Try "write the initiative from prd-check-in/" or "write the requirements from these notes". She can combine a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph. When no active initiative is set yet, she creates the folder and records it as active.
+
+If your team keeps decisions outside the initiative folder, point Sofia to the shared index or tracker ticket. She follows the relevant links and checks nearby files for material the ticket misses. Ask "What governs this split, and what's still a draft?" to review the evidence before she writes.
 
 From your inputs, Sofia writes the initiative's description, intended outcome, completion checks, capabilities or EARS (structured `WHEN`/`IF ... shall`) requirements, binary invariants, and boundaries (what is explicitly out of scope). Every capability (`CAP-N`), requirement (`E0X-REQ-xx` / `REQ-NN`), invariant (`INV-N`), and key result (`OKR-N`) keeps its upstream tracking ID verbatim without renumbering (legacy `R<n>` trees remain supported). Supporting tables, diagrams, and documents from other specialists stay beside the ticket as linked references rather than being copied and duplicated.
 

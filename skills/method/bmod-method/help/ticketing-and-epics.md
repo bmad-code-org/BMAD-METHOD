@@ -35,6 +35,8 @@ Sofia (`bmad-agent-po`) tracks work in one fractal tree under `{output_folder}/`
 
 A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `tickets.py` error pointing to `bmad migrate method`.
 
+For a readiness check, Sofia uses the board. For planning, she starts with the ticket's `sources:`, `companions:` and decisions. She checks nearby material, including loose files, and follows links to other locations through the configured connection. Point her at your index or source if you organize the work differently.
+
 ## Rules
 
 - **Thin epics (`refined: false`):** Slicing creates thin epic stubs; Sofia refines each epic at Epic Inception before slicing stories (epics lacking `refined` count as refined).
