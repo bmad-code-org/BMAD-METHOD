@@ -47,7 +47,7 @@ When authoring a template, follow its own format through publication. Skip the d
 
 For a limited edit, leave all metadata untouched unless the participant specifically asks to change it.
 
-Verify YAML frontmatter and source pins on all other managed Markdown files, including companions. Only the primary lists `artifacts`.
+Write and verify YAML frontmatter and source pins on all other managed Markdown files, including companions. Only the primary lists `artifacts`.
 
 | Field | Value |
 | --- | --- |

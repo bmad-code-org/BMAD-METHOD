@@ -2,7 +2,7 @@
 
 Build the requested view from the checked source files. Use a sibling HTML path unless the participant specified another. Include it in the protected output set before writing. Keep the primary authoritative and regenerate the view after any relevant change.
 
-Use the source document’s language for captions, controls and accessible labels unless the participant requests another. Set the HTML `lang` accordingly.
+Use the source document’s language for captions, controls and accessible labels unless the participant requests another. Set the root `lang` to the predominant language and give passages and controls in other languages their own `lang` attributes.
 
 Design for the reader's task. Follow required sequence, layout and brand constraints. Use the template's `layout`, the caller's style or `workflow.style` and `modules.core-tools.design_system`. Preserve agreed figures, qualifications, dependencies and intended audience actions. Keep production notes, status flags and private questions out of the presentation.
 

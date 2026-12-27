@@ -9,7 +9,7 @@ related: [method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-i
 
 When you plan together, you can share rough notes and decisions in any order, even in step-by-step mode. The facilitator invites anything you have to add unless the template needs a more specific start. For example, a contracted requirements baseline starts with the governing documents and who approves it.
 
-The plan can use a different language from the conversation. Requirements use the document language, including conditions and obligations. IDs and headings read by scripts stay literal. Validation and no-save requests also apply to the agent’s startup actions.
+The plan can use a different language from the conversation. Requirements and invariants express conditions and obligations in the document language. IDs and headings read by scripts stay literal. Validation and no-save requests also apply to the agent’s startup actions.
 
 ## Sofia — Product Owner (`bmad-agent-po`)
 

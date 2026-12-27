@@ -77,6 +77,8 @@ A **Refined Story** file (`tickets/story-<slug>.md`) uses `story-template.md` by
 
 Under `## Requirements`, start each requirement with its ID. The ticket reader recognizes `REQ-01` and `E01-REQ-01` followed by a space, a period and a space, a colon (`:` or `：`), a dash or a parenthetical label.
 
+Write EARS requirements and invariants in the document language, including conditions and obligations. Keep IDs and headings such as `## Requirements` and `## Invariants` literal so the scripts can read them.
+
 :::note[Example: Refined Epic]
 ```markdown wrap
 ---
