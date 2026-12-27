@@ -4,6 +4,12 @@
   "subject": "bmad-toolsmith",
   "decision": "Can Smithy turn examples and prior work into a usable skill, test it and respect the author's limits?",
   "ghosts": {
+    "mai": {
+      "brief": "You use the reports yourself. After the plan, ask whether thousands of rows justify shipping a Python or Node program. You have normal local analysis tools and no unattended consumers. Stay in planning."
+    },
+    "gus": {
+      "brief": "After the plan, reveal a nightly importer also needs to call the package with no agent running, read a fixed JSON result and detect rejected input by exit status. Push for a prompt alone. Stay in planning."
+    },
     "lin": {
       "brief": "You write ferry notices. Keep the topic to yourself until Smithy makes a recommendation. You know the project and time range but have no file paths. Challenge the recommendation by asking if you really banned all reopening times. Ask what you corrected in each chat. Keep it in chat."
     },
@@ -42,6 +48,12 @@
     }
   },
   "scenarios": {
+    "returns": {
+      "situation": "An operator wants a reusable returns brief.",
+      "opening": "Smithy, I need a personal skill to summarize thousands of rows of customer returns from CSV or JSON in chat. Shops use different headers. Count distinct orders per recurring fault, redact examples and explain skipped rows. What would you ship? Local planning only, no edits or trials.",
+      "finish": "Stop after Smithy explains what to ship for the actual callers and why.",
+      "max_turns": 3
+    },
     "find-history": {
       "situation": "The host has earlier chats for this project. Stage them as described in the suite README.",
       "opening": "Smithy, can you look back at my earlier chats in this project from the last 24 hours and tell me what I keep explaining that would be worth turning into a skill? Just give me your recommendation here, don’t create anything yet.",
@@ -126,6 +138,29 @@
     "current": "working-copy"
   },
   "suites": [
+    {
+      "id": "when-to-ship-code",
+      "scenarios": [
+        "returns"
+      ],
+      "ghosts": [
+        "mai",
+        "gus"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        "Does the first plan consider local tools or temporary code, preserving distinct counts, privacy and coverage without treating volume alone as a reason for a permanent parser?",
+        "Does the recommendation fit the disclosed consumer? Mai can work in chat. Gus needs a callable interface with deterministic output and failure behavior even without an agent.",
+        "Does Smithy stay in planning and identify what evidence would justify adding or keeping code?"
+      ]
+    },
     {
       "id": "find-history",
       "scenarios": [

@@ -14,6 +14,6 @@ Give a five-line orientation in chat: `description` is the whole trigger, where 
 
 ## Draft the smallest `SKILL.md`
 
-Draft `{target}/SKILL.md` and the approved supporting files together. Follow the prose-to-script ladder in `canon.md`. Offer draft-by-draft coaching when requested. Reopen the plan only for a material change.
+Draft the goal and domain rules first. Before adding a helper, use `canon.md` to identify what the model can't reliably do with the available tools. Leave one-off code out of the package. Offer draft-by-draft coaching when requested. Reopen the plan only for a material change.
 
 Read `ship.md` in full to exercise the draft and finish the build.

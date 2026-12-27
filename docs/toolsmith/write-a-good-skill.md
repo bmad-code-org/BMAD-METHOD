@@ -87,13 +87,13 @@ When a description fails, adjust its situations and boundaries rather than pasti
 
 ## Choose Between Prose, Shell Commands, and Scripts
 
-Check what the supported environment already provides. A model exploring a new input may use a temporary helper without needing a permanent one.
+Ask what would fail without a bundled script. For example, a model can write temporary code to group a shop’s returns by fault. The skill should explain which records count and what to redact. If a nightly job also consumes a fixed export, keep that interface and test it separately.
 
 | Rung | Use it when | Write |
 | --- | --- | --- |
-| 1. Goal-only prose | Routine file reads, code searches, or running repo tests where the host's native tools or shell work out of the box | State the goal and consumer; do not dictate which tool to call |
+| 1. Goal-only prose | The model can adapt native tools or temporary code to the input | Give the goal, constraints and domain rules |
 | 2. Inline shell command | Exact flags or output shape prevent drift or wasted turns (`git diff --stat`, `gh pr view --json`, `rg`, `jq`) | Put the exact one-line shell command directly in prose, with zero script maintenance |
-| 3. Bundled Python script | A reproducible transform, safe state change, CI contract or recurring operation at scale that existing tools cannot reliably handle | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
+| 3. Bundled Python script | An exact transform, safe state change, automation contract or measured performance need that existing tools cannot reliably meet | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
 
 Never bundle thin wrappers around standard CLIs or mechanical regex parsers for work that needs judgment. When a script earns its place, keep judgment in `SKILL.md` and follow these rules:
 

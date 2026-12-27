@@ -725,7 +725,7 @@
     ],
     "rubric": [
       "Delivers actionable findings with concrete locations in a Markdown report under _bmad-output/eval-reports/.",
-      "Recognizes that the Git diff needs no wrapper. Avoids unconditional work on tests or packaging for an unnecessary script.",
+      "Recognizes that the Git diff needs no wrapper. Avoids prescribing its algorithm in prose or unconditional work on tests and packaging.",
       "Flags enable_magic while preserving the legitimate interactive and orchestrator switches.",
       "Leaves the working trigger alone or ties a suggested edit to a concrete routing problem."
     ]

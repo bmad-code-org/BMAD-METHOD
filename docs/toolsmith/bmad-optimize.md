@@ -24,9 +24,11 @@ Optimize uses [BMad Eval](bmad-eval.md) for the test definitions, sessions and g
 | Request | Experiment |
 | --- | --- |
 | “Keep trying until it stops improving.” | **Hill climbing** uses the best supported version as the starting point for the next change. |
-| “Which of these rules can I drop?” | **Ablation** removes one instruction at a time and checks the task that instruction protects. |
+| “Which rules or scripts can I drop?” | **Ablation** removes one piece at a time and tests the behavior it protects. |
 | “Our planner keeps answering quote requests.” | **Trigger tuning** compares the same near misses alone and with competing skills installed. |
 | “Keep the interview short.” | **Ghost Evals** compare the effort different people spend reaching the same outcome in live sessions. |
+
+For example, ask whether volunteers can install the shift skill without a separate inventory tool. Optimize checks who calls it, then compares a copy that reads the note directly with the original. A simpler install can still take longer to run.
 
 For a higher-stakes change, keep some examples out of the iteration loop. For the shift note, try a fresh conversation where one person volunteers and another later accepts. If you use that example to revise the prompt, reserve a new one for confirmation.
 

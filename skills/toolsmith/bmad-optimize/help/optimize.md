@@ -13,4 +13,4 @@ For a request like “make it faster,” Optimize asks what the result must pres
 
 Each round starts from the best verified version. Expect a diff against your working copy or evidence for keeping it. Adopting a patch is a separate choice.
 
-Ask for **ablation** to learn which instructions matter. Ask for **trigger tuning** when the wrong skill answers. For a single measurement use `bmad-eval`. For a change you already understand ask Smithy to edit the source.
+Ask for **ablation** to see which instructions, scripts or dependencies you can drop. Optimize checks other callers and measures runtime separately from installation effort. Ask for **trigger tuning** when the wrong skill answers. For a single measurement use `bmad-eval`. For a change you already understand ask Smithy to edit the source.

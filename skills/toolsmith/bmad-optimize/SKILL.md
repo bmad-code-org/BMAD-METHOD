@@ -24,7 +24,7 @@ Distinguish the goal from its measure. If the user wants speed, brevity or savin
 
 Read `references/experiment.md` in full for every experiment. Also read the relevant guide.
 
-- `references/ablation.md` for cutting instructions or cost.
+- `references/ablation.md` for cutting instructions, code, dependencies or cost.
 - `references/discovery.md` for missed triggers and collisions.
 
 For a plan, show the smallest useful comparison, its tradeoff and which early results would change or stop the next round. Respect requested review points before saving or running candidates. Otherwise run the requested experiments within the user's limits and recommend what to keep. Apply changes only when requested.

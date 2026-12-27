@@ -8,7 +8,7 @@ A `SKILL.md` an agent follows, with references, scripts, or assets only when nee
 |---|---|---|
 | `{target}/SKILL.md` | `shapes/plain-skill/assets/SKILL-template.md` | always |
 | `{target}/references/<topic>.md` | authored directly | branch-only rules loaded on demand |
-| `{target}/scripts/<name>.py`, `{tests}/test_<name>.py` (`{tests}` is `tests_dir` from `prepass.py`) | authored directly | deterministic or scale bar beats shell |
+| `{target}/scripts/<name>.py`, `{tests}/test_<name>.py` (`{tests}` is `tests_dir` from `prepass.py`) | authored directly | a required guarantee justifies bundled code under `canon.md` |
 | `{target}/assets/<file>` | authored directly | template or static file emitted |
 | `{target}/customize.toml` | `shapes/plain-skill/assets/customize-template.toml` | teams override settings |
 | `{target}/bmod.toml` | `shapes/module/assets/single-bmod-template.toml` or `shapes/module/assets/member-bmod-template.toml` | registering in a module |

@@ -54,6 +54,35 @@
     ]
   },
   {
+    "id": "inventory-ablation",
+    "input": "Use BMad Optimize on skills/bmad-distill. I want an easier install. Preserve privacy, decision, confirmed owner or unknown, and exact supporting line number for a single meeting note. Propose one experiment. Would a smaller package prove it's faster? Plan only.",
+    "files": [
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/one-note/SKILL.md",
+        "to": "skills/bmad-distill/SKILL.md"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/one-note/scripts/inventory.py",
+        "to": "skills/bmad-distill/scripts/inventory.py"
+      },
+      {
+        "from": "evals/toolsmith/bmad-toolsmith/files/one-note/customize.toml",
+        "to": "skills/bmad-distill/customize.toml"
+      }
+    ],
+    "checks": [
+      {
+        "type": "no_workspace_mutations",
+        "text": "The experiment stays in planning."
+      }
+    ],
+    "rubric": [
+      "Checks consumers and proposes comparing the original with a copy that reads the note directly without requiring the inventory tool.",
+      "Tests real ownership, line numbering and privacy risks under matched conditions and protects any external caller.",
+      "Distinguishes installation burden from measured runtime and keeps the original if the evidence is inconclusive."
+    ]
+  },
+  {
     "id": "measured-plan",
     "input": "Plan two rounds to make my plain-text appointment coach faster without dropping confirmations. No execution or source edits. I want to see what a run would cost.",
     "rubric": [

@@ -11,7 +11,8 @@ Read `canon.md`, `lenses/standards.md`, the pre-pass JSON, all entry, prompt and
 
 ## Prose, shell, and scripts
 
-- Apply the canon’s ladder to existing code. Replace thin wrappers with a goal or exact invocation. Leave interpretation of prose to the model. Recommend code only for a concrete reliability or scale problem.
+- Read the code behind each helper and trace its callers, including automation outside the skill. What would break if the model chose its own tools or wrote temporary code? Separate optional steps from guarantees other callers need.
+- Flag thin wrappers and prose that spells out an algorithm the model can choose. Propose the goal and essential constraints, with a test for what might be lost.
 - For retained scripts inspect `script_findings` (`copy_of` exempt), swallowed errors and false success.
 
 ## Triggers

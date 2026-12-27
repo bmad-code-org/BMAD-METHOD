@@ -6,6 +6,8 @@
 
 Check whether an existing skill, template or setting already fits. Ask only for gaps that change the result.
 
+For work in chat, start with native tools or temporary code, even for exact calculations on large inputs. Before proposing a bundled script, use `canon.md` to explain what would fail or cost too much that way.
+
 Before choosing the design, read `research.md` in full and follow it. Skip research for starter scaffolds and faithful conversions.
 
 ## Choose the smallest shape
