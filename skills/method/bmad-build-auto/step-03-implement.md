@@ -20,7 +20,7 @@ Capture `baseline_revision` (current HEAD, or `NO_VCS` if version control is una
 
 ### Implement
 
-Change `{plan_file}` status to `in-progress` in the frontmatter before starting implementation. Execute only the matching route below, then continue with Both routes.
+Before implementation set `{plan_file}` to `in-progress` (`mark --receipt-only` for tracker tickets). Execute only the matching route below, then continue with Both routes.
 
 {% if workflow.route != "full" %}
 #### Oneshot (`route: oneshot`)

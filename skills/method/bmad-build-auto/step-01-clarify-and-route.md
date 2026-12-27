@@ -17,7 +17,7 @@ Use the invocation prompt as the intent.
 
 The invocation prompt names a ticket from the tree when it calls a reference a ticket (such as `ticket 1.2`, a ticket file's name, or a ticket's title), or points to a file whose frontmatter `type` is `story`, `spike`, or `bug`, whatever its `status`. A ref or title it does not present as a ticket is not one. Resolve a named ticket's plan, entry, and prerequisites with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>`; for a ticket file, pass its folder before its file name. Non-zero exit → HALT with status `blocked` and blocking condition `ticket not resolved`, with find's error. Otherwise follow **Ticket resolution** (below).
 
-For a supplied `ready-for-dev` or `in-progress` plan with a frontmatter `ticket`, run `find <plan folder> <ticket>` and follow **Ticket resolution** before resuming.
+For a `ready-for-dev` or `in-progress` plan with a nonempty `ticket`, run `find <plan folder> <ticket>`. Finish **Ticket resolution**, including the folder search, before routing by status.
 
 If the invocation prompt explicitly points to an existing plan file with recognized `status` frontmatter, set `plan_file`, then **EARLY EXIT** to the appropriate step:
 - `draft` → `{{ rendered("step-02-plan.md") }}`
@@ -38,11 +38,11 @@ This runs on the output of `tickets.py find` for one ticket. Set `ticket_args` t
 
 Read the ticket's `context:` and the relevant `References` and `companions:`, even if also listed in `sources:`. Leave background sources closed. Follow a parent or linked source when the ticket defers a rule to it. Use the configured tools for external evidence. If a required contract is unavailable, HALT as `blocked` before resuming any plan. Name the missing contract.
 
-Check the epic and `{{ initiative_folder }}` for relevant test runs and research. Before resuming implementation, merge the ticket’s `context:` and any required contract paths into the plan’s frontmatter `context:`. Carry named checks into `## Verification` and run them before completion.
+Before routing, list or search the epic folder and `{{ initiative_folder }}` for test runs and research. Open notes matching the ticket or feature. When resuming implementation, add missing ticket context and contract paths to the plan’s frontmatter `context:`. Carry named checks into `## Verification` and run them before completion.
 
-Never write to a ticket file, and never run `pull`; only HALT runs `mark`. The one exception: when this build leaves something a later ticket of the same epic must act on, add one line naming it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" note <find's folder> <entry id> "<note>"`, and record it in `## Implementation Notes`.
+Never run `pull` or edit the ticket directly. On repo stores, if a later ticket in the same epic must act on this work, add one line naming it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" note <find's folder> <entry id> "<note>"`, and record it in `## Implementation Notes`.
 
-- When the file at find's `plan` exists on disk, treat it as a plan file the invocation prompt pointed to and route it by its `status` (above).
+- If find's `plan` exists, set `plan_file` and **EARLY EXIT** by its status as above.
 - Otherwise set `plan_file` to find's `plan`; the plan's frontmatter carries `ticket` set to find's `id`, or to the stem of find's `story_file` when `id` is null, never its `ref`. Continue to INSTRUCTIONS, skipping item 5.
 
 ## INSTRUCTIONS

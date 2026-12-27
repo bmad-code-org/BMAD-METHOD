@@ -13,7 +13,7 @@
 
 ## INSTRUCTIONS
 
-Change `{plan_file}` status to `in-review` in the frontmatter before continuing.
+Set `{plan_file}` to `in-review` before continuing (`mark --receipt-only` for tracker tickets).
 
 {% if workflow.review == "none" %}
 Write `review: none`, `review_source: pinned`, and `lenses_ran: []` to `{plan_file}` frontmatter.

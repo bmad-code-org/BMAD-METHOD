@@ -23,7 +23,7 @@ If intent gaps remain, present each as a numbered question with its options and 
 
 Capture `baseline_revision` (current HEAD, or `NO_VCS` if version control is unavailable) into `{plan_file}` frontmatter before making any changes. If `baseline_revision` already holds a value (resumed run), preserve it.
 
-Load the plan’s `context:` files directly and implement the Intent in `{plan_file}`. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
+For a tracker ticket, run `mark --receipt-only` for `in-progress` first. Load the plan’s `context:` files directly and implement the Intent in `{plan_file}`. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
 
 When you are done, run the commands in `{plan_file}`'s `## Verification` section, if present, and fix any that fail.
 
@@ -100,7 +100,7 @@ For each group:
 
 Update `{plan_file}`:
 
-1. Set `status: built` in the frontmatter.
+1. Check the saved verification and set `status: built` (`mark --receipt-only` for tracker tickets).
 2. If review found anything, add `## Review Triage Log` with one line per finding: verdict and evidence. For `false`, the disproof. For `maybe-false`, what would settle it. For rejected `low`, why it was not worth fixing.
 
 ### Commit

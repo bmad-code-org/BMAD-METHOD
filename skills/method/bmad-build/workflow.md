@@ -14,6 +14,8 @@ Start chat replies and progress updates with `{{ workflow.icon }}` once after an
 
 **CRITICAL:** If a step directs you to another snapshot file, read it fully and follow it. No exceptions.
 
+For tracker tickets, record `in-progress`, `in-review` and `built` locally with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark --receipt-only <plan folder> <ticket> <status>`. Stop on failure. Leave tracker writes and review confirmation to the caller.
+
 Subagents, when the capability is available, are an important part of this workflow. Use them as directed by the workflow steps.
 If you need an explicit user instruction to run them, ask once now for the whole workflow run.
 

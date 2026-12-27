@@ -22,7 +22,7 @@ Capture `baseline_revision` (current HEAD, or `NO_VCS` if version control is una
 
 ### Implement
 
-Change `{plan_file}` status to `in-progress` in the frontmatter before starting implementation.
+Before implementation set `{plan_file}` to `in-progress` (`mark --receipt-only` for tracker tickets).
 
 Execute the implementation handoff below: substitute the runtime placeholders (e.g. `{plan_file}`) into it, then follow it verbatim.
 

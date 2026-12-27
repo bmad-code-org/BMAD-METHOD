@@ -11,7 +11,7 @@ Use Amelia (`bmad-agent-dev`) for new development. She builds from a ticket, spe
 
 Amelia tests and reviews changes at your chosen depth. Builds from a ticket, spec, intent file or existing result produce a separate proof file. Clear unticketed `auto` prompts without a source file and `TEST` skip that file. `workflow.commit` controls local commits. `SIMPLIFY` leaves edits uncommitted unless asked. Amelia never pushes.
 
-`bmad-build` and `bmad-build-auto` remain available by name. Both refresh the plan’s `context:` and verification checks from its linked ticket before implementation. Build Auto uses `mark --receipt-only` on tracker stores only when the final status is `blocked`.
+`bmad-build` and `bmad-build-auto` remain available by name. Resuming a `ready-for-dev` or `in-progress` plan linked to a ticket refreshes its `context:` and checks. On tracker stores both record progress locally with `mark --receipt-only`. Build Auto also records a local block when it stops on a blocked ticket.
 
 ## Spec readiness, drafting & contract loading
 
@@ -25,7 +25,7 @@ For a ticket checkpoint, “Halt after planning” saves a draft and checks requ
 - **Repo guidance** — Check relevant testing, architecture, design and glossary guides and `docs/adr/`. On `high`, also check `AGENTS.md`, `REVIEW.md`, `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md` and `.github/agents/`. Read modified rule files at `baseline_revision`.
 - **Local results** go beside the ticket or spec, or under `{initiative_folder}/` for outside inputs. Amelia updates the existing result or legacy plan and checks the saved evidence before marking work `built`. An orchestrated epic has a parent `epic-<slug>-result.md` beside its epic file.
 - **Verification** uses `workflow.verify_commands` or the relevant suite plus live checks for user-visible or cross-layer changes. Record `## Verification & AC Proof`, `## Review`, rulings and any checks left `NOT VERIFIED`.
-- **Tracker progress** uses `mark --receipt-only` for local build status. Amelia checks the bound issue before writing and mirrors verified progress. Sofia handles prerequisite changes. Shared columns require a completed result and a matching `handoff_id`. Reopening or rebuilding invalidates the old ID. Capture the current ID from `find` or `mark` before verifying review, then send it to `mirror`.
+- **Tracker progress** uses `mark --receipt-only` for local build status. Amelia checks the bound issue before writing and mirrors verified progress. Sofia handles prerequisite changes. For a local build, capture `handoff_id` from `find` or `mark` before verifying review, then send it to `mirror`. Reopening or rebuilding invalidates the old ID. Shared columns always require a completed result and a matching ID.
 
 ## Review, orchestration & knobs
 

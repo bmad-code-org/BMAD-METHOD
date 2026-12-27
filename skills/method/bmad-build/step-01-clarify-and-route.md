@@ -17,7 +17,7 @@ Before listing artifacts, resolve existing workflow state in this order. Skip th
 1. Explicit argument
    Did the user pass a specific file path, plan name, or clear instruction this message?
    - It names a ticket from the tree when it gives a ref such as `1.2`, a ticket file's name, or words the user offers as a ticket's title, or points to a file whose frontmatter `type` is `story`, `spike`, or `bug`, whatever its `status`. Resolve a named ticket's plan, entry, and prerequisites with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>`; for a ticket file, pass its folder before its file name. Non-zero exit → show its error and HALT. Otherwise follow **Ticket resolution** (below).
-   - For a supplied `ready-for-dev` or `in-progress` plan with a frontmatter `ticket`, run `find <plan folder> <ticket>` and follow **Ticket resolution** before resuming.
+   - For a `ready-for-dev` or `in-progress` plan with a nonempty `ticket`, run `find <plan folder> <ticket>`. Finish **Ticket resolution**, including the folder search, before routing by status.
    - If it points to a file that matches the plan template (has `status` frontmatter with a recognized value: draft, ready-for-dev, in-progress, in-review, built, done, blocked, or dropped) → set `plan_file`, then **EARLY EXIT** to the appropriate step: `draft` → `{{ rendered("step-02-plan.md") }}`, {% if workflow.route == "oneshot" %}`ready-for-dev`/`in-progress` → `{{ rendered("step-oneshot.md") }}`{% elif workflow.route == "full" %}`ready-for-dev`/`in-progress` → `{{ rendered("step-03-implement.md") }}`, `in-review`/`built` → `{{ rendered("step-04-review.md") }}`{% else %}`ready-for-dev`/`in-progress` → `{{ rendered("step-03-implement.md") }}` (or `{{ rendered("step-oneshot.md") }}` when `route` is `oneshot`), `in-review`/`built` → `{{ rendered("step-04-review.md") }}`{% endif %}. For `done`, ingest as context and proceed to INSTRUCTIONS — do not resume. For `blocked`, show its `blocked_reason`, or its `## Auto Run Result` when that is empty, and HALT. For `dropped`, say the ticket was dropped and HALT.
    - Anything else (a ticket file whose `type` is `initiative` or `epic`, intent files, external docs, planning documents, descriptions) → ingest it in full as starting intent and proceed to INSTRUCTIONS. Do not attempt to infer a workflow state from it.
 
@@ -46,11 +46,11 @@ This runs on the output of `tickets.py find` for one ticket. Read `story_file` i
 
 Read the ticket's `context:` and the relevant `References` and `companions:`, even if also listed in `sources:`. Leave background sources closed. Follow a parent or linked source when the ticket defers a rule to it. Use the configured tools for external evidence. If a required contract is unavailable, pause and ask for it before resuming any plan.
 
-Check the epic and `{{ initiative_folder }}` for relevant test runs and research. Before resuming implementation, merge the ticket’s `context:` and any required contract paths into the plan’s frontmatter `context:`. Carry named checks into `## Verification` and run them before completion.
+Before routing, list or search the epic folder and `{{ initiative_folder }}` for test runs and research. Open notes matching the ticket or feature. When resuming implementation, add missing ticket context and contract paths to the plan’s frontmatter `context:`. Carry named checks into `## Verification` and run them before completion.
 
-Never write to a ticket file, and never run `pull` or `mark`. The one exception: when this build leaves something a later ticket of the same epic must act on, add one line naming it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" note <find's folder> <entry id> "<note>"`, and tell the user.
+Never run `pull` or edit the ticket directly. On repo stores, if a later ticket in the same epic must act on this work, add one line naming it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" note <find's folder> <entry id> "<note>"`, and tell the user.
 
-- When the file at find's `plan` exists on disk, treat it as a plan file the user named and follow branch 1's plan-file rule (set `plan_file`, **EARLY EXIT** by its status).
+- If find's `plan` exists, set `plan_file` and **EARLY EXIT** by its status as above.
 - Otherwise set `plan_file` to find's `plan`; the plan's frontmatter carries `ticket` set to find's `id`, or to the stem of find's `story_file` when `id` is null, never its `ref`. Proceed to INSTRUCTIONS, skipping step 5.
 
 ## INSTRUCTIONS

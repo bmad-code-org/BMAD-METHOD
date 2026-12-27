@@ -14,7 +14,7 @@
 
 ## INSTRUCTIONS
 
-Change `{plan_file}` status to `in-review` in the frontmatter before continuing.
+Set `{plan_file}` to `in-review` before continuing (`mark --receipt-only` for tracker tickets).
 
 {% if workflow.review == "none" %}
 Write `review: none`, `review_source: pinned`, and `lenses_ran: []` to `{plan_file}` frontmatter.
@@ -171,7 +171,7 @@ Set `{plan_file}` frontmatter `followup_review_recommended` from the computation
 Set `{plan_file}` frontmatter `followup_review_recommended: false`.
 {% endif %}
 
-Set `{plan_file}` frontmatter `status` to the final status, then verify on disk that `{plan_file}` holds an `## Auto Run Result` section whose `Status:` line matches it.
+Read back the saved verification. Set the final status (`mark --receipt-only` for a tracker build) and verify it matches `Status:` in the saved `## Auto Run Result`.
 
 If version control is unavailable, proceed to HALT.
 

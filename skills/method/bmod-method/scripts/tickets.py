@@ -414,10 +414,12 @@ def board_state(row: dict) -> str:
     if tracker == "review":
         if row.get("plan") and local == "in-progress":
             return "in-progress"
+        handoff = row.get("handoff_id")
+        if handoff:
+            confirmed = local == "review" and handoff == row["document"][1].get("handoff_id")
+            return "review" if confirmed else "in-progress"
         if shared_review_column():
-            handoff = row.get("handoff_id")
-            if local != "review" or not handoff or handoff != row["document"][1].get("handoff_id"):
-                return "in-progress"
+            return "in-progress"
     return tracker
 
 
@@ -2195,7 +2197,7 @@ def cmd_mark(args) -> dict:
     extra = {"blocked_at": "", "blocked_reason": ""}
     if args.blocked is not None:
         extra.update(blocked_at=quoted(date.today().isoformat()), blocked_reason=quoted(args.blocked))
-    if shared_review_column() and (args.status != t["status"] or not t.get("handoff_id")):
+    if store != "repo" and (args.status != t["status"] or not t.get("handoff_id")):
         extra["handoff_id"] = quoted(uuid4().hex) if args.status in ("built", "in-review") else ""
     baseline = getattr(args, "baseline", None)
     created = not t.get("plan")
@@ -2484,14 +2486,14 @@ def cmd_mirror(args) -> dict:
             values.pop("tracker_id")  # This is the lookup key, not a new binding.
         if "tracker_status" in values:
             state = values["tracker_status"] = readback_state(t, values["tracker_status"])
+            handoff = t.get("handoff_id")
             reopened = item["tracker_status"] == "reopened" or (
-                state == "in-progress" and t["tracker_status"] in ("done", "dropped")
+                state == "in-progress" and t["state"] in ("review", "done", "dropped")
             )
-            if reopened and t.get("handoff_id") and shared_review_column():
+            if reopened and handoff:
                 values.update(reopen_id=quoted(uuid4().hex), handoff_id="")
-            elif item["tracker_status"] == "review" and shared_review_column():
-                handoff = item.get("handoff_id")
-                if not handoff or handoff != t.get("handoff_id") or t["status"] not in ("built", "in-review"):
+            elif item["tracker_status"] == "review" and (handoff or shared_review_column() or "handoff_id" in item):
+                if not handoff or handoff != item.get("handoff_id") or t["status"] not in ("built", "in-review"):
                     raise TicketError(f"{where}: handoff_id does not match this build; verify review again")
                 values["handoff_id"] = quoted(handoff)
         work.append((t, tree, values))
@@ -3003,7 +3005,7 @@ and keep assignment, done and dropped on the tracker. This command never updates
 {REF_HELP}
 
 A ticket with no plan gets one holding only frontmatter. `--blocked` sets `blocked_at` (today) and
-`blocked_reason`; without it both are cleared. On a shared review column, `built` returns the
+`blocked_reason`; without it both are cleared. On a tracker store, `built` returns the
 `handoff_id` to include when mirroring this build's verified review.""",
     "reconcile": f"""Compare published tickets and containers with a scoped tracker listing. Read only.
 
@@ -3029,8 +3031,8 @@ comparison ran. Only `clean: true` means the complete listing matched without pr
 Send a JSON array on stdin. Identify each ticket by `ref` or its existing `tracker_id`. Supply only
 changed fields: `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}), `assignee`, or `after`.
 An empty string removes a field. The build's `status` stays local.
-For a shared column, capture the `handoff_id` from `mark` or `find` before verifying review.
-Include that ID with `tracker_status: review`. A shared column requires a completed result and a matching ID.
+Capture the `handoff_id` from `mark` or `find` before verifying review. When present, include it
+with `tracker_status: review`. A shared column always requires a completed result and a matching ID.
 Send `reopened` for a verified return to work. This stores `in-progress` and invalidates the old ID.
 Read the fresh ID from `find` before verifying the next handoff.
 

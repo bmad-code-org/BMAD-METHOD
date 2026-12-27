@@ -14,6 +14,8 @@ Start chat replies and progress updates with `{{ workflow.icon }}` once after an
 
 **CRITICAL:** If a step directs you to another snapshot file, read it fully and follow it. No exceptions.
 
+For tracker tickets, record `in-progress`, `in-review` and `built` locally with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark --receipt-only <plan folder> <ticket> <status>`. Stop on failure. Leave tracker writes and review confirmation to the caller.
+
 ## HALT
 
 Go straight to 3 without writing for `blocked plan supplied`, `dropped plan supplied`, or a final status and run result already verified during finalization.

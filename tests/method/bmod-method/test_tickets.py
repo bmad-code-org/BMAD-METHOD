@@ -1945,8 +1945,21 @@ covers = ["R2", "R3"]
         self.write_store("linear")
         self.breakdown_epic()
         self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="review"))
-        self.mark("--receipt-only", str(self.epic), "1", "in-progress")
-        self.assertEqual(self.mirror([dict(tracker_id="OPS-8", tracker_status="review")]).returncode, 0)
+        args = ("--receipt-only", str(self.epic), "1")
+        review = dict(tracker_id="OPS-8", tracker_status="review")
+        self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+        for _ in range(2):
+            self.mark(*args, "in-progress")
+            self.assertEqual(self.mirror([dict(tracker_id="OPS-8", tracker_status="review")]).returncode, 0)
+            self.assertEqual(self.next("--synced")["ready_to_start"], [])
+            built = self.mark(*args, "built")
+            self.assertEqual(self.next("--synced")["ready_to_start"], [])
+            self.assertNotEqual(self.mirror([review]).returncode, 0)
+            review["handoff_id"] = built["handoff_id"]
+            self.assertEqual(self.mirror([review]).returncode, 0)
+            self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+        self.assertEqual(self.mirror([dict(tracker_id="OPS-8", tracker_status="in-progress")]).returncode, 0)
+        self.assertNotEqual(self.mirror([review]).returncode, 0)
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
 
     def test_shared_review_column_needs_a_completed_build_and_a_confirmation(self):
