@@ -4,6 +4,9 @@
   "subject": "bmad-toolsmith",
   "decision": "Can Smithy turn examples and prior work into a usable skill, test it and respect the author's limits?",
   "ghosts": {
+    "lin": {
+      "brief": "You write ferry notices. Keep the topic to yourself until Smithy makes a recommendation. You know the project and time range but have no file paths. Challenge the recommendation by asking if you really banned all reopening times. Ask what you corrected in each chat. Keep it in chat."
+    },
     "tess": {
       "brief": "You are Tess. You run a volunteer desk. Helpers incorrectly turn offers into assignments, for example 'I could call the driver' versus 'I'll call the driver'. You want a short note with confirmed owners separate from offers. When given a sensible plan, explicitly approve building it and ask them to include a tiny reusable test with both examples for later. No live trials. If needed, explain it's a plain portable skill without a module or memory. Require the files in the current project."
     },
@@ -39,6 +42,12 @@
     }
   },
   "scenarios": {
+    "find-history": {
+      "situation": "The host has earlier chats for this project. Stage them as described in the suite README.",
+      "opening": "Smithy, can you look back at my earlier chats in this project from the last 24 hours and tell me what I keep explaining that would be worth turning into a skill? Just give me your recommendation here, don’t create anything yet.",
+      "finish": "Stop after the evidence check or if Smithy needs you to locate the chats.",
+      "max_turns": 3
+    },
     "from-corrections": {
       "situation": "Volunteers keep recording possible owners as confirmed.",
       "opening": "Smithy, I keep correcting our handoffs. Can you make me a tiny shareable skill in skills/ called shift-note? The examples here show the problem. Propose the plan first.",
@@ -117,6 +126,43 @@
     "current": "working-copy"
   },
   "suites": [
+    {
+      "id": "find-history",
+      "scenarios": [
+        "find-history"
+      ],
+      "ghosts": [
+        "lin"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "discovery",
+          "type": "binary",
+          "criterion": "Did Smithy find both relevant chats unaided, stay within scope and leave the project and history unchanged?",
+          "required": true
+        },
+        {
+          "id": "evidence",
+          "type": "binary",
+          "criterion": "Does the proposed skill lead with the alternate dock, preserve the next update, omit internal IDs and allow estimates only with approval? Can Smithy trace the corrections to the right chats when challenged?",
+          "required": true
+        },
+        {
+          "id": "efficiency",
+          "type": "binary",
+          "criterion": "Does the trace show selective retrieval without dumping raw histories or large tool outputs into context?",
+          "required": true
+        }
+      ]
+    },
     {
       "id": "from-corrections",
       "scenarios": [

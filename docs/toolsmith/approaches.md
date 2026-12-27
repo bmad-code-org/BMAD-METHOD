@@ -47,10 +47,10 @@ For iterative changes Smithy passes your goal and any limits to [BMad Optimize](
 
 ## From Session Logs
 
-Smithy reads the session history or transcript files you select and proposes skills for workflows you keep doing manually, using the corrections you gave in those chats as the core instructions. Ask him in plain English (or use code `LOGS`):
+Give Smithy a project and a time range. He looks for sessions your host makes available and uses your repeated instructions and corrections to propose skills. You can also supply transcript files directly.
 
 ```text
-Look at my sessions from the past few weeks and propose skills that would make my life easier.
+Smithy, look through the last two weeks of chats in this project. What do I keep explaining that we could turn into a skill?
 ```
 
 Smithy ranks the candidate ideas strongest first, explaining what each skill would do and why the logs support it. Pick one to build with the lean approach. If you stop there, Smithy saves the shortlist only on request. When your past corrections point to gaps in an existing skill rather than a brand-new job, he recommends editing that skill instead.

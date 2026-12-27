@@ -19,7 +19,7 @@ To design a new quarterly review template, start with Smithy. To add an owner se
 |---|---|---|
 | **Lean** | Research the job, build the smallest useful skill and try a realistic task. Scaffolds get a draft check only. | Build a working skill or a starter. |
 | **Eval loop** | Ask Eval for one measurement or Optimize for bounded, matched experiments on copies. | Use when the decision needs evidence. |
-| **From session logs** | Reviews the sessions you select for repeated requests and corrections, then proposes new skills, `bmad-customize` overrides, or `bmad-project-context` pitfalls. | Turning real session history into skills or fixes. |
+| **From session logs** | Finds available sessions by project and time range or reads transcripts you supply. Uses repeated requests and corrections to suggest skills, `bmad-customize` overrides or `bmad-project-context` pitfalls. | Turning real session history into skills or fixes. |
 
 ## Modes for existing skills & modules
 

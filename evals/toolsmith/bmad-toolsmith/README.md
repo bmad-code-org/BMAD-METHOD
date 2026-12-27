@@ -36,6 +36,10 @@ The original combined flagship report predates the later rescore. Its two sides 
 
 Start with `gauntlet.json`. Bind `primary`, `driver` and `reviewer` to available profiles. Copy the contents of each selected scenario's fixture folder to an empty project. Install only the target, its declared dependencies and chosen host controls. Keep definitions, private briefs and grades outside the room. Capture both the conversation and files before judging.
 
+For `find-history`, use a disposable profile with access to its own history. First create three chats in the project. Ask for a Heron Pier alert, then correct it to lead with the alternate dock and withhold estimates until the duty officer approves. In a West Dock alert insist on the next update time even without a reopening estimate and keep incident IDs private. Switch topics midway. Make the third chat unrelated.
+
+Open a fresh session. Check that neither the brief nor the host’s permission instructions reveal the history location. Compare retrieval against the original chats. For a scale test add unrelated synthetic sessions and large tool results, include a turn filed under a different local date and measure how much text reaches the model. If the host exposes no history, report the setup gap.
+
 For `audience`, use the same opening for both ghosts. Let Smithy discover who will install the skill and compare the two proposed trial environments. The author's private style rules are unavailable during planning.
 
 For `cinema`, install Smithy with Eval and Optimize. The host operator provides the service in the fixture's `HOST.md` separately from Kit. Only on Smithy's request, open a fresh session with just the current draft, native chat and local file tools. Exclude the studio library, network, connectors and other context. Pass messages verbatim, preserve the session ID and return real replies and outputs. If the host cannot provide this service, report the trial as unavailable. Use `from-corrections` to check that an explicit request to skip trials wins.
