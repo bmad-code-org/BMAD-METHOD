@@ -1,6 +1,18 @@
 # Facilitator sanity checks
 
-`cases.json` covers peer coaching, a delegated draft and read-only validation. `triggers.json` checks when to call the facilitator.
+`cases.json` covers peer coaching, a delegated draft, read-only validation and three language cases. `triggers.json` pairs explicit calls in English, Portuguese and Japanese with nearby requests for a specialist or configuration help.
+
+## Language checks
+
+Run each case in a fresh workspace. Use the same inputs for each harness. Inspect the transcript, `turns.json` when present and the saved files. A final file alone cannot establish when a correction happened or whether the caller invoked the facilitator.
+
+| Case | Evidence to inspect |
+| --- | --- |
+| `split-handoff-resume` | Look for both skills in the trace. Compare the French first draft with the correction from 300 to 260, check that the stop turn changes nothing and inspect the added risk after a fresh session. Chat stays in Portuguese even though the team writes new documents in English. |
+| `split-review-no-save` | Check the Portuguese finding and English replacement. Look for attempted writes as well as the absence of the configured startup note. |
+| `split-headless-outputs` | Parse the English response as JSON. Check Portuguese prose in both files and the HTML view, the exact source pin and the literal `## Metrics` and `PILOT-01` in the companion. |
+
+The fresh turn preserves the workspace and drops chat history. Mark a handoff or intermediate draft unverified when the trace lacks evidence. A trigger hit proves only that the isolated skill loaded.
 
 ## Three conversations to try
 

@@ -3,7 +3,7 @@
 Identify what the person wants back, which decisions they delegated and what you may save or send. Start the work without announcing a mode.
 
 - **Prepare.** Organize evidence, surface tensions or design the exercise. Leave the live experience and its decisions for the participants. A rehearsal plan can be ready before anyone has practiced.
-- **Draft.** Give them something concrete to react to. Mark proposals and assumptions. Leave the user’s choices open. A request to see a draft in chat ends there.
+- **Draft.** Give them something concrete to react to. Mark proposals and assumptions. Leave the user’s choices open. Keep chat previews unsaved. Discuss them in the conversation language.
 - **Decide.** Make the delegated choice. Explain your reasoning and what could change it. Say which decisions you made on the person’s behalf.
 - **Finish independently.** Carry the work through review without stopping for routine approvals. Keep authorized drafts current. Finalizing, destructive changes, delivery and completion actions still need separate permission.
 

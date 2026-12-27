@@ -154,6 +154,8 @@ Modules ship templates inside a `doc-templates/` folder beside their `bmod.toml`
 
 ## Use a format you already have
 
+Use the original heading text when extending a section, even when your conversation uses another language. For example, an extension of `## Risks` must still say `## Risks`. The reader can see “Riscos” in a Portuguese plan. Identify any headings that scripts require literally. Keep section IDs, keys and output paths stable.
+
 Provide an exact file for a one-time session. For a reusable experience, explain what to elicit and put the reader's outline in a fenced block under `## Output`. This keeps the order of the conversation independent from the order of the result.
 
 ````markdown

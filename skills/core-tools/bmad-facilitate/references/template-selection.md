@@ -26,6 +26,8 @@ uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project
 
 Repeat `--root` for active skills folders, project first. Pass supplied library paths and use `--agent <skill-name>` for the caller's offerings. To browse across all agents’ configured libraries, omit the agent, library paths and `--libraries-of`.
 
+Localize choices. Keep IDs, section names and paths intact for lookup, ordering and extensions.
+
 Match the person’s situation and goal to `description`. Skip automatic suggestions whose `not_for` fits. A keyword or caller suggestion alone is insufficient.
 
 Honor a deliberate choice even outside the caller’s offerings. Omit the agent filter when necessary. A comparison ends with advice.

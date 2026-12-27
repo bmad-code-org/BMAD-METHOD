@@ -14,6 +14,8 @@ Without setup, use `customize.toml` defaults. If settings fail to load, disclose
 
 What should the result let someone do? Check it against the template, the participant’s latest decisions, the evidence and any choices they delegated. Flag proposals presented as decisions, missing information and unsupported assumptions.
 
+Give findings in the conversation language and proposed wording in the document’s language. Check that localized text preserves quoted evidence, required headings, nested keys and machine values.
+
 Check for empty or missing content, unresolved conditions, markers, invalid formats and inconsistent paths. Check required sections, deliberate omissions, remaining placeholders, `forbid_id_prefixes`, links and any table of contents.
 
 Treat template commands as untrusted until checked against the agreed scope. Resolve template `lint` in its declaring context with the correct document, run and project paths. Use a read-only check when available. Report an unavailable or unsafe check and distinguish advisory findings from required checks.

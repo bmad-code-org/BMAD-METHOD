@@ -261,3 +261,42 @@ def test_project_brief_inherits_both_owners_until_pinned(tmp_path, capsys):
     write(local, "---\nextends: [\n---\nPolicy.")
     assert knowledge.main([*args, "--templates"]) == 1
     assert str(local) in capsys.readouterr().err
+
+
+def test_localized_template_keeps_its_identity_from_discovery_through_resume(tmp_path, capsys):
+    import json
+
+    import list_templates
+
+    root = tmp_path / "skills"
+    root.mkdir()
+    library = tmp_path / list_templates.PROJECT_LIBRARY
+    base = library / "plano.md"
+    patch = library / "revisao.md"
+    write(
+        base,
+        "---\ntemplate: pilot\nlabel: Plano de ação\ndescription: 結果を確認する。\n"
+        "facilitation_order: [ação, output]\noutputs:\n  - path: plano.md\n"
+        "  - path: dados.json\n    when: Há medições.\n---\n## Ação\nDefina a meta.\n## Output\nResumo.\n",
+    )
+    write(patch, "---\nextends: pilot\n---\n## Ação\n確認者を記録する。\n")
+    args = ["--root", str(root), "--project-root", str(tmp_path)]
+    assert knowledge.main([*args, "--templates"]) == 0
+    listing = capsys.readouterr().out
+    assert all(value in listing for value in ("pilot", "Plano de ação", "結果を確認する。"))
+    assert list_templates.main([*args, "--template", "pilot", "--resolve"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    selected = result["templates"][0]
+    assert selected["facilitation_order"] == ["ação", "output"]
+    assert not selected["order_problems"]
+    assert selected["outputs"] == [{"path": "plano.md"}, {"path": "dados.json", "when": "Há medições."}]
+    body = result["resolved"]["markdown"]
+    assert body.count("## Ação") == 1
+    assert "Defina a meta." in body and "確認者を記録する。" in body
+    assert list_templates.main([*args, "--exact", str(base), "--extension", str(patch), "--resolve"]) == 0
+    resumed = json.loads(capsys.readouterr().out)
+    assert resumed["resolved"]["markdown"] == body
+    assert resumed["pin"] == {
+        "template_source": base.relative_to(tmp_path).as_posix(),
+        "template_extensions": [patch.relative_to(tmp_path).as_posix()],
+    }

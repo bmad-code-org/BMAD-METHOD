@@ -1,7 +1,7 @@
 ---
 title: "Facilitated Conversations and Templates"
 when: "Facilitation, delegation, unattended work, saving, templates and document checks"
-tags: [facilitate, templates, extends, companions, lint, html, modes, freeform, headless, delegation]
+tags: [language, facilitate, templates, extends, companions, lint, html, modes, freeform, headless, delegation]
 related: [bmad-customize/customization, core-tools/team-adoption]
 ---
 
@@ -9,7 +9,9 @@ related: [bmad-customize/customization, core-tools/team-adoption]
 
 Tell `bmad-facilitate` or the agent you're working with what you want to accomplish. The facilitator coaches you toward that goal, using a template for guidance when one fits. It can challenge an assumption and rethink its own advice as it learns from you.
 
-You can choose different languages for chat and new documents. Existing documents keep their language unless you ask for translation.
+You can ask for Portuguese coaching and an English plan. Questions, progress, choices and review findings come back in Portuguese. The plan uses English from the first preview through the saved draft, companions and HTML view. Previewing it in chat saves nothing.
+
+When you resume, existing files keep their language unless you ask for translation. Translating one file leaves chat and other files alone. Unattended runs return a single JSON object with literal keys and status values, without Markdown fences.
 
 The opening depends on the activity. A rehearsal can start with the first objection. The facilitator uses your files and answers wherever they apply, even if you share them out of order.
 

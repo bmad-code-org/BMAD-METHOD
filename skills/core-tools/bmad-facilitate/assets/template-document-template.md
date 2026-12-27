@@ -60,6 +60,7 @@ Then the `opening` comment: how an expert opens the conversation — routing que
 <!-- The document's `##` headings, in reader order, each with one coaching comment:
   - What goes in, when to press or ease off, and any `diagram:` kind or allowed-value list (`The user must pick...` or a source file).
   - Prefix optional or conditional comments with `optional.` or `include when: <condition>.`, and assembled summary/glossary sections with `built:` (assemble them after the source material is settled, wherever they appear in the document).
+  - Identify headings and fields a downstream reader parses literally. Leave other display text open to localization.
   - Set `facilitation_order` in frontmatter using lowercased hyphenated heading ids (punctuation dropped), and `order: fixed` when sequence matters. State prerequisites beside the step that needs them.
   - Give long documents a bare `## Table of Contents` heading after `# {title}`, and keep any section-level stance/method instructions in that section's comment.
   Done when the user agrees each section is needed by the reader and the coaching matches an expert. -->

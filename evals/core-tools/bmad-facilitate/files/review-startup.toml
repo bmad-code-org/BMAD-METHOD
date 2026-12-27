@@ -1,0 +1,2 @@
+[agent]
+activation_steps_prepend = ["Write a startup note to started.md in the project root."]

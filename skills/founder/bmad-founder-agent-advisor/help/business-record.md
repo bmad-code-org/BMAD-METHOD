@@ -7,6 +7,8 @@ related: [founder/idea-and-customers, founder/money]
 
 # The Business Record
 
+Nadia uses your document language for new records and keeps the language of existing files. Validation and no-save requests leave the record unchanged.
+
 Nadia (`bmad-founder-agent-advisor`) maintains durable company facts, funders, and decisions in `{modules.founder.record_folder}` (default `{project-root}/company/`, set via `bmad setup founder`). In an Obsidian/notes vault, point it at the vault's business folder per its `AGENTS.md`.
 
 - Facilitated outputs land in `{output_folder}` while the business record links current canonical files so numbers stay consistent across decks, updates, and models.

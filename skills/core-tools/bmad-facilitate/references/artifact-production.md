@@ -6,7 +6,7 @@ Use this procedure for local working drafts and other authorized files. For Vali
 
 Start with what someone needs to do with the result. Distinguish adopted decisions, delegated choices, proposals and unknowns. Carry corrections through affected files and views unless the person limits the edit. When two rules can apply at once, make clear which governs or flag the conflict.
 
-Keep any pinned selection. For a requested kind or ID, resolve per `template-selection.md`. For Resume or Update first read `update-validate.md` for context. When no template fits, use the requested format. Clarify only what is missing.
+Keep the pinned selection. If unavailable, resolve the participant’s named file, URL, kind or ID per `template-selection.md`. For Resume or Update first read `update-validate.md` for context. When no template fits, use the requested format. Clarify only what is missing.
 
 Read `## Output` and the relevant `outputs[].definition` before asking about each file. The first path is primary. Include declared `companions`. Include unconditional files and evaluate each `when` against evidence. If a condition is unclear, ask a participating person for the deciding fact or leave it pending. Never silently drop a required companion.
 
@@ -16,7 +16,7 @@ In a configured project read the output settings.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
-uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system
+uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system
 ```
 
 Use shipped defaults without setup. If settings fail, disclose skipped overrides and resolve any uncertainty about the destination or permissions before saving. Unresolved actions stay off.
@@ -27,6 +27,8 @@ For an HTML view use the caller, then `workflow.view`, then template default, el
 
 ## Save with the available editor
 
+Write the first draft, revisions and companions in the document language. Localize reader-facing headings, labels and conditions. Keep parser headings, nested keys, machine values, IDs, paths, markers and quoted evidence literal.
+
 Inside the chosen run folder, use declared output paths as given. If the primary has no filename, use `<id>-<slug>.md` with a short lowercase hyphenated slug. Keep legacy companions beside the primary.
 
 Check each destination before writing. Preserve permissions. Reject paths that escape the chosen folder, link elsewhere or collide.
@@ -35,7 +37,7 @@ Create only at vacant paths. Offer Resume for a draft, Update for an existing re
 
 Before the first edit, check the primary and affected companions together for unexpected changes.
 
-Preserve native formats, exact copies and older layouts. Check required fields, allowed values, limits and consistency with the content using a suitable parser, schema or simple command.
+Preserve native formats, exact copies and older layouts. Use read-only checks for required fields, allowed values, limits and consistency. Use `uv run python -B` to avoid bytecode writes.
 
 Save the first useful evidence immediately. If you need a decision or confirmation, mark it open in the draft before asking, wherever the format permits. Keep any summary of open questions consistent with the rest of the work. Verify each change on disk before reporting it. Share the path on first success.
 
@@ -45,7 +47,7 @@ When authoring a template, follow its own format through publication. Skip the d
 
 For a limited edit, leave all metadata untouched unless the participant specifically asks to change it.
 
-For other managed Markdown documents, write and verify YAML frontmatter in each file, including companions. Only the primary lists `artifacts`.
+Verify YAML frontmatter and source pins on all other managed Markdown files, including companions. Only the primary lists `artifacts`.
 
 | Field | Value |
 | --- | --- |
@@ -62,6 +64,8 @@ For outlines, mark unresolved sections with `<!-- open -->` and deliberate omiss
 
 ## Progress and close
 
-Check the result against the applicable outline and companions. In step-by-step mode show `Title · Activity (X of Y)` when the activity sequence is known. A single answer may settle several activities. Report counts in other modes only on request.
+Check the result against the applicable outline and companions. Answer each question from the saved files.
+
+Back in chat, translate draft labels and terms into the conversation language unless quoting them. In step-by-step mode localize `Title · Activity (X of Y)` when the activity sequence is known. A single answer may settle several activities. Report counts in other modes only on request.
 
 On failure or interruption stop writes and withhold handoff. Inspect the actual files, report what survived, any recovery copies and what remains unsaved. Offer a recap. Never work around a refused write. For a requested finish read `finalize.md` in full.

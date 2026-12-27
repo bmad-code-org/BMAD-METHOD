@@ -7,7 +7,7 @@ related: [toolsmith/craft, toolsmith/packaging-and-registration]
 
 # Toolsmith Shapes
 
-Add `--resolve-languages` to the plain skill’s activation call and follow its guidance before speaking. Leave standalone preferences to the user’s own instructions. Rendered workflows use `language_guidance` at entry, `document_language_guidance` before writing and `conversation_language_guidance` before choices. Test a handoff with different languages. Preserve keys at every depth, machine headings and IDs.
+Add `--resolve-languages` to the plain skill’s activation call and follow its guidance before speaking. Leave standalone preferences to the user’s own instructions. Rendered workflows use `language_guidance` at entry, `document_language_guidance` before writing and `conversation_language_guidance` before choices. Test a template handoff with different languages for chat and documents. Check that resuming in another chat language preserves the draft. Preserve keys at every depth, machine headings and IDs.
 
 For chat, use `agent.icon` for a person and `workflow.icon` for an activity. Show the speaker first. Keep script results and documents free of chat prefixes.
 
