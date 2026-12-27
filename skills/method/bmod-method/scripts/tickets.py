@@ -686,7 +686,7 @@ def classify(tree: dict) -> dict:
     groups = {"ready_to_refine": [], "ready_to_start": [], "in_progress": [], "blocked": []}
     for t in in_scope(tree):
         s = t["state"]
-        if s in ("done", "dropped"):
+        if s == "dropped" or t["key"] in done:
             continue
         unmet = [b for b in t["after"] if b not in met] + [b for b in t["gated_by"] if b not in done]
         if t["key"] in blocked:

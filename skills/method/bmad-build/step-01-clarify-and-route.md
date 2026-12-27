@@ -37,12 +37,7 @@ Before listing artifacts, resolve existing workflow state in this order. Skip th
      - Resume one of the listed plans
      - **Next entry** — when branch 3 found a `ready_to_start` row with no `status`, the first one: run `find <ref>` with its `ref` and follow **Ticket resolution**
      - **New** — start new work
-     If `draft` selected: Set `plan_file`. **EARLY EXIT** → `{{ rendered("step-02-plan.md") }}` (resume planning from the draft)
-     If `ready-for-dev` or `in-progress` selected: Set `plan_file`. **EARLY EXIT** → {% if workflow.route == "oneshot" %}`{{ rendered("step-oneshot.md") }}`{% elif workflow.route == "full" %}`{{ rendered("step-03-implement.md") }}`{% else %}`{{ rendered("step-03-implement.md") }}` (or `{{ rendered("step-oneshot.md") }}` when `route` is `oneshot`){% endif +%}
-{% if workflow.route != "oneshot" %}
-     If `in-review` selected: Set `plan_file`. **EARLY EXIT** → `{{ rendered("step-04-review.md") }}`
-{% endif %}
-     If the user chooses **New**: proceed to INSTRUCTIONS
+     For **New**, proceed to INSTRUCTIONS. For a selected plan, follow branch 1 as if the user supplied its path, including **Ticket resolution** before implementation.
    - Unformatted plan or intent file lacking `status` frontmatter? → Suggest treating its contents as the starting intent. Do NOT attempt to infer a state and resume it.
 
 ### Ticket resolution
@@ -51,7 +46,7 @@ This runs on the output of `tickets.py find` for one ticket. Read `story_file` i
 
 Read the ticket's `context:` and the relevant `References` and `companions:`, even if also listed in `sources:`. Leave background sources closed. Follow a parent or linked source when the ticket defers a rule to it. Use the configured tools for external evidence. If a required contract is unavailable, pause and ask for it before resuming any plan.
 
-Before routing, check the epic and `{{ initiative_folder }}` for relevant test runs and research. Carry named tests into `## Verification` even on resume and run them before completion.
+Check the epic and `{{ initiative_folder }}` for relevant test runs and research. Before resuming implementation, merge the ticket’s `context:` and any required contract paths into the plan’s frontmatter `context:`. Carry named checks into `## Verification` and run them before completion.
 
 Never write to a ticket file, and never run `pull` or `mark`. The one exception: when this build leaves something a later ticket of the same epic must act on, add one line naming it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" note <find's folder> <entry id> "<note>"`, and tell the user.
 

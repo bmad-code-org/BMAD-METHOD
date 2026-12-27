@@ -16,10 +16,10 @@ Start chat replies and progress updates with `{{ workflow.icon }}` once after an
 
 ## HALT
 
-To HALT with a final status and optional blocking condition. The halts `blocked plan supplied` and `dropped plan supplied` write nothing, so the plan keeps its first reason or its `dropped` status: go straight to 3.
+Go straight to 3 without writing for `blocked plan supplied`, `dropped plan supplied`, or a final status and run result already verified during finalization.
 
-1. **Blocked ticket** (`{ticket_args}` is set). Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark {ticket_args} blocked --blocked "<blocking condition>"`. On tracker stores add `--receipt-only`. Use the returned `plan` as `{plan_file}` and record the block and reason in `## Auto Run Result` as in 2. A failed `mark` records nothing. Report the error and follow 2 instead.
-2. **Otherwise:**
+1. **Only when the final status is `blocked` and `{ticket_args}` is set**, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark {ticket_args} blocked --blocked "<blocking condition>"`. On tracker stores add `--receipt-only`. Set `{plan_file}` to the returned `plan`. A failed `mark` records nothing. Report the error and continue to 2.
+2. **Record the outcome.**
    - If `{plan_file}` is known and exists, update `status` in frontmatter and write or update `## Auto Run Result` with `Status: <final status>` (plus `Blocking condition: <blocking condition>` when blocked) and any run details not already recorded.
    - If `{plan_file}` is unknown or missing, create `{{ initiative_folder }}/bmad-build-auto-result-<slug-or-timestamp>.md` with:
      ```markdown

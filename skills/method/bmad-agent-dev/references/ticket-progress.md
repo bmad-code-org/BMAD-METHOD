@@ -20,6 +20,6 @@ For authorized progress, use `write` at start (`in-progress`) and after the buil
 
 Pipe verified status and assignment changes to `mirror [<folder>]` as a JSON array keyed by `tracker_id`. For a shared column, capture `handoff_id` from `mark built` or `find` before verifying the handoff. Include it with `tracker_status: review`. Report local review separately from the unchanged column.
 
-On refresh, check activity or the team’s equivalent for a return to work. Send `reopened` when confirmed. Hold affected work if evidence is missing or conflicts. Leave `after` untouched and send dependency differences to Sofia.
+After a pause or retry, query again before mirroring. Send `reopened` only when activity or the team’s equivalent confirms a return to work since the latest handoff. Hold affected work if evidence is missing or conflicts. Leave `after` untouched and send dependency differences to Sofia.
 
 Refresh tickets and prerequisites before reporting readiness from `next [<folder>] --synced`. Review satisfies a ticket prerequisite. Epic gates require completion.

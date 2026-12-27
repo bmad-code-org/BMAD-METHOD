@@ -1937,6 +1937,9 @@ covers = ["R2", "R3"]
         self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [1])
         self.mark("--receipt-only", str(pricing), "1", "blocked", "--blocked", "integration failed")
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
+        board = run("next", str(self.initiative), "--synced")
+        held = {row["ref"]: row["blocked_reason"] for row in json.loads(board.stdout)["blocked"]}
+        self.assertEqual(held["1.1"], "integration failed")
 
     def test_started_build_holds_an_older_review_on_distinct_columns(self):
         self.write_store("linear")

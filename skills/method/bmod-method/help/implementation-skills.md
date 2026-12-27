@@ -11,7 +11,7 @@ Use Amelia (`bmad-agent-dev`) for new development. She builds from a ticket, spe
 
 Amelia tests and reviews changes at your chosen depth. Builds from a ticket, spec, intent file or existing result produce a separate proof file. Clear unticketed `auto` prompts without a source file and `TEST` skip that file. `workflow.commit` controls local commits. `SIMPLIFY` leaves edits uncommitted unless asked. Amelia never pushes.
 
-`bmad-build` and `bmad-build-auto` remain available by name. Both load a linked ticket before resuming implementation from a plan. On tracker stores Build Auto records a block locally with `mark --receipt-only`.
+`bmad-build` and `bmad-build-auto` remain available by name. Both refresh the plan’s `context:` and verification checks from its linked ticket before implementation. Build Auto uses `mark --receipt-only` on tracker stores only when the final status is `blocked`.
 
 ## Spec readiness, drafting & contract loading
 

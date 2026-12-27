@@ -85,7 +85,7 @@ One invocation accepts exactly one of four input shapes:
 
 ### Resume Routing Table
 
-Before resuming implementation from a plan with a `ticket` field, step 1 loads that ticket, its contracts and named checks. The plan’s frontmatter `status` determines the route.
+Before resuming implementation from a plan with a `ticket` field, step 1 loads that ticket and adds missing contract paths and named checks to the plan. The plan’s frontmatter `status` determines the route.
 
 | Existing `status` | Entry step or action |
 | --- | --- |
