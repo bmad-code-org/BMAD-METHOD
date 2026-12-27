@@ -18,6 +18,6 @@ Read the team's operations with `uv run "{project-root}/_bmad/method/scripts/rea
 
 For authorized progress use `write` for `in-progress` at start and `review` after the build. Use the team's comment or flag for blockers and handoffs. Keep results local. Leave publication, planning and acceptance to Sofia.
 
-Query the same bound item again. Pipe only verified status and assignment changes to `mirror [<folder>]`, e.g. `[{"tracker_id":"SHOP-8","tracker_status":"review"}]`. For a shared column, verify it and mirror this build's intended state without rewriting the column. A reopen starts active. Report unconfirmed updates as pending.
+Query the same item again. Pipe only verified status and assignment changes to `mirror [<folder>]`, e.g. `[{"tracker_id":"SHOP-8","tracker_status":"review"}]`. For a shared column, verify it and mirror this build's intent locally. Report the unchanged column separately from local review. A reopen starts active. Report unconfirmed updates as pending.
 
-Refresh relevant tickets and prerequisites before `next [<folder>] --synced`. Leave `after` untouched. Hold affected work and send dependency differences to Sofia for approval.
+Report readiness from a fresh `next [<folder>] --synced` after refreshing tickets and prerequisites. Review satisfies a ticket prerequisite. Epic gates require completion. Leave `after` untouched. Hold affected work and send dependency differences to Sofia for approval.

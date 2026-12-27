@@ -32,6 +32,7 @@ from datetime import date
 from functools import cache
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
+from uuid import uuid4
 
 sys.dont_write_bytecode = True
 
@@ -427,6 +428,14 @@ def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str,
         row.update(plan=name, plan_document=(text, fm), **fields)
         if connection["store"] == "repo" or not row["tracker_status"]:
             row["state"] = STATE_OF[row["status"]]
+        if row["state"] == "review" and shared_review_column():
+            leaf = row["document"][1] if row["file"] else {}
+            if (
+                row["tracker_status"] != "review"
+                or row["status"] not in ("built", "in-review")
+                or fm.get("handoff_id") != leaf.get("handoff_id")
+            ):
+                row["state"] = "in-progress"
     return orphans
 
 
@@ -2142,9 +2151,11 @@ def cmd_mark(args) -> dict:
         )
     t, tree = locate(args, folder, args.ref)
     path = plan_path(t, tree)
-    blocked = {"blocked_at": "", "blocked_reason": ""}
+    extra = {"blocked_at": "", "blocked_reason": ""}
     if args.blocked is not None:
-        blocked = {"blocked_at": quoted(date.today().isoformat()), "blocked_reason": quoted(args.blocked)}
+        extra.update(blocked_at=quoted(date.today().isoformat()), blocked_reason=quoted(args.blocked))
+    if shared_review_column() and args.status != t["status"]:
+        extra["handoff_id"] = quoted(uuid4().hex) if args.status in ("built", "in-review") else ""
     baseline = getattr(args, "baseline", None)
     created = not t.get("plan")
     if created:
@@ -2157,7 +2168,7 @@ def cmd_mark(args) -> dict:
             "status": args.status,
             "baseline_revision": quoted(baseline) if baseline else "",
             "assignee": quoted(assignee) if assignee else "",
-            **blocked,
+            **extra,
         }
         text = frontmatter.dump({k: v for k, v in fields.items() if v != ""})
         data = text.encode("utf-8")  # before the file is opened, so a failure leaves no empty plan
@@ -2166,7 +2177,7 @@ def cmd_mark(args) -> dict:
         except FileExistsError:
             raise TicketError(f"{path.name} exists already and is not the plan for {ref_name(t, tree)}") from None
     else:
-        values = {"status": args.status, **blocked}
+        values = {"status": args.status, **extra}
         if args.assignee is not None:
             values["assignee"] = quoted(args.assignee)
         if baseline:
@@ -2244,15 +2255,19 @@ def container_named(tree: dict, name: str, by_ref: bool) -> dict | None:
     return None
 
 
+def shared_review_column() -> bool:
+    statuses = connection.get("status", {})
+    review = statuses.get("review")
+    return connection["store"] != "repo" and bool(review) and review == statuses.get("in-progress")
+
+
 def readback_state(row: dict, state: str) -> str:
     """A shared column can preserve a confirmed review, never infer one from an old receipt."""
-    statuses = connection.get("status", {})
     if (
         state == "in-progress"
-        and row.get("tracker_status") == "review"
+        and row.get("tracker_status") == row.get("state") == "review"
         and row["status"] in ("built", "in-review")
-        and statuses.get("review")
-        and statuses["review"] == statuses.get("in-progress")
+        and shared_review_column()
     ):
         return "review"
     return state
@@ -2421,6 +2436,9 @@ def cmd_mirror(args) -> dict:
             values.pop("tracker_id")  # This is the lookup key, not a new binding.
         if "tracker_status" in values:
             values["tracker_status"] = readback_state(hit[0], values["tracker_status"])
+            if item["tracker_status"] == "review" and shared_review_column() and hit[0].get("plan"):
+                handoff = hit[0]["plan_document"][1].get("handoff_id")
+                values["handoff_id"] = quoted(str(handoff)) if handoff else ""
         work.append((*hit, values))
     undo, mirrored = {}, []
     try:
@@ -2954,8 +2972,8 @@ comparison ran. Only `clean: true` means the complete listing matched without pr
 Send a JSON array on stdin. Identify each ticket by `ref` or its existing `tracker_id`. Supply only
 changed fields: `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}), `assignee`, or `after`.
 An empty string removes a field. The build's `status` stays local.
-For a shared column, send `review` on verified handoff. Active readbacks preserve that review
-while the build is complete. A reopen needs a new handoff.
+For a shared column, send `review` on verified handoff. The CLI pairs the review to this build's
+`handoff_id`. Reopening or rebuilding requires a new handoff.
 
 `after` replaces the full list. Use numbers for sibling IDs and strings for tracker IDs or other
 references. Omit it if the same tickets are prerequisites.

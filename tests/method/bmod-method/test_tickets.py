@@ -1919,6 +1919,32 @@ covers = ["R2", "R3"]
         self.assertEqual(self.mirror(progress).returncode, 0)
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
 
+    def test_shared_column_pending_start_cannot_reuse_a_previous_builds_review(self):
+        self.write_store("linear")
+        self.breakdown_epic()
+        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
+            '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
+        )
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="in-progress"))
+        args = ("--receipt-only", str(self.epic), "1")
+        review = [{"tracker_id": "OPS-8", "tracker_status": "review"}]
+        active = [{"tracker_id": "OPS-8", "tracker_status": "in-progress"}]
+        for _ in range(2):
+            leaf = tk(self.epic) / "story-scaffold.md"
+            previous = leaf.read_bytes()
+            self.mark(*args, "in-progress", "--baseline", "abc")
+            self.assertEqual(self.status_rows(self.epic)[0]["state"], "in-progress")
+            # The tracker is unavailable throughout the build. No start update was mirrored.
+            self.mark(*args, "built")
+            self.assertEqual(leaf.read_bytes(), previous)
+            self.assertEqual(self.status_rows(self.epic)[0]["state"], "in-progress")
+            self.assertEqual(self.mirror(active).returncode, 0)
+            self.assertEqual(self.next("--synced")["ready_to_start"], [])
+            self.assertEqual(self.mirror(review).returncode, 0)
+            self.mark(*args, "built")
+            self.assertEqual(self.mirror(active).returncode, 0)
+            self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+
     def test_next_on_tracker_store_needs_synced_flag(self):
         self.write_store("linear")
         self.seed()

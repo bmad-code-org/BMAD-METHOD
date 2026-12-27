@@ -205,7 +205,9 @@ On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (u
 
 On tracker stores, `tickets.py mark --receipt-only` records the build under the local entry ID or file stem. It sends nothing to the tracker. Amelia updates the published issue through the configured connection, verifies the change and runs `tickets.py mirror`. A `built` result remains local after acceptance.
 
-On a tracker, mirrored status and assignment take precedence over an older local result. If review shares the active column, mirror `review` at the verified handoff. Later refreshes preserve it while that build is complete. Reopening a closed ticket holds dependents until a new handoff. Switching to `repo` restores local status and assignment without erasing the binding.
+On a tracker, mirrored status and assignment take precedence over an older local result. Switching to `repo` restores local status and assignment without erasing the binding.
+
+If review shares the active column, `mark` gives each completed build a local `handoff_id`. After verifying review, `mirror` copies that ID to the ticket. An active refresh preserves review only for the matching build. Reopening or rebuilding the ticket holds dependents until a new handoff, even if the tracker was offline when the build started.
 
 ## What Is Ready
 
