@@ -59,6 +59,11 @@ EPIC_RE = re.compile(r"^epic-[^/]+$")
 BREAKDOWN = "tickets.toml"
 TICKETS = "tickets"
 TABLES = ("initiative", "epic", "entry")
+ENTRY_TEXT = ("title", "description", "verify", "risk", "unknown")
+ENTRY_LISTS = ("covers", "okrs", "invariants", "context", "references", "notes")
+ENTRY_FLAGS = ("hitl", "refine", "plan_checkpoint", "done_checkpoint")
+ENTRY_KEYS = ("type", "title", "description", "verify", "covers", "okrs", "invariants", "context", "after", "hitl",
+              "risk", "estimate", "unknown", "references", "notes", "refine", "plan_checkpoint", "done_checkpoint")  # fmt: skip
 PLAN_FIELDS = ("status", "assignee", "blocked_at", "blocked_reason")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)  # a template's example sits in one
 FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
@@ -126,6 +131,10 @@ def body_of(text: str) -> str:
         return text
 
 
+def visible_body(text: str) -> str:
+    return COMMENT_RE.sub("", body_of(text))
+
+
 def _list(value, where: str) -> list:
     if value in (None, ""):
         return []
@@ -134,18 +143,12 @@ def _list(value, where: str) -> list:
     return value
 
 
-def _str_list(value, where: str, field: str) -> list[str]:
+def _str_list(value, where: str, field: str, default: list[str] | None = None) -> list[str]:
     if value in (None, ""):
-        return []
+        return default or []
     if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
         raise TicketError(f"{where}: {field} must be a list of strings")
     return value
-
-
-def _override_str_list(fm: dict, key: str, fallback: list[str], where: str) -> list[str]:
-    if key not in fm or fm[key] in (None, ""):
-        return fallback
-    return _str_list(fm[key], where, key)
 
 
 def _flag(value) -> bool:
@@ -221,7 +224,7 @@ def load_breakdown(folder: Path) -> dict:
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
             raise TicketError(f"{where}: write `[[{table}]]` tables, one per {table}")
         for r in rows:
-            for key in ("covers", "after", "references", "notes", "okrs", "invariants", "context"):
+            for key in (*ENTRY_LISTS, "after"):
                 if not isinstance(r.get(key, []), list):
                     raise TicketError(f"{where}: `{key}` must be a list")
             r["id"] = _id(r.get("id"))
@@ -272,7 +275,6 @@ def load_container(folder: Path) -> dict:
     return {
         "slug": folder.name,
         "type": kind,
-        "body": COMMENT_RE.sub("", body_of(text)),
         "document": (text, fm),
         "title": str(fm.get("title", "") or ""),
         "tracker_id": str(fm.get("tracker_id", "") or ""),
@@ -287,7 +289,7 @@ def load_container(folder: Path) -> dict:
 
 def file_unknown(text: str) -> str:
     """The `Unknown:` lines of a leaf file's body, as `pull` writes an entry's `unknown` into Notes."""
-    body = COMMENT_RE.sub("", body_of(text))
+    body = visible_body(text)
     return "; ".join(m.group(1).strip() for m in UNKNOWN_RE.finditer(body))
 
 
@@ -304,34 +306,26 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
             raise TicketError(f"{at}/{BREAKDOWN}: entry {n} type {kind!r} is not one of {', '.join(LEAF_TYPES)}")
         if n in rows:
             raise TicketError(f"{at}/{BREAKDOWN}: two entries with id {n}")
+        lists = {key: [str(v) for v in e.get(key, [])] for key in ENTRY_LISTS}
         rows[n] = {
+            **lists,
+            **{key: str(e.get(key, "")) for key in ENTRY_TEXT},
             "epic": where,
             "id": n,
             "file": None,
             "type": kind,
             "tracker_id": "",
-            "title": str(e.get("title", "")),
             "status": "",
             "tracker_status": "",
             "state": "planned",
             "assignee": "",
             "refined": False,
             "refine": kind == "bug" or _flag(e.get("refine", False)),
-            "description": str(e.get("description", "")),
-            "verify": str(e.get("verify", "")),
-            "unknown": str(e.get("unknown", "")),
-            "references": [str(v) for v in e.get("references", [])],
-            "notes": [str(v) for v in e.get("notes", [])],
-            "risk": str(e.get("risk", "")),
             "hitl": _flag(e.get("hitl", False)),
             "plan_checkpoint": _flag(e.get("plan_checkpoint", False)),
             "done_checkpoint": _flag(e.get("done_checkpoint", False)),
-            "covers": [str(c) for c in e.get("covers", [])],
-            "entry_covers": [str(c) for c in e.get("covers", [])],
+            "entry_covers": lists["covers"],
             "file_covers": None,
-            "okrs": [str(v) for v in e.get("okrs", [])],
-            "invariants": [str(v) for v in e.get("invariants", [])],
-            "context": [str(v) for v in e.get("context", [])],
             "estimate": e.get("estimate", ""),
             "blocked_at": "",
             "blocked_reason": "",
@@ -342,36 +336,24 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
     seen = {}
     for path in sorted(tickets_dir(folder).glob("*.md")):
         text = read_text(path)
-        fm = parse_frontmatter(text, f"{at}/{path.name}")
+        source = f"{at}/{path.name}"
+        fm = parse_frontmatter(text, source)
         if not fm and text.startswith("---") and NAME_RE.match(path.name):
-            raise TicketError(f"{at}/{path.name}: frontmatter does not close")
+            raise TicketError(f"{source}: frontmatter does not close")
         if fm.get("type") not in LEAF_TYPES:
             if "ticket" in fm:
                 plans.append((path.name, text, fm))
             continue
-        status = _one_of(fm.get("status", ""), STATUSES, f"{at}/{path.name}", "status")
-        tracker_status = _one_of(fm.get("tracker_status", ""), STATES, f"{at}/{path.name}", "tracker_status")
+        status = _one_of(fm.get("status", ""), STATUSES, source, "status")
+        tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
         n = _id(fm.get("id"))
         if n is not None:
             if n in seen:
                 raise TicketError(f"{seen[n]} and {path.name} share the id {n}")
             seen[n] = path.name
-        row = rows.get(n) if n is not None else None
+        row = rows.get(n)
         if row is None:
-            row = {
-                "epic": where,
-                "id": n,
-                "raw_after": [],
-                "entry_after": None,
-                "covers": [],
-                "entry_covers": None,
-                "file_covers": None,
-                "okrs": [],
-                "invariants": [],
-                "context": [],
-                "title": "",
-            }
-            row["refine"] = True
+            row = {"epic": where, "id": n, "entry_covers": None, "entry_after": None, "refine": True}
             if n is None:
                 stray.append(row)
             else:
@@ -379,33 +361,31 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
         else:
             row["entry_after"] = row["raw_after"]
             row["entry_hitl"] = row["hitl"]
+        covers = [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else None
         row.update(
-            {
-                "file": path.name,
-                "document": (text, fm),
-                "type": fm.get("type"),
-                "tracker_id": str(fm.get("tracker_id", "") or ""),
-                "title": str(fm.get("title", "") or row["title"]),
-                "status": status,
-                "tracker_status": tracker_status,
-                "state": tracker_status or STATE_OF[status],
-                "assignee": str(fm.get("assignee", "") or ""),
-                "refined": _flag(fm.get("refined", False)),
-                "refine": row["refine"] or fm.get("type") == "bug",
-                "hitl": _flag(fm.get("hitl", False)),
-                "file_covers": [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else None,
-                "covers": [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else row["covers"],
-                "okrs": _override_str_list(fm, "okrs", row.get("okrs", []), f"{at}/{path.name}"),
-                "invariants": _override_str_list(fm, "invariants", row.get("invariants", []), f"{at}/{path.name}"),
-                "context": _override_str_list(fm, "context", row.get("context", []), f"{at}/{path.name}"),
-                "estimate": fm.get("estimate", row.get("estimate", "")),
-                "risk": fm["risk"] if isinstance(fm.get("risk"), str) else row.get("risk", ""),
-                "blocked_at": fm.get("blocked_at", ""),
-                "blocked_reason": str(fm.get("blocked_reason", "") or ""),
-                "unknown": file_unknown(text),
-            }
+            file=path.name,
+            document=(text, fm),
+            type=fm["type"],
+            tracker_id=str(fm.get("tracker_id") or ""),
+            title=str(fm.get("title") or row.get("title", "")),
+            status=status,
+            tracker_status=tracker_status,
+            state=tracker_status or STATE_OF[status],
+            assignee=str(fm.get("assignee") or ""),
+            refined=_flag(fm.get("refined")),
+            refine=row["refine"] or fm["type"] == "bug",
+            hitl=_flag(fm.get("hitl")),
+            file_covers=covers,
+            covers=covers if covers is not None else row.get("covers", []),
+            estimate=fm.get("estimate", row.get("estimate", "")),
+            risk=fm["risk"] if isinstance(fm.get("risk"), str) else row.get("risk", ""),
+            blocked_at=fm.get("blocked_at", ""),
+            blocked_reason=str(fm.get("blocked_reason") or ""),
+            unknown=file_unknown(text),
+            raw_after=_list(fm.get("after"), source),
         )
-        row["raw_after"] = _list(fm.get("after", []), f"{at}/{path.name}")
+        for key in ("okrs", "invariants", "context"):
+            row[key] = _str_list(fm.get(key), source, key, row.get(key))
     out = list(rows.values()) + [unlisted[n] for n in sorted(unlisted, key=lambda n: (isinstance(n, str), n))] + stray
     reserved[where] = join_plans(out, plans, at, problems)
     return out
@@ -918,11 +898,16 @@ def _merge_dicts(base: dict, over: dict) -> dict:
 STORE_STARTERS = Path(__file__).with_name("stores")
 
 
-def store_layer(root: Path) -> dict:
-    data = core_config().load_toml(root / "_bmad" / "custom" / "ticketing-store-config.toml")
-    if "tickets" in data and not isinstance(data["tickets"], dict):
-        raise TicketError("ticketing-store-config.toml: expected a [tickets] table")
+def store_layer(path: Path) -> dict:
+    data = core_config().load_toml(path)
+    if not isinstance(data.get("tickets", {}), dict):
+        raise TicketError(f"{path.name}: expected a [tickets] table")
     return data
+
+
+def store_override(root: Path) -> dict:
+    team_config = core_config().project_team_config_path(root)
+    return store_layer(team_config.with_name("ticketing-store-config.toml"))
 
 
 def store_settings(project_root: Path, starters: Path = STORE_STARTERS, *, include_workspace: bool = True) -> dict:
@@ -930,7 +915,7 @@ def store_settings(project_root: Path, starters: Path = STORE_STARTERS, *, inclu
     roots = find_bmad_roots(project_root, include_workspace=include_workspace) or (project_root,)
     merged: dict = {}
     for root in roots:
-        layer = store_layer(root)
+        layer = store_override(root)
         inherited = merged.get("tickets", {}).get("store")
         if inherited and layer.get("tickets", {}).get("store", inherited) != inherited:
             merged = {}  # A different connection has its own destination, mappings and verbs.
@@ -941,7 +926,7 @@ def store_settings(project_root: Path, starters: Path = STORE_STARTERS, *, inclu
         tickets["store"] = store = "repo"
     starter = starters / f"{store}-ticketing.toml"
     if re.fullmatch(r"[a-z0-9][a-z0-9-]*", store):
-        return _merge_dicts(core_config().load_toml(starter), merged)
+        return _merge_dicts(store_layer(starter), merged)
     return merged
 
 
@@ -951,7 +936,7 @@ def store_config(project_root: Path | None, *, include_workspace: bool = True) -
 
 def store_name(project_root: Path, *, include_workspace: bool = True) -> str:
     # An explicit store decides the write guard even when the active initiative config is broken.
-    local = store_layer(project_root).get("tickets", {}).get("store")
+    local = store_override(project_root).get("tickets", {}).get("store")
     if isinstance(local, str) and local:
         return local
     return store_config(project_root, include_workspace=include_workspace).get("store", "repo")
@@ -1133,11 +1118,9 @@ def container_metadata(root: dict | None, tree: dict | None = None) -> dict:
     if tree is None:
         return meta
 
-    if tree["scope"] is None:
+    if root and tree["scope"] is None:
         meta["unrefined_epics"] = [
-            slug
-            for slug, child in tree["containers"].items()
-            if root and child["status"] not in closed and not child["refined"]
+            slug for slug, child in tree["containers"].items() if child["status"] not in closed and not child["refined"]
         ]
     elif root and root["type"] == "epic" and not root["refined"]:
         meta["unrefined_epics"].append(root["slug"])
@@ -1310,34 +1293,21 @@ def _dedup(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-def _strip_fenced_lines(lines: list[str]) -> list[str]:
-    """Return lines outside fenced code blocks."""
-    out: list[str] = []
-    fence_char: str | None = None
-    fence_len = 0
-    for line in lines:
-        if fence_char is not None:
-            cm = FENCE_CLOSE_RE.match(line)
-            if cm and cm.group(1)[0] == fence_char and len(cm.group(1)) >= fence_len:
-                fence_char = None
-                fence_len = 0
-            continue
-        om = FENCE_OPEN_RE.match(line)
-        if om:
-            tok = om.group(1)
-            if tok[0] != "`" or "`" not in om.group(2):
-                fence_char = tok[0]
-                fence_len = len(tok)
-                continue
-        out.append(line)
-    return out
-
-
 def markdown_sections(body: str) -> dict[str, list[str]]:
-    """Index the first occurrence of each level-two heading, ignoring fenced examples."""
+    """Index the first level-two heading of each name, skipping fenced examples."""
     sections = {}
     current = None
-    for line in _strip_fenced_lines(body.splitlines()):
+    fence = ""
+    for line in body.splitlines():
+        if fence:
+            end = FENCE_CLOSE_RE.match(line)
+            if end and end[1].startswith(fence):
+                fence = ""
+            continue
+        start = FENCE_OPEN_RE.match(line)
+        if start and (start[1][0] != "`" or "`" not in start[2]):
+            fence = start[1]
+            continue
         heading = re.match(r"^(#{1,2})[ \t]+(.*)", line)
         if heading:
             key = heading[2].strip().lower()
@@ -1349,42 +1319,29 @@ def markdown_sections(body: str) -> dict[str, list[str]]:
     return sections
 
 
-def _match_declared_id(token: str, *, allow_constraint: bool = False) -> str | None:
-    m = DECLARED_ID_RE.match(token)
-    if m:
-        return m.group(0)
-    if allow_constraint:
-        cm = LEGACY_CONSTRAINT_RE.match(token)
-        if cm:
-            return cm.group(0)
-    return None
-
-
-def _section_declared_items(lines: list[str], *, allow_constraint: bool = False) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
-    for i, raw_line in enumerate(lines):
-        s = raw_line.strip()
-        if not s or s.startswith("#") or TABLE_SEP_RE.match(s):
+def _section_declared_items(lines: list[str], *, allow_constraint: bool = False):
+    """Yield (ID, declaration) pairs from table rows and top-level prose or list items."""
+    for i, raw in enumerate(lines):
+        line = raw.strip()
+        if not line or line.startswith("#") or TABLE_SEP_RE.match(line):
             continue
-        if s.startswith("|"):
+        table = line.startswith("|")
+        if table:
             if i + 1 < len(lines) and TABLE_SEP_RE.match(lines[i + 1].strip()):
                 continue
-            cells = [c.strip() for c in s.strip("|").split("|")]
-            first_clean = re.sub(r"[`*]", "", cells[0]).strip() if cells else ""
-            first_tok = first_clean.split()[0] if first_clean else ""
-            item_id = _match_declared_id(first_tok, allow_constraint=allow_constraint)
-            if item_id:
-                out.append((item_id, " | ".join(cells)))
-            continue
-        # Skip indented wrapped continuations and sub-bullets so tokens like SHA-256 are never declared.
-        if raw_line.startswith("\t") or (len(raw_line) - len(raw_line.lstrip(" "))) >= 2:
-            continue
-        cleaned = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", s)
-        no_wrap = re.sub(r"^[`*]+", "", cleaned)
-        item_id = _match_declared_id(no_wrap, allow_constraint=allow_constraint)
-        if item_id and (DECL_SEP_RE.match(no_wrap[len(item_id) :]) or REQ_TEXT_RE.match(no_wrap)):
-            out.append((item_id, cleaned))
-    return out
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            token = re.sub(r"[`*]", "", cells[0]).strip()
+            line = " | ".join(cells)
+        else:
+            if raw.startswith(("\t", "  ")):  # wrapped continuation or sub-bullet
+                continue
+            line = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", line)
+            token = line.lstrip("`*")
+        match = DECLARED_ID_RE.match(token)
+        if not match and allow_constraint:
+            match = LEGACY_CONSTRAINT_RE.match(token)
+        if match and (table or DECL_SEP_RE.match(token[match.end() :]) or REQ_TEXT_RE.match(token)):
+            yield match[0], line
 
 
 def declared_spec_items(sections: dict) -> dict[str, str]:
@@ -1436,7 +1393,7 @@ def _ancestor_invariants(folder: Path) -> set[str]:
         path = parent_file(path)
         if path is None:
             break
-        sections = markdown_sections(COMMENT_RE.sub("", body_of(read_text(path))))
+        sections = markdown_sections(visible_body(read_text(path)))
         ids.update(_container_invariants(sections))
     return ids
 
@@ -1447,7 +1404,7 @@ class Coverage:
     def __init__(self, folder: Path, root: dict | None, inherited: set[str] | None = None):
         self.folder = folder
         self.root = root
-        sections = markdown_sections(root["body"]) if root else {}
+        sections = markdown_sections(visible_body(root["document"][0])) if root else {}
         self.declared = declared_spec_items(sections)
         self.parked = _parked_ids("\n".join(sections.get("notes", [])))
         self.invariants = _container_invariants(sections)
@@ -1508,9 +1465,7 @@ class Coverage:
 
 
 def _norm_ctx_path(raw: str) -> str:
-    cleaned = raw.strip().replace("\\", "/")
-    if cleaned.startswith("{project-root}/"):
-        cleaned = cleaned[len("{project-root}/") :]
+    cleaned = raw.strip().replace("\\", "/").removeprefix("{project-root}/")
     while cleaned.startswith("./"):
         cleaned = cleaned[2:]
     return cleaned
@@ -1529,13 +1484,14 @@ def _plan_coverage(ticket: dict, ref: str) -> tuple[dict | None, list[str]]:
     name = ticket["plan"]
     text, fm = ticket["plan_document"]
     invariants = _str_list(fm.get("invariants"), name, "invariants")
-    body = COMMENT_RE.sub("", body_of(text))
-    if not body.strip():  # mark has recorded status, but nobody has written a plan or result yet.
-        return None, invariants
+    body = visible_body(text).strip()
+    receipt = name.endswith("-result.md")
+    if not body and not (receipt and ticket["status"] in ("built", "done")):
+        return None, invariants  # mark created a status stub
 
-    headings = markdown_sections(body)
+    headings = {} if receipt else markdown_sections(body)
     frozen = "frozen contract" in headings
-    receipt = name.endswith("-result.md") or ("verification & ac proof" in headings and not frozen)
+    receipt = receipt or ("verification & ac proof" in headings and not frozen)
     # A result must cite the IDs in its evidence. Legacy plans can carry them in the frozen metadata.
     evidence = body if receipt else COMMENT_RE.sub("", text)
     expected = _dedup([*ticket["covers"], *ticket["invariants"], *ticket["okrs"]])
@@ -1545,7 +1501,10 @@ def _plan_coverage(ticket: dict, ref: str) -> tuple[dict | None, list[str]]:
         if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", evidence)
     ]
     result = {"ref": ref, "plan": name, "missing_ids": missing, "missing_context": []}
-    if not receipt:
+    if not body:
+        result["empty_result"] = True
+    # A new plan can already occupy the eventual result path.
+    if not receipt or ticket["status"] in ("draft", "ready-for-dev"):
         paths = {_norm_ctx_path(p) for p in _str_list(fm.get("context"), name, "context")}
         result["missing_context"] = [p for p in ticket["context"] if _norm_ctx_path(p) not in paths]
         if ticket["state"] == "done" and "context" not in fm and not frozen:
@@ -1561,10 +1520,14 @@ def _trace_stories(coverage: Coverage, tree: dict, project_root: Path | None) ->
         ref = row_ref(t, tree) or t["key"]
         credited = coverage.record(ref, t["file"], t["entry_covers"], t["file_covers"])
         stories.append((ref, credited, t["okrs"]))
-        links = [p for p in t["context"] if "://" in p]
+        links, missing = [], []
+        for path in t["context"]:
+            if "://" in path:
+                links.append(path)
+            elif not _context_exists(path, coverage.folder, project_root):
+                missing.append(path)
         if links:
             unchecked_context.append({"ref": ref, "paths": links})
-        missing = [p for p in t["context"] if "://" not in p and not _context_exists(p, coverage.folder, project_root)]
         if missing:
             missing_context.append({"ref": ref, "missing": missing})
         plan_invs = []
@@ -1592,7 +1555,10 @@ def _trace_stories(coverage: Coverage, tree: dict, project_root: Path | None) ->
         not dangling_invariants
         and not missing_context
         and not unchecked_context
-        and all(p.get("legacy_done") or not (p["missing_ids"] or p["missing_context"]) for p in plan_coverage)
+        and all(
+            p.get("legacy_done") or not (p.get("empty_result") or p["missing_ids"] or p["missing_context"])
+            for p in plan_coverage
+        )
     )
     result = coverage.report(
         okr_coverage,
@@ -1846,6 +1812,11 @@ def parent_file(path: Path) -> Path | None:
     return own if own.is_file() and own != path else None
 
 
+def tracker_spec(text: str) -> dict[str, str]:
+    sections = markdown_sections(visible_body(text))
+    return declared_spec_items(sections)
+
+
 def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_spec: dict | None = None) -> dict:
     """The title and body Publish sends for a ticket file; see the `body` command's help."""
     if document is None:
@@ -1866,7 +1837,7 @@ def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_sp
         if parent is None:
             raise TicketError(f"{path.name}: covers {', '.join(covers)} but no parent file holds them")
         if parent_spec is None:
-            parent_spec = declared_spec_items(markdown_sections(load_container(parent.parent)["body"]))
+            parent_spec = tracker_spec(read_text(parent))
         # Never quote arbitrary text from an unrecognized template. Keep its IDs for the owner to verify.
         if not parent_spec:
             result["unchecked_covers"] = covers
@@ -1897,7 +1868,9 @@ def cmd_body(args) -> dict:
     t, tree = locate(args, Path(args.dir), args.ref)
     if not t["file"]:
         raise TicketError(f"{ref_name(t, tree)} has no leaf file yet; `tickets.py pull` writes it")
-    return tracker_body(tickets_dir(tree["folders"][t["epic"]]) / t["file"], t["document"])
+    parent = tree["containers"].get(t["epic"], tree["root"])
+    spec = tracker_spec(parent["document"][0]) if parent and t["file_covers"] else None
+    return tracker_body(tickets_dir(tree["folders"][t["epic"]]) / t["file"], t["document"], spec)
 
 
 def ref_name(t: dict, tree: dict) -> str:
@@ -2303,7 +2276,7 @@ def published_tickets(tree: dict):
             return "", None
         container = parents.get(path.parent) or load_container(path.parent)
         tracker_id = container["tracker_id"] or parent_info(parent_file(path))[0]
-        return tracker_id, declared_spec_items(markdown_sections(container["body"]))
+        return tracker_id, tracker_spec(container["document"][0])
 
     for row, path in files:
         parent_id, spec = parent_info(parent_file(path))
@@ -2490,9 +2463,9 @@ def parse_table(block: str) -> tuple[str, dict]:
     return kind, row
 
 
-def list_text(values: list) -> str:
-    """A list as `tickets.toml` reads it back: numbers bare, strings quoted."""
-    return "[" + ", ".join(str(v) if isinstance(v, int) else json.dumps(v, ensure_ascii=False) for v in values) + "]"
+def toml_value(value) -> str:
+    """JSON literals for the strings, numbers, booleans and arrays allowed in an entry."""
+    return json.dumps(value, ensure_ascii=False)
 
 
 def fm_list(values: list) -> list:
@@ -2507,7 +2480,7 @@ def set_after_line(block: str, current: list, new: list, where: str) -> str:
             raise ValueError
     except ValueError:
         raise TicketError(f"{where}: `after` must sit on one line to be rewritten") from None
-    return block[: m.start()] + m.group(1) + list_text(new) + m.group(3) + block[m.end() :]
+    return block[: m.start()] + m.group(1) + toml_value(new) + m.group(3) + block[m.end() :]
 
 
 NOTES_LINE_RE = re.compile(r"^[ \t]*notes[ \t]*=.*$", re.M)
@@ -2558,10 +2531,10 @@ def cmd_note(args) -> dict:
             whole = False
         if not whole:
             raise TicketError(f"{where}: entry {t['id']}'s `notes` must sit on one line to be added to")
-        new = block[: m.start()] + f"notes = {list_text(notes)}" + block[m.end() :]
+        new = block[: m.start()] + f"notes = {toml_value(notes)}" + block[m.end() :]
     else:
         body = block.rstrip("\n")
-        new = f"{body}\nnotes = {list_text(notes)}\n{block[len(body) + 1 :]}"
+        new = f"{body}\nnotes = {toml_value(notes)}\n{block[len(body) + 1 :]}"
     try:
         ok = parse_table(new)[1] == {**row, "notes": notes}
     except tomllib.TOMLDecodeError:
@@ -2571,13 +2544,6 @@ def cmd_note(args) -> dict:
     tables[i] = new
     write_atomic(path, encode_like(head + "".join(tables), path.read_bytes()))
     return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
-
-
-ENTRY_TEXT = ("title", "description", "verify", "unknown")
-ENTRY_LISTS = ("covers", "okrs", "invariants", "context", "references", "notes")
-ENTRY_FLAGS = ("hitl", "refine", "plan_checkpoint", "done_checkpoint")
-ENTRY_KEYS = ("type", "title", "description", "verify", "covers", "okrs", "invariants", "context", "after", "hitl",
-              "risk", "estimate", "unknown", "references", "notes", "refine", "plan_checkpoint", "done_checkpoint")  # fmt: skip
 
 
 def entry_block(n: int, item, where: str) -> str:
@@ -2596,7 +2562,7 @@ def entry_block(n: int, item, where: str) -> str:
         if key not in item:
             continue
         v = item[key]
-        if key in ENTRY_TEXT or key in ("type", "risk"):
+        if key in ENTRY_TEXT or key == "type":
             ok = isinstance(v, str)
         elif key in ENTRY_LISTS:
             ok = isinstance(v, list) and all(isinstance(x, str) for x in v)
@@ -2610,13 +2576,7 @@ def entry_block(n: int, item, where: str) -> str:
             ok = isinstance(v, (int, float, str)) and not isinstance(v, bool)
         if not ok:
             raise TicketError(f"{where}: `{key}` has the wrong type")
-        if isinstance(v, list):
-            text = list_text(v)
-        elif isinstance(v, bool):
-            text = "true" if v else "false"
-        else:
-            text = json.dumps(v, ensure_ascii=False)
-        lines.append(f"{key} = {text}")
+        lines.append(f"{key} = {toml_value(v)}")
     block = "\n".join(lines) + "\n"
     try:
         same = tomllib.loads(block)["entry"][0] == {"id": n, **item}
@@ -2910,7 +2870,8 @@ and `counts`, its tickets by state. `order_conflict` lists an initiative after o
     "trace": f"""Trace requirements, covers drift, OKRs, context files, and result or plan coverage.
 
 {DIR_HELP} With no <dir>, `backlog` holds the same trace view of the backlog folder.
-A clean trace checks ID references, not test outcomes. Inspect the result for evidence.
+A completed result without a body is flagged as `empty_result` in `plan_coverage`.
+A clean trace checks ID references. Inspect the result for test outcomes.
 `unchecked_spec` means no declarations were recognized. Verify the actual contract and
 `unchecked_context` links separately. Either makes the trace incomplete (`clean: false`).
 
@@ -3007,8 +2968,8 @@ Output: `ticket`, `file` (the file written), and `note`.""",
 <dir> is an epic folder, a backlog folder, or an initiative folder with no epics: a path, or a folder's
 name as for the other commands. Stdin is one JSON object with the entry's keys, as the skill's
 `assets/tickets-template.toml` describes them: `type` ({", ".join(LEAF_TYPES)}) and `title` are required;
-`description`, `verify`, `unknown`, and `risk` (low, medium, high) are strings; `covers`, `references`,
-and `notes` lists of strings; `after` a list whose numbers are sibling ids and whose strings are any
+`description`, `verify`, `unknown`, and `risk` (low, medium, high) are strings.
+{", ".join(ENTRY_LISTS)} take lists of strings. `after` a list whose numbers are sibling ids and whose strings are any
 other prerequisite form; `hitl`, `refine`, `plan_checkpoint`, and `done_checkpoint` booleans; `estimate`
 a number or a string. Any other key, `id` included, is refused.
 

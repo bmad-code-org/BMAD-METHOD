@@ -1000,6 +1000,13 @@ covers = ["R2", "R3"]
         r = run("body", str(self.epic), "story-add-an-item.md", cwd=self.root)
         self.assertEqual(json.loads(r.stdout), out, r.stderr)
 
+    def test_body_by_path_can_use_a_plain_parent_document(self):
+        parent = self.epic / "epic-cart.md"
+        parent.write_text("# Cart\n## Requirements\n- R1: Add an item.\n- R10: Show tax.\n", encoding="utf-8")
+        self.add("story-add-an-item.md", self.LEAF)
+        out = self.body(str(tk(self.epic) / "story-add-an-item.md"))
+        self.assertIn("- covers — R10: Show tax.", out["body"])
+
     def test_localized_prose_keeps_spec_sections_and_tracker_coverage(self):
         self.add("story-add-an-item.md", self.LEAF.replace("A shopper adds an item.", "Adicione um item."))
         for heading in ("Requirements", "Capabilities", "Capabilities Matrix"):
@@ -4217,6 +4224,14 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(bad_row["missing_ids"], ["INV-1"])
         self.assertEqual(bad_row["missing_context"], ["docs/spec.md"])
 
+        # A fresh plan uses the same result path as the receipt that will eventually replace it.
+        plan = (tk(ep) / "story-auto-build-plan.md").rename(tk(ep) / "story-auto-build-result.md")
+        plan.write_text("---\nticket: 2\nstatus: ready-for-dev\n---\n**Traces:** REQ-02, INV-1, OKR-1\n")
+        pending = self.ok(run("--project-root", str(self.root), "trace", str(ep)))
+        self.assertFalse(pending["clean"])
+        row = next(x for x in pending["plan_coverage"] if x["ref"] == "2")
+        self.assertEqual(row["missing_context"], ["docs/spec.md"])
+
     def test_result_metadata_alone_cannot_cover_a_requirement(self):
         (self.epic / "epic-cart.md").write_text(
             "---\ntype: epic\n---\n# Cart\n\n## Requirements\n\n- REQ-01: Show prices.\n"
@@ -4226,6 +4241,21 @@ class FractalStoreAndMetadataTests(TreeCase):
         trace = self.ok(run("trace", str(self.epic)))
         self.assertEqual(trace["plan_coverage"][0]["missing_ids"], ["REQ-01"])
         self.assertFalse(trace["clean"])
+
+    def test_trace_flags_a_completed_result_with_no_body(self):
+        (self.epic / "epic-cart.md").write_text("---\ntype: epic\n---\n## Requirements\n- R1: Show prices.\n")
+        self.add("story-price.md", ticket("", 1))
+        for status in ("in-progress", "built", "done"):
+            with self.subTest(status=status):
+                self.add("story-price-result.md", f"---\nticket: 1\nstatus: {status}\n---\n<!-- R1 -->\n")
+                trace = self.ok(run("trace", str(self.epic)))
+                if status == "in-progress":
+                    self.assertTrue(trace["clean"], trace)
+                    self.assertEqual(trace["plan_coverage"], [])
+                else:
+                    self.assertFalse(trace["clean"], trace)
+                    self.assertTrue(trace["plan_coverage"][0]["empty_result"])
+                    self.assertEqual(trace["plan_coverage"][0]["missing_ids"], ["R1"])
 
     def test_localized_proof_in_a_legacy_plan_still_requires_trace_ids(self):
         ep = self.root / "out/epic-prova"

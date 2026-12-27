@@ -240,7 +240,7 @@ For document links, read `sources:` and `companions:` from the container ticket.
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
-| `trace [dir]` | Checks declared IDs, invariant and OKR mappings, local context files and citations in plans or results. A result with a body must cite the story’s `covers`, `invariants` and `okrs` IDs there. |
+| `trace [dir]` | Checks declared IDs, invariant and OKR mappings, local context files and citations in plans or results. Result bodies must cite the story’s `covers`, `invariants` and `okrs` IDs. |
 | `find [dir] <ref>` | Resolves the ticket, store, prerequisites, local files and result path (`plan`). Check `problems` for unlinked results. |
 | `body [dir] <ref>` | Previews the title and Markdown body for a tracker. Verify any `unchecked_covers` against the parent before publishing. |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
@@ -252,6 +252,8 @@ For document links, read `sources:` and `companions:` from the container ticket.
 | `move <from> <ref> <to>` | Moves an entry, its leaf file, and its plan to another folder under that folder's `next_id` and rewrites every `after` pointing to it |
 
 A clean trace confirms that the recognized links and citations line up. Read the test outcomes before accepting work. A result can cite an ID even when its test failed.
+
+A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`, even when it occupies the eventual result path. A `built` or `done` result with no body fails the check. Look for `empty_result` in `plan_coverage`. Starting or blocking work can leave a status stub.
 
 If `trace` finds no declarations in a container that needs them, it flags `unchecked_spec`. Check the team's actual requirements against the children, including promises with no story. The command checks local paths and lists external links under `unchecked_context` for you or your configured tools to verify. Either condition prevents a clean trace.
 

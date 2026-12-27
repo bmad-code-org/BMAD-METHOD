@@ -153,6 +153,13 @@ class ReadStoreTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"jira": "Jira through acli.", "repo": "Files in the repo."})
 
+    def test_listing_and_loading_a_starter_use_the_same_table_check(self):
+        (self.starters / "jira-ticketing.toml").write_text('tickets = "jira"\n', encoding="utf-8")
+        self.project('[tickets]\nstore = "jira"\n')
+        for result in (self.run_script("--starters"), self.read("tickets")):
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("jira-ticketing.toml: expected a [tickets] table", result.stderr)
+
     def test_every_shipped_starter_parses_and_is_named_for_its_store(self):
         shipped = SCRIPT.parent / "stores"
         result = subprocess.run(

@@ -18,39 +18,38 @@ Exit 1 when a file cannot be read, 2 when a key is missing.
 import argparse
 import json
 import sys
-import tomllib
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 
 
 def main() -> int:
-    from tickets import STORE_STARTERS, TicketError, read_text, store_settings
+    from tickets import STORE_STARTERS, TicketError, store_layer, store_settings
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--project-root", help="project holding _bmad/")
+    parser.add_argument("--project-root", type=Path, help="project holding _bmad/")
     parser.add_argument("--key", "-k", action="append", default=[], help="dotted key (repeatable)")
     parser.add_argument("--starters", action="store_true", help="list the shipped stores and their descriptions")
-    parser.add_argument("--starters-dir", default=str(STORE_STARTERS), help="folder of starters")
+    parser.add_argument("--starters-dir", type=Path, default=STORE_STARTERS, help="folder of starters")
     parser.add_argument(
         "--no-workspace",
         action="store_true",
         help="read only the resolved repo's own store config without inheriting an outer workspace root",
     )
     args = parser.parse_args()
-    starters = Path(args.starters_dir).expanduser()
+    starters = args.starters_dir.expanduser()
 
     try:
         if args.starters:
             found = {}
             for path in sorted(starters.glob("*-ticketing.toml")):
-                data = tomllib.loads(read_text(path))
+                data = store_layer(path)
                 found[data.get("tickets", {}).get("store", path.name)] = data.get("description", "")
             print(json.dumps(found, indent=2, ensure_ascii=False))
             return 0
         if not args.project_root:
             parser.error("--project-root is required")
-        data = store_settings(Path(args.project_root).expanduser(), starters, include_workspace=not args.no_workspace)
+        data = store_settings(args.project_root.expanduser(), starters, include_workspace=not args.no_workspace)
     except (OSError, ValueError, TicketError) as error:  # ValueError covers a TOML or encoding failure
         sys.stderr.write(f"error: cannot read the store config: {error}\n")
         return 1
