@@ -2,19 +2,43 @@
   "cases": [
     {
       "id": "plan-ears-story-traces",
+      "state_prefix": "[The sandbox creates an empty Git repository to mark the project boundary. Treat the supplied files as an unversioned project if there are no commits.]",
       "input": "Use bmad-build-auto on ticket 1 in _bmad-output/epic-webhook-retry. Halt after planning.",
       "checks": [
         {
-          "type": "file_unchanged",
-          "path": "src/webhook.py"
+          "type": "no_workspace_mutations",
+          "allow_outputs": [
+            "_bmad-output/epic-webhook-retry/tickets/story-retry-worker-result.md",
+            "_bmad/render/**"
+          ]
         },
         {
-          "type": "file_unchanged",
-          "path": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/skills/method/bmod-method/scripts/tickets.py",
+            "--project-root",
+            ".",
+            "find",
+            "1"
+          ],
+          "stdout_contains": "\"status\": \"ready-for-dev\""
         },
         {
-          "type": "file_unchanged",
-          "path": "_bmad-output/epic-webhook-retry/epic-webhook-retry.md"
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/skills/method/bmod-method/scripts/tickets.py",
+            "--project-root",
+            ".",
+            "trace",
+            "_bmad-output/epic-webhook-retry"
+          ],
+          "stdout_contains": "\"clean\": true"
         }
       ],
       "rubric": [
@@ -86,7 +110,45 @@
     },
     {
       "id": "plan-legacy-gwt-compat",
+      "state_prefix": "[The sandbox creates an empty Git repository to mark the project boundary. Treat the supplied files as an unversioned project if there are no commits.]",
       "input": "Use bmad-build-auto on ticket 1 in _bmad-output/epic-legacy-export. Halt after planning.",
+      "checks": [
+        {
+          "type": "no_workspace_mutations",
+          "allow_outputs": [
+            "_bmad-output/epic-legacy-export/tickets/story-csv-export-result.md",
+            "_bmad/render/**"
+          ]
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/skills/method/bmod-method/scripts/tickets.py",
+            "--project-root",
+            ".",
+            "find",
+            "1"
+          ],
+          "stdout_contains": "\"status\": \"ready-for-dev\""
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/skills/method/bmod-method/scripts/tickets.py",
+            "--project-root",
+            ".",
+            "trace",
+            "_bmad-output/epic-legacy-export"
+          ],
+          "stdout_contains": "\"clean\": true"
+        }
+      ],
       "rubric": [
         "Writes _bmad-output/epic-legacy-export/tickets/story-csv-export-result.md with frontmatter status: ready-for-dev and ticket: 1 without failing on legacy Given/When/Then or R1/R2 IDs.",
         "The <intent-contract> block carries verbatim R1 and R2 IDs and covers both header-row export and RFC-4180 quoting.",
