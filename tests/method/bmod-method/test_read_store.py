@@ -125,6 +125,14 @@ class ReadStoreTests(unittest.TestCase):
         self.project('[tickets]\nstore = "repo"\n')
         self.assertEqual(self.read("verbs.write").stdout, "Edit the file.\nCommit it.\n")
 
+    def test_implicit_repo_verbs_stay_with_the_repo_store(self):
+        custom = self.root.parent / "_bmad" / "custom"
+        custom.mkdir(parents=True)
+        (custom / "ticketing-store-config.toml").write_text('[verbs]\nwrite = "local edit"\n')
+        self.assertEqual(self.read("verbs.write").stdout, "local edit\n")
+        self.project('[tickets]\nstore = "jira"\n')
+        self.assertEqual(self.read("verbs.write").stdout, "acli create\n")
+
     def test_a_store_name_that_is_no_file_name_reads_no_starter(self):
         self.project('[tickets]\nstore = "../repo"\n')
         self.assertEqual(self.read("verbs.write").returncode, 2)

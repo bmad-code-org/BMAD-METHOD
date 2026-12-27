@@ -215,10 +215,10 @@ When Step 4 review halts on `intent gap`:
 1. `bmad-build-auto` saves the attempted working-tree changes as a `.patch` file beside `{plan_file}` (same stem, `.patch` replacing `.md`) and records its path in `## Review Triage Log` and the halt output.
 2. The working tree is reverted to `{baseline_revision}` and the plan is marked `blocked` with `intent gap` and the unresolved questions.
 3. After inspecting the patch and resolving the intent question:
-   - If the attempted reading was wrong, update the ticket or `<intent-contract>`, clear the block with `tickets.py mark <ref> draft`, and re-dispatch.
-   - If the attempted reading was correct, update `<intent-contract>` so the intent is explicit, apply the saved patch with `git apply <plan-stem>.patch`, set status to `in-review` via `tickets.py mark <ref> in-review` (which clears `blocked_at` and `blocked_reason`), and re-dispatch to resume directly at review instead of re-implementing from scratch.
+   - If the interpretation was wrong, update the ticket or `<intent-contract>`, clear the block with `tickets.py mark --receipt-only <ref> draft`, and re-dispatch.
+   - If the interpretation was correct, clarify `<intent-contract>` and apply the saved patch with `git apply <plan-stem>.patch`. Clear the block with `tickets.py mark --receipt-only <ref> in-review` and re-dispatch to resume at review.
 
-To retry any other `blocked` ticket after fixing its cause, run `tickets.py mark <ref> <resume-status>` (or delete a frontmatter-only stub plan to start fresh).
+To retry any other `blocked` ticket after fixing its cause, run `tickets.py mark --receipt-only <ref> <resume-status>` (or delete a frontmatter-only stub plan to start fresh).
 
 ### Orchestrator Responsibilities
 

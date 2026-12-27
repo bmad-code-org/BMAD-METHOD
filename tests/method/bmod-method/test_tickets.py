@@ -202,6 +202,12 @@ class ReconcileTests(TreeCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)["clean"], result.stdout)
 
+    def test_reconcile_compares_tracker_status_during_a_local_rebuild(self):
+        self.add("story-items-result.md", plan(1, "in-progress"))
+        self.assertTrue(self.compare(self.items)["clean"])
+        self.items[1]["tracker_status"] = "in-progress"
+        self.assertEqual(self.compare(self.items)["changed"], {"A-2": ["tracker_status"]})
+
     def test_scoped_reconcile_accepts_a_plain_markdown_parent(self):
         (self.initiative / "initiative-checkout.md").write_text("# Checkout\n\n## Requirements\n- R1: Price items.\n")
         epic = self.epic / "epic-cart.md"
@@ -1948,10 +1954,9 @@ covers = ["R2", "R3"]
         args = ("--receipt-only", str(self.epic), "1")
         review = dict(tracker_id="OPS-8", tracker_status="review")
         for _ in range(2):
-            self.mark(*args, "in-progress")
-            self.assertEqual(self.next("--synced")["ready_to_start"], [])
-            self.mark(*args, "in-review")
-            self.assertEqual(self.next("--synced")["ready_to_start"], [])
+            for state in ("draft", "ready-for-dev", "in-progress", "in-review"):
+                self.mark(*args, state)
+                self.assertEqual(self.next("--synced")["ready_to_start"], [], state)
             self.mark(*args, "built")
             # The old tracker review predates this build. The start might never have synced.
             self.assertEqual(self.next("--synced")["ready_to_start"], [])

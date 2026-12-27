@@ -404,7 +404,7 @@ def board_state(row: dict) -> str:
     if not tracker:
         return "in-progress" if local in ("review", "done") else local
     if tracker == "review" and row.get("plan"):
-        if row["status"] in ("in-progress", "blocked", "in-review"):
+        if row["status"] in ("draft", "ready-for-dev", "in-progress", "blocked", "in-review"):
             return "in-progress"
         if row.get("build_id") and row["build_id"] != row.get("reviewed_build"):
             return "in-progress"
@@ -959,8 +959,8 @@ def store_settings(project_root: Path, starters: Path = STORE_STARTERS, *, inclu
     merged: dict = {}
     for root in roots:
         layer = store_override(root)
-        inherited = merged.get("tickets", {}).get("store")
-        if inherited and layer.get("tickets", {}).get("store", inherited) != inherited:
+        inherited = merged.get("tickets", {}).get("store") or "repo"
+        if layer.get("tickets", {}).get("store", inherited) != inherited:
             merged = {}  # A different connection has its own destination, mappings and verbs.
         merged = _merge_dicts(merged, layer)
     tickets = merged.setdefault("tickets", {})
@@ -2331,7 +2331,7 @@ def published_tickets(tree: dict):
         fields.update(
             parent=parent_id,
             after=after,
-            tracker_status=row.get("state") or row["status"] or "backlog",
+            tracker_status=row.get("tracker_status") or row.get("state") or row["status"] or "backlog",
             assignee=row["assignee"],
         )
         yield row, fields
