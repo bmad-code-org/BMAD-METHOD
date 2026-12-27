@@ -4,9 +4,8 @@
 # ///
 """Read the ticket store's config without loading the rest into context.
 
-Workspace and project settings in `_bmad/custom/ticketing-store-config.toml` override
-`stores/<store>-ticketing.toml` key by key. The default store is repo. A custom store without
-a starter uses only the team's settings.
+Workspace and project settings override the selected starter key by key. Selecting a different
+store in `_bmad/custom/ticketing-store-config.toml` leaves the previous connection behind.
 
   read_store.py --project-root <root> [-k <dotted key> ...]
   read_store.py --starters
@@ -23,18 +22,6 @@ import tomllib
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-
-_MISSING = object()
-
-
-def extract(data, dotted: str):
-    current = data
-    for part in dotted.split("."):
-        if isinstance(current, dict) and part in current:
-            current = current[part]
-        else:
-            return _MISSING
-    return current
 
 
 def main() -> int:
@@ -68,25 +55,25 @@ def main() -> int:
         sys.stderr.write(f"error: cannot read the store config: {error}\n")
         return 1
 
-    if not args.key:
-        print(json.dumps(data, indent=2, ensure_ascii=False))
-        return 0
-
     found = {}
-    missing = []
+    missing = False
     for key in args.key:
-        value = extract(data, key)
-        (missing.append(key) if value is _MISSING else found.__setitem__(key, value))
-    for key in missing:
-        sys.stderr.write(f"missing: {key}\n")
-
+        value = data
+        for part in key.split("."):
+            if not isinstance(value, dict) or part not in value:
+                print(f"missing: {key}", file=sys.stderr)
+                missing = True
+                break
+            value = value[part]
+        else:
+            found[key] = value
     if len(args.key) == 1:
         if missing:
             return 2
-        value = found[args.key[0]]
-        print(value.rstrip("\n") if isinstance(value, str) else json.dumps(value, indent=2, ensure_ascii=False))
-    else:
-        print(json.dumps(found, indent=2, ensure_ascii=False))
+        data = found[args.key[0]]
+    elif args.key:
+        data = found
+    print(data.rstrip("\n") if isinstance(data, str) else json.dumps(data, indent=2, ensure_ascii=False))
     return 2 if missing else 0
 
 

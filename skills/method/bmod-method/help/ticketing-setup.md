@@ -11,7 +11,7 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 - **Unadopted runs:** Place briefs, PRDs, UX (`DESIGN.md`, `EXPERIENCE.md`, mockups), and arch folders inside their container (`<epic>/ux-epic-<slug>/` for epics); Sofia reconciles them into `companions:`/`sources:` in one pass and flags conflicts.
 - **Trackers:** The git-versioned Markdown + `tickets.toml` repo store is the default and best tested. External trackers (GitHub Issues, Jira, Linear, Notion, Trello) configure via `"set up the ticket store"` into `_bmad/custom/ticketing-store-config.toml` and publish via `publication` (`at_inception` or `on_start`).
 
-Setup checks the destination, hierarchy, transitions and both ends of a dependency with permission. Project settings override the workspace and starter. Customize a connection for both agents through `[tickets]` and `[verbs]`.
+Setup checks the destination, hierarchy, transitions and both ends of a dependency with permission. Customize a connection for both agents through `[tickets]` and `[verbs]`. Project values override workspace and starter defaults for the same store. Selecting a different store skips the workspace connection.
 
 ## Common Sofia prompts
 

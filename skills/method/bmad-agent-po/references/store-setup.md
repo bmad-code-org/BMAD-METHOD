@@ -1,6 +1,6 @@
 # Setting up the store
 
-`uv run "{project-root}/_bmad/method/scripts/read_store.py" --starters` lists the defaults. Workspace settings override the starter, then `{project-root}/_bmad/custom/ticketing-store-config.toml` overrides individual keys. Without a selection the store is `repo`.
+`uv run "{project-root}/_bmad/method/scripts/read_store.py" --starters` lists the defaults. For the same store, workspace settings override the starter and `{project-root}/_bmad/custom/ticketing-store-config.toml` overrides individual keys. Switching stores skips the workspace connection. The default is `repo`.
 
 {{ workflow.store_before }}
 

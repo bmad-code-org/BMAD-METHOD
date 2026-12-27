@@ -109,6 +109,22 @@ class ReadStoreTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("missing: verbs.query", result.stderr)
 
+    def test_project_overrides_follow_the_selected_connection(self):
+        custom = self.root.parent / "_bmad" / "custom"
+        custom.mkdir(parents=True)
+        (custom / "ticketing-store-config.toml").write_text(
+            '[tickets]\nstore = "jira"\nkey = "SHOP"\nlabels = ["team"]\n[verbs]\nwrite = "team jira edit"\n'
+        )
+        self.project('[tickets]\nlabels = ["project"]\n[verbs]\nquery = "project lookup"\n')
+        inherited = json.loads(self.read().stdout)
+        self.assertEqual(inherited["tickets"]["labels"], ["project"])
+        self.assertEqual(inherited["verbs"], {"write": "team jira edit", "query": "project lookup"})
+        self.project('[tickets]\nstore = "pitlane"\n[verbs]\nquery = "list jobs"\n')
+        switched = json.loads(self.read().stdout)
+        self.assertEqual(switched, {"tickets": {"store": "pitlane"}, "verbs": {"query": "list jobs"}})
+        self.project('[tickets]\nstore = "repo"\n')
+        self.assertEqual(self.read("verbs.write").stdout, "Edit the file.\nCommit it.\n")
+
     def test_a_store_name_that_is_no_file_name_reads_no_starter(self):
         self.project('[tickets]\nstore = "../repo"\n')
         self.assertEqual(self.read("verbs.write").returncode, 2)

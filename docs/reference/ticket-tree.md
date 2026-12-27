@@ -247,6 +247,8 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
 | `move <from> <ref> <to>` | Moves an entry, its leaf file, and its plan to another folder under that folder's `next_id` and rewrites every `after` pointing to it |
 
+For a ticket folder outside the repository, run from the project or pass `--project-root <project>` before the subcommand. The CLI keeps that project's tracker settings when resolving a folder under `output_folder`.
+
 Commands that rewrite a file keep its line endings (CRLF when most of its lines use CRLF) and its UTF-8 byte-order mark; files they create use LF on every platform.
 
 Ticket commands serialize reads and writes against the resolved physical store, including linked worktrees sharing that store. Cross-store moves lock both stores in a fixed order. Locks wait up to 30 seconds, then fail with a retry message. Input is read before locking. All cooperating processes must run the updated script under the same OS account on the same machine.

@@ -2569,6 +2569,19 @@ class ActiveInitiativeTests(TreeCase):
         self.configure("initiative-gone")
         self.fails(run("next", cwd=self.root), str((self.root / "out" / "initiative-gone").resolve()))
 
+    def test_external_output_folder_keeps_the_invoking_projects_tracker(self):
+        outside = Path(self.elsewhere())
+        external = outside / self.initiative.name
+        shutil.copytree(self.initiative, external)
+        (self.root / "_bmad/config.toml").write_text(
+            f'[core]\noutput_folder = "{outside.as_posix()}"\nactive_initiative = "{external.name}"\n'
+        )
+        self.write_store("linear")
+        self.assertEqual(self.ok(run("status", self.epic.name, cwd=self.root))["store"], "linear")
+        self.assertEqual(run("next", str(external), cwd=self.root).returncode, 2)
+        self.assertEqual(run("mark", self.epic.name, "1", "done", cwd=self.root).returncode, 2)
+        self.assertEqual(list(external.rglob("*-result.md")), [])
+
     def test_store_is_read_from_the_project_found_when_root_lies_outside_it(self):
         outside = Path(self.elsewhere())
         shutil.copytree(self.initiative, outside / "initiative-checkout")

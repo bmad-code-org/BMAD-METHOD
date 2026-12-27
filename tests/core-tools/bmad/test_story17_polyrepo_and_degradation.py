@@ -861,7 +861,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
             git_val = git_res.stdout[:-1] if git_res.stdout.endswith("\n") else git_res.stdout
             self.assertEqual(git_val, expected, f"git mismatch for {content!r}")
             self.assertEqual(config_utils._read_raw_git_config_bmad_workspace(cfg), expected)
-            self.assertEqual(tickets_mod._read_raw_git_config_bmad_workspace(cfg), expected)
             self.assertEqual(eval_common._read_raw_git_config_bmad_workspace(cfg), expected)
 
         # Bare key `[bmad]\n\tworkspace` produces invalid diagnostic without crashing.

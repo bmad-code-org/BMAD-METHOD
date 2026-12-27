@@ -101,7 +101,9 @@ The easiest way to update your tracker mapping is to ask Sofia in chat:
 /bmad-agent-po reconfigure the ticket store
 ```
 
-Sofia saves your team's settings in `_bmad/custom/ticketing-store-config.toml`. Each project key overrides the workspace and starter defaults. For example, this project publishes initiatives to a custom Jira hierarchy level.
+Sofia saves your team's settings in `_bmad/custom/ticketing-store-config.toml`. For the same store, each project key overrides the workspace and starter defaults. If the workspace names one store and the project selects another, the project starts with its own store's defaults. It inherits none of the other connection's settings or commands.
+
+For example, this project publishes initiatives to a custom Jira hierarchy level.
 
 ```toml
 [tickets]
