@@ -202,6 +202,16 @@ class ReconcileTests(TreeCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)["clean"], result.stdout)
 
+    def test_scoped_reconcile_accepts_a_plain_markdown_parent(self):
+        (self.initiative / "initiative-checkout.md").write_text("# Checkout\n\n## Requirements\n- R1: Price items.\n")
+        epic = self.epic / "epic-cart.md"
+        epic.write_text(epic.read_text().replace("type: epic", "type: epic\ncovers: [R1]"))
+        self.items[0]["body"] = json.loads(run("body", str(epic)).stdout)["body"]
+        self.assertIn("Price items.", self.items[0]["body"])
+        report = run("reconcile", str(self.epic), stdin=json.dumps(dict(complete=True, items=self.items)))
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertTrue(json.loads(report.stdout)["clean"], report.stdout)
+
     def test_bad_coverage_does_not_lose_the_container_heading(self):
         (self.initiative / "initiative-checkout.md").write_text(
             "---\ntype: initiative\n---\n# Checkout\n\n## Requirements\n- R2: Ship the order.\n"
@@ -1918,6 +1928,39 @@ covers = ["R2", "R3"]
         self.mark("--receipt-only", str(self.epic), "1", "blocked", "--blocked", "integration failed")
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
 
+    def test_local_blocker_holds_an_epic_gated_by_a_completed_ticket(self):
+        self.write_store("linear")
+        pricing = self.pricing()
+        self.add("story-price.md", ticket("", 1, tracker_id="OPS-8", tracker_status="done"), pricing)
+        self.breakdown_epic()
+        (self.epic / "epic-cart.md").write_text('---\ntype: epic\nafter: ["1.1"]\n---\n')
+        self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [1])
+        self.mark("--receipt-only", str(pricing), "1", "blocked", "--blocked", "integration failed")
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+
+    def test_started_build_holds_an_older_review_on_distinct_columns(self):
+        self.write_store("linear")
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="review"))
+        self.mark("--receipt-only", str(self.epic), "1", "in-progress")
+        self.assertEqual(self.mirror([dict(tracker_id="OPS-8", tracker_status="review")]).returncode, 0)
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+
+    def test_shared_review_column_needs_a_completed_build_and_a_confirmation(self):
+        self.share_review_column()
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="review"))
+        review = [dict(tracker_id="OPS-8", tracker_status="review")]
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+        self.assertNotEqual(self.mirror(review).returncode, 0)
+        self.add("story-scaffold-result.md", plan(1, "built"))
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+        self.assertNotEqual(self.mirror(review).returncode, 0)
+        upgrade = self.mark("--receipt-only", str(self.epic), "1", "built")
+        review[0]["handoff_id"] = upgrade["handoff_id"]
+        self.assertEqual(self.mirror(review).returncode, 0)
+        self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+
     def share_review_column(self):
         (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
             '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
@@ -1932,7 +1975,8 @@ covers = ["R2", "R3"]
         self.assertEqual(self.mirror(progress).returncode, 0)
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
         self.share_review_column()
-        review = [{"tracker_id": "OPS-8", "tracker_status": "review"}]
+        built = self.mark("--receipt-only", str(self.epic), "1", "built")
+        review = [dict(tracker_id="OPS-8", tracker_status="review", handoff_id=built["handoff_id"])]
         self.assertEqual(self.mirror(review).returncode, 0)
         for _ in range(2):
             self.assertEqual(self.mirror(progress).returncode, 0)
@@ -1945,6 +1989,7 @@ covers = ["R2", "R3"]
         for _ in range(2):
             self.assertEqual(self.mirror(progress).returncode, 0)
             self.assertEqual(self.next("--synced")["ready_to_start"], [])
+        review[0]["handoff_id"] = json.loads(run("find", str(self.epic), "1").stdout)["handoff_id"]
         self.assertEqual(self.mirror(review).returncode, 0)
         self.add("story-scaffold-result.md", plan(1, "in-progress"))
         self.assertEqual(self.mirror(progress).returncode, 0)
@@ -1953,8 +1998,10 @@ covers = ["R2", "R3"]
     def test_verified_reopen_between_refreshes_overrides_the_shared_column(self):
         self.share_review_column()
         self.breakdown_epic()
-        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="review"))
-        self.add("story-scaffold-result.md", plan(1, "built"))
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="in-progress"))
+        built = self.mark("--receipt-only", str(self.epic), "1", "built")
+        review = dict(tracker_id="OPS-8", tracker_status="review", handoff_id=built["handoff_id"])
+        self.assertEqual(self.mirror([review]).returncode, 0)
         reopened = dict(tracker_id="OPS-8", tracker_status="reopened")
         report = run("reconcile", str(self.epic), stdin=json.dumps({"items": [reopened]}))
         self.assertEqual(json.loads(report.stdout)["changed"]["OPS-8"], ["tracker_status"])

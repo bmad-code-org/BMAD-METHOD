@@ -80,12 +80,12 @@ One invocation accepts exactly one of four input shapes:
 | Read-only ticket files | Build Auto reads `story_file` (when present) or the entry fields from `tickets.toml`, plus `epic_file`, ticket `context:`, relevant references and companions, and same-epic prerequisite plans or results. It skips background sources. It never edits ticket files and never runs `tickets.py pull`. |
 | Traceability verification | Run `tickets.py trace <dir>` to check ID coverage and local context files. Verify custom requirements, external references and test outcomes directly before accepting a result. |
 | Forward handoff notes | On the repo store only, Build Auto may append a one-line note to an unstarted later ticket in the same epic via `tickets.py note <folder> <entry id> "<note>"`. |
-| Status writes | Build Auto only calls `tickets.py mark <ticket_args> blocked --blocked <reason>` on HALT. On tracker stores that call exits `2`, so Build Auto records the block locally and leaves transitions to Sofia. |
+| Status writes | On a blocked ticket, Build Auto runs `tickets.py mark <ticket_args> blocked --blocked "<reason>"`. Tracker stores require `--receipt-only`. A refused call writes nothing. Build Auto reports the failure and saves the block in its local result. |
 | Checkpoints (`plan_checkpoint` and `done_checkpoint`) | Build Auto ignores both entry fields; the orchestrator enforces them. To honor `plan_checkpoint` on a refined story (`refined: true`), require human approval of the story file before dispatch; on an unrefined entry, include `Halt after planning.` in the invocation prompt so the run stops at `ready-for-dev`, then re-dispatch after human approval. To honor `done_checkpoint`, pause after `built` until a human approves continuing. |
 
 ### Resume Routing Table
 
-When invoked with an existing plan path or a ticket whose plan file already exists, step 1 routes immediately from the plan's frontmatter `status`:
+Before resuming implementation from a plan with a `ticket` field, step 1 loads that ticket, its contracts and named checks. The plan’s frontmatter `status` determines the route.
 
 | Existing `status` | Entry step or action |
 | --- | --- |

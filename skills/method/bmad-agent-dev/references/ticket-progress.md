@@ -4,11 +4,11 @@ Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{pr
 
 ## Shared work
 
-The parent owns tracker updates in parallel runs. Workers with private proof paths save evidence there, return it to the parent and skip the updates below. Only the parent writes the shared result and runs `mark` on it.
+In parallel runs the parent owns tracker updates and the shared result. Workers assigned a private proof path save evidence there, return it to the parent and skip the updates below.
 
 ## Local result
 
-Before edits run `mark [<folder>] <ref> in-progress --baseline <sha>`. On tracker stores add `--receipt-only` to every `mark`. Preserve the original baseline and local `ticket` at the returned `plan` path.
+Before editing or dispatching workers to edit a ticket, run `mark [<folder>] <ref> in-progress --baseline <sha>` for that ticket. On tracker stores add `--receipt-only` to every `mark`. Preserve the original baseline and local `ticket` at the returned `plan` path.
 
 Keep the result in progress while saving proof. After integration passes, copy the worker's checked proof into the shared result. Read back and verify the saved result before `mark [<folder>] <ref> built`. On a block use `mark [<folder>] <ref> blocked --blocked "<reason>"`. Confirm the saved status with `find`. For a repo handoff to an unstarted sibling use `note [<folder>] <ref> "<text>"`.
 

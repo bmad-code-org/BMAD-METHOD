@@ -62,12 +62,16 @@ Refined Story (selected now or at pickup, bugs, or standalone): numbered Given/W
 
 ## References
 
-[`type — location, section`, using a project-relative path or external location. A line per source or companion SPEC adopts, typed by content (`prd`, `design`, `architecture`, `glossary`, `parent`). Initiative/Program: section pointers into sources and companions. Epic: parent Requirements plus adopted `ux-*` / `arch-*` sections. UI Story: parent epic plus `DESIGN.md`, `EXPERIENCE.md#<section>`, promoted mockups/wireframes, and any `arch-epic` / `contract.yaml` / `AD-n` anchors.]
+[One `type — location, section` line per adopted source or companion. Use project-relative paths or external locations. Type by content, e.g. `prd`, `design`, `architecture`, `glossary`, `parent`.]
+
+[Programs and initiatives point to the relevant sections. Epics cite parent requirements and adopted design and architecture sections. UI stories cite their epic, design system, experience section, promoted mockups or wireframes and applicable contracts or decisions.]
 
 - parent — [path or url, section Requirements]
 - [companion — location, relevant section]
-- [design — ux-system-<slug>/DESIGN.md, ux-epic-<slug>/EXPERIENCE.md#<section>, ux-epic-<slug>/mockups/<screen>.html]
-- [architecture — arch-epic-<slug>/arch-epic-<slug>.md (AD-n), arch-epic-<slug>/contract.yaml]
+- [design — _bmad-output/initiative-checkout/ux-system-checkout/DESIGN.md]
+- [design — _bmad-output/initiative-checkout/tickets/epic-cart/ux-epic-cart/EXPERIENCE.md#cart-flow]
+- [design — _bmad-output/initiative-checkout/tickets/epic-cart/ux-epic-cart/mockups/cart.html]
+- [architecture — _bmad-output/initiative-checkout/tickets/epic-cart/arch-epic-cart/contract.yaml]
 
 ## Notes
 

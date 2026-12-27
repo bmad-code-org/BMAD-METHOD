@@ -205,13 +205,13 @@ On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (u
 
 On tracker stores, `tickets.py mark --receipt-only` records the build under the local entry ID or file stem. It sends nothing to the tracker. Amelia updates the published issue through the configured connection, verifies the change and runs `tickets.py mirror`. A `built` result remains local after acceptance.
 
-On a tracker, mirrored status and assignment take precedence over an older local result. Switching to `repo` restores local status and assignment without erasing the binding.
+On a tracker, mirrored status and assignment take precedence over an older result. A replacement build in progress holds dependents even if the tracker still shows review. A local blocker also holds epic gates. Switching to `repo` restores local status and assignment without erasing the binding.
 
-If review shares the active column, capture the local `handoff_id` from `mark` or `find` before checking the tracker. Send it with the verified `review` to `mirror`. An ordinary active refresh preserves a confirmed review for the same build.
+When active work and review share a column, review requires a completed result with a matching `handoff_id`. For an older untagged result, verify the proof and repeat `mark --receipt-only <folder> <ref> built` to get an ID. Capture the current ID from `mark` or `find` before checking the tracker. Send it with the verified `review` to `mirror`. An ordinary active refresh preserves a confirmed review for the same build.
 
 When history shows work resumed between reads, send `tracker_status: reopened` to `mirror` or `reconcile`, even if the column looks unchanged. Mirroring a reopen invalidates the previous ID without editing the result. After a reopen or rebuild, use the fresh ID from `find` or `mark` to verify the next handoff. A stale confirmation fails without writing, and dependents stay on hold.
 
-Before switching to an older CLI, pause dispatch and verify all pending tracker handoffs. Older versions can release work based on a previous review.
+Before switching to an older CLI, pause dispatch. Older versions can release work based on a previous review. Keep dispatch paused until pending handoffs are confirmed or the older CLI shows those dependents as blocked.
 
 ## What Is Ready
 

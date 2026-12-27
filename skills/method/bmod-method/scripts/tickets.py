@@ -411,9 +411,13 @@ def board_state(row: dict) -> str:
     tracker = row["tracker_status"]
     if not tracker:
         return "in-progress" if local in ("review", "done") else local
-    if tracker == "review" and shared_review_column() and row.get("plan"):
-        if local != "review" or row.get("handoff_id") != row["document"][1].get("handoff_id"):
+    if tracker == "review":
+        if row.get("plan") and local == "in-progress":
             return "in-progress"
+        if shared_review_column():
+            handoff = row.get("handoff_id")
+            if local != "review" or not handoff or handoff != row["document"][1].get("handoff_id"):
+                return "in-progress"
     return tracker
 
 
@@ -669,20 +673,16 @@ def dependency_order(graph: dict) -> list[str]:
 # ---------------------------------------------------------------- views
 
 
-def done_keys(tree: dict) -> set:
-    done = {t["key"] for t in tree["tickets"] if t["state"] == "done"}
-    return done | {slug for slug, c in tree["containers"].items() if c["status"] == "done"}
-
-
 def in_scope(tree: dict) -> list[dict]:
     return [t for t in tree["tickets"] if tree["scope"] in (None, t["epic"])]
 
 
 def classify(tree: dict) -> dict:
-    done = done_keys(tree)
     blocked = {t["key"] for t in tree["tickets"] if t["status"] == "blocked" or t["blocked_at"]}
-    # A local blocker holds dependents even if the last tracker read still said review.
-    met = (done | {t["key"] for t in tree["tickets"] if t["state"] == "review"}) - blocked
+    # Epic gates require completion. Ticket dependencies also accept review.
+    done = {t["key"] for t in tree["tickets"] if t["state"] == "done"} - blocked
+    done.update(slug for slug, c in tree["containers"].items() if c["status"] == "done")
+    met = done | {t["key"] for t in tree["tickets"] if t["state"] == "review" and t["key"] not in blocked}
     groups = {"ready_to_refine": [], "ready_to_start": [], "in_progress": [], "blocked": []}
     for t in in_scope(tree):
         s = t["state"]
@@ -2195,7 +2195,7 @@ def cmd_mark(args) -> dict:
     extra = {"blocked_at": "", "blocked_reason": ""}
     if args.blocked is not None:
         extra.update(blocked_at=quoted(date.today().isoformat()), blocked_reason=quoted(args.blocked))
-    if shared_review_column() and args.status != t["status"]:
+    if shared_review_column() and (args.status != t["status"] or not t.get("handoff_id")):
         extra["handoff_id"] = quoted(uuid4().hex) if args.status in ("built", "in-review") else ""
     baseline = getattr(args, "baseline", None)
     created = not t.get("plan")
@@ -2337,9 +2337,13 @@ def published_tickets(tree: dict):
     def parent_info(path):
         if path is None:
             return "", None
-        container = parents.get(path.parent) or load_container(path.parent)
-        tracker_id = container["tracker_id"] or parent_info(parent_file(path))[0]
-        return tracker_id, tracker_spec(container["document"][0])
+        if container := parents.get(path.parent):
+            text, fm = container["document"]
+        else:
+            text = read_text(path)
+            fm = parse_frontmatter(text, path.name)
+        tracker_id = str(fm.get("tracker_id") or "") or parent_info(parent_file(path))[0]
+        return tracker_id, tracker_spec(text)
 
     for row, path in files:
         parent_id, spec = parent_info(parent_file(path))
@@ -2487,9 +2491,9 @@ def cmd_mirror(args) -> dict:
                 values.update(reopen_id=quoted(uuid4().hex), handoff_id="")
             elif item["tracker_status"] == "review" and shared_review_column():
                 handoff = item.get("handoff_id")
-                if handoff != t.get("handoff_id"):
+                if not handoff or handoff != t.get("handoff_id") or t["status"] not in ("built", "in-review"):
                     raise TicketError(f"{where}: handoff_id does not match this build; verify review again")
-                values["handoff_id"] = quoted(handoff) if handoff else ""
+                values["handoff_id"] = quoted(handoff)
         work.append((t, tree, values))
     undo, mirrored = {}, []
     try:
@@ -3026,7 +3030,7 @@ Send a JSON array on stdin. Identify each ticket by `ref` or its existing `track
 changed fields: `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}), `assignee`, or `after`.
 An empty string removes a field. The build's `status` stays local.
 For a shared column, capture the `handoff_id` from `mark` or `find` before verifying review.
-Include that ID with `tracker_status: review`. A stale or missing ID cannot confirm a tagged build.
+Include that ID with `tracker_status: review`. A shared column requires a completed result and a matching ID.
 Send `reopened` for a verified return to work. This stores `in-progress` and invalidates the old ID.
 Read the fresh ID from `find` before verifying the next handoff.
 
